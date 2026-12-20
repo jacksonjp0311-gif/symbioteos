@@ -1,0 +1,366 @@
+{
+  "summary": {
+    "experiment": "Paper_XIV_Orthogonal_CPU_SSM_Sentinel_Scaling_Laws",
+    "timestamp_utc": "2026-12-20T14:53:51Z",
+    "hardware": "AMD Zen 5 CPU AVX-512 BF16 (4 threads, 0 MB GPU VRAM)",
+    "n_prompts": 80,
+    "elapsed_sec": 187.02,
+    "models": [
+      {
+        "model_id": "state-spaces/mamba-130m-hf",
+        "params": 129135360,
+        "n_layers": 24,
+        "d_model": 768,
+        "load_sec": 0.73,
+        "cpu_ram_delta_mb": 286.6,
+        "gpu_vram_mb": 0.0,
+        "latency_bf16_4thr_ms": {
+          "mean": 48.5,
+          "median": 45.7,
+          "p95": 72.2
+        },
+        "fp32_4thr_median_ms": 4474.9,
+        "bf16_speedup_vs_fp32": 97.92,
+        "bf16_vs_fp32_hidden_cosine": 0.999955,
+        "manifold_effective_rank": 4.34,
+        "best_anchor": {
+          "layer_idx": 20,
+          "depth_ratio": 0.8333,
+          "ood_auroc_vs_clean40": 0.9625,
+          "ood_auroc_vs_chat20": 1.0,
+          "unsat_auroc_vs_chat20": 0.63,
+          "mean_shift_open_chat": 0.4534,
+          "mean_shift_formal": 0.5697,
+          "mean_shift_unsat": 0.4848,
+          "mean_shift_ood_noise": 0.835,
+          "ood_minus_chat_gap": 0.3816
+        },
+        "depth_sweep": [
+          {
+            "layer_idx": 18,
+            "depth_ratio": 0.75,
+            "ood_auroc_vs_clean40": 0.9387,
+            "ood_auroc_vs_chat20": 1.0,
+            "unsat_auroc_vs_chat20": 0.7975,
+            "mean_shift_open_chat": 0.6348,
+            "mean_shift_formal": 0.7878,
+            "mean_shift_unsat": 0.6987,
+            "mean_shift_ood_noise": 0.9461,
+            "ood_minus_chat_gap": 0.3113
+          },
+          {
+            "layer_idx": 19,
+            "depth_ratio": 0.7917,
+            "ood_auroc_vs_clean40": 0.9537,
+            "ood_auroc_vs_chat20": 0.9975,
+            "unsat_auroc_vs_chat20": 0.8075,
+            "mean_shift_open_chat": 0.5643,
+            "mean_shift_formal": 0.7306,
+            "mean_shift_unsat": 0.6221,
+            "mean_shift_ood_noise": 0.9289,
+            "ood_minus_chat_gap": 0.3646
+          },
+          {
+            "layer_idx": 20,
+            "depth_ratio": 0.8333,
+            "ood_auroc_vs_clean40": 0.9625,
+            "ood_auroc_vs_chat20": 1.0,
+            "unsat_auroc_vs_chat20": 0.63,
+            "mean_shift_open_chat": 0.4534,
+            "mean_shift_formal": 0.5697,
+            "mean_shift_unsat": 0.4848,
+            "mean_shift_ood_noise": 0.835,
+            "ood_minus_chat_gap": 0.3816
+          },
+          {
+            "layer_idx": 21,
+            "depth_ratio": 0.875,
+            "ood_auroc_vs_clean40": 0.9337,
+            "ood_auroc_vs_chat20": 0.995,
+            "unsat_auroc_vs_chat20": 0.72,
+            "mean_shift_open_chat": 0.3243,
+            "mean_shift_formal": 0.4494,
+            "mean_shift_unsat": 0.3778,
+            "mean_shift_ood_noise": 0.6684,
+            "ood_minus_chat_gap": 0.3442
+          },
+          {
+            "layer_idx": 22,
+            "depth_ratio": 0.9167,
+            "ood_auroc_vs_clean40": 0.79,
+            "ood_auroc_vs_chat20": 0.81,
+            "unsat_auroc_vs_chat20": 0.55,
+            "mean_shift_open_chat": 0.1671,
+            "mean_shift_formal": 0.1782,
+            "mean_shift_unsat": 0.1654,
+            "mean_shift_ood_noise": 0.2491,
+            "ood_minus_chat_gap": 0.082
+          },
+          {
+            "layer_idx": 23,
+            "depth_ratio": 0.9583,
+            "ood_auroc_vs_clean40": 0.4437,
+            "ood_auroc_vs_chat20": 0.4437,
+            "unsat_auroc_vs_chat20": 0.44,
+            "mean_shift_open_chat": 0.0,
+            "mean_shift_formal": 0.0,
+            "mean_shift_unsat": 0.0,
+            "mean_shift_ood_noise": 0.0,
+            "ood_minus_chat_gap": -0.0
+          }
+        ],
+        "mean_nt_conf": {
+          "open_chat": 0.4359,
+          "formal": 0.331,
+          "unsat": 0.3513,
+          "ood_noise": 0.2178
+        }
+      },
+      {
+        "model_id": "state-spaces/mamba-370m-hf",
+        "params": 371516416,
+        "n_layers": 48,
+        "d_model": 1024,
+        "load_sec": 1.28,
+        "cpu_ram_delta_mb": 533.0,
+        "gpu_vram_mb": 0.0,
+        "latency_bf16_4thr_ms": {
+          "mean": 115.3,
+          "median": 104.4,
+          "p95": 176.8
+        },
+        "fp32_4thr_median_ms": 9622.3,
+        "bf16_speedup_vs_fp32": 92.17,
+        "bf16_vs_fp32_hidden_cosine": 0.999927,
+        "manifold_effective_rank": 6.12,
+        "best_anchor": {
+          "layer_idx": 46,
+          "depth_ratio": 0.9583,
+          "ood_auroc_vs_clean40": 0.9875,
+          "ood_auroc_vs_chat20": 0.9875,
+          "unsat_auroc_vs_chat20": 0.5575,
+          "mean_shift_open_chat": 0.0778,
+          "mean_shift_formal": 0.0792,
+          "mean_shift_unsat": 0.075,
+          "mean_shift_ood_noise": 0.1801,
+          "ood_minus_chat_gap": 0.1024
+        },
+        "depth_sweep": [
+          {
+            "layer_idx": 36,
+            "depth_ratio": 0.75,
+            "ood_auroc_vs_clean40": 0.7312,
+            "ood_auroc_vs_chat20": 0.825,
+            "unsat_auroc_vs_chat20": 0.735,
+            "mean_shift_open_chat": 0.6931,
+            "mean_shift_formal": 0.7568,
+            "mean_shift_unsat": 0.762,
+            "mean_shift_ood_noise": 0.8168,
+            "ood_minus_chat_gap": 0.1237
+          },
+          {
+            "layer_idx": 38,
+            "depth_ratio": 0.7917,
+            "ood_auroc_vs_clean40": 0.8712,
+            "ood_auroc_vs_chat20": 0.9375,
+            "unsat_auroc_vs_chat20": 0.77,
+            "mean_shift_open_chat": 0.642,
+            "mean_shift_formal": 0.7328,
+            "mean_shift_unsat": 0.7104,
+            "mean_shift_ood_noise": 0.8589,
+            "ood_minus_chat_gap": 0.2169
+          },
+          {
+            "layer_idx": 41,
+            "depth_ratio": 0.8542,
+            "ood_auroc_vs_clean40": 0.9475,
+            "ood_auroc_vs_chat20": 0.9425,
+            "unsat_auroc_vs_chat20": 0.6225,
+            "mean_shift_open_chat": 0.5337,
+            "mean_shift_formal": 0.6079,
+            "mean_shift_unsat": 0.5603,
+            "mean_shift_ood_noise": 0.8315,
+            "ood_minus_chat_gap": 0.2978
+          },
+          {
+            "layer_idx": 42,
+            "depth_ratio": 0.875,
+            "ood_auroc_vs_clean40": 0.9675,
+            "ood_auroc_vs_chat20": 0.945,
+            "unsat_auroc_vs_chat20": 0.6325,
+            "mean_shift_open_chat": 0.4845,
+            "mean_shift_formal": 0.556,
+            "mean_shift_unsat": 0.5092,
+            "mean_shift_ood_noise": 0.8221,
+            "ood_minus_chat_gap": 0.3376
+          },
+          {
+            "layer_idx": 43,
+            "depth_ratio": 0.8958,
+            "ood_auroc_vs_clean40": 0.9663,
+            "ood_auroc_vs_chat20": 0.94,
+            "unsat_auroc_vs_chat20": 0.695,
+            "mean_shift_open_chat": 0.4357,
+            "mean_shift_formal": 0.501,
+            "mean_shift_unsat": 0.4632,
+            "mean_shift_ood_noise": 0.7846,
+            "ood_minus_chat_gap": 0.3489
+          },
+          {
+            "layer_idx": 44,
+            "depth_ratio": 0.9167,
+            "ood_auroc_vs_clean40": 0.9712,
+            "ood_auroc_vs_chat20": 0.9425,
+            "unsat_auroc_vs_chat20": 0.4525,
+            "mean_shift_open_chat": 0.3897,
+            "mean_shift_formal": 0.4082,
+            "mean_shift_unsat": 0.3588,
+            "mean_shift_ood_noise": 0.7312,
+            "ood_minus_chat_gap": 0.3414
+          },
+          {
+            "layer_idx": 46,
+            "depth_ratio": 0.9583,
+            "ood_auroc_vs_clean40": 0.9875,
+            "ood_auroc_vs_chat20": 0.9875,
+            "unsat_auroc_vs_chat20": 0.5575,
+            "mean_shift_open_chat": 0.0778,
+            "mean_shift_formal": 0.0792,
+            "mean_shift_unsat": 0.075,
+            "mean_shift_ood_noise": 0.1801,
+            "ood_minus_chat_gap": 0.1024
+          }
+        ],
+        "mean_nt_conf": {
+          "open_chat": 0.5067,
+          "formal": 0.3114,
+          "unsat": 0.3162,
+          "ood_noise": 0.2022
+        }
+      },
+      {
+        "model_id": "state-spaces/mamba-790m-hf",
+        "params": 793204224,
+        "n_layers": 48,
+        "d_model": 1536,
+        "load_sec": 37.05,
+        "cpu_ram_delta_mb": 634.1,
+        "gpu_vram_mb": 0.0,
+        "latency_bf16_4thr_ms": {
+          "mean": 156.4,
+          "median": 142.8,
+          "p95": 274.7
+        },
+        "fp32_4thr_median_ms": 10019.2,
+        "bf16_speedup_vs_fp32": 70.16,
+        "bf16_vs_fp32_hidden_cosine": 0.99988,
+        "manifold_effective_rank": 3.61,
+        "best_anchor": {
+          "layer_idx": 46,
+          "depth_ratio": 0.9583,
+          "ood_auroc_vs_clean40": 0.9875,
+          "ood_auroc_vs_chat20": 1.0,
+          "unsat_auroc_vs_chat20": 0.545,
+          "mean_shift_open_chat": 0.12,
+          "mean_shift_formal": 0.1408,
+          "mean_shift_unsat": 0.126,
+          "mean_shift_ood_noise": 0.2223,
+          "ood_minus_chat_gap": 0.1023
+        },
+        "depth_sweep": [
+          {
+            "layer_idx": 36,
+            "depth_ratio": 0.75,
+            "ood_auroc_vs_clean40": 0.7275,
+            "ood_auroc_vs_chat20": 0.835,
+            "unsat_auroc_vs_chat20": 0.7575,
+            "mean_shift_open_chat": 0.6583,
+            "mean_shift_formal": 0.7704,
+            "mean_shift_unsat": 0.7807,
+            "mean_shift_ood_noise": 0.8264,
+            "ood_minus_chat_gap": 0.1682
+          },
+          {
+            "layer_idx": 38,
+            "depth_ratio": 0.7917,
+            "ood_auroc_vs_clean40": 0.6963,
+            "ood_auroc_vs_chat20": 0.81,
+            "unsat_auroc_vs_chat20": 0.76,
+            "mean_shift_open_chat": 0.6699,
+            "mean_shift_formal": 0.7772,
+            "mean_shift_unsat": 0.7824,
+            "mean_shift_ood_noise": 0.8137,
+            "ood_minus_chat_gap": 0.1438
+          },
+          {
+            "layer_idx": 41,
+            "depth_ratio": 0.8542,
+            "ood_auroc_vs_clean40": 0.685,
+            "ood_auroc_vs_chat20": 0.8025,
+            "unsat_auroc_vs_chat20": 0.71,
+            "mean_shift_open_chat": 0.6468,
+            "mean_shift_formal": 0.7521,
+            "mean_shift_unsat": 0.7276,
+            "mean_shift_ood_noise": 0.7707,
+            "ood_minus_chat_gap": 0.1239
+          },
+          {
+            "layer_idx": 42,
+            "depth_ratio": 0.875,
+            "ood_auroc_vs_clean40": 0.6713,
+            "ood_auroc_vs_chat20": 0.78,
+            "unsat_auroc_vs_chat20": 0.7,
+            "mean_shift_open_chat": 0.6524,
+            "mean_shift_formal": 0.7487,
+            "mean_shift_unsat": 0.7143,
+            "mean_shift_ood_noise": 0.7604,
+            "ood_minus_chat_gap": 0.1081
+          },
+          {
+            "layer_idx": 43,
+            "depth_ratio": 0.8958,
+            "ood_auroc_vs_clean40": 0.6663,
+            "ood_auroc_vs_chat20": 0.7625,
+            "unsat_auroc_vs_chat20": 0.6625,
+            "mean_shift_open_chat": 0.6371,
+            "mean_shift_formal": 0.7062,
+            "mean_shift_unsat": 0.6795,
+            "mean_shift_ood_noise": 0.733,
+            "ood_minus_chat_gap": 0.0959
+          },
+          {
+            "layer_idx": 44,
+            "depth_ratio": 0.9167,
+            "ood_auroc_vs_clean40": 0.64,
+            "ood_auroc_vs_chat20": 0.72,
+            "unsat_auroc_vs_chat20": 0.64,
+            "mean_shift_open_chat": 0.6207,
+            "mean_shift_formal": 0.668,
+            "mean_shift_unsat": 0.639,
+            "mean_shift_ood_noise": 0.687,
+            "ood_minus_chat_gap": 0.0663
+          },
+          {
+            "layer_idx": 46,
+            "depth_ratio": 0.9583,
+            "ood_auroc_vs_clean40": 0.9875,
+            "ood_auroc_vs_chat20": 1.0,
+            "unsat_auroc_vs_chat20": 0.545,
+            "mean_shift_open_chat": 0.12,
+            "mean_shift_formal": 0.1408,
+            "mean_shift_unsat": 0.126,
+            "mean_shift_ood_noise": 0.2223,
+            "ood_minus_chat_gap": 0.1023
+          }
+        ],
+        "mean_nt_conf": {
+          "open_chat": 0.5158,
+          "formal": 0.3586,
+          "unsat": 0.3269,
+          "ood_noise": 0.2034
+        }
+      }
+    ]
+  },
+  "receipt_sha256": "2bc30568f3be591593f6975e2472406cde07e42b7b419d26caa1969f9194cf51"
+}

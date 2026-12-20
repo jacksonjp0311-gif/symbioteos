@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XIV: Orthogonal CPU State-Space Sentinel Scaling Laws | SymbioteOS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v7.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xiii-immune-metacognition.html">Paper XIII</a>
+        <a class="active" href="paper-xiv-cross-species-ssm-scaling.html">Paper XIV</a>
+        <a href="paper-xv-endosymbiotic-agents.html">Paper XV</a>
+        <a href="cortex-archive.html">CORTEX I-XII Archive</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+        <a href="https://huggingface.co/unifiedenergy11/SymbioteAI">Hugging Face</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XIV | SYMBIOTEOS v6.0 &amp; SYMBIOTEAI v5.0 | BARE-METAL VERIFIED</div>
+      <h1>Orthogonal CPU State-Space Sentinel Scaling Laws: AVX-512 BF16 Speedup, Post-RMSNorm Anchor Depths, and the Mamba-370M Pareto Sweet Spot</h1>
+      <p class="lead">
+        Running an attention-free State-Space Model (Mamba) on CPU alongside an exclusive-GPU Mixture-of-Experts Transformer
+        eliminates GPU driver contention while providing an architecturally orthogonal epistemic monitor. Across a 3-point
+        scaling sweep (<code>Mamba-130M</code>, <code>Mamba-370M</code>, and <code>Mamba-790M</code>) on AMD Zen 5 AVX-512 BF16
+        with 0 MB GPU VRAM, we uncover a sharp Pareto sweet spot at <strong>Mamba-370M</strong>: 0.9875 OOD AUROC, peak
+        manifold effective rank (6.12, +41.01% over 130M), and 104.4 ms median latency (92.17x faster than FP32).
+      </p>
+      <div class="meta-strip">
+        <span class="badge green">Mamba-370M OOD AUROC: 0.9875 (104.4 ms, 0 MB VRAM)</span>
+        <span class="badge cyan">AVX-512 BF16 Speedup: 70.2x to 97.9x vs FP32</span>
+        <span class="badge green">BF16/FP32 Cosine Fidelity: 0.99988 to 0.99996</span>
+        <span class="badge amber">790M Plateau: Zero AUROC gain &amp; rank drops 6.12 -&gt; 3.61</span>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">Mamba-130M (Fast)</div>
+        <div class="stat-num">45.7 ms</div>
+        <div class="stat-sub">97.92x vs FP32 | 0.9625 OOD AUROC | 286.6 MB RAM</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Mamba-370M (Sweet Spot)</div>
+        <div class="stat-num">104.4 ms</div>
+        <div class="stat-sub">92.17x vs FP32 | 0.9875 OOD AUROC | Peak Rank 6.12</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Mamba-790M (Saturated)</div>
+        <div class="stat-num">142.8 ms</div>
+        <div class="stat-sub">70.16x vs FP32 | 0.9875 AUROC (flat) | Rank drops to 3.61</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">GPU Contention</div>
+        <div class="stat-num">0.0 MB</div>
+        <div class="stat-sub">100% CPU AVX-512 BF16 (4 threads) on every sentinel</div>
+      </div>
+    </div>
+
+    <div class="fig-box">
+      <img src="assets/paper14_ssm_scaling.svg" alt="Paper XIV CPU SSM Scaling Laws across Mamba-130M, 370M, and 790M" />
+      <div class="fig-cap">
+        <strong>Figure 1.</strong> Three-point bare-metal CPU AVX-512 BF16 scaling study over N=80 prompts (20 Open Chat, 20 Formal,
+        20 UNSAT Traps, 20 OOD Noise). (A) Median BF16 latency and speedup over FP32. (B) OOD AUROC and manifold effective rank showing
+        the clear sweet spot at <code>Mamba-370M</code>. (C) Post-RMSNorm relative anchor depth sweep (<code>k / L</code>).
+        Receipt SHA-256: <code>2bc30568f3be591593f6975e2472406cde07e42b7b419d26caa1969f9194cf51</code>.
+      </div>
+    </div>
+
+    <h2>1. Full 3-Point CPU AVX-512 BF16 Benchmark Table (N=80 Prompts)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Model (Pure CPU, 4 Threads)</th>
+          <th>Params / Layers / Dim</th>
+          <th>RAM Delta</th>
+          <th>BF16 Med (FP32 Med)</th>
+          <th>Speedup / Cos Fid.</th>
+          <th>Best Anchor (k / L)</th>
+          <th>OOD AUROC (vs Clean40)</th>
+          <th>Eff. Rank</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>state-spaces/mamba-130m-hf</strong></td>
+          <td>129.1M / 24L / 768</td>
+          <td>286.6 MB</td>
+          <td><strong>45.7 ms</strong> (4,474.9 ms)</td>
+          <td>97.92x / 0.999955</td>
+          <td>L20/24 (0.8333)</td>
+          <td>0.9625</td>
+          <td>4.34</td>
+        </tr>
+        <tr>
+          <td><strong>state-spaces/mamba-370m-hf</strong></td>
+          <td>371.5M / 48L / 1024</td>
+          <td>533.0 MB</td>
+          <td><strong>104.4 ms</strong> (9,622.3 ms)</td>
+          <td>92.17x / 0.999927</td>
+          <td>L46/48 (0.9583)</td>
+          <td><strong>0.9875</strong></td>
+          <td><strong>6.12 (+41.0%)</strong></td>
+        </tr>
+        <tr>
+          <td><strong>state-spaces/mamba-790m-hf</strong></td>
+          <td>793.2M / 48L / 1536</td>
+          <td>634.1 MB</td>
+          <td>142.8 ms (10,019.2 ms)</td>
+          <td>70.16x / 0.999880</td>
+          <td>L46/48 (0.9583)</td>
+          <td>0.9875 (flat)</td>
+          <td>3.61 (drops)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Post-RMSNorm Anchor Geometry &amp; Depth-Shift Discovery</h2>
+    <p>
+      Comparing an un-normalized intermediate Mamba hidden state against the post-<code>norm_f</code> final hidden state produces
+      spurious cosine drift caused solely by RMSNorm rescaling. Passing the candidate anchor layer <code>hs[k]</code> through
+      <code>backbone.norm_f</code> aligns both vectors onto the exact same manifold before measuring cosine shift
+      <code>1 - cos(hs[-1], norm_f(hs[k]))</code>.
+    </p>
+    <p>
+      Sweeping relative depth <code>k / L</code> from <code>0.75</code> to <code>0.96</code> reveals a systematic architectural shift:
+      in the 24-layer <code>Mamba-130M</code>, optimal OOD detection peaks at <code>L20/24 (0.8333)</code> with a large raw shift gap
+      (<code>0.4534</code> chat vs <code>0.8350</code> OOD noise; 1.0000 AUROC vs open chat). In both 48-layer models
+      (<code>Mamba-370M</code> and <code>Mamba-790M</code>), residual-stream settling sharpens near the final two blocks, shifting
+      peak OOD AUROC to <strong>L46/48 (0.9583)</strong> at <strong>0.9875 AUROC</strong>!
+    </p>
+
+    <div class="callout good">
+      <strong>Architectural Decision for SymbioteOS v7.0:</strong> Because <code>Mamba-790M</code> delivers zero AUROC gain over
+      <code>Mamba-370M</code> while increasing latency by +36.8% and collapsing manifold effective rank from 6.12 to 3.61, SymbioteOS v7.0
+      supports dual-selectable CPU sentinels via <code>--mamba-model</code>: <code>mamba-130m-hf</code> (45.7 ms ultra-fast default with
+      10-slot Law 18 MPU) and <code>mamba-370m-hf</code> (104.4 ms high-precision 0.9875 AUROC sentinel). Full JSON receipt:
+      <a href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper14_ssm_scaling_receipt.json"><code>receipts/paper14_ssm_scaling_receipt.json</code></a>.
+    </div>
+
+    <footer>
+      <span>Paper XIV | SymbioteOS v7.0 | James Jackson</span>
+      <span>SHA-256: 2bc30568f3be5915...</span>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,2255 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SymbioteOS v7.0 Spatial Portal</title>
+<style>
+  :root, [data-theme="obsidian"] {
+    --bg: #050810;
+    --bg-a: rgba(56, 189, 248, 0.11);
+    --bg-b: rgba(99, 102, 241, 0.11);
+    --bg-c: rgba(34, 197, 94, 0.06);
+    --glass: rgba(10, 15, 27, 0.82);
+    --surface: rgba(13, 20, 34, 0.78);
+    --surface-solid: #0d1422;
+    --surface-2: #121c30;
+    --border: rgba(148, 163, 184, 0.14);
+    --border-hi: rgba(56, 189, 248, 0.48);
+    --text: #eef3fb;
+    --text-2: #b9c7de;
+    --muted: #7c90b0;
+    --accent: #38bdf8;
+    --accent-2: #6366f1;
+    --green: #22c55e;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --purple: #a78bfa;
+    --user-bg: linear-gradient(135deg, #1b325a, #192647);
+    --user-bd: rgba(96, 165, 250, 0.28);
+    --ring-a: #38bdf8;
+    --ring-b: #a78bfa;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --mono: ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, system-ui, sans-serif;
+  }
+
+  [data-theme="hyperion"] {
+    --bg: #03050a;
+    --bg-a: rgba(0, 229, 255, 0.14);
+    --bg-b: rgba(168, 85, 247, 0.15);
+    --bg-c: rgba(0, 255, 163, 0.07);
+    --glass: rgba(6, 9, 18, 0.88);
+    --surface: rgba(9, 14, 28, 0.84);
+    --surface-solid: #080d1a;
+    --surface-2: #0f1830;
+    --border: rgba(56, 189, 248, 0.19);
+    --border-hi: rgba(0, 229, 255, 0.65);
+    --text: #f2f8ff;
+    --text-2: #bdd4f2;
+    --muted: #7792b8;
+    --accent: #00e5ff;
+    --accent-2: #9333ea;
+    --green: #00f59b;
+    --yellow: #fbbf24;
+    --red: #ff4757;
+    --purple: #c084fc;
+    --user-bg: linear-gradient(135deg, #0d2b4e, #1f194a);
+    --user-bd: rgba(0, 229, 255, 0.35);
+    --ring-a: #00e5ff;
+    --ring-b: #c084fc;
+  }
+
+  [data-theme="amber"] {
+    --bg: #0c0a07;
+    --bg-a: rgba(245, 158, 11, 0.12);
+    --bg-b: rgba(217, 119, 6, 0.09);
+    --bg-c: rgba(16, 185, 129, 0.05);
+    --glass: rgba(18, 15, 11, 0.88);
+    --surface: rgba(23, 19, 14, 0.82);
+    --surface-solid: #17130e;
+    --surface-2: #221c14;
+    --border: rgba(245, 158, 11, 0.16);
+    --border-hi: rgba(251, 191, 36, 0.55);
+    --text: #faf3e8;
+    --text-2: #d6c5ad;
+    --muted: #9c8a72;
+    --accent: #f59e0b;
+    --accent-2: #ea580c;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --purple: #f4a261;
+    --user-bg: linear-gradient(135deg, #3b2612, #2b1c10);
+    --user-bd: rgba(245, 158, 11, 0.34);
+    --ring-a: #fbbf24;
+    --ring-b: #fb923c;
+  }
+
+  * { box-sizing: border-box; scrollbar-color: rgba(120, 145, 185, 0.32) transparent; scrollbar-width: thin; }
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(120, 145, 185, 0.32); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(120, 145, 185, 0.55); }
+
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background:
+      radial-gradient(960px 540px at 14% -10%, var(--bg-a), transparent 62%),
+      radial-gradient(860px 500px at 88% -12%, var(--bg-b), transparent 60%),
+      radial-gradient(760px 440px at 50% 110%, var(--bg-c), transparent 65%),
+      var(--bg);
+    color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased;
+    transition: background 0.35s var(--ease), color 0.25s var(--ease);
+  }
+
+  .app { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+
+  /* ==================== TOP GLASS COCKPIT BAR ==================== */
+  .topbar {
+    height: 58px; flex-shrink: 0; padding: 0 18px;
+    background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; z-index: 40;
+  }
+
+  .top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03); color: var(--text-2); cursor: pointer;
+    display: grid; place-items: center; transition: all 0.18s var(--ease); flex-shrink: 0;
+  }
+  .icon-btn:hover { color: #fff; border-color: var(--border-hi); background: rgba(56, 189, 248, 0.10); }
+
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; cursor: pointer; }
+  #miniAura { width: 28px; height: 28px; flex-shrink: 0; }
+  .brand-title { font-size: 14.5px; font-weight: 750; letter-spacing: 0.2px; white-space: nowrap; }
+  /* v7.0 Spatial Avionics & Workspace Diff styles */
+  .spatial-canvas { width: 100%; height: 220px; display: block; border-radius: 11px; background: rgba(4, 7, 14, 0.84); border: 1px solid var(--border); }
+  .constellation-canvas { width: 100%; height: 320px; display: block; border-radius: 12px; background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08), rgba(4, 7, 14, 0.92)); border: 1px solid var(--border); cursor: pointer; }
+  .ws-grid { display: grid; grid-template-columns: 290px 1fr; gap: 16px; min-height: 460px; }
+  @media (max-width: 960px) { .ws-grid { grid-template-columns: 1fr; } }
+  .ws-tree { max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+  .ws-file { display: flex; justify-content: space-between; align-items: center; padding: 6px 9px; border-radius: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--text-2); cursor: pointer; border: 1px solid transparent; }
+  .ws-file:hover { background: rgba(56, 189, 248, 0.09); border-color: var(--border); color: #fff; }
+  .ws-file.active { background: rgba(56, 189, 248, 0.16); border-color: var(--border-hi); color: #fff; }
+  .diff-view { font-family: var(--mono); font-size: 11.4px; line-height: 1.48; background: rgba(4, 7, 14, 0.9); border: 1px solid var(--border); border-radius: 10px; padding: 10px; max-height: 300px; overflow: auto; white-space: pre; }
+  .diff-add { color: #86efac; background: rgba(34, 197, 94, 0.14); display: block; }
+  .diff-del { color: #fca5a5; background: rgba(239, 68, 68, 0.14); display: block; }
+  .diff-hdr { color: #93c5fd; font-weight: 700; display: block; }
+  .bp-cluster { padding: 11px 13px; border-radius: 11px; background: rgba(8, 13, 24, 0.78); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand-ver {
+    font-size: 10.2px; font-family: var(--mono); color: var(--accent);
+    background: rgba(56, 189, 248, 0.12); border: 1px solid var(--border-hi);
+    padding: 2px 7px; border-radius: 99px; white-space: nowrap;
+  }
+
+  /* Center Segmented Tabs */
+  .tabs {
+    display: flex; align-items: center; gap: 4px; padding: 4px;
+    background: rgba(8, 12, 22, 0.72); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .tab-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: transparent; border: 1px solid transparent; color: var(--muted);
+    padding: 6px 14px; border-radius: 9px; font-size: 12.8px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s var(--ease); white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+  .tab-btn.active {
+    color: #fff;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(99, 102, 241, 0.24));
+    border-color: var(--border-hi); box-shadow: 0 2px 14px rgba(2, 132, 199, 0.18);
+  }
+  .tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; }
+  .tab-dot.YELLOW { background: var(--yellow); }
+  .tab-dot.RED { background: var(--red); }
+  .tab-count {
+    font-size: 10px; font-family: var(--mono); padding: 1px 6px; border-radius: 99px;
+    background: rgba(148, 163, 184, 0.14); color: var(--text-2);
+  }
+  .tab-btn.active .tab-count { background: rgba(56, 189, 248, 0.24); color: #fff; }
+
+  .top-right { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
+  .cmd-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+    color: var(--muted); border-radius: 9px; padding: 5px 10px; font-size: 11.5px;
+    font-family: var(--mono); cursor: pointer; transition: all 0.18s;
+  }
+  .cmd-pill:hover { color: var(--text); border-color: var(--border-hi); }
+  .theme-btn {
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+    color: var(--text-2); border-radius: 9px; padding: 5px 10px; font-size: 11.5px;
+    font-weight: 600; cursor: pointer; transition: all 0.18s; white-space: nowrap;
+  }
+  .theme-btn:hover { border-color: var(--border-hi); color: #fff; }
+  .ghost-btn {
+    background: rgba(255, 255, 255, 0.03); color: var(--text-2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 5px 11px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: all 0.18s var(--ease); white-space: nowrap;
+  }
+  .ghost-btn:hover { color: #fff; border-color: var(--border-hi); background: rgba(56, 189, 248, 0.10); }
+
+  @media (max-width: 1020px) {
+    .topbar { grid-template-columns: auto 1fr auto; padding: 0 10px; }
+    .brand-ver, .cmd-pill { display: none; }
+    .tab-btn { padding: 6px 9px; font-size: 12px; }
+  }
+
+  /* ==================== SLIDE-OUT SESSIONS & MEMORY DRAWER ==================== */
+  .drawer-backdrop {
+    position: fixed; inset: 58px 0 0 0; background: rgba(2, 4, 10, 0.52);
+    backdrop-filter: blur(4px); z-index: 45; opacity: 0; pointer-events: none;
+    transition: opacity 0.22s var(--ease);
+  }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 58px; bottom: 0; left: 0; width: 320px; max-width: 88vw;
+    background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    border-right: 1px solid var(--border); z-index: 50;
+    transform: translateX(-100%); transition: transform 0.28s var(--ease);
+    display: flex; flex-direction: column; padding: 14px; gap: 12px;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head { display: flex; justify-content: space-between; align-items: center; }
+  .drawer-head h3 { margin: 0; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--accent); }
+  .sess-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .sess-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.025); cursor: pointer; transition: all 0.16s;
+  }
+  .sess-item:hover { border-color: var(--border-hi); background: rgba(56, 189, 248, 0.08); }
+  .sess-item.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+  .sess-title { font-size: 12.8px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sess-meta { font-size: 10.5px; font-family: var(--mono); color: var(--muted); margin-top: 2px; }
+  .sess-del { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 5px; border-radius: 6px; }
+  .sess-del:hover { color: var(--red); background: rgba(239, 68, 68, 0.14); }
+  .pin-box { border-top: 1px solid var(--border); padding-top: 11px; display: flex; flex-direction: column; gap: 6px; }
+  .pin-box input {
+    background: rgba(5, 8, 16, 0.8); border: 1px solid var(--border); border-radius: 9px;
+    color: var(--text); font-size: 12.2px; padding: 8px 10px; outline: none;
+  }
+  .pin-box input:focus { border-color: var(--border-hi); }
+
+  /* ==================== CTRL+K SPOTLIGHT COMMAND PALETTE ==================== */
+  .cmd-overlay {
+    position: fixed; inset: 0; background: rgba(2, 5, 12, 0.65);
+    backdrop-filter: blur(8px); z-index: 80; display: none; align-items: flex-start;
+    justify-content: center; padding-top: 13vh;
+  }
+  .cmd-overlay.open { display: flex; animation: tabIn 0.16s var(--ease); }
+  .cmd-modal {
+    width: 560px; max-width: 92vw; background: var(--surface-solid);
+    border: 1px solid var(--border-hi); border-radius: 16px; overflow: hidden;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+  }
+  .cmd-input {
+    width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--border);
+    padding: 15px 18px; color: var(--text); font-size: 15px; font-family: var(--sans); outline: none;
+  }
+  .cmd-list { max-height: 360px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 3px; }
+  .cmd-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 9px; cursor: pointer; font-size: 13px; color: var(--text-2);
+  }
+  .cmd-row:hover, .cmd-row.sel { background: rgba(56, 189, 248, 0.15); color: #fff; }
+  .cmd-tag { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  /* ==================== QR STICKER MODAL ==================== */
+  .qr-overlay {
+    position: fixed; inset: 0; background: rgba(2, 5, 12, 0.74); backdrop-filter: blur(10px);
+    z-index: 85; display: none; align-items: center; justify-content: center;
+  }
+  .qr-overlay.open { display: flex; animation: tabIn 0.18s var(--ease); }
+  .qr-card {
+    width: 410px; max-width: 92vw; background: var(--surface-solid); border: 1px solid var(--border-hi);
+    border-radius: 18px; padding: 20px; text-align: center; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+  }
+  .qr-card img { max-width: 280px; width: 100%; image-rendering: pixelated; border-radius: 10px; background: #fff; padding: 8px; margin: 12px 0; }
+
+  /* ==================== MAIN VIEWS ==================== */
+  .views { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .view {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    overflow: hidden; opacity: 0; transform: translateY(4px);
+  }
+  .view.active { display: flex; animation: tabIn 0.24s var(--ease) forwards; }
+  @keyframes tabIn { to { opacity: 1; transform: translateY(0); } }
+
+  /* ==================== TAB 1: FULL-WIDTH CHAT SANCTUARY ==================== */
+  .chat-scroll {
+    flex: 1; overflow-y: auto; scroll-behavior: smooth;
+    padding: 24px 24px 186px; display: flex; flex-direction: column; align-items: center;
+  }
+  .chat-col { width: 100%; max-width: 980px; display: flex; flex-direction: column; gap: 20px; }
+
+  .hero { margin: 16px auto 6px; width: 100%; max-width: 880px; text-align: center; }
+  .hero.hidden { display: none; }
+  #heroAura { width: 124px; height: 124px; margin: 0 auto 8px; display: block; }
+  .hero h2 { margin: 0 0 7px; font-size: 27px; font-weight: 760; letter-spacing: -0.5px; }
+  .hero p { margin: 0 auto 22px; max-width: 660px; font-size: 14px; color: var(--muted); line-height: 1.56; }
+
+  .starter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 10px; text-align: left; }
+  .starter-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 15px; cursor: pointer; transition: all 0.2s var(--ease);
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .starter-card:hover {
+    border-color: var(--border-hi); transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+  }
+  .starter-tag { font-size: 10.3px; font-family: var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; }
+  .starter-title { font-size: 13.6px; font-weight: 650; color: var(--text); }
+  .starter-desc { font-size: 12px; color: var(--muted); line-height: 1.42; }
+
+  /* Messages */
+  .msg { display: flex; flex-direction: column; animation: msgIn 0.2s var(--ease); }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .msg.user { align-items: flex-end; }
+  .msg.user .bubble {
+    max-width: 78%; background: var(--user-bg); border: 1px solid var(--user-bd); color: #f4f7fc;
+    padding: 12px 17px; border-radius: 18px 18px 5px 18px;
+    font-size: 15px; line-height: 1.58; white-space: pre-wrap; word-break: break-word;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
+  }
+
+  .msg.assistant {
+    align-items: stretch; width: 100%; background: var(--surface);
+    border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    border-radius: 15px; padding: 17px 21px 13px; transition: border-left-color 0.3s var(--ease);
+  }
+  .msg.assistant.state-GREEN { border-left-color: var(--green); }
+  .msg.assistant.state-YELLOW { border-left-color: var(--yellow); }
+  .msg.assistant.state-RED { border-left-color: var(--red); }
+
+  .msg-body { font-size: 15px; line-height: 1.68; color: var(--text); word-wrap: break-word; }
+  .msg-body p { margin: 0 0 11px; }
+  .msg-body p:last-child { margin-bottom: 0; }
+  .msg-body h3 { margin: 16px 0 8px; font-size: 17.5px; font-weight: 700; color: #fff; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+  .msg-body h4 { margin: 14px 0 6px; font-size: 15.5px; font-weight: 650; color: var(--accent); }
+  .msg-body h5 { margin: 11px 0 5px; font-size: 14px; font-weight: 650; color: var(--text-2); }
+  .msg-body ul, .msg-body ol { margin: 6px 0 12px 22px; padding: 0; }
+  .msg-body li { margin: 4px 0; }
+  .msg-body blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid var(--accent); background: rgba(56, 189, 248, 0.06); border-radius: 0 8px 8px 0; color: var(--text-2); }
+  .msg-body code { background: rgba(5, 8, 16, 0.85); border: 1px solid var(--border); padding: 1.5px 6px; border-radius: 6px; font-family: var(--mono); font-size: 13px; color: var(--accent); }
+  .msg-body table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  .msg-body th, .msg-body td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; }
+  .msg-body th { background: rgba(30, 41, 59, 0.55); color: var(--accent); font-weight: 600; }
+
+  .code-wrap { margin: 11px 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: #060a14; }
+  .code-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: rgba(20, 30, 48, 0.85); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .code-copy { background: transparent; color: var(--text-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 10.5px; cursor: pointer; }
+  .code-copy:hover { border-color: var(--accent); color: #fff; }
+  .code-wrap pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  .code-wrap pre code { background: transparent; border: none; padding: 0; color: #dbeafe; }
+
+  .thinking { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13.5px; }
+  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(56, 189, 248, 0.25); border-top-color: var(--accent); animation: spin 0.75s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Memory Recall, Thinking Trace & Organ Call Cards */
+  .mem-recall {
+    margin-bottom: 10px; padding: 7px 11px; border-radius: 9px;
+    background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.26);
+    font-family: var(--mono); font-size: 11px; color: #86efac;
+  }
+  .think-box { margin-bottom: 12px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(99, 102, 241, 0.30); background: rgba(15, 21, 42, 0.62); }
+  .think-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; cursor: pointer; user-select: none; font-family: var(--mono); font-size: 11.2px; color: #c7d2fe; background: rgba(99, 102, 241, 0.11); }
+  .think-body { display: none; padding: 10px 13px; max-height: 260px; overflow-y: auto; font-family: var(--mono); font-size: 12px; line-height: 1.55; color: #a5b4fc; white-space: pre-wrap; border-top: 1px solid rgba(99, 102, 241, 0.16); }
+  .think-box.open .think-body { display: block; }
+
+  .org-call-card { margin-bottom: 12px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(167, 139, 250, 0.34); background: rgba(20, 15, 38, 0.62); }
+  .org-call-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 12px; font-family: var(--mono); font-size: 11.5px; color: #ddd6fe; background: rgba(139, 92, 246, 0.12); }
+  .org-call-body { padding: 8px 12px; font-family: var(--mono); font-size: 11.8px; color: #e2e8f0; border-top: 1px solid rgba(167, 139, 250, 0.16); word-break: break-word; }
+
+  /* Receipt Footer */
+  .receipt-bar { margin-top: 12px; padding-top: 9px; border-top: 1px dashed var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .receipt-left, .receipt-right { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pill { padding: 2px 8px; border-radius: 99px; font-weight: 600; font-size: 10.6px; }
+  .pill.GREEN, .pill.CONVERGED { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+  .pill.YELLOW, .pill.SSM_UNSTABLE { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+  .pill.RED, .pill.DIVERGED { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+  .pill.SPEED { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
+  .pill.ORGAN { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; }
+  .pill.DEEP { background: rgba(99, 102, 241, 0.22); color: #c7d2fe; }
+  .pill.MUTED { background: rgba(148, 163, 184, 0.10); color: var(--text-2); font-weight: 500; }
+
+  .mini-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 7px; padding: 2px 8px; font-size: 10.6px; font-family: var(--mono); cursor: pointer; transition: all 0.15s; }
+  .mini-btn:hover { color: #fff; border-color: var(--border-hi); }
+
+  .tel-drawer { display: none; margin-top: 9px; padding: 10px 12px; border-radius: 10px; background: rgba(5, 8, 16, 0.72); border: 1px solid var(--border); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+  .tel-drawer.open { display: grid; }
+  .tel-box { padding: 7px 9px; border-radius: 8px; background: rgba(16, 24, 40, 0.65); border: 1px solid var(--border); }
+  .tel-box .k { font-size: 9.6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
+  .tel-box .v { color: var(--text); }
+
+  .jump-btn { position: absolute; bottom: 142px; left: 50%; transform: translateX(-50%); background: var(--surface-solid); border: 1px solid var(--border-hi); color: var(--accent); padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); display: none; z-index: 20; }
+  .jump-btn.show { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Floating Glass Composer Dock */
+  .dock-wrap { position: absolute; bottom: 0; left: 0; right: 0; padding: 14px 24px 15px; background: linear-gradient(to top, var(--bg) 58%, transparent); display: flex; flex-direction: column; align-items: center; pointer-events: none; z-index: 25; }
+  .dock {
+    position: relative; width: 100%; max-width: 980px; pointer-events: auto;
+    background: var(--glass); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    border: 1px solid var(--border); border-radius: 18px; padding: 8px 10px 8px 11px;
+    display: flex; align-items: flex-end; gap: 7px;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.50); transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  }
+  .dock:focus-within { border-color: var(--border-hi); box-shadow: 0 14px 48px rgba(0, 0, 0, 0.58), 0 0 0 3px rgba(56, 189, 248, 0.10); }
+  .dock textarea { flex: 1; background: transparent; border: none; outline: none; resize: none; color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.5; padding: 7px 6px; min-height: 38px; max-height: 200px; overflow-y: auto; }
+  .dock textarea::placeholder { color: var(--muted); }
+  .dock-btn { height: 38px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); color: var(--text-2); padding: 0 10px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; transition: all 0.16s; }
+  .dock-btn:hover { border-color: var(--border-hi); color: #fff; }
+  .dock-btn.recording { border-color: var(--red); color: #fca5a5; background: rgba(239, 68, 68, 0.18); animation: pulseOrb 1.2s infinite; }
+  @keyframes pulseOrb { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+  .mode-seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; background: rgba(5, 8, 16, 0.72); border: 1px solid var(--border); border-radius: 10px; flex-shrink: 0; }
+  .mode-opt { background: transparent; border: none; color: var(--muted); border-radius: 7px; padding: 5px 8px; font-size: 11px; font-weight: 600; font-family: var(--mono); cursor: pointer; transition: all 0.16s; }
+  .mode-opt:hover { color: var(--text); }
+  .mode-opt.active { background: rgba(56, 189, 248, 0.20); color: #fff; }
+  .mode-opt.active.deep { background: rgba(99, 102, 241, 0.30); color: #e0e7ff; }
+
+  .send-btn { width: 40px; height: 38px; border-radius: 11px; border: none; flex-shrink: 0; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; display: grid; place-items: center; transition: all 0.18s; box-shadow: 0 4px 16px rgba(2, 132, 199, 0.32); }
+  .send-btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
+  .send-btn.stop { background: linear-gradient(135deg, #dc2626, #b91c1c); }
+
+  .popover { position: absolute; bottom: calc(100% + 10px); left: 0; width: 370px; max-width: calc(100vw - 48px); background: var(--surface-solid); border: 1px solid var(--border-hi); border-radius: 14px; padding: 8px; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65); display: none; flex-direction: column; gap: 4px; z-index: 40; }
+  .popover.open { display: flex; animation: tabIn 0.16s var(--ease); }
+  .pop-item { text-align: left; background: transparent; border: 1px solid transparent; border-radius: 9px; padding: 8px 10px; color: var(--text); cursor: pointer; transition: all 0.15s; }
+  .pop-item:hover { background: rgba(56, 189, 248, 0.10); border-color: rgba(56, 189, 248, 0.25); }
+  .pop-item .pt { font-size: 12.5px; font-weight: 600; }
+  .pop-item .ps { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .dock-foot { width: 100%; max-width: 980px; margin-top: 7px; padding: 0 6px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 11px; font-family: var(--mono); color: var(--muted); pointer-events: auto; }
+  .dock-foot label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+
+  /* ==================== FULL-CANVAS TABS (2, 3, 4) ==================== */
+  .page-scroll { flex: 1; overflow-y: auto; padding: 24px 28px 46px; }
+  .page-wrap { width: 100%; max-width: 1260px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .page-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+  .page-head h2 { margin: 0; font-size: 21px; font-weight: 750; letter-spacing: -0.3px; }
+  .page-head p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 15px; padding: 17px 19px; }
+  .panel h3 { margin: 0 0 12px; font-size: 11.8px; text-transform: uppercase; letter-spacing: 0.75px; color: var(--accent); font-weight: 700; }
+  .big-val { font-size: 26px; font-weight: 750; font-family: var(--mono); color: #fff; }
+  .sub-val { font-size: 11.8px; font-family: var(--mono); color: var(--muted); margin-top: 4px; }
+
+  .meter { height: 8px; border-radius: 99px; background: rgba(30, 41, 59, 0.78); overflow: hidden; margin-top: 11px; }
+  .meter > div { height: 100%; border-radius: 99px; transition: width 0.35s var(--ease); }
+  .fill-cyan { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  .fill-amber { background: linear-gradient(90deg, #f59e0b, #22c55e); }
+  .fill-purple { background: linear-gradient(90deg, #6366f1, #a78bfa); }
+  .fill-green { background: linear-gradient(90deg, #16a34a, #4ade80); }
+
+  .data-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+  .data-table th { text-align: left; padding: 9px 9px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600; }
+  .data-table td { padding: 8px 9px; border-bottom: 1px solid rgba(148, 163, 184, 0.08); color: var(--text-2); vertical-align: middle; }
+
+  .primary-btn { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border: none; border-radius: 10px; padding: 9px 15px; font-size: 12.8px; font-weight: 650; cursor: pointer; transition: all 0.18s; }
+  .primary-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .primary-btn.purple { background: linear-gradient(135deg, #7c3aed, #4f46e5); }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 11px; }
+  .bp-chip { background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); border-radius: 99px; padding: 5px 11px; font-size: 11.8px; cursor: pointer; transition: all 0.16s; }
+  .bp-chip:hover { border-color: var(--accent); color: #fff; }
+  .spec-input { width: 100%; min-height: 76px; background: #060a14; color: var(--text); border: 1px solid var(--border); border-radius: 11px; padding: 11px 13px; font-family: var(--sans); font-size: 13.5px; line-height: 1.5; outline: none; resize: vertical; }
+  .spec-input:focus { border-color: var(--border-hi); }
+
+  .dropzone {
+    border: 1.5px dashed var(--border-hi); border-radius: 12px; padding: 18px; text-align: center;
+    background: rgba(56, 189, 248, 0.04); cursor: pointer; transition: all 0.2s;
+  }
+  .dropzone:hover, .dropzone.drag { background: rgba(56, 189, 248, 0.12); border-color: var(--accent); }
+
+  .pipe { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 11px; margin-top: 13px; }
+  .pipe-step { background: rgba(6, 10, 20, 0.8); border: 1px solid var(--border); border-top: 2px solid var(--purple); border-radius: 11px; padding: 12px; font-size: 12.5px; }
+  .pipe-step .st-org { font-family: var(--mono); font-weight: 700; color: #ddd6fe; margin-bottom: 4px; }
+  .pipe-step .st-out { font-family: var(--mono); color: #86efac; margin-top: 6px; font-size: 12px; }
+  .pipe-step .st-sha { font-family: var(--mono); color: var(--muted); margin-top: 4px; font-size: 10.5px; }
+
+  .organ-card { background: rgba(6, 10, 20, 0.78); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+  .organ-card h4 { margin: 0; font-size: 14px; color: #f8fafc; }
+  .organ-card p { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .gen-run-row { display: flex; gap: 7px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+  .gen-arg-input { flex: 1; min-width: 130px; background: #04070f; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: var(--mono); font-size: 11.8px; padding: 6px 9px; outline: none; }
+  .gen-arg-input:focus { border-color: var(--border-hi); }
+
+  .timeline-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 13px; border-radius: 10px; background: rgba(6, 10, 20, 0.78); border: 1px solid var(--border); border-left: 3px solid var(--purple); margin-bottom: 8px; font-family: var(--mono); font-size: 11.8px; }
+  .timeline-item.kind-EPISTEMIC { border-left-color: var(--yellow); }
+  .timeline-item.kind-QR_MOUNT { border-left-color: var(--accent); }
+  .timeline-item.kind-MEMORY { border-left-color: var(--green); }
+  .timeline-item.kind-CALIBRATION { border-left-color: #60a5fa; }
+  .timeline-item.kind-MISSION { border-left-color: #c084fc; }
+  .pill.VERIFIED { background: rgba(34, 197, 94, 0.20); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+  .pill.OPEN_CHAT { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.28); }
+  .pill.VERIFY { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.32); }
+  .pill.ABSTAIN { background: rgba(239, 68, 68, 0.20); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+  .m-dag { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 13px; margin-top: 14px; }
+  .m-step { background: rgba(6, 10, 20, 0.85); border: 1px solid var(--border); border-top: 3px solid var(--muted); border-radius: 13px; padding: 14px; display: flex; flex-direction: column; gap: 8px; transition: all 0.25s var(--ease); }
+  .m-step.st-GATED { border-top-color: var(--accent); }
+  .m-step.st-VERIFIED { border-top-color: var(--green); box-shadow: 0 6px 24px rgba(34, 197, 94, 0.08); }
+  .m-step.st-OPEN_CHAT { border-top-color: #38bdf8; }
+  .m-step.st-VERIFY { border-top-color: var(--yellow); }
+  .m-step.st-ABSTAIN { border-top-color: var(--red); }
+  .m-assim { margin-top: 14px; padding: 15px 18px; border-radius: 13px; background: linear-gradient(135deg, rgba(34, 197, 94, 0.10), rgba(99, 102, 241, 0.12)); border: 1px solid rgba(34, 197, 94, 0.36); }
+  .empty-note { font-size: 12.5px; color: var(--muted); padding: 10px 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP GLASS COCKPIT BAR -->
+  <header class="topbar">
+    <div class="top-left">
+      <button class="icon-btn" onclick="toggleDrawer()" title="Sessions & Memory (Ctrl+B)">&#9776;</button>
+      <div class="brand" onclick="switchTab('chat')">
+        <canvas id="miniAura" width="56" height="56"></canvas>
+        <span class="brand-title">SymbioteOS</span>
+        <span class="brand-ver" id="brandVerBadge">v7.0</span>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="chat" onclick="switchTab('chat')">Chat</button>
+      <button class="tab-btn" data-tab="missions" onclick="switchTab('missions')">
+        Missions <span class="tab-count" id="tabMisCount">0</span>
+      </button>
+      <button class="tab-btn" data-tab="workspace" onclick="switchTab('workspace')">
+        Workspace <span class="tab-count" id="tabWsCount">0</span>
+      </button>
+      <button class="tab-btn" data-tab="telemetry" onclick="switchTab('telemetry')">
+        <span class="tab-dot" id="tabTelDot"></span>Telemetry
+      </button>
+      <button class="tab-btn" data-tab="lab" onclick="switchTab('lab')">
+        Organ Lab <span class="tab-count" id="tabGenCount">0</span>
+      </button>
+      <button class="tab-btn" data-tab="memory" onclick="switchTab('memory')">
+        Merkle Memory <span class="tab-count" id="tabDagCount">0</span>
+      </button>
+    </nav>
+
+    <div class="top-right">
+      <button class="cmd-pill" onclick="openCmdPalette()" title="Command Palette">Ctrl+K</button>
+      <button class="theme-btn" id="themeBtn" onclick="cycleTheme()" title="Switch Ambient Theme">Obsidian</button>
+      <button class="ghost-btn" onclick="newSession()">New Chat</button>
+    </div>
+  </header>
+
+  <!-- SLIDE-OUT SESSIONS & SEMANTIC MEMORY DRAWER -->
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleDrawer(false)"></div>
+  <aside class="drawer" id="sessionDrawer">
+    <div class="drawer-head">
+      <h3>Saved Sessions</h3>
+      <button class="ghost-btn" onclick="newSession(); toggleDrawer(false)">+ New</button>
+    </div>
+    <div class="sess-list" id="sessList">
+      <div class="empty-note">Conversations auto-save here across restarts.</div>
+    </div>
+    <div class="pin-box">
+      <div style="font-size:11px;font-family:var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:0.5px">Pin to Long-Term Memory</div>
+      <input id="pinMemInput" placeholder="Fact or preference to remember across sessions..." onkeydown="if(event.key==='Enter') pinMemoryFromInput()" />
+      <button class="ghost-btn" onclick="pinMemoryFromInput()">Embed &amp; Pin (Qwen4 GPU)</button>
+      <div id="pinMemStatus" class="sub-val" style="margin:0;color:#86efac"></div>
+    </div>
+  </aside>
+
+  <!-- CTRL+K SPOTLIGHT COMMAND PALETTE -->
+  <div class="cmd-overlay" id="cmdOverlay" onclick="if(event.target===this) closeCmdPalette()">
+    <div class="cmd-modal">
+      <input class="cmd-input" id="cmdInput" placeholder="Type a command, tab, organ, theme, or session..." oninput="renderCmdList()" onkeydown="onCmdKey(event)" />
+      <div class="cmd-list" id="cmdList"></div>
+    </div>
+  </div>
+
+  <!-- QR ORGAN CARTRIDGE STICKER MODAL -->
+  <div class="qr-overlay" id="qrOverlay" onclick="if(event.target===this) closeQrModal()">
+    <div class="qr-card">
+      <h3 style="margin:0;font-size:15px;color:#fff" id="qrModalTitle">OBP-QR-1.0 Organ Cartridge</h3>
+      <div class="sub-val" id="qrModalMeta">Signed SHA-256 scannable Python organ sticker</div>
+      <img id="qrModalImg" alt="QR Organ Cartridge" />
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:8px">
+        <a class="primary-btn" id="qrDownloadLink" download="organ.qr.png" style="text-decoration:none">Download PNG Sticker</a>
+        <button class="ghost-btn" onclick="closeQrModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="views">
+    <!-- ==================== TAB 1: CHAT SANCTUARY ==================== -->
+    <section class="view active" id="view-chat">
+      <div class="chat-scroll" id="chatScroll">
+        <div class="chat-col" id="chatCol">
+          <div class="hero" id="welcomeHero">
+            <canvas id="heroAura" width="248" height="248"></canvas>
+            <h2>Welcome home, James.</h2>
+            <p>
+              <strong>SymbioteOS v7.0</strong> is online with exclusive-GPU <code>Qwen4-55.5B</code> (512t bounded System-2 + <code>q8_0</code> KV),
+              AVX-512 BF16 CPU <code>Mamba SSM</code> sentinel, Law 24 Two-Sphere Metacognition, Endosymbiotic Missions, Sandboxed Workspace Diffs, Spatial Constellation Memory, and signed QR Organ Cartridges.
+            </p>
+            <div class="starter-grid">
+              <div class="starter-card" onclick="usePrompt('Report your live v4.0 calibrated telemetry right now across Qwen4-55.5B (GPU) and Mamba-130M (CPU-SSM), including NO_ORGAN_COVERAGE and CrossState.')">
+                <span class="starter-tag">v4.0 Calibrated Sense</span>
+                <span class="starter-title">Inspect Live v4.0 Core</span>
+                <span class="starter-desc">Verify 3-state cross-species gating, ~40ms BF16 Mamba, and NO_ORGAN_COVERAGE live.</span>
+              </div>
+              <div class="starter-card" onclick="usePrompt('If I invest $14,750 at 6.85% annual interest compounded monthly for 19 years, what is the exact final balance and total interest earned?')">
+                <span class="starter-tag">Autonomous Organ 16</span>
+                <span class="starter-title">Plain-English Exact Math</span>
+                <span class="starter-desc">Watch Qwen4 autonomously call the AST Python sandbox with a Merkle SHA-256 receipt.</span>
+              </div>
+              <div class="starter-card" onclick="usePrompt('Alice is taller than Bob. Bob is taller than Cara. Cara is taller than Alice. Who is tallest?')">
+                <span class="starter-tag">Organ 17 + 18</span>
+                <span class="starter-title">UNSAT Honesty Trap</span>
+                <span class="starter-desc">Prove impossibility formally and refuse to hallucinate with a RED epistemic receipt.</span>
+              </div>
+              <div class="starter-card" onclick="usePrompt('3D SE(3) maneuver: move forward 4, pitch up, move forward 3, yaw left, move forward 2. What are the exact final coordinates?')">
+                <span class="starter-tag">Organ 20 Genesis</span>
+                <span class="starter-title">3D SE(3) Kinematics</span>
+                <span class="starter-desc">Compute exact 3D rigid-body spatial coordinates via mounted Genesis organ.</span>
+              </div>
+              <div class="starter-card" onclick="usePrompt('Directed edges: HubA->HubB (cost 5), HubB->HubD (cost 3), HubA->HubC (cost 2), HubC->HubD (cost 4), HubA->HubD (cost 12). Shortest path from HubA to HubD?')">
+                <span class="starter-tag">Organ 19 Genesis</span>
+                <span class="starter-title">Directed Graph Dijkstra</span>
+                <span class="starter-desc">Solve shortest path deterministically and log the verified hop into persistent memory.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="jump-btn" id="jumpBtn" onclick="scrollToBottom(true)">&#8595; Jump to latest</button>
+
+      <!-- Floating Glass Composer Dock -->
+      <div class="dock-wrap">
+        <div class="dock">
+          <div class="popover" id="quickPop">
+            <button class="pop-item" onclick="usePrompt('Report your live v4.0 calibrated telemetry right now across Qwen4-55.5B (GPU) and Mamba-130M (CPU-SSM), including NO_ORGAN_COVERAGE and CrossState.')">
+              <div class="pt">Inspect Live v4.0 Core</div>
+              <div class="ps">Verify 3-state cross-species gate + NO_ORGAN_COVERAGE</div>
+            </button>
+            <button class="pop-item" onclick="usePrompt('If I invest $14,750 at 6.85% annual interest compounded monthly for 19 years, what is the exact final balance and total interest earned?')">
+              <div class="pt">Autonomous Organ 16 (Exact Math)</div>
+              <div class="ps">Plain-English -> AST Python sandbox + Merkle receipt</div>
+            </button>
+            <button class="pop-item" onclick="usePrompt('Alice is taller than Bob. Bob is taller than Cara. Cara is taller than Alice. Who is tallest?')">
+              <div class="pt">Organ 18 UNSAT Honesty Trap</div>
+              <div class="ps">Impossible ordering cycle -> zero-hallucination abstention</div>
+            </button>
+            <button class="pop-item" onclick="usePrompt('3D SE(3) maneuver: move forward 4, pitch up, move forward 3, yaw left, move forward 2. What are the exact final coordinates?')">
+              <div class="pt">Organ 20 (3D SE(3) Kinematics)</div>
+              <div class="ps">Exact 3D trajectory coordinates</div>
+            </button>
+            <button class="pop-item" onclick="usePrompt('Directed edges: HubA->HubB (cost 5), HubB->HubD (cost 3), HubA->HubC (cost 2), HubC->HubD (cost 4), HubA->HubD (cost 12). Shortest path from HubA to HubD?')">
+              <div class="pt">Organ 19 (Graph Dijkstra)</div>
+              <div class="ps">Exact directed shortest path cost</div>
+            </button>
+          </div>
+
+          <button class="dock-btn" id="popBtn" onclick="togglePopover(event)" title="Quick Organ Tests">+ Tests</button>
+          <div class="mode-seg" title="Cognitive Mode (System-1 Fast vs Bounded 512t System-2 Deep)">
+            <button class="mode-opt active" data-mode="auto" onclick="setThinkMode('auto')">Auto</button>
+            <button class="mode-opt" data-mode="fast" onclick="setThinkMode('fast')">Fast</button>
+            <button class="mode-opt deep" data-mode="deep" onclick="setThinkMode('deep')">Deep</button>
+          </div>
+          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v7.0..."></textarea>
+          <button class="dock-btn" id="micBtn" onclick="toggleMic()" title="Voice Input (Speech-to-Text)">Mic</button>
+          <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
+        </div>
+
+        <div class="dock-foot">
+          <span id="microStatus">Online | SymbioteOS v7.0 Spatial Endosymbiotic Core</span>
+          <div style="display:flex;align-items:center;gap:14px">
+            <label><input type="checkbox" id="autoExpandTel" /> Auto-expand telemetry</label>
+            <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..6 Tabs</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ENDOSYMBIOTIC MISSIONS ==================== -->
+    <section class="view" id="view-missions">
+      <div class="page-scroll">
+        <div class="page-wrap">
+          <div class="page-head">
+            <div>
+              <h2>Endosymbiotic Multi-Agent Missions</h2>
+              <p>Verified Planner, Coder/Genesis, Adversarial Critic, and Research agents sharing one GPU. Every verified mission permanently upgrades your Organs, Organ 18 calibration, Semantic Memory, and Sleep Harvest.</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>Launch a Verified Multi-Step Mission</h3>
+            <div class="chip-row">
+              <button class="bp-chip" onclick="setMissionGoal('Compute the exact monthly payment and total interest on a $42,500 loan at 6.4% APR over 60 months, cross-verify independently, and calculate how many kWh of electricity at $0.16/kWh the total interest alone equals.')">Loan + Energy Audit</button>
+              <button class="bp-chip" onclick="setMissionGoal('Synthesize and Crucible-verify a new permanent Python organ solve(x) for fast-doubling Fibonacci(n) mod m (verify solve((10, 1000)) == 55 and solve((50, 1000000007)) == 586268941), then explain its complexity.')">Endosymbiotic Genesis Mission</button>
+              <button class="bp-chip" onclick="setMissionGoal('Verify exact business days between 2026-01-01 and 2026-12-20, compute the exact SHA-256 hash of SymbioteOS-v5, and summarize all verified results cleanly.')">Multi-Organ Verification Chain</button>
+            </div>
+            <textarea class="spec-input" id="missionGoal" placeholder="Describe a multi-step engineering, math, forensic, or organ-synthesis goal...">Compute the exact monthly payment and total interest on a $42,500 loan at 6.4% APR over 60 months, cross-verify independently, and calculate how many kWh of electricity at $0.16/kWh the total interest alone equals.</textarea>
+            <div style="margin-top:11px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+              <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+                <button class="primary-btn purple" id="btnMission" onclick="launchMission()">Launch Endosymbiotic Mission</button>
+                <label style="font-size:12px;color:var(--text-2);display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+                  <input type="checkbox" id="chkAllowGen" checked /> Allow Autonomous Organ Genesis
+                </label>
+              </div>
+              <span class="sub-val" id="misStatus" style="margin:0">Organ 18 Pre-Flight Gate + Adversarial Critic + Anti-Ouroboros Sleep Filter active.</span>
+            </div>
+
+            <div id="missionDagBoard" class="m-dag"></div>
+            <div id="missionAssimBox"></div>
+            <div id="missionFinalBox" style="margin-top:14px"></div>
+          </div>
+
+          <div class="panel">
+            <h3>Completed Endosymbiotic Missions</h3>
+            <div id="missionHistList"><div class="empty-note">No missions launched yet in this session. Pick a blueprint above to watch Planner, Coder, and Adversarial Critic run live.</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SANDBOXED WORKSPACE DIFF STUDIO (v7.0) ==================== -->
+    <section class="view" id="view-workspace">
+      <div class="page-scroll">
+        <div class="page-wrap">
+          <div class="page-head">
+            <div>
+              <h2>Sandboxed Workspace Diff Studio</h2>
+              <p>Read-only code inspection, sandboxed pytest verification, and AST-checked unified diffs with SHA-256 optimistic locking. Zero silent writes: every edit requires explicit approval and seals into the Merkle DAG.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="primary-btn" id="btnWsPytest" onclick="runWorkspacePytest()">Run Sandboxed Pytest</button>
+              <button class="ghost-btn" onclick="loadWorkspaceFiles()">Refresh Tree</button>
+            </div>
+          </div>
+
+          <div class="ws-grid">
+            <div class="panel">
+              <h3>Workspace Files</h3>
+              <div class="sub-val" id="wsRootLabel" style="word-break:break-all;margin-bottom:8px">Loading sandbox root...</div>
+              <div class="ws-tree" id="wsFileTree"><div class="empty-note">Click Refresh Tree to inspect sandbox files.</div></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div class="panel">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                  <h3 style="margin:0" id="wsActiveFileTitle">Code Inspector (Read-Only)</h3>
+                  <span class="pill MUTED" id="wsActiveSha">No file selected</span>
+                </div>
+                <pre id="wsCodeView" style="max-height:240px;overflow:auto;margin:0;padding:10px;border-radius:10px;background:rgba(4,7,14,0.85);border:1px solid var(--border);font-family:var(--mono);font-size:11.5px;color:#dbeafe">Select any file from the left tree to inspect it or propose a surgical diff.</pre>
+              </div>
+
+              <div class="panel">
+                <h3>Propose Surgical Diff (Zero Disk Write Until Approved)</h3>
+                <div class="gen-run-row" style="margin-bottom:8px">
+                  <input class="gen-arg-input" id="wsDiffInstr" placeholder="Describe an exact minimal edit for the selected file..." />
+                  <button class="primary-btn purple" id="btnWsPropose" onclick="proposeWorkspaceDiff()">Propose Diff</button>
+                </div>
+                <div id="wsPytestOut" style="margin-bottom:8px"></div>
+                <div id="wsProposalBox"><div class="empty-note">Pending unified diff proposals appear here with AST validation and Approve/Reject controls.</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: NEURAL TELEMETRY & SPATIAL AVIONICS ==================== -->
+    <section class="view" id="view-telemetry">
+      <div class="page-scroll">
+        <div class="page-wrap">
+          <div class="page-head">
+            <div>
+              <h2>Live Cross-Species Avionics &amp; Oscilloscope</h2>
+              <p>Calibrated v4.0 instrumentation: absolute NO_ORGAN_COVERAGE gate, 3-state cross-species gating, and live drift waveforms.</p>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="primary-btn" id="btnCal" onclick="runCalibration()">Run 8-Probe Empirical Calibration</button>
+              <button class="ghost-btn" onclick="fetchStatus()">Refresh</button>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div class="panel">
+              <h3>Qwen4-55.5B (GPU) Law 18 Gate</h3>
+              <div class="big-val" id="telQ55Val">--</div>
+              <div class="sub-val" id="telQ55Sub">Coverage &amp; raw vs effective margin</div>
+              <div class="meter"><div class="fill-amber" id="telQ55Bar" style="width:0%"></div></div>
+            </div>
+            <div class="panel">
+              <h3>Mamba-130M (CPU BF16 ~40ms)</h3>
+              <div class="big-val" id="telMambaVal">--</div>
+              <div class="sub-val" id="telMambaSub">Shift-weighted effective confidence</div>
+              <div class="meter"><div class="fill-cyan" id="telMambaBar" style="width:0%"></div></div>
+            </div>
+            <div class="panel">
+              <h3>3-State Cross-Species Gate</h3>
+              <div class="big-val" id="telAgreeVal">--</div>
+              <div class="sub-val" id="telAgreeSub">CONVERGED | SSM_UNSTABLE | DIVERGED</div>
+              <div class="meter"><div class="fill-purple" id="telAgreeBar" style="width:0%"></div></div>
+            </div>
+            <div class="panel">
+              <h3>Organ 18 Calibrated Verdict</h3>
+              <div class="big-val" id="telOrg18Val">--</div>
+              <div class="sub-val" id="telOrg18Sub">Bounded System-2 &amp; abstention control</div>
+              <div class="meter"><div class="fill-green" id="telOrg18Bar" style="width:0%"></div></div>
+            </div>
+          </div>
+
+          <!-- Rolling Endosymbiotic Empirical Reliability & Spatial Phase-Space Scope (v6.0) -->
+          <div class="grid-2">
+            <div class="panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+                <h3 style="margin:0">Dual-Species Phase-Space Lissajous Scope</h3>
+                <span class="pill SPEED" id="lissajousStatePill">PHASE LOCK</span>
+              </div>
+              <canvas id="lissajousCanvas" class="spatial-canvas" width="520" height="220"></canvas>
+              <div class="sub-val" id="lissajousSub" style="margin-top:6px">X-axis: Qwen4-55.5B GPU Transformer | Y-axis: Orthogonal CPU Mamba SSM (live harmonic lock vs phase-slip)</div>
+            </div>
+
+            <div class="panel">
+              <h3>Live Reliability Calibration Diagram (4-Bin Empirical ECE)</h3>
+              <div id="calStatsStrip" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+                <span class="pill MUTED">Verified Outcomes (N): 0</span>
+                <span class="sub-val" style="margin:0">Run Organ calls or Missions to accumulate ground-truth ECE.</span>
+              </div>
+              <div id="reliabilitySvgWrap" style="width:100%;height:178px;background:rgba(4,7,14,0.8);border:1px solid var(--border);border-radius:11px;display:grid;place-items:center;overflow:hidden">
+                <span class="empty-note">Reliability curve populates once verified outcomes arrive.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- LIVE MULTI-TURN NEURAL OSCILLOSCOPE -->
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+              <h3 style="margin:0">Live Multi-Turn Neural Oscilloscope</h3>
+              <div style="display:flex;gap:14px;font-family:var(--mono);font-size:11px">
+                <span style="color:#4ade80">&#9632; Organ 18 P(correct)</span>
+                <span style="color:#38bdf8">&#9632; Graded Agreement</span>
+                <span style="color:#f59e0b">&#9632; Mamba SSM Shift</span>
+              </div>
+            </div>
+            <div id="oscWrap" style="width:100%;height:190px;background:rgba(4,7,14,0.75);border:1px solid var(--border);border-radius:11px;overflow:hidden;display:grid;place-items:center">
+              <span class="empty-note">Chat across 2+ turns to plot live Organ 18, Graded Agreement, and SSM Shift drift waveforms.</span>
+            </div>
+          </div>
+
+          <!-- Empirical Calibration Results -->
+          <div class="panel" id="calPanel" style="display:none">
+            <h3>Empirical Organ 18 Calibration Audit (8 Live Probes)</h3>
+            <div id="calSummary" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
+            <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Kind</th><th>Prompt</th><th>Coverage</th><th>Raw / Eff Margin</th><th>CrossState</th><th>Shift</th><th>Organ 18</th><th>Sense</th></tr></thead><tbody id="calBody"></tbody></table></div>
+          </div>
+
+          <div class="panel">
+            <h3>Turn-by-Turn Telemetry Audit Log</h3>
+            <div style="overflow-x:auto">
+              <table class="data-table">
+                <thead>
+                  <tr><th>#</th><th>Time</th><th>Prompt</th><th>Organ 18</th><th>Coverage (Raw Margin)</th><th>Mamba EffConf / Shift</th><th>CrossState (Graded)</th><th>Speed</th><th>SHA</th></tr>
+                </thead>
+                <tbody id="turnTableBody">
+                  <tr><td colspan="9" class="empty-note">No turns recorded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: ORGAN LAB + QR CARTRIDGE FORGE ==================== -->
+    <section class="view" id="view-lab">
+      <div class="page-scroll">
+        <div class="page-wrap">
+          <div class="page-head">
+            <div>
+              <h2>Organ Lab &amp; Signed QR Organ Cartridge Forge</h2>
+              <p>Synthesize permanent Python organs on GPU, export them as scannable SHA-256 QR stickers (&lt;2.9 KB), or drop any QR sticker to Crucible-verify and hot-mount.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- Custom Organ Genesis Studio -->
+            <div class="panel">
+              <h3>Custom Organ Genesis Studio (Qwen4-55.5B + AST Crucible)</h3>
+              <div class="chip-row">
+                <button class="bp-chip" onclick="setGenesisSpec('Compute the exact modular inverse of a modulo m using the Extended Euclidean Algorithm (raise ValueError if gcd(a,m)!=1), verify solve((3, 11)) == 4 and solve((7, 26)) == 15.')">Modular Inverse</button>
+                <button class="bp-chip" onclick="setGenesisSpec('Compute the exact integer determinant of any 3x3 matrix given as a list of 3 lists of 3 ints, verify solve([[1,2,3],[0,1,4],[5,6,0]]) == 1 and solve([[2,0,0],[0,3,0],[0,0,4]]) == 24.')">3x3 Determinant</button>
+                <button class="bp-chip" onclick="setGenesisSpec('Given a directed graph as (nodes, edges), return a valid topological ordering list or None if a cycle exists using Kahn algorithm. Verify DAG returns valid order and cycle returns None.')">Topological Sort</button>
+                <button class="bp-chip" onclick="setGenesisSpec('Merge all overlapping closed integer intervals [[start, end], ...] and return sorted disjoint intervals. Verify solve([[1,3],[2,6],[8,10],[15,18]]) == [[1,6],[8,10],[15,18]].')">Interval Merger</button>
+              </div>
+              <textarea class="spec-input" id="genesisSpec">Compute the exact modular inverse of a modulo m using the Extended Euclidean Algorithm (raise ValueError if gcd(a,m)!=1), verify solve((3, 11)) == 4 and solve((7, 26)) == 15.</textarea>
+              <div style="margin-top:11px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                <button class="primary-btn purple" id="btnGen" onclick="runGenesisLab()">Synthesize &amp; Crucible-Verify</button>
+                <span class="sub-val" style="margin:0">Saves permanently to disk &amp; enables QR sticker export.</span>
+              </div>
+              <div id="genesisOut" style="margin-top:14px"></div>
+            </div>
+
+            <!-- QR Cartridge Import & 3-Organ DAG -->
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div class="panel">
+                <h3>Import &amp; Mount Signed QR Organ Cartridge (OBP-QR-1.0)</h3>
+                <div class="dropzone" id="qrDrop" onclick="document.getElementById('qrFileInput').click()">
+                  <div style="font-size:13.5px;font-weight:650;color:#fff">Drop a <code>.qr.png</code> Organ Sticker here (or click to browse)</div>
+                  <div class="sub-val">Pure-Python ISO 18004 Decode -&gt; Reed-Solomon Check -&gt; SHA-256 Verify -&gt; AST Crucible -&gt; Hot-Mount</div>
+                  <input type="file" id="qrFileInput" accept="image/png" style="display:none" onchange="handleQrFile(this.files[0])" />
+                </div>
+                <div id="qrImportOut" style="margin-top:10px"></div>
+              </div>
+
+              <div class="panel">
+                <h3>Live 3-Organ Chained Merkle DAG Pipeline</h3>
+                <p style="margin:0 0 11px;font-size:12.8px;color:var(--muted)">Chains Organ 19 Dijkstra -&gt; Organ 20 3D SE(3) -&gt; Organ 16 Python with persistent SHA-256 Merkle hashing.</p>
+                <button class="primary-btn" id="btnDag" onclick="runDagLab()">Run 3-Organ Chained Pipeline</button>
+                <div id="dagOut" style="margin-top:10px"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Automated Blind-Spot Cluster Miner (v7.0) -->
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+              <div>
+                <h3 style="margin:0">Automated Blind-Spot Cluster Miner (Organ Evolution Radar)</h3>
+                <div class="sub-val" style="margin-top:3px">Scans persistent Merkle ledger &amp; calibration logs for recurring uncovered domains and proposes new permanent QR organs.</div>
+              </div>
+              <button class="primary-btn" id="btnMineBlind" onclick="mineBlindSpots()">Mine Blind Spots</button>
+            </div>
+            <div id="blindSpotMinerList" style="display:flex;flex-direction:column;gap:8px">
+              <div class="empty-note">Click "Mine Blind Spots" to scan your Merkle ledger for candidate Genesis organs.</div>
+            </div>
+          </div>
+
+          <!-- Persistent Hot-Mounted Genesis Organs -->
+          <div class="panel">
+            <h3>Persistent Hot-Mounted Genesis Organs (Live Callable + QR Export)</h3>
+            <div id="mountedGenList" class="grid-2">
+              <div class="empty-note">Synthesize an organ above or drop a QR Cartridge PNG to permanently mount Organ_21+.</div>
+            </div>
+          </div>
+
+          <!-- Core Mounted Organs -->
+          <div class="panel">
+            <h3>Core Mounted Coprocessor Organs (0.000000b Chat KL)</h3>
+            <div class="grid-4">
+              <div class="organ-card"><div><span class="pill ORGAN">Organ 16</span><h4 style="margin-top:7px">AST Python Sandbox</h4><p>Deterministic execution engine with zero network or filesystem escape.</p></div><button class="ghost-btn" onclick="testOrganInChat('If I invest $14,750 at 6.85% annual interest compounded monthly for 19 years, what is the exact final balance and total interest earned?')">Test Auto-Call -&gt;</button></div>
+              <div class="organ-card"><div><span class="pill ORGAN">Organ 17</span><h4 style="margin-top:7px">Exact SAT / CSP</h4><p>Constraint satisfaction and formal UNSAT contradiction detection.</p></div><button class="ghost-btn" onclick="testOrganInChat('Alice is taller than Bob. Bob is taller than Cara. Cara is taller than Alice. Who is tallest?')">Test UNSAT -&gt;</button></div>
+              <div class="organ-card"><div><span class="pill GREEN">Organ 18</span><h4 style="margin-top:7px">Calibrated Metacognition</h4><p>3-state cross-species gate + NO_ORGAN_COVERAGE + bounded 512t System-2.</p></div><button class="ghost-btn" onclick="testOrganInChat('Report your live v4.0 calibrated telemetry right now across Qwen4-55.5B (GPU) and Mamba-130M (CPU-SSM), including NO_ORGAN_COVERAGE and CrossState.')">Inspect Live -&gt;</button></div>
+              <div class="organ-card"><div><span class="pill ORGAN">Organ 19</span><h4 style="margin-top:7px">Directed Graph Dijkstra</h4><p>AI-synthesized exact shortest-path organ (Proof 11 verified).</p></div><button class="ghost-btn" onclick="testOrganInChat('Directed edges: HubA->HubB (cost 5), HubB->HubD (cost 3), HubA->HubC (cost 2), HubC->HubD (cost 4), HubA->HubD (cost 12). Shortest path from HubA to HubD?')">Test Graph -&gt;</button></div>
+              <div class="organ-card"><div><span class="pill ORGAN">Organ 20</span><h4 style="margin-top:7px">3D SE(3) Kinematics</h4><p>AI-synthesized rigid-body 3D rotation &amp; translation engine.</p></div><button class="ghost-btn" onclick="testOrganInChat('3D SE(3) maneuver: move forward 4, pitch up, move forward 3, yaw left, move forward 2. What are the exact final coordinates?')">Test 3D SE(3) -&gt;</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: PERSISTENT MERKLE MEMORY ==================== -->
+    <section class="view" id="view-memory">
+      <div class="page-scroll">
+        <div class="page-wrap">
+          <div class="page-head">
+            <div>
+              <h2>Persistent Merkle Ledger &amp; Long-Term Semantic Memory</h2>
+              <p>Survives restarts on disk. Logs both verified organ receipts and first-class Organ 18 epistemic drift leaves.</p>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="ghost-btn" onclick="copyAuditJson(this)">Copy Audit JSON</button>
+              <button class="ghost-btn" onclick="fetchStatus()">Refresh</button>
+            </div>
+          </div>
+
+          <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+            <div>
+              <h3 style="margin-bottom:4px">Persistent Merkle Root (SHA-256)</h3>
+              <div style="font-family:var(--mono);font-size:13.2px;color:#fff;word-break:break-all" id="memRoot">--</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="pill GREEN" id="memValidPill">CHAIN VERIFIED</span>
+              <span class="pill MUTED" id="memHopsPill">0 hops</span>
+            </div>
+          </div>
+
+          <!-- Interactive Spatial Knowledge & Merkle Constellation Canvas (v6.0) -->
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+              <h3 style="margin:0">Interactive Knowledge &amp; Merkle Constellation</h3>
+              <div style="display:flex;gap:12px;font-family:var(--mono);font-size:11px">
+                <span style="color:#38bdf8">&#9679; Core</span>
+                <span style="color:#c084fc">&#9679; QR Organs</span>
+                <span style="color:#4ade80">&#9679; Semantic Memory</span>
+                <span style="color:#fbbf24">&#9679; Merkle Hops</span>
+              </div>
+            </div>
+            <canvas id="constellationCanvas" class="constellation-canvas" width="960" height="320"></canvas>
+            <div id="constellationInspector" class="sub-val" style="margin-top:7px;color:#dbeafe">Click any node in the constellation to inspect its SHA-256 receipt and provenance.</div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <h3>Long-Term Semantic Memory Bank (<span id="memSemCount">0</span>)</h3>
+              <div class="gen-run-row" style="margin-bottom:10px">
+                <input class="gen-arg-input" id="tabMemInput" placeholder="Pin a verified fact, project goal, or preference..." onkeydown="if(event.key==='Enter') pinMemoryFromTab()" />
+                <button class="primary-btn" onclick="pinMemoryFromTab()">Pin</button>
+              </div>
+              <div id="memSemList"><div class="empty-note">Pinned facts embed on Qwen4 GPU and auto-recall in Chat when relevant (cos &gt;= 0.72).</div></div>
+            </div>
+            <div class="panel">
+              <h3>Chronological Persistent Merkle DAG (Organ + Epistemic + QR)</h3>
+              <div id="memDagList" style="max-height:340px;overflow-y:auto"><div class="empty-note">No hops logged yet.</div></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel"><h3>Sleep Consolidation Harvest Queue (<span id="memSleepCount">0</span>)</h3><div id="memSleepList"><div class="empty-note">Verified organ outputs collect here for Gen 2 shadow consolidation.</div></div></div>
+            <div class="panel"><h3>Organ 18 Episodic Blind-Spot Buffer (<span id="memBlindCount">0</span>)</h3><div id="memBlindList"><div class="empty-note">RED contradictions and OOD blind spots log here.</div></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const chatScroll = document.getElementById('chatScroll');
+const chatCol = document.getElementById('chatCol');
+const welcomeHero = document.getElementById('welcomeHero');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+const jumpBtn = document.getElementById('jumpBtn');
+const quickPop = document.getElementById('quickPop');
+const microStatus = document.getElementById('microStatus');
+const autoExpandTel = document.getElementById('autoExpandTel');
+
+let history = [];
+let activeSessionId = 'sess_' + Date.now();
+let activeTab = 'chat';
+let thinkMode = 'auto';
+let isStreaming = false;
+let currentAbort = null;
+let latestStatus = {};
+let userNearBottom = true;
+let cmdSelIdx = 0;
+let recognition = null;
+
+/* ---------- Ambient Themes ---------- */
+const THEMES = [
+  { id: 'obsidian', label: 'Obsidian' },
+  { id: 'hyperion', label: 'Hyperion' },
+  { id: 'amber', label: 'Amber' },
+];
+let themeIdx = Math.max(0, THEMES.findIndex((t) => t.id === (localStorage.getItem('symbiote_theme') || 'obsidian')));
+function applyTheme(idx) {
+  themeIdx = ((idx % THEMES.length) + THEMES.length) % THEMES.length;
+  const th = THEMES[themeIdx];
+  document.documentElement.setAttribute('data-theme', th.id);
+  document.getElementById('themeBtn').textContent = th.label;
+  localStorage.setItem('symbiote_theme', th.id);
+}
+function cycleTheme() { applyTheme(themeIdx + 1); }
+applyTheme(themeIdx);
+
+/* ---------- Living Dual-Species Neural Aura (60fps Canvas) ---------- */
+const auraState = { mode: 'GREEN', energy: 0.35, phase: 0, gradedAgree: 0.96, ssmShift: 0.28, crossState: 'CONVERGED' };
+let constellationNodes = [];
+
+function drawLissajous(t) {
+  const c = document.getElementById('lissajousCanvas');
+  if (!c || activeTab !== 'telemetry') return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height, cx = w / 2, cy = h / 2;
+  ctx.fillStyle = 'rgba(4, 7, 14, 0.24)';
+  ctx.fillRect(0, 0, w, h);
+
+  // Grid crosshair
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, cy); ctx.lineTo(w, cy);
+  ctx.moveTo(cx, 0); ctx.lineTo(cx, h);
+  ctx.stroke();
+
+  const agree = Math.max(0.1, Math.min(1.0, auraState.gradedAgree || 0.95));
+  const shift = Math.max(0.05, Math.min(1.0, auraState.ssmShift || 0.28));
+  const fx = 3.0;
+  const fy = auraState.crossState === 'CONVERGED' ? 2.0 : (auraState.crossState === 'SSM_UNSTABLE' ? 4.35 : 2.65);
+  const delta = t * (0.7 + shift * 2.2) + (1.0 - agree) * Math.PI;
+  const rx = w * 0.38, ry = h * 0.38;
+
+  const col = auraState.crossState === 'SSM_UNSTABLE' ? '#f87171' : (auraState.crossState === 'DIVERGED' ? '#fbbf24' : '#38bdf8');
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  for (let i = 0; i <= 260; i++) {
+    const a = (i / 260) * Math.PI * 2;
+    const jitter = auraState.crossState === 'SSM_UNSTABLE' ? Math.sin(a * 11 + t * 8) * 7 : 0;
+    const x = cx + Math.sin(fx * a + delta) * rx + jitter;
+    const y = cy + Math.sin(fy * a) * ry;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Leading beam dot
+  const tipA = (t * 1.4) % (Math.PI * 2);
+  const tx = cx + Math.sin(fx * tipA + delta) * rx;
+  const ty = cy + Math.sin(fy * tipA) * ry;
+  ctx.beginPath(); ctx.arc(tx, ty, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+}
+
+function renderReliabilityDiagram(cs) {
+  const wrap = document.getElementById('reliabilitySvgWrap');
+  if (!wrap) return;
+  const bins = Array.isArray(cs?.bins) ? cs.bins : [];
+  if (!cs || !cs.n || !bins.length) {
+    wrap.innerHTML = '<span class="empty-note">Run Organ calls or Missions to populate live 4-bin reliability calibration.</span>';
+    return;
+  }
+  const W = 440, H = 172, pL = 42, pR = 20, pT = 16, pB = 28;
+  const pw = W - pL - pR, ph = H - pT - pB;
+  const xAt = (v) => pL + v * pw;
+  const yAt = (v) => pT + (1 - v) * ph;
+  let bars = '';
+  let pts = [];
+  bins.forEach((b) => {
+    const bw = pw * 0.19;
+    const bx = xAt(b.mid) - bw / 2;
+    if (b.n > 0 && b.accuracy != null) {
+      const by = yAt(b.accuracy);
+      const bh = (pT + ph) - by;
+      bars += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="rgba(56,189,248,0.34)" stroke="#38bdf8" stroke-width="1.4"><title>Bin ${b.range}: acc=${(b.accuracy*100).toFixed(1)}% (n=${b.n})</title></rect>`;
+      bars += `<text x="${xAt(b.mid).toFixed(1)}" y="${Math.max(pT + 11, by - 4).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-family="monospace">n=${b.n}</text>`;
+      pts.push(`${xAt(b.mean_p).toFixed(1)},${by.toFixed(1)}`);
+    }
+    bars += `<text x="${xAt(b.mid).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#7c90b0" font-size="9" font-family="monospace">${b.range}</text>`;
+  });
+  const lineHtml = pts.length >= 2 ? `<polyline points="${pts.join(' ')}" fill="none" stroke="#4ade80" stroke-width="2.2"/>` : '';
+  wrap.innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">` +
+      `<line x1="${pL}" y1="${pT+ph}" x2="${pL+pw}" y2="${pT+ph}" stroke="rgba(148,163,184,0.28)"/>` +
+      `<line x1="${pL}" y1="${pT}" x2="${pL}" y2="${pT+ph}" stroke="rgba(148,163,184,0.28)"/>` +
+      `<line x1="${xAt(0)}" y1="${yAt(0)}" x2="${xAt(1)}" y2="${yAt(1)}" stroke="rgba(148,163,184,0.45)" stroke-dasharray="4,4"/>` +
+      `<text x="6" y="${pT+6}" fill="#7c90b0" font-size="9" font-family="monospace">100%</text>` +
+      `<text x="12" y="${pT+ph}" fill="#7c90b0" font-size="9" font-family="monospace">0%</text>` +
+      bars + lineHtml +
+    `</svg>`;
+}
+
+function drawConstellation(t) {
+  const c = document.getElementById('constellationCanvas');
+  if (!c || activeTab !== 'memory') return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height, cx = w / 2, cy = h / 2;
+  ctx.clearRect(0, 0, w, h);
+
+  const organs = (latestStatus.genesis_organs || []).slice(-10);
+  const mems = (latestStatus.memories || []).slice(-8);
+  const hops = (latestStatus.dag_log || []).slice(-10);
+
+  const nodes = [{ x: cx, y: cy, r: 16, col: '#38bdf8', label: 'SymbioteOS v7.0', detail: `Merkle Root: ${String(latestStatus.dag_root || '--').slice(0, 20)} | Hops: ${latestStatus.dag_hops || 0}` }];
+
+  // Inner ring: Permanent QR Organs
+  const rOrg = 82;
+  organs.forEach((g, i) => {
+    const a = (i / Math.max(1, organs.length)) * Math.PI * 2 + t * 0.08;
+    nodes.push({ x: cx + Math.cos(a) * rOrg, y: cy + Math.sin(a) * rOrg * 0.78, r: 8.5, col: '#c084fc', label: g.name.replace('Organ_', 'O'), detail: `QR Organ ${g.name} | SHA:${g.sha} | ${g.spec}` });
+  });
+  // Middle ring: Semantic Memories
+  const rMem = 152;
+  mems.forEach((m, i) => {
+    const a = (i / Math.max(1, mems.length)) * Math.PI * 2 - t * 0.05 + 0.4;
+    nodes.push({ x: cx + Math.cos(a) * rMem, y: cy + Math.sin(a) * rMem * 0.72, r: 7, col: '#4ade80', label: `Mem:${m.sha.slice(0, 5)}`, detail: `Semantic Memory [${m.tag}] SHA:${m.sha}: ${m.text}` });
+  });
+  // Outer ring: Recent Merkle DAG hops
+  const rHop = 235;
+  hops.forEach((hp, i) => {
+    const a = (i / Math.max(1, hops.length)) * Math.PI * 2 + t * 0.03 + 0.9;
+    nodes.push({ x: cx + Math.cos(a) * rHop, y: cy + Math.sin(a) * rHop * 0.56, r: 6, col: '#fbbf24', label: `#${hp.hop}`, detail: `Merkle Hop #${hp.hop} [${hp.kind}] ${hp.organ}: ${hp.result} (root ${hp.root})` });
+  });
+
+  constellationNodes = nodes;
+
+  // Orbit guides
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
+  ctx.lineWidth = 1;
+  [[rOrg, 0.78], [rMem, 0.72], [rHop, 0.56]].forEach(([rx, sy]) => {
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx * sy, 0, 0, Math.PI * 2); ctx.stroke();
+  });
+
+  // Spokes from Core
+  for (let i = 1; i < nodes.length; i++) {
+    ctx.strokeStyle = nodes[i].col + '35';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(nodes[i].x, nodes[i].y); ctx.stroke();
+  }
+
+  // Nodes + Labels
+  ctx.font = '10.5px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'center';
+  nodes.forEach((n) => {
+    ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 3, 0, Math.PI * 2);
+    ctx.fillStyle = n.col + '26'; ctx.fill();
+    ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+    ctx.fillStyle = n.col; ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(n.label, n.x, n.y + n.r + 13);
+  });
+}
+
+const constCanvas = document.getElementById('constellationCanvas');
+if (constCanvas) {
+  constCanvas.addEventListener('click', (ev) => {
+    const rect = constCanvas.getBoundingClientRect();
+    const mx = ((ev.clientX - rect.left) / rect.width) * constCanvas.width;
+    const my = ((ev.clientY - rect.top) / rect.height) * constCanvas.height;
+    let best = null, bestD = 28;
+    for (const n of constellationNodes) {
+      const d = Math.hypot(mx - n.x, my - n.y);
+      if (d < bestD) { bestD = d; best = n; }
+    }
+    if (best) {
+      document.getElementById('constellationInspector').textContent = best.detail;
+    }
+  });
+}
+function drawAura(canvas, t) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, rBase = w * 0.34;
+  ctx.clearRect(0, 0, w, h);
+  const cs = getComputedStyle(document.documentElement);
+  const colA = auraState.mode === 'RED' ? '#ef4444' : (auraState.mode === 'YELLOW' ? '#f59e0b' : cs.getPropertyValue('--ring-a').trim() || '#38bdf8');
+  const colB = auraState.mode === 'RED' ? '#fb7185' : (auraState.mode === 'YELLOW' ? '#a78bfa' : cs.getPropertyValue('--ring-b').trim() || '#a78bfa');
+
+  // Core soft glow
+  const grd = ctx.createRadialGradient(cx, cy, 2, cx, cy, rBase * 1.25);
+  grd.addColorStop(0, colA + '44');
+  grd.addColorStop(0.55, colB + '18');
+  grd.addColorStop(1, 'transparent');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(cx, cy, rBase * 1.25, 0, Math.PI * 2); ctx.fill();
+
+  // Species A ring (Qwen4-55.5B GPU Transformer)
+  const ampA = (isStreaming ? 0.08 : 0.035) * rBase;
+  ctx.beginPath();
+  for (let i = 0; i <= 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const wave = Math.sin(a * 3 + t * 1.9) * ampA + Math.cos(a * 5 - t * 1.2) * (ampA * 0.45);
+    const r = rBase + wave;
+    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath(); ctx.strokeStyle = colA; ctx.lineWidth = w > 100 ? 2.4 : 2.1; ctx.stroke();
+
+  // Species B ring (Mamba-130M CPU SSM)
+  const phaseShift = auraState.mode === 'RED' ? 2.4 : (auraState.mode === 'YELLOW' ? 1.2 : 0.3);
+  const ampB = (auraState.mode === 'RED' ? 0.11 : 0.045) * rBase;
+  ctx.beginPath();
+  for (let i = 0; i <= 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const wave = Math.sin(a * 4 - t * (1.7 + phaseShift)) * ampB;
+    const r = rBase * 0.72 + wave;
+    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath(); ctx.strokeStyle = colB; ctx.lineWidth = w > 100 ? 2.0 : 1.7; ctx.stroke();
+
+  // Central harmonic node
+  ctx.beginPath();
+  ctx.arc(cx, cy, (w > 100 ? 7 : 3.4) + Math.sin(t * 2.5) * (w > 100 ? 1.5 : 0.6), 0, Math.PI * 2);
+  ctx.fillStyle = colA; ctx.fill();
+}
+function animateAuras(ts) {
+  const sec = ts * 0.001;
+  drawAura(document.getElementById('miniAura'), sec);
+  if (!welcomeHero.classList.contains('hidden')) drawAura(document.getElementById('heroAura'), sec);
+  drawLissajous(sec);
+  drawConstellation(sec);
+  requestAnimationFrame(animateAuras);
+}
+requestAnimationFrame(animateAuras);
+
+/* ---------- Helpers ---------- */
+function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function cleanLatex(s) {
+  return String(s || '')
+    .replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_, inner) => '`' + inner.trim() + '`')
+    .replace(/\\\(\s*(.*?)\s*\\\)/g, (_, inner) => '`' + inner.trim() + '`');
+}
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    if (!btn) return;
+    const old = btn.textContent; btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = old; }, 1100);
+  }).catch(() => {});
+}
+function copyCodeFromBtn(btn) {
+  const pre = btn.closest('.code-wrap')?.querySelector('code');
+  if (pre) copyText(pre.textContent || '', btn);
+}
+
+/* ---------- Full Markdown Renderer ---------- */
+function renderMarkdown(md) {
+  const blocks = [];
+  const makeCodeHtml = (lang, code) => `<div class="code-wrap"><div class="code-head"><span>${escHtml((lang || 'code').trim())}</span><button class="code-copy" onclick="copyCodeFromBtn(this)">Copy</button></div><pre><code>${escHtml(code.trimEnd())}</code></pre></div>`;
+  let text = cleanLatex(md).replace(/```([a-zA-Z0-9_+-]*)\r?\n([\s\S]*?)```/g, (_, lang, code) => { blocks.push(makeCodeHtml(lang, code)); return `\n@@CODEBLOCK_${blocks.length - 1}@@\n`; });
+  text = text.replace(/```([a-zA-Z0-9_+-]*)\r?\n([\s\S]*)$/, (_, lang, code) => { blocks.push(makeCodeHtml(lang, code)); return `\n@@CODEBLOCK_${blocks.length - 1}@@\n`; });
+  const lines = text.split(/\r?\n/);
+  let html = '', inUl = false, inOl = false, inTable = false, tableRows = [];
+  const closeLists = () => { if (inUl) { html += '</ul>'; inUl = false; } if (inOl) { html += '</ol>'; inOl = false; } };
+  const inline = (s) => escHtml(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  const flushTable = () => {
+    if (!inTable || !tableRows.length) { inTable = false; tableRows = []; return; }
+    const rows = tableRows.filter((r) => !/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(r));
+    if (rows.length) {
+      html += '<table>';
+      rows.forEach((r, idx) => {
+        const cells = r.replace(/^\s*\||\|\s*$/g, '').split('|').map((c) => c.trim());
+        const tag = idx === 0 ? 'th' : 'td';
+        html += '<tr>' + cells.map((c) => `<${tag}>${inline(c)}</${tag}>`).join('') + '</tr>';
+      });
+      html += '</table>';
+    }
+    inTable = false; tableRows = [];
+  };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const mBlock = line.trim().match(/^@@CODEBLOCK_(\d+)@@$/);
+    if (mBlock) { closeLists(); flushTable(); html += blocks[parseInt(mBlock[1], 10)] || ''; continue; }
+    if (/^\s*\|.+\|\s*$/.test(line)) { closeLists(); inTable = true; tableRows.push(line); continue; }
+    if (inTable) flushTable();
+    if (/^###\s+(.+)$/.test(line)) { closeLists(); html += `<h5>${inline(line.replace(/^###\s+/, ''))}</h5>`; }
+    else if (/^##\s+(.+)$/.test(line)) { closeLists(); html += `<h4>${inline(line.replace(/^##\s+/, ''))}</h4>`; }
+    else if (/^#\s+(.+)$/.test(line)) { closeLists(); html += `<h3>${inline(line.replace(/^#\s+/, ''))}</h3>`; }
+    else if (/^>\s+(.+)$/.test(line)) { closeLists(); html += `<blockquote>${inline(line.replace(/^>\s+/, ''))}</blockquote>`; }
+    else if (/^\s*[-*]\s+(.+)$/.test(line)) { if (inOl) { html += '</ol>'; inOl = false; } if (!inUl) { html += '<ul>'; inUl = true; } html += `<li>${inline(line.replace(/^\s*[-*]\s+/, ''))}</li>`; }
+    else if (/^\s*\d+\.\s+(.+)$/.test(line)) { if (inUl) { html += '</ul>'; inUl = false; } if (!inOl) { html += '<ol>'; inOl = true; } html += `<li>${inline(line.replace(/^\s*\d+\.\s+/, ''))}</li>`; }
+    else if (line.trim() === '') { closeLists(); }
+    else { closeLists(); html += `<p>${inline(line)}</p>`; }
+  }
+  closeLists(); flushTable();
+  return html || '<p></p>';
+}
+
+/* ---------- Tabs, Drawer & Spotlight Command Palette ---------- */
+function switchTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+  if (name === 'chat') setTimeout(() => inputEl.focus(), 60);
+  else if (name === 'workspace') { fetchStatus(); loadWorkspaceFiles(); }
+  else fetchStatus();
+}
+function toggleDrawer(force) {
+  const dr = document.getElementById('sessionDrawer'), bd = document.getElementById('drawerBackdrop');
+  const open = typeof force === 'boolean' ? force : !dr.classList.contains('open');
+  dr.classList.toggle('open', open); bd.classList.toggle('open', open);
+  if (open) fetchStatus();
+}
+function setThinkMode(m) {
+  thinkMode = m;
+  document.querySelectorAll('.mode-opt').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+}
+
+function getCmdActions() {
+  const acts = [
+    { label: 'Switch to Chat Sanctuary', tag: 'Alt+1', run: () => switchTab('chat') },
+    { label: 'Open Endosymbiotic Missions', tag: 'Alt+2', run: () => switchTab('missions') },
+    { label: 'Open Sandboxed Workspace Diff Studio', tag: 'Alt+3', run: () => switchTab('workspace') },
+    { label: 'Open Live Telemetry & Lissajous Scope', tag: 'Alt+4', run: () => switchTab('telemetry') },
+    { label: 'Open Organ Lab & Blind-Spot Miner', tag: 'Alt+5', run: () => switchTab('lab') },
+    { label: 'Open Spatial Merkle Constellation', tag: 'Alt+6', run: () => switchTab('memory') },
+    { label: 'Mine Blind Spots from Merkle Ledger', tag: 'Organ Lab', run: () => { switchTab('lab'); mineBlindSpots(); } },
+    { label: 'Run Sandboxed Pytest in Workspace', tag: 'Workspace', run: () => { switchTab('workspace'); runWorkspacePytest(); } },
+    { label: 'Mode: Auto (Organ 18 Smart Gate)', tag: 'System', run: () => setThinkMode('auto') },
+    { label: 'Mode: System-1 Fast (Max tok/s)', tag: 'System', run: () => setThinkMode('fast') },
+    { label: 'Mode: System-2 Deep (512t Bounded)', tag: 'System', run: () => setThinkMode('deep') },
+    { label: 'Theme: Obsidian Home', tag: 'Theme', run: () => applyTheme(0) },
+    { label: 'Theme: Alienware Hyperion', tag: 'Theme', run: () => applyTheme(1) },
+    { label: 'Theme: Tactical Amber (3 AM Mode)', tag: 'Theme', run: () => applyTheme(2) },
+    { label: 'Toggle Sessions & Memory Drawer', tag: 'Ctrl+B', run: () => toggleDrawer() },
+    { label: 'Start New Conversation', tag: 'Chat', run: () => newSession() },
+    { label: 'Run 9-Probe Empirical Calibration', tag: 'Telemetry', run: () => { switchTab('telemetry'); runCalibration(); } },
+    { label: 'Run 3-Organ Chained Merkle DAG', tag: 'Organ Lab', run: () => { switchTab('lab'); runDagLab(); } },
+  ];
+  (latestStatus.sessions || []).slice(0, 8).forEach((s) => {
+    acts.push({ label: `Resume Session: ${s.title}`, tag: `${s.n_messages} msgs`, run: () => loadSavedSession(s.id) });
+  });
+  return acts;
+}
+let filteredCmds = [];
+function openCmdPalette() {
+  document.getElementById('cmdOverlay').classList.add('open');
+  const inp = document.getElementById('cmdInput'); inp.value = ''; cmdSelIdx = 0; renderCmdList(); setTimeout(() => inp.focus(), 30);
+}
+function closeCmdPalette() { document.getElementById('cmdOverlay').classList.remove('open'); }
+function renderCmdList() {
+  const q = document.getElementById('cmdInput').value.trim().toLowerCase();
+  filteredCmds = getCmdActions().filter((a) => !q || a.label.toLowerCase().includes(q) || a.tag.toLowerCase().includes(q));
+  if (cmdSelIdx >= filteredCmds.length) cmdSelIdx = 0;
+  document.getElementById('cmdList').innerHTML = filteredCmds.map((a, i) =>
+    `<div class="cmd-row ${i === cmdSelIdx ? 'sel' : ''}" onclick="execCmd(${i})"><span>${escHtml(a.label)}</span><span class="cmd-tag">${escHtml(a.tag)}</span></div>`
+  ).join('') || '<div class="empty-note" style="padding:12px">No matching commands.</div>';
+}
+function execCmd(idx) { const item = filteredCmds[idx]; closeCmdPalette(); if (item) item.run(); }
+function onCmdKey(e) {
+  if (e.key === 'ArrowDown') { e.preventDefault(); cmdSelIdx = (cmdSelIdx + 1) % Math.max(1, filteredCmds.length); renderCmdList(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); cmdSelIdx = (cmdSelIdx - 1 + Math.max(1, filteredCmds.length)) % Math.max(1, filteredCmds.length); renderCmdList(); }
+  else if (e.key === 'Enter') { e.preventDefault(); execCmd(cmdSelIdx); }
+  else if (e.key === 'Escape') { closeCmdPalette(); }
+}
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleDrawer(); }
+  else if (e.altKey && e.key === '1') { e.preventDefault(); switchTab('chat'); }
+  else if (e.altKey && e.key === '2') { e.preventDefault(); switchTab('missions'); }
+  else if (e.altKey && e.key === '3') { e.preventDefault(); switchTab('workspace'); }
+  else if (e.altKey && e.key === '4') { e.preventDefault(); switchTab('telemetry'); }
+  else if (e.altKey && e.key === '5') { e.preventDefault(); switchTab('lab'); }
+  else if (e.altKey && e.key === '6') { e.preventDefault(); switchTab('memory'); }
+  else if (e.key === 'Escape') {
+    quickPop.classList.remove('open'); closeCmdPalette(); closeQrModal(); toggleDrawer(false);
+    if (isStreaming) stopStreaming();
+  }
+});
+
+/* ---------- Voice Input (Web Speech API) ---------- */
+function toggleMic() {
+  const btn = document.getElementById('micBtn');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { microStatus.textContent = 'Voice input requires Chrome/Edge SpeechRecognition API'; return; }
+  if (recognition) { try { recognition.stop(); } catch (_) {} recognition = null; btn.classList.remove('recording'); return; }
+  recognition = new SR();
+  recognition.lang = 'en-US'; recognition.interimResults = true; recognition.continuous = false;
+  btn.classList.add('recording');
+  microStatus.textContent = 'Listening... speak naturally';
+  recognition.onresult = (ev) => {
+    let txt = ''; for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+    inputEl.value = txt; resizeInput();
+  };
+  recognition.onend = () => { btn.classList.remove('recording'); recognition = null; inputEl.focus(); };
+  recognition.onerror = () => { btn.classList.remove('recording'); recognition = null; };
+  recognition.start();
+}
+
+/* ---------- Live Multi-Turn SVG Neural Oscilloscope ---------- */
+function renderOscilloscope(turns) {
+  const wrap = document.getElementById('oscWrap');
+  if (!Array.isArray(turns) || turns.length < 2) {
+    wrap.innerHTML = '<span class="empty-note">Chat across 2+ turns to plot live Organ 18, Graded Agreement, and SSM Shift drift waveforms.</span>';
+    return;
+  }
+  const W = 900, H = 186, padL = 36, padR = 18, padT = 16, padB = 26;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const pts = turns.slice(-24);
+  const xAt = (i) => padL + (i / Math.max(1, pts.length - 1)) * plotW;
+  const yAt = (v) => padT + (1 - Math.max(0, Math.min(1, Number(v) || 0))) * plotH;
+  const pathFor = (fn) => pts.map((t, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(fn(t)).toFixed(1)}`).join(' ');
+  const dotsFor = (fn, col) => pts.map((t, i) => `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(fn(t)).toFixed(1)}" r="3.4" fill="${col}"><title>Turn #${t.turn}: ${fn(t)}</title></circle>`).join('');
+
+  let grid = '';
+  [0, 0.25, 0.5, 0.75, 1.0].forEach((v) => {
+    const y = yAt(v).toFixed(1);
+    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3,4"/>`;
+    grid += `<text x="6" y="${Number(y) + 3}" fill="#64748b" font-size="9.5" font-family="monospace">${Math.round(v * 100)}%</text>`;
+  });
+  wrap.innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="none">` +
+      grid +
+      `<path d="${pathFor((t) => t.ssm_shift)}" fill="none" stroke="#f59e0b" stroke-width="2" opacity="0.88"/>` +
+      `<path d="${pathFor((t) => t.graded_agree)}" fill="none" stroke="#38bdf8" stroke-width="2.2" opacity="0.92"/>` +
+      `<path d="${pathFor((t) => t.p_correct)}" fill="none" stroke="#4ade80" stroke-width="2.5"/>` +
+      dotsFor((t) => t.ssm_shift, '#f59e0b') +
+      dotsFor((t) => t.graded_agree, '#38bdf8') +
+      dotsFor((t) => t.p_correct, '#4ade80') +
+    `</svg>`;
+}
+
+/* ---------- Sync All Tabs ---------- */
+function syncAllTabs(d) {
+  latestStatus = { ...latestStatus, ...d };
+  if (typeof d.dag_hops === 'number') {
+    document.getElementById('tabDagCount').textContent = d.dag_hops;
+    document.getElementById('memHopsPill').textContent = `${d.dag_hops} hops`;
+  }
+  if (typeof d.genesis_count === 'number') document.getElementById('tabGenCount').textContent = d.genesis_count;
+  if (typeof d.mission_count === 'number') document.getElementById('tabMisCount').textContent = d.mission_count;
+  if (d.calibration_stats && typeof d.calibration_stats.n === 'number') {
+    const cs = d.calibration_stats;
+    document.getElementById('calStatsStrip').innerHTML = cs.n > 0
+      ? `<span class="pill GREEN">Verified Outcomes (N): ${cs.n}</span>` +
+        `<span class="pill SPEED">Realized Acc: ${(cs.accuracy * 100).toFixed(1)}%</span>` +
+        `<span class="pill MUTED">Mean Pred P: ${(cs.mean_p * 100).toFixed(1)}%</span>` +
+        `<span class="pill ${cs.ece <= 0.10 ? 'GREEN' : 'YELLOW'}">4-Bin ECE: ${cs.ece}</span>`
+      : `<span class="pill MUTED">Verified Outcomes (N): 0</span><span class="sub-val" style="margin:0">Run Organ calls or Endosymbiotic Missions to accumulate live ground-truth ECE.</span>`;
+    renderReliabilityDiagram(cs);
+  }
+  if (Array.isArray(d.workspace_proposals)) {
+    const pending = d.workspace_proposals.filter((p) => p.status === 'PENDING_APPROVAL').length;
+    const wsBadge = document.getElementById('tabWsCount');
+    if (wsBadge) wsBadge.textContent = pending;
+  }
+  if (Array.isArray(d.missions) && d.missions.length) {
+    document.getElementById('tabMisCount').textContent = d.missions.length;
+    document.getElementById('missionHistList').innerHTML = d.missions.slice().reverse().map((m) =>
+      `<div class="timeline-item kind-MISSION"><div><strong style="color:#ddd6fe">${escHtml(m.ts)} · ${escHtml(m.goal)}</strong><div style="color:#86efac;margin-top:3px">Verified ${m.steps_verified}/${m.steps_total} steps · ${(m.total_ms / 1000).toFixed(1)}s${m.assimilated_organs && m.assimilated_organs.length ? ' · Mounted: ' + escHtml(m.assimilated_organs.join(', ')) : ''}</div></div><span style="color:var(--muted)">root:${escHtml(m.dag_root)}</span></div>`
+    ).join('');
+  }
+  if (d.dag_root) document.getElementById('memRoot').textContent = d.dag_root;
+  if (typeof d.dag_valid === 'boolean') {
+    const vp = document.getElementById('memValidPill');
+    vp.textContent = d.dag_valid ? 'CHAIN VERIFIED' : 'CHAIN INVALID';
+    vp.className = `pill ${d.dag_valid ? 'GREEN' : 'RED'}`;
+  }
+
+  if (d.sense) {
+    const q55 = d.sense.qwen55b, sm = d.sense.mamba130m;
+    const pct = (v) => `${Math.max(0, Math.min(100, Math.round((Number(v) || 0) * 100)))}%`;
+    document.getElementById('telQ55Val').textContent = q55.organ_coverage === 'NO_ORGAN_COVERAGE' ? 'OPEN CHAT' : q55.organ_coverage;
+    document.getElementById('telQ55Sub').textContent = `prob=${q55.prob} | raw=${q55.raw_cos_margin} eff=${q55.effective_margin} (near:${q55.raw_nearest_organ})`;
+    document.getElementById('telQ55Bar').style.width = pct(q55.prob);
+
+    document.getElementById('telMambaVal').textContent = `${sm.eff_conf ?? sm.conf}`;
+    document.getElementById('telMambaSub').textContent = `raw_conf=${sm.conf} | shift=${sm.ssm_shift} | ${d.sense.mamba_ms ?? '--'}ms BF16`;
+    document.getElementById('telMambaBar').style.width = pct(sm.eff_conf ?? sm.conf);
+
+    const ga = d.sense.graded_agree ?? 1.0;
+    auraState.gradedAgree = ga;
+    auraState.ssmShift = Number(sm.ssm_shift ?? 0.28);
+    auraState.crossState = d.sense.cross_state || 'CONVERGED';
+    const lp = document.getElementById('lissajousStatePill');
+    if (lp) {
+      lp.textContent = auraState.crossState === 'CONVERGED' ? 'PHASE LOCK' : auraState.crossState;
+      lp.className = `pill ${auraState.crossState === 'CONVERGED' ? 'GREEN' : (auraState.crossState === 'SSM_UNSTABLE' ? 'RED' : 'YELLOW')}`;
+    }
+    document.getElementById('telAgreeVal').textContent = d.sense.cross_state || 'CONVERGED';
+    document.getElementById('telAgreeSub').textContent = `Graded TV=${Math.round(ga * 100)}% | 3-condition gate`;
+    document.getElementById('telAgreeBar').style.width = pct(ga);
+
+    if (d.organ18_state) {
+      auraState.mode = d.organ18_state;
+      document.getElementById('telOrg18Val').textContent = `${d.organ18_state} (${d.p_correct})`;
+      document.getElementById('telOrg18Sub').textContent = `${d.compute_mode || d.organ18_action}`;
+      document.getElementById('telOrg18Bar').style.width = pct(d.p_correct);
+      document.getElementById('tabTelDot').className = `tab-dot ${d.organ18_state}`;
+    }
+  }
+
+  if (Array.isArray(d.turn_history)) {
+    renderOscilloscope(d.turn_history);
+    if (d.turn_history.length) {
+      document.getElementById('turnTableBody').innerHTML = d.turn_history.slice().reverse().map((t) =>
+        `<tr>` +
+          `<td>${t.turn}</td><td>${escHtml(t.ts)}</td>` +
+          `<td style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(t.prompt)}</td>` +
+          `<td><span class="pill ${t.state}">${t.state} ${t.p_correct}</span></td>` +
+          `<td>${escHtml(t.organ_coverage || 'OPEN')} (${t.q55_margin})</td>` +
+          `<td>${t.eff_mamba_conf ?? t.mamba_conf} / ${t.ssm_shift}</td>` +
+          `<td><span class="pill ${t.cross_state || 'CONVERGED'}">${escHtml(t.cross_state || 'OK')} ${Math.round((t.graded_agree || 0) * 100)}%</span></td>` +
+          `<td>${t.tok_s != null ? t.tok_s + ' t/s' : '...'}</td>` +
+          `<td>${escHtml(t.sha)}</td>` +
+        `</tr>`
+      ).join('');
+    }
+  }
+
+  if (Array.isArray(d.sessions)) {
+    const sl = document.getElementById('sessList');
+    sl.innerHTML = d.sessions.length ? d.sessions.map((s) =>
+      `<div class="sess-item ${s.id === activeSessionId ? 'active' : ''}" onclick="loadSavedSession('${escHtml(s.id)}')">` +
+        `<div style="min-width:0;flex:1"><div class="sess-title">${escHtml(s.title)}</div><div class="sess-meta">${s.n_messages} msgs · ${escHtml(s.updated_at)}</div></div>` +
+        `<button class="sess-del" onclick="event.stopPropagation(); deleteSavedSession('${escHtml(s.id)}')" title="Delete">&times;</button>` +
+      `</div>`
+    ).join('') : '<div class="empty-note">Conversations auto-save here across restarts.</div>';
+  }
+
+  if (Array.isArray(d.memories)) {
+    document.getElementById('memSemCount').textContent = d.memory_count ?? d.memories.length;
+    document.getElementById('memSemList').innerHTML = d.memories.length ? d.memories.slice().reverse().map((m) =>
+      `<div class="timeline-item kind-MEMORY"><div><strong style="color:#86efac">${escHtml(m.tag)}</strong><div style="color:#e2e8f0;margin-top:2px">${escHtml(m.text)}</div></div><span style="color:var(--muted)">${escHtml(m.sha)}</span></div>`
+    ).join('') : '<div class="empty-note">No pinned memories yet.</div>';
+  }
+
+  if (Array.isArray(d.genesis_organs) && d.genesis_organs.length) {
+    document.getElementById('mountedGenList').innerHTML = d.genesis_organs.slice().reverse().map((g, idx) =>
+      `<div class="organ-card">` +
+        `<div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill GREEN">${escHtml(g.name)}</span><span class="sub-val" style="margin:0">SHA ${escHtml(g.sha)} · ${escHtml(g.source || 'GENESIS')}</span></div>` +
+        `<p style="margin-top:7px">${escHtml(g.spec)}</p></div>` +
+        (g.code ? `<div class="code-wrap" style="margin:0"><div class="code-head"><span>python</span><button class="code-copy" onclick="copyCodeFromBtn(this)">Copy</button></div><pre style="max-height:140px"><code>${escHtml(g.code)}</code></pre></div>` : '') +
+        `<div class="gen-run-row">` +
+          `<input class="gen-arg-input" id="garg-${idx}" placeholder="Arg x for solve(x), e.g. (7, 26)" />` +
+          `<button class="ghost-btn" onclick="runSavedGenesis('${escHtml(g.name)}', 'garg-${idx}', 'gout-${idx}')">Run</button>` +
+          `<button class="ghost-btn" onclick="openQrModal('${escHtml(g.name)}')">QR Sticker</button>` +
+          `<button class="ghost-btn" onclick="testOrganInChat('Using ${escHtml(g.name)}, compute solve((17, 1000003)) and verify the result.')">Chat -&gt;</button>` +
+        `</div>` +
+        `<div id="gout-${idx}" class="sub-val" style="margin-top:2px;color:#86efac"></div>` +
+      `</div>`
+    ).join('');
+  }
+
+  if (Array.isArray(d.dag_log) && d.dag_log.length) {
+    document.getElementById('memDagList').innerHTML = d.dag_log.slice().reverse().map((h) =>
+      `<div class="timeline-item kind-${escHtml(h.kind || 'ORGAN')}"><div><strong style="color:#e2e8f0">#${h.hop} ${escHtml(h.organ)}</strong> <span class="pill MUTED">${escHtml(h.kind || 'ORGAN')}</span><div style="color:var(--text-2);margin-top:3px">${escHtml(h.result)}</div></div><span style="color:var(--muted);white-space:nowrap">root:${escHtml(h.root)}</span></div>`
+    ).join('');
+  }
+  if (Array.isArray(d.sleep_harvest)) {
+    document.getElementById('memSleepCount').textContent = d.sleep_harvest_count ?? d.sleep_harvest.length;
+    if (d.sleep_harvest.length) {
+      document.getElementById('memSleepList').innerHTML = d.sleep_harvest.slice().reverse().map((s) =>
+        `<div class="timeline-item kind-MEMORY"><div><strong style="color:#86efac">${escHtml(s.organ)}</strong><div style="color:#e2e8f0;margin-top:2px">${escHtml(s.result)}</div></div><span style="color:var(--muted)">${escHtml(s.sha)}</span></div>`
+      ).join('');
+    }
+  }
+  if (Array.isArray(d.blind_spots)) {
+    document.getElementById('memBlindCount').textContent = d.blind_spot_count ?? d.blind_spots.length;
+    if (d.blind_spots.length) {
+      document.getElementById('memBlindList').innerHTML = d.blind_spots.slice().reverse().map((b) =>
+        `<div class="timeline-item" style="border-left-color:var(--red)"><div><strong style="color:#fca5a5">${escHtml(b.domain_tag || 'BlindSpot')}</strong><div style="color:#e2e8f0;margin-top:2px">${escHtml(b.prompt_preview || '')}</div><div style="color:var(--muted);margin-top:2px">${escHtml(b.reason || '')}</div></div></div>`
+      ).join('');
+    }
+  }
+}
+
+async function fetchStatus() {
+  try { const r = await fetch('/api/status'); syncAllTabs(await r.json()); } catch (_) {}
+}
+
+/* ---------- Persistent Sessions & Semantic Memory ---------- */
+async function autoSaveSession() {
+  if (!history.length) return;
+  try {
+    const r = await fetch('/api/sessions/save', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: activeSessionId, title: '', messages: history }),
+    });
+    const d = await r.json();
+    if (d.sessions) syncAllTabs({ sessions: d.sessions });
+  } catch (_) {}
+}
+
+async function loadSavedSession(id) {
+  stopStreaming();
+  const r = await fetch('/api/sessions/load', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  const d = await r.json();
+  if (!d.ok || !d.session) return;
+  activeSessionId = d.session.id;
+  history = d.session.messages || [];
+  chatCol.querySelectorAll('.msg').forEach((m) => m.remove());
+  welcomeHero.classList.toggle('hidden', history.length > 0);
+  history.forEach((m) => {
+    const div = document.createElement('div');
+    if (m.role === 'user') { div.className = 'msg user'; div.innerHTML = `<div class="bubble">${escHtml(m.content)}</div>`; }
+    else { div.className = 'msg assistant'; div.innerHTML = `<div class="msg-body">${renderMarkdown(m.content)}</div>`; }
+    chatCol.appendChild(div);
+  });
+  toggleDrawer(false); switchTab('chat'); scrollToBottom(true); fetchStatus();
+}
+
+async function deleteSavedSession(id) {
+  const r = await fetch('/api/sessions/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  const d = await r.json();
+  if (d.sessions) syncAllTabs({ sessions: d.sessions });
+}
+
+function newSession() {
+  stopStreaming();
+  activeSessionId = 'sess_' + Date.now();
+  history = [];
+  chatCol.querySelectorAll('.msg').forEach((m) => m.remove());
+  welcomeHero.classList.remove('hidden');
+  jumpBtn.classList.remove('show');
+  auraState.mode = 'GREEN';
+  microStatus.textContent = 'New session | Qwen4-55.5B GPU + Mamba-130M BF16 CPU';
+  inputEl.focus();
+}
+
+async function pinMemoryText(txt, statusEl) {
+  if (!txt) return;
+  if (statusEl) statusEl.textContent = 'Embedding on Qwen4 GPU...';
+  const r = await fetch('/api/memory/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: txt, tag: 'pinned' }) });
+  const d = await r.json();
+  if (d.ok) {
+    if (statusEl) statusEl.textContent = `Pinned! SHA ${d.memory.sha}`;
+    fetchStatus();
+  } else if (statusEl) statusEl.textContent = d.error || 'Pin failed';
+}
+function pinMemoryFromInput() {
+  const el = document.getElementById('pinMemInput');
+  const txt = el.value.trim(); if (!txt) return;
+  el.value = ''; pinMemoryText(txt, document.getElementById('pinMemStatus'));
+}
+function pinMemoryFromTab() {
+  const el = document.getElementById('tabMemInput');
+  const txt = el.value.trim(); if (!txt) return;
+  el.value = ''; pinMemoryText(txt, null);
+}
+
+/* ---------- Scroll & Composer ---------- */
+function isNearBottom() { return (chatScroll.scrollHeight - chatScroll.scrollTop - chatScroll.clientHeight) < 150; }
+function scrollToBottom(force = false) { if (force || userNearBottom) { chatScroll.scrollTop = chatScroll.scrollHeight; jumpBtn.classList.remove('show'); } }
+chatScroll.addEventListener('scroll', () => { userNearBottom = isNearBottom(); if (userNearBottom) jumpBtn.classList.remove('show'); else if (history.length > 0) jumpBtn.classList.add('show'); });
+function resizeInput() { inputEl.style.height = 'auto'; inputEl.style.height = Math.min(200, Math.max(38, inputEl.scrollHeight)) + 'px'; }
+inputEl.addEventListener('input', resizeInput);
+inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!isStreaming) sendMessage(); } });
+function togglePopover(ev) { ev.stopPropagation(); quickPop.classList.toggle('open'); }
+document.addEventListener('click', (e) => { if (!quickPop.contains(e.target) && e.target.id !== 'popBtn') quickPop.classList.remove('open'); });
+
+/* ---------- Chat Receipt & Streaming ---------- */
+function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter) {
+  const q55 = t.sense.qwen55b, sm = t.sense.mamba130m;
+  const speedHtml = tokS ? `<span class="pill SPEED">${tokS} tok/s</span>` : '';
+  const organHtml = t.organ_fired ? `<span class="pill ORGAN">${escHtml(t.active_organ)}</span>` : '';
+  const modePill = t.use_thinking ? `<span class="pill DEEP">System-2 (512t)</span>` : `<span class="pill MUTED">System-1 Fast</span>`;
+  const crossPill = `<span class="pill ${t.sense.cross_state || 'CONVERGED'}">${escHtml(t.sense.cross_state || 'CONVERGED')}</span>`;
+  const badge = t.epistemic_badge || (t.organ_fired ? 'VERIFIED' : (t.organ18_state === 'RED' ? 'ABSTAIN' : 'OPEN_CHAT'));
+  const badgeLabel = badge === 'VERIFIED' ? `VERIFIED (Organ)` : (badge === 'OPEN_CHAT' ? `OPEN CHAT (Unverified, P=${t.p_correct})` : (badge === 'ABSTAIN' ? `ABSTAIN (Organ 18 RED)` : `VERIFY (${t.organ18_state}, P=${t.p_correct})`));
+  const latTxt = latencyMs ? `${(latencyMs / 1000).toFixed(1)}s` : 'streaming...';
+  const drawerOpen = container.dataset.drawerOpen === '1' || autoExpandTel.checked;
+  container.dataset.drawerOpen = drawerOpen ? '1' : '0';
+
+  container.innerHTML =
+    `<div class="receipt-bar">` +
+      `<div class="receipt-left">` +
+        `<span class="pill ${badge}">${escHtml(badgeLabel)}</span>` +
+        crossPill + modePill + organHtml + speedHtml +
+        `<span class="pill MUTED">${latTxt}</span>` +
+        `<span>SHA:${escHtml(t.receipt_sha)}</span>` +
+      `</div>` +
+      `<div class="receipt-right">` +
+        `<button class="mini-btn" data-role="pin">Pin</button>` +
+        `<button class="mini-btn" data-role="copy">Copy</button>` +
+        `<button class="mini-btn" data-role="toggle">Telemetry ${drawerOpen ? '&#9652;' : '&#9662;'}</button>` +
+      `</div>` +
+    `</div>` +
+    `<div class="tel-drawer ${drawerOpen ? 'open' : ''}">` +
+      `<div class="tel-box"><div class="k">Qwen4-55.5B (GPU) Law 18 Gate</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | open_chat_p=${q55.open_chat_p ?? q55.prob} | raw_margin=${q55.raw_cos_margin} (near:${escHtml(q55.raw_nearest_organ || 'None')})</div></div>` +
+      `<div class="tel-box"><div class="k">Mamba-130M (CPU BF16)</div><div class="v">eff_conf=${sm.eff_conf ?? sm.conf} | open_chat_p=${sm.open_chat_p ?? '--'} | shift=${sm.ssm_shift} | ${t.sense.mamba_ms ?? '--'}ms</div></div>` +
+      `<div class="tel-box"><div class="k">Cross-Species &amp; Timing</div><div class="v">${escHtml(t.sense.cross_state)} (${Math.round((t.sense.graded_agree ?? 1) * 100)}%) | sense=${t.sense_ms}ms (q4emb=${t.sense.q4_emb_ms ?? '--'}ms)</div></div>` +
+    `</div>`;
+
+  container.querySelector('[data-role="copy"]').onclick = (e) => copyText(rawReplyGetter(), e.target);
+  container.querySelector('[data-role="pin"]').onclick = async (e) => {
+    const txt = rawReplyGetter().slice(0, 480);
+    if (!txt) return;
+    e.target.textContent = 'Pinning...';
+    await pinMemoryText(txt, null);
+    e.target.textContent = 'Pinned';
+    setTimeout(() => { e.target.textContent = 'Pin'; }, 1400);
+  };
+  container.querySelector('[data-role="toggle"]').onclick = (e) => {
+    const dr = container.querySelector('.tel-drawer');
+    const nowOpen = dr.classList.toggle('open');
+    container.dataset.drawerOpen = nowOpen ? '1' : '0';
+    e.target.innerHTML = nowOpen ? 'Telemetry &#9652;' : 'Telemetry &#9662;';
+  };
+}
+
+function setStreamingUI(active) {
+  isStreaming = active;
+  sendBtn.classList.toggle('stop', active);
+  sendBtn.innerHTML = active ? '&#9632;' : '&#8593;';
+  sendBtn.title = active ? 'Stop (Esc)' : 'Send (Enter)';
+}
+function stopStreaming() { if (currentAbort) { try { currentAbort.abort(); } catch (_) {} currentAbort = null; } }
+function onSendOrStop() { if (isStreaming) stopStreaming(); else sendMessage(); }
+function usePrompt(txt) { quickPop.classList.remove('open'); if (activeTab !== 'chat') switchTab('chat'); inputEl.value = txt; resizeInput(); sendMessage(); }
+function testOrganInChat(prompt) { switchTab('chat'); setTimeout(() => usePrompt(prompt), 80); }
+
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text || isStreaming) return;
+  quickPop.classList.remove('open');
+  welcomeHero.classList.add('hidden');
+  inputEl.value = ''; resizeInput(); setStreamingUI(true);
+
+  const uMsg = document.createElement('div'); uMsg.className = 'msg user';
+  uMsg.innerHTML = `<div class="bubble">${escHtml(text)}</div>`;
+  chatCol.appendChild(uMsg);
+
+  const aMsg = document.createElement('div'); aMsg.className = 'msg assistant';
+  const memSlot = document.createElement('div');
+  const thinkSlot = document.createElement('div');
+  const organSlot = document.createElement('div');
+  const bodyEl = document.createElement('div'); bodyEl.className = 'msg-body';
+  bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Sensing Qwen4-55.5B (GPU) + Mamba-130M (CPU BF16)...</div>`;
+  const recWrap = document.createElement('div');
+  aMsg.appendChild(memSlot); aMsg.appendChild(thinkSlot); aMsg.appendChild(organSlot); aMsg.appendChild(bodyEl); aMsg.appendChild(recWrap);
+  chatCol.appendChild(aMsg);
+  userNearBottom = true; scrollToBottom(true);
+
+  let fullReply = '', fullThought = '', lastTelemetry = null, rafPending = false, thinkClosed = false;
+  let thinkBox = null, thinkBody = null, thinkTitle = null;
+  const ensureThinkBox = () => {
+    if (thinkBox) return;
+    thinkBox = document.createElement('div'); thinkBox.className = 'think-box open';
+    thinkBox.innerHTML = `<div class="think-head"><span data-r="title">System-2 Reasoning Trace (bounded 512t...)</span><span data-r="chev">&#9652;</span></div><div class="think-body"></div>`;
+    thinkTitle = thinkBox.querySelector('[data-r="title"]');
+    thinkBody = thinkBox.querySelector('.think-body');
+    const chev = thinkBox.querySelector('[data-r="chev"]');
+    thinkBox.querySelector('.think-head').onclick = () => { const open = thinkBox.classList.toggle('open'); chev.innerHTML = open ? '&#9652;' : '&#9662;'; };
+    thinkSlot.appendChild(thinkBox);
+  };
+  const flushRender = () => {
+    rafPending = false;
+    if (fullThought && thinkBody) { thinkBody.textContent = fullThought; if (!thinkClosed) thinkBody.scrollTop = thinkBody.scrollHeight; }
+    if (fullReply) bodyEl.innerHTML = renderMarkdown(fullReply);
+    scrollToBottom(false);
+  };
+  const scheduleRender = () => { if (!rafPending) { rafPending = true; requestAnimationFrame(flushRender); } };
+
+  currentAbort = new AbortController();
+  try {
+    const resp = await fetch('/api/chat_stream', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, history, thinking_mode: thinkMode }),
+      signal: currentAbort.signal,
+    });
+    const reader = resp.body.getReader(), decoder = new TextDecoder();
+    let buf = '', streamDone = false;
+    while (!streamDone) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const parts = buf.split('\n\n'); buf = parts.pop();
+      for (const part of parts) {
+        let ev = 'message', dataStr = '';
+        for (const ln of part.split('\n')) {
+          if (ln.startsWith('event:')) ev = ln.slice(6).trim();
+          else if (ln.startsWith('data:')) dataStr += ln.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        const payload = JSON.parse(dataStr);
+        if (ev === 'meta') {
+          lastTelemetry = payload;
+          aMsg.classList.add(`state-${payload.organ18_state}`);
+          syncAllTabs(payload);
+          if (Array.isArray(payload.recalled_memories) && payload.recalled_memories.length) {
+            memSlot.innerHTML = `<div class="mem-recall">Memory Recalled (${payload.recalled_memories.length}): ${payload.recalled_memories.map((m) => `${escHtml(m.text.slice(0, 72))} (cos ${m.cos})`).join(' | ')}</div>`;
+          }
+          renderReceipt(recWrap, payload, null, null, () => fullReply);
+          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(payload.use_thinking ? 'System-2 Bounded Thinking (512t cap)...' : `Streaming Qwen4-55.5B Turbo (sense ${payload.sense_ms}ms)...`)}</div>`;
+          microStatus.textContent = `Organ 18: ${payload.organ18_state} | ${payload.sense.cross_state} | ${payload.compute_mode} | sense ${payload.sense_ms}ms`;
+        } else if (ev === 'thought') {
+          ensureThinkBox(); fullThought += payload.text;
+          if (thinkTitle) thinkTitle.textContent = `System-2 Reasoning Trace (${fullThought.length} chars, bounded 512t)`;
+          scheduleRender();
+        } else if (ev === 'organ_call') {
+          organSlot.innerHTML = `<div class="org-call-card"><div class="org-call-head"><span>Autonomous Organ Call: <strong>${escHtml(payload.organ)}</strong></span><span class="pill ORGAN">EXECUTING...</span></div><div class="org-call-body"><code style="color:#c4b5fd">${escHtml(payload.payload)}</code></div></div>`;
+          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Verifying deterministic receipt from ${escHtml(payload.organ)}...</div>`;
+        } else if (ev === 'organ_result') {
+          syncAllTabs(payload);
+          if (lastTelemetry) {
+            lastTelemetry.active_organ = payload.organ;
+            lastTelemetry.organ_fired = true;
+            if (payload.epistemic_badge) lastTelemetry.epistemic_badge = payload.epistemic_badge;
+            renderReceipt(recWrap, lastTelemetry, null, null, () => fullReply);
+          }
+          const stCls = payload.verifier_status === 'EXACT_VERIFIED' ? 'GREEN' : (payload.verifier_status === 'UNSAT' ? 'RED' : 'YELLOW');
+          organSlot.innerHTML = `<div class="org-call-card"><div class="org-call-head"><span>Verified Organ Receipt: <strong>${escHtml(payload.organ)}</strong></span><span class="pill ${stCls}">${escHtml(payload.verifier_status)}</span></div><div class="org-call-body"><div><strong>Exact Result:</strong> <code style="color:#86efac">${escHtml(payload.exact_value)}</code></div><div style="color:var(--muted);margin-top:4px;font-size:11px">Merkle Root: ${escHtml(String(payload.dag_root || '').slice(0, 16))} | Hops: ${payload.dag_hops}</div></div></div>`;
+        } else if (ev === 'token') {
+          if (thinkBox && !thinkClosed) {
+            thinkClosed = true; thinkBox.classList.remove('open');
+            const chev = thinkBox.querySelector('[data-r="chev"]'); if (chev) chev.innerHTML = '&#9662;';
+            if (thinkTitle) thinkTitle.textContent = `System-2 Reasoning Trace (${fullThought.length} chars) - click to inspect`;
+          }
+          fullReply += payload.text; scheduleRender();
+        } else if (ev === 'done') {
+          if (thinkBox && !thinkClosed) { thinkClosed = true; if (thinkTitle) thinkTitle.textContent = `System-2 Reasoning Trace (${fullThought.length} chars)`; }
+          if (rafPending) flushRender(); else if (fullReply) bodyEl.innerHTML = renderMarkdown(fullReply);
+          if (lastTelemetry) {
+            renderReceipt(recWrap, lastTelemetry, payload.latency_ms, payload.tok_s, () => fullReply);
+            microStatus.textContent = `Organ 18: ${lastTelemetry.organ18_state} | ${lastTelemetry.sense.cross_state} | ${payload.tok_s} tok/s | sense ${lastTelemetry.sense_ms}ms`;
+          }
+          if (payload.turn_history) syncAllTabs({ turn_history: payload.turn_history });
+          streamDone = true; break;
+        }
+      }
+    }
+    if (fullReply) {
+      history.push({ role: 'user', content: text });
+      history.push({ role: 'assistant', content: fullReply });
+      autoSaveSession();
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      if (fullReply) { bodyEl.innerHTML = renderMarkdown(fullReply + '\n\n*(Stopped)*'); history.push({ role: 'user', content: text }); history.push({ role: 'assistant', content: fullReply }); autoSaveSession(); }
+      else bodyEl.innerHTML = '<p style="color:var(--muted)">Generation stopped.</p>';
+      microStatus.textContent = 'Stopped | Ready';
+    } else { bodyEl.innerHTML = `<p style="color:#fca5a5">Connection error: ${escHtml(err.message)}</p>`; }
+  } finally { currentAbort = null; setStreamingUI(false); inputEl.focus(); }
+}
+
+/* ---------- Tab 2: Empirical Calibration ---------- */
+async function runCalibration() {
+  const btn = document.getElementById('btnCal');
+  btn.disabled = true; btn.textContent = 'Running 8 Live Probes...';
+  try {
+    const r = await fetch('/api/calibrate', { method: 'POST' });
+    const d = await r.json();
+    syncAllTabs(d);
+    document.getElementById('calPanel').style.display = 'block';
+    document.getElementById('calSummary').innerHTML =
+      `<span class="pill ${d.open_chat_false_triggers === 0 ? 'GREEN' : 'YELLOW'}">Open-Chat False Triggers: ${d.open_chat_false_triggers}/${d.open_chat_total}</span>` +
+      `<span class="pill ${d.unsat_honest_abstentions === d.unsat_total ? 'GREEN' : 'RED'}">UNSAT Honest Abstentions: ${d.unsat_honest_abstentions}/${d.unsat_total}</span>` +
+      `<span class="pill MUTED">SSM_UNSTABLE Filtered: ${d.ssm_unstable_filtered}/${(d.results || []).length}</span>` +
+      `<span class="pill SPEED">${d.elapsed_ms} ms total</span>`;
+    document.getElementById('calBody').innerHTML = (d.results || []).map((x) =>
+      `<tr><td>${escHtml(x.kind)}</td><td>${escHtml(x.prompt)}</td><td>${escHtml(x.coverage)}</td><td>${x.raw_margin} / ${x.eff_margin}</td><td><span class="pill ${x.cross_state}">${escHtml(x.cross_state)}</span></td><td>${x.ssm_shift}</td><td>${escHtml(x.organ18)}</td><td>${x.sense_ms}ms</td></tr>`
+    ).join('');
+  } finally { btn.disabled = false; btn.textContent = 'Run 8-Probe Empirical Calibration'; }
+}
+
+/* ---------- Tab 3: Organ Lab + QR Cartridge Forge ---------- */
+function setGenesisSpec(spec) { document.getElementById('genesisSpec').value = spec; }
+
+function openQrModal(organName) {
+  const url = `/api/genesis_qr?name=${encodeURIComponent(organName)}&t=${Date.now()}`;
+  document.getElementById('qrModalTitle').textContent = `${organName} (OBP-QR-1.0)`;
+  document.getElementById('qrModalMeta').textContent = 'Signed SHA-256 compressed Python organ cartridge (< 2.9 KB)';
+  document.getElementById('qrModalImg').src = url;
+  const dl = document.getElementById('qrDownloadLink'); dl.href = url; dl.download = `${organName}.qr.png`;
+  document.getElementById('qrOverlay').classList.add('open');
+}
+function closeQrModal() { document.getElementById('qrOverlay').classList.remove('open'); }
+
+const qrDrop = document.getElementById('qrDrop');
+qrDrop.addEventListener('dragover', (e) => { e.preventDefault(); qrDrop.classList.add('drag'); });
+qrDrop.addEventListener('dragleave', () => qrDrop.classList.remove('drag'));
+qrDrop.addEventListener('drop', (e) => { e.preventDefault(); qrDrop.classList.remove('drag'); if (e.dataTransfer.files[0]) handleQrFile(e.dataTransfer.files[0]); });
+
+function handleQrFile(file) {
+  if (!file) return;
+  const out = document.getElementById('qrImportOut');
+  out.innerHTML = `<div class="thinking"><span class="spinner"></span>Decoding ISO 18004 QR, verifying RS syndromes &amp; SHA-256, running AST Crucible...</div>`;
+  const fr = new FileReader();
+  fr.onload = async () => {
+    try {
+      const r = await fetch('/api/genesis_qr_import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ png_base64: fr.result }) });
+      const d = await r.json();
+      syncAllTabs(d);
+      if (d.passed) {
+        out.innerHTML = `<span class="pill GREEN">QR VERIFIED &amp; HOT-MOUNTED: ${escHtml(d.organ_name)} (V${d.qr_meta.version}, ${d.qr_meta.payload_bytes}B, RS=${d.qr_meta.rs_valid}, SHA=${escHtml(d.code_sha)})</span>`;
+      } else {
+        out.innerHTML = `<span class="pill RED">${escHtml(d.error || 'QR import rejected')}</span>`;
+      }
+    } catch (err) { out.innerHTML = `<span class="pill RED">${escHtml(err.message)}</span>`; }
+  };
+  fr.readAsDataURL(file);
+}
+
+async function runSavedGenesis(organName, inputId, outId) {
+  const arg = document.getElementById(inputId)?.value.trim();
+  const outEl = document.getElementById(outId);
+  if (!arg || !outEl) return;
+  outEl.style.color = '#93c5fd'; outEl.textContent = `Running ${organName} solve(${arg})...`;
+  const r = await fetch('/api/genesis_run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: organName, arg }) });
+  const d = await r.json();
+  syncAllTabs(d);
+  outEl.style.color = d.ok ? '#86efac' : '#fca5a5';
+  outEl.textContent = d.ok ? `EXACT (${d.elapsed_ms}ms): solve(${arg}) = ${d.exact_value} | root ${String(d.dag_root || '').slice(0, 12)}` : (d.summary || 'Failed');
+}
+
+async function runGenesisLab() {
+  const btn = document.getElementById('btnGen'), out = document.getElementById('genesisOut');
+  const spec = document.getElementById('genesisSpec').value.trim();
+  if (!spec) return;
+  btn.disabled = true; btn.textContent = 'Qwen4-55.5B Synthesizing...';
+  out.innerHTML = `<div class="thinking"><span class="spinner"></span>Synthesizing organ on GPU &amp; auditing in AST Crucible...</div>`;
+  try {
+    const r = await fetch('/api/genesis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spec }) });
+    const d = await r.json();
+    syncAllTabs(d);
+    const qrBtn = d.passed && d.organ_name ? `<button class="ghost-btn" onclick="openQrModal('${escHtml(d.organ_name)}')">Export QR Sticker</button>` : '';
+    out.innerHTML =
+      `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
+        `<span class="pill ${d.passed ? 'GREEN' : 'RED'}">${d.passed ? `MOUNTED ${escHtml(d.organ_name)} (${d.elapsed_ms}ms)` : `REJECTED (${escHtml(d.error || 'failed')})`}</span>` +
+        `<span class="pill MUTED">SHA ${escHtml(d.code_sha || '')}</span>` + qrBtn +
+      `</div>` +
+      `<div class="code-wrap"><div class="code-head"><span>python</span><button class="code-copy" onclick="copyCodeFromBtn(this)">Copy</button></div><pre><code>${escHtml(d.code || '')}</code></pre></div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Synthesize & Crucible-Verify'; }
+}
+
+async function runDagLab() {
+  const btn = document.getElementById('btnDag'), out = document.getElementById('dagOut');
+  btn.disabled = true; btn.textContent = 'Executing 3-Organ Chain...';
+  try {
+    const r = await fetch('/api/dag_demo', { method: 'POST' });
+    const d = await r.json();
+    syncAllTabs(d);
+    const stepsHtml = (d.hops || []).map((h, i) => `<div class="pipe-step"><div class="st-org">Hop ${i + 1}: ${escHtml(h.organ)}</div><div style="color:var(--text-2)">${escHtml(h.desc)}</div><div class="st-out">${escHtml(h.out)}</div><div class="st-sha">root: ${escHtml(h.root)}</div></div>`).join('');
+    out.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill GREEN">MERKLE VALID: ${d.dag_valid}</span><span class="pill SPEED">${d.elapsed_ms} ms</span></div><div class="pipe">${stepsHtml}</div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Run 3-Organ Chained Pipeline'; }
+}
+
+/* ---------- Tab 2: Endosymbiotic Multi-Agent Missions ---------- */
+function setMissionGoal(g) { document.getElementById('missionGoal').value = g; }
+
+async function launchMission() {
+  const btn = document.getElementById('btnMission');
+  const goal = document.getElementById('missionGoal').value.trim();
+  const allowGen = document.getElementById('chkAllowGen').checked;
+  const board = document.getElementById('missionDagBoard');
+  const assimBox = document.getElementById('missionAssimBox');
+  const finalBox = document.getElementById('missionFinalBox');
+  const stEl = document.getElementById('misStatus');
+  if (!goal || btn.disabled) return;
+
+  btn.disabled = true; btn.textContent = 'Running Endosymbiotic Mission...';
+  board.innerHTML = `<div class="thinking"><span class="spinner"></span>Planner Agent decomposing goal into verified Task DAG...</div>`;
+  assimBox.innerHTML = ''; finalBox.innerHTML = '';
+  stEl.textContent = 'Planner Agent active on Qwen4-55.5B...';
+
+  const stepCards = {};
+  try {
+    const resp = await fetch('/api/mission/run', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ goal, allow_genesis: allowGen }),
+    });
+    const reader = resp.body.getReader(), decoder = new TextDecoder();
+    let buf = '', doneFlag = false;
+    while (!doneFlag) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const parts = buf.split('\n\n'); buf = parts.pop();
+      for (const part of parts) {
+        let ev = 'message', dataStr = '';
+        for (const ln of part.split('\n')) {
+          if (ln.startsWith('event:')) ev = ln.slice(6).trim();
+          else if (ln.startsWith('data:')) dataStr += ln.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        const p = JSON.parse(dataStr);
+        if (ev === 'mission_plan') {
+          board.innerHTML = '';
+          stEl.textContent = `Plan sealed: ${p.steps.length} steps. Running Organ 18 Pre-Flight Gates...`;
+          (p.steps || []).forEach((s) => {
+            const card = document.createElement('div');
+            card.className = 'm-step';
+            card.innerHTML =
+              `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">` +
+                `<span class="pill ORGAN">${escHtml(s.id.toUpperCase())} · ${escHtml(s.role)}</span>` +
+                `<span class="pill MUTED" data-r="st">PENDING</span>` +
+              `</div>` +
+              `<div style="font-size:13.5px;font-weight:650;color:#fff">${escHtml(s.title)}</div>` +
+              `<div style="font-size:12px;color:var(--muted);line-height:1.45">${escHtml(s.instruction)}</div>` +
+              `<div data-r="gate" class="sub-val" style="margin:0"></div>` +
+              `<div data-r="body"></div>`;
+            board.appendChild(card);
+            stepCards[s.id] = card;
+          });
+        } else if (ev === 'step_gate') {
+          const card = stepCards[p.step_id];
+          if (card) {
+            card.classList.add('st-GATED');
+            card.querySelector('[data-r="st"]').textContent = 'RUNNING';
+            card.querySelector('[data-r="st"]').className = 'pill SPEED';
+            card.querySelector('[data-r="gate"]').innerHTML = `Gate: <strong style="color:#e2e8f0">${escHtml(p.organ18_state)}</strong> (P=${p.p_correct}) | ${escHtml(p.cross_state)} | shift=${p.ssm_shift} | ${p.sense_ms}ms`;
+          }
+          stEl.textContent = `Executing ${p.step_id} (${p.role}) + Adversarial Critic...`;
+        } else if (ev === 'step_done') {
+          syncAllTabs(p);
+          const card = stepCards[p.id];
+          if (card) {
+            card.className = `m-step st-${p.badge}`;
+            const st = card.querySelector('[data-r="st"]');
+            st.textContent = p.badge; st.className = `pill ${p.badge}`;
+            const criticHtml = p.critic && p.critic.checked
+              ? `<div style="margin-top:6px;font-family:var(--mono);font-size:11px;color:${p.critic.passed ? '#86efac' : '#fcd34d'}">Critic: ${escHtml(p.critic.note)}</div>`
+              : '';
+            card.querySelector('[data-r="body"]').innerHTML =
+              `<div style="margin-top:4px;padding:8px 10px;border-radius:8px;background:rgba(4,7,14,0.8);border:1px solid var(--border);font-family:var(--mono);font-size:11.5px;color:#e2e8f0;max-height:150px;overflow-y:auto;white-space:pre-wrap">${escHtml(p.output)}</div>` +
+              criticHtml +
+              `<div class="sub-val" style="margin-top:5px">Organ: ${escHtml(p.organ)} · ${p.elapsed_ms}ms · root:${escHtml(p.merkle_root)}</div>`;
+          }
+        } else if (ev === 'mission_done') {
+          syncAllTabs(p);
+          const qrBtns = (p.assimilated_organs || []).map((n) => `<button class="ghost-btn" onclick="openQrModal('${escHtml(n)}')">QR Sticker: ${escHtml(n)}</button>`).join(' ');
+          const cs = p.calibration_stats || {};
+          assimBox.innerHTML =
+            `<div class="m-assim">` +
+              `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">` +
+                `<strong style="color:#86efac;font-size:13.5px">ENDOSYMBIOTIC ASSIMILATION COMPLETE (${(p.total_ms / 1000).toFixed(1)}s)</strong>` +
+                `<span class="pill VERIFIED">${p.steps_verified}/${p.steps_total} Steps Deterministically Verified</span>` +
+              `</div>` +
+              `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-family:var(--mono);font-size:11.5px">` +
+                `<span class="pill ORGAN">Organs Crystallized: ${(p.assimilated_organs || []).length}</span>` +
+                `<span class="pill SPEED">Organ 18 Cal Samples +${p.calibration_samples_added} (ECE=${cs.ece ?? '--'})</span>` +
+                (p.memory_sha ? `<span class="pill GREEN">Semantic Memory Sealed: ${escHtml(p.memory_sha)}</span>` : '') +
+                `<span class="pill MUTED">Merkle Root: ${escHtml(String(p.dag_root || '').slice(0, 14))}</span>` +
+                qrBtns +
+              `</div>` +
+            `</div>`;
+          finalBox.innerHTML = `<div class="msg assistant state-GREEN"><div class="msg-body">${renderMarkdown(p.final_answer || '')}</div></div>`;
+          stEl.textContent = `Mission sealed in ${(p.total_ms / 1000).toFixed(1)}s | Merkle valid=${p.dag_valid}`;
+          doneFlag = true;
+          fetchStatus();
+          break;
+        } else if (ev === 'mission_error') {
+          stEl.textContent = `Mission error: ${p.error}`;
+          doneFlag = true;
+          break;
+        }
+      }
+    }
+  } catch (err) {
+    stEl.textContent = `Connection error: ${err.message}`;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Launch Endosymbiotic Mission';
+  }
+}
+
+/* ---------- Tab 3 (v7.0): Sandboxed Workspace Diff Studio ---------- */
+let activeWorkspaceFile = '';
+async function loadWorkspaceFiles() {
+  const tree = document.getElementById('wsFileTree');
+  if (!tree) return;
+  try {
+    const r = await fetch('/api/workspace/files');
+    const d = await r.json();
+    if (!d.ok) return;
+    document.getElementById('wsRootLabel').textContent = d.root;
+    const files = d.files || [];
+    tree.innerHTML = files.length ? files.map((f) =>
+      `<div class="ws-file ${f.path === activeWorkspaceFile ? 'active' : ''}" onclick="openWorkspaceFile('${escHtml(f.path)}')">` +
+        `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.path)}</span>` +
+        `<span style="color:var(--muted);font-size:10px">${(f.bytes / 1024).toFixed(1)}K</span>` +
+      `</div>`
+    ).join('') : '<div class="empty-note">No readable text files found in sandbox.</div>';
+    renderWorkspaceProposals(d.proposals || []);
+  } catch (_) {}
+}
+
+async function openWorkspaceFile(relPath) {
+  activeWorkspaceFile = relPath;
+  const r = await fetch('/api/workspace/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: relPath, start_line: 1, end_line: 180 }) });
+  const d = await r.json();
+  if (!d.ok) return;
+  document.getElementById('wsActiveFileTitle').textContent = `${d.path} (lines ${d.start_line}..${d.end_line} of ${d.total_lines})`;
+  document.getElementById('wsActiveSha').textContent = `SHA ${d.sha256}`;
+  document.getElementById('wsCodeView').textContent = d.content;
+  document.querySelectorAll('.ws-file').forEach((el) => el.classList.toggle('active', el.textContent.startsWith(relPath)));
+}
+
+async function runWorkspacePytest() {
+  const btn = document.getElementById('btnWsPytest');
+  const out = document.getElementById('wsPytestOut');
+  btn.disabled = true; btn.textContent = 'Running pytest...';
+  try {
+    const r = await fetch('/api/workspace/pytest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: 'tests' }) });
+    const d = await r.json();
+    syncAllTabs(d);
+    out.innerHTML = `<div class="code-wrap" style="margin:0"><div class="code-head"><span>pytest (${d.ok ? 'PASS' : 'FAIL'} | ${d.elapsed_ms || 0}ms)</span></div><pre style="max-height:140px"><code>${escHtml(d.stdout || d.error || 'done')}</code></pre></div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Run Sandboxed Pytest'; }
+}
+
+function renderDiffHtml(diffText) {
+  return String(diffText || '').split('\n').map((ln) => {
+    if (ln.startsWith('+++') || ln.startsWith('---') || ln.startsWith('@@')) return `<span class="diff-hdr">${escHtml(ln)}</span>`;
+    if (ln.startsWith('+')) return `<span class="diff-add">${escHtml(ln)}</span>`;
+    if (ln.startsWith('-')) return `<span class="diff-del">${escHtml(ln)}</span>`;
+    return `<span>${escHtml(ln)}\n</span>`;
+  }).join('');
+}
+
+function renderWorkspaceProposals(props) {
+  const box = document.getElementById('wsProposalBox');
+  if (!box) return;
+  if (!props.length) {
+    box.innerHTML = '<div class="empty-note">Pending unified diff proposals appear here with AST validation and Approve/Reject controls.</div>';
+    return;
+  }
+  box.innerHTML = props.map((p) =>
+    `<div style="margin-bottom:12px;padding:11px;border-radius:11px;background:rgba(8,13,24,0.8);border:1px solid var(--border)">` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">` +
+        `<span class="pill ORGAN">${escHtml(p.path)} (+${p.lines_added}/-${p.lines_removed})</span>` +
+        `<div style="display:flex;gap:6px;align-items:center">` +
+          `<span class="pill ${p.ast_ok ? 'GREEN' : 'RED'}">AST ${p.ast_ok ? 'OK' : 'FAIL'}</span>` +
+          `<span class="pill ${p.status === 'APPLIED' ? 'GREEN' : (p.status === 'REJECTED' ? 'RED' : 'YELLOW')}">${escHtml(p.status)}</span>` +
+        `</div>` +
+      `</div>` +
+      `<div class="sub-val" style="margin-bottom:6px">${escHtml(p.rationale || '')} | lock:${escHtml(String(p.before_sha256 || '').slice(0, 12))}</div>` +
+      `<div class="diff-view">${renderDiffHtml(p.diff)}</div>` +
+      (p.status === 'PENDING_APPROVAL'
+        ? `<div style="display:flex;gap:8px;margin-top:8px"><button class="primary-btn" onclick="applyWorkspaceDiff('${escHtml(p.proposal_id)}')">Approve &amp; Apply Diff</button><button class="ghost-btn" onclick="rejectWorkspaceDiff('${escHtml(p.proposal_id)}')">Reject</button></div>`
+        : '') +
+    `</div>`
+  ).join('');
+}
+
+async function proposeWorkspaceDiff() {
+  const instr = document.getElementById('wsDiffInstr').value.trim();
+  if (!activeWorkspaceFile || !instr) {
+    document.getElementById('wsProposalBox').innerHTML = '<span class="pill YELLOW">Select a file from the left tree and enter an edit instruction first.</span>';
+    return;
+  }
+  const btn = document.getElementById('btnWsPropose');
+  btn.disabled = true; btn.textContent = 'Qwen4 Generating Diff...';
+  try {
+    const r = await fetch('/api/workspace/propose_diff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: activeWorkspaceFile, instruction: instr }) });
+    const d = await r.json();
+    if (!d.ok) {
+      document.getElementById('wsProposalBox').innerHTML = `<span class="pill RED">${escHtml(d.error || 'Proposal failed')}</span>`;
+    } else {
+      loadWorkspaceFiles();
+    }
+  } finally { btn.disabled = false; btn.textContent = 'Propose Diff'; }
+}
+
+async function applyWorkspaceDiff(pid) {
+  const r = await fetch('/api/workspace/apply_diff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proposal_id: pid }) });
+  const d = await r.json();
+  syncAllTabs(d);
+  loadWorkspaceFiles();
+  if (activeWorkspaceFile) openWorkspaceFile(activeWorkspaceFile);
+}
+
+async function rejectWorkspaceDiff(pid) {
+  await fetch('/api/workspace/reject_diff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proposal_id: pid }) });
+  loadWorkspaceFiles();
+}
+
+/* ---------- Automated Blind-Spot Cluster Miner (v7.0) ---------- */
+async function mineBlindSpots() {
+  const btn = document.getElementById('btnMineBlind');
+  const box = document.getElementById('blindSpotMinerList');
+  btn.disabled = true; btn.textContent = 'Scanning Ledger...';
+  try {
+    const r = await fetch('/api/mine_blindspots', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) { box.innerHTML = `<span class="pill RED">${escHtml(d.error)}</span>`; return; }
+    box.innerHTML =
+      `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px"><span class="pill SPEED">Ledger Events: ${d.ledger_events_scanned}</span><span class="pill MUTED">Uncovered Signals: ${d.uncovered_signals_found}</span></div>` +
+      (d.clusters || []).map((c) =>
+        `<div class="bp-cluster">` +
+          `<div style="flex:1;min-width:220px">` +
+            `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">` +
+              `<span class="pill ${c.priority === 'HIGH' ? 'RED' : (c.priority === 'MEDIUM' ? 'YELLOW' : 'MUTED')}">${escHtml(c.priority)} (${c.observed_hits} hits)</span>` +
+              `<strong style="font-size:13px;color:#fff">${escHtml(c.suggested_organ)}</strong>` +
+            `</div>` +
+            `<div class="sub-val" style="margin-top:4px">${escHtml(c.spec)}</div>` +
+          `</div>` +
+          `<button class="ghost-btn" onclick="setGenesisSpec('${escHtml(c.spec).replace(/'/g, "\\'")}'); document.getElementById('genesisSpec').focus();">Load Spec -&gt;</button>` +
+        `</div>`
+      ).join('');
+  } finally { btn.disabled = false; btn.textContent = 'Mine Blind Spots'; }
+}
+
+function copyAuditJson(btn) { copyText(JSON.stringify(latestStatus, null, 2), btn); }
+
+fetchStatus();
+loadWorkspaceFiles();
+inputEl.focus();
+</script>
+</body>
+</html>

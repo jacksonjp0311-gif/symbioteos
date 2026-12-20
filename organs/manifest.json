@@ -1,0 +1,55 @@
+[
+  {
+    "name": "Organ_21_ModularInverse",
+    "spec": "Compute the exact modular inverse of a modulo m using the Extended Euclidean Algorithm (raise ValueError if gcd(a,m)!=1), verify solve((3, 11)) == 4 and solve((7, 26)) == 15.",
+    "sha": "a9d63fbd0422",
+    "elapsed_ms": 7192.4,
+    "code": "def solve(x):\n    a, m = x\n    a, m = a % m, m\n    r0, r1 = m, a\n    s0, s1 = 0, 1\n    while r1:\n        q = r0 // r1\n        r0, r1 = r1, r0 - q * r1\n        s0, s1 = s1, s0 - q * s1\n    if r0 != 1:\n        raise ValueError(f\"gcd({a},{m}) != 1\")\n    return s0 % m\n\nassert solve((3, 11)) == 4\nassert solve((7, 26)) == 15\nassert solve((10, 3)) == 1\ntry:\n    solve((2, 4))\n    assert False, \"should have raised\"\nexcept ValueError:\n    pass\nprint('GENESIS_OK')",
+    "created_at": "2026-12-20 07:36:41"
+  },
+  {
+    "name": "Organ_22_RationalAlgebra",
+    "spec": "Exact rational arithmetic & linear/quadratic equation solver. Accepts ('eval', '3/7 + 5/14'), ('linear', a, b) for ax+b=0, or ('quad', a, b, c) for ax^2+bx+c=0.",
+    "sha": "01c92e69de9c",
+    "elapsed_ms": 92.1,
+    "code": "from fractions import Fraction\nimport math\n\ndef _parse_expr(s):\n    tokens = s.replace('(', ' ( ').replace(')', ' ) ').replace('+', ' + ').replace('-', ' - ').replace('*', ' * ').replace('/', ' / ').split()\n    pos = [0]\n    def parse_add():\n        v = parse_mul()\n        while pos[0] < len(tokens) and tokens[pos[0]] in ('+', '-'):\n            op = tokens[pos[0]]; pos[0] += 1\n            r = parse_mul()\n            v = v + r if op == '+' else v - r\n        return v\n    def parse_mul():\n        v = parse_atom()\n        while pos[0] < len(tokens) and tokens[pos[0]] in ('*', '/'):\n            op = tokens[pos[0]]; pos[0] += 1\n            r = parse_atom()\n            v = v * r if op == '*' else v / r\n        return v\n    def parse_atom():\n        tok = tokens[pos[0]]; pos[0] += 1\n        if tok == '(':\n            v = parse_add()\n            pos[0] += 1\n            return v\n        if tok == '-':\n            return -parse_atom()\n        return Fraction(tok)\n    return parse_add()\n\ndef solve(x):\n    op = x[0]\n    if op == 'eval':\n        r = _parse_expr(x[1])\n        return f\"{r.numerator}/{r.denominator}\" if r.denominator != 1 else str(r.numerator)\n    if op == 'linear':\n        a, b = Fraction(x[1]), Fraction(x[2])\n        if a == 0:\n            return 'UNSAT' if b != 0 else 'INFINITE'\n        r = -b / a\n        return f\"{r.numerator}/{r.denominator}\" if r.denominator != 1 else str(r.numerator)\n    if op == 'quad':\n        a, b, c = Fraction(x[1]), Fraction(x[2]), Fraction(x[3])\n        d = b * b - 4 * a * c\n        if d < 0:\n            return 'NO_REAL_ROOTS'\n        sd = math.sqrt(float(d))\n        r1 = (-float(b) - sd) / (2.0 * float(a))\n        r2 = (-float(b) + sd) / (2.0 * float(a))\n        return (round(r1, 8), round(r2, 8))\n    raise ValueError(f\"Unknown op: {op}\")\n\nassert solve(('eval', '3/7 + 5/14')) == '11/14'\nassert solve(('eval', '(1/3 + 1/6) * 12')) == '6'\nassert solve(('linear', 3, -12)) == '4'\nassert solve(('quad', 1, -5, 6)) == (2.0, 3.0)\nprint('GENESIS_OK')",
+    "created_at": "2026-12-20 09:14:00",
+    "source": "CORE_CRUCIBLE_OBP_QR"
+  },
+  {
+    "name": "Organ_23_UnitsDimensions",
+    "spec": "Exact SI/Imperial unit converter with dimensional mismatch guard. Accepts (value, from_unit, to_unit) across length, mass, time, data, speed, and temperature.",
+    "sha": "e332da58dc7d",
+    "elapsed_ms": 71.2,
+    "code": "_GROUPS = {\n    'length': {'m': 1.0, 'km': 1000.0, 'cm': 0.01, 'mm': 0.001, 'mi': 1609.344, 'ft': 0.3048, 'in': 0.0254, 'yd': 0.9144},\n    'mass': {'kg': 1.0, 'g': 0.001, 'mg': 1e-6, 'lb': 0.45359237, 'oz': 0.028349523125, 't': 1000.0},\n    'time': {'s': 1.0, 'ms': 0.001, 'min': 60.0, 'hr': 3600.0, 'day': 86400.0},\n    'data': {'B': 1.0, 'KB': 1000.0, 'MB': 1e6, 'GB': 1e9, 'TB': 1e12, 'KiB': 1024.0, 'MiB': 1048576.0, 'GiB': 1073741824.0},\n    'speed': {'m/s': 1.0, 'km/h': 1.0 / 3.6, 'mph': 0.44704, 'kt': 0.5144444444444445},\n}\n\ndef solve(x):\n    val, u1, u2 = float(x[0]), str(x[1]), str(x[2])\n    if u1 in ('C', 'F', 'K') and u2 in ('C', 'F', 'K'):\n        c = val if u1 == 'C' else ((val - 32.0) * 5.0 / 9.0 if u1 == 'F' else val - 273.15)\n        out = c if u2 == 'C' else (c * 9.0 / 5.0 + 32.0 if u2 == 'F' else c + 273.15)\n        return round(out, 6)\n    for g, tbl in _GROUPS.items():\n        if u1 in tbl and u2 in tbl:\n            return round(val * tbl[u1] / tbl[u2], 6)\n    raise ValueError(f\"Dimensional mismatch or unknown units: {u1} -> {u2}\")\n\nassert solve((100, 'C', 'F')) == 212.0\nassert solve((5, 'km', 'mi')) == 3.106856\nassert solve((1, 'GiB', 'MiB')) == 1024.0\nassert solve((60, 'mph', 'km/h')) == 96.56064\nprint('GENESIS_OK')",
+    "created_at": "2026-12-20 09:14:00",
+    "source": "CORE_CRUCIBLE_OBP_QR"
+  },
+  {
+    "name": "Organ_24_CalendarDates",
+    "spec": "Exact calendar & business-day arithmetic. Accepts ('diff', 'YYYY-MM-DD', 'YYYY-MM-DD'), ('add_days', 'YYYY-MM-DD', n), ('weekday', 'YYYY-MM-DD'), or ('biz_days', start, end).",
+    "sha": "396bbeb53f45",
+    "elapsed_ms": 64.8,
+    "code": "from datetime import date, timedelta\n\ndef _d(s):\n    return date.fromisoformat(str(s))\n\ndef solve(x):\n    op = x[0]\n    if op == 'diff':\n        return (_d(x[2]) - _d(x[1])).days\n    if op == 'add_days':\n        return (_d(x[1]) + timedelta(days=int(x[2]))).isoformat()\n    if op == 'weekday':\n        return _d(x[1]).strftime('%A')\n    if op == 'biz_days':\n        a, b = _d(x[1]), _d(x[2])\n        step = 1 if b >= a else -1\n        cur, cnt = a, 0\n        while cur != b:\n            if cur.weekday() < 5:\n                cnt += step\n            cur += timedelta(days=step)\n        return cnt\n    raise ValueError(f\"Unknown op: {op}\")\n\nassert solve(('diff', '2026-01-01', '2026-12-20')) == 353\nassert solve(('add_days', '2026-12-20', 45)) == '2027-02-03'\nassert solve(('weekday', '2026-12-20')) == 'Sunday'\nassert solve(('biz_days', '2026-12-14', '2026-12-21')) == 5\nprint('GENESIS_OK')",
+    "created_at": "2026-12-20 09:14:00",
+    "source": "CORE_CRUCIBLE_OBP_QR"
+  },
+  {
+    "name": "Organ_25_IntervalBounds",
+    "spec": "Exact closed-interval arithmetic & error-bar propagation [lo, hi]. Accepts ('add'|'sub'|'mul'|'div', [a,b], [c,d]) or ('merge', [[s,e],...]).",
+    "sha": "891b71f3d7ad",
+    "elapsed_ms": 64.0,
+    "code": "def solve(x):\n    op = x[0]\n    if op == 'merge':\n        ivs = sorted([float(a), float(b)] for a, b in x[1])\n        out = []\n        for s, e in ivs:\n            if not out or s > out[-1][1]:\n                out.append([s, e])\n            else:\n                out[-1][1] = max(out[-1][1], e)\n        return out\n    a, b = float(x[1][0]), float(x[1][1])\n    c, d = float(x[2][0]), float(x[2][1])\n    if op == 'add':\n        return [round(a + c, 8), round(b + d, 8)]\n    if op == 'sub':\n        return [round(a - d, 8), round(b - c, 8)]\n    if op == 'mul':\n        pts = [a * c, a * d, b * c, b * d]\n        return [round(min(pts), 8), round(max(pts), 8)]\n    if op == 'div':\n        if c <= 0.0 <= d:\n            raise ValueError('Division interval contains zero')\n        pts = [a / c, a / d, b / c, b / d]\n        return [round(min(pts), 8), round(max(pts), 8)]\n    raise ValueError(f\"Unknown op: {op}\")\n\nassert solve(('add', [10.0, 10.5], [2.0, 2.2])) == [12.0, 12.7]\nassert solve(('mul', [-2, 3], [4, 5])) == [-10.0, 15.0]\nassert solve(('merge', [[1, 3], [2, 6], [8, 10]])) == [[1.0, 6.0], [8.0, 10.0]]\nprint('GENESIS_OK')",
+    "created_at": "2026-12-20 09:14:00",
+    "source": "CORE_CRUCIBLE_OBP_QR"
+  },
+  {
+    "name": "Organ_26_HashEncoding",
+    "spec": "Exact cryptographic checksum & encoding verifier. Accepts ('sha256'|'crc32'|'b64enc'|'b64dec'|'hex', text).",
+    "sha": "1ec28535605a",
+    "elapsed_ms": 76.5,
+    "code": "import base64, hashlib, zlib\n\ndef solve(x):\n    op, s = str(x[0]).lower(), str(x[1])\n    raw = s.encode('utf-8')\n    if op == 'sha256':\n        return hashlib.sha256(raw).hexdigest()\n    if op == 'crc32':\n        return f\"{zlib.crc32(raw) & 0xFFFFFFFF:08x}\"\n    if op == 'b64enc':\n        return base64.b64encode(raw).decode('ascii')\n    if op == 'b64dec':\n        return base64.b64decode(s.encode('ascii')).decode('utf-8')\n    if op == 'hex':\n        return raw.hex()\n    raise ValueError(f\"Unknown op: {op}\")\n\nassert solve(('sha256', 'cortex')) == '1ee11af4ed5d63caf142a30a96ba124b1dde039d93b15b69858251295d4a92a6'\nassert solve(('b64enc', 'SymbioteAI')) == 'U3ltYmlvdGVBSQ=='\nassert solve(('b64dec', 'U3ltYmlvdGVBSQ==')) == 'SymbioteAI'\nassert solve(('crc32', '123456789')) == 'cbf43926'\nprint('GENESIS_OK')",
+    "created_at": "2026-12-20 09:14:00",
+    "source": "CORE_CRUCIBLE_OBP_QR"
+  }
+]

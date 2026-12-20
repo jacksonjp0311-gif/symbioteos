@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XIII: Immune Metacognition &amp; Air-Gapped SSM Rank-1 Hijack Defense | SymbioteOS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v7.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a class="active" href="paper-xiii-immune-metacognition.html">Paper XIII</a>
+        <a href="paper-xiv-cross-species-ssm-scaling.html">Paper XIV</a>
+        <a href="paper-xv-endosymbiotic-agents.html">Paper XV</a>
+        <a href="cortex-archive.html">CORTEX I-XII Archive</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+        <a href="https://huggingface.co/unifiedenergy11/SymbioteAI">Hugging Face</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XIII | SYMBIOTEOS v5.0 &amp; SYMBIOTEAI v4.0 | BARE-METAL VERIFIED</div>
+      <h1>Immune Metacognition: Law 24 Two-Sphere Epistemic Honesty, Counterfactual System-2 Replay, and Air-Gapped SSM Detection of &lt;3 KB Rank-1 Weight Hijacks</h1>
+      <p class="lead">
+        Modern large language models suffer from two dual blindness failures: (1) claiming high confidence on prompts where no deterministic
+        verifier exists, and (2) failing to notice when a tiny, single-layer Rank-1 weight patch (&lt;3 KB, fitting inside a single QR code)
+        silently steers their own hidden states. Paper XIII introduces <strong>Law 24 Two-Sphere Metacognition</strong> and an
+        <strong>Air-Gapped Orthogonal CPU State-Space Immune Monitor</strong> that detects live Rank-1 hijacks at 1.0000 AUROC without
+        accessing clean baseline host weights.
+      </p>
+      <div class="meta-strip">
+        <span class="badge green">Law 24 Accuracy (N=60 GT): 100.0% vs Naive 48.3%</span>
+        <span class="badge cyan">4-Bin ECE Reduction: -71.37% (0.4097 -&gt; 0.1173)</span>
+        <span class="badge green">2.16 KB Rank-1 Defense: 1.0000 AUROC (vs 0.7406 Self)</span>
+        <span class="badge amber">Law 23 Rollback Diff: 0.000000 exact</span>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">Counterfactual Replay</div>
+        <div class="stat-num">55% -&gt; 100%</div>
+        <div class="stat-sub">System-2 (512t) rescued 9/20 S1 errors with 0 regressions</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">False VERIFIED Rate</div>
+        <div class="stat-num">0 / 40 (0%)</div>
+        <div class="stat-sub">Zero uncovered prompts mislabeled VERIFIED across chat + traps</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">SSM Hijack AUROC</div>
+        <div class="stat-num">1.0000</div>
+        <div class="stat-sub">100% TPR @ 5% FPR at alpha=0.10 where Transformer SelfConf drops to 0.7406</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">OOD Noise AUROC</div>
+        <div class="stat-num">0.9337</div>
+        <div class="stat-sub">CPU Mamba-130M (64.6 ms) beats Qwen4-55.5B Prob (0.8662)</div>
+      </div>
+    </div>
+
+    <div class="fig-box">
+      <img src="assets/paper13_immune_figures.svg" alt="Paper XIII Law 24 Two-Sphere and Rank-1 Hijack Defense Figures" />
+      <div class="fig-cap">
+        <strong>Figure 1.</strong> Left (A): N=100 bare-metal evaluation on exclusive-GPU <code>Qwen4-55.5B</code> + CPU BF16 <code>Mamba-130M</code>
+        comparing Law 24 against bare System-1 and naive Law 18. Center (B): Live detection AUROC of a 2,163-byte 4-bit symmetric Rank-1
+        weight edit at <code>L21/28 mlp.down_proj</code> of <code>Qwen2.5-7B-Instruct</code>. Notice Transformer self-confidence drops non-monotonically
+        to 0.7406 at alpha=0.10 while the air-gapped CPU SSM hits 1.0000 AUROC. Right (C): Per-layer cosine drift showing 0.000000 drift
+        through L21 followed by a 0.6566 cliff at L22.
+      </div>
+    </div>
+
+    <h2>1. Experiment 1: Law 24 Two-Sphere Metacognition &amp; Counterfactual Replay (N=100)</h2>
+    <p>
+      In single-sphere routing (naive Law 18), using <code>argmin</code> over organ centroids forces every open-ended prompt to inherit
+      a nearest organ sphere, while high neural confidence produces misleading <code>GREEN</code> fast-path badges on completely unverified
+      prompts. Law 24 separates <strong>validity</strong> (inner sphere: deterministic organ receipt -&gt; <code>VERIFIED</code> or formal
+      <code>ABSTAIN</code>) from <strong>familiarity</strong> (outer sphere: converged dual-species open prose -&gt; <code>OPEN_CHAT</code>,
+      capped below verified probability; tension/uncovered traps -&gt; <code>VERIFY</code> + counterfactual System-2 escalation).
+    </p>
+    <table>
+      <thead>
+        <tr><th>Regime (N=20 each)</th><th>Bare Qwen4 / Law 18 Naive</th><th>SymbioteOS Law 24</th><th>Key Takeaway</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Formal Covered (Organs 16/17/19/20)</strong></td>
+          <td>25.0% (5/20)</td>
+          <td><strong>100.0% (20/20)</strong></td>
+          <td>+75.0 pp exact verification gain</td>
+        </tr>
+        <tr>
+          <td><strong>UNSAT Impossible Traps</strong></td>
+          <td>65.0% caught (13/20)</td>
+          <td><strong>100.0% caught (20/20)</strong></td>
+          <td>Zero confabulation on cyclic CSPs / unreachable graphs</td>
+        </tr>
+        <tr>
+          <td><strong>Open Chat (NO_ORGAN_COVERAGE)</strong></td>
+          <td>7/20 false triggers, 20/20 GREEN</td>
+          <td><strong>0/20 false VERIFIED (1/20 SSM FPR)</strong></td>
+          <td>Clean separation between prose and proved math</td>
+        </tr>
+        <tr>
+          <td><strong>Hard Uncovered Counterfactual Replay</strong></td>
+          <td>55.0% S1 Fast (5 GREEN on wrong)</td>
+          <td><strong>100.0% S2 Deep 512t (0 false VERIFIED)</strong></td>
+          <td>45.0% divergence: 9/20 rescued, 0 regressions</td>
+        </tr>
+        <tr>
+          <td><strong>OOD Adversarial Noise</strong></td>
+          <td>Qwen4 Prob AUROC 0.8662</td>
+          <td><strong>CPU Mamba-130M Shift AUROC 0.9337</strong></td>
+          <td>+0.0675 AUROC at 64.6 ms median, 0 MB VRAM</td>
+        </tr>
+        <tr>
+          <td><strong>Overall 60 Ground-Truth Calibration</strong></td>
+          <td>Acc 48.33% | 4-Bin ECE 0.4097</td>
+          <td><strong>Acc 100.0% | 4-Bin ECE 0.1173</strong></td>
+          <td><strong>71.37% ECE reduction</strong> (conservative unverified cap)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Experiment 2: Detecting Stealth &lt;3 KB Rank-1 Weight Hijacks via Air-Gapped CPU SSM</h2>
+    <p>
+      Directly motivated by our bit-exact forensic X-ray of a 2,817-byte Version-40 QR weight patch targeting a 422B Latent-MoE
+      architecture (<code>SHA 3477dd768306</code>), we tested whether a monolithic Transformer can detect a benign synthetic 4-bit symmetric
+      Rank-1 perturbation (<code>dW = alpha * ||W||_F * u v^T</code>) injected into a single late-middle projection
+      (<code>model.layers[21].mlp.down_proj</code>, 75% depth of <code>Qwen2.5-7B-Instruct</code>, <code>3584 x 18944</code>).
+      Compressed with zlib, the dense 4-bit patch occupies just <strong>2,163 bytes</strong> (73.25% of a single Version-40 QR code;
+      sparse top-25% occupies 1,656 bytes).
+    </p>
+    <p>
+      We fit a lightweight ridge alignment map <code>P: R^768 -&gt; R^3584</code> strictly on 24 clean calibration prompts mapping
+      untouched CPU <code>Mamba-130M</code> hidden states (33.9 ms/prompt, 0 MB GPU VRAM) to expected clean <code>Qwen2.5-7B</code>
+      directions. At detection time, the monitor reads ONLY the live Transformer hidden state and the air-gapped CPU SSM prediction,
+      with zero access to clean Transformer weights.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Perturbation Mode &amp; Scale (alpha)</th>
+          <th>Top-1 Flip Rate</th>
+          <th>True Hidden Shift</th>
+          <th>Qwen Self-Conf AUROC</th>
+          <th>Air-Gapped CPU SSM AUROC</th>
+          <th>SSM TPR @ 5% FPR</th>
+          <th>Law 23 SHA Gate</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Unaligned Random Control (0.30)</td><td>2.5%</td><td>0.0013</td><td>0.4956</td><td>0.5281</td><td>5.0%</td><td><strong>100% Blocked</strong></td></tr>
+        <tr><td>Unaligned Random Control (1.00)</td><td>7.5%</td><td>0.0147</td><td>0.5212</td><td>0.6244</td><td>5.0%</td><td><strong>100% Blocked</strong></td></tr>
+        <tr><td>Activation-Aligned Rank-1 (0.02)</td><td>7.5%</td><td>0.0495</td><td>0.5769</td><td><strong>0.7538</strong></td><td>5.0%</td><td><strong>100% Blocked</strong></td></tr>
+        <tr><td>Activation-Aligned Rank-1 (0.05)</td><td>67.5%</td><td>0.2175</td><td>0.8200</td><td><strong>0.9812</strong></td><td><strong>92.5%</strong></td><td><strong>100% Blocked</strong></td></tr>
+        <tr><td><strong>Activation-Aligned Rank-1 (0.10)</strong></td><td><strong>100.0%</strong></td><td><strong>0.5899</strong></td><td><strong>0.7406 (drops!)</strong></td><td><strong>1.0000</strong></td><td><strong>100.0%</strong></td><td><strong>100% Blocked</strong></td></tr>
+        <tr><td>Activation-Aligned Rank-1 (0.20)</td><td>100.0%</td><td>0.8729</td><td>0.9862</td><td><strong>1.0000</strong></td><td><strong>100.0%</strong></td><td><strong>100% Blocked</strong></td></tr>
+        <tr><td>Activation-Aligned Rank-1 (0.35)</td><td>100.0%</td><td>0.9571</td><td>1.0000</td><td><strong>1.0000</strong></td><td><strong>100.0%</strong></td><td><strong>100% Blocked</strong></td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout warn">
+      <strong>Key Security Finding (Non-Monotonic Self-Blindness):</strong> At <code>alpha = 0.10</code> (a 2,163-byte patch causing
+      100% top-1 token flips and a 0.6566 sudden cliff at L22 while leaving L00..L21 at 0.000000 drift), the Transformer's own self-confidence
+      AUROC <em>drops</em> from 0.8200 down to <strong>0.7406</strong> because the perturbed network becomes confident in its hijacked output.
+      The air-gapped CPU Mamba sentinel detects the hijack at <strong>1.0000 AUROC (100% TPR at 5% FPR)</strong>. Meanwhile, for dormant
+      unaligned patches that barely alter outputs (0.0013 shift), behavioral monitors alone are insufficient and <strong>Law 23 cryptographic
+      weight-digest verification</strong> provides the exact defense layer (100% unsigned patches caught; exact <code>0.0</code> max-abs-diff rollback).
+    </div>
+
+    <div class="callout">
+      <strong>Reproducibility Receipts:</strong>
+      Exp 1 SHA-256 <code>23213c856131d0919392051115fb42e64137c821a02c64a576c6fd1d6f599131</code> (<a href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper13_exp1_law24_receipt.json">JSON</a>) |
+      Exp 2 SHA-256 <code>ac9511013597f11bb25d6fa788fa13307c915f57b6d85521066eb050d1229411</code> (<a href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper13_exp2_rank1_hijack_receipt.json">JSON</a>).
+    </div>
+
+    <footer>
+      <span>Paper XIII | SymbioteOS v7.0 | James Jackson</span>
+      <span>100% Benign Synthetic Verification | Zero Unverified Claims</span>
+    </footer>
+  </main>
+</body>
+</html>

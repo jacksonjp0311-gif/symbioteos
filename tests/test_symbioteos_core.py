@@ -168,3 +168,18 @@ def test_blindspot_cluster_miner(tmp_path: Path):
     assert mined["ok"] is True
     assert mined["clusters"][0]["cluster_id"] == "finance_amortization"
     assert mined["clusters"][0]["observed_hits"] >= 1
+
+
+def test_organ28_case_insensitive_and_law25_cdf_rank():
+    # Verify Organ 28 accepts both 'nCr' and 'ncr' cleanly after v9.0 polish
+    code = (ORGANS_DIR / "Organ_28_StatsBayes.py").read_text(encoding="utf-8")
+    ns = {}
+    exec(compile(code, "<org28>", "exec"), ns, ns)
+    assert ns["solve"](("nCr", 12, 4)) == 495
+    assert ns["solve"](("ncr", 12, 4)) == 495
+
+    from symbioteos.server import _empirical_cdf_rank
+    ref = [0.2, 0.5, 0.8, 0.95]
+    assert _empirical_cdf_rank(0.1, ref) == 0.0
+    assert _empirical_cdf_rank(0.85, ref) == 0.75
+    assert _empirical_cdf_rank(0.99, ref) == 1.0

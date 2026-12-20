@@ -1,8 +1,8 @@
-# SymbioteOS v8.0
+# SymbioteOS v9.0
 
-**A living multi-species causal cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
+**A living multi-species recursive self-auditing cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
 
-- **Documentation & Live Papers XIII-XV:** https://jacksonjp0311-gif.github.io/symbioteos/
+- **Documentation & Live Papers XIII-XVI:** https://jacksonjp0311-gif.github.io/symbioteos/
 - **Synchronized Model & Socket Weights (Hugging Face):** https://huggingface.co/unifiedenergy11/SymbioteAI
 - **Foundational Lineage (CORTEX Papers I-XII + 422B QR X-Ray):** https://jacksonjp0311-gif.github.io/symbioteos/cortex-archive.html
 
@@ -33,6 +33,7 @@ Every figure below is computed directly from bare-metal scripts in `experiments/
 | **Paper XIV** | Orthogonal CPU SSM Scaling (`130M -> 370M -> 790M`) | FP32 CPU (`4,475 - 10,019 ms`) | **Mamba-370M BF16: `104.4 ms` (92.2x), `0.9875` AUROC** | [`paper14_ssm_scaling_receipt.json`](receipts/paper14_ssm_scaling_receipt.json) |
 | **Paper XV (Exp A)** | Single-Call Amortization (`N=24`, `Organ_21..26`) | Bare Qwen4 `0.0%` (`3,977.8 ms`) | **QR Organs `100.0%` (`0.0129 ms`, `308,359.7x`, 0 GPU tok)** | [`paper15_endosymbiotic_receipt.json`](receipts/paper15_endosymbiotic_receipt.json) |
 | **Paper XV (Exp B)** | Depth-20 Compositional Merkle Chains (`200` hops) | Qwen4 S2 `10.0%` (`20,557.7 ms`) | **SymbioteOS `100.0%` (`0.49 ms`, `200/200` tamper caught)** | [`paper15_endosymbiotic_receipt.json`](receipts/paper15_endosymbiotic_receipt.json) |
+| **Paper XVI** | Law 25 Harmonized Telemetry & Organ 30 (`N=100`) | v8.0 `32%` false VERIFY / `30.4%` haircut | **v9.0 `10%` (-68.8%, `0%` clean chat) / `8.3%` haircut / `1.0000` OOD AUROC** | [`paper16_law25_harmonization_receipt.json`](receipts/paper16_law25_harmonization_receipt.json) |
 
 ---
 

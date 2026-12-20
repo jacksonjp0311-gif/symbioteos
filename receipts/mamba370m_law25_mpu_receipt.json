@@ -1,0 +1,24 @@
+{
+  "summary": {
+    "experiment": "Mamba_370M_15Slot_Law25_Balanced_TempCalibrated_MPU",
+    "timestamp_utc": "2026-12-20T22:48:01Z",
+    "model_id": "state-spaces/mamba-370m-hf",
+    "d_in": 1024,
+    "n_slots": 15,
+    "optimal_normf_anchor_layer": 46,
+    "fitted_temperature_T": 0.6,
+    "val_nll_after_temp": 0.001,
+    "n_train": 305,
+    "n_val": 87,
+    "extract_sec": 41.28,
+    "total_sec": 45.7,
+    "val_15slot_acc": 1.0,
+    "val_quiet_chat_acc": 1.0,
+    "val_organ_routing_acc": 1.0,
+    "mean_quiet_open_chat_p": 0.9993,
+    "mean_organ_open_chat_p": 0.0002,
+    "checkpoint_bytes": 1141653,
+    "checkpoint_sha256": "bf8dd18bc9b040c8d75da82e96425816aa560d8600d9ea77f93f836ee56b7649"
+  },
+  "receipt_sha256": "196931ebd7a56af3ddb8227c0c86db97829b050dadc9b1cb09f25f38e476cf0f"
+}

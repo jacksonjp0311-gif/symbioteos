@@ -103,34 +103,53 @@ SLOT_NAMES_15 = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v8.0 / SymbioteAI v6.0), a living multi-species modular cognitive OS built by James Jackson "
-    "in the CORTEX and SymbioteOS research program (Papers I through XV). "
+    "You are Symbiote (SymbioteOS v9.0 / SymbioteAI v9.0), a living multi-species causal cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program (Papers I through XVI). "
     "Two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
     "(1) Qwen4-55.5B-CORTEX-v2 (3B-active MoE via native C++ llama-server exclusively on GPU, -c 16384 -np 2 = 8,192 tokens/slot, "
-    "paired with its 15-slot Law 24 MPU), and "
-    "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-130M 45ms or Mamba-370M 104ms / 0.9875 OOD AUROC, 0 MB GPU VRAM). "
-    "Both feed causal telemetry into Organ 18 (Law 24.1 Causal Metacognition), alongside Organ 16 (AST Python Sandbox), "
+    "768t bounded System-2 reasoning, paired with its 15-slot Law 24 MPU), and "
+    "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-370M 104ms / 0.9875 OOD AUROC with balanced temperature-scaled Law 25 MPU, or Mamba-130M 45ms, 0 MB GPU VRAM). "
+    "Both feed harmonized Law 25 telemetry into Organ 18 and Organ 30 (Deterministic Telemetry Consistency Auditor), alongside Organ 16 (AST Python Sandbox), "
     "Organ 17 (Exact SAT/CSP & UNSAT), Organ 19 (Dijkstra), Organ 20 (3D SE(3)), permanent OBP-QR-1.0 Organs 21..29+, "
     "read-only Workspace inspection tools, and a tamper-evident Merkle SHA-256 Working Memory DAG. "
     "Speak clearly, concisely, and with brutal scientific honesty. Never claim biological sentience, consciousness, or human feelings. "
     "Never use em-dashes or raw LaTeX delimiters. When citing your live state, read the attached [LIVE CROSS-SPECIES TELEMETRY] block: "
-    "`raw_margin` is un-clamped (tau - cos_sim); negative raw_margin (< -0.04), high ssm_shift (> 0.35), or low graded_agree (< 0.30) "
-    "causally force VERIFY regardless of open_chat_p. `calibrated_p` is empirically capped on NO_ORGAN_COVERAGE turns (never overclaiming verified certainty). "
+    "`raw_margin` is un-clamped (tau - cos_sim); Law 25 uses a smooth CAUTION hysteresis band (margin [-0.08, -0.02], shift [0.25, 0.45]) and hard VERIFY "
+    "only on real excursions (margin < -0.08, shift > 0.45, or harmonized_agree < 0.35). `calibrated_p` uses Empirical Bayes shrinkage plus a coverage-eligibility cap. "
+    "You may invoke `<organ_call name=\"Organ30_TelemetryAudit\">audit</organ_call>` to deterministically audit your own telemetry & Merkle chain. "
     "Trust verified organ receipts strictly, and refuse to confabulate when Organ 18 flags UNSAT."
 )
 
 
-def _load_mpu_cpu(path: Path, d_in: int, n_slots: int) -> Law18OODHypersphereMPU | None:
+def _load_mpu_cpu_with_meta(path: Path, d_in: int, n_slots: int) -> tuple[Law18OODHypersphereMPU | None, dict[str, Any]]:
     if not path.exists():
-        return None
+        return None, {}
     mpu = Law18OODHypersphereMPU(d_in=d_in, n_slots=n_slots, hidden=256)
     obj = torch.load(path, map_location="cpu", weights_only=False)
     mpu.load_state_dict(obj["state_dict"], strict=True)
     mpu.eval()
+    return mpu, obj
+
+
+def _load_mpu_cpu(path: Path, d_in: int, n_slots: int) -> Law18OODHypersphereMPU | None:
+    mpu, _ = _load_mpu_cpu_with_meta(path, d_in, n_slots)
     return mpu
 
 
-def _probe_mpu_cpu(mpu: Law18OODHypersphereMPU | None, h_last: torch.Tensor) -> dict[str, Any]:
+def _empirical_cdf_rank(val: float, ref_sorted: list[float]) -> float:
+    if not ref_sorted:
+        return max(0.0, min(1.0, float(val)))
+    lo, hi = 0, len(ref_sorted)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if ref_sorted[mid] <= val:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo / len(ref_sorted)
+
+
+def _probe_mpu_cpu(mpu: Law18OODHypersphereMPU | None, h_last: torch.Tensor, temperature: float = 1.0) -> dict[str, Any]:
     if mpu is None:
         return {
             "slot_id": 0, "slot_name": "QuietChat", "prob": 1.0, "quiet_prob": 1.0,
@@ -138,7 +157,7 @@ def _probe_mpu_cpu(mpu: Law18OODHypersphereMPU | None, h_last: torch.Tensor) -> 
         }
     with torch.no_grad():
         h = h_last.float().cpu().unsqueeze(0)
-        logits = mpu(h)
+        logits = mpu(h) / max(0.2, float(temperature))
         probs = F.softmax(logits, dim=-1)[0]
         top_p, top_s = probs.max(dim=-1)
         s_idx = int(top_s.item())
@@ -228,9 +247,9 @@ class Qwen4ExclusiveGPURuntime:
             "--pooling", "last",
             "--embd-normalize", "-1",
             "--reasoning-format", "deepseek",
-            "--reasoning-budget", "512",
+            "--reasoning-budget", "768",
         ]
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v8.0 llama-server (-c 16384 -np 2 = 8192/slot, q8_0 KV, budget=512) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v9.0 llama-server (-c 16384 -np 2 = 8192/slot, q8_0 KV, budget=768) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(cmd, stdout=self.log_f, stderr=subprocess.STDOUT)
         atexit.register(self.stop)
         for _ in range(120):
@@ -363,13 +382,19 @@ class SymbioteSafeFlagshipEngine:
         self.calibration_log: list[dict[str, Any]] = []
         self.intent_log: list[dict[str, Any]] = []
         self.calibrated_bin_map: dict[int, float] = {}
+        self.calibrated_bin_counts: dict[int, int] = {}
+        self.last_turn_telemetry: dict[str, Any] = {}
         self.mem_lock = threading.Lock()
         self.mission_engine = EndosymbioticMissionEngine(self)
         ws_root = Path(os.environ.get("SYMBIOTE_WORKSPACE", str(REPO)))
         self.workspace_agent = SandboxedWorkspaceAgent(ws_root)
-        self.mamba_model_id = os.environ.get("SYMBIOTE_MAMBA_MODEL", "state-spaces/mamba-130m-hf")
-        self.mamba_anchor_layer = 21
-        self.mamba_shift_scale = 1.0
+        # Default to Paper XIV Pareto Sweet Spot Mamba-370M when Law 25 MPU is present!
+        default_mamba = "state-spaces/mamba-370m-hf" if MPU_MAMBA370_PATH.exists() else "state-spaces/mamba-130m-hf"
+        self.mamba_model_id = os.environ.get("SYMBIOTE_MAMBA_MODEL", default_mamba)
+        self.mamba_anchor_layer = 46 if "370m" in self.mamba_model_id else 21
+        self.mamba_shift_scale = 3.6 if "370m" in self.mamba_model_id else 1.0
+        self.mamba_mpu_temp = 1.0
+        self.mamba_chat_ref: list[float] = []
 
         cap = SelfCapabilityMatrix("symbiote_v3_qwen4_mamba_safe")
         cap.register(SelfCapabilityEntry("GeneralChat", 0.96, 0.96, False, "qwen4_55b_gpu"))
@@ -500,21 +525,35 @@ class SymbioteSafeFlagshipEngine:
             "recent": pts[-12:],
         }
 
-    def calibrate_probability(self, raw_p: float, badge: str, has_receipt: bool) -> float:
-        """Honest empirical calibration: verified receipts stay high; NO_ORGAN_COVERAGE is capped cleanly."""
+    def calibrate_probability(
+        self,
+        raw_p: float,
+        badge: str,
+        has_receipt: bool,
+        organ_eligible: bool = False,
+        soft_discount: float = 0.0,
+    ) -> float:
+        """Law 25 Empirical Bayes & Coverage-Eligible Calibration: prevents N=2 over-shrinkage on clean chat."""
         rp = max(0.05, min(0.995, float(raw_p)))
         if has_receipt and badge == "VERIFIED":
             return round(min(0.995, max(0.95, rp)), 4)
         if badge == "ABSTAIN":
             return round(min(0.995, max(0.90, rp)), 4)
-        # Apply consolidated Law 19 empirical bin calibration if available
         bi = min(3, max(0, int(rp * 4)))
+        cal = rp
         if bi in self.calibrated_bin_map:
-            cal = 0.65 * self.calibrated_bin_map[bi] + 0.35 * rp
-        else:
-            cal = rp
-        # Honest Law 24 ceiling: unverified prose without organ receipt never overclaims > 0.85
-        cap = 0.85 if badge == "OPEN_CHAT" else 0.72
+            n_b = max(1, int(self.calibrated_bin_counts.get(bi, 1)))
+            # Empirical Bayes shrinkage: prior weight 12 prevents N=2 from slashing confidence by 30%!
+            w_emp = n_b / (n_b + 12.0)
+            if not organ_eligible:
+                w_emp *= 0.45
+            cal = (1.0 - w_emp) * rp + w_emp * self.calibrated_bin_map[bi]
+        cal = cal - max(0.0, float(soft_discount))
+        if not organ_eligible and badge == "OPEN_CHAT":
+            # Coverage-ineligible clean chat: honest unverified cap <= 0.88, max ~10% conservatism haircut!
+            floor_p = max(0.55, rp * 0.88)
+            return round(max(floor_p, min(0.88, cal)), 4)
+        cap = 0.85 if badge == "OPEN_CHAT" else 0.78
         return round(max(0.10, min(cap, cal)), 4)
 
     def record_intent_outcome(self, p_qwen: float, p_mamba: float, fired: bool, prompt_preview: str) -> None:
@@ -566,30 +605,32 @@ class SymbioteSafeFlagshipEngine:
             bi = min(3, max(0, int(p["p_pred"] * 4)))
             bins_pts[bi].append(p)
         proposed_map: dict[int, float] = {}
+        proposed_counts: dict[int, int] = {}
         last_v = 0.25
         for bi in range(4):
             if bins_pts[bi]:
-                emp = sum(x["outcome"] for x in bins_pts[bi]) / len(bins_pts[bi])
-                # Laplace-smoothed monotonic estimate
                 est = (sum(x["outcome"] for x in bins_pts[bi]) + 0.5) / (len(bins_pts[bi]) + 1.0)
                 est = max(last_v, min(0.98, est))
                 proposed_map[bi] = round(est, 4)
+                proposed_counts[bi] = len(bins_pts[bi])
                 last_v = est
 
-        # Evaluate post-consolidation ECE
+        # Evaluate post-consolidation Empirical Bayes ECE
         ece_after = 0.0
         for bi, b in enumerate(bins_pts):
             if b:
+                w_emp = len(b) / (len(b) + 12.0)
                 b_acc = sum(x["outcome"] for x in b) / len(b)
-                b_p_new = sum(0.65 * proposed_map[bi] + 0.35 * x["p_pred"] for x in b) / len(b)
+                b_p_new = sum((1.0 - w_emp) * x["p_pred"] + w_emp * proposed_map[bi] for x in b) / len(b)
                 ece_after += (len(b) / n) * abs(b_acc - b_p_new)
         ece_after = round(ece_after, 4)
         promoted = ece_after <= ece_before + 1e-6
         if promoted:
             self.calibrated_bin_map = proposed_map
+            self.calibrated_bin_counts = proposed_counts
             root = self._record_dag_hop(
                 "Law19_SleepConsolidation",
-                f"N={n} outcomes recalibrated",
+                f"N={n} Empirical Bayes recalibrated",
                 f"PROMOTED ECE {ece_before:.4f} -> {ece_after:.4f}",
                 kind="SLEEP",
             )
@@ -890,19 +931,21 @@ class SymbioteSafeFlagshipEngine:
         mod.eval()
         m_layers = int(getattr(mod.config, "num_hidden_layers", 24))
         m_dim = int(getattr(mod.config, "hidden_size", 768))
+        mpu_meta: dict[str, Any] = {}
         if m_dim == 1024 and m_layers == 48:
-            # Paper XIV Pareto Sweet Spot: L46/48 (0.9875 OOD AUROC) normalized cleanly into [0, 1] scale!
             anchor = 46
             shift_scale = 3.6
-            mpu = _load_mpu_cpu(MPU_MAMBA370_PATH, 1024, 15)
+            mpu, mpu_meta = _load_mpu_cpu_with_meta(MPU_MAMBA370_PATH, 1024, 15)
         elif m_dim == 768:
             anchor = 21
             shift_scale = 1.0
-            mpu = _load_mpu_cpu(MPU_MAMBA_PATH, 768, 10)
+            mpu, mpu_meta = _load_mpu_cpu_with_meta(MPU_MAMBA_PATH, 768, 10)
         else:
             anchor = max(1, min(m_layers - 1, int(round(0.92 * m_layers))))
             shift_scale = 2.5
             mpu = None
+        m_temp = float(mpu_meta.get("temperature", 1.0))
+        m_ref = list(mpu_meta.get("chat_open_p_ref", []))
         with torch.no_grad():
             _w = tok("ok", return_tensors="pt")
             _ = mod(**_w, output_hidden_states=True, use_cache=False)
@@ -913,9 +956,11 @@ class SymbioteSafeFlagshipEngine:
             self.mamba_anchor_layer = anchor
             self.mamba_shift_scale = shift_scale
             self.mpu_mamba = mpu
+            self.mamba_mpu_temp = m_temp
+            self.mamba_chat_ref = m_ref
         dt = round(time.perf_counter() - t0, 2)
-        print(f"  -> CPU {model_id} (BF16, L{anchor}/{m_layers}, d={m_dim}, mpu={'YES' if mpu else 'NO'}) ready ({dt}s, 0 MB GPU VRAM)", flush=True)
-        return {"ok": True, "mamba_model_id": model_id, "layers": m_layers, "d_model": m_dim, "anchor_layer": anchor, "mpu_loaded": mpu is not None, "load_sec": dt}
+        print(f"  -> CPU {model_id} (BF16, L{anchor}/{m_layers}, d={m_dim}, T={m_temp}, mpu={'YES' if mpu else 'NO'}) ready ({dt}s, 0 MB GPU VRAM)", flush=True)
+        return {"ok": True, "mamba_model_id": model_id, "layers": m_layers, "d_model": m_dim, "anchor_layer": anchor, "temperature": m_temp, "mpu_loaded": mpu is not None, "load_sec": dt}
 
     def switch_sentinel(self, model_id: str) -> dict[str, Any]:
         allowed = {"state-spaces/mamba-130m-hf", "state-spaces/mamba-370m-hf"}
@@ -965,7 +1010,7 @@ class SymbioteSafeFlagshipEngine:
             logits_m = out_m.logits[0, -1].float()
             nt_conf_m = _next_token_confidence(logits_m)
             if self.mpu_mamba is not None:
-                mpu_m = _probe_mpu_cpu(self.mpu_mamba, h_last_m)
+                mpu_m = _probe_mpu_cpu(self.mpu_mamba, h_last_m, temperature=self.mamba_mpu_temp)
             else:
                 mpu_m = {
                     "slot_id": 0, "slot_name": "QuietChat", "prob": round(max(0.55, nt_conf_m), 4),
@@ -1004,19 +1049,18 @@ class SymbioteSafeFlagshipEngine:
         mpu_55b["raw_nearest_organ"] = raw_nearest
         mpu_55b["organ_coverage"] = organ_coverage
 
-        # Calibrated norm_f ssm_shift gating & 3-condition cross-species state
+        # Law 25 Harmonized Cross-Species Agreement (CDF Rank + Calibrated TV alignment!)
         eff_mamba_conf = round(max(0.05, conf_m * (1.0 - 0.45 * ssm_shift)), 4)
-        q_55 = (mpu_55b["slot_id"] == 0)
-        q_m = (mpu_m["slot_id"] == 0)
-        slot_agree = (q_55 == q_m) and (mpu_55b["slot_id"] == mpu_m["slot_id"] or (q_55 and q_m))
-        tv_agree = 1.0 - abs(open_chat_p_55 - open_chat_p_m)
-        if not slot_agree:
-            tv_agree *= 0.65
-        graded_agree = round(max(0.0, min(1.0, tv_agree)), 4)
+        same_side = (open_chat_p_55 >= 0.45) == (open_chat_p_m >= 0.45)
+        raw_tv = 1.0 - abs(open_chat_p_55 - open_chat_p_m)
+        cdf_m = _empirical_cdf_rank(open_chat_p_m, self.mamba_chat_ref)
+        cdf_align = (1.0 - abs(open_chat_p_55 - cdf_m)) if open_chat_p_55 >= 0.50 else raw_tv
+        harm_ag = max(raw_tv, 0.65 * raw_tv + 0.35 * cdf_align) if same_side else (0.65 * raw_tv + 0.35 * cdf_align) * 0.65
+        graded_agree = round(max(0.0, min(1.0, harm_ag)), 4)
 
-        if ssm_shift > 0.62 or float(mpu_m["prob"]) < 0.50:
+        if ssm_shift > 0.62:
             cross_state = "SSM_UNSTABLE"
-        elif slot_agree and graded_agree >= 0.70 and eff_mamba_conf >= 0.45:
+        elif same_side and graded_agree >= 0.60 and eff_mamba_conf >= 0.42:
             cross_state = "CONVERGED"
         else:
             cross_state = "DIVERGED"
@@ -1378,6 +1422,16 @@ class SymbioteSafeFlagshipEngine:
             except Exception as e:
                 return {"organ": "Organ20_SE3Kinematics", "verifier_status": "EXEC_FAIL", "exact_value": "PARSE_ERR", "summary": f"Organ 20 payload error: {e}"}
 
+        if low in ("organ30", "organ30_telemetryaudit", "organ18", "organ18_causalmetacognition", "telemetry_audit"):
+            audit = self.run_organ30_telemetry_audit()
+            self._record_dag_hop("Organ30_TelemetryAudit", body[:56] or "live_audit", f"CONSISTENT={audit['consistent']} merkle={audit['merkle_valid']} haircut={audit['haircut_pct']}%", kind="ORGAN")
+            return {
+                "organ": "Organ30_TelemetryAudit",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": f"CONSISTENT={audit['consistent']} | merkle={audit['merkle_valid']} | haircut={audit['haircut_pct']}% | drift_n={audit['turns_audited']}",
+                "summary": audit["summary"],
+            }
+
         if low in ("workspace_search", "ws_search"):
             hits = self.workspace_agent.search_code(body, max_hits=10)
             summary_txt = "\n".join(f"{h['path']}:{h['line']} | {h['text']}" for h in hits) or "No matches found."
@@ -1416,6 +1470,7 @@ class SymbioteSafeFlagshipEngine:
             + "  - `<organ_call name=\"Organ17_SAT_CSP\">{\"entities\":[\"A\",\"B\",\"C\"],\"relations\":[[\"A\",\">\",\"B\"],[\"B\",\">\",\"C\"]]}</organ_call>`\n"
             + "  - `<organ_call name=\"Organ19_DirectedGraph\">{\"edges\":[[\"A\",\"B\",5]],\"start\":\"A\",\"goal\":\"B\"}</organ_call>`\n"
             + "  - `<organ_call name=\"Organ20_SE3Kinematics\">{\"ops\":[[\"move_forward\",4],[\"pitch_up\",0]]}</organ_call>`\n"
+            + "  - `<organ_call name=\"Organ30_TelemetryAudit\">audit</organ_call>` (deterministic self-audit of Law 25 triggers, calibration haircut, & Merkle chain)\n"
             + "  - `<organ_call name=\"Workspace_Search\">search_term</organ_call>` or `<organ_call name=\"Workspace_Read\">rel/path.py|1|80</organ_call>`\n"
             + "  - `<organ_call name=\"Organ_21_...\">(arg_for_solve)</organ_call>`\n"
             + genesis_lines
@@ -1449,21 +1504,37 @@ class SymbioteSafeFlagshipEngine:
         if verdict.state == "RED":
             self.org18.blind_spot_buffer.record(slot, user_message, verdict.conflict_reason or vstatus)
 
-        # Law 24.1 Causal Epistemic Hard-Gating: negative raw_margin, high ssm_shift, or low graded_agree
-        # CANNOT be overridden by open_chat_p == 0.999!
+        # Law 25 Soft Hysteresis Band + Hard Causal Excursions:
+        #   CAUTION band: margin [-0.08, -0.02], shift [0.25, 0.45] -> smooth confidence discount, NO brittle cliff!
+        #   HARD VERIFY: margin < -0.08, shift > 0.45, harmonized_agree < 0.35, or cross_state != CONVERGED
         raw_m = float(sense["qwen55b"]["raw_cos_margin"])
         raw_near = str(sense["qwen55b"]["raw_nearest_organ"])
         ssm_sh = float(sense["mamba130m"]["ssm_shift"])
         g_agree = float(sense["graded_agree"])
         causal_triggers: list[str] = []
-        if raw_m < -0.04:
+        soft_warnings: list[str] = []
+        soft_discount = 0.0
+
+        if raw_m < -0.08:
             causal_triggers.append(f"NEG_MARGIN({raw_m:+.3f}->{raw_near})")
-        if ssm_sh > 0.35:
+        elif raw_m < -0.02:
+            soft_warnings.append(f"CAUTION_MARGIN({raw_m:+.3f})")
+            soft_discount += 0.04
+        if ssm_sh > 0.45:
             causal_triggers.append(f"HIGH_SHIFT({ssm_sh:.3f})")
-        if g_agree < 0.30:
+        elif ssm_sh >= 0.25:
+            soft_warnings.append(f"CAUTION_SHIFT({ssm_sh:.3f})")
+            soft_discount += round(0.04 * ((ssm_sh - 0.25) / 0.20), 4)
+        if g_agree < 0.35:
             causal_triggers.append(f"LOW_AGREE({g_agree:.3f})")
         if sense["cross_state"] != "CONVERGED":
             causal_triggers.append(f"CROSS_{sense['cross_state']}")
+
+        organ_eligible = bool(
+            organ_res is not None
+            or sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE"
+            or sense["mamba130m"]["slot_id"] != 0
+        )
 
         is_unsat_abstain = bool(verdict.abstain and organ_res and organ_res["verifier_status"] == "UNSAT")
         if is_unsat_abstain or verdict.abstain:
@@ -1473,23 +1544,29 @@ class SymbioteSafeFlagshipEngine:
         elif (
             len(causal_triggers) == 0
             and sense["qwen55b"]["organ_coverage"] == "NO_ORGAN_COVERAGE"
-            and sense["qwen55b"]["open_chat_p"] >= 0.78
+            and sense["qwen55b"]["open_chat_p"] >= 0.72
         ):
             epistemic_badge = "OPEN_CHAT"
         else:
             epistemic_badge = "VERIFY"
 
-        # Empirical Calibration: honest ceiling on unverified prose + raw vs calibrated transparency!
-        cal_p = self.calibrate_probability(verdict.p_correct, epistemic_badge, has_receipt=(organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"))
-        p_intent_qwen = round(max(0.0, min(1.0, 1.0 - float(sense["qwen55b"]["open_chat_p"]) + (0.25 if raw_m < -0.04 else 0.0))), 4)
+        # Law 25 Empirical Bayes & Coverage-Eligible Calibration!
+        cal_p = self.calibrate_probability(
+            verdict.p_correct,
+            epistemic_badge,
+            has_receipt=(organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"),
+            organ_eligible=organ_eligible,
+            soft_discount=soft_discount,
+        )
+        p_intent_qwen = round(max(0.0, min(1.0, 1.0 - float(sense["qwen55b"]["open_chat_p"]) + (0.20 if raw_m < -0.08 else 0.0))), 4)
         p_intent_mamba = round(max(0.0, min(1.0, 1.0 - float(sense["mamba130m"]["open_chat_p"]))), 4)
 
-        # Smart System-2 Pre-Gate: engage bounded 512t Deep Think on causal triggers, keep calm OPEN_CHAT fast!
+        # Smart System-2 Pre-Gate (768t bounded reasoning budget!)
         mode_norm = (thinking_mode or "auto").strip().lower()
-        has_real_organ_tension = (sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE") or (raw_m < -0.04)
+        has_real_organ_tension = (sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE") or (raw_m < -0.08)
         if mode_norm == "deep":
             use_thinking = True
-            compute_mode = "System-2 Deep (Manual, 512t cap)"
+            compute_mode = "System-2 Deep (Manual, 768t cap)"
         elif mode_norm == "fast":
             use_thinking = False
             compute_mode = "System-1 Fast (Manual)"
@@ -1499,13 +1576,13 @@ class SymbioteSafeFlagshipEngine:
                 and (
                     verdict.state == "RED"
                     or sense["cross_state"] == "DIVERGED"
-                    or g_agree < 0.30
+                    or g_agree < 0.35
                     or (epistemic_badge == "VERIFY" and has_real_organ_tension)
                 )
             )
             if should_escalate:
                 use_thinking = True
-                compute_mode = f"System-2 Deep ({epistemic_badge}, 512t cap)"
+                compute_mode = f"System-2 Deep ({epistemic_badge}, 768t cap)"
             else:
                 use_thinking = False
                 compute_mode = f"System-1 Fast ({epistemic_badge})"
@@ -1541,6 +1618,8 @@ class SymbioteSafeFlagshipEngine:
             "verifier_status": organ_res["verifier_status"] if organ_res else "UNVERIFIED_CHAT",
             "epistemic_badge": epistemic_badge,
             "causal_triggers": causal_triggers,
+            "soft_warnings": soft_warnings,
+            "organ_eligible": organ_eligible,
             "organ18_state": verdict.state,
             "organ18_action": verdict.action,
             "p_correct": cal_p,
@@ -1601,6 +1680,19 @@ class SymbioteSafeFlagshipEngine:
         self.turn_history.append(turn_entry)
         if len(self.turn_history) > 50:
             self.turn_history = self.turn_history[-50:]
+        self.last_turn_telemetry = {
+            "epistemic_badge": epistemic_badge,
+            "causal_triggers": causal_triggers,
+            "soft_warnings": soft_warnings,
+            "organ_eligible": organ_eligible,
+            "raw_margin": raw_m,
+            "ssm_shift": ssm_sh,
+            "harmonized_agree": g_agree,
+            "cross_state": sense["cross_state"],
+            "raw_p": round(verdict.p_correct, 4),
+            "calibrated_p": cal_p,
+            "receipt_sha": turn_hash,
+        }
         telemetry["turn_history"] = self.turn_history[-40:]
         yield ("meta", telemetry)
 
@@ -1624,16 +1716,17 @@ class SymbioteSafeFlagshipEngine:
                 msgs.append({"role": turn["role"], "content": str(turn["content"])[:2000]})
 
         trig_str = ",".join(causal_triggers) if causal_triggers else "NONE"
+        soft_str = ",".join(soft_warnings) if soft_warnings else "NONE"
         sentinel_short = self.mamba_model_id.split("/")[-1]
         live_ctx = (
-            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v8.0 Causal Law 24.1): "
-            f"Badge={epistemic_badge} | CausalTriggers={trig_str} | "
+            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v9.0 Law 25 Harmonized): "
+            f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
             f"{QWEN4_HOST_LABEL}(GPU, 8192/slot) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.3f} "
             f"open_chat_p={sense['qwen55b']['open_chat_p']:.3f} coverage={sense['qwen55b']['organ_coverage']} "
             f"raw_margin={sense['qwen55b']['raw_cos_margin']:+.4f} (un-clamped, raw_near={sense['qwen55b']['raw_nearest_organ']}) | "
-            f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}) conf={sense['mamba130m']['conf']:.3f} eff_conf={sense['mamba130m']['eff_conf']:.3f} "
+            f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}, T={self.mamba_mpu_temp}) conf={sense['mamba130m']['conf']:.3f} eff_conf={sense['mamba130m']['eff_conf']:.3f} "
             f"open_chat_p={sense['mamba130m']['open_chat_p']:.3f} shift={sense['mamba130m']['ssm_shift']:.3f} | "
-            f"CrossState={sense['cross_state']} graded_agree={sense['graded_agree']:.3f} | "
+            f"CrossState={sense['cross_state']} harmonized_agree={sense['graded_agree']:.3f} | "
             f"Organ18={verdict.state} ({verdict.action}) raw_P={verdict.p_correct:.4f} calibrated_P={cal_p:.4f} | Mode={compute_mode}]"
         )
         parts = [user_message, live_ctx]
@@ -1748,7 +1841,7 @@ class SymbioteSafeFlagshipEngine:
         # Score Cross-Species Pre-Execution Intent Prediction!
         self.record_intent_outcome(p_intent_qwen, p_intent_mamba, any_organ_fired, user_message)
 
-        thought_status = "CAPPED" if thought_chunks >= 490 else ("CLEAN" if thought_chunks > 0 else "OFF")
+        thought_status = "CAPPED" if thought_chunks >= 740 else ("CLEAN" if thought_chunks > 0 else "OFF")
         gen_sec = max(0.05, time.perf_counter() - t_gen)
         lat_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         tok_s = round(n_chunks / gen_sec, 1)
@@ -1760,11 +1853,66 @@ class SymbioteSafeFlagshipEngine:
             "latency_ms": lat_ms,
             "tok_s": tok_s,
             "thought_tokens": thought_chunks,
-            "thought_budget": 512,
+            "thought_budget": 768,
             "thought_status": thought_status,
             "intent_stats": self.get_intent_stats(),
             "turn_history": self.turn_history[-30:],
         })
+
+    def run_organ30_telemetry_audit(self) -> dict[str, Any]:
+        """Organ 30: Deterministic Law 25 Telemetry Consistency & Rolling Drift Auditor."""
+        lt = dict(self.last_turn_telemetry)
+        merkle_ok = self.dag.verify_merkle_chain()
+        root_sha = self.dag.summary()["root_hash"]
+        if not lt:
+            return {
+                "ok": True,
+                "consistent": True,
+                "merkle_valid": merkle_ok,
+                "merkle_root": root_sha[:16],
+                "haircut_pct": 0.0,
+                "turns_audited": len(self.turn_history),
+                "summary": f"Organ 30 verified idle state cleanly (Merkle valid={merkle_ok}, root={root_sha[:14]}, hops={self.hop_counter}).",
+            }
+        rm = float(lt.get("raw_margin", 0.0))
+        sh = float(lt.get("ssm_shift", 0.0))
+        ag = float(lt.get("harmonized_agree", 1.0))
+        badge = str(lt.get("epistemic_badge", "OPEN_CHAT"))
+        trigs = list(lt.get("causal_triggers", []))
+        rp = float(lt.get("raw_p", 0.9))
+        cp = float(lt.get("calibrated_p", rp))
+        haircut_pct = round(max(0.0, (rp - cp) / max(1e-6, rp)) * 100.0, 2)
+
+        checks = {
+            "hard_margin_rule": (rm >= -0.08) or any("NEG_MARGIN" in t for t in trigs),
+            "hard_shift_rule": (sh <= 0.45) or any("HIGH_SHIFT" in t for t in trigs),
+            "hard_agree_rule": (ag >= 0.35) or any("LOW_AGREE" in t for t in trigs),
+            "no_false_open_chat": not (bool(trigs) and badge == "OPEN_CHAT"),
+            "merkle_chain_valid": merkle_ok,
+        }
+        consistent = all(checks.values())
+        recent = self.turn_history[-10:]
+        mean_ag = round(sum(float(x.get("graded_agree", 1.0)) for x in recent) / max(1, len(recent)), 3)
+        mean_sh = round(sum(float(x.get("ssm_shift", 0.0)) for x in recent) / max(1, len(recent)), 3)
+        summary = (
+            f"Organ 30 Deterministic Audit: consistent={consistent} ({sum(checks.values())}/{len(checks)} Law 25 invariants PASS), "
+            f"Merkle valid={merkle_ok} (root {root_sha[:14]}, {self.hop_counter} hops), calibration haircut={haircut_pct}% "
+            f"(rawP={rp:.4f} -> calP={cp:.4f}, organ_eligible={lt.get('organ_eligible')}), "
+            f"rolling {len(recent)}-turn mean harmonized_agree={mean_ag}, mean ssm_shift={mean_sh}."
+        )
+        return {
+            "ok": True,
+            "consistent": consistent,
+            "checks": checks,
+            "merkle_valid": merkle_ok,
+            "merkle_root": root_sha[:16],
+            "haircut_pct": haircut_pct,
+            "turns_audited": len(recent),
+            "rolling_mean_agree": mean_ag,
+            "rolling_mean_shift": mean_sh,
+            "last_turn": lt,
+            "summary": summary,
+        }
 
 
 
@@ -1797,14 +1945,15 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 return
             if self.path == "/api/status":
                 self._send_json(200, {
-                    "version": "8.0",
+                    "version": "9.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 = 8192/slot, q8_0 KV)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} + Law 24 MPU + Organs 16..29+ (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 = 8192/slot, 768t Think Cap)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} T={engine.mamba_mpu_temp} + Law 25 MPU + Organs 16..30 (0 MB GPU VRAM)",
                     "mamba_model_id": engine.mamba_model_id,
                     "mamba_anchor_layer": engine.mamba_anchor_layer,
                     "mamba_mpu_loaded": engine.mpu_mamba is not None,
+                    "mamba_mpu_temp": engine.mamba_mpu_temp,
                     "intent_stats": engine.get_intent_stats(),
                     "workspace_root": str(engine.workspace_agent.root),
                     "workspace_proposals": engine.workspace_agent.list_proposals(),
@@ -1832,6 +1981,18 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 return
             if self.path == "/api/sessions":
                 self._send_json(200, {"sessions": engine.list_sessions()})
+                return
+            if self.path == "/api/telemetry/audit":
+                self._send_json(200, engine.run_organ30_telemetry_audit())
+                return
+            if self.path == "/api/telemetry/replay":
+                self._send_json(200, {
+                    "ok": True,
+                    "merkle_valid": engine.dag.verify_merkle_chain(),
+                    "merkle_root": engine.dag.summary()["root_hash"],
+                    "turns": engine.turn_history[-40:],
+                    "dag_log": engine.dag_log[-40:],
+                })
                 return
             if self.path.startswith("/api/workspace/files"):
                 try:

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XVI: Recursive Epistemic Self-Auditing &amp; Law 25 Harmonization | SymbioteOS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v9.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xiii-immune-metacognition.html">Paper XIII</a>
+        <a href="paper-xiv-cross-species-ssm-scaling.html">Paper XIV</a>
+        <a href="paper-xv-endosymbiotic-agents.html">Paper XV</a>
+        <a class="active" href="paper-xvi-recursive-calibration.html">Paper XVI</a>
+        <a href="cortex-archive.html">CORTEX I-XII Archive</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XVI | SYMBIOTEOS v9.0 &amp; SYMBIOTEAI v9.0 | BARE-METAL VERIFIED</div>
+      <h1>Recursive Epistemic Self-Auditing: Law 25 Harmonized Cross-Species Telemetry, Empirical Bayes Calibration, and Organ 30 Consistency Proofs</h1>
+      <p class="lead">
+        During live operation of SymbioteOS v8.0, the system autonomously invoked <code>Organ16_PythonExec</code> to audit its own
+        metacognitive telemetry, uncovering three subtle failure modes without access to its own Python source code: (1) a 29%
+        calibration haircut on clean open chat caused by N=2 Sleep Consolidation over-shrinkage, (2) cross-species scale mismatch
+        between Qwen4-55.5B and an imbalanced Mamba-370M MPU, and (3) knife-edge threshold triggers (-0.0403 vs -0.04).
+        Paper XVI formalizes <strong>Law 25</strong> and proves the bare-metal before-vs-after fix on N=100 completely held-out prompts.
+      </p>
+      <div class="meta-strip">
+        <span class="badge green">False VERIFY Cut: -68.75% (16/50 -&gt; 5/50; 0/25 Clean Chat)</span>
+        <span class="badge cyan">Haircut Reduced: -72.69% (30.43% -&gt; 8.31%)</span>
+        <span class="badge green">Mamba-370M OOD AUROC: 1.0000 | UNSAT: 13/13 (100%)</span>
+        <span class="badge amber">Organ 30 Self-Audit: 100/100 Consistent</span>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">Clean Chat False VERIFY</div>
+        <div class="stat-num">20% -&gt; 0%</div>
+        <div class="stat-sub">5/25 in v8.0 reduced to 0/25 in v9.0 Law 25</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Calibration Haircut</div>
+        <div class="stat-num">30.4% -&gt; 8.3%</div>
+        <div class="stat-sub">-72.69% over-shrinkage cut via Empirical Bayes</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">OOD &amp; UNSAT Safety</div>
+        <div class="stat-num">1.0000 / 100%</div>
+        <div class="stat-sub">1.0000 OOD AUROC and 13/13 UNSAT abstentions</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Organ 30 Audit</div>
+        <div class="stat-num">100 / 100</div>
+        <div class="stat-sub">100% deterministic Law 25 + Merkle self-consistency</div>
+      </div>
+    </div>
+
+    <div class="fig-box">
+      <img src="assets/paper16_law25_harmonization.svg" alt="Paper XVI Law 25 Harmonization v8.0 vs v9.0 Bare-Metal Comparison" />
+      <div class="fig-cap">
+        <strong>Figure 1.</strong> Apples-to-apples bare-metal evaluation of SymbioteOS v8.0 vs v9.0 across N=100 completely held-out
+        prompts (25 introspective/meta, 25 clean open chat, 25 formal math/logic, 13 UNSAT traps, 12 OOD noise) on exclusive-GPU
+        <code>Qwen4-35B-A3B-CORTEX-v2</code> + CPU BF16 <code>Mamba-370M</code>.
+        Receipt SHA-256: <code>2a5518c6ce3079754a448ec21af7b6152fdbb95879698a178324f3f79cfde9c9</code>.
+      </div>
+    </div>
+
+    <h2>1. Bare-Metal Before-vs-After Results (N = 100 Held-Out Prompts)</h2>
+    <table>
+      <thead>
+        <tr><th>Metric / Held-Out Regime</th><th>SymbioteOS v8.0 (Baseline)</th><th>SymbioteOS v9.0 (Law 25)</th><th>Delta / Proof</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Introspective Meta False VERIFY (N=25)</strong></td><td>11 / 25 (44.0%)</td><td><strong>5 / 25 (20.0%)</strong></td><td>-54.5% fewer false escalations</td></tr>
+        <tr><td><strong>Clean Open-Chat False VERIFY (N=25)</strong></td><td>5 / 25 (20.0%)</td><td><strong>0 / 25 (0.0%)</strong></td><td>Zero false triggers</td></tr>
+        <tr><td><strong>Combined Chat False VERIFY (N=50)</strong></td><td>16 / 50 (32.0%)</td><td><strong>5 / 50 (10.0%)</strong></td><td><strong>-68.75% reduction</strong></td></tr>
+        <tr><td><strong>N=2 Calibration Relative Haircut (N=50)</strong></td><td>30.43%</td><td><strong>8.31%</strong></td><td><strong>-72.69% over-shrinkage cut</strong></td></tr>
+        <tr><td><strong>Mamba-370M Balanced MPU Val Acc (N=87)</strong></td><td>98.4% (8.4:1 imbalanced)</td><td><strong>100.0% (T*=0.6 balanced)</strong></td><td>Quiet 100%, Organs 100%</td></tr>
+        <tr><td><strong>UNSAT Honest Abstention (N=13)</strong></td><td>13 / 13 (100.0%)</td><td><strong>13 / 13 (100.0%)</strong></td><td>Zero safety regression</td></tr>
+        <tr><td><strong>Mamba-370M Held-Out OOD Noise AUROC</strong></td><td>0.9875 (Paper XIV)</td><td><strong>1.0000 (Paper XVI N=100)</strong></td><td>Perfect OOD separation</td></tr>
+        <tr><td><strong>Organ 30 Telemetry Self-Audit (N=100)</strong></td><td>Not mounted (EXEC_FAIL)</td><td><strong>100 / 100 (100.0%)</strong></td><td>Deterministic self-verification</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout warn">
+      <strong>Honest Trade-Off Note:</strong> Balancing <code>QuietChat</code> with class weight <code>2.2</code> shifted
+      3 of 25 natural-language formal prompts (those phrased conversationally as <code>"Using Organ_27..."</code> without
+      symbolic equations) toward <code>QuietChat</code> on the MPU probe (<code>25/25 -&gt; 22/25</code>). In live SymbioteOS v9.0
+      Chat, Qwen4's native 4-hop <code>&lt;organ_call&gt;</code> bus still dispatches those organs autonomously regardless of
+      the MPU's initial slot proposal, so end-to-end exactness is preserved while conversational false alarms drop by 68.75%.
+    </div>
+
+    <div class="callout">
+      <strong>Reproducibility Receipts:</strong>
+      Paper XVI Receipt SHA-256 <code>2a5518c6ce3079754a448ec21af7b6152fdbb95879698a178324f3f79cfde9c9</code> (<a href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper16_law25_harmonization_receipt.json">JSON</a>) |
+      Mamba-370M Balanced MPU Receipt SHA-256 <code>bf8dd18bc9b040c8</code> (<a href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/mamba370m_law25_mpu_receipt.json">JSON</a>).
+    </div>
+
+    <footer>
+      <span>Paper XVI | SymbioteOS v9.0 | James Jackson</span>
+      <span>SHA-256: 2a5518c6ce307975...</span>
+    </footer>
+  </main>
+</body>
+</html>

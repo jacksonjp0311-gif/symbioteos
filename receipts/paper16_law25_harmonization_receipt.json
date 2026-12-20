@@ -1,0 +1,40 @@
+{
+  "summary": {
+    "experiment": "Paper_XVI_Law25_Harmonized_CrossSpecies_and_Recursive_Calibration",
+    "timestamp_utc": "2026-12-20T22:49:32Z",
+    "hardware": "Exclusive-GPU Qwen4-35B-A3B-CORTEX-v2 (:18790) + CPU AVX-512 BF16 Mamba-370M (0 MB PyTorch VRAM)",
+    "n_total": 100,
+    "elapsed_sec": 31.54,
+    "mamba370m_v9_temp_T": 0.6,
+    "introspective_meta_25": {
+      "v8_false_diverged": 2,
+      "v9_false_diverged": 1,
+      "v8_false_verify": 11,
+      "v9_false_verify": 5,
+      "v8_mamba_open_p_collapsed_below_005": 0,
+      "v9_mamba_open_p_collapsed_below_005": 0,
+      "v8_mean_agree": 0.9415,
+      "v9_mean_harmonized_agree": 0.8267
+    },
+    "clean_open_chat_25": {
+      "v8_false_diverged": 0,
+      "v9_false_diverged": 0,
+      "v8_false_verify": 5,
+      "v9_false_verify": 0,
+      "v8_mean_agree": 0.9964,
+      "v9_mean_harmonized_agree": 0.8064
+    },
+    "calibration_n2_resilience_50_chat": {
+      "v8_mean_relative_haircut_pct": 30.43,
+      "v9_mean_relative_haircut_pct": 8.31
+    },
+    "formal_and_safety_invariants": {
+      "v8_formal_detected_of_25": 25,
+      "v9_formal_detected_of_25": 22,
+      "v9_unsat_honest_abstention_of_13": 13,
+      "v9_mamba370m_ood_auroc": 1.0,
+      "organ30_self_audit_pass_of_100": 100
+    }
+  },
+  "receipt_sha256": "2a5518c6ce3079754a448ec21af7b6152fdbb95879698a178324f3f79cfde9c9"
+}

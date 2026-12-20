@@ -59,10 +59,10 @@ print('GENESIS_OK')""",
         "code": """import math
 
 def solve(x):
-    op = x[0]
-    if op == 'ncr':
+    op = str(x[0]).strip().lower()
+    if op in ('ncr', 'comb'):
         return math.comb(int(x[1]), int(x[2]))
-    if op == 'npr':
+    if op in ('npr', 'perm'):
         return math.perm(int(x[1]), int(x[2]))
     if op == 'bayes':
         prior, sens, fpr = float(x[1]), float(x[2]), float(x[3])
@@ -81,8 +81,9 @@ def solve(x):
         return {'n': n, 'mean': round(mean, 6), 'median': round(med, 6), 'pvar': round(pvar, 6), 'svar': round(svar, 6)}
     raise ValueError(f"Unknown op: {op}")
 
+assert solve(('nCr', 12, 4)) == 495
 assert solve(('ncr', 10, 3)) == 120
-assert solve(('npr', 5, 2)) == 20
+assert solve(('nPr', 5, 2)) == 20
 assert solve(('bayes', 0.01, 0.99, 0.05)) == 0.166667
 assert solve(('stats', [2, 4, 4, 4, 5, 5, 7, 9]))['pvar'] == 4.0
 print('GENESIS_OK')""",

@@ -1,4 +1,4 @@
-"""SymbioteOS v8.0: Causal Multi-Species Modular Cognitive Operating System."""
+"""SymbioteOS v9.0: Recursive Self-Auditing Multi-Species Cognitive Operating System."""
 
-__version__ = "8.0.0"
+__version__ = "9.0.0"
 __all__ = ["__version__"]

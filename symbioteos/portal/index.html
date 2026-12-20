@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v8.0 Causal Spatial Portal</title>
+<title>SymbioteOS v9.0 Recursive Self-Auditing Portal</title>
 <style>
   :root, [data-theme="obsidian"] {
     --bg: #050810;
@@ -513,7 +513,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v8.0</span>
+        <span class="brand-ver" id="brandVerBadge">v9.0</span>
       </div>
     </div>
 
@@ -591,8 +591,8 @@
             <canvas id="heroAura" width="248" height="248"></canvas>
             <h2>Welcome home, James.</h2>
             <p>
-              <strong>SymbioteOS v8.0</strong> is online with exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (8,192 tokens/slot + <code>q8_0</code> KV),
-              hot-swappable CPU BF16 <code>Mamba-130M / Mamba-370M</code> sentinels, Causal Law 24.1 Gating, 4-Hop Autonomous Chat Organs (<code>Organ_16..29</code> + read-only Workspace), and Law 19 Sleep Consolidation.
+              <strong>SymbioteOS v9.0</strong> is online with exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (8,192 tokens/slot + 768t bounded System-2),
+              balanced temperature-scaled CPU BF16 <code>Mamba-370M</code> (<code>0.9875</code> OOD AUROC, Law 25 Harmonized Agreement), <code>Organ 30</code> Deterministic Telemetry Self-Audit, 9 scannable QR organs (<code>Organ_21..29</code>), and Empirical Bayes Sleep Consolidation.
             </p>
             <div class="starter-grid">
               <div class="starter-card" onclick="usePrompt('Report your live v4.0 calibrated telemetry right now across Qwen4-55.5B (GPU) and Mamba-130M (CPU-SSM), including NO_ORGAN_COVERAGE and CrossState.')">
@@ -659,13 +659,13 @@
             <button class="mode-opt" data-mode="fast" onclick="setThinkMode('fast')">Fast</button>
             <button class="mode-opt deep" data-mode="deep" onclick="setThinkMode('deep')">Deep</button>
           </div>
-          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v8.0..."></textarea>
+          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v9.0..."></textarea>
           <button class="dock-btn" id="micBtn" onclick="toggleMic()" title="Voice Input (Speech-to-Text)">Mic</button>
           <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
         </div>
 
         <div class="dock-foot">
-          <span id="microStatus">Online | SymbioteOS v8.0 Causal Spatial Core</span>
+          <span id="microStatus">Online | SymbioteOS v9.0 Recursive Self-Auditing Core</span>
           <div style="display:flex;align-items:center;gap:14px">
             <label><input type="checkbox" id="autoExpandTel" /> Auto-expand telemetry</label>
             <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..6 Tabs</span>
@@ -776,11 +776,13 @@
                 <button class="mode-opt active" id="btnSent130" onclick="switchSentinel('state-spaces/mamba-130m-hf')">Mamba-130M (45ms)</button>
                 <button class="mode-opt deep" id="btnSent370" onclick="switchSentinel('state-spaces/mamba-370m-hf')">Mamba-370M (0.988 AUROC)</button>
               </div>
+              <button class="primary-btn purple" id="btnOrg30" onclick="runOrgan30Audit()">Organ 30 Self-Audit</button>
               <button class="primary-btn" id="btnCal" onclick="runCalibration()">Run 8-Probe Empirical Calibration</button>
               <button class="ghost-btn" onclick="fetchStatus()">Refresh</button>
             </div>
           </div>
           <div id="sentinelSwapStatus" class="sub-val" style="margin:-6px 0 6px;color:#93c5fd"></div>
+          <div id="org30AuditOut" style="margin-bottom:8px"></div>
 
           <div class="grid-4">
             <div class="panel">
@@ -1736,13 +1738,15 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
   const q55 = t.sense.qwen55b, sm = t.sense.mamba130m;
   const speedHtml = tokS ? `<span class="pill SPEED">${tokS} tok/s</span>` : '';
   const organHtml = t.organ_fired ? `<span class="pill ORGAN">${escHtml(t.active_organ)}</span>` : '';
-  const modePill = t.use_thinking ? `<span class="pill DEEP">System-2 (512t)</span>` : `<span class="pill MUTED">System-1 Fast</span>`;
+  const modePill = t.use_thinking ? `<span class="pill DEEP">System-2 (768t)</span>` : `<span class="pill MUTED">System-1 Fast</span>`;
   const thoughtPill = (thoughtInfo && thoughtInfo.thought_tokens > 0)
-    ? `<span class="pill ${thoughtInfo.thought_status === 'CAPPED' ? 'YELLOW' : 'GREEN'}">Think ${thoughtInfo.thought_tokens}/${thoughtInfo.thought_budget} (${thoughtInfo.thought_status})</span>`
+    ? `<span class="pill ${thoughtInfo.thought_status === 'CAPPED' ? 'YELLOW' : 'GREEN'}">Think ${thoughtInfo.thought_tokens}/${thoughtInfo.thought_budget || 768} (${thoughtInfo.thought_status})</span>`
     : '';
   const trigs = Array.isArray(t.causal_triggers) && t.causal_triggers.length
-    ? `<span class="pill YELLOW">Causal: ${escHtml(t.causal_triggers[0])}</span>`
-    : '';
+    ? `<span class="pill YELLOW">Hard: ${escHtml(t.causal_triggers[0])}</span>`
+    : (Array.isArray(t.soft_warnings) && t.soft_warnings.length
+        ? `<span class="pill MUTED">Band: ${escHtml(t.soft_warnings[0])}</span>`
+        : '');
   const crossPill = `<span class="pill ${t.sense.cross_state || 'CONVERGED'}">${escHtml(t.sense.cross_state || 'CONVERGED')}</span>`;
   const badge = t.epistemic_badge || (t.organ_fired ? 'VERIFIED' : (t.organ18_state === 'RED' ? 'ABSTAIN' : 'OPEN_CHAT'));
   const calP = t.calibrated_p ?? t.p_correct;
@@ -1824,6 +1828,7 @@ async function sendMessage() {
   userNearBottom = true; scrollToBottom(true);
 
   let fullReply = '', fullThought = '', lastTelemetry = null, rafPending = false, thinkClosed = false;
+  const turnReceipts = [];
   let thinkBox = null, thinkBody = null, thinkTitle = null;
   const ensureThinkBox = () => {
     if (thinkBox) return;
@@ -1889,6 +1894,9 @@ async function sendMessage() {
           bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Verifying deterministic receipt (${hopLbl}${escHtml(payload.organ)})...</div>`;
         } else if (ev === 'organ_result') {
           syncAllTabs(payload);
+          if (payload.verifier_status === 'EXACT_VERIFIED') {
+            turnReceipts.push(`${payload.organ}=${String(payload.exact_value || '').slice(0, 80)}`);
+          }
           if (lastTelemetry) {
             lastTelemetry.active_organ = payload.organ;
             lastTelemetry.organ_fired = true;
@@ -1923,7 +1931,10 @@ async function sendMessage() {
     }
     if (fullReply) {
       history.push({ role: 'user', content: text });
-      history.push({ role: 'assistant', content: fullReply });
+      const histReply = turnReceipts.length
+        ? `[Verified Organ Receipts Executed This Turn: ${turnReceipts.join(' ; ')}]\n\n${fullReply}`
+        : fullReply;
+      history.push({ role: 'assistant', content: histReply });
       autoSaveSession();
     }
   } catch (err) {
@@ -2303,6 +2314,22 @@ async function switchSentinel(modelId) {
       if (st) st.textContent = `Active CPU Sentinel: ${d.mamba_model_id} (L${d.anchor_layer}/${d.layers}, d=${d.d_model}, MPU=${d.mpu_loaded}, swapped in ${d.load_sec}s)`;
     } else if (st) { st.textContent = `Swap failed: ${d.error}`; }
   } catch (err) { if (st) st.textContent = `Swap error: ${err.message}`; }
+}
+
+async function runOrgan30Audit() {
+  const out = document.getElementById('org30AuditOut');
+  if (!out) return;
+  const r = await fetch('/api/telemetry/audit');
+  const d = await r.json();
+  out.innerHTML = `<div class="panel" style="padding:12px 15px;border-color:${d.consistent ? 'rgba(74,222,128,0.4)' : 'rgba(248,113,113,0.5)'}">` +
+    `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">` +
+      `<span class="pill ${d.consistent ? 'GREEN' : 'RED'}">ORGAN 30: ${d.consistent ? 'CONSISTENT' : 'INCONSISTENT'}</span>` +
+      `<span class="pill ${d.merkle_valid ? 'GREEN' : 'RED'}">MERKLE: ${d.merkle_valid}</span>` +
+      `<span class="pill SPEED">Haircut: ${d.haircut_pct}%</span>` +
+      `<span class="pill MUTED">Turns Audited: ${d.turns_audited}</span>` +
+    `</div>` +
+    `<div class="sub-val" style="margin:0;color:#dbeafe">${escHtml(d.summary)}</div>` +
+  `</div>`;
 }
 
 async function runSleepConsolidation() {

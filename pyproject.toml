@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "7.0.0"
+version = "8.0.0"
 description = "Multi-species modular cognitive operating system: exclusive-GPU Transformer + orthogonal CPU SSM + Law 24 immune metacognition + AST-verified QR organs + Merkle SHA-256 working memory."
 readme = "README.md"
 license = { text = "MIT" }

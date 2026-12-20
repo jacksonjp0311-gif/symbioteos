@@ -102,7 +102,7 @@ def test_merkle_working_memory_dag_and_1bit_tamper_detection():
 
 def test_all_permanent_qr_organs_roundtrip_and_crucible():
     manifest = json.loads((ORGANS_DIR / "manifest.json").read_text(encoding="utf-8"))
-    assert len(manifest) >= 6
+    assert len(manifest) >= 9
     org16 = SandboxedPythonExecCoprocessor(timeout_sec=2.0)
 
     for item in manifest:

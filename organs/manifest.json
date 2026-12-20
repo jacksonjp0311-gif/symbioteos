@@ -51,5 +51,32 @@
     "code": "import base64, hashlib, zlib\n\ndef solve(x):\n    op, s = str(x[0]).lower(), str(x[1])\n    raw = s.encode('utf-8')\n    if op == 'sha256':\n        return hashlib.sha256(raw).hexdigest()\n    if op == 'crc32':\n        return f\"{zlib.crc32(raw) & 0xFFFFFFFF:08x}\"\n    if op == 'b64enc':\n        return base64.b64encode(raw).decode('ascii')\n    if op == 'b64dec':\n        return base64.b64decode(s.encode('ascii')).decode('utf-8')\n    if op == 'hex':\n        return raw.hex()\n    raise ValueError(f\"Unknown op: {op}\")\n\nassert solve(('sha256', 'cortex')) == '1ee11af4ed5d63caf142a30a96ba124b1dde039d93b15b69858251295d4a92a6'\nassert solve(('b64enc', 'SymbioteAI')) == 'U3ltYmlvdGVBSQ=='\nassert solve(('b64dec', 'U3ltYmlvdGVBSQ==')) == 'SymbioteAI'\nassert solve(('crc32', '123456789')) == 'cbf43926'\nprint('GENESIS_OK')",
     "created_at": "2026-12-20 09:14:00",
     "source": "CORE_CRUCIBLE_OBP_QR"
+  },
+  {
+    "name": "Organ_27_FinanceAmortization",
+    "spec": "Exact loan amortization, compound interest & NPV solver. Accepts ('pmt', P, apr_pct, months), ('compound', P, apr_pct, n_per_yr, yrs), or ('npv', rate_pct, cashflows).",
+    "sha": "9702ba990c06",
+    "elapsed_ms": 93.9,
+    "code": "def solve(x):\n    op = x[0]\n    if op == 'pmt':\n        p, apr, n = float(x[1]), float(x[2]) / 100.0, int(x[3])\n        r = apr / 12.0\n        pmt = p / n if r == 0 else p * (r * (1 + r) ** n) / ((1 + r) ** n - 1)\n        tot = pmt * n\n        return {'pmt': round(pmt, 2), 'total': round(tot, 2), 'interest': round(tot - p, 2)}\n    if op == 'compound':\n        p, apr, k, y = float(x[1]), float(x[2]) / 100.0, int(x[3]), float(x[4])\n        bal = p * (1.0 + apr / k) ** (k * y)\n        return {'balance': round(bal, 2), 'interest': round(bal - p, 2)}\n    if op == 'npv':\n        r = float(x[1]) / 100.0\n        return round(sum(float(cf) / ((1.0 + r) ** t) for t, cf in enumerate(x[2])), 4)\n    raise ValueError(f\"Unknown op: {op}\")\n\nassert solve(('pmt', 42500, 6.4, 60)) == {'pmt': 829.57, 'total': 49774.32, 'interest': 7274.32}\nassert solve(('compound', 1000, 10, 1, 2)) == {'balance': 1210.0, 'interest': 210.0}\nassert solve(('npv', 10, [-100, 110])) == 0.0\nprint('GENESIS_OK')",
+    "created_at": "2026-12-20 17:26:04",
+    "source": "BLINDSPOT_MINER_OBP_QR"
+  },
+  {
+    "name": "Organ_28_StatsBayes",
+    "spec": "Exact combinatorics (nCr, nPr), Bayes posterior update, and descriptive statistics (mean, median, pop/sample variance).",
+    "sha": "3d3a9befb717",
+    "elapsed_ms": 92.2,
+    "code": "import math\n\ndef solve(x):\n    op = x[0]\n    if op == 'ncr':\n        return math.comb(int(x[1]), int(x[2]))\n    if op == 'npr':\n        return math.perm(int(x[1]), int(x[2]))\n    if op == 'bayes':\n        prior, sens, fpr = float(x[1]), float(x[2]), float(x[3])\n        num = prior * sens\n        den = num + (1.0 - prior) * fpr\n        if den <= 0:\n            raise ValueError('Zero denominator in Bayes update')\n        return round(num / den, 6)\n    if op == 'stats':\n        vals = sorted(float(v) for v in x[1])\n        n = len(vals)\n        mean = sum(vals) / n\n        med = vals[n // 2] if n % 2 else 0.5 * (vals[n // 2 - 1] + vals[n // 2])\n        pvar = sum((v - mean) ** 2 for v in vals) / n\n        svar = sum((v - mean) ** 2 for v in vals) / (n - 1) if n > 1 else 0.0\n        return {'n': n, 'mean': round(mean, 6), 'median': round(med, 6), 'pvar': round(pvar, 6), 'svar': round(svar, 6)}\n    raise ValueError(f\"Unknown op: {op}\")\n\nassert solve(('ncr', 10, 3)) == 120\nassert solve(('npr', 5, 2)) == 20\nassert solve(('bayes', 0.01, 0.99, 0.05)) == 0.166667\nassert solve(('stats', [2, 4, 4, 4, 5, 5, 7, 9]))['pvar'] == 4.0\nprint('GENESIS_OK')",
+    "created_at": "2026-12-20 17:26:04",
+    "source": "BLINDSPOT_MINER_OBP_QR"
+  },
+  {
+    "name": "Organ_29_LinearAlgebra",
+    "spec": "Exact 2D/3D vector dot, cross, cosine similarity, matrix multiply, and 2x2/3x3 determinant solver.",
+    "sha": "8cc2ba667a49",
+    "elapsed_ms": 90.5,
+    "code": "import math\n\ndef solve(x):\n    op = x[0]\n    if op == 'dot':\n        return round(sum(float(a) * float(b) for a, b in zip(x[1], x[2])), 8)\n    if op == 'cross':\n        a, b = [float(v) for v in x[1]], [float(v) for v in x[2]]\n        return [round(a[1]*b[2]-a[2]*b[1], 8), round(a[2]*b[0]-a[0]*b[2], 8), round(a[0]*b[1]-a[1]*b[0], 8)]\n    if op == 'cos':\n        a, b = [float(v) for v in x[1]], [float(v) for v in x[2]]\n        na, nb = math.sqrt(sum(v*v for v in a)), math.sqrt(sum(v*v for v in b))\n        return round(sum(u*v for u, v in zip(a, b)) / (na * nb), 8)\n    if op == 'det':\n        m = [[float(v) for v in r] for r in x[1]]\n        if len(m) == 2:\n            return round(m[0][0]*m[1][1] - m[0][1]*m[1][0], 8)\n        if len(m) == 3:\n            d = m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1]) - m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0]) + m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0])\n            return round(d, 8)\n        raise ValueError('det supports 2x2 or 3x3')\n    if op == 'matmul':\n        a, b = x[1], x[2]\n        return [[round(sum(float(a[i][k]) * float(b[k][j]) for k in range(len(b))), 8) for j in range(len(b[0]))] for i in range(len(a))]\n    raise ValueError(f\"Unknown op: {op}\")\n\nassert solve(('dot', [1, 2, 3], [4, 5, 6])) == 32.0\nassert solve(('cross', [1, 0, 0], [0, 1, 0])) == [0.0, 0.0, 1.0]\nassert solve(('det', [[1, 2, 3], [0, 1, 4], [5, 6, 0]])) == 1.0\nassert solve(('matmul', [[1, 2], [3, 4]], [[2, 0], [1, 2]])) == [[4.0, 4.0], [10.0, 8.0]]\nprint('GENESIS_OK')",
+    "created_at": "2026-12-20 17:26:04",
+    "source": "BLINDSPOT_MINER_OBP_QR"
   }
 ]

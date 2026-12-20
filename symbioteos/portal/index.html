@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v7.0 Spatial Portal</title>
+<title>SymbioteOS v8.0 Causal Spatial Portal</title>
 <style>
   :root, [data-theme="obsidian"] {
     --bg: #050810;
@@ -513,7 +513,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v7.0</span>
+        <span class="brand-ver" id="brandVerBadge">v8.0</span>
       </div>
     </div>
 
@@ -591,8 +591,8 @@
             <canvas id="heroAura" width="248" height="248"></canvas>
             <h2>Welcome home, James.</h2>
             <p>
-              <strong>SymbioteOS v7.0</strong> is online with exclusive-GPU <code>Qwen4-55.5B</code> (512t bounded System-2 + <code>q8_0</code> KV),
-              AVX-512 BF16 CPU <code>Mamba SSM</code> sentinel, Law 24 Two-Sphere Metacognition, Endosymbiotic Missions, Sandboxed Workspace Diffs, Spatial Constellation Memory, and signed QR Organ Cartridges.
+              <strong>SymbioteOS v8.0</strong> is online with exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (8,192 tokens/slot + <code>q8_0</code> KV),
+              hot-swappable CPU BF16 <code>Mamba-130M / Mamba-370M</code> sentinels, Causal Law 24.1 Gating, 4-Hop Autonomous Chat Organs (<code>Organ_16..29</code> + read-only Workspace), and Law 19 Sleep Consolidation.
             </p>
             <div class="starter-grid">
               <div class="starter-card" onclick="usePrompt('Report your live v4.0 calibrated telemetry right now across Qwen4-55.5B (GPU) and Mamba-130M (CPU-SSM), including NO_ORGAN_COVERAGE and CrossState.')">
@@ -659,13 +659,13 @@
             <button class="mode-opt" data-mode="fast" onclick="setThinkMode('fast')">Fast</button>
             <button class="mode-opt deep" data-mode="deep" onclick="setThinkMode('deep')">Deep</button>
           </div>
-          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v7.0..."></textarea>
+          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v8.0..."></textarea>
           <button class="dock-btn" id="micBtn" onclick="toggleMic()" title="Voice Input (Speech-to-Text)">Mic</button>
           <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
         </div>
 
         <div class="dock-foot">
-          <span id="microStatus">Online | SymbioteOS v7.0 Spatial Endosymbiotic Core</span>
+          <span id="microStatus">Online | SymbioteOS v8.0 Causal Spatial Core</span>
           <div style="display:flex;align-items:center;gap:14px">
             <label><input type="checkbox" id="autoExpandTel" /> Auto-expand telemetry</label>
             <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..6 Tabs</span>
@@ -771,11 +771,16 @@
               <h2>Live Cross-Species Avionics &amp; Oscilloscope</h2>
               <p>Calibrated v4.0 instrumentation: absolute NO_ORGAN_COVERAGE gate, 3-state cross-species gating, and live drift waveforms.</p>
             </div>
-            <div style="display:flex;gap:8px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <div class="mode-seg" title="Hot-swap CPU AVX-512 BF16 Orthogonal Sentinel (0 MB GPU VRAM)">
+                <button class="mode-opt active" id="btnSent130" onclick="switchSentinel('state-spaces/mamba-130m-hf')">Mamba-130M (45ms)</button>
+                <button class="mode-opt deep" id="btnSent370" onclick="switchSentinel('state-spaces/mamba-370m-hf')">Mamba-370M (0.988 AUROC)</button>
+              </div>
               <button class="primary-btn" id="btnCal" onclick="runCalibration()">Run 8-Probe Empirical Calibration</button>
               <button class="ghost-btn" onclick="fetchStatus()">Refresh</button>
             </div>
           </div>
+          <div id="sentinelSwapStatus" class="sub-val" style="margin:-6px 0 6px;color:#93c5fd"></div>
 
           <div class="grid-4">
             <div class="panel">
@@ -816,12 +821,15 @@
             </div>
 
             <div class="panel">
-              <h3>Live Reliability Calibration Diagram (4-Bin Empirical ECE)</h3>
+              <h3>Live Reliability Calibration &amp; Pre-Flight Intent Brier Score</h3>
               <div id="calStatsStrip" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
                 <span class="pill MUTED">Verified Outcomes (N): 0</span>
                 <span class="sub-val" style="margin:0">Run Organ calls or Missions to accumulate ground-truth ECE.</span>
               </div>
-              <div id="reliabilitySvgWrap" style="width:100%;height:178px;background:rgba(4,7,14,0.8);border:1px solid var(--border);border-radius:11px;display:grid;place-items:center;overflow:hidden">
+              <div id="intentStatsStrip" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+                <span class="pill MUTED">Intent Brier (N=0): waiting for chat turns</span>
+              </div>
+              <div id="reliabilitySvgWrap" style="width:100%;height:160px;background:rgba(4,7,14,0.8);border:1px solid var(--border);border-radius:11px;display:grid;place-items:center;overflow:hidden">
                 <span class="empty-note">Reliability curve populates once verified outcomes arrive.</span>
               </div>
             </div>
@@ -962,11 +970,13 @@
               <h2>Persistent Merkle Ledger &amp; Long-Term Semantic Memory</h2>
               <p>Survives restarts on disk. Logs both verified organ receipts and first-class Organ 18 epistemic drift leaves.</p>
             </div>
-            <div style="display:flex;gap:8px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="primary-btn purple" id="btnSleepCons" onclick="runSleepConsolidation()">Run Law 19 Sleep Consolidation</button>
               <button class="ghost-btn" onclick="copyAuditJson(this)">Copy Audit JSON</button>
               <button class="ghost-btn" onclick="fetchStatus()">Refresh</button>
             </div>
           </div>
+          <div id="sleepConsOut" style="margin-bottom:8px"></div>
 
           <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
             <div>
@@ -1494,6 +1504,23 @@ function syncAllTabs(d) {
       : `<span class="pill MUTED">Verified Outcomes (N): 0</span><span class="sub-val" style="margin:0">Run Organ calls or Endosymbiotic Missions to accumulate live ground-truth ECE.</span>`;
     renderReliabilityDiagram(cs);
   }
+  if (d.mamba_model_id) {
+    const is370 = String(d.mamba_model_id).includes('370m');
+    document.getElementById('btnSent130')?.classList.toggle('active', !is370);
+    document.getElementById('btnSent370')?.classList.toggle('active', is370);
+  }
+  if (d.intent_stats && typeof d.intent_stats.n === 'number') {
+    const is = d.intent_stats;
+    const el = document.getElementById('intentStatsStrip');
+    if (el) {
+      el.innerHTML = is.n > 0
+        ? `<span class="pill ORGAN">Intent Predictor (N=${is.n})</span>` +
+          `<span class="pill MUTED">Qwen Brier: ${is.brier_qwen}</span>` +
+          `<span class="pill MUTED">Mamba Brier: ${is.brier_mamba}</span>` +
+          `<span class="pill ${is.brier_fused <= 0.20 ? 'GREEN' : 'YELLOW'}">Fused Brier: ${is.brier_fused}</span>`
+        : `<span class="pill MUTED">Intent Predictor (N=0): scores Qwen vs Mamba organ-need forecasts live</span>`;
+    }
+  }
   if (Array.isArray(d.workspace_proposals)) {
     const pending = d.workspace_proposals.filter((p) => p.status === 'PENDING_APPROVAL').length;
     const wsBadge = document.getElementById('tabWsCount');
@@ -1705,23 +1732,32 @@ function togglePopover(ev) { ev.stopPropagation(); quickPop.classList.toggle('op
 document.addEventListener('click', (e) => { if (!quickPop.contains(e.target) && e.target.id !== 'popBtn') quickPop.classList.remove('open'); });
 
 /* ---------- Chat Receipt & Streaming ---------- */
-function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter) {
+function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInfo) {
   const q55 = t.sense.qwen55b, sm = t.sense.mamba130m;
   const speedHtml = tokS ? `<span class="pill SPEED">${tokS} tok/s</span>` : '';
   const organHtml = t.organ_fired ? `<span class="pill ORGAN">${escHtml(t.active_organ)}</span>` : '';
   const modePill = t.use_thinking ? `<span class="pill DEEP">System-2 (512t)</span>` : `<span class="pill MUTED">System-1 Fast</span>`;
+  const thoughtPill = (thoughtInfo && thoughtInfo.thought_tokens > 0)
+    ? `<span class="pill ${thoughtInfo.thought_status === 'CAPPED' ? 'YELLOW' : 'GREEN'}">Think ${thoughtInfo.thought_tokens}/${thoughtInfo.thought_budget} (${thoughtInfo.thought_status})</span>`
+    : '';
+  const trigs = Array.isArray(t.causal_triggers) && t.causal_triggers.length
+    ? `<span class="pill YELLOW">Causal: ${escHtml(t.causal_triggers[0])}</span>`
+    : '';
   const crossPill = `<span class="pill ${t.sense.cross_state || 'CONVERGED'}">${escHtml(t.sense.cross_state || 'CONVERGED')}</span>`;
   const badge = t.epistemic_badge || (t.organ_fired ? 'VERIFIED' : (t.organ18_state === 'RED' ? 'ABSTAIN' : 'OPEN_CHAT'));
-  const badgeLabel = badge === 'VERIFIED' ? `VERIFIED (Organ)` : (badge === 'OPEN_CHAT' ? `OPEN CHAT (Unverified, P=${t.p_correct})` : (badge === 'ABSTAIN' ? `ABSTAIN (Organ 18 RED)` : `VERIFY (${t.organ18_state}, P=${t.p_correct})`));
+  const calP = t.calibrated_p ?? t.p_correct;
+  const rawP = t.raw_p_correct ?? t.p_correct;
+  const badgeLabel = badge === 'VERIFIED' ? `VERIFIED (Organ)` : (badge === 'OPEN_CHAT' ? `OPEN CHAT (Unverified, Cal P=${calP})` : (badge === 'ABSTAIN' ? `ABSTAIN (Organ 18 RED)` : `VERIFY (${t.organ18_state}, Cal P=${calP})`));
   const latTxt = latencyMs ? `${(latencyMs / 1000).toFixed(1)}s` : 'streaming...';
   const drawerOpen = container.dataset.drawerOpen === '1' || autoExpandTel.checked;
   container.dataset.drawerOpen = drawerOpen ? '1' : '0';
+  const sentinelShort = String(t.mamba_model_id || 'mamba-130m-hf').split('/').pop();
 
   container.innerHTML =
     `<div class="receipt-bar">` +
       `<div class="receipt-left">` +
         `<span class="pill ${badge}">${escHtml(badgeLabel)}</span>` +
-        crossPill + modePill + organHtml + speedHtml +
+        trigs + crossPill + modePill + thoughtPill + organHtml + speedHtml +
         `<span class="pill MUTED">${latTxt}</span>` +
         `<span>SHA:${escHtml(t.receipt_sha)}</span>` +
       `</div>` +
@@ -1732,9 +1768,9 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter) {
       `</div>` +
     `</div>` +
     `<div class="tel-drawer ${drawerOpen ? 'open' : ''}">` +
-      `<div class="tel-box"><div class="k">Qwen4-55.5B (GPU) Law 18 Gate</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | open_chat_p=${q55.open_chat_p ?? q55.prob} | raw_margin=${q55.raw_cos_margin} (near:${escHtml(q55.raw_nearest_organ || 'None')})</div></div>` +
-      `<div class="tel-box"><div class="k">Mamba-130M (CPU BF16)</div><div class="v">eff_conf=${sm.eff_conf ?? sm.conf} | open_chat_p=${sm.open_chat_p ?? '--'} | shift=${sm.ssm_shift} | ${t.sense.mamba_ms ?? '--'}ms</div></div>` +
-      `<div class="tel-box"><div class="k">Cross-Species &amp; Timing</div><div class="v">${escHtml(t.sense.cross_state)} (${Math.round((t.sense.graded_agree ?? 1) * 100)}%) | sense=${t.sense_ms}ms (q4emb=${t.sense.q4_emb_ms ?? '--'}ms)</div></div>` +
+      `<div class="tel-box"><div class="k">Qwen4-CORTEX-v2 (GPU) Law 24.1</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | open_chat_p=${q55.open_chat_p ?? q55.prob} | raw_margin=${q55.raw_cos_margin} (near:${escHtml(q55.raw_nearest_organ || 'None')}) | rawP=${rawP} calP=${calP}</div></div>` +
+      `<div class="tel-box"><div class="k">${escHtml(sentinelShort)} (CPU BF16)</div><div class="v">eff_conf=${sm.eff_conf ?? sm.conf} | open_chat_p=${sm.open_chat_p ?? '--'} | shift=${sm.ssm_shift} | ${t.sense.mamba_ms ?? '--'}ms</div></div>` +
+      `<div class="tel-box"><div class="k">Causal Gate &amp; Timing</div><div class="v">${escHtml(t.sense.cross_state)} (${Math.round((t.sense.graded_agree ?? 1) * 100)}%) | triggers=${escHtml((t.causal_triggers || []).join(', ') || 'NONE')} | sense=${t.sense_ms}ms</div></div>` +
     `</div>`;
 
   container.querySelector('[data-role="copy"]').onclick = (e) => copyText(rawReplyGetter(), e.target);
@@ -1844,8 +1880,13 @@ async function sendMessage() {
           if (thinkTitle) thinkTitle.textContent = `System-2 Reasoning Trace (${fullThought.length} chars, bounded 512t)`;
           scheduleRender();
         } else if (ev === 'organ_call') {
-          organSlot.innerHTML = `<div class="org-call-card"><div class="org-call-head"><span>Autonomous Organ Call: <strong>${escHtml(payload.organ)}</strong></span><span class="pill ORGAN">EXECUTING...</span></div><div class="org-call-body"><code style="color:#c4b5fd">${escHtml(payload.payload)}</code></div></div>`;
-          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Verifying deterministic receipt from ${escHtml(payload.organ)}...</div>`;
+          const hopLbl = payload.hop ? `Hop #${payload.hop} · ` : '';
+          const card = document.createElement('div');
+          card.className = 'org-call-card';
+          card.dataset.hop = String(payload.hop || 1);
+          card.innerHTML = `<div class="org-call-head"><span>${hopLbl}Autonomous Organ Call: <strong>${escHtml(payload.organ)}</strong></span><span class="pill ORGAN">EXECUTING...</span></div><div class="org-call-body"><code style="color:#c4b5fd">${escHtml(payload.payload)}</code></div>`;
+          organSlot.appendChild(card);
+          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Verifying deterministic receipt (${hopLbl}${escHtml(payload.organ)})...</div>`;
         } else if (ev === 'organ_result') {
           syncAllTabs(payload);
           if (lastTelemetry) {
@@ -1854,8 +1895,12 @@ async function sendMessage() {
             if (payload.epistemic_badge) lastTelemetry.epistemic_badge = payload.epistemic_badge;
             renderReceipt(recWrap, lastTelemetry, null, null, () => fullReply);
           }
+          const hopLbl = payload.hop ? `Hop #${payload.hop} · ` : '';
           const stCls = payload.verifier_status === 'EXACT_VERIFIED' ? 'GREEN' : (payload.verifier_status === 'UNSAT' ? 'RED' : 'YELLOW');
-          organSlot.innerHTML = `<div class="org-call-card"><div class="org-call-head"><span>Verified Organ Receipt: <strong>${escHtml(payload.organ)}</strong></span><span class="pill ${stCls}">${escHtml(payload.verifier_status)}</span></div><div class="org-call-body"><div><strong>Exact Result:</strong> <code style="color:#86efac">${escHtml(payload.exact_value)}</code></div><div style="color:var(--muted);margin-top:4px;font-size:11px">Merkle Root: ${escHtml(String(payload.dag_root || '').slice(0, 16))} | Hops: ${payload.dag_hops}</div></div></div>`;
+          const lastCard = organSlot.querySelector(`.org-call-card[data-hop="${payload.hop || 1}"]`) || organSlot.lastElementChild;
+          const cardHtml = `<div class="org-call-head"><span>${hopLbl}Verified Organ Receipt: <strong>${escHtml(payload.organ)}</strong></span><span class="pill ${stCls}">${escHtml(payload.verifier_status)}</span></div><div class="org-call-body"><div><strong>Exact Result:</strong> <code style="color:#86efac">${escHtml(payload.exact_value)}</code></div><div style="color:var(--muted);margin-top:4px;font-size:11px">Merkle Root: ${escHtml(String(payload.dag_root || '').slice(0, 16))} | Hops: ${payload.dag_hops}</div></div>`;
+          if (lastCard) lastCard.innerHTML = cardHtml;
+          else { const c = document.createElement('div'); c.className = 'org-call-card'; c.innerHTML = cardHtml; organSlot.appendChild(c); }
         } else if (ev === 'token') {
           if (thinkBox && !thinkClosed) {
             thinkClosed = true; thinkBox.classList.remove('open');
@@ -1867,9 +1912,10 @@ async function sendMessage() {
           if (thinkBox && !thinkClosed) { thinkClosed = true; if (thinkTitle) thinkTitle.textContent = `System-2 Reasoning Trace (${fullThought.length} chars)`; }
           if (rafPending) flushRender(); else if (fullReply) bodyEl.innerHTML = renderMarkdown(fullReply);
           if (lastTelemetry) {
-            renderReceipt(recWrap, lastTelemetry, payload.latency_ms, payload.tok_s, () => fullReply);
+            renderReceipt(recWrap, lastTelemetry, payload.latency_ms, payload.tok_s, () => fullReply, payload);
             microStatus.textContent = `Organ 18: ${lastTelemetry.organ18_state} | ${lastTelemetry.sense.cross_state} | ${payload.tok_s} tok/s | sense ${lastTelemetry.sense_ms}ms`;
           }
+          if (payload.intent_stats) syncAllTabs({ intent_stats: payload.intent_stats });
           if (payload.turn_history) syncAllTabs({ turn_history: payload.turn_history });
           streamDone = true; break;
         }
@@ -2243,6 +2289,37 @@ async function mineBlindSpots() {
         `</div>`
       ).join('');
   } finally { btn.disabled = false; btn.textContent = 'Mine Blind Spots'; }
+}
+
+/* ---------- v8.0 Live CPU Sentinel Switcher & Law 19 Sleep Consolidation ---------- */
+async function switchSentinel(modelId) {
+  const st = document.getElementById('sentinelSwapStatus');
+  if (st) st.textContent = `Hot-swapping CPU BF16 sentinel to ${modelId} (0 MB GPU VRAM)...`;
+  try {
+    const r = await fetch('/api/sentinel/switch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_id: modelId }) });
+    const d = await r.json();
+    if (d.ok) {
+      syncAllTabs(d);
+      if (st) st.textContent = `Active CPU Sentinel: ${d.mamba_model_id} (L${d.anchor_layer}/${d.layers}, d=${d.d_model}, MPU=${d.mpu_loaded}, swapped in ${d.load_sec}s)`;
+    } else if (st) { st.textContent = `Swap failed: ${d.error}`; }
+  } catch (err) { if (st) st.textContent = `Swap error: ${err.message}`; }
+}
+
+async function runSleepConsolidation() {
+  const btn = document.getElementById('btnSleepCons');
+  const out = document.getElementById('sleepConsOut');
+  btn.disabled = true; btn.textContent = 'Running Law 19 Sleep...';
+  try {
+    const r = await fetch('/api/sleep/consolidate', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) { out.innerHTML = `<span class="pill YELLOW">${escHtml(d.error)}</span>`; return; }
+    syncAllTabs(d);
+    out.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">` +
+      `<span class="pill ${d.promoted ? 'GREEN' : 'YELLOW'}">${d.promoted ? 'LAW 19 PROMOTED' : 'REJECTED (NO ECE GAIN)'}</span>` +
+      `<span class="pill SPEED">4-Bin ECE: ${d.ece_before} -&gt; ${d.ece_after} (delta ${d.ece_delta})</span>` +
+      `<span class="pill MUTED">N=${d.n_samples} | ${d.elapsed_ms}ms</span>` +
+    `</div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Run Law 19 Sleep Consolidation'; }
 }
 
 function copyAuditJson(btn) { copyText(JSON.stringify(latestStatus, null, 2), btn); }

@@ -1,6 +1,6 @@
-# SymbioteOS v7.0
+# SymbioteOS v8.0
 
-**A living multi-species modular cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
+**A living multi-species causal cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
 
 - **Documentation & Live Papers XIII-XV:** https://jacksonjp0311-gif.github.io/symbioteos/
 - **Synchronized Model & Socket Weights (Hugging Face):** https://huggingface.co/unifiedenergy11/SymbioteAI
@@ -12,10 +12,10 @@
 
 SymbioteOS enforces strict **Exclusive-GPU Hardware Safety** and **Zero-Hallucination Epistemic Honesty**:
 
-1. **Exclusive-GPU Neural Core:** `Qwen4-55.5B` (3B active MoE) via native C++ `llama-server` (`-np 2`, `q8_0` KV cache, 512-token bounded System-2 reasoning) owns the GPU exclusively with zero Vulkan/ROCm driver contention.
-2. **Air-Gapped Orthogonal CPU State-Space Sentinel (`0 MB` GPU VRAM):** `Mamba-130M` (`45.7 ms`, `97.92x` AVX-512 BF16 speedup) or `Mamba-370M` (`104.4 ms`, `0.9875` OOD AUROC, peak manifold effective rank `6.12`) monitors cross-species divergence and hidden-state drift purely on CPU.
-3. **Law 24 Two-Sphere Metacognition (`Organ 18`):** Strictly separates deterministic validity (`VERIFIED` / formal `ABSTAIN`) from unverified neural prose (`OPEN_CHAT`) and tension escalation (`VERIFY` -> System-2 Deep replay), eliminating silent margin clamping and false confidence.
-4. **Endosymbiotic Agent Missions + Scannable `< 900 B` QR Organs (`OBP-QR-1.0`):** Planner, Coder/Genesis, Adversarial Critic, and Research agents verify calculations inside `Organ 16`'s AST sandbox and crystallize permanent Python organs into zero-dependency ISO/IEC 18004 QR PNG stickers (`Organ_21` through `Organ_26+`).
+1. **Exclusive-GPU Neural Core (`Qwen4-35B-A3B-CORTEX-v2`):** Native C++ `llama-server` (`-c 16384 -np 2` = `8,192` tokens/slot, `q8_0` KV cache, `39.9 tok/s`, `+22.9 pp` baked-in anti-deception honesty, `0/256` experts modified, `0.000000b` chat KL).
+2. **Hot-Swappable Orthogonal CPU State-Space Sentinel (`0 MB` GPU VRAM):** Switch live between `Mamba-130M` (`45.7 ms`, `97.92x` AVX-512 BF16 speedup) and `Mamba-370M` (`104.4 ms`, `0.9875` OOD AUROC, peak manifold effective rank `6.12`, dedicated `1024-dim` 15-slot Law 24 MPU at `98.4%` held-out accuracy).
+3. **Causal Law 24.1 Metacognition (`Organ 18`):** Hard-gates negative `raw_margin (< -0.04)`, high `ssm_shift (> 0.35)`, and low `graded_agree (< 0.30)` into `VERIFY` (cannot be overridden by `open_chat_p`), tracks `thought_tokens / 512` (`CLEAN` vs `CAPPED`), scores Cross-Species Pre-Execution Intent Brier Score, and supports 1-click **Law 19 Monotonic Sleep Consolidation**.
+4. **4-Hop Autonomous Chat Organ Bus + 9 Permanent `< 900 B` QR Organs (`Organ_21..29`):** Chain up to 4 sequential `<organ_call>` hops natively inside Chat across `Organ 16..20`, `Organ_21..29`, and read-only `Workspace_Search` / `Workspace_Read`.
 5. **Sandboxed Workspace Diff Studio + Automated Blind-Spot Cluster Miner:** Inspect files, run sandboxed `pytest`, mine recurring `NO_ORGAN_COVERAGE` blind spots from the Merkle ledger, and preview AST-checked unified diffs with SHA-256 optimistic locking (zero silent writes; explicit operator approval required).
 6. **Spatial Avionics Cockpit (`SymbioteOS v7.0` Portal):** Full-viewport glass UI featuring a 60fps Dual-Species Neural Aura, Live Phase-Space Lissajous Oscilloscope, 4-Bin Reliability Calibration SVG Diagram, Interactive Knowledge & Merkle Constellation Canvas, `Ctrl+K` Command Palette, and 3 Ambient Themes (`Obsidian`, `Hyperion`, `Amber`).
 
@@ -71,6 +71,9 @@ python -m symbioteos serve --port 8789 --mamba-model state-spaces/mamba-370m-hf
 | `Organ_24_CalendarDates` | V17 | 598 B | `396bbeb53f45` | ISO calendar diffs, weekdays & business days |
 | `Organ_25_IntervalBounds` | V18 | 678 B | `891b71f3d7ad` | Closed-interval error propagation & merging |
 | `Organ_26_HashEncoding` | V16 | 583 B | `1ec28535605a` | SHA-256, CRC32, Base64 & hex verification |
+| `Organ_27_FinanceAmortization` | V18 | 646 B | `9702ba990c06` | Exact loan PMT, total interest, compound interest & NPV |
+| `Organ_28_StatsBayes` | V18 | 694 B | `3d3a9befb717` | Exact nCr/nPr, Bayes posterior & descriptive statistics |
+| `Organ_29_LinearAlgebra` | V19 | 755 B | `8cc2ba667a49` | Exact dot, cross, cosine, 2x2/3x3 det & matrix multiply |
 
 ---
 

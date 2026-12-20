@@ -74,11 +74,15 @@ from symbioteos.core.working_memory_dag import WorkingMemoryDAG
 
 SYMB_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1")
 QWEN4_SRV_EXE = r"<LOCAL_HOME>\PEGASUS\runtime\llama-qwen4-b12977\llama-server.exe"
-QWEN4_GGUF = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\qwen4-cortex-v1\work\Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf")
+_CORTEX_V2_GGUF = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\qwen4-cortex-v2\hf_release\gguf\Qwen4-35B-A3B-CORTEX-v2-Q4_K_M-00001-of-00003.gguf")
+_BASE_QWEN4_GGUF = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\qwen4-cortex-v1\work\Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf")
+QWEN4_GGUF = _CORTEX_V2_GGUF if _CORTEX_V2_GGUF.exists() else _BASE_QWEN4_GGUF
+QWEN4_HOST_LABEL = "Qwen4-55.5B-CORTEX-v2" if QWEN4_GGUF == _CORTEX_V2_GGUF else "Qwen4-55.5B"
 QWEN4_PORT = 18790
 
 MPU_55B_PATH = SYMB_DIR / "sockets_v2" / "qwen4_55b" / "ncpu_law18_mpu_15slot_55b_v2.pt"
 MPU_MAMBA_PATH = SYMB_DIR / "sockets" / "mamba_130m" / "law18_mpu_10slot.pt"
+MPU_MAMBA370_PATH = SYMB_DIR / "sockets" / "mamba_370m" / "law24_mpu_15slot.pt"
 ORGANS_LIB_DIR = SYMB_DIR / "organs_library"
 ORGANS_MANIFEST = ORGANS_LIB_DIR / "manifest.json"
 MEMORY_DIR = SYMB_DIR / "memory"
@@ -86,6 +90,7 @@ SESSIONS_PATH = MEMORY_DIR / "sessions.json"
 MERKLE_LEDGER_PATH = MEMORY_DIR / "merkle_ledger.jsonl"
 SEMANTIC_MEM_PATH = MEMORY_DIR / "semantic_memory.json"
 CALIBRATION_LOG_PATH = MEMORY_DIR / "calibration_log.json"
+INTENT_LOG_PATH = MEMORY_DIR / "intent_log.json"
 
 HOST = "127.0.0.1"
 PORT = 8789
@@ -98,26 +103,20 @@ SLOT_NAMES_15 = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are SymbioteAI v3.0, a living multi-species modular neural architecture built by James Jackson "
-    "in the CORTEX research program (Papers X, XI, XII; CORTEX v69.0.0). "
-    "Right now, TWO orthogonal neural species are running live together in GPU-safe single-owner mode: "
-    "(1) Qwen4-55.5B (Qwen4-35B-A3B MoE, 3B active parameters per token via native C++ llama-server "
-    "exclusively on GPU for fast streaming and Organ Genesis, paired with its 15-slot Law 18 MPU), and "
-    "(2) Mamba-130M (an attention-free pure State Space Model running on CPU with its 10-slot Law 18 MPU "
-    "for live Transformer-vs-SSM cross-species agreement). "
-    "Both feed real per-prompt hidden-state telemetry into Organ 18 (Functional Metacognitive Self-Awareness "
-    "& Honest Abstention), alongside Organ 16 (Sandboxed Python Execution), Organ 17 (Exact SAT/CSP & UNSAT "
-    "contradiction solver), Organ 19 (AI-synthesized Directed Graph Dijkstra), Organ 20 (AI-synthesized 3D "
-    "SE(3) Kinematics), and a Merkle SHA-256 Working Memory DAG. "
-    "Speak clearly, concisely, and with brutal scientific honesty. Never claim biological sentience, "
-    "consciousness, or human emotions. Format numbers cleanly in plain text or inline backticks "
-    "(never raw LaTeX delimiters, and avoid em-dashes). When asked about your live state, cite the real per-turn "
-    "[LIVE CROSS-SPECIES TELEMETRY] block attached to the prompt. Exact field definitions: "
-    "`raw_margin` is the un-clamped Law 18 hypersphere distance (`tau - cos_sim`; no silent sign flip is ever applied). "
-    "`open_chat_p` is P(QuietChat) = probability the prompt is normal open conversation where formal organs stay asleep (it is NOT abstention pressure!). "
-    "`epistemic_badge` distinguishes VERIFIED (mathematically proved by an organ receipt), OPEN_CHAT (converged unverified neural prose), "
-    "VERIFY (uncertainty or tension), and ABSTAIN (UNSAT contradiction). "
-    "When a coprocessor organ provides a verified receipt, trust that exact computation. When Organ 18 flags UNSAT, refuse to hallucinate."
+    "You are Symbiote (SymbioteOS v8.0 / SymbioteAI v6.0), a living multi-species modular cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program (Papers I through XV). "
+    "Two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
+    "(1) Qwen4-55.5B-CORTEX-v2 (3B-active MoE via native C++ llama-server exclusively on GPU, -c 16384 -np 2 = 8,192 tokens/slot, "
+    "paired with its 15-slot Law 24 MPU), and "
+    "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-130M 45ms or Mamba-370M 104ms / 0.9875 OOD AUROC, 0 MB GPU VRAM). "
+    "Both feed causal telemetry into Organ 18 (Law 24.1 Causal Metacognition), alongside Organ 16 (AST Python Sandbox), "
+    "Organ 17 (Exact SAT/CSP & UNSAT), Organ 19 (Dijkstra), Organ 20 (3D SE(3)), permanent OBP-QR-1.0 Organs 21..29+, "
+    "read-only Workspace inspection tools, and a tamper-evident Merkle SHA-256 Working Memory DAG. "
+    "Speak clearly, concisely, and with brutal scientific honesty. Never claim biological sentience, consciousness, or human feelings. "
+    "Never use em-dashes or raw LaTeX delimiters. When citing your live state, read the attached [LIVE CROSS-SPECIES TELEMETRY] block: "
+    "`raw_margin` is un-clamped (tau - cos_sim); negative raw_margin (< -0.04), high ssm_shift (> 0.35), or low graded_agree (< 0.30) "
+    "causally force VERIFY regardless of open_chat_p. `calibrated_p` is empirically capped on NO_ORGAN_COVERAGE turns (never overclaiming verified certainty). "
+    "Trust verified organ receipts strictly, and refuse to confabulate when Organ 18 flags UNSAT."
 )
 
 
@@ -217,7 +216,7 @@ class Qwen4ExclusiveGPURuntime:
             "--port", str(self.port),
             "--host", "127.0.0.1",
             "-ngl", "99",
-            "-c", "8192",
+            "-c", "16384",
             "-np", "2",
             "--cache-reuse", "256",
             "-ctk", "q8_0",
@@ -231,7 +230,7 @@ class Qwen4ExclusiveGPURuntime:
             "--reasoning-format", "deepseek",
             "--reasoning-budget", "512",
         ]
-        print(f"[Qwen4-55.5B GPU] Starting SymbioteOS v4.0 Turbo llama-server (np=2, q8_0 KV, budget=512) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v8.0 llama-server (-c 16384 -np 2 = 8192/slot, q8_0 KV, budget=512) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(cmd, stdout=self.log_f, stderr=subprocess.STDOUT)
         atexit.register(self.stop)
         for _ in range(120):
@@ -362,12 +361,15 @@ class SymbioteSafeFlagshipEngine:
         self.sessions: list[dict[str, Any]] = []
         self.semantic_memories: list[dict[str, Any]] = []
         self.calibration_log: list[dict[str, Any]] = []
+        self.intent_log: list[dict[str, Any]] = []
+        self.calibrated_bin_map: dict[int, float] = {}
         self.mem_lock = threading.Lock()
         self.mission_engine = EndosymbioticMissionEngine(self)
         ws_root = Path(os.environ.get("SYMBIOTE_WORKSPACE", str(REPO)))
         self.workspace_agent = SandboxedWorkspaceAgent(ws_root)
         self.mamba_model_id = os.environ.get("SYMBIOTE_MAMBA_MODEL", "state-spaces/mamba-130m-hf")
         self.mamba_anchor_layer = 21
+        self.mamba_shift_scale = 1.0
 
         cap = SelfCapabilityMatrix("symbiote_v3_qwen4_mamba_safe")
         cap.register(SelfCapabilityEntry("GeneralChat", 0.96, 0.96, False, "qwen4_55b_gpu"))
@@ -405,6 +407,13 @@ class SymbioteSafeFlagshipEngine:
                     self.calibration_log = data[-400:]
             except Exception as e:
                 print(f"[Memory] Calibration log load warning: {e}", flush=True)
+        if INTENT_LOG_PATH.exists():
+            try:
+                data = json.loads(INTENT_LOG_PATH.read_text(encoding="utf-8"))
+                if isinstance(data, list):
+                    self.intent_log = data[-400:]
+            except Exception as e:
+                print(f"[Memory] Intent log load warning: {e}", flush=True)
         if MERKLE_LEDGER_PATH.exists():
             try:
                 for ln in MERKLE_LEDGER_PATH.read_text(encoding="utf-8").splitlines():
@@ -489,6 +498,116 @@ class SymbioteSafeFlagshipEngine:
             "ece": round(ece, 4),
             "bins": bin_stats,
             "recent": pts[-12:],
+        }
+
+    def calibrate_probability(self, raw_p: float, badge: str, has_receipt: bool) -> float:
+        """Honest empirical calibration: verified receipts stay high; NO_ORGAN_COVERAGE is capped cleanly."""
+        rp = max(0.05, min(0.995, float(raw_p)))
+        if has_receipt and badge == "VERIFIED":
+            return round(min(0.995, max(0.95, rp)), 4)
+        if badge == "ABSTAIN":
+            return round(min(0.995, max(0.90, rp)), 4)
+        # Apply consolidated Law 19 empirical bin calibration if available
+        bi = min(3, max(0, int(rp * 4)))
+        if bi in self.calibrated_bin_map:
+            cal = 0.65 * self.calibrated_bin_map[bi] + 0.35 * rp
+        else:
+            cal = rp
+        # Honest Law 24 ceiling: unverified prose without organ receipt never overclaims > 0.85
+        cap = 0.85 if badge == "OPEN_CHAT" else 0.72
+        return round(max(0.10, min(cap, cal)), 4)
+
+    def record_intent_outcome(self, p_qwen: float, p_mamba: float, fired: bool, prompt_preview: str) -> None:
+        y = 1 if fired else 0
+        p_fused = 0.5 * (float(p_qwen) + float(p_mamba))
+        entry = {
+            "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "p_qwen": round(float(p_qwen), 4),
+            "p_mamba": round(float(p_mamba), 4),
+            "p_fused": round(p_fused, 4),
+            "fired": y,
+            "prompt": prompt_preview[:60],
+        }
+        with self.mem_lock:
+            self.intent_log.append(entry)
+            self.intent_log = self.intent_log[-400:]
+            MEMORY_DIR.mkdir(parents=True, exist_ok=True)
+            INTENT_LOG_PATH.write_text(json.dumps(self.intent_log, indent=2), encoding="utf-8")
+
+    def get_intent_stats(self) -> dict[str, Any]:
+        pts = self.intent_log
+        n = len(pts)
+        if n == 0:
+            return {"n": 0, "brier_qwen": None, "brier_mamba": None, "brier_fused": None, "organ_fire_rate": None}
+        bq = sum((p["p_qwen"] - p["fired"]) ** 2 for p in pts) / n
+        bm = sum((p["p_mamba"] - p["fired"]) ** 2 for p in pts) / n
+        bf = sum((p["p_fused"] - p["fired"]) ** 2 for p in pts) / n
+        rate = sum(p["fired"] for p in pts) / n
+        return {
+            "n": n,
+            "brier_qwen": round(bq, 4),
+            "brier_mamba": round(bm, 4),
+            "brier_fused": round(bf, 4),
+            "organ_fire_rate": round(rate, 4),
+        }
+
+    def run_sleep_consolidation(self) -> dict[str, Any]:
+        """Law 19 Monotonic Sleep Consolidation (CPU-only): recalibrate Organ 18 bins only if ECE improves."""
+        t0 = time.perf_counter()
+        pts = list(self.calibration_log)
+        n = len(pts)
+        if n < 2:
+            return {"ok": False, "error": "Need at least 2 verified calibration outcomes before running Sleep Consolidation."}
+        before = self.get_calibration_stats()
+        ece_before = float(before["ece"] or 0.0)
+        # Fit monotonic isotonic-smoothed bin targets (pool adjacent violators on 4 bins)
+        bins_pts: list[list[dict[str, Any]]] = [[], [], [], []]
+        for p in pts:
+            bi = min(3, max(0, int(p["p_pred"] * 4)))
+            bins_pts[bi].append(p)
+        proposed_map: dict[int, float] = {}
+        last_v = 0.25
+        for bi in range(4):
+            if bins_pts[bi]:
+                emp = sum(x["outcome"] for x in bins_pts[bi]) / len(bins_pts[bi])
+                # Laplace-smoothed monotonic estimate
+                est = (sum(x["outcome"] for x in bins_pts[bi]) + 0.5) / (len(bins_pts[bi]) + 1.0)
+                est = max(last_v, min(0.98, est))
+                proposed_map[bi] = round(est, 4)
+                last_v = est
+
+        # Evaluate post-consolidation ECE
+        ece_after = 0.0
+        for bi, b in enumerate(bins_pts):
+            if b:
+                b_acc = sum(x["outcome"] for x in b) / len(b)
+                b_p_new = sum(0.65 * proposed_map[bi] + 0.35 * x["p_pred"] for x in b) / len(b)
+                ece_after += (len(b) / n) * abs(b_acc - b_p_new)
+        ece_after = round(ece_after, 4)
+        promoted = ece_after <= ece_before + 1e-6
+        if promoted:
+            self.calibrated_bin_map = proposed_map
+            root = self._record_dag_hop(
+                "Law19_SleepConsolidation",
+                f"N={n} outcomes recalibrated",
+                f"PROMOTED ECE {ece_before:.4f} -> {ece_after:.4f}",
+                kind="SLEEP",
+            )
+        else:
+            root = self.dag.summary()["root_hash"]
+        return {
+            "ok": True,
+            "promoted": promoted,
+            "n_samples": n,
+            "ece_before": ece_before,
+            "ece_after": ece_after,
+            "ece_delta": round(ece_before - ece_after, 4),
+            "calibrated_bin_map": self.calibrated_bin_map,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            "dag_hops": self.hop_counter,
+            "dag_root": root,
+            "dag_valid": self.dag.verify_merkle_chain(),
+            "dag_log": self.dag_log[-30:],
         }
 
     def save_session(self, session_id: str, title: str, messages: list[dict[str, Any]]) -> dict[str, Any]:
@@ -759,35 +878,68 @@ class SymbioteSafeFlagshipEngine:
                 py_path.write_text(item["code"] + "\n", encoding="utf-8")
         ORGANS_MANIFEST.write_text(json.dumps(self.genesis_organs, indent=2), encoding="utf-8")
 
+    def _load_mamba_cpu(self, model_id: str) -> dict[str, Any]:
+        """Load or hot-swap CPU AVX-512 BF16 Mamba sentinel + matching Law 24 MPU (0 MB GPU VRAM)."""
+        t0 = time.perf_counter()
+        try:
+            tok = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
+            mod = MambaForCausalLM.from_pretrained(model_id, dtype=torch.bfloat16, local_files_only=True)
+        except Exception:
+            tok = AutoTokenizer.from_pretrained(model_id)
+            mod = MambaForCausalLM.from_pretrained(model_id, dtype=torch.bfloat16)
+        mod.eval()
+        m_layers = int(getattr(mod.config, "num_hidden_layers", 24))
+        m_dim = int(getattr(mod.config, "hidden_size", 768))
+        if m_dim == 1024 and m_layers == 48:
+            # Paper XIV Pareto Sweet Spot: L46/48 (0.9875 OOD AUROC) normalized cleanly into [0, 1] scale!
+            anchor = 46
+            shift_scale = 3.6
+            mpu = _load_mpu_cpu(MPU_MAMBA370_PATH, 1024, 15)
+        elif m_dim == 768:
+            anchor = 21
+            shift_scale = 1.0
+            mpu = _load_mpu_cpu(MPU_MAMBA_PATH, 768, 10)
+        else:
+            anchor = max(1, min(m_layers - 1, int(round(0.92 * m_layers))))
+            shift_scale = 2.5
+            mpu = None
+        with torch.no_grad():
+            _w = tok("ok", return_tensors="pt")
+            _ = mod(**_w, output_hidden_states=True, use_cache=False)
+        with self.cpu_lock:
+            self.mamba_model_id = model_id
+            self.tok_mamba = tok
+            self.mod_mamba = mod
+            self.mamba_anchor_layer = anchor
+            self.mamba_shift_scale = shift_scale
+            self.mpu_mamba = mpu
+        dt = round(time.perf_counter() - t0, 2)
+        print(f"  -> CPU {model_id} (BF16, L{anchor}/{m_layers}, d={m_dim}, mpu={'YES' if mpu else 'NO'}) ready ({dt}s, 0 MB GPU VRAM)", flush=True)
+        return {"ok": True, "mamba_model_id": model_id, "layers": m_layers, "d_model": m_dim, "anchor_layer": anchor, "mpu_loaded": mpu is not None, "load_sec": dt}
+
+    def switch_sentinel(self, model_id: str) -> dict[str, Any]:
+        allowed = {"state-spaces/mamba-130m-hf", "state-spaces/mamba-370m-hf"}
+        mid = model_id.strip()
+        if mid not in allowed:
+            return {"ok": False, "error": f"Unsupported sentinel '{mid}'. Choose from {sorted(allowed)}."}
+        res = self._load_mamba_cpu(mid)
+        root = self._record_dag_hop("SentinelSwap", mid.split("/")[-1], f"L{res['anchor_layer']} d={res['d_model']} ({res['load_sec']}s)", kind="SYSTEM")
+        res["dag_hops"] = self.hop_counter
+        res["dag_root"] = root
+        res["dag_log"] = self.dag_log[-30:]
+        return res
+
     def _load(self) -> None:
         t0 = time.perf_counter()
-        # 1. CPU-only lightweight species & MPUs in native AVX-512 BF16 (0 MB GPU VRAM!)
-        print(f"[CPU Sidecar] Loading {self.mamba_model_id} (Pure SSM, BF16 4-thread) + Law 18 MPUs on CPU...", flush=True)
+        print(f"[CPU Sidecar] Loading {self.mamba_model_id} (Pure SSM, BF16 4-thread) + Law 24 MPUs on CPU...", flush=True)
         self.mpu_55b = _load_mpu_cpu(MPU_55B_PATH, 2048, 15)
-        try:
-            self.tok_mamba = AutoTokenizer.from_pretrained(self.mamba_model_id, local_files_only=True)
-            self.mod_mamba = MambaForCausalLM.from_pretrained(
-                self.mamba_model_id, dtype=torch.bfloat16, local_files_only=True
-            )
-        except Exception:
-            self.tok_mamba = AutoTokenizer.from_pretrained(self.mamba_model_id)
-            self.mod_mamba = MambaForCausalLM.from_pretrained(self.mamba_model_id, dtype=torch.bfloat16)
-        self.mod_mamba.eval()
-        m_layers = int(getattr(self.mod_mamba.config, "num_hidden_layers", 24))
-        m_dim = int(getattr(self.mod_mamba.config, "hidden_size", 768))
-        self.mamba_anchor_layer = max(1, min(m_layers - 1, int(round(0.875 * m_layers))))
-        self.mpu_mamba = _load_mpu_cpu(MPU_MAMBA_PATH, 768, 10) if m_dim == 768 else None
-        # Warm up 1 tiny CPU pass so first live turn hits instant AVX-512 latency
-        with torch.no_grad():
-            _w = self.tok_mamba("ok", return_tensors="pt")
-            _ = self.mod_mamba(**_w, output_hidden_states=True, use_cache=False)
-        print(f"  -> CPU {self.mamba_model_id} (BF16, L{self.mamba_anchor_layer}/{m_layers}, d={m_dim}) ready ({time.perf_counter()-t0:.2f}s, 0 MB GPU VRAM)", flush=True)
+        self._load_mamba_cpu(self.mamba_model_id)
 
-        # 2. Exclusive GPU owner: Qwen4-55.5B MoE
+        # 2. Exclusive GPU owner: Qwen4-55.5B-CORTEX-v2 MoE
         self.qwen4.start()
         self.load_sec = round(time.perf_counter() - t0, 2)
         self.ready = True
-        print(f"[SymbioteOS v3.1 Turbo Safe-GPU Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v8.0 Causal Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -820,9 +972,10 @@ class SymbioteSafeFlagshipEngine:
                     "quiet_prob": round(max(0.55, 1.0 - 0.5 * (1.0 - nt_conf_m)), 4),
                     "cos_sim": 0.0, "cos_margin": 0.12, "nearest_organ": "None",
                 }
-            # Calibrated late-layer norm_f-aligned SSM drift (0.23-0.38 chat, 0.53 UNSAT, 0.81+ OOD noise)
+            # Calibrated late-layer norm_f-aligned SSM drift (normalized to uniform [0, 1] scale across 130M and 370M!)
             cos_mm = float(F.cosine_similarity(h_last_m.unsqueeze(0), h_l21_norm.unsqueeze(0)).item())
-            ssm_shift = round(max(0.0, min(1.0, 1.0 - max(0.0, cos_mm))), 4)
+            raw_shift = max(0.0, 1.0 - max(0.0, cos_mm))
+            ssm_shift = round(max(0.0, min(1.0, raw_shift * self.mamba_shift_scale)), 4)
             conf_m = round(0.75 * float(mpu_m["prob"]) + 0.25 * nt_conf_m, 4)
         mamba_ms = round((time.perf_counter() - tm) * 1000.0, 1)
 
@@ -1180,17 +1333,20 @@ class SymbioteSafeFlagshipEngine:
                     if isinstance(rel, list) and len(rel) == 3:
                         a, op, b = str(rel[0]), str(rel[1]).strip(), str(rel[2])
                         constraints.append({"type": "gt" if op in (">", "gt") else "lt", "a": a, "b": b})
-                res = self.org17.solve_total_order_csp(entities, constraints, {})
+                opts_max = {e: {"entity": e, "rank": -1} for e in entities}
+                res = self.org17.solve_total_order_csp(entities, constraints, opts_max)
                 n_sol = int(res.get("n_solutions", 0))
                 if n_sol == 0:
                     self._record_dag_hop("Organ17_SAT_CSP", str(entities)[:68], "UNSAT:0_solutions")
                     return {"organ": "Organ17_SAT_CSP", "verifier_status": "UNSAT", "exact_value": "UNSAT (0 solutions)", "summary": f"Contradictory ordering constraints over {entities}: 0 valid orderings exist (UNSAT cycle proved by Organ 17)."}
-                sols = res.get("solutions", [])
-                top = " < ".join(sols[0]) if sols else ""
-                val = top if n_sol == 1 else f"{n_sol} valid orders"
+                opts_min = {e: {"entity": e, "rank": 0} for e in entities}
+                res_min = self.org17.solve_total_order_csp(entities, constraints, opts_min)
+                top_e = res.get("answer") or ""
+                bot_e = res_min.get("answer") or ""
+                val = f"min={bot_e}, max={top_e}" if (top_e or bot_e) else f"{n_sol} valid orders"
                 self._record_dag_hop("Organ17_SAT_CSP", str(entities)[:68], f"EXACT:{val[:72]}")
                 self.sleep_harvest.append({"organ": "Organ17_SAT_CSP", "result": val[:60], "sha": self.dag.summary()["root_hash"][:12]})
-                return {"organ": "Organ17_SAT_CSP", "verifier_status": "EXACT_VERIFIED" if n_sol == 1 else "AMBIGUOUS", "exact_value": val, "summary": f"Organ 17 found {n_sol} valid total ordering(s) over {entities}. Ascending order: {top}."}
+                return {"organ": "Organ17_SAT_CSP", "verifier_status": "EXACT_VERIFIED" if n_sol == 1 else "AMBIGUOUS", "exact_value": top_e if (n_sol == 1 and top_e) else val, "summary": f"Organ 17 found {n_sol} valid total ordering(s) over {entities} ({val})."}
             except Exception as e:
                 return {"organ": "Organ17_SAT_CSP", "verifier_status": "EXEC_FAIL", "exact_value": "PARSE_ERR", "summary": f"Organ 17 payload error: {e}"}
 
@@ -1222,6 +1378,23 @@ class SymbioteSafeFlagshipEngine:
             except Exception as e:
                 return {"organ": "Organ20_SE3Kinematics", "verifier_status": "EXEC_FAIL", "exact_value": "PARSE_ERR", "summary": f"Organ 20 payload error: {e}"}
 
+        if low in ("workspace_search", "ws_search"):
+            hits = self.workspace_agent.search_code(body, max_hits=10)
+            summary_txt = "\n".join(f"{h['path']}:{h['line']} | {h['text']}" for h in hits) or "No matches found."
+            self._record_dag_hop("Workspace_Search", body[:60], f"hits={len(hits)}", kind="WORKSPACE")
+            return {"organ": "Workspace_Search", "verifier_status": "EXACT_VERIFIED", "exact_value": f"{len(hits)} hits", "summary": f"Sandboxed read-only workspace search for `{body}`:\n{summary_txt}"}
+
+        if low in ("workspace_read", "ws_read"):
+            parts_r = [x.strip() for x in body.split("|")]
+            rel = parts_r[0]
+            s_ln = int(parts_r[1]) if len(parts_r) > 1 and parts_r[1].isdigit() else 1
+            e_ln = int(parts_r[2]) if len(parts_r) > 2 and parts_r[2].isdigit() else s_ln + 70
+            rres = self.workspace_agent.read_file(rel, s_ln, e_ln)
+            if rres.get("ok"):
+                self._record_dag_hop("Workspace_Read", f"{rel}:{s_ln}-{e_ln}", f"SHA:{rres['sha256']}", kind="WORKSPACE")
+                return {"organ": "Workspace_Read", "verifier_status": "EXACT_VERIFIED", "exact_value": f"{rel} ({rres['sha256']})", "summary": f"Read-only snippet of `{rel}` (SHA {rres['sha256']}):\n{rres['content'][:1600]}"}
+            return {"organ": "Workspace_Read", "verifier_status": "EXEC_FAIL", "exact_value": "NOT_FOUND", "summary": str(rres.get("error", "Read failed"))}
+
         # Otherwise check persistent mounted Genesis organs (Organ_21+)
         return self.execute_genesis_organ(name_clean, body)
 
@@ -1230,19 +1403,20 @@ class SymbioteSafeFlagshipEngine:
         if self.genesis_organs:
             g_list = "\n".join(
                 f"  - `{g['name']}`: {g['spec'][:130]} (call with Python expression for `x` passed to `solve(x)`)"
-                for g in self.genesis_organs[-12:]
+                for g in self.genesis_organs[-15:]
             )
-            genesis_lines = f"\nPersistent hot-mounted Genesis Organs available to call:\n{g_list}\n"
+            genesis_lines = f"\nPersistent hot-mounted OBP-QR-1.0 Organs available to call:\n{g_list}\n"
         return (
             SYSTEM_PROMPT
-            + "\n\nNATIVE AUTONOMOUS ORGAN CALLING:\n"
-            + "If the user asks ANY non-trivial math, finance, combinatorics, code verification, logic/ordering puzzle, "
-            + "graph shortest path, 3D kinematics, or a task matching a mounted Genesis organ, and no [VERIFIED COPROCESSOR RECEIPT] "
-            + "is already attached, you may call a deterministic organ BEFORE answering by outputting ONLY a single tag at the very start of your reply:\n"
+            + "\n\nNATIVE MULTI-HOP AUTONOMOUS ORGAN CALLING (Up to 4 Chained Hops per Turn):\n"
+            + "For ANY exact math, finance, statistics, matrix/linear algebra, unit conversion, calendar, hashing, logic/CSP, "
+            + "graph shortest path, 3D kinematics, or read-only workspace inspection, invoke a deterministic organ BEFORE answering "
+            + "by outputting ONLY a single tag at the very start of your reply (you may chain up to 4 hops sequentially):\n"
             + "  - `<organ_call name=\"Organ16_PythonExec\">python code that prints the exact result</organ_call>`\n"
             + "  - `<organ_call name=\"Organ17_SAT_CSP\">{\"entities\":[\"A\",\"B\",\"C\"],\"relations\":[[\"A\",\">\",\"B\"],[\"B\",\">\",\"C\"]]}</organ_call>`\n"
             + "  - `<organ_call name=\"Organ19_DirectedGraph\">{\"edges\":[[\"A\",\"B\",5]],\"start\":\"A\",\"goal\":\"B\"}</organ_call>`\n"
             + "  - `<organ_call name=\"Organ20_SE3Kinematics\">{\"ops\":[[\"move_forward\",4],[\"pitch_up\",0]]}</organ_call>`\n"
+            + "  - `<organ_call name=\"Workspace_Search\">search_term</organ_call>` or `<organ_call name=\"Workspace_Read\">rel/path.py|1|80</organ_call>`\n"
             + "  - `<organ_call name=\"Organ_21_...\">(arg_for_solve)</organ_call>`\n"
             + genesis_lines
             + "For normal conversation, explanations, brainstorming, or self-reflection, do NOT emit `<organ_call>` and answer directly."
@@ -1275,20 +1449,44 @@ class SymbioteSafeFlagshipEngine:
         if verdict.state == "RED":
             self.org18.blind_spot_buffer.record(slot, user_message, verdict.conflict_reason or vstatus)
 
-        # 4-State Honest Epistemic Badge: NEVER disguise unverified open chat as deterministically VERIFIED!
+        # Law 24.1 Causal Epistemic Hard-Gating: negative raw_margin, high ssm_shift, or low graded_agree
+        # CANNOT be overridden by open_chat_p == 0.999!
+        raw_m = float(sense["qwen55b"]["raw_cos_margin"])
+        raw_near = str(sense["qwen55b"]["raw_nearest_organ"])
+        ssm_sh = float(sense["mamba130m"]["ssm_shift"])
+        g_agree = float(sense["graded_agree"])
+        causal_triggers: list[str] = []
+        if raw_m < -0.04:
+            causal_triggers.append(f"NEG_MARGIN({raw_m:+.3f}->{raw_near})")
+        if ssm_sh > 0.35:
+            causal_triggers.append(f"HIGH_SHIFT({ssm_sh:.3f})")
+        if g_agree < 0.30:
+            causal_triggers.append(f"LOW_AGREE({g_agree:.3f})")
+        if sense["cross_state"] != "CONVERGED":
+            causal_triggers.append(f"CROSS_{sense['cross_state']}")
+
         is_unsat_abstain = bool(verdict.abstain and organ_res and organ_res["verifier_status"] == "UNSAT")
         if is_unsat_abstain or verdict.abstain:
             epistemic_badge = "ABSTAIN"
         elif organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED":
             epistemic_badge = "VERIFIED"
-        elif sense["cross_state"] == "CONVERGED" and sense["qwen55b"]["organ_coverage"] == "NO_ORGAN_COVERAGE" and sense["qwen55b"]["open_chat_p"] >= 0.78:
+        elif (
+            len(causal_triggers) == 0
+            and sense["qwen55b"]["organ_coverage"] == "NO_ORGAN_COVERAGE"
+            and sense["qwen55b"]["open_chat_p"] >= 0.78
+        ):
             epistemic_badge = "OPEN_CHAT"
         else:
             epistemic_badge = "VERIFY"
 
-        # Smart System-2 Pre-Gate: engage bounded 512t Deep Think on real tension/divergence, not calm OPEN_CHAT
+        # Empirical Calibration: honest ceiling on unverified prose + raw vs calibrated transparency!
+        cal_p = self.calibrate_probability(verdict.p_correct, epistemic_badge, has_receipt=(organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"))
+        p_intent_qwen = round(max(0.0, min(1.0, 1.0 - float(sense["qwen55b"]["open_chat_p"]) + (0.25 if raw_m < -0.04 else 0.0))), 4)
+        p_intent_mamba = round(max(0.0, min(1.0, 1.0 - float(sense["mamba130m"]["open_chat_p"]))), 4)
+
+        # Smart System-2 Pre-Gate: engage bounded 512t Deep Think on causal triggers, keep calm OPEN_CHAT fast!
         mode_norm = (thinking_mode or "auto").strip().lower()
-        has_real_organ_tension = (sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE")
+        has_real_organ_tension = (sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE") or (raw_m < -0.04)
         if mode_norm == "deep":
             use_thinking = True
             compute_mode = "System-2 Deep (Manual, 512t cap)"
@@ -1301,7 +1499,8 @@ class SymbioteSafeFlagshipEngine:
                 and (
                     verdict.state == "RED"
                     or sense["cross_state"] == "DIVERGED"
-                    or (verdict.state == "YELLOW" and has_real_organ_tension)
+                    or g_agree < 0.30
+                    or (epistemic_badge == "VERIFY" and has_real_organ_tension)
                 )
             )
             if should_escalate:
@@ -1337,16 +1536,20 @@ class SymbioteSafeFlagshipEngine:
             )
 
         telemetry = {
-            "active_organ": organ_res["organ"] if organ_res else "Qwen4-55.5B Turbo + Mamba-130M",
+            "active_organ": organ_res["organ"] if organ_res else f"{QWEN4_HOST_LABEL} + {self.mamba_model_id.split('/')[-1]}",
             "organ_fired": organ_res is not None,
             "verifier_status": organ_res["verifier_status"] if organ_res else "UNVERIFIED_CHAT",
             "epistemic_badge": epistemic_badge,
+            "causal_triggers": causal_triggers,
             "organ18_state": verdict.state,
             "organ18_action": verdict.action,
-            "p_correct": round(verdict.p_correct, 4),
+            "p_correct": cal_p,
+            "raw_p_correct": round(verdict.p_correct, 4),
+            "calibrated_p": cal_p,
             "abstained": verdict.abstain,
             "use_thinking": use_thinking,
             "compute_mode": compute_mode,
+            "mamba_model_id": self.mamba_model_id,
             "recalled_memories": recalled_memories,
             "receipt_sha": turn_hash,
             "dag_hops": self.hop_counter,
@@ -1361,6 +1564,7 @@ class SymbioteSafeFlagshipEngine:
             "genesis_organs": self.genesis_organs[-20:],
             "memory_count": len(self.semantic_memories),
             "calibration_stats": self.get_calibration_stats(),
+            "intent_stats": self.get_intent_stats(),
             "sense": sense,
             "sense_ms": sense["sense_ms"],
         }
@@ -1415,20 +1619,22 @@ class SymbioteSafeFlagshipEngine:
             return
 
         msgs: list[dict[str, str]] = [{"role": "system", "content": self._build_system_prompt()}]
-        for turn in history[-8:]:
+        for turn in history[-10:]:
             if turn.get("role") in ("user", "assistant") and turn.get("content"):
-                msgs.append({"role": turn["role"], "content": str(turn["content"])[:2500]})
+                msgs.append({"role": turn["role"], "content": str(turn["content"])[:2000]})
 
+        trig_str = ",".join(causal_triggers) if causal_triggers else "NONE"
+        sentinel_short = self.mamba_model_id.split("/")[-1]
         live_ctx = (
-            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v5.0 Honest): "
-            f"Badge={epistemic_badge} | "
-            f"Qwen4-55.5B(GPU) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.3f} "
+            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v8.0 Causal Law 24.1): "
+            f"Badge={epistemic_badge} | CausalTriggers={trig_str} | "
+            f"{QWEN4_HOST_LABEL}(GPU, 8192/slot) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.3f} "
             f"open_chat_p={sense['qwen55b']['open_chat_p']:.3f} coverage={sense['qwen55b']['organ_coverage']} "
             f"raw_margin={sense['qwen55b']['raw_cos_margin']:+.4f} (un-clamped, raw_near={sense['qwen55b']['raw_nearest_organ']}) | "
-            f"Mamba-130M(CPU-SSM) conf={sense['mamba130m']['conf']:.3f} eff_conf={sense['mamba130m']['eff_conf']:.3f} "
+            f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}) conf={sense['mamba130m']['conf']:.3f} eff_conf={sense['mamba130m']['eff_conf']:.3f} "
             f"open_chat_p={sense['mamba130m']['open_chat_p']:.3f} shift={sense['mamba130m']['ssm_shift']:.3f} | "
             f"CrossState={sense['cross_state']} graded_agree={sense['graded_agree']:.3f} | "
-            f"Organ18={verdict.state} ({verdict.action}) P={verdict.p_correct:.4f} | Mode={compute_mode}]"
+            f"Organ18={verdict.state} ({verdict.action}) raw_P={verdict.p_correct:.4f} calibrated_P={cal_p:.4f} | Mode={compute_mode}]"
         )
         parts = [user_message, live_ctx]
         if recalled_memories:
@@ -1443,57 +1649,67 @@ class SymbioteSafeFlagshipEngine:
 
         t_gen = time.perf_counter()
         n_chunks = 0
-        # Zero-lag streaming interceptor: only buffers if assistant content begins with '<organ_call'
-        can_call_organ = (organ_res is None)
-        buf_mode = can_call_organ
-        organ_buf = ""
-        captured_call: tuple[str, str] | None = None
+        thought_chunks = 0
+        any_organ_fired = (organ_res is not None)
+        cur_msgs = list(msgs)
+        max_hops = 4 if organ_res is None else 0
         tag_prefix = "<organ_call"
 
-        max_toks = 3072 if use_thinking else 1536
-        for kind, piece in self.qwen4.stream_chat(msgs, max_tokens=max_toks, temperature=0.55, enable_thinking=use_thinking):
-            n_chunks += 1
-            if kind == "thought":
-                yield ("thought", {"text": piece})
-                continue
-            if buf_mode:
-                organ_buf += piece
-                stripped = organ_buf.lstrip()
-                if not stripped:
+        for hop_i in range(max_hops + 1):
+            can_call_organ = (hop_i < max_hops)
+            buf_mode = can_call_organ
+            organ_buf = ""
+            captured_call: tuple[str, str] | None = None
+            hop_think = use_thinking if hop_i == 0 else False
+            max_toks = 3072 if hop_think else 2048
+
+            for kind, piece in self.qwen4.stream_chat(cur_msgs, max_tokens=max_toks, temperature=0.50 if hop_i == 0 else 0.35, enable_thinking=hop_think):
+                n_chunks += 1
+                if kind == "thought":
+                    thought_chunks += 1
+                    yield ("thought", {"text": piece})
                     continue
-                if stripped.startswith(tag_prefix):
-                    m_call = re.search(r'<organ_call\s+name=["\']([^"\']+)["\']\s*>([\s\S]*?)</organ_call>', stripped, flags=re.I)
-                    if m_call:
-                        captured_call = (m_call.group(1).strip(), m_call.group(2).strip())
-                        break
-                    if len(stripped) > 4000:
-                        # Malformed runaway tag -> flush as plain text
+                if buf_mode:
+                    organ_buf += piece
+                    stripped = organ_buf.lstrip()
+                    if not stripped:
+                        continue
+                    if stripped.startswith(tag_prefix):
+                        m_call = re.search(r'<organ_call\s+name=["\']([^"\']+)["\']\s*>([\s\S]*?)</organ_call>', stripped, flags=re.I)
+                        if m_call:
+                            captured_call = (m_call.group(1).strip(), m_call.group(2).strip())
+                            break
+                        if len(stripped) > 4000:
+                            buf_mode = False
+                            yield ("token", {"text": organ_buf})
+                            organ_buf = ""
+                    elif tag_prefix.startswith(stripped) and len(stripped) < len(tag_prefix):
+                        continue
+                    else:
                         buf_mode = False
                         yield ("token", {"text": organ_buf})
                         organ_buf = ""
-                elif tag_prefix.startswith(stripped) and len(stripped) < len(tag_prefix):
-                    continue
                 else:
-                    buf_mode = False
-                    yield ("token", {"text": organ_buf})
-                    organ_buf = ""
-            else:
-                yield ("token", {"text": piece})
+                    yield ("token", {"text": piece})
 
-        if buf_mode and organ_buf and captured_call is None:
-            yield ("token", {"text": organ_buf})
+            if buf_mode and organ_buf and captured_call is None:
+                yield ("token", {"text": organ_buf})
 
-        if captured_call is not None:
+            if captured_call is None:
+                break
+
             org_name, org_payload = captured_call
-            yield ("organ_call", {"organ": org_name, "payload": org_payload})
+            any_organ_fired = True
+            yield ("organ_call", {"hop": hop_i + 1, "organ": org_name, "payload": org_payload})
             dyn_res = self._dispatch_native_organ_call(org_name, org_payload)
             turn_entry["organ"] = dyn_res["organ"]
             turn_entry["organ_fired"] = True
             new_badge = "VERIFIED" if dyn_res["verifier_status"] == "EXACT_VERIFIED" else ("ABSTAIN" if dyn_res["verifier_status"] == "UNSAT" else "VERIFY")
             turn_entry["epistemic_badge"] = new_badge
             if dyn_res["verifier_status"] in ("EXACT_VERIFIED", "EXEC_FAIL"):
-                self.record_calibration_outcome(verdict.p_correct, 1 if dyn_res["verifier_status"] == "EXACT_VERIFIED" else 0, sense["qwen55b"]["organ_coverage"], sense["cross_state"], f"AutoCall:{dyn_res['organ']}")
+                self.record_calibration_outcome(verdict.p_correct, 1 if dyn_res["verifier_status"] == "EXACT_VERIFIED" else 0, sense["qwen55b"]["organ_coverage"], sense["cross_state"], f"Hop{hop_i+1}:{dyn_res['organ']}")
             yield ("organ_result", {
+                "hop": hop_i + 1,
                 "organ": dyn_res["organ"],
                 "epistemic_badge": new_badge,
                 "verifier_status": dyn_res["verifier_status"],
@@ -1514,27 +1730,41 @@ class SymbioteSafeFlagshipEngine:
                     f"{dyn_res['summary']}\n\nNo valid solution satisfies all premises simultaneously."
                 )
                 yield ("token", {"text": reply})
-            else:
-                msgs2 = list(msgs)
-                msgs2.append({"role": "assistant", "content": f'<organ_call name="{org_name}">{org_payload}</organ_call>'})
-                msgs2.append({
-                    "role": "user",
-                    "content": (
-                        f"[VERIFIED ORGAN RECEIPT ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {dyn_res['summary']}\n"
-                        "Now give the clear, concise final answer grounded strictly in this verified receipt (no `<organ_call>` tags, no raw LaTeX)."
-                    ),
-                })
-                for kind2, piece2 in self.qwen4.stream_chat(msgs2, max_tokens=1536, temperature=0.45, enable_thinking=False):
-                    if kind2 == "token":
-                        n_chunks += 1
-                        yield ("token", {"text": piece2})
+                break
 
+            cur_msgs.append({"role": "assistant", "content": f'<organ_call name="{org_name}">{org_payload}</organ_call>'})
+            rem_hops = max_hops - hop_i - 1
+            next_hint = (
+                f"You may emit ONE more `<organ_call>` if another exact step is needed ({rem_hops} hops left), "
+                "OR give the clear, concise final answer grounded strictly in the verified receipt(s) (no raw LaTeX)."
+                if rem_hops > 0
+                else "Now give the clear, concise final answer grounded strictly in all verified receipts (no `<organ_call>` tags, no raw LaTeX)."
+            )
+            cur_msgs.append({
+                "role": "user",
+                "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {dyn_res['summary']}\n{next_hint}",
+            })
+
+        # Score Cross-Species Pre-Execution Intent Prediction!
+        self.record_intent_outcome(p_intent_qwen, p_intent_mamba, any_organ_fired, user_message)
+
+        thought_status = "CAPPED" if thought_chunks >= 490 else ("CLEAN" if thought_chunks > 0 else "OFF")
         gen_sec = max(0.05, time.perf_counter() - t_gen)
         lat_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         tok_s = round(n_chunks / gen_sec, 1)
         turn_entry["latency_ms"] = lat_ms
         turn_entry["tok_s"] = tok_s
-        yield ("done", {"latency_ms": lat_ms, "tok_s": tok_s, "turn_history": self.turn_history[-30:]})
+        turn_entry["thought_tokens"] = thought_chunks
+        turn_entry["thought_status"] = thought_status
+        yield ("done", {
+            "latency_ms": lat_ms,
+            "tok_s": tok_s,
+            "thought_tokens": thought_chunks,
+            "thought_budget": 512,
+            "thought_status": thought_status,
+            "intent_stats": self.get_intent_stats(),
+            "turn_history": self.turn_history[-30:],
+        })
 
 
 
@@ -1567,12 +1797,15 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 return
             if self.path == "/api/status":
                 self._send_json(200, {
-                    "version": "7.0",
+                    "version": "8.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
-                    "gpu_owner": "Qwen4-55.5B (Exclusive GPU, np=2, q8_0 KV, 512t Think Cap)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 + MPUs + Organs 16..26+ (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 = 8192/slot, q8_0 KV)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} + Law 24 MPU + Organs 16..29+ (0 MB GPU VRAM)",
                     "mamba_model_id": engine.mamba_model_id,
+                    "mamba_anchor_layer": engine.mamba_anchor_layer,
+                    "mamba_mpu_loaded": engine.mpu_mamba is not None,
+                    "intent_stats": engine.get_intent_stats(),
                     "workspace_root": str(engine.workspace_agent.root),
                     "workspace_proposals": engine.workspace_agent.list_proposals(),
                     "dag_hops": engine.hop_counter,
@@ -1659,6 +1892,22 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     mounted = {g["name"] for g in engine.genesis_organs}
                     self._send_json(200, mine_blindspot_clusters(MERKLE_LEDGER_PATH, CALIBRATION_LOG_PATH, mounted))
                 except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/sentinel/switch":
+                try:
+                    b = _read_json()
+                    mid = str(b.get("model_id", "state-spaces/mamba-370m-hf")).strip()
+                    self._send_json(200, engine.switch_sentinel(mid))
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/sleep/consolidate":
+                try:
+                    self._send_json(200, engine.run_sleep_consolidation())
+                except Exception as e:
+                    traceback.print_exc()
                     self._send_json(500, {"ok": False, "error": str(e)})
                 return
             if self.path == "/api/workspace/read":

@@ -615,7 +615,10 @@ class Organ39DiagramSVG:
             elif mode == "timeline":
                 svg = Organ39DiagramSVG._render_timeline(title, spec, pal)
             elif mode == "architecture":
-                svg = Organ39DiagramSVG._render_architecture(title, spec, pal)
+                if (not spec.get("layers")) and (spec.get("edges") or spec.get("nodes")):
+                    svg = Organ39DiagramSVG._render_graph(title, spec, pal)
+                else:
+                    svg = Organ39DiagramSVG._render_architecture(title, spec, pal)
             elif mode in ("raw_svg", "scene", "creative_svg") and spec.get("svg"):
                 svg, stripped_items = sanitize_svg_markup(str(spec["svg"]))
             else:

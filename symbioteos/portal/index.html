@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v16.0 Multimodal Visual &amp; Law 28 Alienware HUD</title>
+<title>SymbioteOS v17.0 | Hardened Law 29 Conformal &amp; Creative Studio</title>
 <style>
   :root, [data-theme="obsidian"] {
     --bg: #050810;
@@ -456,7 +456,8 @@
     box-shadow: 0 14px 44px rgba(0, 0, 0, 0.50); transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
   }
   .dock:focus-within { border-color: var(--border-hi); box-shadow: 0 14px 48px rgba(0, 0, 0, 0.58), 0 0 0 3px rgba(56, 189, 248, 0.10); }
-  .dock textarea { flex: 1; background: transparent; border: none; outline: none; resize: none; color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.5; padding: 7px 6px; min-height: 38px; max-height: 200px; overflow-y: auto; }
+  .dock textarea { flex: 1; min-width: 180px; background: transparent; border: none; outline: none; resize: none; color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.5; padding: 7px 6px; min-height: 38px; max-height: 200px; overflow-y: auto; }
+  @media (max-width: 860px) { .dock { flex-wrap: wrap; } .dock textarea { order: -1; flex-basis: 100%; } }
   .dock textarea::placeholder { color: var(--muted); }
   .dock-btn { height: 38px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); color: var(--text-2); padding: 0 10px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; transition: all 0.16s; }
   .dock-btn:hover { border-color: var(--border-hi); color: #fff; }
@@ -758,7 +759,7 @@
             <button class="mode-opt" data-mode="fast" onclick="setThinkMode('fast')">Fast</button>
             <button class="mode-opt deep" data-mode="deep" onclick="setThinkMode('deep')">Deep</button>
           </div>
-          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v17.0 (charts, mind maps, artwork, interactive sims, slide decks, math, or code)..."></textarea>
+          <textarea id="input" rows="1" placeholder="Ask SymbioteOS v17.0 anything..."></textarea>
           <button class="dock-btn" id="micBtn" onclick="toggleMic()" title="Voice Input (Speech-to-Text)">Mic</button>
           <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
         </div>

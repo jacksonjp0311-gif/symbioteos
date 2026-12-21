@@ -1126,7 +1126,7 @@ class SymbioteSafeFlagshipEngine:
         self.qwen4.start()
         self.load_sec = round(time.perf_counter() - t0, 2)
         self.ready = True
-        print(f"[SymbioteOS v16.0 Multimodal Visual & Law 28 Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v17.0 Hardened Law 29 Conformal & Creative Studio] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -2291,7 +2291,7 @@ class SymbioteSafeFlagshipEngine:
             captured_call: tuple[str, str] | None = None
             hop_think = use_thinking if hop_i == 0 else False
             hop_budget = reasoning_budget if hop_think else 0
-            max_toks = max(2048, hop_budget + 1600) if hop_think else 2048
+            max_toks = max(4096, hop_budget + 2400) if hop_think else 4096
 
             def _emit_sanitized(chunk_txt: str):
                 nonlocal guard_buf, spoof_blocks_turn, captured_call

@@ -897,7 +897,13 @@ def test_v17_creative_studio_organs_38_to_42_full_upgrade(tmp_path: Path):
         "mode": "architecture", "title": "Stack",
         "layers": [{"name": "GPU", "blocks": ["Qwen4-55.5B"]}, {"name": "CPU", "blocks": ["Mamba-370M", "Law 29"]}],
     }), tmp_path)
-    assert mm["ok"] and tl["ok"] and ar["ok"]
+    # Graph passed under mode="architecture" without layers must auto-route to real graph renderer!
+    ar_graph = Organ39DiagramSVG.render(json.dumps({
+        "mode": "architecture", "title": "Bellman-Ford Tree",
+        "nodes": ["0", "1", "2"], "edges": [["0", "1", 4], ["1", "2", -2]],
+    }), tmp_path)
+    assert mm["ok"] and tl["ok"] and ar["ok"] and ar_graph["ok"]
+    assert "Human Interface Layer" not in ar_graph["svg"] and "-2" in ar_graph["svg"]
 
     # Organ 40: 4 new procedural PNG art engines
     for preset in ("cosmic_horizon", "aurora_landscape", "crystalline_voronoi", "strange_attractor"):

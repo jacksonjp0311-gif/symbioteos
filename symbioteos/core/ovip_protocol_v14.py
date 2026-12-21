@@ -245,6 +245,7 @@ class OvernightLabDaemon:
             "paper20_memory_palace_swarm_receipt.json",
             "paper21_ovip_receipt.json",
             "paper22_law28_epistemic_alignment_receipt.json",
+            "paper23_multimodal_visual_organs_receipt.json",
         ):
             rp = repo_root / "receipts" / rname
             if rp.exists():

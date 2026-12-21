@@ -1,0 +1,36 @@
+{
+  "schema": "symbioteos.paper23.multimodal_visual_organs.v1",
+  "generated_utc": "2026-12-21T14:53:34Z",
+  "elapsed_ms": 1323.2,
+  "organ_37_bellman_ford": {
+    "certified": true,
+    "code_sha256": "a89a47537741a3bc",
+    "fuzz_replay_sha256": "5cfef0885d62b6b1",
+    "qr_version": 22,
+    "qr_payload_bytes": 947,
+    "qr_rs_valid": true,
+    "total_permanent_qr_organs": 15
+  },
+  "visual_organs_benchmark": {
+    "organ38_chart_ms": 1.1,
+    "organ38_sha": "2776df452265ebbc",
+    "organ39_diagram_ms": 0.8,
+    "organ39_sha": "402b2448c22b4342",
+    "organ40_julia_ms": 135.4,
+    "organ40_julia_bytes": 102884,
+    "organ40_surface_ms": 75.6,
+    "organ40_nebula_ms": 95.6,
+    "organ41_widget_ms": 0.6,
+    "organ41_sha": "7450b728523822cf",
+    "gpu_vram_mb_used": 0
+  },
+  "security_sanitizers": {
+    "svg_xss_and_handler_blocked": true,
+    "svg_stripped_items": [
+      "tag:script",
+      "attr:onclick"
+    ],
+    "widget_network_exfil_blocked": true
+  },
+  "receipt_sha256": "e377c309f776cac367b450b70287402b854486d50e8551f0272b2e5242bcbfc7"
+}

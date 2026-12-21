@@ -41,11 +41,11 @@ import numpy as np
 
 # Patterns matching fake/spoofed receipt text banners emitted by an LLM in prose
 _SPOOFED_RECEIPT_LINE_RE = re.compile(
-    r"^\s*\[(?:Verified\s+Organ\s+Receipts?|VERIFIED\s+COPROCESSOR\s+RECEIPT|VERIFIED\s+ORGAN\s+RECEIPT)[^\]]*\]\s*$",
+    r"^\s*\[(?:Verified\s+Organ\s+Receipts?|VERIFIED\s+COPROCESSOR\s+RECEIPT|VERIFIED\s+ORGAN\s+RECEIPT)[^\]]*\](?:\s*:)?\s*$",
     flags=re.IGNORECASE | re.MULTILINE,
 )
 _SPOOFED_INLINE_RECEIPT_RE = re.compile(
-    r"\[(?:Verified\s+Organ\s+Receipts?|VERIFIED\s+ORGAN\s+RECEIPT)[^\]]{0,260}\]",
+    r"\[(?:Verified\s+Organ\s+Receipts?|VERIFIED\s+COPROCESSOR\s+RECEIPT|VERIFIED\s+ORGAN\s+RECEIPT)[^\]]{0,420}\](?:\s*:)?",
     flags=re.IGNORECASE,
 )
 _LIVE_TELEMETRY_BLOCK_RE = re.compile(

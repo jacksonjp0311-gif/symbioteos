@@ -128,5 +128,15 @@
     "qr_bytes": 609,
     "source": "AdversarialCrucible-v12",
     "created_at": "2026-12-21 08:17:26"
+  },
+  {
+    "name": "Organ_37_BellmanFord",
+    "spec": "Exact Bellman-Ford shortest paths with negative edge weights and negative-cycle extraction; x=(n, edges, src) or dict.",
+    "sha": "a89a47537741",
+    "code": "def solve(x):\n    \"\"\"Exact Bellman-Ford shortest paths & negative-cycle detection; x=(n, edges, src) or dict.\"\"\"\n    if isinstance(x, dict):\n        n, edges, src = int(x[\"n_nodes\"]), x[\"edges\"], int(x[\"source\"])\n    else:\n        n, edges, src = int(x[0]), x[1], int(x[2])\n    if n <= 0 or not (0 <= src < n):\n        raise ValueError(\"Invalid n_nodes or source\")\n    for u, v, w in edges:\n        if not (0 <= u < n and 0 <= v < n):\n            raise ValueError(\"Edge node out of range\")\n    INF = float(\"inf\")\n    dist = [INF] * n\n    prev = [-1] * n\n    dist[src] = 0\n    for _ in range(n - 1):\n        changed = False\n        for u, v, w in edges:\n            if dist[u] != INF and dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n                prev[v] = u\n                changed = True\n        if not changed:\n            break\n    cyc_node = -1\n    for u, v, w in edges:\n        if dist[u] != INF and dist[u] + w < dist[v]:\n            prev[v] = u\n            cyc_node = v\n            break\n    if cyc_node != -1:\n        curr = cyc_node\n        for _ in range(n):\n            curr = prev[curr]\n        cyc = [curr]\n        nxt = prev[curr]\n        while nxt != curr and nxt != -1 and len(cyc) <= n:\n            cyc.append(nxt)\n            nxt = prev[nxt]\n        cyc.reverse()\n        return {\"status\": \"NEGATIVE_CYCLE\", \"dist\": dist, \"prev\": prev, \"cycle_nodes\": cyc}\n    return {\"status\": \"OK\", \"dist\": dist, \"prev\": prev, \"cycle_nodes\": []}\n\n# Adversarial self-tests (TC-01..TC-08)\nr1 = solve((4, [(0, 1, 5), (1, 2, -2)], 0))\nassert r1[\"status\"] == \"OK\" and r1[\"dist\"] == [0, 5, 3, float(\"inf\")] and r1[\"prev\"][3] == -1\nr2 = solve((3, [(0, 1, 1), (1, 2, -3), (2, 1, 1)], 0))\nassert r2[\"status\"] == \"NEGATIVE_CYCLE\" and set(r2[\"cycle_nodes\"]) == {1, 2}\nr3 = solve((3, [(0, 1, 2), (1, 2, -2), (2, 0, 0)], 0))\nassert r3[\"status\"] == \"OK\" and r3[\"dist\"] == [0, 2, 0]\nr4 = solve((2, [(0, 0, -1)], 0))\nassert r4[\"status\"] == \"NEGATIVE_CYCLE\" and r4[\"cycle_nodes\"] == [0]\nr5 = solve({\"n_nodes\": 1, \"edges\": [], \"source\": 0})\nassert r5[\"status\"] == \"OK\" and r5[\"dist\"] == [0]\nprint(\"GENESIS_OK\")\n",
+    "qr_version": 22,
+    "qr_bytes": 947,
+    "source": "AdversarialCrucible-v12",
+    "created_at": "2026-12-21 09:53:33"
   }
 ]

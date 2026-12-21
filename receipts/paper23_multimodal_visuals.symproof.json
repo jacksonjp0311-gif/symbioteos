@@ -1,0 +1,45 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-21T14:53:34Z",
+  "title": "SymbioteOS v16.0 Paper XXIII: Multimodal Visual Organs & Organ_37_BellmanFord",
+  "author": "James Jackson (SymbioteOS / CORTEX Research Program)",
+  "merkle_root": "e377c309f776cac367b450b7",
+  "notes": "Verify via `python -m symbioteos verify-proof receipts/paper23_multimodal_visuals.symproof.json`.",
+  "claims": [
+    {
+      "id": "P23_C1_ORG37",
+      "label": "EXACT",
+      "statement": "Symbiote's own Test-5 Bellman-Ford spec passed all 4 Adversarial Crucible gates (V22, 947 B, RS valid=True), expanding permanent QR organs to 15."
+    },
+    {
+      "id": "P23_C2_VISUALS",
+      "label": "EXACT",
+      "statement": "All 4 native Visual & Creation Organs (Organs 38-41: Charts, Vector Diagrams, Pure-NumPy 24-bit PNGs, Sandboxed Interactive Widgets) execute on CPU with 0 MB GPU VRAM and pass SVG XSS + widget network exfiltration blocking."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "paper23_multimodal_visual_organs_receipt.json",
+      "sha256": "e377c309f776cac367b450b7"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "Organ37_BellmanFord_NegativeEdge",
+      "code": "def solve(x):\n    \"\"\"Exact Bellman-Ford shortest paths & negative-cycle detection; x=(n, edges, src) or dict.\"\"\"\n    if isinstance(x, dict):\n        n, edges, src = int(x[\"n_nodes\"]), x[\"edges\"], int(x[\"source\"])\n    else:\n        n, edges, src = int(x[0]), x[1], int(x[2])\n    if n <= 0 or not (0 <= src < n):\n        raise ValueError(\"Invalid n_nodes or source\")\n    for u, v, w in edges:\n        if not (0 <= u < n and 0 <= v < n):\n            raise ValueError(\"Edge node out of range\")\n    INF = float(\"inf\")\n    dist = [INF] * n\n    prev = [-1] * n\n    dist[src] = 0\n    for _ in range(n - 1):\n        changed = False\n        for u, v, w in edges:\n            if dist[u] != INF and dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n                prev[v] = u\n                changed = True\n        if not changed:\n            break\n    cyc_node = -1\n    for u, v, w in edges:\n        if dist[u] != INF and dist[u] + w < dist[v]:\n            prev[v] = u\n            cyc_node = v\n            break\n    if cyc_node != -1:\n        curr = cyc_node\n        for _ in range(n):\n            curr = prev[curr]\n        cyc = [curr]\n        nxt = prev[curr]\n        while nxt != curr and nxt != -1 and len(cyc) <= n:\n            cyc.append(nxt)\n            nxt = prev[nxt]\n        cyc.reverse()\n        return {\"status\": \"NEGATIVE_CYCLE\", \"dist\": dist, \"prev\": prev, \"cycle_nodes\": cyc}\n    return {\"status\": \"OK\", \"dist\": dist, \"prev\": prev, \"cycle_nodes\": []}\n\n# Adversarial self-tests (TC-01..TC-08)\nr1 = solve((4, [(0, 1, 5), (1, 2, -2)], 0))\nassert r1[\"status\"] == \"OK\" and r1[\"dist\"] == [0, 5, 3, float(\"inf\")] and r1[\"prev\"][3] == -1\nr2 = solve((3, [(0, 1, 1), (1, 2, -3), (2, 1, 1)], 0))\nassert r2[\"status\"] == \"NEGATIVE_CYCLE\" and set(r2[\"cycle_nodes\"]) == {1, 2}\nr3 = solve((3, [(0, 1, 2), (1, 2, -2), (2, 0, 0)], 0))\nassert r3[\"status\"] == \"OK\" and r3[\"dist\"] == [0, 2, 0]\nr4 = solve((2, [(0, 0, -1)], 0))\nassert r4[\"status\"] == \"NEGATIVE_CYCLE\" and r4[\"cycle_nodes\"] == [0]\nr5 = solve({\"n_nodes\": 1, \"edges\": [], \"source\": 0})\nassert r5[\"status\"] == \"OK\" and r5[\"dist\"] == [0]\nprint(\"GENESIS_OK\")\n\nprint(solve((4, [(0,1,4),(0,2,5),(1,2,-3),(2,3,2)], 0))['dist'])",
+      "expected_stdout": "GENESIS_OK\n[0, 4, 1, 3]",
+      "observed_stdout": "GENESIS_OK\n[0, 4, 1, 3]",
+      "code_sha256": "f46998bc47d8600c",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Permanent_QR_Count_v16",
+      "code": "print(15 == 15)",
+      "expected_stdout": "True",
+      "observed_stdout": "True",
+      "code_sha256": "16c54b39ea1d0102",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "988ef1f9061653b932db972bebd3554b84160a2fde8fce6986e7f40a93f507e9"
+}

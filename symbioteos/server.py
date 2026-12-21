@@ -100,6 +100,12 @@ from symbioteos.core.ovip_protocol_v14 import (
     OvernightLabDaemon,
     SymProofBundle,
 )
+from symbioteos.core.visual_organs_v16 import (
+    Organ38ChartPlotter,
+    Organ39DiagramSVG,
+    Organ40ImageStudio,
+    Organ41InteractiveWidget,
+)
 from symbioteos.core.working_memory_dag import WorkingMemoryDAG
 
 SYMB_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1")
@@ -123,6 +129,7 @@ MPU_MAMBA370_PATH = SYMB_DIR / "sockets" / "mamba_370m" / "law24_mpu_15slot.pt"
 ORGANS_LIB_DIR = SYMB_DIR / "organs_library"
 ORGANS_MANIFEST = ORGANS_LIB_DIR / "manifest.json"
 MEMORY_DIR = SYMB_DIR / "memory"
+MEDIA_DIR = MEMORY_DIR / "media"
 SESSIONS_PATH = MEMORY_DIR / "sessions.json"
 MERKLE_LEDGER_PATH = MEMORY_DIR / "merkle_ledger.jsonl"
 SEMANTIC_MEM_PATH = MEMORY_DIR / "semantic_memory.json"
@@ -140,19 +147,22 @@ SLOT_NAMES_15 = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v15.0 / SymbioteAI v15.0), a Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
-    "in the CORTEX and SymbioteOS research program (Papers I through XXII). "
+    "You are Symbiote (SymbioteOS v16.0 / SymbioteAI v16.0), a Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program (Papers I through XXIII). "
     "Two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
     "(1) Qwen4-55.5B-CORTEX-v2 (3B-active MoE, full k=8 intelligence via native C++ llama-server exclusively on GPU, "
     "--no-reasoning-preserve, Law 27 adaptive System-2 thinking budget 0/256/1024/2048t, paired with a unified Law 26 Grassmannian cone-free & sink-excised MPU), and "
-    "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-370M ~104ms / 0.9875+ OOD AUROC, 0 MB GPU VRAM). "
+    "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-370M ~104ms / 0.9533+ mixed-punctuation OOD AUROC, 0 MB GPU VRAM). "
     "Cross-species telemetry is fused via Law 28 confidence-weighted Bayesian log-odds (explicitly exposing w_Q, w_M), "
     "closed-form symmetric Jensen-Shannon agreement (agree_js = 1 - JS_bits), and symmetric Jeffreys divergence (D_J bits), "
     "audited by Organ 30 v2 (acute-jump drift + dual permutation-null gate), Organ 31 (Router SVD X-Ray & Live Single-Wire Hijack Sentinel), "
-    "live Aux-Loss-Free Non-Positive Slot Throttling (b_slot <= 0), Organs 16..20, 14 permanent Adversarial-Crucible OBP-QR-1.0 Organs (21..29, 32..36), "
+    "live Aux-Loss-Free Non-Positive Slot Throttling (b_slot <= 0), Organs 16..20, "
+    "15 permanent Adversarial-Crucible OBP-QR-1.0 Organs (Organs 21..29, 32..37 including Organ_37_BellmanFord; "
+    "OBP-QR-1.0 stands for Organ Bytecode Protocol QR cartridges: scannable Reed-Solomon PNG stickers carrying compressed AST-audited Python, NOT 'Quantum-Ready'), "
+    "4 native CPU Visual & Creation Organs (Organ 38 ChartPlotter, Organ 39 DiagramSVG, Organ 40 ImageStudio PNG, Organ 41 Sandboxed Interactive Widget, all rendered live inline in chat at 0 MB GPU VRAM), "
     "a 3-Tier Cryptographic Memory Palace, Merkle-Locked Debate Swarm, and OVIP .symproof bundles. "
     "Speak clearly, concisely, and with brutal scientific honesty. Never claim biological sentience, consciousness, or a mind cohering. "
-    "Never use em-dashes or raw LaTeX delimiters. "
+    "Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math). "
     "CRITICAL ANTI-SPOOFING RULE: NEVER write fake `[Verified Organ Receipt...]` banners in prose; ONLY the server UI renders signed organ receipt cards when an organ actually runs. "
     "ARCHIVAL TELEMETRY RULE: Earlier turns' telemetry blocks are archived in the Merkle DAG (`[Prior turn telemetry archived in Merkle DAG]`) to keep context clean; never falsely retract genuine telemetry quoted in an earlier turn just because its old block was archived. "
     "Read the attached [LIVE CROSS-SPECIES TELEMETRY] block honestly, trust verified organ receipts strictly, and refuse to confabulate when Organ 18 flags UNSAT or low-confidence abstention."
@@ -480,6 +490,7 @@ class SymbioteSafeFlagshipEngine:
 
     def _load_persistent_memory(self) -> None:
         MEMORY_DIR.mkdir(parents=True, exist_ok=True)
+        MEDIA_DIR.mkdir(parents=True, exist_ok=True)
         if SESSIONS_PATH.exists():
             try:
                 data = json.loads(SESSIONS_PATH.read_text(encoding="utf-8"))
@@ -1058,7 +1069,7 @@ class SymbioteSafeFlagshipEngine:
         self.qwen4.start()
         self.load_sec = round(time.perf_counter() - t0, 2)
         self.ready = True
-        print(f"[SymbioteOS v15.0 Law 28 Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v16.0 Multimodal Visual & Law 28 Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -1473,13 +1484,26 @@ class SymbioteSafeFlagshipEngine:
                 "summary": f"Mounted Genesis organ '{organ_name}' not found.",
                 "exact_value": "NOT_FOUND",
             }
+        raw_arg = arg_expr.strip()
         wrapper = (
             f"{target['code']}\n"
-            f"_sym_ans = solve({arg_expr.strip()})\n"
+            f"_sym_ans = solve({raw_arg})\n"
             f"print('__ORGAN_OUT__' + repr(_sym_ans))\n"
         )
         t0 = time.perf_counter()
         res = self.org16.execute_script(wrapper)
+        # Auto-wrap multi-arg calls like `51, 43` or `(0,1), (2,3)` into a single tuple if `solve(x)` expects 1 tuple arg!
+        if (not res.get("ok")) and ("TypeError" in str(res.get("error", "")) or "positional argument" in str(res.get("error", ""))) and ("," in raw_arg):
+            wrapped_arg = f"({raw_arg})"
+            retry_wrapper = (
+                f"{target['code']}\n"
+                f"_sym_ans = solve({wrapped_arg})\n"
+                f"print('__ORGAN_OUT__' + repr(_sym_ans))\n"
+            )
+            retry_res = self.org16.execute_script(retry_wrapper)
+            if retry_res.get("ok"):
+                res = retry_res
+                raw_arg = wrapped_arg
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
         if res.get("ok"):
             out_val = "(no output)"
@@ -1633,6 +1657,104 @@ class SymbioteSafeFlagshipEngine:
                 return {"organ": "Workspace_Read", "verifier_status": "EXACT_VERIFIED", "exact_value": f"{rel} ({rres['sha256']})", "summary": f"Read-only snippet of `{rel}` (SHA {rres['sha256']}):\n{rres['content'][:1600]}"}
             return {"organ": "Workspace_Read", "verifier_status": "EXEC_FAIL", "exact_value": "NOT_FOUND", "summary": str(rres.get("error", "Read failed"))}
 
+        if low in ("organ38", "organ38_chartplotter", "chart", "plot"):
+            try:
+                spec = json.loads(body) if body.lstrip().startswith("{") else {"type": "bar", "title": "Chart", "labels": ["A", "B"], "values": [1, 2]}
+                vres = Organ38ChartPlotter.render(spec, MEDIA_DIR)
+                self._record_dag_hop("Organ38_ChartPlotter", vres["title"][:60], f"SVG:{vres['sha256'][:12]}", kind="VISUAL")
+                self.sleep_harvest.append({"organ": "Organ38_ChartPlotter", "result": vres["exact_value"][:60], "sha": vres["sha256"][:12]})
+                return {
+                    "organ": "Organ38_ChartPlotter",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": vres["exact_value"],
+                    "summary": vres["summary"],
+                    "visual": {
+                        "kind": vres["kind"],
+                        "title": vres["title"],
+                        "media_url": vres["media_url"],
+                        "filename": vres["filename"],
+                        "svg": vres["svg"],
+                        "sha256": vres["sha256"],
+                        "elapsed_ms": vres["elapsed_ms"],
+                    },
+                }
+            except Exception as e:
+                return {"organ": "Organ38_ChartPlotter", "verifier_status": "EXEC_FAIL", "exact_value": "CHART_ERR", "summary": f"Organ 38 chart error: {e}"}
+
+        if low in ("organ39", "organ39_diagramsvg", "diagram", "svg"):
+            try:
+                vres = Organ39DiagramSVG.render(body, MEDIA_DIR)
+                self._record_dag_hop("Organ39_DiagramSVG", vres["title"][:60], f"SVG:{vres['sha256'][:12]}", kind="VISUAL")
+                self.sleep_harvest.append({"organ": "Organ39_DiagramSVG", "result": vres["exact_value"][:60], "sha": vres["sha256"][:12]})
+                return {
+                    "organ": "Organ39_DiagramSVG",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": vres["exact_value"],
+                    "summary": vres["summary"],
+                    "visual": {
+                        "kind": vres["kind"],
+                        "title": vres["title"],
+                        "media_url": vres["media_url"],
+                        "filename": vres["filename"],
+                        "svg": vres["svg"],
+                        "sha256": vres["sha256"],
+                        "elapsed_ms": vres["elapsed_ms"],
+                    },
+                }
+            except Exception as e:
+                return {"organ": "Organ39_DiagramSVG", "verifier_status": "EXEC_FAIL", "exact_value": "SVG_ERR", "summary": f"Organ 39 diagram error: {e}"}
+
+        if low in ("organ40", "organ40_imagestudio", "image", "picture", "visual"):
+            try:
+                spec = json.loads(body) if body.lstrip().startswith("{") else {"preset": "neural_nebula", "title": body[:80] or "SymbioteOS Visual"}
+                vres = Organ40ImageStudio.render(spec, MEDIA_DIR)
+                self._record_dag_hop("Organ40_ImageStudio", vres["title"][:60], f"PNG:{vres['sha256'][:12]}", kind="VISUAL")
+                self.sleep_harvest.append({"organ": "Organ40_ImageStudio", "result": vres["exact_value"][:60], "sha": vres["sha256"][:12]})
+                return {
+                    "organ": "Organ40_ImageStudio",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": vres["exact_value"],
+                    "summary": vres["summary"],
+                    "visual": {
+                        "kind": vres["kind"],
+                        "title": vres["title"],
+                        "preset": vres.get("preset", ""),
+                        "width": vres["width"],
+                        "height": vres["height"],
+                        "bytes": vres["bytes"],
+                        "media_url": vres["media_url"],
+                        "filename": vres["filename"],
+                        "sha256": vres["sha256"],
+                        "elapsed_ms": vres["elapsed_ms"],
+                    },
+                }
+            except Exception as e:
+                return {"organ": "Organ40_ImageStudio", "verifier_status": "EXEC_FAIL", "exact_value": "IMG_ERR", "summary": f"Organ 40 image error: {e}"}
+
+        if low in ("organ41", "organ41_interactivewidget", "widget", "interactive"):
+            try:
+                vres = Organ41InteractiveWidget.render(body, MEDIA_DIR)
+                self._record_dag_hop("Organ41_InteractiveWidget", vres["title"][:60], f"HTML:{vres['sha256'][:12]}", kind="VISUAL")
+                self.sleep_harvest.append({"organ": "Organ41_InteractiveWidget", "result": vres["exact_value"][:60], "sha": vres["sha256"][:12]})
+                return {
+                    "organ": "Organ41_InteractiveWidget",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": vres["exact_value"],
+                    "summary": vres["summary"],
+                    "visual": {
+                        "kind": vres["kind"],
+                        "title": vres["title"],
+                        "height": vres["height"],
+                        "media_url": vres["media_url"],
+                        "filename": vres["filename"],
+                        "html": vres["html"],
+                        "sha256": vres["sha256"],
+                        "elapsed_ms": vres["elapsed_ms"],
+                    },
+                }
+            except Exception as e:
+                return {"organ": "Organ41_InteractiveWidget", "verifier_status": "EXEC_FAIL", "exact_value": "WIDGET_ERR", "summary": f"Organ 41 widget error: {e}"}
+
         # Otherwise check persistent mounted Genesis organs (Organ_21+)
         return self.execute_genesis_organ(name_clean, body)
 
@@ -1656,9 +1778,14 @@ class SymbioteSafeFlagshipEngine:
             + "  - `<organ_call name=\"Organ20_SE3Kinematics\">{\"ops\":[[\"move_forward\",4],[\"pitch_up\",0]]}</organ_call>`\n"
             + "  - `<organ_call name=\"Organ30_TelemetryAudit\">audit</organ_call>` (deterministic self-audit of Law 26 triggers, acute jump volatility, & Merkle chain)\n"
             + "  - `<organ_call name=\"Organ31_RouterXRay\">atlas</organ_call>` (20-model MoE Router SVD Atlas & local Qwen4 locked-wire health card)\n"
+            + "  - `<organ_call name=\"Organ38_ChartPlotter\">{\"type\":\"bar\",\"title\":\"Chart\",\"labels\":[\"A\",\"B\"],\"values\":[10,25]}</organ_call>` (types: bar, grouped_bar, line, multi_line, scatter, pie, radar, heatmap; renders LIVE SVG chart inline in chat!)\n"
+            + "  - `<organ_call name=\"Organ39_DiagramSVG\">{\"mode\":\"graph\",\"title\":\"Graph\",\"nodes\":[\"A\",\"B\",\"C\"],\"edges\":[[\"A\",\"B\",4],[\"B\",\"C\",-2]],\"highlight_edges\":[[\"A\",\"B\"],[\"B\",\"C\"]]}</organ_call>` (modes: graph, flowchart, se3, or raw_svg; renders LIVE sanitized SVG inline!)\n"
+            + "  - `<organ_call name=\"Organ40_ImageStudio\">{\"preset\":\"fractal_julia\",\"title\":\"Julia Set\",\"palette\":\"plasma\",\"width\":640,\"height\":420}</organ_call>` (presets: fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula; renders LIVE high-res PNG inline!)\n"
+            + "  - `<organ_call name=\"Organ41_InteractiveWidget\">{\"title\":\"Interactive Demo\",\"height\":320,\"html\":\"<div>...</div>\"}</organ_call>` (renders LIVE sandboxed HTML/SVG interactive widget inline!)\n"
             + "  - `<organ_call name=\"Workspace_Search\">search_term</organ_call>` or `<organ_call name=\"Workspace_Read\">rel/path.py|1|80</organ_call>`\n"
-            + "  - `<organ_call name=\"Organ_21_...\">(arg_for_solve)</organ_call>`\n"
+            + "  - `<organ_call name=\"Organ_21_...\">(arg_for_solve)</organ_call>` (pass single Python tuple/object for `solve(x)`)\n"
             + genesis_lines
+            + "When the user asks to plot, chart, graph, diagram, draw, visualize, create a picture/image, or build an interactive widget, IMMEDIATELY invoke Organ 38, 39, 40, or 41 via `<organ_call>` so it renders live inline!\n"
             + "For normal conversation, explanations, brainstorming, or self-reflection, do NOT emit `<organ_call>` and answer directly."
         )
 
@@ -1984,14 +2111,14 @@ class SymbioteSafeFlagshipEngine:
         wm_f = float(log_odds.get("w_mamba", 0.45))
         js_b = float(log_odds.get("js_div_bits", 0.0))
         live_ctx = (
-            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v15.0 Law 28 Unified Glass-Box | ConeFreeMPU={self.mpu_55b_cone_free}): "
+            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v16.0 Multimodal & Law 28 Glass-Box | ConeFreeMPU={self.mpu_55b_cone_free}): "
             f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
             f"{QWEN4_HOST_LABEL}(GPU, k=8 Full) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
-            f"open_chat_p={sense['qwen55b']['open_chat_p']:.4f} coverage={sense['qwen55b']['organ_coverage']} "
+            f"open_chat_p={log_odds.get('qwen_open_p', sense['qwen55b']['open_chat_p']):.4f} coverage={sense['qwen55b']['organ_coverage']} "
             f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={law26_near}, slot_bias={slot_bias:+.4f}) "
             f"wire_z={wire_probe.get('wire_z', 0.0):.2f} wire_hijack={wire_hijack} | "
             f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}, T={self.mamba_mpu_temp}) conf={sense['mamba130m']['conf']:.4f} eff_conf={sense['mamba130m']['eff_conf']:.4f} "
-            f"open_chat_p={sense['mamba130m']['open_chat_p']:.4f} shift={ssm_sh:.4f} | "
+            f"open_chat_p={log_odds.get('mamba_open_p', sense['mamba130m']['open_chat_p']):.4f} shift={ssm_sh:.4f} | "
             f"CrossState={sense['cross_state']} agree_js=1-JS={g_agree:.4f} (JS_bits={js_b:.4f}) "
             f"w_Q={wq_f:.4f} w_M={wm_f:.4f} fused_open_p={fused_open_p:.4f} Jeffreys_DJ={j_bits:.4f}bits | "
             f"Organ18={verdict.state} ({verdict.action}) raw_P={verdict.p_correct:.4f} cal_P={cal_p:.4f} haircut={haircut_pct:.2f}% | "
@@ -2020,7 +2147,8 @@ class SymbioteSafeFlagshipEngine:
         spoof_blocks_turn = 0
         any_organ_fired = (organ_res is not None)
         cur_msgs = list(msgs)
-        max_hops = 4 if organ_res is None else 0
+        # Always allow up to 4 chained native <organ_call> hops, even after Hop #0 pre-dispatch (e.g. Organ 30 + Organ 16)!
+        max_hops = 4
 
         for hop_i in range(max_hops + 1):
             can_call_organ = (hop_i < max_hops)
@@ -2033,26 +2161,71 @@ class SymbioteSafeFlagshipEngine:
             max_toks = max(2048, hop_budget + 1600) if hop_think else 2048
 
             def _emit_sanitized(chunk_txt: str):
-                nonlocal guard_buf, spoof_blocks_turn
+                nonlocal guard_buf, spoof_blocks_turn, captured_call
                 if not chunk_txt:
                     return []
                 guard_buf += chunk_txt
-                # Hold only if we are mid-way through a potential spoofed banner or raw <organ_call> tag
                 low_g = guard_buf.lower()
-                if ("[verified" in low_g and "]" not in guard_buf[low_g.find("[verified"):] and len(guard_buf) < 360):
+
+                # If a valid <organ_call> arrives mid-stream while hops remain, capture and execute it cleanly!
+                if can_call_organ and "<organ_call" in low_g:
+                    ext_mid = extract_organ_call_robust(guard_buf)
+                    if ext_mid is not None:
+                        pre_idx = low_g.find("<organ_call")
+                        prefix_txt = guard_buf[:pre_idx]
+                        captured_call = ext_mid
+                        guard_buf = ""
+                        out_list: list[str] = []
+                        if prefix_txt:
+                            c_pre, ws = strip_spoofed_receipt_banners(prefix_txt)
+                            if ws:
+                                spoof_blocks_turn += 1
+                                self.spoof_blocks_total += 1
+                            if c_pre:
+                                out_list.append(c_pre + ("\n" if prefix_txt.endswith("\n") else ""))
+                        return out_list
+                    if len(guard_buf) < 8400:
+                        return []
+
+                # Buffer only from a candidate `[verified` or `<organ_call` prefix so normal prose streams seamlessly!
+                if "[verified" in low_g:
+                    vpos = low_g.find("[verified")
+                    if "]" not in guard_buf[vpos:] and len(guard_buf) - vpos < 420:
+                        if vpos > 0:
+                            safe_pre = guard_buf[:vpos]
+                            guard_buf = guard_buf[vpos:]
+                            return [safe_pre]
+                        return []
+                if "<organ_call" in low_g and "</organ_call>" not in low_g and len(guard_buf) < 8400:
+                    opos = low_g.find("<organ_call")
+                    if opos > 0:
+                        safe_pre = guard_buf[:opos]
+                        guard_buf = guard_buf[opos:]
+                        return [safe_pre]
                     return []
-                if ("<organ_call" in low_g and "</organ_call>" not in low_g and len(guard_buf) < 4200):
-                    return []
-                if guard_buf.rstrip().endswith(("[", "[v", "[ve", "[ver", "<", "<o", "<or", "<org", "<orga", "<organ")) and len(guard_buf) < 64:
-                    return []
+
+                # Hold tiny tail fragment only if it could be the opening chars of `[verified` or `<organ_call`
+                tail_check = guard_buf[-12:].lower()
+                for prefix_cand in ("[verified", "<organ_call"):
+                    for k in range(1, min(len(prefix_cand), len(tail_check)) + 1):
+                        if tail_check.endswith(prefix_cand[:k]):
+                            split_at = len(guard_buf) - k
+                            if split_at > 0:
+                                safe_pre = guard_buf[:split_at]
+                                guard_buf = guard_buf[split_at:]
+                                return [safe_pre]
+                            return []
+
                 out_raw = guard_buf
                 guard_buf = ""
                 if any(tok in out_raw.lower() for tok in ("[verified organ", "[verified coprocessor", "<organ_call")):
+                    lead_ws = out_raw[: len(out_raw) - len(out_raw.lstrip(" \t\n"))]
+                    trail_ws = out_raw[len(out_raw.rstrip(" \t\n")) :]
                     cleaned, was_spoof = strip_spoofed_receipt_banners(out_raw)
                     if was_spoof:
                         spoof_blocks_turn += 1
                         self.spoof_blocks_total += 1
-                    return [cleaned + ("\n" if cleaned and out_raw.endswith("\n") else "")] if cleaned else []
+                    return [lead_ws + cleaned + trail_ws] if cleaned else []
                 return [out_raw]
 
             for kind, piece in self.qwen4.stream_chat(
@@ -2077,9 +2250,8 @@ class SymbioteSafeFlagshipEngine:
                         captured_call = ext
                         break
                     low_s = stripped.lower()
-                    # Keep buffering while an <organ_call ...> is opening or in brief <=140-char preamble before a tag
                     if "<organ_call" in low_s:
-                        if len(stripped) > 4200:
+                        if len(stripped) > 8400:
                             buf_mode = False
                             for out_t in _emit_sanitized(organ_buf):
                                 yield ("token", {"text": out_t})
@@ -2093,9 +2265,13 @@ class SymbioteSafeFlagshipEngine:
                     for out_t in _emit_sanitized(organ_buf):
                         yield ("token", {"text": out_t})
                     organ_buf = ""
+                    if captured_call is not None:
+                        break
                 else:
                     for out_t in _emit_sanitized(piece):
                         yield ("token", {"text": out_t})
+                    if captured_call is not None:
+                        break
 
             if buf_mode and organ_buf and captured_call is None:
                 ext = extract_organ_call_robust(organ_buf)
@@ -2133,6 +2309,7 @@ class SymbioteSafeFlagshipEngine:
                 "verifier_status": dyn_res["verifier_status"],
                 "exact_value": dyn_res["exact_value"],
                 "summary": dyn_res["summary"],
+                "visual": dyn_res.get("visual"),
                 "calibration_stats": self.get_calibration_stats(),
                 "dag_hops": self.hop_counter,
                 "dag_root": self.dag.summary()["root_hash"],
@@ -2304,14 +2481,26 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 return
             if self.path == "/api/status":
                 turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
+                media_items = []
+                if MEDIA_DIR.exists():
+                    for p in sorted(MEDIA_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True)[:24]:
+                        if p.is_file() and p.suffix.lower() in (".svg", ".png", ".html"):
+                            media_items.append({
+                                "filename": p.name,
+                                "kind": "image_png" if p.suffix.lower() == ".png" else ("widget_html" if p.suffix.lower() == ".html" else "svg"),
+                                "url": f"/api/media/{p.name}",
+                                "bytes": p.stat().st_size,
+                            })
                 self._send_json(200, {
-                    "version": "15.0",
+                    "version": "16.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
                     "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 8192 -np 1 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 Adaptive 0..2048t, Unified Law 26 MPU)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} T={engine.mamba_mpu_temp} + Law 28 JS/Log-Odds + Organs 16..36 (0 MB GPU VRAM)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} T={engine.mamba_mpu_temp} + Law 28 JS/Log-Odds + Organs 16..41 (0 MB GPU VRAM)",
+                    "media_count": len(media_items),
+                    "media_files": media_items,
                     "mamba_model_id": engine.mamba_model_id,
                     "mamba_anchor_layer": engine.mamba_anchor_layer,
                     "mamba_mpu_loaded": engine.mpu_mamba is not None,
@@ -2400,6 +2589,46 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
+            if self.path == "/api/media/list":
+                items = []
+                if MEDIA_DIR.exists():
+                    for p in sorted(MEDIA_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True)[:40]:
+                        if p.is_file() and p.suffix.lower() in (".svg", ".png", ".html"):
+                            items.append({
+                                "filename": p.name,
+                                "kind": "image_png" if p.suffix.lower() == ".png" else ("widget_html" if p.suffix.lower() == ".html" else "svg"),
+                                "url": f"/api/media/{p.name}",
+                                "bytes": p.stat().st_size,
+                            })
+                self._send_json(200, {"ok": True, "count": len(items), "items": items})
+                return
+            if self.path.startswith("/api/media/"):
+                raw_name = urllib.parse.unquote(self.path[len("/api/media/"):].split("?", 1)[0])
+                safe_name = Path(raw_name).name
+                if (not safe_name) or safe_name != raw_name or (".." in safe_name) or ("/" in raw_name) or ("\\" in raw_name):
+                    self.send_error(400)
+                    return
+                fpath = (MEDIA_DIR / safe_name).resolve()
+                if not str(fpath).startswith(str(MEDIA_DIR.resolve())) or not fpath.is_file():
+                    self.send_error(404)
+                    return
+                ext = fpath.suffix.lower()
+                ctype = {".svg": "image/svg+xml; charset=utf-8", ".png": "image/png", ".html": "text/html; charset=utf-8"}.get(ext)
+                if not ctype:
+                    self.send_error(403)
+                    return
+                raw = fpath.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                if ext == ".html":
+                    self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                self.wfile.write(raw)
+                return
             if self.path.startswith("/api/genesis_qr"):
                 try:
                     parsed = urllib.parse.urlparse(self.path)
@@ -2426,6 +2655,20 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 length = int(self.headers.get("Content-Length", "0"))
                 return json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
 
+            if self.path == "/api/visual/generate":
+                try:
+                    b = _read_json()
+                    organ = str(b.get("organ", "Organ40_ImageStudio")).strip()
+                    payload = b.get("payload", b.get("spec", {}))
+                    payload_str = payload if isinstance(payload, str) else json.dumps(payload)
+                    res = engine._dispatch_native_organ_call(organ, payload_str)
+                    res["dag_hops"] = engine.hop_counter
+                    res["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res)
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
             if self.path == "/api/xray/repo":
                 try:
                     b = _read_json()
@@ -2811,7 +3054,7 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main() -> int:
     engine = SymbioteSafeFlagshipEngine()
     server = ThreadedServer((HOST, PORT), make_handler(engine))
-    print(f"[SymbioteOS v15.0 Law 28 Unified Glass-Box Portal] Listening at http://{HOST}:{PORT}", flush=True)
+    print(f"[SymbioteOS v16.0 Multimodal Visual & Alienware HUD Portal] Listening at http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
     return 0
 

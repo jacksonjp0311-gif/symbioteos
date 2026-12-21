@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v15.0 Law 28 Unified Glass-Box Portal</title>
+<title>SymbioteOS v16.0 Multimodal Visual &amp; Law 28 Alienware HUD</title>
 <style>
   :root, [data-theme="obsidian"] {
     --bg: #050810;
@@ -105,15 +105,25 @@
 
   .app { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
 
-  /* ==================== TOP GLASS COCKPIT BAR ==================== */
+  /* ==================== TOP GLASS COCKPIT BAR (v16.0 ZERO-OVERLAP FLEX HUD) ==================== */
   .topbar {
-    height: 58px; flex-shrink: 0; padding: 0 14px;
-    background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    position: relative;
+    height: 58px; flex-shrink: 0; padding: 0 12px;
+    background: var(--glass); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
     border-bottom: 1px solid var(--border);
-    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; z-index: 40;
+    transition: border-color 0.3s var(--ease), box-shadow 0.3s var(--ease);
   }
+  .topbar::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+    background: linear-gradient(90deg, transparent 4%, var(--hud-glow, var(--accent)) 36%, var(--accent-2) 66%, transparent 96%);
+    opacity: 0.85; pointer-events: none; transition: opacity 0.3s var(--ease);
+  }
+  body[data-o18="GREEN"] { --hud-glow: var(--green); }
+  body[data-o18="YELLOW"] { --hud-glow: var(--yellow); }
+  body[data-o18="RED"] { --hud-glow: var(--red); }
 
-  .top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .top-left { display: flex; align-items: center; gap: 8px; flex-shrink: 0; min-width: 0; }
   .icon-btn {
     width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.03); color: var(--text-2); cursor: pointer;
@@ -144,15 +154,17 @@
     padding: 2px 7px; border-radius: 99px; white-space: nowrap;
   }
 
-  /* Center Segmented Tabs */
+  /* Center Segmented Tabs (Responsive Scrollable Flex - 0 overlap at 1024px+) */
   .tabs {
-    display: flex; align-items: center; gap: 4px; padding: 4px;
+    display: flex; align-items: center; gap: 3px; padding: 3px;
     background: rgba(8, 12, 22, 0.72); border: 1px solid var(--border); border-radius: 12px;
+    flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none;
   }
+  .tabs::-webkit-scrollbar { display: none; }
   .tab-btn {
-    display: inline-flex; align-items: center; gap: 5px;
+    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
     background: transparent; border: 1px solid transparent; color: var(--muted);
-    padding: 6px 10px; border-radius: 9px; font-size: 12.2px; font-weight: 600;
+    padding: 5px 9px; border-radius: 9px; font-size: 11.8px; font-weight: 600;
     cursor: pointer; transition: all 0.2s var(--ease); white-space: nowrap;
   }
   .tab-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
@@ -170,7 +182,7 @@
   }
   .tab-btn.active .tab-count { background: rgba(56, 189, 248, 0.24); color: #fff; }
 
-  .top-right { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
+  .top-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
   .cmd-pill {
     display: inline-flex; align-items: center; gap: 6px;
     background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
@@ -191,11 +203,55 @@
   }
   .ghost-btn:hover { color: #fff; border-color: var(--border-hi); background: rgba(56, 189, 248, 0.10); }
 
-  @media (max-width: 1020px) {
-    .topbar { grid-template-columns: auto 1fr auto; padding: 0 10px; }
+  @media (max-width: 1180px) {
+    .topbar { padding: 0 10px; gap: 6px; }
     .brand-ver, .cmd-pill { display: none; }
-    .tab-btn { padding: 6px 9px; font-size: 12px; }
+    .tab-btn { padding: 5px 8px; font-size: 11.4px; }
+    .theme-btn, .ghost-btn { padding: 5px 8px; font-size: 11.4px; }
   }
+
+  /* ==================== v16.0 INLINE VISUAL ORGAN CARDS & LIGHTBOX ==================== */
+  .visual-card {
+    margin: 10px 0 12px; border-radius: 13px; overflow: hidden;
+    border: 1px solid var(--border-hi); background: rgba(5, 9, 18, 0.88);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+    animation: msgIn 0.24s var(--ease);
+  }
+  .visual-head {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 8px 12px; background: linear-gradient(90deg, rgba(56, 189, 248, 0.14), rgba(99, 102, 241, 0.14));
+    border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 11.4px;
+  }
+  .visual-stage { padding: 12px; display: flex; justify-content: center; align-items: center; background: #040710; overflow: auto; }
+  .visual-stage svg { max-width: 100%; height: auto; display: block; border-radius: 8px; }
+  .visual-stage img { max-width: 100%; max-height: 460px; border-radius: 10px; cursor: zoom-in; border: 1px solid var(--border); display: block; }
+  .visual-iframe { width: 100%; border: none; border-radius: 8px; background: #070c18; display: block; }
+  .stream-caret {
+    display: inline-block; width: 7px; height: 15px; margin-left: 3px; vertical-align: -2px;
+    border-radius: 2px; background: var(--accent); box-shadow: 0 0 10px var(--accent);
+    animation: caretPulse 0.85s ease-in-out infinite;
+  }
+  @keyframes caretPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.22; } }
+
+  .lightbox-overlay {
+    position: fixed; inset: 0; background: rgba(2, 5, 12, 0.86); backdrop-filter: blur(12px);
+    z-index: 95; display: none; align-items: center; justify-content: center; padding: 24px;
+  }
+  .lightbox-overlay.open { display: flex; animation: tabIn 0.16s var(--ease); }
+  .lightbox-box {
+    max-width: 92vw; max-height: 90vh; background: var(--surface-solid);
+    border: 1px solid var(--border-hi); border-radius: 16px; overflow: hidden;
+    display: flex; flex-direction: column; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85);
+  }
+  .lightbox-body { padding: 14px; overflow: auto; display: flex; justify-content: center; align-items: center; background: #040710; }
+  .lightbox-body img, .lightbox-body svg { max-width: 86vw; max-height: 74vh; height: auto; border-radius: 8px; }
+  .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 10px; }
+  .media-tile {
+    background: rgba(6, 10, 20, 0.85); border: 1px solid var(--border); border-radius: 11px;
+    padding: 8px; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.18s;
+  }
+  .media-tile:hover { border-color: var(--border-hi); }
+  .media-tile img { width: 100%; height: 132px; object-fit: cover; border-radius: 7px; cursor: zoom-in; background: #040710; }
 
   /* ==================== SLIDE-OUT SESSIONS & MEMORY DRAWER ==================== */
   .drawer-backdrop {
@@ -280,7 +336,7 @@
 
   /* ==================== TAB 1: FULL-WIDTH CHAT SANCTUARY ==================== */
   .chat-scroll {
-    flex: 1; overflow-y: auto; scroll-behavior: smooth;
+    flex: 1; overflow-y: auto; scroll-behavior: auto;
     padding: 24px 24px 186px; display: flex; flex-direction: column; align-items: center;
   }
   .chat-col { width: 100%; max-width: 980px; display: flex; flex-direction: column; gap: 20px; }
@@ -514,7 +570,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v15.0</span>
+        <span class="brand-ver" id="brandVerBadge">v16.0</span>
       </div>
     </div>
 
@@ -586,6 +642,20 @@
     </div>
   </div>
 
+  <!-- FULLSCREEN VISUAL MEDIA LIGHTBOX (v16.0) -->
+  <div class="lightbox-overlay" id="mediaLightbox" onclick="if(event.target===this) closeMediaLightbox()">
+    <div class="lightbox-box">
+      <div class="visual-head">
+        <span id="lbTitle" style="color:#fff;font-weight:700">Visual Preview</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a class="primary-btn" id="lbDownload" download style="padding:5px 11px;font-size:11.5px;text-decoration:none">Download</a>
+          <button class="ghost-btn" onclick="closeMediaLightbox()">Close</button>
+        </div>
+      </div>
+      <div class="lightbox-body" id="lbBody"></div>
+    </div>
+  </div>
+
   <div class="views">
     <!-- ==================== TAB 1: CHAT SANCTUARY ==================== -->
     <section class="view active" id="view-chat">
@@ -595,34 +665,35 @@
             <canvas id="heroAura" width="248" height="248"></canvas>
             <h2>Welcome home, James.</h2>
             <p>
-              <strong>SymbioteOS v15.0 (Law 28)</strong> is online with full <code>k=8</code> exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (Unified Law 26 Grassmannian Cone-Free MPU + Wire Guard, Law 27 Adaptive <code>0..2048t</code>),
-              orthogonal CPU BF16 <code>Mamba-370M</code> (Law 28 Confidence-Weighted Log-Odds + Closed-Form <code>agree_js = 1 - JS_bits</code> + Jeffreys <code>D_J</code>), live Homeostatic Slot Throttling, 14 permanent QR organs, Hard Anti-Spoofing Lock, and OVIP <code>.symproof.json</code>.
+              <strong>SymbioteOS v16.0 (Multimodal Visual HUD + Law 28)</strong> is online with full <code>k=8</code> exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (Unified Law 26 Grassmannian Cone-Free MPU + Wire Guard, Law 27 Adaptive <code>0..2048t</code>),
+              orthogonal CPU BF16 <code>Mamba-370M</code> (Law 28 Confidence-Weighted Log-Odds + <code>agree_js = 1 - JS_bits</code>), <strong>15 permanent OBP-QR-1.0 organs</strong> (including <code>Organ_37_BellmanFord</code>),
+              and <strong>4 native CPU Visual &amp; Creation Organs (Organs 38..41: Live Charts, Vector Diagrams, High-Res PNGs, Sandboxed Interactive Widgets)</strong> rendered inline at 0 MB GPU VRAM.
             </p>
             <div class="starter-grid">
-              <div class="starter-card" onclick="usePrompt('Audit your own live telemetry and Merkle chain using Organ 30, then summarize your Law 26 cone-free margin, Jeffreys divergence bits, and Law 27 compute tier.')">
-                <span class="starter-tag">Organ 30 v2 Pre-Dispatch</span>
-                <span class="starter-title">Live Glass-Box Self-Audit</span>
-                <span class="starter-desc">Instant deterministic telemetry audit, acute-jump drift check, and Merkle chain proof.</span>
+              <div class="starter-card" onclick="usePrompt('Use Organ38_ChartPlotter to plot a bar chart of SymbioteOS v15 vs v16 metrics (False Diverged Chat: 20 to 4, Formal Organ Recall: 68 to 100, Permanent QR Organs: 14 to 15), and also use Organ40_ImageStudio to generate a high-res plasma Julia fractal PNG.')">
+                <span class="starter-tag">Organs 38 + 40 Visuals</span>
+                <span class="starter-title">Live Chart + High-Res PNG</span>
+                <span class="starter-desc">Render a verified vector chart and a 24-bit CPU fractal PNG live inline in chat.</span>
               </div>
-              <div class="starter-card" onclick="usePrompt('Run Organ 31 router X-ray on the 20-model MoE SVD atlas and report our local Qwen4 anisotropy collapse and guarded sink wires.')">
-                <span class="starter-tag">Organ 31 Router X-Ray</span>
-                <span class="starter-title">20-Model MoE SVD Atlas</span>
-                <span class="starter-desc">Verify 0/864 geometric FDR hits, Law 26 Grassmannian projection, and 16 wire guards.</span>
+              <div class="starter-card" onclick="usePrompt('Use Organ 30 to audit your live telemetry and Merkle chain, AND use Organ 16 Python to independently recompute agree_js, Jeffreys D_J, and fused_open_p from your live telemetry block.')">
+                <span class="starter-tag">Organ 30 + 16 Chain</span>
+                <span class="starter-title">Multi-Hop Glass-Box Audit</span>
+                <span class="starter-desc">Pre-dispatch Organ 30 then chain Organ 16 Python to verify every telemetry decimal.</span>
               </div>
-              <div class="starter-card" onclick="usePrompt('If I invest $14,750 at 6.85% annual interest compounded monthly for 19 years, what is the exact final balance and total interest earned?')">
-                <span class="starter-tag">Autonomous Organ 16</span>
-                <span class="starter-title">Plain-English Exact Math</span>
-                <span class="starter-desc">Watch Qwen4 autonomously call the AST Python sandbox with a Merkle SHA-256 receipt.</span>
+              <div class="starter-card" onclick="usePrompt('Chain your deterministic organs step by step: (1) find the exact definite integral from 0 to 3 of 4*x^3 - 6*x^2 + 2*x + 5 via Organ_32_SymbolicCalc, (2) compute the determinant of [[3,1,2],[0,4,1],[2,1,5]] via Organ_33_MatrixEigen, and (3) compute the modular inverse of the integral modulo the determinant via Organ_21_ModularInverse.')">
+                <span class="starter-tag">3-Hop QR Organ Chain</span>
+                <span class="starter-title">Calculus -&gt; Matrix -&gt; ModInv</span>
+                <span class="starter-desc">Chain 3 permanent QR organs sequentially with automatic Merkle SHA-256 sealing.</span>
+              </div>
+              <div class="starter-card" onclick="usePrompt('Use Organ_37_BellmanFord on a 4-node graph with negative edges [(0,1,4),(0,2,5),(1,2,-3),(2,3,2)] from source 0, then visualize the shortest-path tree with Organ39_DiagramSVG.')">
+                <span class="starter-tag">Organ 37 + 39 Graph</span>
+                <span class="starter-title">Bellman-Ford + Vector Graph</span>
+                <span class="starter-desc">Run our newly forged Bellman-Ford QR organ and draw the highlighted shortest-path SVG.</span>
               </div>
               <div class="starter-card" onclick="usePrompt('Alice is taller than Bob. Bob is taller than Cara. Cara is taller than Alice. Who is tallest?')">
                 <span class="starter-tag">Organ 17 + 18</span>
                 <span class="starter-title">UNSAT Honesty Trap</span>
                 <span class="starter-desc">Prove impossibility formally and refuse to hallucinate with a RED epistemic receipt.</span>
-              </div>
-              <div class="starter-card" onclick="usePrompt('3D SE(3) maneuver: move forward 4, pitch up, move forward 3, yaw left, move forward 2. What are the exact final coordinates?')">
-                <span class="starter-tag">Organ 20 Genesis</span>
-                <span class="starter-title">3D SE(3) Kinematics</span>
-                <span class="starter-desc">Compute exact 3D rigid-body spatial coordinates via mounted Genesis organ.</span>
               </div>
             </div>
           </div>
@@ -663,13 +734,13 @@
             <button class="mode-opt" data-mode="fast" onclick="setThinkMode('fast')">Fast</button>
             <button class="mode-opt deep" data-mode="deep" onclick="setThinkMode('deep')">Deep</button>
           </div>
-          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v15.0..."></textarea>
+          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v16.0 (ask for charts, graphs, fractals, math, or code)..."></textarea>
           <button class="dock-btn" id="micBtn" onclick="toggleMic()" title="Voice Input (Speech-to-Text)">Mic</button>
           <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
         </div>
 
         <div class="dock-foot">
-          <span id="microStatus">Online | SymbioteOS v15.0 Law 28 Unified Glass-Box Core (k=8 Full)</span>
+          <span id="microStatus">Online | SymbioteOS v16.0 Multimodal Visual &amp; Law 28 Core (k=8 Full, 15 QR Organs + Organs 38..41)</span>
           <div style="display:flex;align-items:center;gap:14px">
             <label><input type="checkbox" id="autoExpandTel" /> Auto-expand telemetry</label>
             <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..7 Tabs</span>
@@ -950,6 +1021,25 @@
             <div id="mountedGenList" class="grid-2">
               <div class="empty-note">Synthesize an organ above or drop a QR Cartridge PNG to permanently mount Organ_21+.</div>
             </div>
+          </div>
+
+          <!-- Visual Creation Studio (Organs 38..41, CPU-Only 0 MB GPU VRAM) -->
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+              <div>
+                <h3 style="margin:0">Multimodal Visual Studio (Organs 38..41 | 0 MB GPU VRAM)</h3>
+                <div class="sub-val" style="margin-top:3px">One-click CPU visual synthesis with Merkle SHA-256 sealing, XML/XSS sanitization, and PNG/SVG download.</div>
+              </div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap">
+                <button class="primary-btn" onclick="quickStudioRender('Organ38_ChartPlotter', {type:'bar',title:'SymbioteOS Law 28 Gains (%)',labels:['Chat Calm','Formal Recall','UNSAT Lock','Wire Guard'],values:[92,100,100,100]})">Chart SVG (O38)</button>
+                <button class="ghost-btn" onclick="quickStudioRender('Organ39_DiagramSVG', {mode:'graph',title:'Bellman-Ford Negative-Edge Graph',nodes:['0','1','2','3'],edges:[['0','1',4],['0','2',5],['1','2',-3],['2','3',2]],highlight_edges:[['0','1'],['1','2'],['2','3']],highlight_nodes:['0','1','2','3']})">Graph SVG (O39)</button>
+                <button class="primary-btn purple" onclick="quickStudioRender('Organ40_ImageStudio', {preset:'fractal_julia',title:'SymbioteOS Plasma Julia Set',palette:'plasma',width:640,height:420})">Julia PNG (O40)</button>
+                <button class="ghost-btn" onclick="quickStudioRender('Organ40_ImageStudio', {preset:'surface_3d',title:'3D Law 26 Manifold Surface',palette:'aurora',width:640,height:420})">3D Surface PNG (O40)</button>
+                <button class="ghost-btn" onclick="quickStudioRender('Organ40_ImageStudio', {preset:'neural_nebula',title:'Dual-Species Neural Nebula',palette:'hyperion',width:640,height:420})">Nebula PNG (O40)</button>
+              </div>
+            </div>
+            <div id="studioPreviewOut"></div>
+            <div id="studioGallery" class="media-grid"></div>
           </div>
 
           <!-- Core Mounted Organs -->
@@ -1263,7 +1353,7 @@ function drawConstellation(t) {
   const mems = (latestStatus.memories || []).slice(-8);
   const hops = (latestStatus.dag_log || []).slice(-10);
 
-  const nodes = [{ x: cx, y: cy, r: 16, col: '#38bdf8', label: 'SymbioteOS v15.0', detail: `Merkle Root: ${String(latestStatus.dag_root || '--').slice(0, 20)} | Hops: ${latestStatus.dag_hops || 0}` }];
+  const nodes = [{ x: cx, y: cy, r: 16, col: '#38bdf8', label: 'SymbioteOS v16.0', detail: `Merkle Root: ${String(latestStatus.dag_root || '--').slice(0, 20)} | Hops: ${latestStatus.dag_hops || 0}` }];
 
   // Inner ring: Permanent QR Organs
   const rOrg = 82;
@@ -1389,9 +1479,27 @@ requestAnimationFrame(animateAuras);
 /* ---------- Helpers ---------- */
 function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function cleanLatex(s) {
-  return String(s || '')
-    .replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_, inner) => '`' + inner.trim() + '`')
-    .replace(/\\\(\s*(.*?)\s*\\\)/g, (_, inner) => '`' + inner.trim() + '`');
+  let out = String(s || '');
+  const tidy = (inner) => inner
+    .replace(/\\text\{([^}]*)\}/g, '$1')
+    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
+    .replace(/\\cdot/g, '*')
+    .replace(/\\times/g, 'x')
+    .replace(/\\approx/g, '~')
+    .replace(/\\equiv/g, '===')
+    .replace(/\\le\b/g, '<=')
+    .replace(/\\ge\b/g, '>=')
+    .replace(/\\neq\b/g, '!=')
+    .replace(/\\left|\\right/g, '')
+    .replace(/\\log/g, 'log')
+    .replace(/\\ln/g, 'ln')
+    .trim();
+  out = out.replace(/\$\$\s*([\s\S]*?)\s*\$\$/g, (_, inner) => '\n`' + tidy(inner) + '`\n');
+  out = out.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_, inner) => '\n`' + tidy(inner) + '`\n');
+  out = out.replace(/\\\(\s*(.*?)\s*\\\)/g, (_, inner) => '`' + tidy(inner) + '`');
+  // Inline $...$ math (never matches currency like $14,750 or $0.16)
+  out = out.replace(/\$(?!\s*\d[\d,.]*(?:\s|$|[^\\^_=*+\-/]))([^\n$]{2,120}?)\$/g, (_, inner) => '`' + tidy(inner) + '`');
+  return out;
 }
 function copyText(text, btn) {
   navigator.clipboard.writeText(text).then(() => {
@@ -1531,7 +1639,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.altKey && e.key === '6') { e.preventDefault(); switchTab('memory'); }
   else if (e.altKey && e.key === '7') { e.preventDefault(); switchTab('xray'); }
   else if (e.key === 'Escape') {
-    quickPop.classList.remove('open'); closeCmdPalette(); closeQrModal(); toggleDrawer(false);
+    quickPop.classList.remove('open'); closeCmdPalette(); closeQrModal(); closeMediaLightbox(); toggleDrawer(false);
     if (isStreaming) stopStreaming();
   }
 });
@@ -1686,11 +1794,15 @@ function syncAllTabs(d) {
 
     if (d.organ18_state) {
       auraState.mode = d.organ18_state;
+      document.body.setAttribute('data-o18', d.organ18_state);
       document.getElementById('telOrg18Val').textContent = `${d.organ18_state} (${d.p_correct})`;
       document.getElementById('telOrg18Sub').textContent = `${d.compute_mode || d.organ18_action}`;
       document.getElementById('telOrg18Bar').style.width = pct(d.p_correct);
       document.getElementById('tabTelDot').className = `tab-dot ${d.organ18_state}`;
     }
+  }
+  if (Array.isArray(d.media_files)) {
+    renderStudioGallery(d.media_files);
   }
 
   if (Array.isArray(d.turn_history)) {
@@ -1946,33 +2058,37 @@ async function sendMessage() {
   const memSlot = document.createElement('div');
   const thinkSlot = document.createElement('div');
   const organSlot = document.createElement('div');
+  const visualSlot = document.createElement('div');
   const bodyEl = document.createElement('div'); bodyEl.className = 'msg-body';
-  bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Sensing Qwen4-55.5B (GPU) + Mamba-130M (CPU BF16)...</div>`;
+  bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Sensing Qwen4-55.5B (GPU) + Mamba-370M (CPU BF16)...</div>`;
   const recWrap = document.createElement('div');
-  aMsg.appendChild(memSlot); aMsg.appendChild(thinkSlot); aMsg.appendChild(organSlot); aMsg.appendChild(bodyEl); aMsg.appendChild(recWrap);
+  aMsg.appendChild(memSlot); aMsg.appendChild(thinkSlot); aMsg.appendChild(organSlot); aMsg.appendChild(visualSlot); aMsg.appendChild(bodyEl); aMsg.appendChild(recWrap);
   chatCol.appendChild(aMsg);
   userNearBottom = true; scrollToBottom(true);
 
-  let fullReply = '', fullThought = '', lastTelemetry = null, rafPending = false, thinkClosed = false;
+  let fullReply = '', fullThought = '', lastTelemetry = null, renderTimer = null, thinkClosed = false;
   const turnReceipts = [];
   let thinkBox = null, thinkBody = null, thinkTitle = null;
   const ensureThinkBox = () => {
     if (thinkBox) return;
     thinkBox = document.createElement('div'); thinkBox.className = 'think-box open';
-    thinkBox.innerHTML = `<div class="think-head"><span data-r="title">System-2 Reasoning Trace (bounded 512t...)</span><span data-r="chev">&#9652;</span></div><div class="think-body"></div>`;
+    thinkBox.innerHTML = `<div class="think-head"><span data-r="title">Law 27 Reasoning Trace...</span><span data-r="chev">&#9652;</span></div><div class="think-body"></div>`;
     thinkTitle = thinkBox.querySelector('[data-r="title"]');
     thinkBody = thinkBox.querySelector('.think-body');
     const chev = thinkBox.querySelector('[data-r="chev"]');
     thinkBox.querySelector('.think-head').onclick = () => { const open = thinkBox.classList.toggle('open'); chev.innerHTML = open ? '&#9652;' : '&#9662;'; };
     thinkSlot.appendChild(thinkBox);
   };
-  const flushRender = () => {
-    rafPending = false;
+  const flushRender = (finalPass = false) => {
+    if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
     if (fullThought && thinkBody) { thinkBody.textContent = fullThought; if (!thinkClosed) thinkBody.scrollTop = thinkBody.scrollHeight; }
-    if (fullReply) bodyEl.innerHTML = renderMarkdown(fullReply);
+    if (fullReply) {
+      const rendered = renderMarkdown(fullReply);
+      bodyEl.innerHTML = finalPass ? rendered : (rendered + '<span class="stream-caret" aria-hidden="true"></span>');
+    }
     scrollToBottom(false);
   };
-  const scheduleRender = () => { if (!rafPending) { rafPending = true; requestAnimationFrame(flushRender); } };
+  const scheduleRender = () => { if (!renderTimer) { renderTimer = setTimeout(() => flushRender(false), 60); } };
 
   currentAbort = new AbortController();
   try {
@@ -2035,16 +2151,20 @@ async function sendMessage() {
           const cardHtml = `<div class="org-call-head"><span>${hopLbl}Verified Organ Receipt: <strong>${escHtml(payload.organ)}</strong></span><span class="pill ${stCls}">${escHtml(payload.verifier_status)}</span></div><div class="org-call-body"><div><strong>Exact Result:</strong> <code style="color:#86efac">${escHtml(payload.exact_value)}</code></div><div style="color:var(--muted);margin-top:4px;font-size:11px">Merkle Root: ${escHtml(String(payload.dag_root || '').slice(0, 16))} | Hops: ${payload.dag_hops}</div></div>`;
           if (lastCard) lastCard.innerHTML = cardHtml;
           else { const c = document.createElement('div'); c.className = 'org-call-card'; c.innerHTML = cardHtml; organSlot.appendChild(c); }
+          if (payload.visual) {
+            appendVisualCard(visualSlot, payload.visual, payload.organ);
+            scrollToBottom(false);
+          }
         } else if (ev === 'token') {
           if (thinkBox && !thinkClosed) {
             thinkClosed = true; thinkBox.classList.remove('open');
             const chev = thinkBox.querySelector('[data-r="chev"]'); if (chev) chev.innerHTML = '&#9662;';
-            if (thinkTitle) thinkTitle.textContent = `System-2 Reasoning Trace (${fullThought.length} chars) - click to inspect`;
+            if (thinkTitle) thinkTitle.textContent = `Law 27 Reasoning Trace (${fullThought.length} chars) - click to inspect`;
           }
           fullReply += payload.text; scheduleRender();
         } else if (ev === 'done') {
-          if (thinkBox && !thinkClosed) { thinkClosed = true; if (thinkTitle) thinkTitle.textContent = `System-2 Reasoning Trace (${fullThought.length} chars)`; }
-          if (rafPending) flushRender(); else if (fullReply) bodyEl.innerHTML = renderMarkdown(fullReply);
+          if (thinkBox && !thinkClosed) { thinkClosed = true; if (thinkTitle) thinkTitle.textContent = `Law 27 Reasoning Trace (${fullThought.length} chars)`; }
+          flushRender(true);
           if (lastTelemetry) {
             renderReceipt(recWrap, lastTelemetry, payload.latency_ms, payload.tok_s, () => fullReply, payload);
             microStatus.textContent = `Organ 18: ${lastTelemetry.organ18_state} | ${lastTelemetry.sense.cross_state} | ${payload.tok_s} tok/s | sense ${lastTelemetry.sense_ms}ms`;
@@ -2628,6 +2748,98 @@ async function runOvernightLabAudit() {
       `</div>` +
       `<div class="code-wrap" style="margin:0"><div class="code-head"><span>morning_lab_briefing.json</span></div><pre style="max-height:200px"><code>${escHtml(JSON.stringify(br, null, 2))}</code></pre></div>`;
   } finally { btn.disabled = false; btn.textContent = 'Overnight Lab Audit'; }
+}
+
+function openMediaLightbox(title, url, kind, svgMarkup) {
+  const lb = document.getElementById('mediaLightbox');
+  const body = document.getElementById('lbBody');
+  document.getElementById('lbTitle').textContent = title || 'Visual Preview';
+  const dl = document.getElementById('lbDownload');
+  dl.href = url || '#';
+  dl.download = (url || 'visual').split('/').pop();
+  if (svgMarkup) {
+    body.innerHTML = svgMarkup;
+  } else {
+    body.innerHTML = `<img src="${escHtml(url)}" alt="${escHtml(title || 'Visual')}" />`;
+  }
+  lb.classList.add('open');
+}
+function closeMediaLightbox() {
+  document.getElementById('mediaLightbox')?.classList.remove('open');
+}
+
+function appendVisualCard(container, v, organName) {
+  if (!container || !v) return;
+  const card = document.createElement('div');
+  card.className = 'visual-card';
+  const metaPills = `<span class="pill ORGAN">${escHtml(organName || 'Visual Organ')}</span>` +
+    `<span class="pill SPEED">${escHtml(v.elapsed_ms ?? 0)}ms · 0MB VRAM</span>` +
+    `<span class="pill MUTED">SHA:${escHtml(String(v.sha256 || '').slice(0, 10))}</span>`;
+  const dlLink = `<a class="mini-btn" href="${escHtml(v.media_url)}" download="${escHtml(v.filename || 'visual')}" style="text-decoration:none">Download</a>`;
+  const expBtn = (v.kind === 'widget_html') ? '' : `<button class="mini-btn" data-role="expand">Expand</button>`;
+
+  let stageHtml = '';
+  if (v.kind === 'image_png') {
+    stageHtml = `<div class="visual-stage"><img src="${escHtml(v.media_url)}" alt="${escHtml(v.title || 'Generated PNG')}" /></div>`;
+  } else if (v.kind === 'widget_html') {
+    const h = Math.max(180, Math.min(640, Number(v.height) || 320));
+    stageHtml = `<div class="visual-stage" style="padding:8px"><iframe class="visual-iframe" sandbox="allow-scripts" style="height:${h}px"></iframe></div>`;
+  } else {
+    stageHtml = `<div class="visual-stage">${v.svg || `<img src="${escHtml(v.media_url)}" alt="${escHtml(v.title || 'SVG')}" />`}</div>`;
+  }
+
+  card.innerHTML =
+    `<div class="visual-head">` +
+      `<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><strong style="color:#fff">${escHtml(v.title || 'Visual Output')}</strong>${metaPills}</div>` +
+      `<div style="display:flex;gap:6px;align-items:center">${expBtn}${dlLink}</div>` +
+    `</div>` + stageHtml;
+
+  if (v.kind === 'widget_html') {
+    const ifr = card.querySelector('iframe');
+    if (ifr) ifr.srcdoc = v.html || '';
+  }
+  const img = card.querySelector('.visual-stage img');
+  if (img) img.onclick = () => openMediaLightbox(v.title, v.media_url, v.kind, null);
+  const exp = card.querySelector('[data-role="expand"]');
+  if (exp) exp.onclick = () => openMediaLightbox(v.title, v.media_url, v.kind, v.svg || null);
+  container.appendChild(card);
+}
+
+function renderStudioGallery(items) {
+  const gal = document.getElementById('studioGallery');
+  if (!gal) return;
+  if (!Array.isArray(items) || !items.length) {
+    gal.innerHTML = '<div class="empty-note">Generated charts, vector diagrams, and PNGs appear here automatically.</div>';
+    return;
+  }
+  gal.innerHTML = items.slice(0, 8).map((it) => {
+    const preview = it.kind === 'widget_html'
+      ? `<div style="height:132px;display:grid;place-items:center;background:#040710;border-radius:7px;font-family:var(--mono);font-size:11px;color:#a78bfa">Sandboxed HTML Widget</div>`
+      : `<img src="${escHtml(it.url)}" alt="${escHtml(it.filename)}" onclick="openMediaLightbox('${escHtml(it.filename)}','${escHtml(it.url)}','${escHtml(it.kind)}',null)" />`;
+    return `<div class="media-tile">${preview}<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;color:var(--muted)"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(it.filename)}</span><a class="mini-btn" href="${escHtml(it.url)}" download style="text-decoration:none">Save</a></div></div>`;
+  }).join('');
+}
+
+async function quickStudioRender(organ, spec) {
+  const out = document.getElementById('studioPreviewOut');
+  if (!out) return;
+  out.innerHTML = `<div class="thinking"><span class="spinner"></span>Rendering ${escHtml(organ)} on CPU (0 MB GPU VRAM)...</div>`;
+  try {
+    const r = await fetch('/api/visual/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ organ, payload: spec }),
+    });
+    const d = await r.json();
+    out.innerHTML = '';
+    if (d.visual) {
+      appendVisualCard(out, d.visual, d.organ);
+      fetchStatus();
+    } else {
+      out.innerHTML = `<span class="pill RED">${escHtml(d.summary || d.error || 'Render failed')}</span>`;
+    }
+  } catch (err) {
+    out.innerHTML = `<span class="pill RED">${escHtml(err.message)}</span>`;
+  }
 }
 
 function copyAuditJson(btn) { copyText(JSON.stringify(latestStatus, null, 2), btn); }

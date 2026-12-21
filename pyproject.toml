@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "16.0.0"
-description = "Glass-Box Endosymbiotic AI Operating System (v16.0): exclusive-GPU MoE + orthogonal CPU SSM + Law 26/27/28 unified cone-free adaptive metacognition + Organ 31 Router X-Ray + 15 Adversarial QR Organs (incl. Organ_37_BellmanFord) + Native CPU Visual Organs 38-41 (Charts, Diagrams, PNG Studio, Interactive Widgets) + OVIP .symproof protocol."
+version = "17.0.0"
+description = "Hardened Glass-Box Endosymbiotic AI Operating System (v17.0): exclusive-GPU MoE + orthogonal CPU SSM + Law 29 Shrinkage-Mahalanobis Wire Guard, Venn-Abers Conformal Calibration, Copula Decorrelation & Anytime-Valid E-Process + Creative Studio Organs 38-42 (Charts, MindMaps/Timelines, 10 PNG Art Engines, Interactive Sims, Glass Slide Decks) + 15 Adversarial QR Organs + OVIP .symproof."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

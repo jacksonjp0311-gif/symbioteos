@@ -1,0 +1,23 @@
+{
+  "schema": "symbioteos.overnight_lab.v1",
+  "generated_utc": "2026-12-21T15:50:57Z",
+  "elapsed_ms": 1434.5,
+  "permanent_organs_passed": 15,
+  "permanent_organs_total": 15,
+  "failed_organs": [],
+  "sealed_receipts_integrity": {
+    "sidequest_moe_router_svd_receipt.json": true,
+    "paper17_law26_wire_guard_receipt.json": true,
+    "paper18_moe_speed_shootout_receipt.json": true,
+    "paper19_organ_foundry_receipt.json": true,
+    "paper20_memory_palace_swarm_receipt.json": true,
+    "paper21_ovip_receipt.json": true,
+    "paper22_law28_epistemic_alignment_receipt.json": true,
+    "paper23_multimodal_visual_organs_receipt.json": true,
+    "paper24_law29_conformal_creative_receipt.json": true
+  },
+  "all_receipts_intact": true,
+  "null_gate_sanity_passed": true,
+  "auto_mutations_applied": 0,
+  "briefing_sha256": "e298fd9d5421b571d4132452"
+}

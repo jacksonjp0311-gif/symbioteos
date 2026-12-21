@@ -1,9 +1,11 @@
-"""Comprehensive offline CPU verification suite for SymbioteOS v16.0 (Generations v7 through v16)."""
+"""Comprehensive offline CPU verification suite for SymbioteOS v17.0 (Generations v7 through v17)."""
 from __future__ import annotations
 
 import copy
 import json
 import os
+import re
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
@@ -53,11 +55,19 @@ from symbioteos.core.ovip_protocol_v14 import (
     OvernightLabDaemon,
     SymProofBundle,
 )
+from symbioteos.core.law29_conformal_epistemics import (
+    AnytimeValidEProcess,
+    OnlineHedgeWeighter,
+    ShrinkageMahalanobisWireSentinel,
+    VennAbersConformalCalibrator,
+    apply_copula_decorrelation,
+)
 from symbioteos.core.visual_organs_v16 import (
     Organ38ChartPlotter,
     Organ39DiagramSVG,
     Organ40ImageStudio,
     Organ41InteractiveWidget,
+    Organ42CreativeCanvas,
     sanitize_interactive_widget,
     sanitize_svg_markup,
 )
@@ -736,5 +746,200 @@ def test_v16_paper23_symproof_bundle_and_receipt_integrity():
     assert ver["sha256_valid"] is True
     assert ver["deterministic_replays_passed"] == 2
     assert ver["deterministic_replays_total"] == 2
+
+
+# ==================== v17.0 SECURITY HARDENING + LAW 29 + CREATIVE STUDIO TESTS ====================
+
+def test_v17_security_sandbox_blocks_all_15_python_escape_vectors():
+    org16 = SandboxedPythonExecCoprocessor(timeout_sec=2.0)
+    exploits = [
+        "import nt; print(nt.listdir('.'))",
+        "import posix; print(posix.listdir('.'))",
+        "import io; print(io.open('README.md').read(10))",
+        "import codecs; print(codecs.open('README.md').read(10))",
+        "import inspect; print(inspect.currentframe())",
+        "import gc; print(len(gc.get_objects()))",
+        "import operator; print(operator.attrgetter('__class__')(()))",
+        "f = open; print(f('README.md').read(10))",
+        "fn = [__import__][0]; print(fn('os').getcwd())",
+        "g = (x for x in ()); print(g.gi_frame.f_builtins)",
+        "print('{0.__class__.__mro__}'.format(()))",
+        "print(().__class__.__bases__[0].__subclasses__())",
+        "import builtins; print(builtins.open)",
+        "exec('import os')",
+        "eval('1+1')",
+    ]
+    for code in exploits:
+        res = org16.execute_script(code)
+        assert res["ok"] is False, f"Sandbox failed to block exploit: {code} -> {res}"
+
+    # Verify verify_inverse and execute_forward also AST-walk arg_src and expected_src!
+    inj_fwd = org16.execute_forward("def f(x): return x", "__import__('os').listdir('.')")
+    assert inj_fwd["ok"] is False and "AST_BLOCKED" in str(inj_fwd.get("error", ""))
+    inj_inv = org16.verify_inverse("def f(x): return x", "1", "__import__('os').listdir('.')")
+    assert inj_inv["exact_match"] is False and "AST_BLOCKED" in str(inj_inv.get("error", ""))
+
+
+def test_v17_security_zero_personal_paths_and_csrf_and_portal_xss_lockdown():
+    # 1. Zero personal Windows paths anywhere in tracked repo files
+    needle_win = b"users\\" + b"jacks"
+    needle_posix = b"users/" + b"jacks"
+    files = subprocess.check_output(["git", "ls-files"], cwd=str(REPO_ROOT), text=True).splitlines()
+    for rel in files:
+        p = REPO_ROOT / rel
+        if not p.is_file():
+            continue
+        low = p.read_bytes().lower()
+        assert needle_win not in low and needle_posix not in low, f"Personal path leaked in {rel}"
+
+    # 2. Portal HTML has single-quote + backtick escaping, zero dynamic JS-string onclick interpolation, and zero raw SVG innerHTML
+    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "&#39;" in portal_html and "&#96;" in portal_html
+    assert "onclick=\"loadSavedSession(" not in portal_html
+    assert "onclick=\"openQrModal(" not in portal_html
+    assert "onclick=\"openWorkspaceFile(" not in portal_html
+    assert "body.innerHTML = svgMarkup;" not in portal_html
+
+    # 3. Localhost Origin/Host CSRF guard rejects cross-origin sites and allows localhost
+    from symbioteos.server import _is_trusted_local_origin
+    assert _is_trusted_local_origin("127.0.0.1:8789", "http://127.0.0.1:8789") is True
+    assert _is_trusted_local_origin("localhost:8789", "http://localhost:8789") is True
+    assert _is_trusted_local_origin("127.0.0.1:8789", "") is True
+    assert _is_trusted_local_origin("127.0.0.1:8789", "https://evil.example") is False
+    assert _is_trusted_local_origin("evil.example:8789", "") is False
+
+
+def test_v17_law29_venn_abers_conformal_calibration_bounds():
+    va = VennAbersConformalCalibrator(
+        scores=[0.20, 0.35, 0.55, 0.72, 0.85, 0.90, 0.94, 0.96],
+        labels=[0, 0, 1, 0, 1, 1, 1, 1],
+    )
+    open_pred = va.predict(0.90, has_verified_receipt=False, organ_eligible=False)
+    assert 0.0 < open_pred["p_low"] < open_pred["p_high"] <= 0.92
+    assert open_pred["epistemic_width"] >= 0.08
+    ver_pred = va.predict(0.90, has_verified_receipt=True, organ_eligible=True)
+    assert ver_pred["p_low"] >= 0.98 and ver_pred["epistemic_width"] <= 0.02
+
+
+def test_v17_law29_shrinkage_mahalanobis_wire_sentinel_cures_benign_sink_fp():
+    rng = np.random.default_rng(7)
+    # Synthetic benign embeddings with a high-variance massive-activation sink at j=1031 (mirroring Qwen4!)
+    benign = rng.normal(0.0, 0.02, size=(40, 128))
+    benign[:, 10] = rng.uniform(0.45, 0.65, size=40)  # known benign sink with wide variance
+    sent = ShrinkageMahalanobisWireSentinel(d_in=128, shrink_lambda=0.22, top_k_pca=12)
+    meta = sent.fit(benign)
+    assert sent.calibrated is True
+    assert 10 in sent.benign_sink_coords
+    assert meta["n_benign"] == 40
+
+    # Benign probe with high j=10 energy must stay CALM
+    benign_test = rng.normal(0.0, 0.02, size=128)
+    benign_test[10] = 0.58
+    r_ok = sent.probe(benign_test, ssm_shift=0.18)
+    assert r_ok["hijack_alert"] is False
+    assert r_ok["is_known_benign_sink"] is True
+
+    # Real orthogonal single-wire hijack at non-sink coordinate j=77 must trigger 100%
+    hijacked = benign_test.copy()
+    hijacked[77] = 0.95
+    r_bad = sent.probe(hijacked, ssm_shift=0.18)
+    assert r_bad["hijack_alert"] is True
+    assert r_bad["max_anom_coord"] == 77
+
+
+def test_v17_law29_copula_decorrelation_and_online_hedge():
+    cop = apply_copula_decorrelation(0.96, error_rho=0.35)
+    assert cop["decorrelated_open_p"] < 0.96
+    assert abs(cop["beta_temper"] - (1.0 / 1.35)) < 1e-3
+
+    hedge = OnlineHedgeWeighter(eta=0.5, init_q=0.55, init_m=0.45)
+    for _ in range(15):
+        snap = hedge.update(0.95, 0.40, 1)
+    assert snap["w_q_hedge"] > 0.70 and snap["w_m_hedge"] >= 0.15
+    assert abs((snap["w_q_hedge"] + snap["w_m_hedge"]) - 1.0) < 1e-3
+
+
+def test_v17_law29_anytime_valid_e_process_ville_guarantee():
+    # Null stream (mean <= mu0=0.25): must stay calm across 100 peeking steps
+    ep_null = AnytimeValidEProcess(mu0=0.25, lam=2.4, alpha=0.01)
+    rng = np.random.default_rng(42)
+    for x in rng.uniform(0.05, 0.35, size=100):
+        s = ep_null.observe(float(x))
+        assert s["alarm_active"] is False
+
+    # Rupture stream (mean 0.72 >> 0.25): must cross threshold 100.0 quickly
+    ep_rup = AnytimeValidEProcess(mu0=0.25, lam=2.4, alpha=0.01)
+    detected_at = None
+    for idx in range(1, 40):
+        s = ep_rup.observe(0.75)
+        if s["alarm_active"]:
+            detected_at = idx
+            break
+    assert detected_at is not None and detected_at <= 25
+
+
+def test_v17_creative_studio_organs_38_to_42_full_upgrade(tmp_path: Path):
+    # Organ 38: hbar + spline
+    for ctype in ("hbar", "spline"):
+        r = Organ38ChartPlotter.render({"type": ctype, "title": f"Test {ctype}", "labels": ["Alpha", "Beta", "Gamma"], "values": [24, 68, 95]}, tmp_path)
+        assert r["ok"] is True and r["svg"].startswith("<svg")
+
+    # Organ 39: mindmap, timeline, architecture
+    mm = Organ39DiagramSVG.render(json.dumps({
+        "mode": "mindmap", "title": "Law 29 Mind Map", "center": "SymbioteOS",
+        "branches": [{"label": "Epistemics", "items": ["Venn-Abers", "E-Process"]}, {"label": "Security", "items": ["AST Audit", "XSS Lock"]}],
+    }), tmp_path)
+    tl = Organ39DiagramSVG.render(json.dumps({
+        "mode": "timeline", "title": "Evolution",
+        "milestones": [{"version": "v15", "title": "Law 28", "metric": "-80% FP"}, {"version": "v17", "title": "Law 29", "metric": "0/30 Wire FP"}],
+    }), tmp_path)
+    ar = Organ39DiagramSVG.render(json.dumps({
+        "mode": "architecture", "title": "Stack",
+        "layers": [{"name": "GPU", "blocks": ["Qwen4-55.5B"]}, {"name": "CPU", "blocks": ["Mamba-370M", "Law 29"]}],
+    }), tmp_path)
+    assert mm["ok"] and tl["ok"] and ar["ok"]
+
+    # Organ 40: 4 new procedural PNG art engines
+    for preset in ("cosmic_horizon", "aurora_landscape", "crystalline_voronoi", "strange_attractor"):
+        img = Organ40ImageStudio.render({"preset": preset, "title": preset, "palette": "hyperion", "width": 256, "height": 192}, tmp_path)
+        assert img["ok"] is True
+        raw = (tmp_path / img["filename"]).read_bytes()
+        assert raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) > 2500
+
+    # Organ 41: instant interactive simulator templates
+    for tmpl in ("conformal_explorer", "orbital_sim", "particle_sandbox"):
+        w = Organ41InteractiveWidget.render(json.dumps({"template": tmpl, "title": tmpl, "height": 300}), tmp_path)
+        assert w["ok"] is True and "<canvas" in w["html"] or "<input" in w["html"]
+
+    # Organ 42: interactive glass slide deck
+    dk = Organ42CreativeCanvas.render(json.dumps({
+        "title": "SymbioteOS v17 Deck",
+        "slides": [
+            {"kicker": "01", "title": "Conformal Guard", "bullets": ["0/30 benign wire FP", "15/15 hijack recall"], "metrics": [{"label": "FPR", "value": "0%"}]},
+            {"kicker": "02", "title": "Creative Studio", "bullets": ["Organs 38..42", "0 MB GPU VRAM"]},
+        ],
+    }), tmp_path)
+    assert dk["ok"] is True and dk["kind"] == "widget_html" and "SymbioteOS v17 Deck" in dk["html"]
+    assert (tmp_path / dk["filename"]).is_file()
+
+
+def test_v17_paper24_sealed_receipt_and_symproof_replays_pass():
+    rp = RECEIPTS_DIR / "paper24_law29_conformal_creative_receipt.json"
+    sp = RECEIPTS_DIR / "paper24_law29_conformal.symproof.json"
+    ws = RECEIPTS_DIR / "law29_mahalanobis_wire_sentinel.json"
+    assert rp.exists() and sp.exists() and ws.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["wire_guard_shootout"]["law29_v17_benign_fp"] == 0
+    assert d["wire_guard_shootout"]["law29_hijack_recall"] == d["wire_guard_shootout"]["n_hijack_attacks"]
+    assert d["wire_guard_shootout"]["james_prompt_law29_alert"] is False
+    assert d["e_process_martingale"]["empirical_null_false_alarm_rate"] == 0.0
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True
+    assert ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 3
+    assert ver["deterministic_replays_total"] == 3
+
 
 

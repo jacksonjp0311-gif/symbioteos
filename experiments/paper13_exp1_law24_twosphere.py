@@ -53,7 +53,7 @@ from cortex_lab.ncpu_coprocessor import Law18OODHypersphereMPU, SandboxedPythonE
 from cortex_lab.organ17_sat_csp import ExactConstraintSATCoprocessor
 from cortex_lab.organ_genesis import ExactDirectedGraphCoprocessor, ExactSE3KinematicsCoprocessor
 
-SYMB_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1")
+SYMB_DIR = (Path.home() / ".gemini/antigravity/scratch/symbiote-ai-v1")
 MPU_55B_PATH = SYMB_DIR / "sockets_v2" / "qwen4_55b" / "ncpu_law18_mpu_15slot_55b_v2.pt"
 MPU_MAMBA_PATH = SYMB_DIR / "sockets" / "mamba_130m" / "law18_mpu_10slot.pt"
 QWEN4_URL = "http://127.0.0.1:18790"

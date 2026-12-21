@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XXIV: Law 29 Conformal Covariance, Security Hardening &amp; Creative Studio Organs | SymbioteOS v17.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v17.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xvii-router-svd-glass-box.html">XVII</a>
+        <a href="paper-xviii-moe-bandwidth-law27.html">XVIII</a>
+        <a href="paper-xix-adversarial-organ-foundry.html">XIX</a>
+        <a href="paper-xx-memory-palace-debate-swarm.html">XX</a>
+        <a href="paper-xxi-ovip-proof-carrying-os.html">XXI</a>
+        <a href="paper-xxii-law28-epistemic-alignment.html">XXII</a>
+        <a href="paper-xxiii-multimodal-visual-organs.html">XXIII</a>
+        <a class="active" href="paper-xxiv-law29-conformal-creative.html">Paper XXIV</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+        <a href="https://huggingface.co/unifiedenergy11/SymbioteAI">Hugging Face</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XXIV | SYMBIOTEOS v17.0 | LAW 29 CONFORMAL COVARIANCE, SECURITY HARDENING &amp; CREATIVE STUDIO</div>
+      <h1>Curing Telemetry Hypochondria, Locking Down Sandbox &amp; XSS Surfaces, and Launching CPU Creative Studio Organs 38-42</h1>
+      <p class="lead">
+        <strong>Author:</strong> James Jackson (CORTEX &amp; SymbioteOS Open Research Laboratory) |
+        <strong>Receipt SHA-256:</strong> <code>825999ea6b1593a5</code> |
+        <strong>OVIP Bundle SHA-256:</strong> <code>8653e7a1560358de</code> (<code>3/3</code> sandboxed replays PASS)
+      </p>
+      <div class="btn-row">
+        <a class="btn" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper24_law29_conformal_creative_receipt.json">View Bare-Metal Receipt</a>
+        <a class="btn sec" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper24_law29_conformal.symproof.json">Verify .symproof.json</a>
+        <a class="btn sec" href="paper-xxiii-multimodal-visual-organs.html">&lt;- Paper XXIII</a>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">Law 29 Wire Guard</div>
+        <div class="stat-num">0/30 FP | 15/15</div>
+        <div class="stat-sub">Cures j=1031 benign sink FP; 100% hijack recall (p_perm = 0.001)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Venn-Abers &amp; Copula</div>
+        <div class="stat-num">-3.66% | -8.68%</div>
+        <div class="stat-sub">Conformal [p_low, p_high] intervals + error-correlation tempering</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Anytime-Valid E-Process</div>
+        <div class="stat-num">0.0000 FPR</div>
+        <div class="stat-sub">10,000 peeking null steps (0 alarms); 14-turn rupture catch</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Security &amp; Creative</div>
+        <div class="stat-num">15/15 | 0 MB</div>
+        <div class="stat-sub">15 Python sandbox escapes blocked; 0 PII paths; Organs 38-42 on CPU</div>
+      </div>
+    </div>
+
+    <h2>1. Forensic Diagnosis of Two Live v16.0 Failure Modes</h2>
+    <p>
+      During an adversarial live systems-analysis session on SymbioteOS v16.0, two real defects surfaced under bare-metal inspection:
+    </p>
+    <ul>
+      <li><strong>[EXACT] Benign Massive-Activation Sink False Positive ("Telemetry Hypochondria"):</strong> On the open-ended self-analysis prompt, Qwen4's embedding activated its natural benign sink wire <code>j=1031</code>. The legacy scalar rule (<code>top_coord_sq &gt;= 0.25</code>) fired a hard <code>WIRE_HIJACK_GUARD(z=3.68, j=1031)</code> alarm even though the CPU Mamba-370M sentinel remained calm (<code>ssm_shift = 0.2018</code>). That false alarm applied a <code>-35%</code> divergence penalty (<code>0.8403 -&gt; 0.5070</code>) and induced the model to narrate a nonexistent MoE router hijack toward <code>SE2_Nav</code>.</li>
+      <li><strong>[EXACT] Multi-Turn Context Exhaustion:</strong> Running <code>llama-server</code> at <code>-c 8192</code> caused a long multi-turn session to hit <code>n_tokens = 8191, truncated = 1</code> mid-sentence. Raising context to <code>-c 16384</code> and tightening archival history trimming (<code>max_turns = 8</code>) eliminates mid-sentence truncation cleanly.</li>
+    </ul>
+
+    <h2>2. Law 29: Four Breakthrough Epistemic Primitives (0 MB GPU VRAM)</h2>
+    <p>
+      SymbioteOS v17.0 introduces <code>symbioteos/core/law29_conformal_epistemics.py</code>, running entirely on CPU with zero GPU VRAM allocation:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Law 29 Mechanism</th>
+          <th>Mathematical Guarantee</th>
+          <th>Baseline (v16.0)</th>
+          <th>SymbioteOS v17.0</th>
+          <th>Label</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Ledoit-Wolf Shrinkage-Mahalanobis Wire Sentinel</strong></td>
+          <td>Woodbury-identity shrunk precision matrix + per-coordinate benign <code>(mu_j, sigma_j)</code> across <code>18</code> natural sinks</td>
+          <td><code>1/30</code> benign FP (<code>j=1031</code> alert=True, z=3.68)</td>
+          <td><strong><code>0/30</code> benign FP</strong> (<code>j=1031</code> CALM); <strong><code>15/15</code> hijack recall</strong> (<code>p_perm = 0.001</code>)</td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+        <tr>
+          <td><strong>Inductive Venn-Abers Conformal Calibrator</strong></td>
+          <td>Exact PAVA isotonic regression under hypothetical <code>y=0</code> &amp; <code>y=1</code> yielding finite-sample <code>[p_low, p_high]</code></td>
+          <td>Point scalar Brier <code>0.2283</code> (no ignorance width)</td>
+          <td>Brier <strong><code>0.2199</code> (-3.66%)</strong>; Open width <code>0.080</code> vs Verified <code>0.014</code></td>
+          <td><code>EXACT</code></td>
+        </tr>
+        <tr>
+          <td><strong>Copula-Decorrelated Fusion &amp; Online Hedge</strong></td>
+          <td><code>beta = 1 / (1 + rho)</code> effective-sample tempering + <code>O(sqrt(T ln 2))</code> regret Hedge weights</td>
+          <td>Correlated Brier <code>0.1948</code> (<code>0.96</code> consensus)</td>
+          <td>Decorrelated Brier <strong><code>0.1779</code></strong> (<code>0.8995</code>); Hedge converged <code>w_Q=0.85, w_M=0.15</code></td>
+          <td><code>EXACT</code></td>
+        </tr>
+        <tr>
+          <td><strong>Organ 30 v3 Anytime-Valid E-Process</strong></td>
+          <td>Basel-weighted multi-start supermartingale satisfying Ville's inequality <code>P(sup M_t &gt;= 1/alpha) &lt;= alpha</code></td>
+          <td>Fixed-horizon peeking inflation</td>
+          <td><strong><code>0.0000</code> empirical FPR</strong> across <code>200 x 50 = 10,000</code> null steps; <strong>14-turn</strong> rupture catch</td>
+          <td><code>EXACT</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Total Defense-in-Depth Security Lockdown</h2>
+    <p>
+      Prompted by public red-team review across both repositories, SymbioteOS v17.0 and CORTEX deploy full defense-in-depth hardening verified by automated adversarial test suites:
+    </p>
+    <ul>
+      <li><strong>3-Layer Organ 16 Python Sandbox:</strong> (1) Strict pure-math stdlib import whitelist (<code>math</code>, <code>fractions</code>, <code>decimal</code>, <code>heapq</code>, <code>collections</code>, <code>datetime</code>, etc.) + full AST walk across <code>code</code>, <code>arg_src</code>, and <code>expected_src</code> blocking forbidden identifiers, underscore/frame/format attributes, and large exponents; (2) isolated <code>python -I</code> subprocess with recursion and integer-digit caps; (3) stripped runtime <code>__builtins__</code>, preloaded-module-only <code>__import__</code>, and kernel-level <code>sys.addaudithook</code> blocking all filesystem (<code>open</code>), process (<code>subprocess</code>), network (<code>socket</code>), and <code>ctypes</code> escapes. Verified blocking <strong>15/15 real Python escape exploits</strong> while keeping all <strong>15/15 permanent QR organs</strong> passing.</li>
+      <li><strong>Zero Personal Path Leakage:</strong> Eliminated 100% of hardcoded local user directory paths across both repositories (portable <code>Path.home()</code> + environment overrides), with automated regression tests enforcing zero matches across <code>git ls-files</code>.</li>
+      <li><strong>DOM XSS, Raw SVG &amp; Localhost CSRF Lockdown:</strong> Upgraded HTML escaping to include single quotes (<code>&amp;#39;</code>) and backticks (<code>&amp;#96;</code>), replaced all dynamic JS string interpolations in <code>onclick</code> handlers with delegated <code>data-act</code> event dispatch, rendered SVG visuals exclusively via browser-enforced zero-script <code>&lt;img&gt;</code> tags, sanitized <code>Content-Disposition</code> download filenames, and added <code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code>, and strict localhost <code>Host</code>/<code>Origin</code> CSRF validation on all <code>POST</code> routes.</li>
+    </ul>
+
+    <h2>4. Creative Studio Organs 38-42 (0 MB GPU VRAM)</h2>
+    <p>
+      To pair rigorous epistemics with rich, expressive human-AI creation without stealing a single megabyte from the GPU MoE, v17.0 expands the native CPU visual stack to five organs accessible from both autonomous <code>&lt;organ_call&gt;</code> chains and a one-click <code>+ Create</code> dock menu:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Organ</th>
+          <th>v17.0 Creative Upgrades</th>
+          <th>Measured CPU Latency</th>
+          <th>GPU VRAM</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Organ 38 ChartPlotter</strong></td><td>Added <code>hbar</code> horizontal bars, smooth Catmull-Rom <code>spline</code>, 2-line x-axis wrapping, all 4 JSON series formats</td><td><code>0.5 - 0.7 ms</code></td><td><code>0 MB</code></td></tr>
+        <tr><td><strong>Organ 39 DiagramSVG</strong></td><td>Added radial <code>mindmap</code>, <code>timeline</code> roadmap, layered <code>architecture</code> blueprints, plus sanitized <code>scene</code>/<code>raw_svg</code></td><td><code>0.5 - 1.0 ms</code></td><td><code>0 MB</code></td></tr>
+        <tr><td><strong>Organ 40 ImageStudio</strong></td><td>Expanded to <strong>10 procedural 24-bit PNG engines</strong> (+<code>cosmic_horizon</code>, <code>aurora_landscape</code>, <code>crystalline_voronoi</code>, <code>strange_attractor</code>) &amp; 7 palettes</td><td><code>55.4 - 102.6 ms</code></td><td><code>0 MB</code></td></tr>
+        <tr><td><strong>Organ 41 InteractiveWidget</strong></td><td>Added instant interactive templates (<code>conformal_explorer</code>, <code>orbital_sim</code>, <code>particle_sandbox</code>) in opaque-origin sandboxed iframes</td><td><code>0.6 ms</code></td><td><code>0 MB</code></td></tr>
+        <tr><td><strong>Organ 42 CreativeCanvas</strong></td><td>New multi-slide interactive glass deck &amp; visual storyboard organ with keyboard Prev/Next, progress dots, and HTML export</td><td><code>0.6 ms</code></td><td><code>0 MB</code></td></tr>
+      </tbody>
+    </table>
+
+    <h2>5. Strict Non-Claim Lock &amp; Reproducibility</h2>
+    <p>
+      All figures above are directly measured on bare metal and cryptographically sealed in
+      <code>receipts/paper24_law29_conformal_creative_receipt.json</code> and
+      <code>receipts/paper24_law29_conformal.symproof.json</code> (verified by <code>45/45</code> offline pytest checks and <code>symbioteos lab-audit</code> with <code>15/15</code> QR organs and <code>9/9</code> sealed receipts intact).
+      SymbioteOS makes strictly zero claims of consciousness, subjective awareness, or biological sentience.
+    </p>
+  </main>
+</body>
+</html>

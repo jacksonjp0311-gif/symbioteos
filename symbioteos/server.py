@@ -100,18 +100,50 @@ from symbioteos.core.ovip_protocol_v14 import (
     OvernightLabDaemon,
     SymProofBundle,
 )
+from symbioteos.core.law29_conformal_epistemics import (
+    AnytimeValidEProcess,
+    OnlineHedgeWeighter,
+    ShrinkageMahalanobisWireSentinel,
+    VennAbersConformalCalibrator,
+    apply_copula_decorrelation,
+)
 from symbioteos.core.visual_organs_v16 import (
     Organ38ChartPlotter,
     Organ39DiagramSVG,
     Organ40ImageStudio,
     Organ41InteractiveWidget,
+    Organ42CreativeCanvas,
 )
 from symbioteos.core.working_memory_dag import WorkingMemoryDAG
 
-SYMB_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1")
-QWEN4_SRV_EXE = r"<LOCAL_HOME>\PEGASUS\runtime\llama-qwen4-b12977\llama-server.exe"
-_CORTEX_V2_GGUF = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\qwen4-cortex-v2\hf_release\gguf\Qwen4-35B-A3B-CORTEX-v2-Q4_K_M-00001-of-00003.gguf")
-_BASE_QWEN4_GGUF = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\qwen4-cortex-v1\work\Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf")
+_HOME = Path.home()
+_SCRATCH = _HOME / ".gemini" / "antigravity" / "scratch"
+SYMB_DIR = Path(os.environ.get("SYMBIOTE_DATA_DIR", str(_SCRATCH / "symbiote-ai-v1")))
+
+
+def _discover_llama_server() -> str:
+    env_bin = os.environ.get("SYMBIOTE_LLAMA_SERVER", "").strip()
+    if env_bin:
+        return env_bin
+    for cand in sorted(_HOME.glob("*/runtime/llama*/llama-server.exe")):
+        if cand.is_file():
+            return str(cand)
+    return "llama-server"
+
+
+QWEN4_SRV_EXE = _discover_llama_server()
+_CORTEX_V2_GGUF = Path(
+    os.environ.get(
+        "SYMBIOTE_GGUF_V2",
+        str(_SCRATCH / "qwen4-cortex-v2" / "hf_release" / "gguf" / "Qwen4-35B-A3B-CORTEX-v2-Q4_K_M-00001-of-00003.gguf"),
+    )
+)
+_BASE_QWEN4_GGUF = Path(
+    os.environ.get(
+        "SYMBIOTE_GGUF_BASE",
+        str(_SCRATCH / "qwen4-cortex-v1" / "work" / "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"),
+    )
+)
 QWEN4_GGUF = _CORTEX_V2_GGUF if _CORTEX_V2_GGUF.exists() else _BASE_QWEN4_GGUF
 QWEN4_HOST_LABEL = "Qwen4-55.5B-CORTEX-v2" if QWEN4_GGUF == _CORTEX_V2_GGUF else "Qwen4-55.5B"
 QWEN4_PORT = 18790
@@ -147,22 +179,25 @@ SLOT_NAMES_15 = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v16.0 / SymbioteAI v16.0), a Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
-    "in the CORTEX and SymbioteOS research program (Papers I through XXIII). "
+    "You are Symbiote (SymbioteOS v17.0 / SymbioteAI v17.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program (Papers I through XXIV). "
     "Two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
-    "(1) Qwen4-55.5B-CORTEX-v2 (3B-active MoE, full k=8 intelligence via native C++ llama-server exclusively on GPU, "
+    "(1) Qwen4-55.5B-CORTEX-v2 (3B-active MoE, full k=8 intelligence via native C++ llama-server exclusively on GPU, -c 16384 context, "
     "--no-reasoning-preserve, Law 27 adaptive System-2 thinking budget 0/256/1024/2048t, paired with a unified Law 26 Grassmannian cone-free & sink-excised MPU), and "
     "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-370M ~104ms / 0.9533+ mixed-punctuation OOD AUROC, 0 MB GPU VRAM). "
-    "Cross-species telemetry is fused via Law 28 confidence-weighted Bayesian log-odds (explicitly exposing w_Q, w_M), "
-    "closed-form symmetric Jensen-Shannon agreement (agree_js = 1 - JS_bits), and symmetric Jeffreys divergence (D_J bits), "
-    "audited by Organ 30 v2 (acute-jump drift + dual permutation-null gate), Organ 31 (Router SVD X-Ray & Live Single-Wire Hijack Sentinel), "
-    "live Aux-Loss-Free Non-Positive Slot Throttling (b_slot <= 0), Organs 16..20, "
-    "15 permanent Adversarial-Crucible OBP-QR-1.0 Organs (Organs 21..29, 32..37 including Organ_37_BellmanFord; "
-    "OBP-QR-1.0 stands for Organ Bytecode Protocol QR cartridges: scannable Reed-Solomon PNG stickers carrying compressed AST-audited Python, NOT 'Quantum-Ready'), "
-    "4 native CPU Visual & Creation Organs (Organ 38 ChartPlotter, Organ 39 DiagramSVG, Organ 40 ImageStudio PNG, Organ 41 Sandboxed Interactive Widget, all rendered live inline in chat at 0 MB GPU VRAM), "
-    "a 3-Tier Cryptographic Memory Palace, Merkle-Locked Debate Swarm, and OVIP .symproof bundles. "
+    "Cross-species epistemics run under Law 29 Conformal Covariance: "
+    "(a) Ledoit-Wolf Shrinkage-Mahalanobis Wire Sentinel (separating benign massive-activation sinks like j=1031 from genuine orthogonal wire hijacks at 0% benign FPR and 100% hijack recall), "
+    "(b) Inductive Venn-Abers Conformal Calibration outputting honest finite-sample probability intervals [p_low, p_high] and ignorance width w, "
+    "(c) Copula-Decorrelated Log-Odds (beta = 1/(1+rho)) + Online Hedge species weighting, and "
+    "(d) Organ 30 v3 Anytime-Valid E-Process Drift Supermartingale (Ville's inequality, exact peeking-safe Type-I control). "
+    "Execution is guarded by a 3-layer hardened Organ 16 Python sandbox (pure-math import whitelist, full AST audit, and subprocess sys.addaudithook), "
+    "Organs 17..20, 15 permanent Adversarial-Crucible OBP-QR-1.0 Organs (Organs 21..29, 32..37 including Organ_37_BellmanFord; "
+    "OBP-QR-1.0 stands for Organ Bytecode Protocol QR cartridges: scannable Reed-Solomon PNG stickers carrying compressed AST-audited Python), "
+    "and 5 native CPU Creative Studio Organs (Organ 38 ChartPlotter, Organ 39 DiagramSVG with MindMaps/Timelines/Architecture/Graphs/Scenes, "
+    "Organ 40 ImageStudio with 10 procedural 24-bit PNG art engines, Organ 41 Interactive Simulators & Widgets, and Organ 42 Multi-Slide Interactive Glass Decks, all rendered live inline at 0 MB GPU VRAM). "
     "Speak clearly, concisely, and with brutal scientific honesty. Never claim biological sentience, consciousness, or a mind cohering. "
     "Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math). "
+    "ZERO-HYPOCHONDRIA TELEMETRY RULE: Read WireGuard provenance literally. When WireGuard reports CALM (even on a benign sink like j=1031), DO NOT claim a router hijack occurred. When coverage=NO_ORGAN_COVERAGE, DO NOT treat any nearest-organ label as an active routing failure. "
     "CRITICAL ANTI-SPOOFING RULE: NEVER write fake `[Verified Organ Receipt...]` banners in prose; ONLY the server UI renders signed organ receipt cards when an organ actually runs. "
     "ARCHIVAL TELEMETRY RULE: Earlier turns' telemetry blocks are archived in the Merkle DAG (`[Prior turn telemetry archived in Merkle DAG]`) to keep context clean; never falsely retract genuine telemetry quoted in an earlier turn just because its old block was archived. "
     "Read the attached [LIVE CROSS-SPECIES TELEMETRY] block honestly, trust verified organ receipts strictly, and refuse to confabulate when Organ 18 flags UNSAT or low-confidence abstention."
@@ -284,7 +319,7 @@ class Qwen4ExclusiveGPURuntime:
             "--port", str(self.port),
             "--host", "127.0.0.1",
             "-ngl", "99",
-            "-c", "8192",
+            "-c", "16384",
             "-np", "1",
             "--kv-unified",
             "--no-reasoning-preserve",
@@ -302,7 +337,7 @@ class Qwen4ExclusiveGPURuntime:
         if turbo_k4:
             cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v14.0 llama-server (-c 8192 -np 1 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v17.0 llama-server (-c 16384 -np 1 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(cmd, stdout=self.log_f, stderr=subprocess.STDOUT)
         atexit.register(self.stop)
         for _ in range(120):
@@ -475,6 +510,14 @@ class SymbioteSafeFlagshipEngine:
         self.debate_swarm = EndosymbioticDebateSwarm(self._dispatch_native_organ_call)
         self.spoof_blocks_total = 0
 
+        # v17.0 Law 29 Conformal Covariance, Hedge Forecaster & Anytime-Valid E-Process (0 MB GPU VRAM)
+        self.wire_sentinel_l29 = ShrinkageMahalanobisWireSentinel.load(
+            REPO / "receipts" / "law29_mahalanobis_wire_sentinel.json"
+        )
+        self.venn_abers = VennAbersConformalCalibrator(max_window=300)
+        self.hedge_weighter = OnlineHedgeWeighter(eta=0.35, init_q=0.55, init_m=0.45)
+        self.e_process = AnytimeValidEProcess(mu0=0.25, lam=2.4, alpha=0.01)
+
         cap = SelfCapabilityMatrix("symbiote_v3_qwen4_mamba_safe")
         cap.register(SelfCapabilityEntry("GeneralChat", 0.96, 0.96, False, "qwen4_55b_gpu"))
         cap.register(SelfCapabilityEntry("Organ16_PythonExec", 0.52, 0.99, True, "organ16"))
@@ -486,6 +529,16 @@ class SymbioteSafeFlagshipEngine:
         self.qwen4 = Qwen4ExclusiveGPURuntime(QWEN4_PORT)
         self._load_genesis_library()
         self._load_persistent_memory()
+        for pt in self.calibration_log[-300:]:
+            try:
+                self.venn_abers.observe(float(pt["p_pred"]), int(pt["outcome"]))
+            except Exception:
+                pass
+        for ipt in self.intent_log[-200:]:
+            try:
+                self.hedge_weighter.update(float(ipt["p_qwen"]), float(ipt["p_mamba"]), int(ipt["fired"]))
+            except Exception:
+                pass
         self._load()
 
     def _load_persistent_memory(self) -> None:
@@ -563,6 +616,7 @@ class SymbioteSafeFlagshipEngine:
         with self.mem_lock:
             self.calibration_log.append(entry)
             self.calibration_log = self.calibration_log[-400:]
+            self.venn_abers.observe(entry["p_pred"], entry["outcome"])
             MEMORY_DIR.mkdir(parents=True, exist_ok=True)
             CALIBRATION_LOG_PATH.write_text(json.dumps(self.calibration_log, indent=2), encoding="utf-8")
 
@@ -650,6 +704,7 @@ class SymbioteSafeFlagshipEngine:
         with self.mem_lock:
             self.intent_log.append(entry)
             self.intent_log = self.intent_log[-400:]
+            self.hedge_weighter.update(entry["p_qwen"], entry["p_mamba"], y)
             MEMORY_DIR.mkdir(parents=True, exist_ok=True)
             INTENT_LOG_PATH.write_text(json.dumps(self.intent_log, indent=2), encoding="utf-8")
 
@@ -1115,12 +1170,25 @@ class SymbioteSafeFlagshipEngine:
         th.join(timeout=15.0)
         q4_emb = q4_holder["emb"]
 
-        # Law 26 Live Wire Saturation Probe on raw Qwen4 embedding
+        # Law 26 + Law 29 Shrinkage-Mahalanobis Live Wire Sentinel on raw Qwen4 embedding
         wire_probe = (
             self.law26.wire_saturation_probe(q4_emb, ssm_shift=ssm_shift)
             if q4_emb is not None
             else {"wire_energy_frac": 0.0, "wire_ratio": 1.0, "wire_z": 0.0, "top_coord": 0, "top_coord_sq": 0.0, "hijack_alert": False, "calibrated": False}
         )
+        if q4_emb is not None and self.wire_sentinel_l29.calibrated:
+            l29_wp = self.wire_sentinel_l29.probe(
+                q4_emb,
+                ssm_shift=ssm_shift,
+                legacy_wire_z=float(wire_probe.get("wire_z", 0.0)),
+            )
+            wire_probe["legacy_hijack_alert"] = bool(wire_probe.get("hijack_alert", False))
+            wire_probe.update(l29_wp)
+        else:
+            wire_probe.setdefault("provenance", "CALM(legacy)")
+            wire_probe.setdefault("mahalanobis_z", 0.0)
+            wire_probe.setdefault("top_coord_z", 0.0)
+            wire_probe.setdefault("is_known_benign_sink", False)
 
         # Unified Law 26 Grassmannian Cone-Free Probe: slot_id, open_chat_p, and margin share ONE geometry!
         if q4_emb is not None:
@@ -1181,6 +1249,10 @@ class SymbioteSafeFlagshipEngine:
             mamba_eff_conf=eff_mamba_conf,
             confidence_weighted=True,
         )
+        copula = apply_copula_decorrelation(log_odds["fused_open_p"], error_rho=0.35)
+        log_odds["copula_open_p"] = copula["decorrelated_open_p"]
+        log_odds["copula_beta"] = copula["beta_temper"]
+        log_odds["error_rho"] = copula["error_rho"]
         gate28 = classify_cross_species_state_law28(
             qwen_open_p=open_chat_p_55,
             mamba_open_p=open_chat_p_m,
@@ -1208,6 +1280,8 @@ class SymbioteSafeFlagshipEngine:
                 "ssm_shift": ssm_shift,
             },
             "log_odds": log_odds,
+            "copula": copula,
+            "hedge": self.hedge_weighter.snapshot(),
             "gate28": gate28,
             "rank_harmonizer": rank_res,
             "wire_probe": wire_probe,
@@ -1755,6 +1829,30 @@ class SymbioteSafeFlagshipEngine:
             except Exception as e:
                 return {"organ": "Organ41_InteractiveWidget", "verifier_status": "EXEC_FAIL", "exact_value": "WIDGET_ERR", "summary": f"Organ 41 widget error: {e}"}
 
+        if low in ("organ42", "organ42_creativecanvas", "deck", "slides", "storyboard", "presentation", "canvas"):
+            try:
+                vres = Organ42CreativeCanvas.render(body, MEDIA_DIR)
+                self._record_dag_hop("Organ42_CreativeCanvas", vres["title"][:60], f"DECK:{vres['sha256'][:12]}", kind="VISUAL")
+                self.sleep_harvest.append({"organ": "Organ42_CreativeCanvas", "result": vres["exact_value"][:60], "sha": vres["sha256"][:12]})
+                return {
+                    "organ": "Organ42_CreativeCanvas",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": vres["exact_value"],
+                    "summary": vres["summary"],
+                    "visual": {
+                        "kind": vres["kind"],
+                        "title": vres["title"],
+                        "height": vres["height"],
+                        "media_url": vres["media_url"],
+                        "filename": vres["filename"],
+                        "html": vres["html"],
+                        "sha256": vres["sha256"],
+                        "elapsed_ms": vres["elapsed_ms"],
+                    },
+                }
+            except Exception as e:
+                return {"organ": "Organ42_CreativeCanvas", "verifier_status": "EXEC_FAIL", "exact_value": "DECK_ERR", "summary": f"Organ 42 deck error: {e}"}
+
         # Otherwise check persistent mounted Genesis organs (Organ_21+)
         return self.execute_genesis_organ(name_clean, body)
 
@@ -1779,14 +1877,15 @@ class SymbioteSafeFlagshipEngine:
             + "  - `<organ_call name=\"Organ20_SE3Kinematics\">{\"ops\":[[\"move_forward\",4],[\"pitch_up\",0]]}</organ_call>`\n"
             + "  - `<organ_call name=\"Organ30_TelemetryAudit\">audit</organ_call>` (deterministic self-audit of Law 26 triggers, acute jump volatility, & Merkle chain)\n"
             + "  - `<organ_call name=\"Organ31_RouterXRay\">atlas</organ_call>` (20-model MoE Router SVD Atlas & local Qwen4 locked-wire health card)\n"
-            + "  - `<organ_call name=\"Organ38_ChartPlotter\">{\"type\":\"bar\",\"title\":\"Chart\",\"labels\":[\"A\",\"B\"],\"values\":[10,25]}</organ_call>` (types: bar, grouped_bar, line, multi_line, scatter, pie, radar, heatmap; renders LIVE SVG chart inline in chat!)\n"
-            + "  - `<organ_call name=\"Organ39_DiagramSVG\">{\"mode\":\"graph\",\"title\":\"Graph\",\"nodes\":[\"A\",\"B\",\"C\"],\"edges\":[[\"A\",\"B\",4],[\"B\",\"C\",-2]],\"highlight_edges\":[[\"A\",\"B\"],[\"B\",\"C\"]]}</organ_call>` (modes: graph, flowchart, se3, or raw_svg; renders LIVE sanitized SVG inline!)\n"
-            + "  - `<organ_call name=\"Organ40_ImageStudio\">{\"preset\":\"fractal_julia\",\"title\":\"Julia Set\",\"palette\":\"plasma\",\"width\":640,\"height\":420}</organ_call>` (presets: fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula; renders LIVE high-res PNG inline!)\n"
-            + "  - `<organ_call name=\"Organ41_InteractiveWidget\">{\"title\":\"Interactive Demo\",\"height\":320,\"html\":\"<div>...</div>\"}</organ_call>` (renders LIVE sandboxed HTML/SVG interactive widget inline!)\n"
+            + "  - `<organ_call name=\"Organ38_ChartPlotter\">{\"type\":\"bar\",\"title\":\"Chart\",\"labels\":[\"A\",\"B\"],\"values\":[10,25]}</organ_call>` (types: bar, hbar, grouped_bar, line, spline, multi_line, scatter, pie, radar, heatmap; renders LIVE SVG chart inline in chat!)\n"
+            + "  - `<organ_call name=\"Organ39_DiagramSVG\">{\"mode\":\"mindmap\",\"title\":\"Mind Map\",\"center\":\"SymbioteOS\",\"branches\":[{\"label\":\"Law 29\",\"items\":[\"Venn-Abers\",\"E-Process\"]}]}</organ_call>` (modes: mindmap, timeline, architecture, graph, flowchart, se3, scene/raw_svg; renders LIVE sanitized vector diagram inline!)\n"
+            + "  - `<organ_call name=\"Organ40_ImageStudio\">{\"preset\":\"cosmic_horizon\",\"title\":\"Cosmic Horizon\",\"palette\":\"hyperion\",\"width\":720,\"height\":450}</organ_call>` (10 presets: cosmic_horizon, aurora_landscape, crystalline_voronoi, strange_attractor, fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula; palettes: plasma, aurora, biolum, solar, hyperion, obsidian, amber; renders LIVE high-res PNG inline!)\n"
+            + "  - `<organ_call name=\"Organ41_InteractiveWidget\">{\"template\":\"orbital_sim\",\"title\":\"Live Orbital Simulator\",\"height\":360}</organ_call>` (instant templates: conformal_explorer, orbital_sim, particle_sandbox, OR custom {\"title\":\"...\",\"height\":340,\"html\":\"...\"}; renders LIVE interactive HTML/Canvas simulator inline!)\n"
+            + "  - `<organ_call name=\"Organ42_CreativeCanvas\">{\"title\":\"Deck Title\",\"slides\":[{\"kicker\":\"01\",\"title\":\"Slide 1\",\"subtitle\":\"...\",\"bullets\":[\"Point A\",\"Point B\"],\"metrics\":[{\"label\":\"FPR\",\"value\":\"0%\"}]}]}</organ_call>` (renders LIVE interactive multi-slide glass deck with Prev/Next navigation inline!)\n"
             + "  - `<organ_call name=\"Workspace_Search\">search_term</organ_call>` or `<organ_call name=\"Workspace_Read\">rel/path.py|1|80</organ_call>`\n"
             + "  - `<organ_call name=\"Organ_21_...\">(arg_for_solve)</organ_call>` (pass single Python tuple/object for `solve(x)`)\n"
             + genesis_lines
-            + "When the user asks to plot, chart, graph, diagram, draw, visualize, create a picture/image, or build an interactive widget, IMMEDIATELY invoke Organ 38, 39, 40, or 41 via `<organ_call>` so it renders live inline!\n"
+            + "When the user asks to plot, chart, mind map, timeline, diagram, draw, visualize, create artwork/image, build an interactive simulator/widget, or design a slide deck, IMMEDIATELY invoke Organ 38, 39, 40, 41, or 42 via `<organ_call>` so it renders live inline!\n"
             + "For normal conversation, explanations, brainstorming, or self-reflection, do NOT emit `<organ_call>` and answer directly."
         )
 
@@ -1909,6 +2008,20 @@ class SymbioteSafeFlagshipEngine:
         if recommend_abstain and epistemic_badge != "VERIFIED":
             causal_triggers.append(f"LOW_CONF_ABSTAIN_GUARD(calP={cal_p:.3f})")
 
+        # Law 29 Venn-Abers Conformal Interval [p_low, p_high] + Organ 30 v3 Anytime-Valid E-Process
+        va_pred = self.venn_abers.predict(
+            verdict.p_correct,
+            has_verified_receipt=(organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"),
+            organ_eligible=organ_eligible,
+            divergence_penalty=float(cal_info["divergence_penalty"]),
+        )
+        e_anom = min(1.0, 0.45 * ssm_sh + 0.35 * (1.0 - g_agree) + (0.45 if wire_hijack else 0.0))
+        e_snap = self.e_process.observe(e_anom)
+        if e_snap.get("alarm_active"):
+            causal_triggers.append(f"EPROCESS_RUPTURE(M={e_snap['m_wealth']:.1f})")
+        copula = sense.get("copula") or apply_copula_decorrelation(fused_open_p, error_rho=0.35)
+        hedge = sense.get("hedge") or self.hedge_weighter.snapshot()
+
         p_intent_qwen = round(max(0.0, min(1.0, 1.0 - float(sense["qwen55b"]["open_chat_p"]) + (0.20 if law26_m < -0.08 else 0.0))), 4)
         p_intent_mamba = round(max(0.0, min(1.0, 1.0 - float(sense["mamba130m"]["open_chat_p"]))), 4)
 
@@ -1983,6 +2096,10 @@ class SymbioteSafeFlagshipEngine:
             "slot_throttle_bias": slot_bias,
             "wire_probe": wire_probe,
             "log_odds": log_odds,
+            "copula": copula,
+            "hedge": hedge,
+            "venn_abers": va_pred,
+            "e_process": e_snap,
             "mamba_model_id": self.mamba_model_id,
             "recalled_memories": recalled_memories,
             "palace_memories": palace_memories,
@@ -2030,6 +2147,11 @@ class SymbioteSafeFlagshipEngine:
             "wire_hijack": wire_hijack,
             "jeffreys_bits": j_bits,
             "fused_open_p": fused_open_p,
+            "copula_open_p": copula["decorrelated_open_p"],
+            "va_low": va_pred["p_low"],
+            "va_high": va_pred["p_high"],
+            "va_width": va_pred["epistemic_width"],
+            "e_wealth": e_snap["m_wealth"],
             "mamba_slot": sense["mamba130m"]["slot_name"],
             "mamba_conf": sense["mamba130m"]["conf"],
             "eff_mamba_conf": sense["mamba130m"]["eff_conf"],
@@ -2055,6 +2177,10 @@ class SymbioteSafeFlagshipEngine:
             "law26_margin": law26_m,
             "wire_z": wire_probe.get("wire_z", 0.0),
             "wire_hijack": wire_hijack,
+            "wire_provenance": wire_probe.get("provenance", "CALM"),
+            "venn_abers": va_pred,
+            "e_process": e_snap,
+            "copula": copula,
             "jeffreys_bits": j_bits,
             "fused_open_p": fused_open_p,
             "ssm_shift": ssm_sh,
@@ -2103,7 +2229,7 @@ class SymbioteSafeFlagshipEngine:
 
         # Hard History Sanitizer: strips stale Turn-1 receipt banners & old telemetry blocks before passing to Qwen4!
         msgs: list[dict[str, str]] = [{"role": "system", "content": self._build_system_prompt()}]
-        msgs.extend(sanitize_history_for_context(history, max_turns=10))
+        msgs.extend(sanitize_history_for_context(history, max_turns=8))
 
         trig_str = ",".join(causal_triggers) if causal_triggers else "NONE"
         soft_str = ",".join(soft_warnings) if soft_warnings else "NONE"
@@ -2111,18 +2237,22 @@ class SymbioteSafeFlagshipEngine:
         wq_f = float(log_odds.get("w_qwen", 0.55))
         wm_f = float(log_odds.get("w_mamba", 0.45))
         js_b = float(log_odds.get("js_div_bits", 0.0))
+        near_disp = law26_near if sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE" else "NONE_OUTSIDE_SPHERES"
         live_ctx = (
-            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v16.0 Multimodal & Law 28 Glass-Box | ConeFreeMPU={self.mpu_55b_cone_free}): "
+            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v17.0 Law 29 Conformal & Creative Studio | ConeFreeMPU={self.mpu_55b_cone_free}): "
             f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
-            f"{QWEN4_HOST_LABEL}(GPU, k=8 Full) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
+            f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c 16384) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
             f"open_chat_p={log_odds.get('qwen_open_p', sense['qwen55b']['open_chat_p']):.4f} coverage={sense['qwen55b']['organ_coverage']} "
-            f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={law26_near}, slot_bias={slot_bias:+.4f}) "
-            f"wire_z={wire_probe.get('wire_z', 0.0):.2f} wire_hijack={wire_hijack} | "
+            f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={near_disp}, slot_bias={slot_bias:+.4f}) "
+            f"WireGuard={wire_probe.get('provenance', 'CALM')} wire_hijack={wire_hijack} | "
             f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}, T={self.mamba_mpu_temp}) conf={sense['mamba130m']['conf']:.4f} eff_conf={sense['mamba130m']['eff_conf']:.4f} "
             f"open_chat_p={log_odds.get('mamba_open_p', sense['mamba130m']['open_chat_p']):.4f} shift={ssm_sh:.4f} | "
             f"CrossState={sense['cross_state']} agree_js=1-JS={g_agree:.4f} (JS_bits={js_b:.4f}) "
-            f"w_Q={wq_f:.4f} w_M={wm_f:.4f} fused_open_p={fused_open_p:.4f} Jeffreys_DJ={j_bits:.4f}bits | "
-            f"Organ18={verdict.state} ({verdict.action}) raw_P={verdict.p_correct:.4f} cal_P={cal_p:.4f} haircut={haircut_pct:.2f}% | "
+            f"w_Q={wq_f:.4f} w_M={wm_f:.4f} fused_open_p={fused_open_p:.4f} copula_open_p={copula['decorrelated_open_p']:.4f} (rho={copula['error_rho']:.2f}) "
+            f"Hedge=(wQ={hedge['w_q_hedge']:.2f},wM={hedge['w_m_hedge']:.2f}) Jeffreys_DJ={j_bits:.4f}bits | "
+            f"Organ18={verdict.state} ({verdict.action}) raw_P={verdict.p_correct:.4f} cal_P={cal_p:.4f} haircut={haircut_pct:.2f}% "
+            f"VennAbers=[{va_pred['p_low']:.4f},{va_pred['p_high']:.4f}] w={va_pred['epistemic_width']:.4f} | "
+            f"EProcess_M={e_snap['m_wealth']:.3f} (anytime_p<={e_snap['anytime_p_upper']:.4f}, alarm={e_snap['alarm_active']}) | "
             f"Law27={l27.tier} ({reasoning_budget}t) | Mode={compute_mode}]"
         )
         parts = [user_message, live_ctx]
@@ -2425,9 +2555,10 @@ class SymbioteSafeFlagshipEngine:
         }
         consistent = all(checks.values())
         summary = (
-            f"Organ 30 v2 Deterministic Audit: consistent={consistent} ({sum(checks.values())}/{len(checks)} Law 26 invariants PASS), "
+            f"Organ 30 v3 Deterministic Audit: consistent={consistent} ({sum(checks.values())}/{len(checks)} Law 29 invariants PASS), "
             f"Merkle valid={merkle_ok} (root {root_sha[:14]}, {self.hop_counter} hops), calibration haircut={haircut_pct}% "
             f"(rawP={rp:.4f} -> calP={cp:.4f}, Law27={lt.get('law27_tier', 'N/A')} {lt.get('reasoning_budget', 0)}t), "
+            f"EProcess M_t={self.e_process.snapshot()['m_wealth']} (p<={self.e_process.snapshot()['anytime_p_upper']}), "
             f"acute_jump={acute['last_jump_agree']} (max_jump={acute['max_jump_agree']}, acute_shift={acute['acute_regime_shift']}), "
             f"rolling {acute['n']}-turn mean agree={acute['mean_agree']}, mean shift={acute['mean_shift']}, "
             f"spoof_blocks={self.spoof_blocks_total}, palace_nodes={palace_sum['semantic_nodes']}."
@@ -2443,20 +2574,45 @@ class SymbioteSafeFlagshipEngine:
             "rolling_mean_agree": acute["mean_agree"],
             "rolling_mean_shift": acute["mean_shift"],
             "acute_drift": acute,
+            "e_process": self.e_process.snapshot(),
             "slot_throttler": throt_snap,
             "memory_palace": palace_sum,
             "spoof_blocks_total": self.spoof_blocks_total,
             "law26_calibrated": self.law26.calibrated,
+            "law29_wire_calibrated": self.wire_sentinel_l29.calibrated,
             "last_turn": lt,
             "summary": summary,
         }
 
+
+def _is_trusted_local_origin(host_hdr: str, origin_hdr: str) -> bool:
+    """Reject cross-site DNS-rebinding or browser CSRF POST requests to localhost."""
+    h = (host_hdr or "").strip().lower()
+    if h:
+        host_only = h.split(":", 1)[0]
+        if host_only not in ("127.0.0.1", "localhost"):
+            return False
+    o = (origin_hdr or "").strip()
+    if o:
+        try:
+            ohost = (urllib.parse.urlparse(o).hostname or "").lower()
+        except Exception:
+            return False
+        if ohost not in ("127.0.0.1", "localhost"):
+            return False
+    return True
 
 
 def make_handler(engine: SymbioteSafeFlagshipEngine):
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: Any) -> None:
             print(f"[HTTP] {self.address_string()} - {fmt % args}", flush=True)
+
+        def end_headers(self) -> None:
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            super().end_headers()
 
         def _send_json(self, code: int, obj: dict[str, Any]) -> None:
             raw = json.dumps(obj).encode("utf-8")
@@ -2494,13 +2650,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "16.0",
+                    "version": "17.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 8192 -np 1 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 Adaptive 0..2048t, Unified Law 26 MPU)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} T={engine.mamba_mpu_temp} + Law 28 JS/Log-Odds + Organs 16..41 (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 1 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 Adaptive 0..2048t, Unified Law 26/29 MPU)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} T={engine.mamba_mpu_temp} + Law 29 Conformal/E-Process + Creative Organs 16..42 (0 MB GPU VRAM)",
                     "media_count": len(media_items),
                     "media_files": media_items,
                     "mamba_model_id": engine.mamba_model_id,
@@ -2513,6 +2669,14 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                         "law26_mean_cos": round(engine.law26.benign_mean_cos_law26, 4),
                         "sink_coords": engine.law26.sink_coords,
                         "tau_floor": round(engine.law26_tau_floor, 4),
+                    },
+                    "law29": {
+                        "wire_sentinel_calibrated": engine.wire_sentinel_l29.calibrated,
+                        "benign_sink_coords": engine.wire_sentinel_l29.benign_sink_coords[:20],
+                        "calibration_sha256": engine.wire_sentinel_l29.calibration_sha256,
+                        "e_process": engine.e_process.snapshot(),
+                        "hedge": engine.hedge_weighter.snapshot(),
+                        "venn_abers_n": len(engine.venn_abers.scores),
                     },
                     "throttler": engine.slot_throttler.snapshot(),
                     "memory_palace": engine.memory_palace.summary(),
@@ -2639,7 +2803,8 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     png_bytes, meta = engine.export_genesis_qr(name)
                     self.send_response(200)
                     self.send_header("Content-Type", "image/png")
-                    self.send_header("Content-Disposition", f'inline; filename="{name}.qr.png"')
+                    safe_dl = re.sub(r"[^A-Za-z0-9._-]", "_", name)[:64] or "organ"
+                    self.send_header("Content-Disposition", f'inline; filename="{safe_dl}.qr.png"')
                     self.send_header("X-QR-Version", str(meta["version"]))
                     self.send_header("X-QR-Bytes", str(meta["compressed_bytes"]))
                     self.send_header("Content-Length", str(len(png_bytes)))
@@ -2653,6 +2818,10 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
             self.send_error(404)
 
         def do_POST(self) -> None:
+            if not _is_trusted_local_origin(self.headers.get("Host", ""), self.headers.get("Origin", "")):
+                self._send_json(403, {"ok": False, "error": "Forbidden cross-origin or non-localhost request"})
+                return
+
             def _read_json() -> dict[str, Any]:
                 length = int(self.headers.get("Content-Length", "0"))
                 return json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
@@ -3056,7 +3225,7 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main() -> int:
     engine = SymbioteSafeFlagshipEngine()
     server = ThreadedServer((HOST, PORT), make_handler(engine))
-    print(f"[SymbioteOS v16.0 Multimodal Visual & Alienware HUD Portal] Listening at http://{HOST}:{PORT}", flush=True)
+    print(f"[SymbioteOS v17.0 Hardened Law 29 Conformal & Creative Studio Portal] Listening at http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
     return 0
 

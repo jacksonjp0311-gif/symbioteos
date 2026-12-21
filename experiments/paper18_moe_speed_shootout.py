@@ -34,9 +34,9 @@ os.environ["HIP_VISIBLE_DEVICES"] = ""
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
 os.environ["ROCR_VISIBLE_DEVICES"] = ""
 
-ROOT = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbioteos")
-SRV_EXE = r"<LOCAL_HOME>\PEGASUS\runtime\llama-qwen4-b12977\llama-server.exe"
-GGUF = r"<LOCAL_HOME>\.gemini\antigravity\scratch\qwen4-cortex-v2\hf_release\gguf\Qwen4-35B-A3B-CORTEX-v2-Q4_K_M-00001-of-00003.gguf"
+ROOT = (Path.home() / ".gemini/antigravity/scratch/symbioteos")
+SRV_EXE = str(Path.home() / "runtime/llama-server.exe")
+GGUF = str(Path.home() / ".gemini/antigravity/scratch/qwen4-cortex-v2/hf_release/gguf/Qwen4-35B-A3B-CORTEX-v2-Q4_K_M-00001-of-00003.gguf")
 PORT = 18792
 
 SYS_PROMPT = (

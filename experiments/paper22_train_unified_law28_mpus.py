@@ -38,7 +38,7 @@ torch.manual_seed(202622)
 np.random.seed(202622)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SYMB_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1")
+SYMB_DIR = (Path.home() / ".gemini/antigravity/scratch/symbiote-ai-v1")
 SOCKETS_V3_SYMB = SYMB_DIR / "sockets_v3"
 SOCKETS_V3_REPO = REPO_ROOT / "sockets_v3"
 RECEIPTS_DIR = REPO_ROOT / "receipts"

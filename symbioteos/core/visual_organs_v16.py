@@ -262,6 +262,7 @@ class Organ38ChartPlotter:
             spec["x_values"] = [float(p[0]) for p in pts]
             series.append({"name": str(spec.get("series_name", "Points")), "values": [float(p[1]) for p in pts]})
 
+        # Clean horizontal/vertical bar & spline chart dispatch
         if ctype == "heatmap":
             matrix = spec.get("matrix") or spec.get("values") or []
             if not matrix or not isinstance(matrix[0], list):
@@ -276,8 +277,10 @@ class Organ38ChartPlotter:
             n_pts = sum(len(s["values"]) for s in series)
             if ctype in ("bar", "grouped_bar"):
                 svg = Organ38ChartPlotter._svg_bar(title, subtitle, labels, series, pal)
-            elif ctype in ("line", "multi_line", "area"):
-                svg = Organ38ChartPlotter._svg_line(title, subtitle, labels, series, pal, area=(ctype == "area"))
+            elif ctype in ("hbar", "horizontal_bar"):
+                svg = Organ38ChartPlotter._svg_hbar(title, subtitle, labels, series[0]["values"], pal)
+            elif ctype in ("line", "multi_line", "area", "spline"):
+                svg = Organ38ChartPlotter._svg_line(title, subtitle, labels, series, pal, area=(ctype == "area"), smooth=(ctype in ("spline", "area")))
             elif ctype == "scatter":
                 svg = Organ38ChartPlotter._svg_scatter(title, subtitle, series, spec.get("x_values"), pal)
             elif ctype in ("pie", "donut"):
@@ -366,20 +369,51 @@ class Organ38ChartPlotter:
                 ty = top - 5 if val >= 0 else top + bh + 12
                 parts.append(f'<text x="{bx + (bar_w-3)/2:.1f}" y="{ty:.1f}" text-anchor="middle" fill="{pal["text"]}" font-size="10">{val:.4g}</text>')
             cx = pL + (ci + 0.5) * group_w
-            parts.append(f'<text x="{cx:.1f}" y="{H - pB + 20}" text-anchor="middle" fill="{pal["muted"]}" font-size="10.5">{_esc(lbl[:16])}</text>')
+            # Smart two-line label wrapping so longer category labels stay crisp and legible
+            lbl_s = str(lbl).strip()
+            if len(lbl_s) > 14 and " " in lbl_s:
+                mid = len(lbl_s) // 2
+                sp_idx = min((i for i, ch in enumerate(lbl_s) if ch == " "), key=lambda i: abs(i - mid))
+                l1, l2 = lbl_s[:sp_idx].strip()[:18], lbl_s[sp_idx + 1 :].strip()[:18]
+                parts.append(f'<text x="{cx:.1f}" y="{H - pB + 16}" text-anchor="middle" fill="{pal["muted"]}" font-size="10.2">{_esc(l1)}</text>')
+                parts.append(f'<text x="{cx:.1f}" y="{H - pB + 29}" text-anchor="middle" fill="{pal["muted"]}" font-size="10.2">{_esc(l2)}</text>')
+            else:
+                parts.append(f'<text x="{cx:.1f}" y="{H - pB + 20}" text-anchor="middle" fill="{pal["muted"]}" font-size="10.5">{_esc(lbl_s[:22])}</text>')
 
         if n_ser > 1:
             lx = pL
             for si, s in enumerate(series):
                 col = pal["series"][si % len(pal["series"])]
-                parts.append(f'<rect x="{lx}" y="{H-20}" width="10" height="10" rx="2" fill="{col}"/>')
-                parts.append(f'<text x="{lx+15}" y="{H-11}" fill="{pal["text"]}" font-size="10.5">{_esc(s["name"][:18])}</text>')
+                parts.append(f'<rect x="{lx}" y="{H-16}" width="10" height="10" rx="2" fill="{col}"/>')
+                parts.append(f'<text x="{lx+15}" y="{H-7}" fill="{pal["text"]}" font-size="10.5">{_esc(s["name"][:18])}</text>')
                 lx += 135
         parts.append("</svg>")
         return "".join(parts)
 
     @staticmethod
-    def _svg_line(title: str, subtitle: str, labels: list[str], series: list[dict[str, Any]], pal: dict[str, Any], area: bool = False) -> str:
+    def _svg_hbar(title: str, subtitle: str, labels: list[str], values: list[float], pal: dict[str, Any]) -> str:
+        n = len(values)
+        W = 860
+        row_h = 38
+        pL, pR, pT, pB = 180, 74, 72, 28
+        H = max(260, pT + n * row_h + pB)
+        pw = W - pL - pR
+        vmax = max([abs(v) for v in values] or [1.0]) or 1.0
+        parts = [Organ38ChartPlotter._header(W, H, title, subtitle, pal)]
+        for i, val in enumerate(values):
+            y = pT + i * row_h
+            lbl = labels[i] if i < len(labels) else f"Item {i+1}"
+            col = pal["series"][i % len(pal["series"])]
+            bw = max(4.0, (max(0.0, val) / vmax) * pw)
+            parts.append(f'<text x="{pL-12}" y="{y+20}" text-anchor="end" fill="{pal["text"]}" font-size="11.2">{_esc(lbl[:24])}</text>')
+            parts.append(f'<rect x="{pL}" y="{y+6}" width="{pw}" height="20" rx="6" fill="{pal["grid"]}" fill-opacity="0.35"/>')
+            parts.append(f'<rect x="{pL}" y="{y+6}" width="{bw:.1f}" height="20" rx="6" fill="{col}" fill-opacity="0.9"/>')
+            parts.append(f'<text x="{pL+bw+8:.1f}" y="{y+20}" fill="{pal["text"]}" font-size="11" font-weight="700">{val:.4g}</text>')
+        parts.append("</svg>")
+        return "".join(parts)
+
+    @staticmethod
+    def _svg_line(title: str, subtitle: str, labels: list[str], series: list[dict[str, Any]], pal: dict[str, Any], area: bool = False, smooth: bool = False) -> str:
         W, H = 860, 400
         pL, pR, pT, pB = 68, 28, 76, 62
         pw, ph = W - pL - pR, H - pT - pB
@@ -402,13 +436,27 @@ class Organ38ChartPlotter:
         for si, s in enumerate(series):
             col = pal["series"][si % len(pal["series"])]
             pts = [(x_at(i), y_at(v)) for i, v in enumerate(s["values"])]
-            d_path = " ".join(f"{'M' if i==0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(pts))
+            if smooth and len(pts) >= 3:
+                segs = [f"M{pts[0][0]:.1f},{pts[0][1]:.1f}"]
+                for i in range(len(pts) - 1):
+                    p0 = pts[max(0, i - 1)]
+                    p1 = pts[i]
+                    p2 = pts[i + 1]
+                    p3 = pts[min(len(pts) - 1, i + 2)]
+                    c1x = p1[0] + (p2[0] - p0[0]) / 6.0
+                    c1y = p1[1] + (p2[1] - p0[1]) / 6.0
+                    c2x = p2[0] - (p3[0] - p1[0]) / 6.0
+                    c2y = p2[1] - (p3[1] - p1[1]) / 6.0
+                    segs.append(f"C{c1x:.1f},{c1y:.1f} {c2x:.1f},{c2y:.1f} {p2[0]:.1f},{p2[1]:.1f}")
+                d_path = " ".join(segs)
+            else:
+                d_path = " ".join(f"{'M' if i==0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(pts))
             if area and len(pts) >= 2:
                 a_path = d_path + f" L{pts[-1][0]:.1f},{pT+ph:.1f} L{pts[0][0]:.1f},{pT+ph:.1f} Z"
-                parts.append(f'<path d="{a_path}" fill="{col}" fill-opacity="0.16"/>')
-            parts.append(f'<path d="{d_path}" fill="none" stroke="{col}" stroke-width="2.6"/>')
+                parts.append(f'<path d="{a_path}" fill="{col}" fill-opacity="0.18"/>')
+            parts.append(f'<path d="{d_path}" fill="none" stroke="{col}" stroke-width="2.7"/>')
             for i, (x, y) in enumerate(pts):
-                parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{col}" stroke="{pal["bg0"]}" stroke-width="1.4"><title>{_esc(s["name"])} [{i}]: {s["values"][i]}</title></circle>')
+                parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.2" fill="{col}" stroke="{pal["bg0"]}" stroke-width="1.4"><title>{_esc(s["name"])} [{i}]: {s["values"][i]}</title></circle>')
 
         step = max(1, len(labels) // 10)
         for i in range(0, len(labels), step):
@@ -562,7 +610,13 @@ class Organ39DiagramSVG:
                 svg = Organ39DiagramSVG._render_flowchart(title, spec, pal)
             elif mode == "se3":
                 svg = Organ39DiagramSVG._render_se3(title, spec, pal)
-            elif mode == "raw_svg" and spec.get("svg"):
+            elif mode == "mindmap":
+                svg = Organ39DiagramSVG._render_mindmap(title, spec, pal)
+            elif mode == "timeline":
+                svg = Organ39DiagramSVG._render_timeline(title, spec, pal)
+            elif mode == "architecture":
+                svg = Organ39DiagramSVG._render_architecture(title, spec, pal)
+            elif mode in ("raw_svg", "scene", "creative_svg") and spec.get("svg"):
                 svg, stripped_items = sanitize_svg_markup(str(spec["svg"]))
             else:
                 svg = Organ39DiagramSVG._render_graph(title, spec, pal)
@@ -714,6 +768,123 @@ class Organ39DiagramSVG:
         parts.append("</svg>")
         return "".join(parts)
 
+    @staticmethod
+    def _render_mindmap(title: str, spec: dict[str, Any], pal: dict[str, Any]) -> str:
+        center_lbl = str(spec.get("center") or title)[:26]
+        branches = spec.get("branches") or [
+            {"label": "Epistemics", "children": ["Venn-Abers", "E-Process"]},
+            {"label": "Geometry", "children": ["Mahalanobis", "Grassmannian"]},
+            {"label": "Creativity", "children": ["Mind Maps", "Art Studio"]},
+        ]
+        W, H = 900, 500
+        cx, cy = W / 2.0, H / 2.0 + 12.0
+        parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="-apple-system, Segoe UI, ui-monospace, sans-serif">',
+            f'<defs><radialGradient id="mmbg" cx="50%" cy="50%" r="65%"><stop offset="0%" stop-color="{pal["bg1"]}"/><stop offset="100%" stop-color="{pal["bg0"]}"/></radialGradient></defs>',
+            f'<rect width="{W}" height="{H}" rx="16" fill="url(#mmbg)" stroke="{pal["grid"]}" stroke-width="1.4"/>',
+            f'<text x="26" y="34" fill="{pal["text"]}" font-size="15" font-weight="700">{_esc(title)}</text>',
+        ]
+        nb = max(1, len(branches))
+        r1x, r1y = 210.0, 148.0
+        for i, br in enumerate(branches):
+            ang = -math.pi / 2.0 + 2.0 * math.pi * i / nb
+            bx = cx + r1x * math.cos(ang)
+            by = cy + r1y * math.sin(ang)
+            col = pal["series"][i % len(pal["series"])]
+            lbl = br["label"] if isinstance(br, dict) else str(br)
+            children = (br.get("children") or []) if isinstance(br, dict) else []
+            # Organic curved cubic Bezier tendril from hub to branch pod
+            mx1, my1 = cx + 0.45 * (bx - cx), cy + 0.15 * (by - cy)
+            mx2, my2 = cx + 0.65 * (bx - cx), by
+            parts.append(f'<path d="M{cx:.1f},{cy:.1f} C{mx1:.1f},{my1:.1f} {mx2:.1f},{my2:.1f} {bx:.1f},{by:.1f}" fill="none" stroke="{col}" stroke-width="2.6" stroke-opacity="0.78"/>')
+            nc = len(children)
+            for j, ch in enumerate(children[:5]):
+                spread = 0.56 if nc > 1 else 0.0
+                c_ang = ang + (j - (nc - 1) / 2.0) * (spread / max(1, nc - 1)) * 1.35
+                lx = bx + 132.0 * math.cos(c_ang)
+                ly = by + 76.0 * math.sin(c_ang)
+                lx = max(72.0, min(W - 72.0, lx))
+                ly = max(62.0, min(H - 28.0, ly))
+                parts.append(f'<line x1="{bx:.1f}" y1="{by:.1f}" x2="{lx:.1f}" y2="{ly:.1f}" stroke="{col}" stroke-width="1.5" stroke-opacity="0.55" stroke-dasharray="3,2"/>')
+                parts.append(f'<rect x="{lx-64:.1f}" y="{ly-13:.1f}" width="128" height="26" rx="13" fill="{pal["panel"]}" stroke="{col}" stroke-width="1.2"/>')
+                parts.append(f'<text x="{lx:.1f}" y="{ly+4:.1f}" text-anchor="middle" fill="{pal["text"]}" font-size="10.6">{_esc(str(ch)[:19])}</text>')
+            parts.append(f'<rect x="{bx-74:.1f}" y="{by-18:.1f}" width="148" height="36" rx="18" fill="{pal["panel"]}" stroke="{col}" stroke-width="2.2"/>')
+            parts.append(f'<text x="{bx:.1f}" y="{by+5:.1f}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">{_esc(str(lbl)[:20])}</text>')
+        parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="96" ry="34" fill="{pal["series"][0]}" fill-opacity="0.16"/>')
+        parts.append(f'<rect x="{cx-86:.1f}" y="{cy-26:.1f}" width="172" height="52" rx="26" fill="{pal["panel"]}" stroke="{pal["series"][0]}" stroke-width="2.6"/>')
+        parts.append(f'<text x="{cx:.1f}" y="{cy+5:.1f}" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="750">{_esc(center_lbl)}</text>')
+        parts.append("</svg>")
+        return "".join(parts)
+
+    @staticmethod
+    def _render_timeline(title: str, spec: dict[str, Any], pal: dict[str, Any]) -> str:
+        items = spec.get("events") or spec.get("milestones") or [
+            {"tag": "v14", "label": "OVIP Proofs", "desc": ".symproof replay"},
+            {"tag": "v15", "label": "Law 28", "desc": "-80% false div"},
+            {"tag": "v16", "label": "Visuals", "desc": "Organs 38-41"},
+            {"tag": "v17", "label": "Law 29", "desc": "Conformal + Deck"},
+        ]
+        n = max(2, len(items))
+        W = max(860, 175 * n + 80)
+        H = 310
+        y_mid = 165.0
+        parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="-apple-system, Segoe UI, ui-monospace, sans-serif">',
+            f'<rect width="{W}" height="{H}" rx="16" fill="{pal["bg0"]}" stroke="{pal["grid"]}" stroke-width="1.4"/>',
+            f'<text x="26" y="34" fill="{pal["text"]}" font-size="15.5" font-weight="700">{_esc(title)}</text>',
+            f'<line x1="60" y1="{y_mid}" x2="{W-60}" y2="{y_mid}" stroke="{pal["series"][0]}" stroke-width="3" stroke-opacity="0.5"/>',
+        ]
+        for i, it in enumerate(items):
+            x = 90.0 + (W - 180.0) * (i / max(1, n - 1))
+            col = pal["series"][i % len(pal["series"])]
+            tag = str(it.get("tag", f"#{i+1}")) if isinstance(it, dict) else f"#{i+1}"
+            lbl = str(it.get("label", "")) if isinstance(it, dict) else str(it)
+            desc = str(it.get("desc", "")) if isinstance(it, dict) else ""
+            up = (i % 2 == 0)
+            cy_card = y_mid - 74 if up else y_mid + 34
+            parts.append(f'<line x1="{x:.1f}" y1="{y_mid}" x2="{x:.1f}" y2="{cy_card + (46 if up else 0):.1f}" stroke="{col}" stroke-width="1.8"/>')
+            parts.append(f'<circle cx="{x:.1f}" cy="{y_mid}" r="10" fill="{pal["panel"]}" stroke="{col}" stroke-width="2.6"/>')
+            parts.append(f'<rect x="{x-74:.1f}" y="{cy_card:.1f}" width="148" height="58" rx="11" fill="{pal["panel"]}" stroke="{col}" stroke-width="1.5"/>')
+            parts.append(f'<text x="{x:.1f}" y="{cy_card+17:.1f}" text-anchor="middle" fill="{col}" font-size="10.2" font-weight="700">{_esc(tag[:16])}</text>')
+            parts.append(f'<text x="{x:.1f}" y="{cy_card+34:.1f}" text-anchor="middle" fill="#fff" font-size="11.8" font-weight="700">{_esc(lbl[:18])}</text>')
+            if desc:
+                parts.append(f'<text x="{x:.1f}" y="{cy_card+49:.1f}" text-anchor="middle" fill="{pal["muted"]}" font-size="9.8">{_esc(desc[:22])}</text>')
+        parts.append("</svg>")
+        return "".join(parts)
+
+    @staticmethod
+    def _render_architecture(title: str, spec: dict[str, Any], pal: dict[str, Any]) -> str:
+        layers = spec.get("layers") or [
+            {"name": "Human Interface Layer", "nodes": ["Alienware HUD", "Visual Studio", "Slide Deck"]},
+            {"name": "Dual-Species Sensing", "nodes": ["Qwen4-55.5B GPU", "Mamba-370M CPU", "Law 29 Fusion"]},
+            {"name": "Deterministic Organs", "nodes": ["15 QR Organs", "Visual Organs 38-42", "Merkle DAG"]},
+        ]
+        W = 880
+        lh = 98
+        H = max(320, 74 + len(layers) * lh + 26)
+        parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="ui-monospace, Segoe UI, sans-serif">',
+            f'<rect width="{W}" height="{H}" rx="16" fill="{pal["bg0"]}" stroke="{pal["grid"]}" stroke-width="1.4"/>',
+            f'<text x="26" y="34" fill="{pal["text"]}" font-size="15.5" font-weight="700">{_esc(title)}</text>',
+        ]
+        for li, lay in enumerate(layers):
+            y = 58 + li * lh
+            col = pal["series"][li % len(pal["series"])]
+            lname = str(lay.get("name", f"Layer {li+1}")) if isinstance(lay, dict) else f"Layer {li+1}"
+            nodes = (lay.get("nodes") or []) if isinstance(lay, dict) else [str(lay)]
+            parts.append(f'<rect x="24" y="{y}" width="{W-48}" height="78" rx="12" fill="{pal["panel"]}" stroke="{col}" stroke-opacity="0.55" stroke-width="1.5"/>')
+            parts.append(f'<text x="38" y="{y+20}" fill="{col}" font-size="11" font-weight="700">{_esc(lname[:40])}</text>')
+            nn = max(1, len(nodes))
+            bw = min(210.0, (W - 88.0 - 12.0 * (nn - 1)) / nn)
+            for ni, nd in enumerate(nodes):
+                bx = 38.0 + ni * (bw + 12.0)
+                parts.append(f'<rect x="{bx:.1f}" y="{y+30}" width="{bw:.1f}" height="36" rx="8" fill="{pal["bg1"]}" stroke="{col}" stroke-width="1.3"/>')
+                parts.append(f'<text x="{bx+bw/2:.1f}" y="{y+52}" text-anchor="middle" fill="#fff" font-size="11.2" font-weight="600">{_esc(str(nd)[:22])}</text>')
+            if li + 1 < len(layers):
+                parts.append(f'<line x1="{W/2}" y1="{y+78}" x2="{W/2}" y2="{y+lh}" stroke="{col}" stroke-width="2.2" stroke-dasharray="4,3"/>')
+        parts.append("</svg>")
+        return "".join(parts)
+
 
 # =============================================================================
 # ORGAN 40: HIGH-RES PROCEDURAL 24-BIT PNG IMAGE STUDIO (0 MB GPU VRAM!)
@@ -732,6 +903,22 @@ class Organ40ImageStudio:
             r = np.clip(12 + 243 * (tc ** 0.72), 0, 255)
             g = np.clip(9 + 185 * (tc ** 1.25), 0, 255)
             b = np.clip(6 + 90 * (tc ** 2.4), 0, 255)
+        elif palette == "plasma":
+            r = np.clip(14 + 240 * np.sin(tc * math.pi * 0.85) ** 1.2 + 70 * np.maximum(0.0, tc - 0.65), 0, 255)
+            g = np.clip(8 + 235 * (tc ** 1.9), 0, 255)
+            b = np.clip(48 + 185 * np.sin(tc * math.pi) * (1.0 - 0.55 * tc), 0, 255)
+        elif palette == "aurora":
+            r = np.clip(6 + 150 * np.maximum(0.0, tc - 0.55) * 2.2 + 45 * np.sin(tc * 3.14), 0, 255)
+            g = np.clip(14 + 240 * (tc ** 0.78), 0, 255)
+            b = np.clip(28 + 215 * (0.45 + 0.55 * np.cos((tc - 0.3) * 2.8)) * (tc ** 0.5), 0, 255)
+        elif palette == "biolum":
+            r = np.clip(4 + 145 * (tc ** 2.1), 0, 255)
+            g = np.clip(18 + 235 * (tc ** 0.72), 0, 255)
+            b = np.clip(36 + 218 * (tc ** 0.52), 0, 255)
+        elif palette == "solar":
+            r = np.clip(14 + 241 * (tc ** 0.55), 0, 255)
+            g = np.clip(6 + 220 * (tc ** 1.35), 0, 255)
+            b = np.clip(6 + 195 * (tc ** 2.9), 0, 255)
         elif palette == "hyperion":
             r = np.clip(6 + 190 * (tc ** 1.7) + 55 * np.sin(tc * math.pi), 0, 255)
             g = np.clip(12 + 235 * (tc ** 0.85), 0, 255)
@@ -842,6 +1029,135 @@ class Organ40ImageStudio:
                 amp += np.cos(d * 18.0) / (1.0 + d * 1.8)
             field = (amp - amp.min()) / max(1e-6, amp.max() - amp.min())
             rgb = Organ40ImageStudio._colormap(field ** 0.85, palette)
+        elif preset in ("cosmic_horizon", "exoplanet", "planet"):
+            # Ringed alien planet + atmospheric crescent + dual suns + mirrored ocean horizon
+            rng = np.random.default_rng(seed)
+            horizon_y = 0.28
+            sky = ny < horizon_y
+            rgb_f = np.zeros((H, W, 3), dtype=np.float64)
+            # Deep twilight sky gradient
+            sky_t = np.clip((horizon_y - ny) / 1.35, 0.0, 1.0)
+            rgb_f[:, :, 0] = 10 + 48 * (1.0 - sky_t) ** 2.2
+            rgb_f[:, :, 1] = 14 + 78 * (1.0 - sky_t) ** 1.6
+            rgb_f[:, :, 2] = 32 + 128 * (1.0 - sky_t) ** 1.1
+            # Starfield in upper sky
+            stars = (rng.random((H, W)) > 0.9955) & sky
+            rgb_f[stars] += 195.0
+            # Distant glowing cyan-amber sun near horizon
+            ds = np.sqrt((nx + 0.58) ** 2 + (ny - 0.16) ** 2)
+            sun_glow = np.exp(-ds * 4.5)
+            rgb_f[:, :, 0] += 245 * sun_glow
+            rgb_f[:, :, 1] += 185 * sun_glow
+            rgb_f[:, :, 2] += 120 * np.exp(-ds * 2.4)
+            # Giant ringed exoplanet in upper right
+            px0, py0, pr = 0.28, -0.24, 0.42
+            dp = np.sqrt((nx - px0) ** 2 + (ny - py0) ** 2)
+            in_p = (dp < pr) & sky
+            # Atmospheric rim & banded surface shading
+            lz = np.sqrt(np.maximum(0.0, pr * pr - dp * dp)) / pr
+            lit = np.clip(-0.55 * (nx - px0) / pr + 0.35 * (ny - py0) / pr + 0.65 * lz, 0.0, 1.0)
+            bands = 0.82 + 0.18 * np.sin((ny - py0) * 26.0 + np.sin((nx - px0) * 7.0))
+            rim = np.exp(-np.abs(dp - pr) * 32.0) * (dp >= pr * 0.92) * sky
+            rgb_f[in_p, 0] = 20 + 175 * lit[in_p] * bands[in_p]
+            rgb_f[in_p, 1] = 34 + 195 * lit[in_p] * bands[in_p]
+            rgb_f[in_p, 2] = 68 + 185 * (lit[in_p] ** 0.7)
+            rgb_f[:, :, 0] += 80 * rim
+            rgb_f[:, :, 1] += 210 * rim
+            rgb_f[:, :, 2] += 255 * rim
+            # Tilted planetary rings
+            rx = (nx - px0) * 0.92 + (ny - py0) * 0.38
+            ry = -(nx - px0) * 0.38 + (ny - py0) * 0.92
+            ring_r = np.sqrt((rx / 1.95) ** 2 + (ry / 0.36) ** 2)
+            ring_m = (ring_r > 0.36) & (ring_r < 0.62) & sky & (~in_p | (ry > 0))
+            ring_band = 0.5 + 0.5 * np.sin(ring_r * 85.0)
+            rgb_f[ring_m, 0] = np.clip(rgb_f[ring_m, 0] + 150 * ring_band[ring_m], 0, 255)
+            rgb_f[ring_m, 1] = np.clip(rgb_f[ring_m, 1] + 190 * ring_band[ring_m], 0, 255)
+            rgb_f[ring_m, 2] = np.clip(rgb_f[ring_m, 2] + 235 * ring_band[ring_m], 0, 255)
+            # Mirrored shimmering ocean below horizon
+            water = ~sky
+            wy = np.maximum(0.01, ny - horizon_y)
+            ripple = np.sin(nx * 28.0 + 3.2 / wy) * 0.5 + 0.5
+            w_sun = np.exp(-((nx + 0.58) ** 2) / (0.04 + 0.35 * wy)) * (0.45 + 0.55 * ripple)
+            rgb_f[water, 0] = 8 + 195 * w_sun[water] + 18 * ripple[water]
+            rgb_f[water, 1] = 16 + 155 * w_sun[water] + 42 * ripple[water]
+            rgb_f[water, 2] = 34 + 135 * w_sun[water] + 72 * ripple[water]
+            rgb = np.clip(rgb_f, 0, 255).astype(np.uint8)
+        elif preset in ("aurora_landscape", "aurora"):
+            # Flowing northern lights ribbons over alpine mountain silhouettes & mirror lake
+            rng = np.random.default_rng(seed)
+            rgb_f = np.zeros((H, W, 3), dtype=np.float64)
+            water_y = 0.38
+            sky = ny < water_y
+            rgb_f[:, :, 0] = 4 + 10 * np.clip(ny + 1.0, 0, 1)
+            rgb_f[:, :, 1] = 8 + 20 * np.clip(ny + 1.0, 0, 1)
+            rgb_f[:, :, 2] = 18 + 38 * np.clip(ny + 1.0, 0, 1)
+            stars = (rng.random((H, W)) > 0.996) & sky
+            rgb_f[stars] += 180.0
+            # Multi-band waving aurora curtains
+            curtain1 = np.exp(-((ny + 0.30 - 0.18 * np.sin(nx * 2.4 + 0.4)) / 0.16) ** 2) * (0.6 + 0.4 * np.sin(nx * 14.0 + ny * 6.0))
+            curtain2 = np.exp(-((ny + 0.10 - 0.14 * np.cos(nx * 3.1 - 0.8)) / 0.13) ** 2) * (0.6 + 0.4 * np.cos(nx * 18.0 - ny * 5.0))
+            rgb_f[:, :, 0] += (45 * curtain1 + 145 * curtain2) * sky
+            rgb_f[:, :, 1] += (235 * curtain1 + 95 * curtain2) * sky
+            rgb_f[:, :, 2] += (165 * curtain1 + 245 * curtain2) * sky
+            # Layered silhouetted alpine ridges
+            m1 = 0.28 - 0.26 * np.abs(np.sin(nx * 1.65 + 0.5)) - 0.08 * np.cos(nx * 5.2)
+            m2 = 0.34 - 0.17 * np.abs(np.cos(nx * 2.3 - 0.4)) - 0.05 * np.sin(nx * 7.8)
+            in_m1 = (ny >= m1) & sky
+            in_m2 = (ny >= m2) & sky
+            rgb_f[in_m1] = np.array([10.0, 18.0, 30.0])
+            rgb_f[in_m2] = np.array([5.0, 9.0, 16.0])
+            # Reflective water mirror below water_y
+            water = ~sky
+            ref_y = np.clip((water_y - (ny - water_y) * 1.25), -0.95, water_y - 0.01)
+            rc1 = np.exp(-((ref_y + 0.30 - 0.18 * np.sin(nx * 2.4 + 0.4)) / 0.18) ** 2)
+            rc2 = np.exp(-((ref_y + 0.10 - 0.14 * np.cos(nx * 3.1 - 0.8)) / 0.15) ** 2)
+            shimmer = 0.55 + 0.45 * np.sin((ny - water_y) * 95.0 + nx * 8.0)
+            rgb_f[water, 0] = 6 + (32 * rc1[water] + 95 * rc2[water]) * shimmer[water]
+            rgb_f[water, 1] = 12 + (175 * rc1[water] + 72 * rc2[water]) * shimmer[water]
+            rgb_f[water, 2] = 24 + (135 * rc1[water] + 185 * rc2[water]) * shimmer[water]
+            rgb = np.clip(rgb_f, 0, 255).astype(np.uint8)
+        elif preset in ("crystalline_voronoi", "voronoi", "crystal"):
+            # Iridescent stained-glass Voronoi crystal facets with rim glow
+            rng = np.random.default_rng(seed)
+            n_cells = max(12, min(42, int(spec.get("cells", 26))))
+            px_c = rng.uniform(-1.35, 1.35, size=n_cells)
+            py_c = rng.uniform(-0.98, 0.98, size=n_cells)
+            d1 = np.full((H, W), 1e9, dtype=np.float64)
+            d2 = np.full((H, W), 1e9, dtype=np.float64)
+            cid = np.zeros((H, W), dtype=np.int32)
+            for ci in range(n_cells):
+                dist = np.sqrt((nx - px_c[ci]) ** 2 + (ny - py_c[ci]) ** 2)
+                m1 = dist < d1
+                d2 = np.where(m1, d1, np.minimum(d2, dist))
+                cid = np.where(m1, ci, cid)
+                d1 = np.where(m1, dist, d1)
+            edge = np.exp(-np.maximum(0.0, d2 - d1) * 28.0)
+            facet = ((cid % 9) / 9.0) * 0.55 + (1.0 - np.clip(d1 * 1.4, 0.0, 1.0)) * 0.30
+            field = np.clip(facet + 0.55 * edge, 0.0, 1.0)
+            rgb = Organ40ImageStudio._colormap(field, palette if palette != "hyperion" else "biolum")
+        elif preset in ("strange_attractor", "clifford", "attractor"):
+            # 120,000-point Clifford chaotic attractor density map with HDR log tone-mapping
+            a = float(spec.get("a", -1.4))
+            b = float(spec.get("b", 1.6))
+            c_p = float(spec.get("c", 1.0))
+            d_p = float(spec.get("d", 0.7))
+            n_pts = 120000
+            xs = np.empty(n_pts, dtype=np.float64)
+            ys = np.empty(n_pts, dtype=np.float64)
+            x0, y0 = 0.1, 0.1
+            for k in range(n_pts):
+                xn = math.sin(a * y0) + c_p * math.cos(a * x0)
+                yn = math.sin(b * x0) + d_p * math.cos(b * y0)
+                x0, y0 = xn, yn
+                xs[k], ys[k] = x0, y0
+            xmin, xmax = float(xs.min()), float(xs.max())
+            ymin, ymax = float(ys.min()), float(ys.max())
+            ix = np.clip(((xs - xmin) / max(1e-6, xmax - xmin) * (W - 24) + 12).astype(int), 0, W - 1)
+            iy = np.clip(((ys - ymin) / max(1e-6, ymax - ymin) * (H - 24) + 12).astype(int), 0, H - 1)
+            hist = np.zeros((H, W), dtype=np.float64)
+            np.add.at(hist, (iy, ix), 1.0)
+            field = np.log1p(hist) / max(1e-6, float(np.log1p(hist.max())))
+            rgb = Organ40ImageStudio._colormap(np.clip(field ** 0.75, 0.0, 1.0), palette if palette != "hyperion" else "plasma")
         else:  # neural_nebula (default cosmic dual-species artwork)
             rng = np.random.default_rng(seed)
             r = np.sqrt(nx * nx + ny * ny)
@@ -891,7 +1207,69 @@ class Organ40ImageStudio:
 # =============================================================================
 
 class Organ41InteractiveWidget:
-    """Renders strictly sanitized live HTML/SVG/JS widgets inside locked inline iframes."""
+    """
+    Renders strictly sanitized live HTML/SVG/JS interactive applets & simulations
+    inside locked inline iframes. Supports freeform HTML/Canvas/JS OR rich
+    built-in templates (`particle_sandbox`, `conformal_explorer`, `orbital_sim`).
+    """
+
+    @staticmethod
+    def _template_html(tpl: str, title: str) -> str:
+        if tpl == "conformal_explorer":
+            return (
+                "<div style='display:flex;flex-direction:column;gap:12px'>"
+                "<div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px'>"
+                f"<strong style='color:#38bdf8;font-size:15px'>{_esc(title)}</strong>"
+                "<span id='badge' style='padding:3px 10px;border-radius:99px;background:rgba(56,189,248,0.18);color:#7dd3fc;font-family:monospace;font-size:12px'>Interval</span></div>"
+                "<div style='display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12.5px'>"
+                "<label>Raw Confidence (P): <strong id='vP'>0.84</strong><input id='sP' type='range' min='10' max='99' value='84' style='width:100%'/></label>"
+                "<label>Error Correlation (rho): <strong id='vR'>0.35</strong><input id='sR' type='range' min='0' max='90' value='35' style='width:100%'/></label>"
+                "<label>Calibration Samples (N): <strong id='vN'>24</strong><input id='sN' type='range' min='2' max='200' value='24' style='width:100%'/></label>"
+                "<label>Mamba SSM Shift: <strong id='vS'>0.20</strong><input id='sS' type='range' min='0' max='80' value='20' style='width:100%'/></label>"
+                "</div>"
+                "<canvas id='cv' width='680' height='150' style='width:100%;height:150px;border-radius:10px;background:#040812;border:1px solid #1e293b'></canvas>"
+                "<div id='out' style='font-family:monospace;font-size:12px;color:#cbd5e1'></div></div>"
+                "<script>const sP=document.getElementById('sP'),sR=document.getElementById('sR'),sN=document.getElementById('sN'),sS=document.getElementById('sS'),cv=document.getElementById('cv'),ctx=cv.getContext('2d');"
+                "function draw(){const p=sP.value/100,rho=sR.value/100,n=+sN.value,sh=sS.value/100;document.getElementById('vP').textContent=p.toFixed(2);document.getElementById('vR').textContent=rho.toFixed(2);document.getElementById('vN').textContent=n;document.getElementById('vS').textContent=sh.toFixed(2);"
+                "const beta=1/(1+rho),z=Math.log(p/(1-p))*beta,pDec=1/(1+Math.exp(-z)),w=Math.max(0.03,Math.min(0.45,1.25/Math.sqrt(n+2)+0.35*Math.max(0,sh-0.25)));"
+                "const pLo=Math.max(0.02,pDec-w*0.6),pHi=Math.min(0.99,pDec+w*0.4);"
+                "ctx.clearRect(0,0,680,150);ctx.strokeStyle='#1e293b';for(let i=0;i<=10;i++){const x=40+i*60;ctx.beginPath();ctx.moveTo(x,20);ctx.lineTo(x,110);ctx.stroke();ctx.fillStyle='#64748b';ctx.font='10px monospace';ctx.fillText((i*10)+'%',x-10,130);}"
+                "const xLo=40+pLo*600,xHi=40+pHi*600,xMid=40+pDec*600;ctx.fillStyle='rgba(56,189,248,0.28)';ctx.fillRect(xLo,44,Math.max(4,xHi-xLo),40);ctx.strokeStyle='#38bdf8';ctx.lineWidth=2;ctx.strokeRect(xLo,44,Math.max(4,xHi-xLo),40);"
+                "ctx.fillStyle='#4ade80';ctx.beginPath();ctx.arc(xMid,64,7,0,6.283);ctx.fill();"
+                "document.getElementById('badge').textContent=`[${pLo.toFixed(3)}, ${pHi.toFixed(3)}] width=${(pHi-pLo).toFixed(3)}`;"
+                "document.getElementById('out').textContent=`Copula beta = 1/(1+rho) = ${beta.toFixed(3)} | Decorrelated P = ${pDec.toFixed(3)} | Venn-Abers Epistemic Band = [${pLo.toFixed(3)}, ${pHi.toFixed(3)}]`;}"
+                "[sP,sR,sN,sS].forEach(el=>el.addEventListener('input',draw));draw();</script>"
+            )
+        if tpl == "orbital_sim":
+            return (
+                "<div style='display:flex;flex-direction:column;gap:8px'>"
+                "<div style='display:flex;justify-content:space-between;align-items:center'>"
+                f"<strong style='color:#38bdf8;font-size:14.5px'>{_esc(title)}</strong>"
+                "<div style='display:flex;gap:8px;align-items:center;font-size:12px'><label>Gravity <input id='g' type='range' min='1' max='12' value='5'/></label><button id='rst' style='background:#1e293b;color:#fff;border:1px solid #38bdf8;border-radius:7px;padding:3px 9px;cursor:pointer'>Reset</button></div></div>"
+                "<canvas id='c' width='680' height='260' style='width:100%;height:260px;border-radius:10px;background:#030712;border:1px solid #1e293b;cursor:crosshair'></canvas>"
+                "<div style='font-family:monospace;font-size:11px;color:#94a3b8'>Click anywhere on canvas to launch a new orbiting body around the dual-species core.</div></div>"
+                "<script>const c=document.getElementById('c'),x=c.getContext('2d'),gEl=document.getElementById('g');let bs=[];"
+                "function seed(){bs=[{x:340,y:65,vx:2.35,vy:0,col:'#38bdf8',tr:[]},{x:340,y:215,vx:-2.1,vy:0,col:'#4ade80',tr:[]},{x:195,y:130,vx:0,vy:1.95,col:'#a78bfa',tr:[]}];}seed();"
+                "c.onclick=e=>{const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*680,py=(e.clientY-r.top)/r.height*260,dx=px-340,dy=py-130,d=Math.max(25,Math.hypot(dx,dy)),v=Math.sqrt((+gEl.value*90)/d);bs.push({x:px,y:py,vx:-dy/d*v,vy:dx/d*v,col:['#38bdf8','#4ade80','#f59e0b','#f472b6'][bs.length%4],tr:[]});};"
+                "document.getElementById('rst').onclick=seed;"
+                "function step(){x.fillStyle='rgba(3,7,18,0.22)';x.fillRect(0,0,680,260);x.beginPath();x.arc(340,130,11,0,6.283);x.fillStyle='#f59e0b';x.fill();"
+                "const G=+gEl.value*90;bs.forEach(b=>{const dx=340-b.x,dy=130-b.y,d2=Math.max(400,dx*dx+dy*dy),d=Math.sqrt(d2),a=G/d2;b.vx+=dx/d*a;b.vy+=dy/d*a;b.x+=b.vx;b.y+=b.vy;b.tr.push([b.x,b.y]);if(b.tr.length>45)b.tr.shift();"
+                "x.strokeStyle=b.col+'66';x.beginPath();b.tr.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();x.beginPath();x.arc(b.x,b.y,4.5,0,6.283);x.fillStyle=b.col;x.fill();});requestAnimationFrame(step);}step();</script>"
+            )
+        # Default interactive particle_sandbox
+        return (
+            "<div style='display:flex;flex-direction:column;gap:8px'>"
+            "<div style='display:flex;justify-content:space-between;align-items:center'>"
+            f"<strong style='color:#38bdf8;font-size:14.5px'>{_esc(title)}</strong>"
+            "<span style='font-family:monospace;font-size:11px;color:#94a3b8'>Move cursor or click to attract glowing harmonic particles</span></div>"
+            "<canvas id='c' width='680' height='260' style='width:100%;height:260px;border-radius:10px;background:#030712;border:1px solid #1e293b'></canvas></div>"
+            "<script>const c=document.getElementById('c'),x=c.getContext('2d');let mx=340,my=130,down=false;"
+            "const pts=Array.from({length:85},(_,i)=>({x:Math.random()*680,y:Math.random()*260,vx:(Math.random()-.5)*2,vy:(Math.random()-.5)*2,col:['#38bdf8','#4ade80','#a78bfa','#f59e0b'][i%4]}));"
+            "c.onmousemove=e=>{const r=c.getBoundingClientRect();mx=(e.clientX-r.left)/r.width*680;my=(e.clientY-r.top)/r.height*260;};"
+            "c.onmousedown=()=>down=true;c.onmouseup=()=>down=false;"
+            "function loop(){x.fillStyle='rgba(3,7,18,0.2)';x.fillRect(0,0,680,260);pts.forEach(p=>{const dx=mx-p.x,dy=my-p.y,d=Math.max(20,Math.hypot(dx,dy)),f=(down?1.9:0.55)/d;p.vx=(p.vx+dx*f)*0.97;p.vy=(p.vy+dy*f)*0.97;p.x+=p.vx;p.y+=p.vy;"
+            "if(p.x<0||p.x>680)p.vx*=-1;if(p.y<0||p.y>260)p.vy*=-1;x.beginPath();x.arc(p.x,p.y,3.2,0,6.283);x.fillStyle=p.col;x.fill();});requestAnimationFrame(loop);}loop();</script>"
+        )
 
     @staticmethod
     def render(payload: str, media_dir: Path) -> dict[str, Any]:
@@ -903,7 +1281,10 @@ class Organ41InteractiveWidget:
             spec = json.loads(raw)
             title = str(spec.get("title", title)).strip()[:100]
             height = max(180, min(640, int(spec.get("height", 340))))
-            html_code = str(spec.get("html", ""))
+            tpl = str(spec.get("template", "")).strip().lower()
+            html_code = str(spec.get("html", "")).strip()
+            if not html_code and tpl:
+                html_code = Organ41InteractiveWidget._template_html(tpl, title)
         else:
             html_code = raw
         clean_html = sanitize_interactive_widget(html_code, title=title)
@@ -925,4 +1306,117 @@ class Organ41InteractiveWidget:
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             "exact_value": f"Interactive Widget '{title}' ({len(clean_html)} B, SHA:{sha[:10]})",
             "summary": f"Organ 41 rendered sandboxed interactive HTML widget '{title}' (SHA {sha}) at /api/media/{fname}.",
+        }
+
+
+# =============================================================================
+# ORGAN 42: CREATIVE INTERACTIVE SLIDE DECK & VISUAL STORYBOARD STUDIO
+# =============================================================================
+
+class Organ42CreativeCanvas:
+    """
+    Renders rich interactive multi-slide decks, visual storyboards, and concept
+    explorers inline inside SymbioteOS Chat with keyboard navigation and 1-click
+    HTML export (100% CPU, 0 MB GPU VRAM, zero external scripts).
+    """
+
+    @staticmethod
+    def render(payload: str, media_dir: Path) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        raw = (payload or "").strip()
+        spec = json.loads(raw) if raw.lstrip().startswith("{") else {"title": "Symbiote Creative Deck", "slides": [{"heading": "Overview", "body": raw}]}
+        title = str(spec.get("title", "SymbioteOS Creative Deck")).strip()[:100]
+        subtitle = str(spec.get("subtitle", "Interactive Glass-Box Presentation")).strip()[:120]
+        theme = str(spec.get("theme", "hyperion")).strip().lower()
+        pal = PALETTES.get(theme, PALETTES["hyperion"])
+        slides = spec.get("slides") or [{"tag": "01", "heading": title, "body": subtitle}]
+        if not isinstance(slides, list) or not slides:
+            raise ValueError("Creative deck requires non-empty `slides` list.")
+
+        slide_blocks: list[str] = []
+        for idx, sl in enumerate(slides[:12]):
+            if not isinstance(sl, dict):
+                sl = {"heading": str(sl)}
+            tag = _esc(sl.get("tag") or f"SLIDE {idx+1:02d} / {len(slides):02d}")
+            heading = _esc(sl.get("heading") or sl.get("title") or f"Slide {idx+1}")
+            body = _esc(sl.get("body") or sl.get("text") or "")
+            accent = pal["series"][idx % len(pal["series"])]
+            bullets = sl.get("bullets") or []
+            metrics = sl.get("metrics") or []
+            b_html = (
+                "<ul class='bl'>" + "".join(f"<li>{_esc(b)}</li>" for b in bullets[:6]) + "</ul>"
+                if bullets else ""
+            )
+            m_html = (
+                "<div class='mg'>"
+                + "".join(
+                    f"<div class='mc'><div class='ml'>{_esc(m.get('label', ''))}</div><div class='mv' style='color:{accent}'>{_esc(m.get('value', ''))}</div></div>"
+                    for m in metrics[:4] if isinstance(m, dict)
+                )
+                + "</div>"
+                if metrics else ""
+            )
+            slide_blocks.append(
+                f"<section class='sl {'act' if idx == 0 else ''}' data-i='{idx}'>"
+                f"<div class='tg' style='color:{accent}'>{tag}</div>"
+                f"<h2>{heading}</h2>"
+                f"{f'<p class=\"bd\">{body}</p>' if body else ''}"
+                f"{m_html}{b_html}</section>"
+            )
+
+        dots_html = "".join(
+            f"<button class='dt {'act' if i == 0 else ''}' onclick='go({i})' aria-label='Slide {i+1}'></button>"
+            for i in range(len(slide_blocks))
+        )
+        doc = (
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            f"<title>{_esc(title)}</title><style>"
+            f"body{{margin:0;padding:16px;background:radial-gradient(circle at 18% 0%,{pal['bg1']},{pal['bg0']});color:{pal['text']};font-family:-apple-system,Segoe UI,Inter,sans-serif;height:100vh;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;}}"
+            ".top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(148,163,184,0.18);padding-bottom:8px;margin-bottom:10px;}"
+            f".tt{{font-size:13px;font-weight:700;color:{pal['series'][0]};letter-spacing:0.3px}}.sub{{font-size:11px;color:{pal['muted']};font-family:monospace}}"
+            ".stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:4px 0;}"
+            ".sl{display:none;width:100%;max-width:740px;animation:fi 0.25s ease}.sl.act{display:block}"
+            "@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}"
+            ".tg{font-family:monospace;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px}"
+            "h2{margin:0 0 10px;font-size:22px;line-height:1.25;color:#fff}"
+            f".bd{{margin:0 0 12px;font-size:14px;line-height:1.58;color:{pal['text']}}}"
+            ".mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}"
+            f".mc{{background:{pal['panel']};border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:9px 11px}}"
+            f".ml{{font-size:10px;font-family:monospace;color:{pal['muted']};text-transform:uppercase}}.mv{{font-size:17px;font-weight:750;font-family:monospace;margin-top:3px}}"
+            ".bl{margin:8px 0 0 18px;padding:0;font-size:13.5px;line-height:1.55}.bl li{margin:4px 0}"
+            ".nav{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid rgba(148,163,184,0.16)}"
+            f".nb{{background:{pal['panel']};color:#fff;border:1px solid rgba(56,189,248,0.4);border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer}}"
+            ".nb:hover{filter:brightness(1.2)}.dts{display:flex;gap:6px;align-items:center}"
+            f".dt{{width:9px;height:9px;border-radius:50%;border:none;background:rgba(148,163,184,0.3);cursor:pointer;padding:0}}.dt.act{{background:{pal['series'][0]};transform:scale(1.25)}}"
+            "</style></head><body>"
+            f"<div class='top'><span class='tt'>{_esc(title)}</span><span class='sub' id='cnt'>1 / {len(slide_blocks)}</span></div>"
+            f"<div class='stage'>{''.join(slide_blocks)}</div>"
+            "<div class='nav'><button class='nb' onclick='step(-1)'>Prev</button>"
+            f"<div class='dts'>{dots_html}</div>"
+            "<button class='nb' onclick='step(1)'>Next</button></div>"
+            f"<script>let cur=0,n={len(slide_blocks)};const sls=[...document.querySelectorAll('.sl')],dts=[...document.querySelectorAll('.dt')],cnt=document.getElementById('cnt');"
+            "function go(k){cur=((k%n)+n)%n;sls.forEach((e,i)=>e.classList.toggle('act',i===cur));dts.forEach((e,i)=>e.classList.toggle('act',i===cur));cnt.textContent=`${cur+1} / ${n}`;}"
+            "function step(d){go(cur+d);}document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);});</script>"
+            "</body></html>"
+        )
+        clean_html = sanitize_interactive_widget(doc, title=title)
+        sha = hashlib.sha256(clean_html.encode("utf-8")).hexdigest()[:16]
+        media_dir.mkdir(parents=True, exist_ok=True)
+        fname = f"deck_{int(time.time()*1000)}_{sha[:8]}.html"
+        (media_dir / fname).write_text(clean_html, encoding="utf-8")
+        return {
+            "ok": True,
+            "organ": "Organ42_CreativeCanvas",
+            "verifier_status": "EXACT_VERIFIED",
+            "kind": "widget_html",
+            "title": title,
+            "height": 390,
+            "n_slides": len(slide_blocks),
+            "filename": fname,
+            "media_url": f"/api/media/{fname}",
+            "html": clean_html,
+            "sha256": sha,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            "exact_value": f"Creative Deck '{title}' ({len(slide_blocks)} slides, SHA:{sha[:10]})",
+            "summary": f"Organ 42 rendered interactive {len(slide_blocks)}-slide Creative Canvas '{title}' (SHA {sha}) served at /api/media/{fname}.",
         }

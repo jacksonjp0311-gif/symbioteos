@@ -36,7 +36,7 @@ from symbioteos.core.visual_organs_v16 import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SYMB_ORGANS_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1\organs_library")
+SYMB_ORGANS_DIR = (Path.home() / ".gemini/antigravity/scratch/symbiote-ai-v1/organs_library")
 REPO_ORGANS_DIR = REPO_ROOT / "organs"
 DOCS_QR_DIR = REPO_ROOT / "docs" / "assets" / "qr"
 RECEIPTS_DIR = REPO_ROOT / "receipts"

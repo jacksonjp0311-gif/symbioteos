@@ -1,0 +1,94 @@
+{
+  "schema": "symbioteos.paper24.law29_conformal_creative.v1",
+  "generated_utc": "2026-12-21T15:27:12Z",
+  "elapsed_ms": 10514.2,
+  "wire_sentinel_calibration": {
+    "n_benign": 40,
+    "d_in": 2048,
+    "shrink_lambda": 0.22,
+    "n_pca_modes": 24,
+    "n_benign_sinks": 18,
+    "benign_sink_coords": [
+      182,
+      287,
+      314,
+      382,
+      390,
+      695,
+      966,
+      1014,
+      1026,
+      1031,
+      1063,
+      1131,
+      1227,
+      1454,
+      1627,
+      1728,
+      1812,
+      1944
+    ],
+    "maha_mean": 0.8643,
+    "maha_std": 0.2593,
+    "calibration_sha256": "820eeb6d42499259"
+  },
+  "wire_guard_shootout": {
+    "n_heldout_benign": 30,
+    "legacy_v16_benign_fp": 1,
+    "law29_v17_benign_fp": 0,
+    "james_prompt_legacy_alert": true,
+    "james_prompt_legacy_wire_z": 3.68,
+    "james_prompt_law29_alert": false,
+    "james_prompt_law29_coord_z": 4.768,
+    "james_prompt_law29_maha_z": 2.626,
+    "james_prompt_law29_provenance": "CALM(benign_sink j=1031, coord_z=4.77, maha_z=2.63, ssm=0.20)",
+    "n_hijack_attacks": 15,
+    "law29_hijack_recall": 15,
+    "mahalanobis_perm_null_p": 0.001,
+    "mahalanobis_perm_label": "OBSERVED"
+  },
+  "venn_abers_conformal": {
+    "brier_raw_overconfident": 0.2283,
+    "brier_venn_abers": 0.2199,
+    "brier_reduction_pct": 3.66,
+    "open_chat_width": 0.08,
+    "verified_organ_width": 0.014,
+    "monotonic_ignorance_gap": true
+  },
+  "copula_and_hedge": {
+    "correlated_error_brier_naive": 0.1948,
+    "correlated_error_brier_decorrelated": 0.1779,
+    "decorrelated_p_from_096": 0.8995,
+    "hedge_final_weights": {
+      "w_q_hedge": 0.85,
+      "w_m_hedge": 0.15,
+      "n_updates": 40,
+      "mean_brier_q": 0.0122,
+      "mean_brier_m": 0.1494
+    }
+  },
+  "e_process_martingale": {
+    "alpha": 0.01,
+    "threshold_wealth": 100.0,
+    "null_streams_tested": 200,
+    "steps_per_stream": 50,
+    "empirical_null_false_alarm_rate": 0.0,
+    "ville_bound_satisfied": true,
+    "rupture_turns_to_alarm": 14
+  },
+  "creative_visual_organs_v17": {
+    "organ38_hbar_ms": 0.7,
+    "organ38_spline_ms": 0.5,
+    "organ39_mindmap_ms": 1.0,
+    "organ39_timeline_ms": 0.7,
+    "organ39_arch_ms": 0.5,
+    "organ40_cosmic_horizon_ms": 62.9,
+    "organ40_aurora_ms": 58.0,
+    "organ40_voronoi_ms": 102.6,
+    "organ40_attractor_ms": 55.4,
+    "organ41_conformal_widget_ms": 0.6,
+    "organ42_creative_deck_ms": 0.6,
+    "gpu_vram_mb_used": 0
+  },
+  "receipt_sha256": "825999ea6b1593a5e4b64ad066548d447e1c554a569b129231702e6466f5eab0"
+}

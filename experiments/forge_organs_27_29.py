@@ -20,8 +20,8 @@ import sys
 import time
 from pathlib import Path
 
-SYMB_REPO = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbioteos")
-LIVE_LIB = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1\organs_library")
+SYMB_REPO = (Path.home() / ".gemini/antigravity/scratch/symbioteos")
+LIVE_LIB = (Path.home() / ".gemini/antigravity/scratch/symbiote-ai-v1/organs_library")
 sys.path.insert(0, str(SYMB_REPO))
 
 from symbioteos.core.ncpu_coprocessor import SandboxedPythonExecCoprocessor

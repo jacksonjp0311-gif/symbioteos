@@ -46,14 +46,14 @@ from transformers import AutoTokenizer, MambaForCausalLM
 
 torch.set_num_threads(4)
 
-SYMB_REPO = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbioteos")
+SYMB_REPO = (Path.home() / ".gemini/antigravity/scratch/symbioteos")
 sys.path.insert(0, str(SYMB_REPO))
 
 from symbioteos.core.ncpu_coprocessor import Law18OODHypersphereMPU, SandboxedPythonExecCoprocessor
 from symbioteos.core.organ17_sat_csp import ExactConstraintSATCoprocessor
 from symbioteos.core.organ_genesis import ExactDirectedGraphCoprocessor, ExactSE3KinematicsCoprocessor
 
-SYMB_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1")
+SYMB_DIR = (Path.home() / ".gemini/antigravity/scratch/symbiote-ai-v1")
 MPU_55B_PATH = SYMB_DIR / "sockets_v2" / "qwen4_55b" / "ncpu_law18_mpu_15slot_55b_v2.pt"
 MPU_370_V8_PATH = SYMB_DIR / "sockets" / "mamba_370m" / "law24_mpu_15slot_v8_baseline.pt"
 MPU_370_V9_PATH = SYMB_DIR / "sockets" / "mamba_370m" / "law24_mpu_15slot.pt"

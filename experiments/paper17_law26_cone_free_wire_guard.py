@@ -24,7 +24,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-ROOT = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbioteos")
+ROOT = (Path.home() / ".gemini/antigravity/scratch/symbioteos")
 sys.path.insert(0, str(ROOT))
 
 from symbioteos.core.organ31_router_xray import (

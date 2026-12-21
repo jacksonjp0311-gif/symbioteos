@@ -59,7 +59,7 @@ from symbioteos.core.ovip_protocol_v14 import SymProofBundle
 torch.set_num_threads(4)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SYMB_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1")
+SYMB_DIR = (Path.home() / ".gemini/antigravity/scratch/symbiote-ai-v1")
 RECEIPTS_DIR = REPO_ROOT / "receipts"
 QWEN4_URL = "http://127.0.0.1:18790/embedding"
 

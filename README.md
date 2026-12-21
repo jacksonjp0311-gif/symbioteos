@@ -1,19 +1,19 @@
-# SymbioteOS v16.0 (Multimodal Visual Organs & Law 28 Unified Glass-Box OS)
+# SymbioteOS v17.0 (Hardened Law 29 Conformal Covariance & Creative Studio OS)
 
-**A self-auditing, verifiable multi-species Glass-Box cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
+**A self-auditing, security-hardened, verifiable multi-species Glass-Box cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
 
-- **Documentation & Live Papers XIII-XXIII:** https://jacksonjp0311-gif.github.io/symbioteos/
+- **Documentation & Live Papers XIII-XXIV:** https://jacksonjp0311-gif.github.io/symbioteos/
 - **Synchronized Model & Socket Weights (Hugging Face):** https://huggingface.co/unifiedenergy11/SymbioteAI
 - **Foundational Lineage (CORTEX Papers I-XII):** https://jacksonjp0311-gif.github.io/symbioteos/cortex-archive.html
-- **Portable OVIP Proof Bundles (`.symproof.json`):** [`paper17_20model_moe_atlas.symproof.json`](receipts/paper17_20model_moe_atlas.symproof.json) | [`paper22_law28_alignment.symproof.json`](receipts/paper22_law28_alignment.symproof.json) | [`paper23_multimodal_visuals.symproof.json`](receipts/paper23_multimodal_visuals.symproof.json)
+- **Portable OVIP Proof Bundles (`.symproof.json`):** [`paper17`](receipts/paper17_20model_moe_atlas.symproof.json) | [`paper22`](receipts/paper22_law28_alignment.symproof.json) | [`paper23`](receipts/paper23_multimodal_visuals.symproof.json) | [`paper24`](receipts/paper24_law29_conformal.symproof.json)
 
 ---
 
-## Architecture at a Glance (Generations v10.0 through v16.0)
+## Architecture at a Glance (Generations v10.0 through v17.0)
 
-SymbioteOS v16.0 enforces strict **Exclusive-GPU Hardware Safety**, **Zero-Intelligence-Loss Defaults**, **Zero-VRAM Native Visual Organs**, and **Cryptographically Replayable Epistemic Honesty**:
+SymbioteOS v17.0 enforces strict **Exclusive-GPU Hardware Safety**, **Defense-in-Depth Security Hardening**, **Law 29 Conformal Covariance**, and **Zero-VRAM Creative Studio Organs**:
 
-1. **Exclusive-GPU Neural Core (`Qwen4-35B-A3B-CORTEX-v2`, Full `k=8` Default):** Native C++ `llama-server` (`-c 8192 -np 1 --kv-unified --no-reasoning-preserve`, `q8_0` KV cache, `41.4 tok/s` full `k=8`, zero intelligence loss; optional `--turbo-k4` opt-in at `45.41 tok/s`, matching the exact GGUF byte roofline within `0.68%`).
+1. **Exclusive-GPU Neural Core (`Qwen4-35B-A3B-CORTEX-v2`, Full `k=8`, `-c 16384`):** Native C++ `llama-server` (`-c 16384 -np 1 --kv-unified --no-reasoning-preserve`, `q8_0` KV cache, `41.4 tok/s` full `k=8`, zero intelligence loss; optional `--turbo-k4` opt-in at `45.41 tok/s`).
 2. **Air-Gapped Orthogonal CPU State-Space Sentinel (`0 MB` GPU VRAM):** Hot-swappable CPU AVX-512 BF16 `Mamba-370M` (`104.4 ms`, `1.0000` OOD AUROC) or `Mamba-130M` (`45.7 ms`, `97.92x` speedup), fused via **Bayesian Log-Odds**, **Symmetric Jeffreys Divergence (`D_J` bits)**, and **Law 25 v2 Spearman Rank Harmonization**.
 3. **Law 26 Grassmannian Cone-Free MPU & Organ 31 Wire Hijack Sentinel (`v10.0`):** Born directly from our 20-model, 904-layer MoE Router SVD Atlas (`0/864` pure geometric FDR hits; controlled CN vs West `p = 0.2175`). Collapses live `Qwen4` benign embedding anisotropy from `+0.5472` to `-0.0306` (`delta = +0.5778`), catches single-wire hijacks at **`12/12` recall, `0/24` benign FPR, `AUROC = 0.9549` (`p = 0.0005`)**, and enforces strictly non-positive Aux-Loss-Free slot throttling (`b <= 0.0`).
 4. **Hard Anti-Spoofing Receipt Lock, Divergence-Scaled Calibration & Organ 30 v2 (`v10.0`):** Blocks LLM-fabricated `[Verified Organ Receipt ...]` text banners on both client and server, replaces fixed ceiling inversion (`0.00%` Turn-7 haircut -> `20.98%` monotonic divergence shrinkage), detects acute single-turn agreement jumps (`0.9558`), and requires permutation-null verification (`Organ30EpistemicNullGate`).
@@ -22,15 +22,16 @@ SymbioteOS v16.0 enforces strict **Exclusive-GPU Hardware Safety**, **Zero-Intel
 7. **3-Tier Cryptographic Memory Palace & Merkle-Locked Debate Swarm (`v13.0`):** Provenance-tagged cone-free semantic recall (`EXACT | OBSERVED | HYPOTHESIS | USER_PIN`, `0` leaks), SHA-256-chained Tier-3 Causal Experiment Ledger (`100%` 1-bit tamper detection), and 3-role Referee Debate Swarm (`0` false-EXACT stamps, `p_perm = 0.001`).
 8. **Open Verified Intelligence Protocol (`OVIP-1.0`, `v14.0`):** Portable `.symproof.json` bundles with embedded AST-sandboxed replay verification (`10/10` total replays PASS across Papers XVII/XXII/XXIII, 1-char tamper rejected), `HardwareAutoProfiler` (`symbioteos doctor`), and zero-mutation `OvernightLabDaemon` (`symbioteos lab-audit`).
 9. **Law 28 Unified Cone-Free Punctuation-Invariant Alignment (`v15.0`):** Unified Law 26/28 MPUs (`sockets_v3/`), closed-form `agree_js = 1 - JS_bits`, confidence-weighted Bayesian log-odds (`w_Q`, `w_M`), and archival telemetry stubs cutting false `CROSS_DIVERGED` by **`-80.0%` (`p = 0.0005`)** and hitting **`100%` formal organ recall**.
-10. **Zero-VRAM Multimodal Visual Organs (Organs 38-41), Self-Forged `Organ_37_BellmanFord` & Responsive Alienware HUD (`v16.0`):** Native CPU-only ChartPlotter (1.1 ms), XML-sanitized Vector DiagramSVG (0.8 ms), Pure-NumPy 24-bit PNG ImageStudio (75-135 ms, 6 presets + optional local diffusion bridge), and Sandboxed Interactive Widgets (0.6 ms) rendered live inline in chat at **`0 MB` GPU VRAM**, plus `Organ_37_BellmanFord` (15th permanent QR organ) and zero-overlap Flex HUD with 60 ms throttled streaming.
+10. **Zero-VRAM Creative Studio Organs (Organs 38-42) & Self-Forged `Organ_37_BellmanFord` (`v16.0 - v17.0`):** Native CPU-only ChartPlotter (`hbar`/`spline`/9 types, `0.5-0.7 ms`), Vector DiagramSVG (`mindmap`/`timeline`/`architecture`/`graph`/`se3`, `0.5-1.0 ms`), Pure-NumPy 24-bit PNG ImageStudio (10 procedural art engines incl. `cosmic_horizon`, `aurora_landscape`, `crystalline_voronoi`, `strange_attractor`, `55-103 ms`), Sandboxed Interactive Simulators (`conformal_explorer`, `orbital_sim`, `particle_sandbox`, `0.6 ms`), and `Organ42_CreativeCanvas` multi-slide interactive glass decks (`0.6 ms`), all at **`0 MB` GPU VRAM**.
+11. **Law 29 Conformal Covariance & Defense-in-Depth Security Lockdown (`v17.0`):** Ledoit-Wolf Shrinkage-Mahalanobis Wire Sentinel (`0/30` benign FP curing `j=1031` sink alerts, `15/15` hijack recall, `p_perm = 0.001`), Inductive Venn-Abers Conformal Calibration (`[p_low, p_high]`, `-3.66%` Brier), Copula-Decorrelated Fusion + Online Hedge, Organ 30 v3 Anytime-Valid E-Process (`0.0000` null FPR across `10,000` peeking steps), 3-layer AST/audit Organ 16 Python sandbox (`15/15` escape exploits blocked), zero leaked local user paths, and full DOM XSS + localhost CSRF lockdown.
 
 ---
 
-## Verified Bare-Metal Benchmarks (Papers XIII - XXIII)
+## Verified Bare-Metal Benchmarks (Papers XIII - XXIV)
 
 Every figure below is computed directly from reproducible scripts in `experiments/` and sealed with a SHA-256 receipt inside `receipts/`:
 
-| Paper | Benchmark | Baseline | SymbioteOS v16.0 | SHA-256 Receipt |
+| Paper | Benchmark | Baseline | SymbioteOS v17.0 | SHA-256 Receipt |
 | :--- | :--- | :--- | :--- | :--- |
 | **Paper XIII** | Law 24 Acc (`N=60`), ECE & Live 2.16 KB Rank-1 Hijack | 48.33% acc / `0.4097` ECE / `0.7406` AUROC | **100% acc / `0.1173` ECE (-71.4%) / `1.0000` SSM AUROC** | [`paper13_exp1_law24_receipt.json`](receipts/paper13_exp1_law24_receipt.json) |
 | **Paper XIV** | CPU AVX-512 BF16 SSM Scaling (`130M -> 370M -> 790M`) | FP32 CPU (`4,475 - 10,019 ms`) | **Mamba-370M BF16: `104.4 ms` (92.2x), `0.9875` AUROC** | [`paper14_ssm_scaling_receipt.json`](receipts/paper14_ssm_scaling_receipt.json) |
@@ -43,6 +44,7 @@ Every figure below is computed directly from reproducible scripts in `experiment
 | **Paper XXI** | OVIP `.symproof.json`, Hardware Doctor & Lab Daemon | Unverified static markdown claims | **`5/5` sandboxed replays, 1-char tamper caught, `14/14` organs, `0` mutations** | [`paper21_ovip_receipt.json`](receipts/paper21_ovip_receipt.json) |
 | **Paper XXII** | Law 28 Unified Cone-Free Alignment & Punctuation Invariance (`N=100`) | v14.0 `40%` false DIVERGED / `68%` formal detect | **`8%` (-80.0%, `p=0.0005`) / `100%` formal (`p=0.0065`) / `100/100` Organ 16 audit** | [`paper22_law28_epistemic_alignment_receipt.json`](receipts/paper22_law28_epistemic_alignment_receipt.json) |
 | **Paper XXIII** | CPU Visual Organs 38-41 (`0 MB` VRAM) & Self-Forged `Organ_37_BellmanFord` | Text-only output / 14 QR organs | **`15` QR organs (V22, 947 B) / `0.6-135 ms` CPU visuals / `100%` XSS & exfil blocked** | [`paper23_multimodal_visual_organs_receipt.json`](receipts/paper23_multimodal_visual_organs_receipt.json) |
+| **Paper XXIV** | Law 29 Conformal Covariance, 3-Layer Security & Creative Organs 38-42 | `1/30` `j=1031` wire FP / `0.2283` Brier / text-only | **`0/30` wire FP, `15/15` recall (`p=0.001`) / `0.0000` E-Process FPR / `15/15` escapes blocked / `0.5-103 ms` O38-42** | [`paper24_law29_conformal_creative_receipt.json`](receipts/paper24_law29_conformal_creative_receipt.json) |
 
 ---
 
@@ -53,12 +55,13 @@ git clone https://github.com/jacksonjp0311-gif/symbioteos.git
 cd symbioteos
 pip install -e ".[dev]"
 
-# Independently verify all 3 portable proof bundles (10/10 sandboxed replays)
+# Independently verify all 4 portable proof bundles (13/13 sandboxed replays)
 python -m symbioteos verify-proof receipts/paper17_20model_moe_atlas.symproof.json
 python -m symbioteos verify-proof receipts/paper22_law28_alignment.symproof.json
 python -m symbioteos verify-proof receipts/paper23_multimodal_visuals.symproof.json
+python -m symbioteos verify-proof receipts/paper24_law29_conformal.symproof.json
 
-# Profile hardware safety policy, verify all 15 QR organs & run 37 offline pytest checks
+# Profile hardware safety policy, verify all 15 QR organs & run 45 offline pytest checks
 python -m symbioteos doctor
 python -m symbioteos lab-audit
 pytest -v

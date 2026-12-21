@@ -177,17 +177,17 @@ class HardwareAutoProfiler:
         if "radeon" in joined_gpu or "amd" in joined_gpu:
             backend = "AMD_ROCM_UNIFIED_SAFE"
             recommended_flags = [
-                "-ngl 99", "-c 8192", "-np 1", "--kv-unified", "--cache-reuse 256",
+                "-ngl 99", "-c 16384", "-np 1", "--kv-unified", "--cache-reuse 256",
                 "-ctk q8_0", "-ctv q8_0", "--flash-attn on",
             ]
             safety_law = "EXCLUSIVE_GPU_LAW: llama-server owns AMD GPU exclusively; Mamba SSM & Organs locked to CPU AVX-512 BF16 (HIP/CUDA/ROCR_VISIBLE_DEVICES='')."
         elif "nvidia" in joined_gpu or "rtx" in joined_gpu or "geforce" in joined_gpu:
             backend = "NVIDIA_CUDA_SAFE"
-            recommended_flags = ["-ngl 99", "-c 8192", "-np 1", "--kv-unified", "--flash-attn on"]
+            recommended_flags = ["-ngl 99", "-c 16384", "-np 1", "--kv-unified", "--flash-attn on"]
             safety_law = "CUDA_ISOLATED: llama-server owns CUDA GPU; CPU sentinel pinned to host RAM."
         elif "apple" in joined_gpu or sys_name == "Darwin":
             backend = "APPLE_SILICON_METAL"
-            recommended_flags = ["-ngl 99", "-c 8192", "-np 1", "--flash-attn on"]
+            recommended_flags = ["-ngl 99", "-c 16384", "-np 1", "--flash-attn on"]
             safety_law = "METAL_UNIFIED: Single Metal owner + CPU sentinel."
         else:
             backend = "CPU_ONLY"
@@ -246,6 +246,7 @@ class OvernightLabDaemon:
             "paper21_ovip_receipt.json",
             "paper22_law28_epistemic_alignment_receipt.json",
             "paper23_multimodal_visual_organs_receipt.json",
+            "paper24_law29_conformal_creative_receipt.json",
         ):
             rp = repo_root / "receipts" / rname
             if rp.exists():

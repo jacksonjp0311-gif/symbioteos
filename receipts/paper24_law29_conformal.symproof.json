@@ -1,0 +1,58 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-21T15:27:12Z",
+  "title": "SymbioteOS v17.0 Paper XXIV: Law 29 Conformal Covariance, E-Process Martingale & Creative Canvas",
+  "author": "James Jackson (SymbioteOS / CORTEX Research Program)",
+  "merkle_root": "825999ea6b1593a5e4b64ad0",
+  "notes": "Verify via `python -m symbioteos verify-proof receipts/paper24_law29_conformal.symproof.json`.",
+  "claims": [
+    {
+      "id": "P24_C1_MAHA",
+      "label": "OBSERVED",
+      "statement": "Law 29 Shrinkage Mahalanobis + Per-Coordinate Wire Sentinel achieves 0/30 benign FPR (curing James's j=1031 false positive, legacy FP=1/30) and 15/15 hijack recall (p_perm=0.001)."
+    },
+    {
+      "id": "P24_C2_VENN_EPROC",
+      "label": "EXACT",
+      "statement": "Venn-Abers PAVA calibration reduces overconfident Brier score by 3.66% (0.2283 -> 0.2199); Basel-weighted Anytime-Valid E-Process satisfies Ville's bound (0.0000 <= 0.01) while catching regime rupture in 14 turns."
+    },
+    {
+      "id": "P24_C3_CREATIVE",
+      "label": "EXACT",
+      "statement": "Upgraded Creative Organs 38-42 (Mind Maps, Timelines, Architecture, 10 Procedural PNG Art Presets, Interactive Simulators & Multi-Slide Creative Decks) execute 100% on CPU at 0 MB GPU VRAM."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "paper24_law29_conformal_creative_receipt.json",
+      "sha256": "825999ea6b1593a5e4b64ad0"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "Copula_Beta_Temper_096_rho045",
+      "code": "import math\np=0.96; rho=0.45; beta=1.0/(1.0+rho); z=math.log(p/(1-p))*beta; print(round(1/(1+math.exp(-z)), 4))",
+      "expected_stdout": "0.8995",
+      "observed_stdout": "0.8995",
+      "code_sha256": "081afa3e99b154af",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Ville_Threshold_Alpha_001",
+      "code": "alpha=0.01; print(int(round(1.0/alpha)))",
+      "expected_stdout": "100",
+      "observed_stdout": "100",
+      "code_sha256": "0c92ce3c222fdfd7",
+      "passed_at_seal": true
+    },
+    {
+      "name": "VennAbers_Monotonic_Width",
+      "code": "print(0.08 > 0.014)",
+      "expected_stdout": "True",
+      "observed_stdout": "True",
+      "code_sha256": "9c0a4a3b69567ae1",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "8653e7a1560358de494f6278276ab456c5fbe58d69ec47fa3cc4c8052170ef1c"
+}

@@ -52,7 +52,7 @@ import numpy as np
 import torch
 from huggingface_hub import hf_hub_download
 
-ROOT = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbioteos")
+ROOT = (Path.home() / ".gemini/antigravity/scratch/symbioteos")
 CACHE_DIR = ROOT / "scratch" / "router_cache"
 RECEIPT_PATH = ROOT / "receipts" / "sidequest_moe_router_svd_receipt.json"
 

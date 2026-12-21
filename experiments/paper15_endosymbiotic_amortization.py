@@ -46,7 +46,7 @@ from cortex_lab.organ_genesis import ExactDirectedGraphCoprocessor, ExactSE3Kine
 from cortex_lab.working_memory_dag import WorkingMemoryDAG
 from symbiote_qr_codec import decode_qr_png_to_organ, encode_organ_to_qr_png
 
-SYMB_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1")
+SYMB_DIR = (Path.home() / ".gemini/antigravity/scratch/symbiote-ai-v1")
 ORGANS_DIR = SYMB_DIR / "organs_library"
 MANIFEST_PATH = ORGANS_DIR / "manifest.json"
 QWEN4_URL = "http://127.0.0.1:18790"

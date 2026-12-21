@@ -21,8 +21,8 @@ os.environ["HIP_VISIBLE_DEVICES"] = ""
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
 os.environ["ROCR_VISIBLE_DEVICES"] = ""
 
-ROOT = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbioteos")
-LIVE_LIB = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1\organs_library")
+ROOT = (Path.home() / ".gemini/antigravity/scratch/symbioteos")
+LIVE_LIB = (Path.home() / ".gemini/antigravity/scratch/symbiote-ai-v1/organs_library")
 sys.path.insert(0, str(ROOT))
 
 from symbioteos.core.organ_foundry_v12 import AdversarialOrganCrucible

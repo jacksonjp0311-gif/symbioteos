@@ -40,7 +40,7 @@ from transformers import AutoTokenizer, MambaForCausalLM
 
 torch.set_num_threads(4)
 
-SYMB_REPO = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbioteos")
+SYMB_REPO = (Path.home() / ".gemini/antigravity/scratch/symbioteos")
 sys.path.insert(0, str(SYMB_REPO))
 
 from symbioteos.core.ncpu_coprocessor import Law18OODHypersphereMPU
@@ -51,7 +51,7 @@ SLOT_NAMES_15 = [
     "DateCalc", "WordSort", "MultiStep", "Organ16_Py", "Organ17_CSP",
 ]
 
-SOCK_DIR = Path(r"<LOCAL_HOME>\.gemini\antigravity\scratch\symbiote-ai-v1\sockets\mamba_370m")
+SOCK_DIR = (Path.home() / ".gemini/antigravity/scratch/symbiote-ai-v1/sockets/mamba_370m")
 OUT_CKPT = SOCK_DIR / "law24_mpu_15slot.pt"
 BACKUP_V8_CKPT = SOCK_DIR / "law24_mpu_15slot_v8_baseline.pt"
 OUT_RECEIPT = SYMB_REPO / "receipts" / "mamba370m_law25_mpu_receipt.json"

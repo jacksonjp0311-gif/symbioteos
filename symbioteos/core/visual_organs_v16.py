@@ -211,24 +211,41 @@ class Organ38ChartPlotter:
         pal = PALETTES.get(theme, PALETTES["obsidian"])
         labels = [str(x) for x in (spec.get("labels") or [])]
 
-        # Normalize series input: `series: [{name, values}]` OR `series: [[...]]` OR `datasets` OR flat/nested `values` OR `points`
-        raw_series = spec.get("series") or spec.get("datasets")
-        s_names = spec.get("series_names") or spec.get("series_labels") or spec.get("legend") or []
+        # Normalize ALL natural LLM series shapes:
+        #   1) series/datasets: [{name/label, values/data}, ...]
+        #   2) series/values: {"v15": [...], "v16": [...]} (dict mapping name -> list)
+        #   3) series: ["v15", "v16"] (string legend names) + values: [[...], [...]]
+        #   4) values: [[...], [...]] or flat values: [...] or points: [[x, y], ...]
+        raw_series = spec.get("series") if spec.get("series") is not None else spec.get("datasets")
+        s_names = list(spec.get("series_names") or spec.get("series_labels") or spec.get("legend") or [])
         series: list[dict[str, Any]] = []
-        if isinstance(raw_series, list) and raw_series:
-            for i, s in enumerate(raw_series):
-                if isinstance(s, dict):
-                    vals = s.get("values") if s.get("values") is not None else (s.get("data") or [])
-                    series.append({
-                        "name": str(s.get("name") or s.get("label") or (s_names[i] if i < len(s_names) else f"Series {i+1}")),
-                        "values": [float(v) for v in vals],
-                    })
-                elif isinstance(s, list):
-                    series.append({
-                        "name": str(s_names[i] if i < len(s_names) else f"Series {i+1}"),
-                        "values": [float(v) for v in s],
-                    })
-        elif isinstance(spec.get("values"), list) and spec["values"]:
+
+        if isinstance(raw_series, dict) and raw_series:
+            for k, v in raw_series.items():
+                if isinstance(v, list):
+                    series.append({"name": str(k), "values": [float(x) for x in v]})
+        elif isinstance(raw_series, list) and raw_series:
+            if all(isinstance(s, str) for s in raw_series):
+                s_names = [str(s) for s in raw_series]
+            else:
+                for i, s in enumerate(raw_series):
+                    if isinstance(s, dict):
+                        vals = s.get("values") if s.get("values") is not None else (s.get("data") or [])
+                        series.append({
+                            "name": str(s.get("name") or s.get("label") or (s_names[i] if i < len(s_names) else f"Series {i+1}")),
+                            "values": [float(v) for v in vals],
+                        })
+                    elif isinstance(s, list):
+                        series.append({
+                            "name": str(s_names[i] if i < len(s_names) else f"Series {i+1}"),
+                            "values": [float(v) for v in s],
+                        })
+
+        if not series and isinstance(spec.get("values"), dict) and spec["values"]:
+            for k, v in spec["values"].items():
+                if isinstance(v, list):
+                    series.append({"name": str(k), "values": [float(x) for x in v]})
+        elif not series and isinstance(spec.get("values"), list) and spec["values"]:
             raw_vals = spec["values"]
             if ctype != "heatmap" and isinstance(raw_vals[0], list):
                 for i, sub in enumerate(raw_vals):
@@ -239,7 +256,7 @@ class Organ38ChartPlotter:
                         })
             elif ctype != "heatmap":
                 series.append({"name": str(spec.get("series_name", "Value")), "values": [float(v) for v in raw_vals]})
-        elif isinstance(spec.get("points"), list) and spec["points"]:
+        elif not series and isinstance(spec.get("points"), list) and spec["points"]:
             pts = spec["points"]
             spec = dict(spec)
             spec["x_values"] = [float(p[0]) for p in pts]

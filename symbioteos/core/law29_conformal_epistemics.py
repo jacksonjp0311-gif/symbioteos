@@ -49,13 +49,23 @@ def _pava_isotonic(scores: list[float], labels: list[float]) -> tuple[list[float
     """
     if not scores:
         return [], []
-    order = sorted(range(len(scores)), key=lambda i: (scores[i], labels[i]))
+    # Exact weighted PAVA: pool tied abscissas (x_i == x_j) BEFORE merging
+    # adjacent violators so tied calibration scores never split into fake 0/1 knots!
+    grouped: dict[float, list[float]] = {}
+    for x_raw, y_raw in zip(scores, labels):
+        x = round(float(x_raw), 9)
+        y = float(y_raw)
+        if x not in grouped:
+            grouped[x] = [y, 1.0]
+        else:
+            grouped[x][0] += y
+            grouped[x][1] += 1.0
+
     # Each block: [sum_y, count, min_x, max_x]
     blocks: list[list[float]] = []
-    for idx in order:
-        x = float(scores[idx])
-        y = float(labels[idx])
-        blocks.append([y, 1.0, x, x])
+    for x in sorted(grouped.keys()):
+        sy, cnt = grouped[x]
+        blocks.append([sy, cnt, x, x])
         while len(blocks) >= 2 and (blocks[-2][0] / blocks[-2][1]) > (blocks[-1][0] / blocks[-1][1]):
             b2 = blocks.pop()
             b1 = blocks[-1]

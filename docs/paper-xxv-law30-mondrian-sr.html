@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XXV: Law 30 Mondrian Conformal Bracketing &amp; 3-Channel Shiryaev-Roberts E-Detectors | SymbioteOS v18.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v21.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xxii-law28-epistemic-alignment.html">XXII</a>
+        <a href="paper-xxiii-multimodal-visual-organs.html">XXIII</a>
+        <a href="paper-xxiv-law29-conformal-creative.html">XXIV</a>
+        <a class="active" href="paper-xxv-law30-mondrian-sr.html">XXV</a>
+        <a href="paper-xxvi-organ43-hyperbolic-lorentz.html">XXVI</a>
+        <a href="paper-xxvii-organ44-lookahead-refrain.html">XXVII</a>
+        <a href="paper-xxviii-organ45-reflexion-crucible.html">XXVIII</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+        <a href="https://huggingface.co/unifiedenergy11/SymbioteAI">Hugging Face</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XXV | SYMBIOTEOS v18.0 | LAW 30 MONDRIAN CONFORMAL BRACKETING &amp; 3-CHANNEL SHIRYAEV-ROBERTS E-DETECTORS</div>
+      <h1>Zero Bracket Violations, Non-Decaying Kelly-Betting Drift Detection, and Adaptive Copula Co-Signing Guards</h1>
+      <p class="lead">
+        <strong>Author:</strong> James Jackson (CORTEX &amp; SymbioteOS Open Research Laboratory) |
+        <strong>Receipt SHA-256:</strong> <code>96f20e5e4ca828a1</code> |
+        <strong>OVIP Bundle SHA-256:</strong> <code>aea6bf274382016d</code> (<code>3/3</code> sandboxed replays PASS)
+      </p>
+      <div class="btn-row">
+        <a class="btn" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper25_law30_mondrian_sr_receipt.json">View Bare-Metal Receipt</a>
+        <a class="btn sec" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper25_law30_mondrian_sr.symproof.json">Verify .symproof.json</a>
+        <a class="btn sec" href="paper-xxiv-law29-conformal-creative.html">&lt;- Paper XXIV</a>
+        <a class="btn sec" href="paper-xxvi-organ43-hyperbolic-lorentz.html">Paper XXVI -&gt;</a>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">Bracket Violations</div>
+        <div class="stat-num">2/7 -&gt; 0/7</div>
+        <div class="stat-sub">Single authoritative cal_P == p_va strictly inside [p_low, p_high]</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Mondrian Width Ratio</div>
+        <div class="stat-num">6.86x</div>
+        <div class="stat-sub">Easy CONVERGED_OPEN 0.0770 vs Hard DIVERGED_HARD 0.5285</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">3-Ch SR E-Detector</div>
+        <div class="stat-num">0.0000 FPR | 8t</div>
+        <div class="stat-sub">0/10,000 null false alarms; 8-turn post-35-calm wakeup vs dead Basel</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Copula &amp; Regime Hedge</div>
+        <div class="stat-num">Detected | 6t</div>
+        <div class="stat-sub">Online rho_t flags Co-Signing Collapse + dynamic Hedge boost</div>
+      </div>
+    </div>
+
+    <h2>1. Live v17.0 Telemetry Failures Exposed by Self-Audit</h2>
+    <p>
+      During a 7-turn live interrogation of SymbioteOS v17.0, the system exposed three mathematical failure modes inside its own telemetry block:
+    </p>
+    <ul>
+      <li><strong>[EXACT] Venn-Abers Bracket Violation (2/7 turns):</strong> In v17.0, <code>cal_P</code> came from Empirical Bayes shrinkage while <code>[p_low, p_high]</code> came independently from PAVA isotonic regression, allowing <code>cal_P</code> to fall outside its own conformal bracket (for example, <code>cal_P = 0.728</code> outside <code>[0.57, 0.65]</code>).</li>
+      <li><strong>[EXACT] Dead E-Process Sensitivity After Calm Stretches:</strong> v17.0's single-channel Basel-weighted Hoeffding supermartingale decayed monotonically across calm turns (`0.635 -> 0.102`) and failed to wake up on a Turn 6 <code>HIGH_SHIFT = 0.703</code> spike (`M_t = 0.12`, post-35-calm rupture delay = <code>null</code>).</li>
+      <li><strong>[EXACT] Static Copula &amp; Co-Signing Blind Spot:</strong> Hardcoding <code>rho = 0.35</code> and static Hedge weights masked repeated bit-identical <code>JS_bits = 0.0000</code> agreement streaks (Co-Signing Collapse) and slowed adaptation when instantaneous species weights diverged from historical Hedge weights.</li>
+    </ul>
+
+    <h2>2. Law 30 Bare-Metal Benchmarks (0 MB GPU VRAM)</h2>
+    <p>
+      Implemented in <code>symbioteos/core/law30_mondrian_sr_epistemics.py</code> and verified by <code>experiments/paper25_law30_mondrian_sr_epistemics.py</code> with weighted tied-abscissa PAVA:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Law 30 Primitive</th>
+          <th>Mathematical Mechanism</th>
+          <th>SymbioteOS v17.0</th>
+          <th>SymbioteOS v18.0</th>
+          <th>Label</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Mondrian Venn-Abers Calibrator</strong></td>
+          <td>4-stratum weighted-tie PAVA setting <code>cal_P == p_va = p_high / (1 - p_low + p_high)</code> + Merkle outcome ledger</td>
+          <td><code>2/7</code> bracket violations; uniform intervals</td>
+          <td><strong><code>0/7</code> violations</strong>; easy <code>0.0770</code> vs hard <code>0.5285</code> (<strong>6.86x</strong>)</td>
+          <td><code>EXACT</code></td>
+        </tr>
+        <tr>
+          <td><strong>3-Channel Kelly-Betting Shiryaev-Roberts E-Detector</strong></td>
+          <td>Waudby-Smith &amp; Ramdas betting e-values <code>E_t(f) = 1 + (f/mu0)*(x_t - mu0)</code> inside <code>R_t = (1 + R_{t-1})*E_t</code> across Channels Q/M/X (Bonferroni <code>A = 300.0</code>)</td>
+          <td>Turn 6 <code>M=0.12</code>; post-35-calm delay <code>null</code></td>
+          <td><strong><code>0.0000</code> FPR</strong> (<code>0/10,000</code> null steps); Turn 6 <code>sr_m=12.228</code>; <strong><code>8</code>-turn</strong> post-calm catch</td>
+          <td><code>EXACT</code></td>
+        </tr>
+        <tr>
+          <td><strong>Adaptive Online Copula &amp; Regime-Shift Hedge</strong></td>
+          <td>Online EWMA <code>rho_t</code> with Co-Signing streak monitor + dynamic <code>eta_eff</code> boosted by <code>|w_Q_instant - w_Q_hedge|</code></td>
+          <td>Fixed <code>rho=0.35</code>; silent co-signing</td>
+          <td><strong>Co-Signing Collapse detected</strong>; <strong>6</strong> regime-boost turns on live replay</td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Weighted Tied-Abscissa PAVA Fix &amp; Strict Non-Claim Lock</h2>
+    <p>
+      Offline stress testing also revealed that sorting tied calibration scores by <code>(x, y)</code> without pooling identical abscissas first caused repeated high-confidence turns (for example, fifteen <code>(0.92, 1)</code> records probed at <code>0.92</code>) to split into degenerate <code>0/1</code> PAVA blocks. Pooling tied abscissas into weighted initial blocks restores exact mathematical Venn-Abers behavior across repeated scores. All findings are strictly architectural and probabilistic; SymbioteOS makes zero claims of consciousness or subjective experience.
+    </p>
+  </main>
+</body>
+</html>

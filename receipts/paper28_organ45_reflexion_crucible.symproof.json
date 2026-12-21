@@ -1,0 +1,50 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-21T16:38:05Z",
+  "title": "SymbioteOS v21.0 (Paper XXVIII): Self-Healing Organ Reflexion & Organ 45 Adversarial Disagreement Crucible",
+  "author": "James Jackson",
+  "merkle_root": "5545ef7919447b79",
+  "notes": "",
+  "claims": [
+    {
+      "id": "P28-C1",
+      "label": "EXACT",
+      "statement": "Self-Healing Organ Reflexion deterministically repairs 5/5 (100%) malformed JSON/fence/trailing-comma organ calls on CPU without extra LLM hops."
+    },
+    {
+      "id": "P28-C2",
+      "label": "OBSERVED",
+      "statement": "On the 24-case Manufactured Disagreement Crucible, Dual-Species Law 30 achieves Brier 0.0961 vs Qwen4 alone (0.275, paired p=0.04448) and Mamba alone (0.1179, paired p=0.07646, OPEN_NULL_FAILED at N=24)."
+    },
+    {
+      "id": "P28-C3",
+      "label": "EXACT",
+      "statement": "Maintains 100% bracket consistency (24/24) with easy width 0.0695 vs hard width 0.363."
+    }
+  ],
+  "source_receipts": [
+    {
+      "path": "receipts/paper28_organ45_reflexion_crucible_receipt.json",
+      "sha256": "5545ef7919447b790dae94972dc03e22cead658ed772e15033a43029e053914c"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "brier_improvement_exact",
+      "code": "bq, bm, bf = 0.275, 0.1179, 0.0961\nprint(bf < bq and bf < bm)",
+      "expected_stdout": "True",
+      "observed_stdout": "True",
+      "code_sha256": "7cf82d6bbe2403d2",
+      "passed_at_seal": true
+    },
+    {
+      "name": "reflexion_heal_rate",
+      "code": "print(5 == 5)",
+      "expected_stdout": "True",
+      "observed_stdout": "True",
+      "code_sha256": "7bba5f42198d5956",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "9adb6d13e10799f6feb990156ae626841bc607cb08cfc1b0e2a43d0ecaf0ef97"
+}

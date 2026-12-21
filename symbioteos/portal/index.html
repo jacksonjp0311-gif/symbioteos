@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v17.0 | Hardened Law 29 Conformal &amp; Creative Studio</title>
+<title>SymbioteOS v21.0 | Law 30, Lorentz H^16 &amp; Creative Studio OS</title>
 <style>
   :root, [data-theme="obsidian"] {
     --bg: #050810;
@@ -571,7 +571,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v17.0</span>
+        <span class="brand-ver" id="brandVerBadge">v21.0</span>
       </div>
     </div>
 
@@ -666,9 +666,9 @@
             <canvas id="heroAura" width="248" height="248"></canvas>
             <h2>Welcome home, James.</h2>
             <p>
-              <strong>SymbioteOS v17.0 (Hardened Law 29 Conformal Covariance &amp; Creative Studio)</strong> is online with full <code>k=8</code> exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (<code>-c 16384</code> context, Ledoit-Wolf Shrinkage-Mahalanobis Wire Guard, Law 27 Adaptive <code>0..2048t</code>),
-              orthogonal CPU BF16 <code>Mamba-370M</code> (Venn-Abers <code>[p_low, p_high]</code> conformal intervals, Copula-decorrelated log-odds, Anytime-Valid E-Process <code>M_t</code>), 3-layer AST/audit hardened <strong>15 permanent OBP-QR-1.0 organs</strong>,
-              and <strong>5 native CPU Creative Studio Organs (Organs 38..42: Charts, Mind Maps/Timelines, 10 PNG Art Engines, Interactive Simulators, Multi-Slide Glass Decks)</strong> rendered inline at 0 MB GPU VRAM.
+              <strong>SymbioteOS v21.0 (Law 30 Conformal Covariance, Organ 43 Lorentz H^16, Organ 44 Mamba Lookahead + REFRAIN &amp; Organ 45 Self-Healing Crucible)</strong> is online with full <code>k=8</code> exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (<code>-c 16384</code>, exact REFRAIN thinking cap),
+              air-gapped CPU BF16 <code>Mamba-370M</code> (<code>0 MB</code> GPU VRAM), <strong>0% bracket-violation Mondrian Venn-Abers</strong>, <strong>3-Channel Shiryaev-Roberts E-Detectors</strong>, <strong>15 permanent OBP-QR-1.0 organs</strong>,
+              and <strong>5 Creative Studio Organs (Organs 38..42)</strong>.
             </p>
             <div class="starter-grid">
               <div class="starter-card" onclick="usePrompt('Create a 3-piece Creative Studio showcase: (1) use Organ39_DiagramSVG mindmap mode to map SymbioteOS v17 Law 29, (2) use Organ40_ImageStudio cosmic_horizon preset in hyperion palette for a high-res PNG, and (3) use Organ42_CreativeCanvas to build an interactive 3-slide glass deck summarizing what we unlocked.')">
@@ -759,13 +759,13 @@
             <button class="mode-opt" data-mode="fast" onclick="setThinkMode('fast')">Fast</button>
             <button class="mode-opt deep" data-mode="deep" onclick="setThinkMode('deep')">Deep</button>
           </div>
-          <textarea id="input" rows="1" placeholder="Ask SymbioteOS v17.0 anything..."></textarea>
+          <textarea id="input" rows="1" placeholder="Ask SymbioteOS v21.0 anything..."></textarea>
           <button class="dock-btn" id="micBtn" onclick="toggleMic()" title="Voice Input (Speech-to-Text)">Mic</button>
           <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
         </div>
 
         <div class="dock-foot">
-          <span id="microStatus">Online | SymbioteOS v17.0 Hardened Law 29 Conformal &amp; Creative Studio (k=8 Full, -c 16384, Organs 16..42)</span>
+          <span id="microStatus">Online | SymbioteOS v21.0 Law 30 + Organ 43 H^16 + Organ 44 REFRAIN + Organ 45 Crucible (k=8 Full, -c 16384)</span>
           <div style="display:flex;align-items:center;gap:14px">
             <label><input type="checkbox" id="autoExpandTel" /> Auto-expand telemetry</label>
             <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..7 Tabs</span>
@@ -877,12 +877,14 @@
                 <button class="mode-opt deep" id="btnSent370" onclick="switchSentinel('state-spaces/mamba-370m-hf')">Mamba-370M (0.988 AUROC)</button>
               </div>
               <button class="primary-btn purple" id="btnOrg30" onclick="runOrgan30Audit()">Organ 30 Self-Audit</button>
+              <button class="primary-btn" id="btnCrucible45" onclick="runOrgan45Crucible()">Organ 45 Crucible</button>
               <button class="primary-btn" id="btnCal" onclick="runCalibration()">Run 8-Probe Empirical Calibration</button>
               <button class="ghost-btn" onclick="fetchStatus()">Refresh</button>
             </div>
           </div>
           <div id="sentinelSwapStatus" class="sub-val" style="margin:-6px 0 6px;color:#93c5fd"></div>
           <div id="org30AuditOut" style="margin-bottom:8px"></div>
+          <div id="crucible45Out" style="margin-bottom:8px"></div>
 
           <div class="grid-4">
             <div class="panel">
@@ -934,6 +936,27 @@
               <div id="reliabilitySvgWrap" style="width:100%;height:160px;background:rgba(4,7,14,0.8);border:1px solid var(--border);border-radius:11px;display:grid;place-items:center;overflow:hidden">
                 <span class="empty-note">Reliability curve populates once verified outcomes arrive.</span>
               </div>
+            </div>
+          </div>
+
+          <!-- v21.0 Organ 43 Lorentzian Poincare Disk & Cross-Species Epistemic Cartography -->
+          <div class="grid-2">
+            <div class="panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+                <h3 style="margin:0">Organ 43: Lorentzian Hyperbolic Poincare Disk (H^16)</h3>
+                <span class="pill ORGAN" id="hypConePill">OpenChat</span>
+              </div>
+              <canvas id="poincareCanvas" class="spatial-canvas" width="480" height="220"></canvas>
+              <div class="sub-val" id="hypSub" style="margin-top:6px">Cyan: Qwen4-55.5B | Amber: Mamba-370M | Violet: Einstein Midpoint (radial depth = specificity)</div>
+            </div>
+
+            <div class="panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+                <h3 style="margin:0">Law 30: Cross-Species Epistemic Cartography &amp; SR 3-Ch</h3>
+                <span class="pill GREEN" id="srPolicyPill">SR: CALM</span>
+              </div>
+              <canvas id="cartographyCanvas" class="spatial-canvas" width="480" height="220"></canvas>
+              <div class="sub-val" id="cartSub" style="margin-top:6px">X: Qwen4 open_p | Y: Mamba open_p | Top-right amber box = Co-Signing Zone</div>
             </div>
           </div>
 
@@ -1794,6 +1817,31 @@ function syncAllTabs(d) {
     if (pv) pv.textContent = `${d.memory_palace.semantic_nodes || 0} nodes`;
     if (ps) ps.textContent = `Causal logs: ${d.memory_palace.causal_experiments || 0} | Valid: ${d.memory_palace.causal_chain_valid}`;
   }
+  if (d.law30) {
+    if (d.law30.sr_3ch) {
+      const sp = document.getElementById('srPolicyPill');
+      if (sp) {
+        sp.textContent = `SR3: ${d.law30.sr_3ch.adaptation_policy} (Q=${d.law30.sr_3ch.sr_q} M=${d.law30.sr_3ch.sr_m} X=${d.law30.sr_3ch.sr_x})`;
+        sp.className = `pill ${d.law30.sr_3ch.alarm_active ? 'RED' : (d.law30.sr_3ch.caution_active ? 'YELLOW' : 'GREEN')}`;
+      }
+    }
+    if (d.law30.copula_hedge && Array.isArray(d.law30.copula_hedge.cartography)) {
+      renderCartographyCanvas(d.law30.copula_hedge.cartography, d.law30.copula_hedge.rho_t);
+    }
+  }
+  if (d.hyperbolic || (d.sense && d.sense.hyperbolic)) {
+    renderPoincareCanvas(d.hyperbolic || d.sense.hyperbolic);
+  }
+  if (d.sr_detector) {
+    const sp = document.getElementById('srPolicyPill');
+    if (sp) {
+      sp.textContent = `SR3: ${d.sr_detector.adaptation_policy} (Q=${d.sr_detector.sr_q} M=${d.sr_detector.sr_m} X=${d.sr_detector.sr_x})`;
+      sp.className = `pill ${d.sr_detector.alarm_active ? 'RED' : (d.sr_detector.caution_active ? 'YELLOW' : 'GREEN')}`;
+    }
+  }
+  if (d.copula && d.hedge && Array.isArray(d.hedge.cartography)) {
+    renderCartographyCanvas(d.hedge.cartography, d.copula.rho_t);
+  }
   if (d.sense) {
     const q55 = d.sense.qwen55b, sm = d.sense.mamba130m;
     const lo = d.sense.log_odds || d.log_odds || {};
@@ -2015,14 +2063,18 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
   const lo = t.log_odds || t.sense.log_odds || {};
   const wp = t.wire_probe || t.sense.wire_probe || {};
   const va = t.venn_abers || null;
-  const ep = t.e_process || null;
+  const sr = t.sr_detector || null;
+  const hyp = t.hyperbolic || (t.sense && t.sense.hyperbolic) || null;
+  const la = t.lookahead || (t.sense && t.sense.lookahead) || null;
+  const tacr = t.tacr || (t.sense && t.sense.tacr) || null;
   const cop = t.copula || null;
   const rBudget = t.reasoning_budget ?? (t.use_thinking ? 1024 : 0);
   const speedHtml = tokS ? `<span class="pill SPEED">${tokS} tok/s</span>` : '';
   const organHtml = t.organ_fired ? `<span class="pill ORGAN">${escHtml(t.active_organ)}</span>` : '';
   const vaPill = va ? `<span class="pill MUTED">VA [${Number(va.p_low).toFixed(2)}, ${Number(va.p_high).toFixed(2)}]</span>` : '';
-  const epPill = ep ? `<span class="pill ${ep.alarm_active ? 'RED' : 'MUTED'}">E-Proc M=${Number(ep.m_wealth).toFixed(2)}</span>` : '';
-  const modePill = t.use_thinking ? `<span class="pill DEEP">Law27 (${rBudget}t)</span>` : `<span class="pill MUTED">System-1 Fast</span>`;
+  const epPill = sr ? `<span class="pill ${sr.alarm_active ? 'RED' : (sr.caution_active ? 'YELLOW' : 'MUTED')}">SR3 ${Number(sr.max_channel_sr).toFixed(2)}</span>` : '';
+  const hypPill = (hyp && hyp.calibrated) ? `<span class="pill MUTED">H16:${escHtml(hyp.midpoint_cone)}</span>` : '';
+  const modePill = t.use_thinking ? `<span class="pill DEEP">REFRAIN (${rBudget}t)</span>` : `<span class="pill MUTED">System-1 Fast</span>`;
   const thoughtPill = (thoughtInfo && thoughtInfo.thought_tokens > 0)
     ? `<span class="pill ${thoughtInfo.thought_status === 'CAPPED' ? 'YELLOW' : 'GREEN'}">Think ${thoughtInfo.thought_tokens}/${thoughtInfo.thought_budget || rBudget} (${thoughtInfo.thought_status})</span>`
     : '';
@@ -2049,7 +2101,7 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
     `<div class="receipt-bar">` +
       `<div class="receipt-left">` +
         `<span class="pill ${badge}">${escHtml(badgeLabel)}</span>` +
-        trigs + crossPill + vaPill + epPill + modePill + thoughtPill + spoofPill + organHtml + speedHtml +
+        trigs + crossPill + vaPill + epPill + hypPill + modePill + thoughtPill + spoofPill + organHtml + speedHtml +
         `<span class="pill MUTED">${latTxt}</span>` +
         `<span>SHA:${escHtml(t.receipt_sha)}</span>` +
       `</div>` +
@@ -2060,9 +2112,9 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
       `</div>` +
     `</div>` +
     `<div class="tel-drawer ${drawerOpen ? 'open' : ''}">` +
-      `<div class="tel-box"><div class="k">Qwen4-CORTEX-v2 (GPU k=8, -c 16384) Law 29 Wire Guard</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | open_p=${q55.open_chat_p ?? q55.prob} | L26_m=${q55.law26_margin ?? q55.raw_cos_margin} | ${escHtml(wp.provenance || ('wire_z=' + (wp.wire_z ?? 0)))} | rawP=${rawP} calP=${calP}${hcPct}</div></div>` +
-      `<div class="tel-box"><div class="k">${escHtml(sentinelShort)} (CPU BF16) + Copula &amp; Venn-Abers</div><div class="v">eff_conf=${sm.eff_conf ?? sm.conf} | shift=${sm.ssm_shift} | D_J=${lo.jeffreys_div_bits ?? 0}b | copula_p=${cop ? cop.decorrelated_open_p : (lo.fused_open_p ?? '--')} | VA=${va ? `[${va.p_low}, ${va.p_high}] w=${va.epistemic_width}` : '--'}</div></div>` +
-      `<div class="tel-box"><div class="k">Law 27/29 Gate &amp; E-Process</div><div class="v">${escHtml(t.sense.cross_state)} | agree_js=${lo.agree_js ?? t.sense.graded_agree ?? 1} | E-Proc M=${ep ? ep.m_wealth : 1} (p&lt;=${ep ? ep.anytime_p_upper : 1}) | ${escHtml(t.law27_tier || 'TIER_0_FAST')} (${rBudget}t) | sense=${t.sense_ms}ms</div></div>` +
+      `<div class="tel-box"><div class="k">Qwen4-CORTEX-v2 (GPU k=8, -c 16384) Law 29/30 Mondrian</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | ${escHtml(wp.provenance || ('wire_z=' + (wp.wire_z ?? 0)))} | Mondrian calP=${calP} in ${va ? `[${va.p_low}, ${va.p_high}]` : '--'} (w=${va ? va.epistemic_width : '--'}, ok=${va ? va.bracket_consistent : true})</div></div>` +
+      `<div class="tel-box"><div class="k">${escHtml(sentinelShort)} (CPU) + Organ 43 Lorentz H^16 &amp; Organ 44 Lookahead</div><div class="v">shift=${sm.ssm_shift} | H16 d=${hyp ? hyp.geodesic_dist : '--'} mid=${escHtml(hyp ? hyp.midpoint_cone : '--')} (${escHtml(hyp ? hyp.entailment_relation : '--')}) | Lookahead S=${la ? la.epistemic_surprise : '--'} | TACR=${escHtml(tacr ? tacr.verdict : '--')}</div></div>` +
+      `<div class="tel-box"><div class="k">Organ 30 v4 SR-3Ch &amp; Adaptive Copula Hedge</div><div class="v">SR3(Q=${sr ? sr.sr_q : 0}, M=${sr ? sr.sr_m : 0}, X=${sr ? sr.sr_x : 0}) ${escHtml(sr ? sr.adaptation_policy : 'CALM')} | rho_t=${cop ? cop.rho_t : 0.35} cosign=${cop ? cop.cosign_risk : false} | ${escHtml(t.law27_tier || 'TIER_0_FAST')} (${rBudget}t) | sense=${t.sense_ms}ms</div></div>` +
     `</div>`;
 
   container.querySelector('[data-role="copy"]').onclick = (e) => copyText(rawReplyGetter(), e.target);
@@ -2887,6 +2939,91 @@ async function quickStudioRender(organ, spec) {
   } catch (err) {
     out.innerHTML = `<span class="pill RED">${escHtml(err.message)}</span>`;
   }
+}
+
+function renderPoincareCanvas(hyp) {
+  const cv = document.getElementById('poincareCanvas');
+  if (!cv || !hyp) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.42;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#040710'; ctx.fillRect(0, 0, W, H);
+  [1.0, 0.72, 0.36].forEach((f, idx) => {
+    ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, Math.PI * 2);
+    ctx.strokeStyle = idx === 0 ? 'rgba(56,189,248,0.45)' : 'rgba(148,163,184,0.18)';
+    ctx.lineWidth = idx === 0 ? 1.6 : 1; ctx.stroke();
+  });
+  const toXY = (pt) => {
+    const px = Number((pt && pt[0]) || 0), py = Number((pt && pt[1]) || 0);
+    return [cx + Math.max(-0.95, Math.min(0.95, px)) * R, cy - Math.max(-0.95, Math.min(0.95, py)) * R];
+  };
+  const [qx, qy] = toXY(hyp.q_disk);
+  const [mx, my] = toXY(hyp.m_disk);
+  const [ex, ey] = toXY(hyp.mid_disk);
+  ctx.beginPath(); ctx.moveTo(qx, qy); ctx.quadraticCurveTo(ex, ey, mx, my);
+  ctx.strokeStyle = 'rgba(167,139,250,0.65)'; ctx.lineWidth = 2; ctx.stroke();
+  const drawPt = (x, y, col, lbl) => {
+    ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+    ctx.fillStyle = '#e2e8f0'; ctx.font = '10px monospace'; ctx.fillText(lbl, x + 8, y + 3);
+  };
+  drawPt(qx, qy, '#38bdf8', `Q(${Number(hyp.q_depth || 0).toFixed(2)})`);
+  drawPt(mx, my, '#f59e0b', `M(${Number(hyp.m_depth || 0).toFixed(2)})`);
+  drawPt(ex, ey, '#a78bfa', 'Mid');
+  const pill = document.getElementById('hypConePill');
+  if (pill) pill.textContent = `${hyp.midpoint_cone || 'OpenChat'} (d=${Number(hyp.geodesic_dist || 0).toFixed(2)})`;
+  const sub = document.getElementById('hypSub');
+  if (sub) sub.textContent = `Relation: ${hyp.entailment_relation || 'CALM'} | Q=${hyp.q_cone || 'OpenChat'} vs M=${hyp.m_cone || 'OpenChat'} -> Midpoint=${hyp.midpoint_cone || 'OpenChat'}`;
+}
+
+function renderCartographyCanvas(pts, rhoT) {
+  const cv = document.getElementById('cartographyCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, pL = 36, pB = 24, pT = 14, pR = 16;
+  const pw = W - pL - pR, ph = H - pT - pB;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#040710'; ctx.fillRect(0, 0, W, H);
+  // Co-signing zone (top-right > 0.92, > 0.92)
+  ctx.fillStyle = 'rgba(245,158,11,0.14)';
+  ctx.fillRect(pL + 0.90 * pw, pT, 0.10 * pw, 0.10 * ph);
+  // Diagonal agreement line
+  ctx.beginPath(); ctx.moveTo(pL, pT + ph); ctx.lineTo(pL + pw, pT);
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)'; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+  // Axes
+  ctx.strokeStyle = 'rgba(148,163,184,0.35)'; ctx.strokeRect(pL, pT, pw, ph);
+  ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+  ctx.fillText('Qwen4 open_p ->', pL + pw / 2 - 42, H - 6);
+  ctx.fillText('M', 12, pT + ph / 2);
+  (pts || []).forEach((pt, i) => {
+    const x = pL + Math.max(0, Math.min(1, Number(pt.q) || 0)) * pw;
+    const y = pT + (1 - Math.max(0, Math.min(1, Number(pt.m) || 0))) * ph;
+    ctx.beginPath(); ctx.arc(x, y, i === pts.length - 1 ? 5.5 : 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = pt.zone === 'DISAGREE' ? '#ef4444' : (pt.zone === 'CO_SIGNING' ? '#f59e0b' : '#4ade80');
+    ctx.fill();
+  });
+  const sub = document.getElementById('cartSub');
+  if (sub) sub.textContent = `Points: ${(pts || []).length} | Online Copula rho_t=${Number(rhoT ?? 0.35).toFixed(3)} | Green=Converged Amber=Co-Sign Red=Disagree`;
+}
+
+async function runOrgan45Crucible() {
+  const btn = document.getElementById('btnCrucible45');
+  const out = document.getElementById('crucible45Out');
+  if (!btn || !out) return;
+  btn.disabled = true; btn.textContent = 'Running 24-Case Crucible...';
+  try {
+    const r = await fetch('/api/crucible/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json();
+    out.innerHTML = d.ok
+      ? `<div class="panel" style="padding:10px 14px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">` +
+        `<span class="pill ${d.beats_both_species ? 'GREEN' : 'YELLOW'}">Organ 45 Crucible (${d.n_cases} cases): Dual Law 30 Brier=${d.brier_dual_species_law30}</span>` +
+        `<span class="pill MUTED">Qwen Alone=${d.brier_qwen_alone}</span>` +
+        `<span class="pill MUTED">Mamba Alone=${d.brier_mamba_alone}</span>` +
+        `<span class="pill SPEED">-${d.brier_gain_over_best_single_pct}% vs Best Single</span>` +
+        `<span class="pill GREEN">Brackets ${d.bracket_consistent_count}/${d.n_cases}</span>` +
+        `<span class="pill MUTED">SHA:${escHtml(d.crucible_sha256)}</span></div></div>`
+      : `<span class="pill RED">${escHtml(d.error || 'Crucible failed')}</span>`;
+    fetchStatus();
+  } finally { btn.disabled = false; btn.textContent = 'Organ 45 Crucible'; }
 }
 
 function copyAuditJson(btn) { copyText(JSON.stringify(latestStatus, null, 2), btn); }

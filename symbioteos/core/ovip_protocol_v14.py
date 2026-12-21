@@ -247,6 +247,10 @@ class OvernightLabDaemon:
             "paper22_law28_epistemic_alignment_receipt.json",
             "paper23_multimodal_visual_organs_receipt.json",
             "paper24_law29_conformal_creative_receipt.json",
+            "paper25_law30_mondrian_sr_receipt.json",
+            "paper26_organ43_hyperbolic_receipt.json",
+            "paper27_organ44_lookahead_refrain_receipt.json",
+            "paper28_organ45_reflexion_crucible_receipt.json",
         ):
             rp = repo_root / "receipts" / rname
             if rp.exists():

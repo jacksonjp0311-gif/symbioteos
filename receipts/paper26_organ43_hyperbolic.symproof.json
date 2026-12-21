@@ -1,0 +1,50 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-21T16:30:10Z",
+  "title": "SymbioteOS v19.0 (Paper XXVI): Organ 43 Lorentzian Hyperbolic Entailment-Cone Cross-Species Alignment",
+  "author": "James Jackson",
+  "merkle_root": "0a9652c4b251af35",
+  "notes": "",
+  "claims": [
+    {
+      "id": "P26-C1",
+      "label": "OBSERVED",
+      "statement": "Organ 43 H^16 Lorentzian alignment achieves 0.9048 held-out cross-species AUROC (p_perm=0.001) across live Qwen4-55.5B & Mamba-370M embeddings."
+    },
+    {
+      "id": "P26-C2",
+      "label": "OBSERVED",
+      "statement": "Hyperbolic radial depth strictly preserves 3-level hierarchy: Root 0.717 < Domain 1.945 < Leaf 2.642, with Einstein Midpoint branch accuracy 24/24 (100.0%)."
+    },
+    {
+      "id": "P26-C3",
+      "label": "EXACT",
+      "statement": "Runs 100% on CPU at 0.066 ms/turn (0 MB GPU VRAM) with exact Lorentzian manifold norm <x,x>_L = -1."
+    }
+  ],
+  "source_receipts": [
+    {
+      "path": "receipts/paper26_organ43_hyperbolic_receipt.json",
+      "sha256": "0a9652c4b251af35e9493d518933f7114e525a5937cd156581bd7a98a0476490"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "lorentz_exp_norm_exact",
+      "code": "import math\nr = 2.5\nx0, x1 = math.cosh(r), math.sinh(r)\nprint(round(-x0*x0 + x1*x1, 8))",
+      "expected_stdout": "-1.0",
+      "observed_stdout": "-1.0",
+      "code_sha256": "f0331e8f41a3d766",
+      "passed_at_seal": true
+    },
+    {
+      "name": "poincare_ball_norm_lt_1",
+      "code": "import math\nr = 4.0\np = math.sinh(r) / (1.0 + math.cosh(r))\nprint(p < 1.0, round(p, 4))",
+      "expected_stdout": "True 0.964",
+      "observed_stdout": "True 0.964",
+      "code_sha256": "2d9833dcf521db32",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "0b593f1a49215e75326c5dad30db2fbe813080caf30e7adb48d5967fdcfebefa"
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "symbioteos.paper27.organ44_lookahead_refrain.v1",
+  "generated_utc": "2026-12-21T16:30:34Z",
+  "elapsed_ms": 117.4,
+  "train_meta": {
+    "n_train": 49,
+    "train_margin_mae": 0.0604,
+    "surprise_std": 0.0944
+  },
+  "metrics": {
+    "train_n": 49,
+    "test_n": 24,
+    "heldout_margin_mae_baseline": 0.1373,
+    "heldout_margin_mae_organ44": 0.0782,
+    "margin_mae_reduction_pct": 43.09,
+    "heldout_organ_lookahead_auroc": 1.0,
+    "perm_null_p": 0.001,
+    "perm_null_label": "OBSERVED",
+    "tacr_heldout_accuracy": 1.0,
+    "tacr_hedge_straddles": 3,
+    "silent_overconf_probes_caught": "8/11",
+    "refrain_256t_enforced_tokens": 256,
+    "refrain_256t_savings_vs_v17_1016t_pct": 74.8,
+    "refrain_loop_stopped_at": 64,
+    "refrain_conv_stopped_at": 96,
+    "gpu_vram_mb_used": 0
+  },
+  "receipt_sha256": "26bbcca490d9d7de5efdea72dec4a7e65f0b3c669e698c3437363912bc65923b"
+}

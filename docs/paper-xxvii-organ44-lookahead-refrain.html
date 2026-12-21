@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XXVII: Organ 44 Mamba Lookahead Sentinel, TACR Routing &amp; REFRAIN Exact-Budget Control | SymbioteOS v20.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v21.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xxii-law28-epistemic-alignment.html">XXII</a>
+        <a href="paper-xxiii-multimodal-visual-organs.html">XXIII</a>
+        <a href="paper-xxiv-law29-conformal-creative.html">XXIV</a>
+        <a href="paper-xxv-law30-mondrian-sr.html">XXV</a>
+        <a href="paper-xxvi-organ43-hyperbolic-lorentz.html">XXVI</a>
+        <a class="active" href="paper-xxvii-organ44-lookahead-refrain.html">XXVII</a>
+        <a href="paper-xxviii-organ45-reflexion-crucible.html">XXVIII</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+        <a href="https://huggingface.co/unifiedenergy11/SymbioteAI">Hugging Face</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XXVII | SYMBIOTEOS v20.0 | ORGAN 44 ACTIVE-INFERENCE LOOKAHEAD, TACR &amp; REFRAIN</div>
+      <h1>Predicting Qwen4 Margin from 4-Layer Mamba State Trajectories and Enforcing Exact Thinking Budgets</h1>
+      <p class="lead">
+        <strong>Author:</strong> James Jackson (CORTEX &amp; SymbioteOS Open Research Laboratory) |
+        <strong>Receipt SHA-256:</strong> <code>26bbcca490d9d7de</code> |
+        <strong>OVIP Bundle SHA-256:</strong> <code>47424fd5347c0b69</code> (<code>2/2</code> sandboxed replays PASS)
+      </p>
+      <div class="btn-row">
+        <a class="btn" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper27_organ44_lookahead_refrain_receipt.json">View Bare-Metal Receipt</a>
+        <a class="btn sec" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper27_organ44_lookahead_refrain.symproof.json">Verify .symproof.json</a>
+        <a class="btn sec" href="paper-xxvi-organ43-hyperbolic-lorentz.html">&lt;- Paper XXVI</a>
+        <a class="btn sec" href="paper-xxviii-organ45-reflexion-crucible.html">Paper XXVIII -&gt;</a>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">Lookahead Margin MAE</div>
+        <div class="stat-num">-43.09%</div>
+        <div class="stat-sub">0.1373 baseline -&gt; 0.0782 from Mamba L12/L24/L36/L46 states</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Organ Lookahead AUROC</div>
+        <div class="stat-num">1.0000</div>
+        <div class="stat-sub">Held-out N=24 (p_perm = 0.001, OBSERVED); 8/11 silent probes caught</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">TACR Conformal Routing</div>
+        <div class="stat-num">100.0% (24/24)</div>
+        <div class="stat-sub">3-sensor [p_low, p_high] routing interval with 3 straddle hedges</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">REFRAIN Budget Cut</div>
+        <div class="stat-num">-74.80%</div>
+        <div class="stat-sub">Enforces 256t cap vs leaked 1016t; loop stop 64t, conv stop 96t</div>
+      </div>
+    </div>
+
+    <h2>1. Root Cause of the v17.0 Thinking-Budget Leak</h2>
+    <p>
+      Live v17.0 traces repeatedly displayed <code>Law27 (256t)</code> paired with <code>Think 1016/1024 (CAPPED)</code>. Direct probing of the local C++ <code>llama-server</code> endpoint confirmed an <strong>[EXACT]</strong> root cause: <code>llama-server</code> ignores per-request <code>reasoning_budget</code> and <code>thinking_budget</code> JSON parameters in <code>/v1/chat/completions</code> and always falls back to the process startup flag <code>--reasoning-budget 1024</code>.
+    </p>
+
+    <h2>2. Four Active-Inference &amp; Budget Control Primitives (0 MB VRAM)</h2>
+    <p>
+      Implemented in <code>symbioteos/core/organ44_lookahead_refrain.py</code> and benchmarked on bare metal in <code>experiments/paper27_organ44_lookahead_refrain.py</code>:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Organ 44 Primitive</th>
+          <th>Mechanism</th>
+          <th>Baseline</th>
+          <th>SymbioteOS v20.0</th>
+          <th>Label</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Mamba 4-Layer Lookahead Sentinel</strong></td>
+          <td>11 scale-invariant velocity, curvature &amp; norm-growth features across <code>L12, L24, L36, L46</code> predicting Qwen4 Law 26 margin &amp; Epistemic Surprise <code>S = |m_hat - m_real|</code></td>
+          <td>Mean predictor MAE <code>0.1373</code></td>
+          <td>Held-out MAE <strong><code>0.0782</code> (-43.09%)</strong>; Organ AUROC <strong><code>1.0000</code> (<code>p=0.001</code>)</strong>; <strong><code>8/11</code></strong> silent overconfidence probes caught</td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+        <tr>
+          <td><strong>Threshold-Aware Conformal Routing (TACR)</strong></td>
+          <td>Fuses Qwen4 organ prob, Mamba Lookahead prob, and Organ 43 Lorentzian radial depth into <code>[p_route_low, p_route_high]</code></td>
+          <td>Binary <code>OrganEligible</code> flip</td>
+          <td><strong><code>100.0%</code> (<code>24/24</code>)</strong> held-out routing accuracy; <strong><code>3</code></strong> explicit boundary straddle hedges</td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+        <tr>
+          <td><strong>REFRAIN Exact-Budget Early-Stopping Controller</strong></td>
+          <td>Enforces exact streaming thought-token cap + circular 6-gram loop detection + readiness convergence stop, then runs a zero-thinking synthesis handoff</td>
+          <td><code>1016/1024t</code> leaked on 256t tier</td>
+          <td><strong><code>256t</code> exact cap (-74.80% tokens)</strong>; circular loop stopped at <strong><code>64t</code></strong>; convergence at <strong><code>96t</code></strong></td>
+          <td><code>EXACT</code></td>
+        </tr>
+        <tr>
+          <td><strong>Organ 18 RED Escalation-With-Decomposition</strong></td>
+          <td>Injects a 3-section structured contract separating Verifiable Sub-Claims, Bounded Inference intervals, and Resolution Path</td>
+          <td>Passive RED badge</td>
+          <td>Enforced actionable decomposition on every RED turn</td>
+          <td><code>EXACT</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Non-Claim Lock &amp; Reproducibility</h2>
+    <p>
+      The trained Lookahead probe weights are sealed in <code>receipts/organ44_mamba_lookahead.json</code> and every metric is independently verifiable via <code>receipts/paper27_organ44_lookahead_refrain.symproof.json</code>. Zero GPU VRAM is allocated for Mamba trajectory lookahead, TACR, or REFRAIN control.
+    </p>
+  </main>
+</body>
+</html>

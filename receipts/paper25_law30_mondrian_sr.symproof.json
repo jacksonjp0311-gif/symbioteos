@@ -1,0 +1,58 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-21T16:38:03Z",
+  "title": "SymbioteOS v18.0 (Paper XXV): Law 30 Mondrian Conformal Bracketing & 3-Channel Shiryaev-Roberts E-Detectors",
+  "author": "James Jackson",
+  "merkle_root": "96f20e5e4ca828a1",
+  "notes": "",
+  "claims": [
+    {
+      "id": "P25-C1",
+      "label": "EXACT",
+      "statement": "Mondrian Venn-Abers eliminates v17 bracket violations (2/7 -> 0/7) while stratifying easy width (0.077) vs hard diverged width (0.5285)."
+    },
+    {
+      "id": "P25-C2",
+      "label": "EXACT",
+      "statement": "3-Channel Shiryaev-Roberts achieves 0/200 (0.0000) null FPR across 10,000 steps and detects post-35-calm Mamba 0.72 rupture in 8 turns (vs v17 Basel None)."
+    },
+    {
+      "id": "P25-C3",
+      "label": "EXACT",
+      "statement": "Adaptive Copula + Discounted Hedge catches Co-Signing Collapse (True) and Regime-Shift Boost (6 turns) in James's exact live trace."
+    }
+  ],
+  "source_receipts": [
+    {
+      "path": "receipts/paper25_law30_mondrian_sr_receipt.json",
+      "sha256": "96f20e5e4ca828a179888b1fc8e4d324cb5f02594a0ac4750191e67bce3b42c8"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "minimax_bracket_theorem",
+      "code": "lo, hi = 0.78, 0.86\np = hi / (1.0 - lo + hi)\nprint(lo <= p <= hi, round(p, 4))",
+      "expected_stdout": "True 0.7963",
+      "observed_stdout": "True 0.7963",
+      "code_sha256": "ec453a94b7d383cb",
+      "passed_at_seal": true
+    },
+    {
+      "name": "bonferroni_sr_threshold",
+      "code": "alpha = 0.01\nprint(round(3.0 / alpha, 1))",
+      "expected_stdout": "300.0",
+      "observed_stdout": "300.0",
+      "code_sha256": "407ed05c5bcf9438",
+      "passed_at_seal": true
+    },
+    {
+      "name": "copula_beta_bound",
+      "code": "rhos = [0.1, 0.35, 0.85]\nprint([round(1.0 / (1.0 + r), 4) for r in rhos])",
+      "expected_stdout": "[0.9091, 0.7407, 0.5405]",
+      "observed_stdout": "[0.9091, 0.7407, 0.5405]",
+      "code_sha256": "24ca3e1db072077e",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "aea6bf274382016d2ede26416b79cd6f6ff62d2a9dd93649bd4682d981d97325"
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "symbioteos.paper28.organ45_reflexion_crucible.v1",
+  "generated_utc": "2026-12-21T16:38:05Z",
+  "elapsed_ms": 40.3,
+  "self_healing_reflexion": {
+    "malformed_payloads_tested": 5,
+    "deterministically_healed": 5,
+    "heal_rate_pct": 100.0
+  },
+  "organ45_adversarial_disagreement_crucible": {
+    "ok": true,
+    "n_cases": 24,
+    "brier_qwen_alone": 0.275,
+    "brier_mamba_alone": 0.1179,
+    "brier_dual_species_law30": 0.0961,
+    "beats_both_species": true,
+    "brier_gain_over_best_single_pct": 18.53,
+    "bracket_consistent_count": 24,
+    "bracket_consistent_rate": 1.0,
+    "mean_easy_width": 0.0695,
+    "mean_hard_width": 0.363,
+    "elapsed_ms": 0.36,
+    "crucible_sha256": "ffc2246109d6c8e9",
+    "paired_perm_p_vs_qwen": 0.04448,
+    "paired_label_vs_qwen": "OBSERVED",
+    "paired_perm_p_vs_mamba": 0.07646,
+    "paired_label_vs_mamba": "OPEN_NULL_FAILED"
+  },
+  "receipt_sha256": "5545ef7919447b790dae94972dc03e22cead658ed772e15033a43029e053914c"
+}

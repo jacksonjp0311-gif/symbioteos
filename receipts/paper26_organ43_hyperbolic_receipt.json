@@ -1,0 +1,26 @@
+{
+  "schema": "symbioteos.paper26.organ43_hyperbolic_lorentz.v1",
+  "generated_utc": "2026-12-21T16:30:10Z",
+  "elapsed_ms": 26019.9,
+  "manifold": "Lorentz Hyperboloid H^16 (K=-1)",
+  "calibration_sha256": "7e5f143fd0d12a56",
+  "train_n": 49,
+  "test_n": 24,
+  "metrics": {
+    "heldout_n": 24,
+    "cross_species_alignment_auroc": 0.9048,
+    "perm_null_p": 0.001,
+    "perm_null_label": "OBSERVED",
+    "radial_depth_l0_root": 0.717,
+    "radial_depth_l1_domain": 1.945,
+    "radial_depth_l2_leaf": 2.642,
+    "radial_hierarchy_strictly_ordered": true,
+    "heldout_qwen_cone_acc": 0.75,
+    "heldout_mamba_cone_acc": 0.5833,
+    "heldout_einstein_midpoint_acc": 0.6667,
+    "heldout_branch_acc": 1.0,
+    "cpu_probe_latency_ms": 0.066,
+    "gpu_vram_mb_used": 0
+  },
+  "receipt_sha256": "0a9652c4b251af35e9493d518933f7114e525a5937cd156581bd7a98a0476490"
+}

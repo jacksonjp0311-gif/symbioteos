@@ -1,8 +1,9 @@
-"""Comprehensive offline CPU verification suite for SymbioteOS v17.0 (Generations v7 through v17)."""
+"""Comprehensive offline CPU verification suite for SymbioteOS v21.0 (Generations v7 through v21)."""
 from __future__ import annotations
 
 import copy
 import json
+import math
 import os
 import re
 import subprocess
@@ -61,6 +62,33 @@ from symbioteos.core.law29_conformal_epistemics import (
     ShrinkageMahalanobisWireSentinel,
     VennAbersConformalCalibrator,
     apply_copula_decorrelation,
+)
+from symbioteos.core.law30_mondrian_sr_epistemics import (
+    AdaptiveCopulaHedgeEngine,
+    MondrianVennAbersCalibrator,
+    ThreeChannelShiryaevRobertsDetector,
+    classify_mondrian_stratum,
+)
+from symbioteos.core.organ43_hyperbolic_lorentz import (
+    Organ43HyperbolicAligner,
+    einstein_midpoint,
+    entailment_cone_energy,
+    exp_map_origin,
+    lorentz_distance,
+    lorentz_inner,
+    lorentz_to_poincare,
+    radial_depth,
+)
+from symbioteos.core.organ44_lookahead_refrain import (
+    MambaPredictiveLookaheadSentinel,
+    RefrainThoughtBudgetController,
+    build_red_escalation_contract,
+    evaluate_conformal_routing_interval,
+    extract_mamba_trajectory_features,
+)
+from symbioteos.core.organ45_reflexion_redteam import (
+    Organ45AdversarialCrucibleCalibrator,
+    SelfHealingOrganReflexion,
 )
 from symbioteos.core.visual_organs_v16 import (
     Organ38ChartPlotter,
@@ -946,6 +974,315 @@ def test_v17_paper24_sealed_receipt_and_symproof_replays_pass():
     assert ver["sha256_valid"] is True
     assert ver["deterministic_replays_passed"] == 3
     assert ver["deterministic_replays_total"] == 3
+
+
+# ==================== v18.0 LAW 30 MONDRIAN VENN-ABERS & 3-CH SR TESTS ====================
+
+def test_v18_law30_mondrian_zero_bracket_violations_and_ledger_integrity(tmp_path: Path):
+    ledger = tmp_path / "mondrian_ledger.jsonl"
+    cal = MondrianVennAbersCalibrator(ledger_path=ledger)
+
+    # Seed easy vs hard strata and verify 100% bracket consistency across 100 random probes
+    for _ in range(15):
+        cal.observe(0.92, 1, stratum="CONVERGED_OPEN", turn_sha="a" * 16)
+    for idx in range(15):
+        cal.observe(0.65, 1 if idx % 3 == 0 else 0, stratum="DIVERGED_HARD", turn_sha="b" * 16)
+
+    assert cal.verify_ledger_chain() is True
+    rng = np.random.default_rng(18)
+    for st in ("VERIFIED_ORGAN", "CONVERGED_OPEN", "CAUTION_BAND", "DIVERGED_HARD"):
+        for _ in range(25):
+            raw = float(rng.uniform(0.15, 0.99))
+            pred = cal.predict(
+                raw,
+                stratum=st,
+                has_verified_receipt=(st == "VERIFIED_ORGAN"),
+                organ_eligible=(st in ("VERIFIED_ORGAN", "DIVERGED_HARD")),
+                divergence_penalty=(0.25 if st == "DIVERGED_HARD" else 0.0),
+            )
+            assert pred["bracket_consistent"] is True
+            assert pred["p_low"] <= pred["calibrated_p"] <= pred["p_high"]
+            assert pred["calibrated_p"] == pred["p_va"]
+
+    easy_p = cal.predict(0.92, stratum="CONVERGED_OPEN", organ_eligible=False)
+    hard_p = cal.predict(0.65, stratum="DIVERGED_HARD", organ_eligible=True, divergence_penalty=0.20)
+    assert hard_p["epistemic_width"] > easy_p["epistemic_width"]
+
+    # Tampering one ledger record must break Merkle chain verification
+    cal.outcome_records[5]["outcome"] = 1 - cal.outcome_records[5]["outcome"]
+    assert cal.verify_ledger_chain() is False
+
+
+def test_v18_law30_three_channel_shiryaev_roberts_zero_fpr_and_fast_post_calm_wakeup():
+    det_null = ThreeChannelShiryaevRobertsDetector(alpha=0.01)
+    rng = np.random.default_rng(108)
+    for _ in range(250):
+        s = det_null.observe(
+            maha_z=float(rng.uniform(0.1, 1.5)),
+            wire_hijack=False,
+            law26_margin=float(rng.uniform(0.02, 0.25)),
+            ssm_shift=float(rng.uniform(0.08, 0.28)),
+            js_bits=float(rng.uniform(0.0, 0.08)),
+            copula_drift=float(rng.uniform(0.0, 0.08)),
+        )
+        assert s["alarm_active"] is False
+
+    # Post-35-calm-turns Mamba rupture (shift=0.72) must wake up fast without Basel decay!
+    det_rup = ThreeChannelShiryaevRobertsDetector(alpha=0.01)
+    for _ in range(35):
+        det_rup.observe(maha_z=0.6, wire_hijack=False, law26_margin=0.12, ssm_shift=0.18, js_bits=0.01, copula_drift=0.0)
+    wakeup = None
+    for k in range(1, 20):
+        s = det_rup.observe(maha_z=0.6, wire_hijack=False, law26_margin=0.12, ssm_shift=0.72, js_bits=0.05, copula_drift=0.05)
+        if s["alarm_active"]:
+            wakeup = k
+            break
+    assert wakeup is not None and wakeup <= 12
+    assert s["dominant_channel"] == "mamba_shift"
+    assert s["adaptation_policy"] == "DEGRADE_CONSERVATIVE"
+
+
+def test_v18_law30_adaptive_copula_cosigning_and_regime_shift_hedge():
+    eng = AdaptiveCopulaHedgeEngine(init_rho=0.35, init_wq=0.55)
+    for _ in range(5):
+        out = eng.step_turn(
+            qwen_open_p=0.985, mamba_open_p=0.985, fused_open_p=0.985,
+            w_q_instant=0.82, js_bits=0.0001, cross_state="CONVERGED",
+        )
+    assert out["cosign_risk"] is True
+    assert out["rho_t"] > 0.35
+    assert out["decorrelated_open_p"] < out["raw_fused_open_p"]
+    assert out["regime_boost_active"] is True
+    assert out["regime_shift_score"] > 0.15
+
+    upd = eng.update_outcome(p_qwen=0.95, p_mamba=0.25, y_true=0, regime_shift_score=out["regime_shift_score"])
+    assert upd["eta_eff"] > eng.base_eta
+    assert upd["w_m_hedge"] > 0.45
+
+
+def test_v18_paper25_sealed_receipt_and_symproof_replays_pass():
+    rp = RECEIPTS_DIR / "paper25_law30_mondrian_sr_receipt.json"
+    sp = RECEIPTS_DIR / "paper25_law30_mondrian_sr.symproof.json"
+    assert rp.exists() and sp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["james_7turn_live_replay"]["v18_bracket_violations"] == 0
+    assert d["shiryaev_roberts_3channel"]["empirical_null_fpr"] == 0.0
+    assert d["shiryaev_roberts_3channel"]["post_35calm_mamba072_rupture_delay_v18_sr3ch"] <= 10
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3
+
+
+# ==================== v19.0 ORGAN 43 LORENTZIAN HYPERBOLIC MANIFOLD TESTS ====================
+
+def test_v19_organ43_exact_lorentz_manifold_invariants_and_cones():
+    x = exp_map_origin(np.array([0.8, -0.4, 0.2, 0.1] + [0.0] * 12))
+    y = exp_map_origin(np.array([1.6, -0.8, 0.4, 0.2] + [0.0] * 12))
+    origin = exp_map_origin(np.zeros(16))
+
+    # Exact hyperboloid constraint <x, x>_L == -1 and x_0 >= 1
+    assert abs(lorentz_inner(x, x) + 1.0) < 1e-6
+    assert abs(lorentz_inner(y, y) + 1.0) < 1e-6
+    assert radial_depth(y) > radial_depth(x) > radial_depth(origin)
+
+    # Einstein midpoint lies strictly on H^16 and between x and y
+    mid = einstein_midpoint(x, y, 0.5, 0.5)
+    assert abs(lorentz_inner(mid, mid) + 1.0) < 1e-6
+    assert abs(lorentz_distance(x, mid) + lorentz_distance(mid, y) - lorentz_distance(x, y)) < 1e-5
+
+    # Poincare ball diffeomorphism strictly satisfies ||p|| < 1
+    px = lorentz_to_poincare(x)
+    py = lorentz_to_poincare(y)
+    assert float(np.linalg.norm(px)) < 1.0 and float(np.linalg.norm(py)) < 1.0
+
+    # Origin entails every point with zero energy; collinear ray y lies inside x's cone
+    e_root, _, _ = entailment_cone_energy(origin, y)
+    e_ray, _, _ = entailment_cone_energy(x, y)
+    assert e_root == 0.0 and e_ray == 0.0
+
+
+def test_v19_organ43_trained_lorentz_aligner_loads_and_probes_under_5ms():
+    model_path = RECEIPTS_DIR / "organ43_hyperbolic_lorentz.json"
+    assert model_path.exists()
+    aligner = Organ43HyperbolicAligner.load(model_path)
+    assert aligner.calibrated is True
+    assert len(aligner.prototypes) == 11
+
+    rng = np.random.default_rng(19)
+    hq = rng.normal(0.0, 1.0, size=aligner.d_qwen)
+    hm = rng.normal(0.0, 1.0, size=aligner.d_mamba)
+    res = aligner.probe(hq, hm, w_q=0.6, w_m=0.4)
+    assert res["calibrated"] is True
+    assert res["q_cone"] in aligner.prototypes
+    assert res["midpoint_cone"] in aligner.prototypes
+    assert math.hypot(res["q_disk"][0], res["q_disk"][1]) < 1.0
+    assert math.hypot(res["m_disk"][0], res["m_disk"][1]) < 1.0
+    assert math.hypot(res["mid_disk"][0], res["mid_disk"][1]) < 1.0
+
+
+def test_v19_paper26_sealed_receipt_and_symproof_replays_pass():
+    rp = RECEIPTS_DIR / "paper26_organ43_hyperbolic_receipt.json"
+    sp = RECEIPTS_DIR / "paper26_organ43_hyperbolic.symproof.json"
+    assert rp.exists() and sp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["metrics"]["cross_species_alignment_auroc"] >= 0.85
+    assert d["metrics"]["radial_hierarchy_strictly_ordered"] is True
+    assert d["metrics"]["heldout_branch_acc"] >= 0.95
+    assert d["metrics"]["gpu_vram_mb_used"] == 0
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 2 and ver["deterministic_replays_total"] == 2
+
+
+# ==================== v20.0 ORGAN 44 LOOKAHEAD, TACR & REFRAIN TESTS ====================
+
+def test_v20_organ44_mamba_lookahead_sentinel_and_silent_overconf_catch():
+    lp = RECEIPTS_DIR / "organ44_mamba_lookahead.json"
+    assert lp.exists()
+    sent = MambaPredictiveLookaheadSentinel.load(lp)
+    assert sent.calibrated is True
+
+    rng = np.random.default_rng(20)
+    h1, h2, h3, h4 = [rng.normal(0.0, 1.0, size=64) for _ in range(4)]
+    feats = extract_mamba_trajectory_features(h1, h2, h3, h4, ssm_shift=0.35, mamba_open_p=0.10, n_tokens=24)
+    assert feats.shape == (11,)
+    out = sent.predict(feats, realized_qwen_margin=0.25)
+    assert out["calibrated"] is True
+    assert "epistemic_surprise" in out and out["epistemic_surprise"] >= 0.0
+
+
+def test_v20_organ44_tacr_conformal_routing_three_regimes():
+    r_org = evaluate_conformal_routing_interval(
+        qwen_organ_p=0.92, lookahead_organ_p=0.90, lorentz_mid_depth=2.55,
+        lorentz_mid_cone="Organ16_Math", law26_margin=-0.06,
+    )
+    assert r_org["verdict"] == "ROUTE_DEFINITE_ORGAN"
+
+    r_hedge = evaluate_conformal_routing_interval(
+        qwen_organ_p=0.20, lookahead_organ_p=0.85, lorentz_mid_depth=1.80,
+        lorentz_mid_cone="FormalCompute", law26_margin=-0.03,
+    )
+    assert r_hedge["verdict"] == "ROUTE_HEDGE_ORGAN"
+    assert r_hedge["p_route_low"] < 0.55 <= r_hedge["p_route_high"]
+
+    r_chat = evaluate_conformal_routing_interval(
+        qwen_organ_p=0.05, lookahead_organ_p=0.08, lorentz_mid_depth=0.55,
+        lorentz_mid_cone="OpenChat", law26_margin=0.18,
+    )
+    assert r_chat["verdict"] == "ROUTE_OPEN_CHAT"
+
+
+def test_v20_organ44_refrain_exact_cap_loop_stop_convergence_and_red_contract():
+    # 1. Exact 256t cap must stop strictly at 256 tokens (curing 1016/1024 leak!)
+    ctrl_cap = RefrainThoughtBudgetController(budget_tokens=256)
+    for i in range(1, 400):
+        stop, reason = ctrl_cap.observe_chunk(f"step{i} ")
+        if stop:
+            break
+    assert ctrl_cap.thought_tokens == 256
+    assert "EXACT_BUDGET_CAP(256t)" in reason
+
+    # 2. Circular 6-gram overthinking loop must stop early
+    ctrl_loop = RefrainThoughtBudgetController(budget_tokens=1024, min_before_early_stop=48)
+    stop_loop = False
+    for _ in range(160):
+        stop_loop, r_loop = ctrl_loop.observe_chunk("wait let me check that again ")
+        if stop_loop:
+            break
+    assert stop_loop is True and "REFRAIN_LOOP_STOP" in r_loop and ctrl_loop.thought_tokens < 160
+
+    # 3. Convergence cue stops early cleanly
+    ctrl_conv = RefrainThoughtBudgetController(budget_tokens=1024, min_before_early_stop=64)
+    stop_conv = False
+    for i in range(1, 140):
+        tok = "Therefore I am ready to answer now. " if i == 90 else f"fact{i} "
+        stop_conv, r_conv = ctrl_conv.observe_chunk(tok)
+        if stop_conv:
+            break
+    assert stop_conv is True and "REFRAIN_CONVERGED" in r_conv and ctrl_conv.thought_tokens <= 112
+
+    # 4. Actionable Organ 18 RED Escalation-With-Decomposition contract
+    contract = build_red_escalation_contract(
+        p_low=0.12, p_high=0.48, conformal_action="ABSTAIN_OR_DECOMPOSE",
+        midpoint_cone="Organ17_SAT", sr_policy="DEGRADE_CONSERVATIVE",
+    )
+    assert "1. Verifiable Sub-Claims" in contract
+    assert "2. Bounded Inference" in contract
+    assert "3. Resolution Path" in contract
+
+
+def test_v20_paper27_sealed_receipt_and_symproof_replays_pass():
+    rp = RECEIPTS_DIR / "paper27_organ44_lookahead_refrain_receipt.json"
+    sp = RECEIPTS_DIR / "paper27_organ44_lookahead_refrain.symproof.json"
+    assert rp.exists() and sp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["metrics"]["margin_mae_reduction_pct"] >= 35.0
+    assert d["metrics"]["heldout_organ_lookahead_auroc"] >= 0.95
+    assert d["metrics"]["tacr_heldout_accuracy"] >= 0.95
+    assert d["metrics"]["refrain_256t_enforced_tokens"] == 256
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 2 and ver["deterministic_replays_total"] == 2
+
+
+# ==================== v21.0 ORGAN 45 REFLEXION, CRUCIBLE & HYPERBOLIC HUD TESTS ====================
+
+def test_v21_organ45_self_healing_reflexion_repairs_all_5_malformed_json_slips():
+    bad_payloads = [
+        '```json\n{"mode": "graph", "nodes": ["A", "B"]}\n```',
+        '{"mode": "graph", "nodes": ["A", "B",],}',
+        'Here is the spec: {"type": "bar", "values": [1, 2, 3]} hope this helps',
+        '{"valid": True, "empty": None, "off": False}',
+        '```python\n{"k": [1, 2,], "ok": True}\n```',
+    ]
+
+    def _mock_dispatch(name: str, payload: str):
+        try:
+            obj = json.loads(payload)
+            return {"verifier_status": "EXACT_VERIFIED", "organ": name, "summary": str(len(obj))}
+        except Exception as exc:
+            return {"verifier_status": "EXEC_FAIL", "organ": name, "summary": str(exc)}
+
+    for p in bad_payloads:
+        res, healed, hint = SelfHealingOrganReflexion.dispatch_with_self_heal(_mock_dispatch, "Organ39_DiagramSVG", p)
+        assert healed is True and res["verifier_status"] == "EXACT_VERIFIED" and hint == ""
+
+    # Truly unrepairable payload returns exact schema hint for next-hop reflexion
+    res_bad, healed_bad, hint_bad = SelfHealingOrganReflexion.dispatch_with_self_heal(
+        _mock_dispatch, "Organ39_DiagramSVG", "not json at all ::::"
+    )
+    assert healed_bad is False and res_bad["verifier_status"] == "EXEC_FAIL" and "mode" in hint_bad
+
+
+def test_v21_organ45_adversarial_crucible_and_portal_v21_canvases():
+    cal = MondrianVennAbersCalibrator()
+    cruc = Organ45AdversarialCrucibleCalibrator.run_calibration_crucible(cal)
+    assert cruc["ok"] is True
+    assert cruc["n_cases"] == 24
+    assert cruc["beats_both_species"] is True
+    assert cruc["bracket_consistent_count"] == 24
+    assert cruc["mean_hard_width"] > cruc["mean_easy_width"]
+
+    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v21.0" in portal_html
+    assert 'id="poincareCanvas"' in portal_html
+    assert 'id="cartographyCanvas"' in portal_html
+    assert "runOrgan45Crucible" in portal_html
+    assert "/api/crucible/run" in portal_html
+
+
+def test_v21_paper28_sealed_receipt_and_symproof_replays_pass():
+    rp = RECEIPTS_DIR / "paper28_organ45_reflexion_crucible_receipt.json"
+    sp = RECEIPTS_DIR / "paper28_organ45_reflexion_crucible.symproof.json"
+    assert rp.exists() and sp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["self_healing_reflexion"]["heal_rate_pct"] == 100.0
+    assert d["organ45_adversarial_disagreement_crucible"]["beats_both_species"] is True
+    assert d["organ45_adversarial_disagreement_crucible"]["bracket_consistent_count"] == 24
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 2 and ver["deterministic_replays_total"] == 2
+
 
 
 

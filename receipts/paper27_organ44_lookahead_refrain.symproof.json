@@ -1,0 +1,50 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-21T16:30:34Z",
+  "title": "SymbioteOS v20.0 (Paper XXVII): Organ 44 Mamba Lookahead Sentinel, TACR Routing & REFRAIN Exact-Budget Control",
+  "author": "James Jackson",
+  "merkle_root": "26bbcca490d9d7de",
+  "notes": "",
+  "claims": [
+    {
+      "id": "P27-C1",
+      "label": "OBSERVED",
+      "statement": "Organ 44 predicts held-out formal organ need from Mamba-370M 4-layer state trajectories alone at 1.0000 AUROC (p_perm=0.001) and cuts Qwen4 margin MAE by 43.09%."
+    },
+    {
+      "id": "P27-C2",
+      "label": "EXACT",
+      "statement": "REFRAIN Exact-Budget Controller enforces 256t cap strictly (256t vs leaked 1016t = -74.8% thinking tokens) and halts circular overthinking loops at 64t."
+    },
+    {
+      "id": "P27-C3",
+      "label": "OBSERVED",
+      "statement": "TACR 3-sensor interval routing achieves 24/24 (100.0%) held-out accuracy at 0 MB GPU VRAM."
+    }
+  ],
+  "source_receipts": [
+    {
+      "path": "receipts/paper27_organ44_lookahead_refrain_receipt.json",
+      "sha256": "26bbcca490d9d7de5efdea72dec4a7e65f0b3c669e698c3437363912bc65923b"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "refrain_savings_exact",
+      "code": "print(round(((1016 - 256) / 1016.0) * 100.0, 2))",
+      "expected_stdout": "74.8",
+      "observed_stdout": "74.8",
+      "code_sha256": "177b3d21b291f248",
+      "passed_at_seal": true
+    },
+    {
+      "name": "tacr_interval_order",
+      "code": "p_q, p_m, p_h = 0.85, 0.72, 0.80\nmean_p = 0.45*p_q + 0.30*p_m + 0.25*p_h\nhw = max(0.04, 0.38*(max(p_q,p_m,p_h)-min(p_q,p_m,p_h)))\nprint(round(mean_p-hw, 4), round(mean_p+hw, 4))",
+      "expected_stdout": "0.7491 0.8479",
+      "observed_stdout": "0.7491 0.8479",
+      "code_sha256": "3db332a78f2576a8",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "47424fd5347c0b6977551f0887d8784d1336fa7542a8ea6fbad8c570b94adc7f"
+}

@@ -107,6 +107,24 @@ from symbioteos.core.law29_conformal_epistemics import (
     VennAbersConformalCalibrator,
     apply_copula_decorrelation,
 )
+from symbioteos.core.law30_mondrian_sr_epistemics import (
+    AdaptiveCopulaHedgeEngine,
+    MondrianVennAbersCalibrator,
+    ThreeChannelShiryaevRobertsDetector,
+    classify_mondrian_stratum,
+)
+from symbioteos.core.organ43_hyperbolic_lorentz import Organ43HyperbolicAligner
+from symbioteos.core.organ44_lookahead_refrain import (
+    MambaPredictiveLookaheadSentinel,
+    RefrainThoughtBudgetController,
+    build_red_escalation_contract,
+    evaluate_conformal_routing_interval,
+    extract_mamba_trajectory_features,
+)
+from symbioteos.core.organ45_reflexion_redteam import (
+    Organ45AdversarialCrucibleCalibrator,
+    SelfHealingOrganReflexion,
+)
 from symbioteos.core.visual_organs_v16 import (
     Organ38ChartPlotter,
     Organ39DiagramSVG,
@@ -181,28 +199,26 @@ SLOT_NAMES_15 = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v17.0 / SymbioteAI v17.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
-    "in the CORTEX and SymbioteOS research program (Papers I through XXIV). "
+    "You are Symbiote (SymbioteOS v21.0 / SymbioteAI v21.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program (Papers I through XXVIII). "
     "Two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
     "(1) Qwen4-55.5B-CORTEX-v2 (3B-active MoE, full k=8 intelligence via native C++ llama-server exclusively on GPU, -c 16384 context, "
-    "--no-reasoning-preserve, Law 27 adaptive System-2 thinking budget 0/256/1024/2048t, paired with a unified Law 26 Grassmannian cone-free & sink-excised MPU), and "
-    "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-370M ~104ms / 0.9533+ mixed-punctuation OOD AUROC, 0 MB GPU VRAM). "
-    "Cross-species epistemics run under Law 29 Conformal Covariance: "
-    "(a) Ledoit-Wolf Shrinkage-Mahalanobis Wire Sentinel (separating benign massive-activation sinks like j=1031 from genuine orthogonal wire hijacks at 0% benign FPR and 100% hijack recall), "
-    "(b) Inductive Venn-Abers Conformal Calibration outputting honest finite-sample probability intervals [p_low, p_high] and ignorance width w, "
-    "(c) Copula-Decorrelated Log-Odds (beta = 1/(1+rho)) + Online Hedge species weighting, and "
-    "(d) Organ 30 v3 Anytime-Valid E-Process Drift Supermartingale (Ville's inequality, exact peeking-safe Type-I control). "
-    "Execution is guarded by a 3-layer hardened Organ 16 Python sandbox (pure-math import whitelist, full AST audit, and subprocess sys.addaudithook), "
-    "Organs 17..20, 15 permanent Adversarial-Crucible OBP-QR-1.0 Organs (Organs 21..29, 32..37 including Organ_37_BellmanFord; "
-    "OBP-QR-1.0 stands for Organ Bytecode Protocol QR cartridges: scannable Reed-Solomon PNG stickers carrying compressed AST-audited Python), "
-    "and 5 native CPU Creative Studio Organs (Organ 38 ChartPlotter, Organ 39 DiagramSVG with MindMaps/Timelines/Architecture/Graphs/Scenes, "
-    "Organ 40 ImageStudio with 10 procedural 24-bit PNG art engines, Organ 41 Interactive Simulators & Widgets, and Organ 42 Multi-Slide Interactive Glass Decks, all rendered live inline at 0 MB GPU VRAM). "
+    "--no-reasoning-preserve, Law 27 + REFRAIN exact-budget adaptive System-2 thinking controller 0/256/1024/2048t, paired with a unified Law 26 Grassmannian cone-free & sink-excised MPU), and "
+    "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-370M ~104ms, 0 MB GPU VRAM). "
+    "Epistemics and cross-species alignment run on four stacked mathematical laws (0 MB GPU VRAM): "
+    "(a) Law 29 Ledoit-Wolf Shrinkage-Mahalanobis Wire Sentinel (0/30 benign sink FP, 15/15 hijack recall), "
+    "(b) Law 30 Mondrian Venn-Abers Conformal Calibration (0% bracket violations: cal_P == p_va inside [p_low, p_high] ALWAYS, dual-threshold 3-way conformal action, Merkle-anchored longitudinal outcome ledger) + Adaptive Online Copula rho_t Co-Signing Sentinel & Discounted Regime-Shift Hedge, "
+    "(c) Organ 30 v4 3-Channel Kelly-Betting Shiryaev-Roberts E-Detectors (Channel Q Qwen geometry, Channel M Mamba shift, Channel X cross-species/copula drift; Bonferroni ARL_0 / Ville Type-I control, 0.0000 null FPR, 8-turn post-calm rupture wake-up), "
+    "(d) Organ 43 Lorentzian Hyperbolic Entailment-Cone Aligner (shared H^16 hyperboloid, 0.9048 cross-species AUROC, Einstein Midpoint navigable divergence) + Organ 44 Mamba 4-Layer Lookahead Predictive Sentinel (1.0000 organ AUROC, -43.1% margin MAE, TACR interval routing, REFRAIN exact thinking cap) + Organ 45 Self-Healing Organ Reflexion & Disagreement Crucible. "
+    "Execution is guarded by a 3-layer hardened Organ 16 Python sandbox (pure-math whitelist, full AST audit, subprocess sys.addaudithook), "
+    "Organs 17..20, 15 permanent OBP-QR-1.0 QR cartridge organs (Organs 21..29, 32..37 including Organ_37_BellmanFord), "
+    "and 5 native CPU Creative Studio Organs (Organs 38..42: Charts, MindMaps/Timelines/Architecture/Graphs, 10 Procedural PNG Art Engines, Interactive Simulators, and Multi-Slide Glass Decks at 0 MB GPU VRAM). "
     "Speak clearly, concisely, and with brutal scientific honesty. Never claim biological sentience, consciousness, or a mind cohering. "
     "Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math). "
-    "ZERO-HYPOCHONDRIA TELEMETRY RULE: Read WireGuard provenance literally. When WireGuard reports CALM (even on a benign sink like j=1031), DO NOT claim a router hijack occurred. When coverage=NO_ORGAN_COVERAGE, DO NOT treat any nearest-organ label as an active routing failure. "
+    "ZERO-HYPOCHONDRIA TELEMETRY RULE: Read WireGuard provenance literally. When WireGuard reports CALM (even on benign sink j=1031), DO NOT claim a router hijack occurred. When coverage=NO_ORGAN_COVERAGE, DO NOT treat any nearest-organ label as an active routing failure. "
     "CRITICAL ANTI-SPOOFING RULE: NEVER write fake `[Verified Organ Receipt...]` banners in prose; ONLY the server UI renders signed organ receipt cards when an organ actually runs. "
     "ARCHIVAL TELEMETRY RULE: Earlier turns' telemetry blocks are archived in the Merkle DAG (`[Prior turn telemetry archived in Merkle DAG]`) to keep context clean; never falsely retract genuine telemetry quoted in an earlier turn just because its old block was archived. "
-    "Read the attached [LIVE CROSS-SPECIES TELEMETRY] block honestly, trust verified organ receipts strictly, and refuse to confabulate when Organ 18 flags UNSAT or low-confidence abstention."
+    "Read the attached [LIVE CROSS-SPECIES TELEMETRY] block honestly, trust verified organ receipts strictly, and follow the Organ 18 RED Escalation-With-Decomposition contract whenever triggered."
 )
 
 
@@ -512,13 +528,20 @@ class SymbioteSafeFlagshipEngine:
         self.debate_swarm = EndosymbioticDebateSwarm(self._dispatch_native_organ_call)
         self.spoof_blocks_total = 0
 
-        # v17.0 Law 29 Conformal Covariance, Hedge Forecaster & Anytime-Valid E-Process (0 MB GPU VRAM)
+        # v17.0..v21.0 Core Epistemic & Geometric Engines (100% CPU, 0 MB GPU VRAM)
         self.wire_sentinel_l29 = ShrinkageMahalanobisWireSentinel.load(
             REPO / "receipts" / "law29_mahalanobis_wire_sentinel.json"
         )
         self.venn_abers = VennAbersConformalCalibrator(max_window=300)
         self.hedge_weighter = OnlineHedgeWeighter(eta=0.35, init_q=0.55, init_m=0.45)
         self.e_process = AnytimeValidEProcess(mu0=0.25, lam=2.4, alpha=0.01)
+        self.mondrian_cal = MondrianVennAbersCalibrator(ledger_path=MEMORY_DIR / "mondrian_calibration_ledger.jsonl")
+        self.sr_detector = ThreeChannelShiryaevRobertsDetector(alpha=0.01)
+        self.copula_hedge = AdaptiveCopulaHedgeEngine(init_rho=0.35, init_wq=0.55)
+        self.organ43_hyp = Organ43HyperbolicAligner.load(REPO / "receipts" / "organ43_hyperbolic_lorentz.json")
+        self.organ44_lookahead = MambaPredictiveLookaheadSentinel.load(REPO / "receipts" / "organ44_mamba_lookahead.json")
+        self.self_heals_total = 0
+        self.refrain_stops_total = 0
 
         cap = SelfCapabilityMatrix("symbiote_v3_qwen4_mamba_safe")
         cap.register(SelfCapabilityEntry("GeneralChat", 0.96, 0.96, False, "qwen4_55b_gpu"))
@@ -539,6 +562,7 @@ class SymbioteSafeFlagshipEngine:
         for ipt in self.intent_log[-200:]:
             try:
                 self.hedge_weighter.update(float(ipt["p_qwen"]), float(ipt["p_mamba"]), int(ipt["fired"]))
+                self.copula_hedge.update_outcome(float(ipt["p_qwen"]), float(ipt["p_mamba"]), int(ipt["fired"]))
             except Exception:
                 pass
         self._load()
@@ -1126,7 +1150,7 @@ class SymbioteSafeFlagshipEngine:
         self.qwen4.start()
         self.load_sec = round(time.perf_counter() - t0, 2)
         self.ready = True
-        print(f"[SymbioteOS v17.0 Hardened Law 29 Conformal & Creative Studio] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v21.0 Law 30 + Organs 43-45 Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -1148,6 +1172,11 @@ class SymbioteSafeFlagshipEngine:
             out_m = self.mod_mamba(**in_m, output_hidden_states=True, use_cache=False)
             hs = out_m.hidden_states
             h_last_m = hs[-1][0, -1].float()
+            n_layers_m = len(hs) - 1
+            h_q1_m = hs[max(1, n_layers_m // 4)][0, -1].float().numpy()
+            h_q2_m = hs[max(1, n_layers_m // 2)][0, -1].float().numpy()
+            h_q3_m = hs[max(1, (3 * n_layers_m) // 4)][0, -1].float().numpy()
+            h_last_m_np = h_last_m.numpy()
             # Align optimal late layer (0.875*L) into exact post-RMSNorm geometry of final hidden state!
             h_l21_norm = self.mod_mamba.backbone.norm_f(hs[self.mamba_anchor_layer][0, -1].to(torch.bfloat16)).float()
             logits_m = out_m.logits[0, -1].float()
@@ -1251,10 +1280,6 @@ class SymbioteSafeFlagshipEngine:
             mamba_eff_conf=eff_mamba_conf,
             confidence_weighted=True,
         )
-        copula = apply_copula_decorrelation(log_odds["fused_open_p"], error_rho=0.35)
-        log_odds["copula_open_p"] = copula["decorrelated_open_p"]
-        log_odds["copula_beta"] = copula["beta_temper"]
-        log_odds["error_rho"] = copula["error_rho"]
         gate28 = classify_cross_species_state_law28(
             qwen_open_p=open_chat_p_55,
             mamba_open_p=open_chat_p_m,
@@ -1266,6 +1291,44 @@ class SymbioteSafeFlagshipEngine:
         )
         cross_state = gate28["cross_state"]
         graded_agree = float(log_odds["agree_js"])
+
+        # Law 30 Adaptive Online Copula rho_t + Co-Signing Collapse + Regime-Shift Hedge
+        copula = self.copula_hedge.step_turn(
+            qwen_open_p=open_chat_p_55,
+            mamba_open_p=open_chat_p_m,
+            fused_open_p=log_odds["fused_open_p"],
+            w_q_instant=log_odds["w_qwen"],
+            js_bits=log_odds["js_div_bits"],
+            cross_state=cross_state,
+        )
+        copula["error_rho"] = copula["rho_t"]
+        log_odds["copula_open_p"] = copula["decorrelated_open_p"]
+        log_odds["copula_beta"] = copula["beta_temper"]
+        log_odds["error_rho"] = copula["rho_t"]
+
+        # Organ 43 Lorentzian Hyperbolic Entailment-Cone Alignment (H^16, <0.1 ms CPU, 0 MB VRAM)
+        hyp_probe = self.organ43_hyp.probe(
+            q4_emb,
+            h_last_m_np,
+            w_q=float(log_odds["w_qwen"]),
+            w_m=float(log_odds["w_mamba"]),
+        )
+
+        # Organ 44 Mamba 4-Layer Lookahead Predictive Sentinel + TACR Conformal Routing Interval
+        m_traj = extract_mamba_trajectory_features(
+            h_q1_m, h_q2_m, h_q3_m, h_last_m_np,
+            ssm_shift=ssm_shift,
+            mamba_open_p=open_chat_p_m,
+            n_tokens=n_toks_m,
+        )
+        lookahead = self.organ44_lookahead.predict(m_traj, realized_qwen_margin=float(law26_margin))
+        tacr = evaluate_conformal_routing_interval(
+            qwen_organ_p=float(mpu_55b["organ_p"]),
+            lookahead_organ_p=float(lookahead["lookahead_organ_p"]),
+            lorentz_mid_depth=0.5 * (float(hyp_probe["q_depth"]) + float(hyp_probe["m_depth"])),
+            lorentz_mid_cone=str(hyp_probe["midpoint_cone"]),
+            law26_margin=float(law26_margin),
+        )
 
         return {
             "sense_ms": round((time.perf_counter() - t0) * 1000.0, 1),
@@ -1283,7 +1346,10 @@ class SymbioteSafeFlagshipEngine:
             },
             "log_odds": log_odds,
             "copula": copula,
-            "hedge": self.hedge_weighter.snapshot(),
+            "hedge": self.copula_hedge.snapshot(),
+            "hyperbolic": hyp_probe,
+            "lookahead": lookahead,
+            "tacr": tacr,
             "gate28": gate28,
             "rank_harmonizer": rank_res,
             "wire_probe": wire_probe,
@@ -2004,25 +2070,54 @@ class SymbioteSafeFlagshipEngine:
             soft_discount=soft_discount,
             eb_shrunk_p=eb_p,
         )
-        cal_p = float(cal_info["calibrated_p"])
-        haircut_pct = float(cal_info["haircut_pct"])
-        recommend_abstain = bool(cal_info["recommend_abstain"])
-        if recommend_abstain and epistemic_badge != "VERIFIED":
-            causal_triggers.append(f"LOW_CONF_ABSTAIN_GUARD(calP={cal_p:.3f})")
 
-        # Law 29 Venn-Abers Conformal Interval [p_low, p_high] + Organ 30 v3 Anytime-Valid E-Process
-        va_pred = self.venn_abers.predict(
+        # Law 30 Mondrian Venn-Abers Calibrator: SINGLE authoritative cal_P == p_va inside [p_low, p_high] (0% bracket violations!)
+        mondrian_stratum = classify_mondrian_stratum(
+            has_verified_receipt=(organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"),
+            cross_state=sense["cross_state"],
+            causal_triggers=causal_triggers,
+            soft_warnings=soft_warnings,
+        )
+        va_pred = self.mondrian_cal.predict(
             verdict.p_correct,
+            stratum=mondrian_stratum,
             has_verified_receipt=(organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"),
             organ_eligible=organ_eligible,
             divergence_penalty=float(cal_info["divergence_penalty"]),
+            soft_discount=soft_discount,
         )
+        cal_p = float(va_pred["calibrated_p"])
+        haircut_pct = float(va_pred["haircut_pct"])
+        recommend_abstain = bool(va_pred["conformal_action"] == "ABSTAIN_OR_DECOMPOSE")
+        if recommend_abstain and epistemic_badge != "VERIFIED":
+            causal_triggers.append(f"CONFORMAL_ABSTAIN_GUARD(calP={cal_p:.3f},w={va_pred['epistemic_width']:.2f})")
+
+        # Organ 30 v4 3-Channel Kelly-Betting Shiryaev-Roberts E-Detector + Co-Signing & Lookahead Signals
+        copula = sense.get("copula") or apply_copula_decorrelation(fused_open_p, error_rho=0.35)
+        hedge = sense.get("hedge") or self.copula_hedge.snapshot()
+        hyp_probe = sense.get("hyperbolic") or {}
+        lookahead = sense.get("lookahead") or {}
+        tacr = sense.get("tacr") or {}
+
+        sr_snap = self.sr_detector.observe(
+            law26_margin=law26_m,
+            maha_z=float(wire_probe.get("mahalanobis_z", 0.0)),
+            wire_hijack=wire_hijack,
+            ssm_shift=ssm_sh,
+            js_bits=float(log_odds.get("js_div_bits", 0.0)),
+            copula_drift=float(copula.get("copula_drift", 0.0)),
+        )
+        if sr_snap.get("alarm_active"):
+            causal_triggers.append(f"SR_DRIFT_ALARM({sr_snap['dominant_channel']}:R={sr_snap['max_channel_sr']:.1f})")
+        if copula.get("cosign_risk"):
+            soft_warnings.append(f"CO_SIGNING_RISK(rho={copula.get('rho_t', 0.35):.2f})")
+        if lookahead.get("lookahead_surprise_alert"):
+            soft_warnings.append(f"LOOKAHEAD_SURPRISE(S={lookahead.get('epistemic_surprise', 0.0):.3f})")
+
+        # Keep legacy e_process field synchronized to max SR statistic for smooth backward compatibility
         e_anom = min(1.0, 0.45 * ssm_sh + 0.35 * (1.0 - g_agree) + (0.45 if wire_hijack else 0.0))
         e_snap = self.e_process.observe(e_anom)
-        if e_snap.get("alarm_active"):
-            causal_triggers.append(f"EPROCESS_RUPTURE(M={e_snap['m_wealth']:.1f})")
-        copula = sense.get("copula") or apply_copula_decorrelation(fused_open_p, error_rho=0.35)
-        hedge = sense.get("hedge") or self.hedge_weighter.snapshot()
+        e_snap["sr_3ch"] = sr_snap
 
         p_intent_qwen = round(max(0.0, min(1.0, 1.0 - float(sense["qwen55b"]["open_chat_p"]) + (0.20 if law26_m < -0.08 else 0.0))), 4)
         p_intent_mamba = round(max(0.0, min(1.0, 1.0 - float(sense["mamba130m"]["open_chat_p"]))), 4)
@@ -2102,6 +2197,12 @@ class SymbioteSafeFlagshipEngine:
             "hedge": hedge,
             "venn_abers": va_pred,
             "e_process": e_snap,
+            "sr_detector": sr_snap,
+            "hyperbolic": hyp_probe,
+            "lookahead": lookahead,
+            "tacr": tacr,
+            "self_heals_total": self.self_heals_total,
+            "refrain_stops_total": self.refrain_stops_total,
             "mamba_model_id": self.mamba_model_id,
             "recalled_memories": recalled_memories,
             "palace_memories": palace_memories,
@@ -2241,23 +2342,38 @@ class SymbioteSafeFlagshipEngine:
         js_b = float(log_odds.get("js_div_bits", 0.0))
         near_disp = law26_near if sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE" else "NONE_OUTSIDE_SPHERES"
         live_ctx = (
-            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v17.0 Law 29 Conformal & Creative Studio | ConeFreeMPU={self.mpu_55b_cone_free}): "
+            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v21.0 Law 30 + Organs 43-45 | ConeFreeMPU={self.mpu_55b_cone_free}): "
             f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
+            f"TACR={tacr.get('verdict', 'ROUTE_OPEN_CHAT')}[{tacr.get('p_route_low', 0.0):.2f},{tacr.get('p_route_high', 0.0):.2f}] | "
             f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c 16384) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
             f"open_chat_p={log_odds.get('qwen_open_p', sense['qwen55b']['open_chat_p']):.4f} coverage={sense['qwen55b']['organ_coverage']} "
             f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={near_disp}, slot_bias={slot_bias:+.4f}) "
             f"WireGuard={wire_probe.get('provenance', 'CALM')} wire_hijack={wire_hijack} | "
-            f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}, T={self.mamba_mpu_temp}) conf={sense['mamba130m']['conf']:.4f} eff_conf={sense['mamba130m']['eff_conf']:.4f} "
+            f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}) conf={sense['mamba130m']['conf']:.4f} eff_conf={sense['mamba130m']['eff_conf']:.4f} "
             f"open_chat_p={log_odds.get('mamba_open_p', sense['mamba130m']['open_chat_p']):.4f} shift={ssm_sh:.4f} | "
-            f"CrossState={sense['cross_state']} agree_js=1-JS={g_agree:.4f} (JS_bits={js_b:.4f}) "
-            f"w_Q={wq_f:.4f} w_M={wm_f:.4f} fused_open_p={fused_open_p:.4f} copula_open_p={copula['decorrelated_open_p']:.4f} (rho={copula['error_rho']:.2f}) "
-            f"Hedge=(wQ={hedge['w_q_hedge']:.2f},wM={hedge['w_m_hedge']:.2f}) Jeffreys_DJ={j_bits:.4f}bits | "
-            f"Organ18={verdict.state} ({verdict.action}) raw_P={verdict.p_correct:.4f} cal_P={cal_p:.4f} haircut={haircut_pct:.2f}% "
-            f"VennAbers=[{va_pred['p_low']:.4f},{va_pred['p_high']:.4f}] w={va_pred['epistemic_width']:.4f} | "
-            f"EProcess_M={e_snap['m_wealth']:.3f} (anytime_p<={e_snap['anytime_p_upper']:.4f}, alarm={e_snap['alarm_active']}) | "
-            f"Law27={l27.tier} ({reasoning_budget}t) | Mode={compute_mode}]"
+            f"Organ44_Lookahead=(pred_m={lookahead.get('predicted_qwen_margin', 0.0):+.4f}, S_pred={lookahead.get('epistemic_surprise', 0.0):.4f}, alert={lookahead.get('lookahead_surprise_alert', False)}) | "
+            f"Organ43_LorentzH16=(d_geo={hyp_probe.get('geodesic_dist', 0.0):.3f}, rQ={hyp_probe.get('q_depth', 0.0):.2f}, rM={hyp_probe.get('m_depth', 0.0):.2f}, mid_cone={hyp_probe.get('midpoint_cone', 'OpenChat')}, rel={hyp_probe.get('entailment_relation', 'N/A')}) | "
+            f"CrossState={sense['cross_state']} agree_js={g_agree:.4f} (JS_bits={js_b:.4f}) "
+            f"w_Q={wq_f:.4f} w_M={wm_f:.4f} fused_open_p={fused_open_p:.4f} copula_open_p={copula.get('decorrelated_open_p', fused_open_p):.4f} "
+            f"(rho_t={copula.get('rho_t', 0.35):.3f}, cosign_risk={copula.get('cosign_risk', False)}, regime_shift={copula.get('regime_shift_score', 0.0):.3f}) "
+            f"Hedge=(wQ={hedge.get('w_q_hedge', 0.55):.2f},wM={hedge.get('w_m_hedge', 0.45):.2f}) Jeffreys_DJ={j_bits:.4f}bits | "
+            f"Organ18={verdict.state} ({va_pred.get('conformal_action', verdict.action)}) raw_P={verdict.p_correct:.4f} "
+            f"Mondrian_cal_P={cal_p:.4f} [{va_pred['p_low']:.4f},{va_pred['p_high']:.4f}] w={va_pred['epistemic_width']:.4f} "
+            f"stratum={va_pred.get('stratum', 'OPEN')} bracket_ok={va_pred.get('bracket_consistent', True)} haircut={haircut_pct:.2f}% | "
+            f"SR3Ch=(Q={sr_snap['sr_q']:.2f},M={sr_snap['sr_m']:.2f},X={sr_snap['sr_x']:.2f},policy={sr_snap['adaptation_policy']}) | "
+            f"Law27_REFRAIN={l27.tier} ({reasoning_budget}t exact cap) | Mode={compute_mode}]"
         )
         parts = [user_message, live_ctx]
+        if (verdict.state == "RED" or va_pred.get("conformal_action") == "ABSTAIN_OR_DECOMPOSE") and organ_res is None:
+            parts.append(
+                build_red_escalation_contract(
+                    p_low=float(va_pred["p_low"]),
+                    p_high=float(va_pred["p_high"]),
+                    conformal_action=str(va_pred.get("conformal_action", "ABSTAIN_OR_DECOMPOSE")),
+                    midpoint_cone=str(hyp_probe.get("midpoint_cone", "OpenChat")),
+                    sr_policy=str(sr_snap.get("adaptation_policy", "CALM")),
+                )
+            )
         if palace_memories:
             pm_lines = "\n".join(
                 f"- [{m['epistemic_tag']} cos={m['cos']} sha={m['node_sha']}]: {m['text']}"
@@ -2361,6 +2477,38 @@ class SymbioteSafeFlagshipEngine:
                     return [lead_ws + cleaned + trail_ws] if cleaned else []
                 return [out_raw]
 
+            refrain_ctrl = RefrainThoughtBudgetController(budget_tokens=hop_budget) if (hop_think and hop_budget > 0) else None
+            refrain_handoff = False
+
+            def _consume_content_piece(piece_txt: str):
+                nonlocal buf_mode, organ_buf, captured_call
+                if buf_mode:
+                    organ_buf += piece_txt
+                    stripped = organ_buf.lstrip()
+                    if not stripped:
+                        return []
+                    ext = extract_organ_call_robust(stripped)
+                    if ext is not None:
+                        captured_call = ext
+                        return []
+                    low_s = stripped.lower()
+                    if "<organ_call" in low_s:
+                        if len(stripped) > 8400:
+                            buf_mode = False
+                            outs = _emit_sanitized(organ_buf)
+                            organ_buf = ""
+                            return outs
+                        return []
+                    if len(stripped) < 12 and "<organ_call".startswith(low_s):
+                        return []
+                    if len(stripped) <= 96 and ("\n" not in stripped) and stripped.endswith(("<", "<o", "<or", "<org", "<organ")):
+                        return []
+                    buf_mode = False
+                    outs = _emit_sanitized(organ_buf)
+                    organ_buf = ""
+                    return outs
+                return _emit_sanitized(piece_txt)
+
             for kind, piece in self.qwen4.stream_chat(
                 cur_msgs,
                 max_tokens=max_toks,
@@ -2372,36 +2520,40 @@ class SymbioteSafeFlagshipEngine:
                 if kind == "thought":
                     thought_chunks += 1
                     yield ("thought", {"text": piece})
+                    if refrain_ctrl is not None:
+                        should_stop, stop_reason = refrain_ctrl.observe_chunk(piece)
+                        if should_stop:
+                            refrain_handoff = True
+                            self.refrain_stops_total += 1
+                            yield ("thought", {"text": f"\n[REFRAIN {stop_reason} -> fast synthesis handoff]"})
+                            break
                     continue
-                if buf_mode:
-                    organ_buf += piece
-                    stripped = organ_buf.lstrip()
-                    if not stripped:
+                for out_t in _consume_content_piece(piece):
+                    yield ("token", {"text": out_t})
+                if captured_call is not None:
+                    break
+
+            # REFRAIN Zero-Thinking Synthesis Handoff: enforces exact 256t/1024t budget cleanly!
+            if refrain_handoff and captured_call is None and refrain_ctrl is not None:
+                notes = refrain_ctrl.compact_handoff_notes(max_chars=900)
+                handoff_msgs = list(cur_msgs) + [{
+                    "role": "user",
+                    "content": (
+                        f"[REFRAIN BOUNDED REASONING SKETCH ({refrain_ctrl.thought_tokens}t cap reached)]: {notes}\n"
+                        "Now emit the concise, complete final response (or `<organ_call>` if exact computation/visual is needed) immediately with zero preamble."
+                    ),
+                }]
+                for kind2, piece2 in self.qwen4.stream_chat(
+                    handoff_msgs,
+                    max_tokens=4096,
+                    temperature=0.45,
+                    enable_thinking=False,
+                    reasoning_budget=0,
+                ):
+                    n_chunks += 1
+                    if kind2 == "thought":
                         continue
-                    ext = extract_organ_call_robust(stripped)
-                    if ext is not None:
-                        captured_call = ext
-                        break
-                    low_s = stripped.lower()
-                    if "<organ_call" in low_s:
-                        if len(stripped) > 8400:
-                            buf_mode = False
-                            for out_t in _emit_sanitized(organ_buf):
-                                yield ("token", {"text": out_t})
-                            organ_buf = ""
-                        continue
-                    if len(stripped) < 12 and "<organ_call".startswith(low_s):
-                        continue
-                    if len(stripped) <= 96 and ("\n" not in stripped) and stripped.endswith(("<", "<o", "<or", "<org", "<organ")):
-                        continue
-                    buf_mode = False
-                    for out_t in _emit_sanitized(organ_buf):
-                        yield ("token", {"text": out_t})
-                    organ_buf = ""
-                    if captured_call is not None:
-                        break
-                else:
-                    for out_t in _emit_sanitized(piece):
+                    for out_t in _consume_content_piece(piece2):
                         yield ("token", {"text": out_t})
                     if captured_call is not None:
                         break
@@ -2428,13 +2580,24 @@ class SymbioteSafeFlagshipEngine:
             org_name, org_payload = captured_call
             any_organ_fired = True
             yield ("organ_call", {"hop": hop_i + 1, "organ": org_name, "payload": org_payload})
-            dyn_res = self._dispatch_native_organ_call(org_name, org_payload)
+            dyn_res, was_healed, repair_hint = SelfHealingOrganReflexion.dispatch_with_self_heal(
+                self._dispatch_native_organ_call, org_name, org_payload
+            )
+            if was_healed:
+                self.self_heals_total += 1
             turn_entry["organ"] = dyn_res["organ"]
             turn_entry["organ_fired"] = True
             new_badge = "VERIFIED" if dyn_res["verifier_status"] == "EXACT_VERIFIED" else ("ABSTAIN" if dyn_res["verifier_status"] == "UNSAT" else "VERIFY")
             turn_entry["epistemic_badge"] = new_badge
             if dyn_res["verifier_status"] in ("EXACT_VERIFIED", "EXEC_FAIL"):
-                self.record_calibration_outcome(verdict.p_correct, 1 if dyn_res["verifier_status"] == "EXACT_VERIFIED" else 0, sense["qwen55b"]["organ_coverage"], sense["cross_state"], f"Hop{hop_i+1}:{dyn_res['organ']}")
+                ok_bit = 1 if dyn_res["verifier_status"] == "EXACT_VERIFIED" else 0
+                self.record_calibration_outcome(verdict.p_correct, ok_bit, sense["qwen55b"]["organ_coverage"], sense["cross_state"], f"Hop{hop_i+1}:{dyn_res['organ']}")
+                self.mondrian_cal.observe(
+                    verdict.p_correct, ok_bit,
+                    stratum=mondrian_stratum,
+                    p_low=va_pred["p_low"], p_high=va_pred["p_high"], p_va=va_pred["p_va"],
+                    turn_sha=turn_hash, source=f"Hop{hop_i+1}:{dyn_res['organ']}",
+                )
             yield ("organ_result", {
                 "hop": hop_i + 1,
                 "organ": dyn_res["organ"],
@@ -2442,6 +2605,7 @@ class SymbioteSafeFlagshipEngine:
                 "verifier_status": dyn_res["verifier_status"],
                 "exact_value": dyn_res["exact_value"],
                 "summary": dyn_res["summary"],
+                "auto_healed": was_healed,
                 "visual": dyn_res.get("visual"),
                 "calibration_stats": self.get_calibration_stats(),
                 "dag_hops": self.hop_counter,
@@ -2462,19 +2626,24 @@ class SymbioteSafeFlagshipEngine:
 
             cur_msgs.append({"role": "assistant", "content": f'<organ_call name="{org_name}">{org_payload}</organ_call>'})
             rem_hops = max_hops - hop_i - 1
+            repair_note = f" SCHEMA REPAIR HINT: {repair_hint}" if repair_hint else ""
             next_hint = (
-                f"You may emit ONE more `<organ_call>` if another exact step is needed ({rem_hops} hops left), "
+                f"You may emit ONE more `<organ_call>` if another exact step or schema repair is needed ({rem_hops} hops left), "
                 "OR give the clear, concise final answer grounded strictly in the verified receipt(s) (no raw LaTeX, no bracketed receipt banners)."
                 if rem_hops > 0
                 else "Now give the clear, concise final answer grounded strictly in all verified receipts (no `<organ_call>` tags, no bracketed receipt banners, no raw LaTeX)."
             )
             cur_msgs.append({
                 "role": "user",
-                "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {dyn_res['summary']}\n{next_hint}",
+                "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {dyn_res['summary']}{repair_note}\n{next_hint}",
             })
 
-        # Score Cross-Species Pre-Execution Intent Prediction!
+        # Score Cross-Species Pre-Execution Intent Prediction + Regime-Boosted Hedge Update!
         self.record_intent_outcome(p_intent_qwen, p_intent_mamba, any_organ_fired, user_message)
+        self.copula_hedge.update_outcome(
+            p_intent_qwen, p_intent_mamba, 1 if any_organ_fired else 0,
+            regime_shift_score=float(copula.get("regime_shift_score", 0.0)),
+        )
 
         # Live Online Homeostatic Non-Positive Slot Throttler (b_slot <= 0.0 always!):
         # If no organ ran and a non-QuietChat slot pulled Law 26 margin negative, gently damp it online.
@@ -2652,13 +2821,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "17.0",
+                    "version": "21.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 1 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 Adaptive 0..2048t, Unified Law 26/29 MPU)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} T={engine.mamba_mpu_temp} + Law 29 Conformal/E-Process + Creative Organs 16..42 (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 1 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 + REFRAIN Exact Budget, Unified Law 26/29/30)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} + Law 30 Mondrian/SR-3Ch + Organ 43 H^16 + Organ 44 Lookahead + Organs 16..45 (0 MB GPU VRAM)",
                     "media_count": len(media_items),
                     "media_files": media_items,
                     "mamba_model_id": engine.mamba_model_id,
@@ -2677,8 +2846,19 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                         "benign_sink_coords": engine.wire_sentinel_l29.benign_sink_coords[:20],
                         "calibration_sha256": engine.wire_sentinel_l29.calibration_sha256,
                         "e_process": engine.e_process.snapshot(),
-                        "hedge": engine.hedge_weighter.snapshot(),
+                        "hedge": engine.copula_hedge.snapshot(),
                         "venn_abers_n": len(engine.venn_abers.scores),
+                    },
+                    "law30": {
+                        "mondrian_coverage": engine.mondrian_cal.coverage_and_bias_report(),
+                        "sr_3ch": engine.sr_detector.snapshot(),
+                        "copula_hedge": engine.copula_hedge.snapshot(),
+                        "organ43_calibrated": engine.organ43_hyp.calibrated,
+                        "organ43_metrics": engine.organ43_hyp.metrics,
+                        "organ44_calibrated": engine.organ44_lookahead.calibrated,
+                        "organ44_metrics": engine.organ44_lookahead.metrics,
+                        "self_heals_total": engine.self_heals_total,
+                        "refrain_stops_total": engine.refrain_stops_total,
                     },
                     "throttler": engine.slot_throttler.snapshot(),
                     "memory_palace": engine.memory_palace.summary(),
@@ -2706,6 +2886,17 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                         {"id": m["id"], "text": m["text"], "tag": m.get("tag", "mem"), "sha": m.get("sha", ""), "ts": m.get("ts", "")}
                         for m in engine.semantic_memories[-20:]
                     ],
+                })
+                return
+            if self.path == "/api/merkle/verify":
+                self._send_json(200, {
+                    "ok": True,
+                    "dag_valid": engine.dag.verify_merkle_chain(),
+                    "dag_hops": engine.hop_counter,
+                    "dag_root": engine.dag.summary()["root_hash"],
+                    "mondrian_ledger": engine.mondrian_cal.coverage_and_bias_report(),
+                    "palace_summary": engine.memory_palace.summary(),
+                    "verified_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 })
                 return
             if self.path == "/api/xray/atlas":
@@ -2828,6 +3019,19 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 length = int(self.headers.get("Content-Length", "0"))
                 return json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
 
+            if self.path == "/api/crucible/run":
+                try:
+                    res = Organ45AdversarialCrucibleCalibrator.run_calibration_crucible(engine.mondrian_cal)
+                    engine._record_dag_hop(
+                        "Organ45_Crucible",
+                        "24-case disagreement crucible",
+                        f"Brier={res['brier_dual_species_law30']} vs Q={res['brier_qwen_alone']} M={res['brier_mamba_alone']}",
+                        kind="ORGAN",
+                    )
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
             if self.path == "/api/visual/generate":
                 try:
                     b = _read_json()
@@ -3227,7 +3431,7 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main() -> int:
     engine = SymbioteSafeFlagshipEngine()
     server = ThreadedServer((HOST, PORT), make_handler(engine))
-    print(f"[SymbioteOS v17.0 Hardened Law 29 Conformal & Creative Studio Portal] Listening at http://{HOST}:{PORT}", flush=True)
+    print(f"[SymbioteOS v21.0 Law 30 + Organs 43-45 Epistemic Cockpit] Listening at http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
     return 0
 

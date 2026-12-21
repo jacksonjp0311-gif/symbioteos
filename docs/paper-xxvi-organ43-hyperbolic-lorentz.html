@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XXVI: Organ 43 Lorentzian Hyperbolic Entailment-Cone Cross-Species Alignment | SymbioteOS v19.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v21.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xxii-law28-epistemic-alignment.html">XXII</a>
+        <a href="paper-xxiii-multimodal-visual-organs.html">XXIII</a>
+        <a href="paper-xxiv-law29-conformal-creative.html">XXIV</a>
+        <a href="paper-xxv-law30-mondrian-sr.html">XXV</a>
+        <a class="active" href="paper-xxvi-organ43-hyperbolic-lorentz.html">XXVI</a>
+        <a href="paper-xxvii-organ44-lookahead-refrain.html">XXVII</a>
+        <a href="paper-xxviii-organ45-reflexion-crucible.html">XXVIII</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+        <a href="https://huggingface.co/unifiedenergy11/SymbioteAI">Hugging Face</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XXVI | SYMBIOTEOS v19.0 | ORGAN 43 LORENTZIAN HYPERBOLIC ENTAILMENT-CONE ALIGNMENT</div>
+      <h1>Unifying Transformer and State-Space Hidden States on a Shared 16D Lorentz Hyperboloid (H^16, K = -1)</h1>
+      <p class="lead">
+        <strong>Author:</strong> James Jackson (CORTEX &amp; SymbioteOS Open Research Laboratory) |
+        <strong>Receipt SHA-256:</strong> <code>0a9652c4b251af35</code> |
+        <strong>OVIP Bundle SHA-256:</strong> <code>0b593f1a49215e75</code> (<code>2/2</code> sandboxed replays PASS)
+      </p>
+      <div class="btn-row">
+        <a class="btn" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper26_organ43_hyperbolic_receipt.json">View Bare-Metal Receipt</a>
+        <a class="btn sec" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper26_organ43_hyperbolic.symproof.json">Verify .symproof.json</a>
+        <a class="btn sec" href="paper-xxv-law30-mondrian-sr.html">&lt;- Paper XXV</a>
+        <a class="btn sec" href="paper-xxvii-organ44-lookahead-refrain.html">Paper XXVII -&gt;</a>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">Cross-Species AUROC</div>
+        <div class="stat-num">0.9048</div>
+        <div class="stat-sub">Held-out Qwen4 + Mamba alignment (p_perm = 0.001, OBSERVED)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Radial Depth Hierarchy</div>
+        <div class="stat-num">0.72 &lt; 1.95 &lt; 2.64</div>
+        <div class="stat-sub">Strictly ordered L0 OpenChat &lt; L1 Domain &lt; L2 Organ Leaf</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Einstein Midpoint Branch</div>
+        <div class="stat-num">100.0% (24/24)</div>
+        <div class="stat-sub">Geodesic midpoint turns species disagreement into organ navigation</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">CPU Latency &amp; VRAM</div>
+        <div class="stat-num">0.066 ms | 0 MB</div>
+        <div class="stat-sub">Exact Lorentz math + live Poincare disk B^2 projection on CPU</div>
+      </div>
+    </div>
+
+    <h2>1. Why Flat Probability Fusion Is Not Enough</h2>
+    <p>
+      Until v18.0, Qwen4-55.5B (GPU, 2048-d MoE attention) and Mamba-370M (CPU AVX-512 BF16, 1024-d attention-free SSM) communicated only through scalar <code>open_chat_p</code> probabilities. When the two species disagreed, the runtime knew <em>that</em> they diverged (<code>Jeffreys_DJ</code>) but had no shared geometry showing <em>where</em> in task space they landed or which deterministic organ cone resolved the dispute.
+    </p>
+
+    <h2>2. Lorentz Hyperboloid Architecture &amp; Live Dual-Species Training</h2>
+    <p>
+      <code>symbioteos/core/organ43_hyperbolic_lorentz.py</code> projects both species through linear tangent maps and the exact exponential map <code>exp_o(v) = (cosh ||v||, sinh(||v||) * v / ||v||)</code> onto <code>H^16</code> (curvature <code>K = -1</code>, strictly satisfying <code>&lt;x, x&gt;_L = -1</code>). Trained on <code>73</code> live paired embeddings harvested directly from <code>Qwen4-55.5B</code> on GPU and <code>Mamba-370M</code> on CPU (<code>train = 49</code>, <code>held-out test = 24</code> across 11 hierarchical domain/organ prototypes, saved in <code>receipts/organ43_hyperbolic_lorentz.json</code>, SHA <code>7e5f143fd0d12a56</code>):
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Held-Out Metric (N = 24)</th>
+          <th>Measured Result</th>
+          <th>Null Test / Invariant</th>
+          <th>Label</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Cross-Species Geodesic Alignment AUROC</strong></td>
+          <td><strong><code>0.9048</code></strong></td>
+          <td>Matched vs mismatched prompt pairs, 1,000 permutations: <code>p_perm = 0.001</code></td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+        <tr>
+          <td><strong>3-Level Radial Depth Ordering</strong></td>
+          <td><code>L0 = 0.717</code> &lt; <code>L1 = 1.945</code> &lt; <code>L2 = 2.642</code></td>
+          <td><code>strictly_ordered = True</code> (general chat near origin, formal organs near rim)</td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+        <tr>
+          <td><strong>Einstein Midpoint Branch Accuracy</strong></td>
+          <td><strong><code>100.0%</code> (<code>24/24</code>)</strong></td>
+          <td>Fine 11-way cone acc: Qwen <code>75.0%</code>, Mamba <code>58.33%</code>, Midpoint <code>66.67%</code></td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+        <tr>
+          <td><strong>Manifold Norm &amp; Poincare Ball Projection</strong></td>
+          <td><code>&lt;x, x&gt;_L == -1.0</code>, <code>||p|| &lt; 1.0</code></td>
+          <td>Exact diffeomorphism <code>p = x_s / (1 + x_0)</code>, CPU probe <strong><code>0.066 ms</code></strong>, <strong><code>0 MB</code> VRAM</strong></td>
+          <td><code>EXACT</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Navigable Divergence &amp; Non-Claim Lock</h2>
+    <p>
+      When Qwen4 and Mamba diverge on a live turn, Organ 43 classifies their exact hyperbolic relationship (<code>CO_CONTAINED</code>, <code>MAMBA_ENTAILS_QWEN_LEAF</code>, <code>QWEN_ENTAILS_MAMBA_LEAF</code>, or <code>ORTHOGONAL_BRANCHES</code>), computes their weighted Einstein Midpoint cone, and renders all three points live on the Telemetry Poincare Disk HUD. No claim of inner phenomenology or unified subjective selfhood is made; this is explicit differential geometry over two orthogonal embedding spaces.
+    </p>
+  </main>
+</body>
+</html>

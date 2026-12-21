@@ -125,9 +125,11 @@ def _discover_llama_server() -> str:
     env_bin = os.environ.get("SYMBIOTE_LLAMA_SERVER", "").strip()
     if env_bin:
         return env_bin
-    for cand in sorted(_HOME.glob("*/runtime/llama*/llama-server.exe")):
-        if cand.is_file():
-            return str(cand)
+    cands = [p for p in _HOME.glob("*/runtime/llama*/llama-server.exe") if p.is_file()]
+    if cands:
+        # Prefer Qwen4-capable builds first, then newest build folder name
+        cands.sort(key=lambda p: ("qwen4" in p.parent.name.lower(), p.parent.name.lower()), reverse=True)
+        return str(cands[0])
     return "llama-server"
 
 

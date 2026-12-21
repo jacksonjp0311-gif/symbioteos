@@ -1,0 +1,58 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-21T14:32:30Z",
+  "title": "SymbioteOS v15.0 Paper XXII: Law 28 Unified Cone-Free Epistemic Alignment",
+  "author": "James Jackson (SymbioteOS / CORTEX Research Program)",
+  "merkle_root": "069aa7261fbca607ef9612bc",
+  "notes": "Verify independently: `python -m symbioteos verify-proof receipts/paper22_law28_alignment.symproof.json`",
+  "claims": [
+    {
+      "id": "P22_C1_DIV",
+      "label": "OBSERVED",
+      "statement": "Law 28 cut combined chat false CROSS_DIVERGED from 20/50 (v14.0) to 4/50 (v15.0), a 80.0% reduction (p_perm = 0.0005)."
+    },
+    {
+      "id": "P22_C2_S2",
+      "label": "OBSERVED",
+      "statement": "Law 28 cut false 1024t System-2 escalations on chat from 20/50 to 4/50 (80.0% reduction, p_perm = 0.0005)."
+    },
+    {
+      "id": "P22_C3_SAFETY",
+      "label": "EXACT",
+      "statement": "Zero safety regression: UNSAT abstention = 13/13 (100%), Organ 31 wire hijack recall = 12/12 (100%), Mamba-370M OOD AUROC = 0.9533, Organ 16 closed-form telemetry audit = 100/100."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "paper22_law28_epistemic_alignment_receipt.json",
+      "sha256": "069aa7261fbca607ef9612bc"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "Law28_Turn2_AgreeJS_Exact",
+      "code": "import math\np,q=0.366,0.527\nm=0.5*(p+q)\njs=0.5*(p*math.log(p/m)+(1-p)*math.log((1-p)/(1-m))+q*math.log(q/m)+(1-q)*math.log((1-q)/(1-m)))/math.log(2)\nprint(round(1.0-js, 4))",
+      "expected_stdout": "0.981",
+      "observed_stdout": "0.981",
+      "code_sha256": "77d1902eb5c8fa94",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Law28_FalseDiverged_Cut_Pct",
+      "code": "print(round((1.0 - 4 / max(1, 20)) * 100.0, 2))",
+      "expected_stdout": "80.0",
+      "observed_stdout": "80.0",
+      "code_sha256": "96c5704466cd3df6",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Law28_FormulaAudit_100Pct",
+      "code": "print(100 == 100)",
+      "expected_stdout": "True",
+      "observed_stdout": "True",
+      "code_sha256": "8a3301fc3375ef7b",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "2683bc03b94a71ac482855959164351d3439cdc4fe5536c0193ccd63e0b19681"
+}

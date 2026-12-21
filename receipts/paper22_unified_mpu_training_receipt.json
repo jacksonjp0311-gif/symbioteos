@@ -1,0 +1,38 @@
+{
+  "schema": "symbioteos.paper22.unified_mpu_training.v1",
+  "generated_utc": "2026-12-21T14:31:44Z",
+  "elapsed_sec": 246.63,
+  "corpus_total": 501,
+  "n_train": 408,
+  "n_val": 93,
+  "qwen4_law26_mpu": {
+    "file": "qwen4_law26_mpu_15slot.pt",
+    "sha256": "d7e84b4d9e0c0cad",
+    "cone_free": true,
+    "temperature": 0.7,
+    "val_nll": 0.3288,
+    "val_acc_15slot": 0.8387,
+    "val_quiet_acc": 0.9737,
+    "val_formal_binary_acc": 1.0,
+    "val_quiet_mean_open_p": 0.9673,
+    "val_formal_mean_open_p": 0.0009,
+    "n_train": 408,
+    "n_val": 93,
+    "taus_mean": 0.5769
+  },
+  "mamba370m_law28_mpu": {
+    "file": "mamba370m_law28_mpu.pt",
+    "sha256": "171a50a78a605a5a",
+    "temperature": 1.0,
+    "val_nll": 0.6319,
+    "val_acc_15slot": 0.7634,
+    "val_quiet_acc": 1.0,
+    "val_formal_binary_acc": 1.0,
+    "val_quiet_mean_open_p": 0.9804,
+    "val_formal_mean_open_p": 0.0083,
+    "n_train": 408,
+    "n_val": 93,
+    "taus_mean": 0.3405
+  },
+  "receipt_sha256": "46d3339f471841a80ee204d9fae577fa43a9ecd25374221294568abbb8b2da5f"
+}

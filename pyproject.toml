@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "14.0.0"
+version = "15.0.0"
 description = "Glass-Box Endosymbiotic AI Operating System (v14.0): exclusive-GPU MoE + orthogonal CPU SSM + Law 26/27 cone-free adaptive metacognition + Organ 31 Router X-Ray & Wire Guard + Adversarial QR Organ Foundry + 3-Tier Cryptographic Memory Palace + OVIP .symproof protocol."
 readme = "README.md"
 license = { text = "MIT" }

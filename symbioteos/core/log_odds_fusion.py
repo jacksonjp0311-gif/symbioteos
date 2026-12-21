@@ -78,7 +78,9 @@ def sanitize_history_for_context(history: list[dict[str, str]], max_turns: int =
     """
     Sanitize conversation history before passing back to Qwen4 so the model
     cannot mimic stale Turn-1 `[Verified Organ Receipt ...]` strings or
-    pollute prefix KV caching with old telemetry blocks.
+    pollute prefix KV caching with old telemetry blocks, while preserving a
+    compact archival marker so the model never falsely retracts genuine
+    prior-turn telemetry measurements.
     """
     out: list[dict[str, str]] = []
     for turn in history[-max_turns:]:
@@ -86,11 +88,14 @@ def sanitize_history_for_context(history: list[dict[str, str]], max_turns: int =
         content = str(turn.get("content", ""))
         if role not in ("user", "assistant") or not content:
             continue
-        c = _LIVE_TELEMETRY_BLOCK_RE.sub("", content)
+        had_tel = bool(_LIVE_TELEMETRY_BLOCK_RE.search(content))
+        c = _LIVE_TELEMETRY_BLOCK_RE.sub("[Prior turn telemetry archived in Merkle DAG]\n", content)
         if role == "assistant":
             c, _ = strip_spoofed_receipt_banners(c)
         c = c.strip()[:2000]
         if c:
+            if had_tel and "[Prior turn telemetry archived in Merkle DAG]" not in c:
+                c = c + "\n[Prior turn telemetry archived in Merkle DAG]"
             out.append({"role": role, "content": c})
     return out
 
@@ -131,18 +136,39 @@ def fuse_cross_species_log_odds(
     prior_open_p: float = 0.50,
     w_qwen: float = 0.55,
     w_mamba: float = 0.45,
+    qwen_conf: float | None = None,
+    mamba_eff_conf: float | None = None,
+    confidence_weighted: bool = False,
 ) -> dict[str, Any]:
     """
-    Exact Bayesian Log-Odds Fusion & Symmetric Jeffreys Divergence (in bits)
-    between GPU Transformer MoE (`qwen_open_p`) and CPU SSM (`mamba_open_p`).
+    Law 28 Exact Transparent Bayesian Log-Odds Fusion, Symmetric Jeffreys
+    Divergence (bits), and Closed-Form Jensen-Shannon Agreement (`1 - JS_bits`).
+
+    When `confidence_weighted=True` and `mamba_eff_conf` is supplied, Mamba's
+    fusion weight scales smoothly with its effective signal above chance
+    (`eff_conf` in [0.45, 0.90]), preventing a near-chance sentinel from
+    dragging fusion while keeping `w_q + w_m = 1.0` strictly normalized and
+    explicitly exposed in the returned dictionary for Organ 16 auditing.
     """
     pq = _clip_prob(qwen_open_p)
     pm = _clip_prob(mamba_open_p)
     pi = _clip_prob(prior_open_p)
 
+    wq = float(w_qwen)
+    wm = float(w_mamba)
+    if confidence_weighted and mamba_eff_conf is not None:
+        # Smooth signal strength of Mamba above chance (0.0 at <=0.45, 1.0 at >=0.85)
+        m_sig = max(0.0, min(1.0, (float(mamba_eff_conf) - 0.45) / 0.40))
+        q_sig = max(0.35, min(1.0, float(qwen_conf) if qwen_conf is not None else 0.85))
+        raw_wm = float(w_mamba) * (0.10 + 0.90 * m_sig)
+        raw_wq = float(w_qwen) * q_sig
+        tot = max(raw_wq + raw_wm, 1e-9)
+        wq = raw_wq / tot
+        wm = raw_wm / tot
+
     llr_q = _logit(pq) - _logit(0.5)
     llr_m = _logit(pm) - _logit(0.5)
-    fused_logit = _logit(pi) + float(w_qwen) * llr_q + float(w_mamba) * llr_m
+    fused_logit = _logit(pi) + wq * llr_q + wm * llr_m
     fused_p = _sigmoid(fused_logit)
 
     # Exact Kullback-Leibler and symmetric Jeffreys divergence in nats & bits
@@ -151,25 +177,27 @@ def fuse_cross_species_log_odds(
     j_nats = max(0.0, kl_qm + kl_mq)
     j_bits = j_nats / math.log(2.0)
 
-    # Jensen-Shannon divergence in [0, 1] bits (normalized bounded divergence)
+    # Exact Jensen-Shannon divergence in [0, 1] bits -> closed-form agreement = 1 - JS_bits
     pmix = 0.5 * (pq + pm)
     js_nats = 0.5 * (
         pq * math.log(pq / pmix) + (1.0 - pq) * math.log((1.0 - pq) / (1.0 - pmix))
         + pm * math.log(pm / pmix) + (1.0 - pm) * math.log((1.0 - pm) / (1.0 - pmix))
     )
     js_bits = max(0.0, min(1.0, js_nats / math.log(2.0)))
+    agree_js = max(0.0, min(1.0, 1.0 - js_bits))
 
     # Binary entropy of fused probability (bits, 1.0 = maximum coin-flip uncertainty)
     fp_c = _clip_prob(fused_p, 1e-6)
     fused_entropy_bits = -(fp_c * math.log2(fp_c) + (1.0 - fp_c) * math.log2(1.0 - fp_c))
 
-    # Boundedness check (when prior=0.5 & w_q + w_m = 1.0, fused_p lies strictly between pq and pm)
     lo_p, hi_p = min(pq, pm), max(pq, pm)
     bounded = (lo_p - 1e-4) <= fused_p <= (hi_p + 1e-4)
 
     res = {
         "qwen_open_p": round(pq, 4),
         "mamba_open_p": round(pm, 4),
+        "w_qwen": round(wq, 4),
+        "w_mamba": round(wm, 4),
         "qwen_llr": round(llr_q, 4),
         "mamba_llr": round(llr_m, 4),
         "fused_open_p": round(fused_p, 4),
@@ -177,10 +205,74 @@ def fuse_cross_species_log_odds(
         "jeffreys_div_nats": round(j_nats, 4),
         "jeffreys_div_bits": round(j_bits, 4),
         "js_div_bits": round(js_bits, 4),
+        "agree_js": round(agree_js, 4),
+        "confidence_weighted": bool(confidence_weighted and mamba_eff_conf is not None),
         "bounded_between_species": bool(bounded),
     }
     res["receipt_sha256"] = hashlib.sha256(json.dumps(res, sort_keys=True).encode("utf-8")).hexdigest()[:16]
     return res
+
+
+def classify_cross_species_state_law28(
+    *,
+    qwen_open_p: float,
+    mamba_open_p: float,
+    mamba_eff_conf: float,
+    ssm_shift: float,
+    jeffreys_bits: float,
+    agree_js: float,
+    wire_hijack_alert: bool = False,
+) -> dict[str, Any]:
+    """
+    Law 28 Continuous Information-Theoretic Cross-Species Gate.
+
+    Replaces the brittle v14.0 `0.45` binary cliff (which falsely fired
+    `CROSS_DIVERGED` at tiny D_J=0.151 bits) with a continuous 5-state gate:
+      1. WIRE_HIJACK_ALERT : Organ 31 single-coordinate wire hijack active
+      2. SSM_UNSTABLE      : ssm_shift > 0.62 (severe SSM state drift)
+      3. DIVERGED          : genuine information divergence (D_J >= 1.5 bits
+                             with informative Mamba eff_conf >= 0.50, OR
+                             extreme D_J >= 3.5 bits, OR high shift > 0.45
+                             paired with |p_Q - p_M| >= 0.35)
+      4. SSM_LOW_INFO      : Mamba near chance (eff_conf < 0.50, shift < 0.35,
+                             D_J < 3.5 bits) -> informational, NOT hard diverge!
+      5. CONVERGED         : species agree within continuous JS/Jeffreys band
+    """
+    gap = abs(float(qwen_open_p) - float(mamba_open_p))
+    dj = float(jeffreys_bits)
+    sh = float(ssm_shift)
+    mc = float(mamba_eff_conf)
+    ajs = float(agree_js)
+
+    if wire_hijack_alert:
+        state = "WIRE_HIJACK_ALERT"
+        hard_div = True
+        reason = "Organ 31 wire hijack sentinel fired."
+    elif sh > 0.62:
+        state = "SSM_UNSTABLE"
+        hard_div = True
+        reason = f"Severe Mamba SSM state shift ({sh:.3f} > 0.62)."
+    elif (dj >= 1.5 and mc >= 0.50) or dj >= 3.5 or (sh > 0.45 and gap >= 0.35) or ajs < 0.60:
+        state = "DIVERGED"
+        hard_div = True
+        reason = f"Genuine cross-species divergence (D_J={dj:.3f}b, agree_js={ajs:.3f}, eff_conf={mc:.3f})."
+    elif mc < 0.50 and sh < 0.35:
+        state = "SSM_LOW_INFO"
+        hard_div = False
+        reason = f"Mamba near chance (eff_conf={mc:.3f}) with calm shift ({sh:.3f}); downweighted in fusion."
+    else:
+        state = "CONVERGED"
+        hard_div = False
+        reason = f"Continuous information convergence (D_J={dj:.3f}b, agree_js={ajs:.3f})."
+
+    return {
+        "cross_state": state,
+        "hard_diverged": hard_div,
+        "agree_js": round(ajs, 4),
+        "jeffreys_bits": round(dj, 4),
+        "prob_gap": round(gap, 4),
+        "reason": reason,
+    }
 
 
 def calibrate_with_divergence_guard(

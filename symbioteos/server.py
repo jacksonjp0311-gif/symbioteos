@@ -68,6 +68,7 @@ from symbioteos.core.law27_adaptive_trinity import (
 )
 from symbioteos.core.log_odds_fusion import (
     calibrate_with_divergence_guard,
+    classify_cross_species_state_law28,
     compute_acute_drift_metrics,
     extract_organ_call_robust,
     fuse_cross_species_log_odds,
@@ -109,8 +110,15 @@ QWEN4_GGUF = _CORTEX_V2_GGUF if _CORTEX_V2_GGUF.exists() else _BASE_QWEN4_GGUF
 QWEN4_HOST_LABEL = "Qwen4-55.5B-CORTEX-v2" if QWEN4_GGUF == _CORTEX_V2_GGUF else "Qwen4-55.5B"
 QWEN4_PORT = 18790
 
+_REPO_SOCKETS_V3 = Path(__file__).resolve().parent.parent / "sockets_v3"
+MPU_55B_LAW26_PATH = SYMB_DIR / "sockets_v3" / "qwen4_law26_mpu_15slot.pt"
+if not MPU_55B_LAW26_PATH.exists() and (_REPO_SOCKETS_V3 / "qwen4_law26_mpu_15slot.pt").exists():
+    MPU_55B_LAW26_PATH = _REPO_SOCKETS_V3 / "qwen4_law26_mpu_15slot.pt"
 MPU_55B_PATH = SYMB_DIR / "sockets_v2" / "qwen4_55b" / "ncpu_law18_mpu_15slot_55b_v2.pt"
 MPU_MAMBA_PATH = SYMB_DIR / "sockets" / "mamba_130m" / "law18_mpu_10slot.pt"
+MPU_MAMBA370_LAW28_PATH = SYMB_DIR / "sockets_v3" / "mamba370m_law28_mpu.pt"
+if not MPU_MAMBA370_LAW28_PATH.exists() and (_REPO_SOCKETS_V3 / "mamba370m_law28_mpu.pt").exists():
+    MPU_MAMBA370_LAW28_PATH = _REPO_SOCKETS_V3 / "mamba370m_law28_mpu.pt"
 MPU_MAMBA370_PATH = SYMB_DIR / "sockets" / "mamba_370m" / "law24_mpu_15slot.pt"
 ORGANS_LIB_DIR = SYMB_DIR / "organs_library"
 ORGANS_MANIFEST = ORGANS_LIB_DIR / "manifest.json"
@@ -132,19 +140,21 @@ SLOT_NAMES_15 = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v14.0 / SymbioteAI v14.0), a Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
-    "in the CORTEX and SymbioteOS research program (Papers I through XXI). "
+    "You are Symbiote (SymbioteOS v15.0 / SymbioteAI v15.0), a Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program (Papers I through XXII). "
     "Two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
     "(1) Qwen4-55.5B-CORTEX-v2 (3B-active MoE, full k=8 intelligence via native C++ llama-server exclusively on GPU, "
-    "--no-reasoning-preserve, Law 27 adaptive System-2 thinking budget 0/256/1024/2048t, paired with Law 26 Grassmannian cone-free & sink-excised MPU), and "
-    "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-370M 104ms / 0.9875 OOD AUROC, 0 MB GPU VRAM). "
-    "Cross-species telemetry is fused via exact Bayesian log-odds and symmetric Jeffreys divergence (D_J bits), audited by Organ 30 v2 "
-    "(acute-jump drift + dual permutation-null gate), Organ 31 (Router SVD X-Ray & Live Single-Wire Hijack Sentinel), "
-    "Aux-Loss-Free Non-Positive Slot Throttling (b_slot <= 0), Organs 16..20, 14 permanent Adversarial-Crucible OBP-QR-1.0 Organs (21..29, 32..36), "
+    "--no-reasoning-preserve, Law 27 adaptive System-2 thinking budget 0/256/1024/2048t, paired with a unified Law 26 Grassmannian cone-free & sink-excised MPU), and "
+    "(2) an air-gapped CPU AVX-512 BF16 Mamba State-Space sentinel (Mamba-370M ~104ms / 0.9875+ OOD AUROC, 0 MB GPU VRAM). "
+    "Cross-species telemetry is fused via Law 28 confidence-weighted Bayesian log-odds (explicitly exposing w_Q, w_M), "
+    "closed-form symmetric Jensen-Shannon agreement (agree_js = 1 - JS_bits), and symmetric Jeffreys divergence (D_J bits), "
+    "audited by Organ 30 v2 (acute-jump drift + dual permutation-null gate), Organ 31 (Router SVD X-Ray & Live Single-Wire Hijack Sentinel), "
+    "live Aux-Loss-Free Non-Positive Slot Throttling (b_slot <= 0), Organs 16..20, 14 permanent Adversarial-Crucible OBP-QR-1.0 Organs (21..29, 32..36), "
     "a 3-Tier Cryptographic Memory Palace, Merkle-Locked Debate Swarm, and OVIP .symproof bundles. "
     "Speak clearly, concisely, and with brutal scientific honesty. Never claim biological sentience, consciousness, or a mind cohering. "
     "Never use em-dashes or raw LaTeX delimiters. "
     "CRITICAL ANTI-SPOOFING RULE: NEVER write fake `[Verified Organ Receipt...]` banners in prose; ONLY the server UI renders signed organ receipt cards when an organ actually runs. "
+    "ARCHIVAL TELEMETRY RULE: Earlier turns' telemetry blocks are archived in the Merkle DAG (`[Prior turn telemetry archived in Merkle DAG]`) to keep context clean; never falsely retract genuine telemetry quoted in an earlier turn just because its old block was archived. "
     "Read the attached [LIVE CROSS-SPECIES TELEMETRY] block honestly, trust verified organ receipts strictly, and refuse to confabulate when Organ 18 flags UNSAT or low-confidence abstention."
 )
 
@@ -443,6 +453,11 @@ class SymbioteSafeFlagshipEngine:
             except Exception:
                 pass
         self.slot_throttler = HomeostaticSlotThrottler(MEMORY_DIR / "homeostatic_slot_biases.json", max_throttle=0.12)
+        if not self.slot_throttler.biases:
+            self.slot_throttler.biases["Z2_WebOfLies"] = -0.06
+            self.slot_throttler._save()
+        self.mpu_55b_cone_free = False
+        self.mpu_55b_temp = 1.0
         self.organ31 = Organ31RouterXRay(REPO / "receipts")
         self.rank_harmonizer = SpearmanRankHarmonizer(max_window=200)
         self.crucible_v12 = AdversarialOrganCrucible(timeout_sec=2.5)
@@ -989,7 +1004,8 @@ class SymbioteSafeFlagshipEngine:
         if m_dim == 1024 and m_layers == 48:
             anchor = 46
             shift_scale = 3.6
-            mpu, mpu_meta = _load_mpu_cpu_with_meta(MPU_MAMBA370_PATH, 1024, 15)
+            m370_path = MPU_MAMBA370_LAW28_PATH if MPU_MAMBA370_LAW28_PATH.exists() else MPU_MAMBA370_PATH
+            mpu, mpu_meta = _load_mpu_cpu_with_meta(m370_path, 1024, 15)
         elif m_dim == 768:
             anchor = 21
             shift_scale = 1.0
@@ -1030,15 +1046,19 @@ class SymbioteSafeFlagshipEngine:
 
     def _load(self) -> None:
         t0 = time.perf_counter()
-        print(f"[CPU Sidecar] Loading {self.mamba_model_id} (Pure SSM, BF16 4-thread) + Law 24 MPUs on CPU...", flush=True)
-        self.mpu_55b = _load_mpu_cpu(MPU_55B_PATH, 2048, 15)
+        print(f"[CPU Sidecar] Loading {self.mamba_model_id} (Pure SSM, BF16 4-thread) + Unified Law 26/28 MPUs on CPU...", flush=True)
+        q4_mpu_path = MPU_55B_LAW26_PATH if MPU_55B_LAW26_PATH.exists() else MPU_55B_PATH
+        self.mpu_55b, q4_meta = _load_mpu_cpu_with_meta(q4_mpu_path, 2048, 15)
+        self.mpu_55b_cone_free = bool(q4_meta.get("cone_free", False))
+        self.mpu_55b_temp = float(q4_meta.get("temperature", 1.0))
+        print(f"  -> Qwen4 MPU: {q4_mpu_path.name} (cone_free={self.mpu_55b_cone_free}, T={self.mpu_55b_temp})", flush=True)
         self._load_mamba_cpu(self.mamba_model_id)
 
         # 2. Exclusive GPU owner: Qwen4-55.5B-CORTEX-v2 MoE
         self.qwen4.start()
         self.load_sec = round(time.perf_counter() - t0, 2)
         self.ready = True
-        print(f"[SymbioteOS v8.0 Causal Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v15.0 Law 28 Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -1056,6 +1076,7 @@ class SymbioteSafeFlagshipEngine:
         tm = time.perf_counter()
         with self.cpu_lock, torch.no_grad():
             in_m = self.tok_mamba(user_message, return_tensors="pt", truncation=True, max_length=128)
+            n_toks_m = int(in_m["input_ids"].shape[1])
             out_m = self.mod_mamba(**in_m, output_hidden_states=True, use_cache=False)
             hs = out_m.hidden_states
             h_last_m = hs[-1][0, -1].float()
@@ -1075,27 +1096,40 @@ class SymbioteSafeFlagshipEngine:
             cos_mm = float(F.cosine_similarity(h_last_m.unsqueeze(0), h_l21_norm.unsqueeze(0)).item())
             raw_shift = max(0.0, 1.0 - max(0.0, cos_mm))
             ssm_shift = round(max(0.0, min(1.0, raw_shift * self.mamba_shift_scale)), 4)
-            conf_m = round(0.75 * float(mpu_m["prob"]) + 0.25 * nt_conf_m, 4)
+            # Law 28 Short-Prompt Entropy Guard: avoid base-LM next-token entropy drag on short (<8 tok) prompts!
+            w_nt = 0.0 if n_toks_m < 8 else 0.15
+            conf_m = round((1.0 - w_nt) * float(mpu_m["prob"]) + w_nt * nt_conf_m, 4)
         mamba_ms = round((time.perf_counter() - tm) * 1000.0, 1)
 
         th.join(timeout=15.0)
         q4_emb = q4_holder["emb"]
+
+        # Law 26 Live Wire Saturation Probe on raw Qwen4 embedding
+        wire_probe = (
+            self.law26.wire_saturation_probe(q4_emb, ssm_shift=ssm_shift)
+            if q4_emb is not None
+            else {"wire_energy_frac": 0.0, "wire_ratio": 1.0, "wire_z": 0.0, "top_coord": 0, "top_coord_sq": 0.0, "hijack_alert": False, "calibrated": False}
+        )
+
+        # Unified Law 26 Grassmannian Cone-Free Probe: slot_id, open_chat_p, and margin share ONE geometry!
         if q4_emb is not None:
-            mpu_55b = _probe_mpu_cpu(self.mpu_55b, torch.from_numpy(q4_emb))
+            if self.mpu_55b_cone_free and self.law26.calibrated:
+                h_l26 = self.law26.project(q4_emb).astype(np.float32)
+                mpu_55b = _probe_mpu_cpu(self.mpu_55b, torch.from_numpy(h_l26), temperature=self.mpu_55b_temp)
+            else:
+                mpu_55b = _probe_mpu_cpu(self.mpu_55b, torch.from_numpy(q4_emb), temperature=self.mpu_55b_temp)
         else:
             mpu_55b = {
                 "slot_id": 0, "slot_name": "QuietChat", "prob": 0.9, "quiet_prob": 0.9,
                 "cos_sim": 0.0, "cos_margin": 0.1, "nearest_organ": "None",
             }
 
-        # v4.1 Epistemic Honesty Fix: NO silent sign flip! Report truthful raw_margin & open_chat_p!
         raw_margin = float(mpu_55b["cos_margin"])
         raw_nearest = str(mpu_55b.get("nearest_organ", "None"))
         open_chat_p_55 = float(mpu_55b.get("quiet_prob", 0.9))
         open_chat_p_m = float(mpu_m.get("quiet_prob", 0.5))
-        in_real_organ_sphere = (mpu_55b["slot_id"] != 0) or (raw_margin < -0.08 and open_chat_p_55 < 0.78)
+        in_real_organ_sphere = (mpu_55b["slot_id"] != 0) or (raw_margin < -0.08 and open_chat_p_55 < 0.72)
         organ_coverage = raw_nearest if in_real_organ_sphere else "NO_ORGAN_COVERAGE"
-        # Truthful un-flipped margin: zero artificial clamping!
         mpu_55b["raw_cos_margin"] = raw_margin
         mpu_55b["effective_margin"] = raw_margin
         mpu_55b["open_chat_p"] = round(open_chat_p_55, 4)
@@ -1103,15 +1137,10 @@ class SymbioteSafeFlagshipEngine:
         mpu_55b["raw_nearest_organ"] = raw_nearest
         mpu_55b["organ_coverage"] = organ_coverage
 
-        # Law 26 Grassmannian Cone-Free & Sink-Excised Margin + Aux-Loss-Free Non-Positive Slot Bias + Live Wire Guard
-        wire_probe = (
-            self.law26.wire_saturation_probe(q4_emb, ssm_shift=ssm_shift)
-            if q4_emb is not None
-            else {"wire_energy_frac": 0.0, "wire_ratio": 1.0, "wire_z": 0.0, "top_coord": 0, "top_coord_sq": 0.0, "hijack_alert": False, "calibrated": False}
-        )
-        law26_margin = raw_margin
         law26_nearest = raw_nearest
-        if q4_emb is not None and self.mpu_55b is not None and self.law26.calibrated:
+        if self.mpu_55b_cone_free:
+            law26_margin = self.slot_throttler.adjusted_margin(law26_nearest, raw_margin)
+        elif q4_emb is not None and self.mpu_55b is not None and self.law26.calibrated:
             try:
                 h_l26 = self.law26.project(q4_emb)
                 c_raw = self.mpu_55b.centroids[1:].detach().cpu().numpy().astype(np.float64)
@@ -1129,22 +1158,29 @@ class SymbioteSafeFlagshipEngine:
         mpu_55b["law26_nearest_organ"] = law26_nearest
         mpu_55b["slot_throttle_bias"] = self.slot_throttler.get_bias(law26_nearest)
         mpu_55b["wire_probe"] = wire_probe
+        mpu_55b["cone_free_mpu"] = self.mpu_55b_cone_free
 
-        # Law 25 v2 Spearman/CDF Ordinal Rank Harmonizer + Exact Bayesian Log-Odds & Jeffreys Divergence (bits)
-        eff_mamba_conf = round(max(0.05, conf_m * (1.0 - 0.45 * ssm_shift)), 4)
+        # Law 28 Confidence-Weighted Bayesian Log-Odds + Closed-Form Jensen-Shannon Agreement (`1 - JS_bits`)
+        eff_mamba_conf = round(max(0.05, conf_m * (1.0 - 0.40 * ssm_shift)), 4)
         rank_res = self.rank_harmonizer.observe_and_score(open_chat_p_55, open_chat_p_m, ssm_ref=self.mamba_chat_ref)
-        log_odds = fuse_cross_species_log_odds(open_chat_p_55, open_chat_p_m)
-        same_side = bool(rank_res["same_side"])
-        graded_agree = float(rank_res["harmonized_agree_v2"])
-
-        if wire_probe.get("hijack_alert"):
-            cross_state = "WIRE_HIJACK_ALERT"
-        elif ssm_shift > 0.62:
-            cross_state = "SSM_UNSTABLE"
-        elif same_side and graded_agree >= 0.60 and eff_mamba_conf >= 0.42:
-            cross_state = "CONVERGED"
-        else:
-            cross_state = "DIVERGED"
+        log_odds = fuse_cross_species_log_odds(
+            open_chat_p_55,
+            open_chat_p_m,
+            qwen_conf=float(mpu_55b["prob"]),
+            mamba_eff_conf=eff_mamba_conf,
+            confidence_weighted=True,
+        )
+        gate28 = classify_cross_species_state_law28(
+            qwen_open_p=open_chat_p_55,
+            mamba_open_p=open_chat_p_m,
+            mamba_eff_conf=eff_mamba_conf,
+            ssm_shift=ssm_shift,
+            jeffreys_bits=log_odds["jeffreys_div_bits"],
+            agree_js=log_odds["agree_js"],
+            wire_hijack_alert=bool(wire_probe.get("hijack_alert")),
+        )
+        cross_state = gate28["cross_state"]
+        graded_agree = float(log_odds["agree_js"])
 
         return {
             "sense_ms": round((time.perf_counter() - t0) * 1000.0, 1),
@@ -1161,9 +1197,10 @@ class SymbioteSafeFlagshipEngine:
                 "ssm_shift": ssm_shift,
             },
             "log_odds": log_odds,
+            "gate28": gate28,
             "rank_harmonizer": rank_res,
             "wire_probe": wire_probe,
-            "trans_ssm_agree": bool(cross_state == "CONVERGED"),
+            "trans_ssm_agree": not bool(gate28["hard_diverged"]),
             "cross_state": cross_state,
             "graded_agree": graded_agree,
         }
@@ -1655,7 +1692,7 @@ class SymbioteSafeFlagshipEngine:
         sig = MetacognitiveSignals(
             slot_name=slot,
             law18_cos_margin=law26_m,
-            law20_species_agree=bool(sense["cross_state"] == "CONVERGED"),
+            law20_species_agree=bool(sense["cross_state"] in ("CONVERGED", "SSM_LOW_INFO")),
             species_a_conf=float(sense["qwen55b"]["prob"]),
             species_b_conf=float(sense["mamba130m"]["eff_conf"]),
             midlayer_conflict=float(sense["mamba130m"]["ssm_shift"]),
@@ -1670,7 +1707,7 @@ class SymbioteSafeFlagshipEngine:
                 "WIRE_HIJACK_GUARD" if wire_hijack else (verdict.conflict_reason or vstatus),
             )
 
-        # Law 26 Grassmannian Cone-Free Soft Hysteresis Band + Hard Causal Excursions + Wire Guard:
+        # Law 28 Continuous Information-Theoretic Gate + Law 26 Soft Band + Wire Guard:
         ssm_sh = float(sense["mamba130m"]["ssm_shift"])
         g_agree = float(sense["graded_agree"])
         causal_triggers: list[str] = []
@@ -1681,20 +1718,22 @@ class SymbioteSafeFlagshipEngine:
             causal_triggers.append(f"WIRE_HIJACK_GUARD(z={wire_probe.get('wire_z', 0.0):.1f},j={wire_probe.get('top_coord', 0)})")
         if law26_m < -0.08:
             causal_triggers.append(f"NEG_MARGIN_L26({law26_m:+.3f}->{law26_near})")
-        elif law26_m < -0.02:
+        elif law26_m < -0.04:
             soft_warnings.append(f"CAUTION_MARGIN_L26({law26_m:+.3f})")
-            soft_discount += 0.04
+            soft_discount += 0.03
         if ssm_sh > 0.45:
             causal_triggers.append(f"HIGH_SHIFT({ssm_sh:.3f})")
-        elif ssm_sh >= 0.25:
+        elif ssm_sh >= 0.30:
             soft_warnings.append(f"CAUTION_SHIFT({ssm_sh:.3f})")
-            soft_discount += round(0.04 * ((ssm_sh - 0.25) / 0.20), 4)
-        if g_agree < 0.35:
-            causal_triggers.append(f"LOW_AGREE({g_agree:.3f})")
-        if j_bits > 4.0:
+            soft_discount += round(0.03 * ((ssm_sh - 0.30) / 0.15), 4)
+        if g_agree < 0.60:
+            causal_triggers.append(f"LOW_AGREE_JS({g_agree:.3f})")
+        if j_bits >= 2.5:
             soft_warnings.append(f"HIGH_JEFFREYS({j_bits:.2f}b)")
-        if sense["cross_state"] != "CONVERGED":
+        if sense["cross_state"] not in ("CONVERGED", "SSM_LOW_INFO"):
             causal_triggers.append(f"CROSS_{sense['cross_state']}")
+        elif sense["cross_state"] == "SSM_LOW_INFO":
+            soft_warnings.append("SSM_LOW_INFO")
 
         organ_eligible = bool(
             organ_res is not None
@@ -1941,16 +1980,20 @@ class SymbioteSafeFlagshipEngine:
         trig_str = ",".join(causal_triggers) if causal_triggers else "NONE"
         soft_str = ",".join(soft_warnings) if soft_warnings else "NONE"
         sentinel_short = self.mamba_model_id.split("/")[-1]
+        wq_f = float(log_odds.get("w_qwen", 0.55))
+        wm_f = float(log_odds.get("w_mamba", 0.45))
+        js_b = float(log_odds.get("js_div_bits", 0.0))
         live_ctx = (
-            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v14.0 Glass-Box | Law 26 + Law 27 + Log-Odds): "
+            f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v15.0 Law 28 Unified Glass-Box | ConeFreeMPU={self.mpu_55b_cone_free}): "
             f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
-            f"{QWEN4_HOST_LABEL}(GPU, k=8 Full) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.3f} "
-            f"open_chat_p={sense['qwen55b']['open_chat_p']:.3f} coverage={sense['qwen55b']['organ_coverage']} "
-            f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={law26_near}, slot_bias={slot_bias:+.3f}) "
+            f"{QWEN4_HOST_LABEL}(GPU, k=8 Full) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
+            f"open_chat_p={sense['qwen55b']['open_chat_p']:.4f} coverage={sense['qwen55b']['organ_coverage']} "
+            f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={law26_near}, slot_bias={slot_bias:+.4f}) "
             f"wire_z={wire_probe.get('wire_z', 0.0):.2f} wire_hijack={wire_hijack} | "
-            f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}, T={self.mamba_mpu_temp}) conf={sense['mamba130m']['conf']:.3f} eff_conf={sense['mamba130m']['eff_conf']:.3f} "
-            f"open_chat_p={sense['mamba130m']['open_chat_p']:.3f} shift={ssm_sh:.3f} | "
-            f"CrossState={sense['cross_state']} agree_v2={g_agree:.3f} fused_open_p={fused_open_p:.4f} Jeffreys_DJ={j_bits:.3f}bits | "
+            f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}, T={self.mamba_mpu_temp}) conf={sense['mamba130m']['conf']:.4f} eff_conf={sense['mamba130m']['eff_conf']:.4f} "
+            f"open_chat_p={sense['mamba130m']['open_chat_p']:.4f} shift={ssm_sh:.4f} | "
+            f"CrossState={sense['cross_state']} agree_js=1-JS={g_agree:.4f} (JS_bits={js_b:.4f}) "
+            f"w_Q={wq_f:.4f} w_M={wm_f:.4f} fused_open_p={fused_open_p:.4f} Jeffreys_DJ={j_bits:.4f}bits | "
             f"Organ18={verdict.state} ({verdict.action}) raw_P={verdict.p_correct:.4f} cal_P={cal_p:.4f} haircut={haircut_pct:.2f}% | "
             f"Law27={l27.tier} ({reasoning_budget}t) | Mode={compute_mode}]"
         )
@@ -2123,6 +2166,13 @@ class SymbioteSafeFlagshipEngine:
         # Score Cross-Species Pre-Execution Intent Prediction!
         self.record_intent_outcome(p_intent_qwen, p_intent_mamba, any_organ_fired, user_message)
 
+        # Live Online Homeostatic Non-Positive Slot Throttler (b_slot <= 0.0 always!):
+        # If no organ ran and a non-QuietChat slot pulled Law 26 margin negative, gently damp it online.
+        if (not any_organ_fired) and law26_m < -0.02 and law26_near not in ("QuietChat", "None", "GeneralChat"):
+            self.slot_throttler.record_feedback(law26_near, is_false_positive=True, gamma=0.008)
+        elif any_organ_fired and law26_near not in ("QuietChat", "None", "GeneralChat"):
+            self.slot_throttler.record_feedback(law26_near, is_false_positive=False, gamma=0.008)
+
         eff_budget = max(reasoning_budget, 1024) if (reasoning_budget > 0 and thought_chunks > reasoning_budget) else reasoning_budget
         cap_thresh = int(eff_budget * 0.96) if eff_budget > 0 else 999999
         thought_status = "CAPPED" if (eff_budget > 0 and thought_chunks >= cap_thresh) else ("CLEAN" if thought_chunks > 0 else "OFF")
@@ -2255,12 +2305,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
             if self.path == "/api/status":
                 turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
                 self._send_json(200, {
-                    "version": "14.0",
+                    "version": "15.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 8192 -np 1 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 Adaptive 0..2048t)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} T={engine.mamba_mpu_temp} + Law 26 Cone-Free MPU + Organs 16..36 (0 MB GPU VRAM)",
+                    "mpu_55b_cone_free": engine.mpu_55b_cone_free,
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 8192 -np 1 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 Adaptive 0..2048t, Unified Law 26 MPU)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} T={engine.mamba_mpu_temp} + Law 28 JS/Log-Odds + Organs 16..36 (0 MB GPU VRAM)",
                     "mamba_model_id": engine.mamba_model_id,
                     "mamba_anchor_layer": engine.mamba_anchor_layer,
                     "mamba_mpu_loaded": engine.mpu_mamba is not None,
@@ -2760,7 +2811,7 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main() -> int:
     engine = SymbioteSafeFlagshipEngine()
     server = ThreadedServer((HOST, PORT), make_handler(engine))
-    print(f"[SymbioteOS v14.0 Glass-Box Endosymbiotic Portal] Listening at http://{HOST}:{PORT}", flush=True)
+    print(f"[SymbioteOS v15.0 Law 28 Unified Glass-Box Portal] Listening at http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
     return 0
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v14.0 Glass-Box Endosymbiotic Portal</title>
+<title>SymbioteOS v15.0 Law 28 Unified Glass-Box Portal</title>
 <style>
   :root, [data-theme="obsidian"] {
     --bg: #050810;
@@ -371,6 +371,7 @@
   .pill { padding: 2px 8px; border-radius: 99px; font-weight: 600; font-size: 10.6px; }
   .pill.GREEN, .pill.CONVERGED { background: rgba(34, 197, 94, 0.15); color: #86efac; }
   .pill.YELLOW, .pill.SSM_UNSTABLE { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+  .pill.SSM_LOW_INFO { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
   .pill.RED, .pill.DIVERGED { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
   .pill.SPEED { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
   .pill.ORGAN { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; }
@@ -513,7 +514,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v14.0</span>
+        <span class="brand-ver" id="brandVerBadge">v15.0</span>
       </div>
     </div>
 
@@ -594,8 +595,8 @@
             <canvas id="heroAura" width="248" height="248"></canvas>
             <h2>Welcome home, James.</h2>
             <p>
-              <strong>SymbioteOS v14.0</strong> is online with full <code>k=8</code> exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (Law 26 Grassmannian Cone-Free MPU + Wire Guard, Law 27 Adaptive <code>0..2048t</code> reasoning),
-              orthogonal CPU BF16 <code>Mamba-370M</code> (Bayesian Log-Odds + Jeffreys <code>D_J</code> bits), <code>Organ 30 v2</code> &amp; <code>Organ 31</code> Router X-Ray, 14 permanent QR organs (<code>Organ_21..36</code>), Hard Anti-Spoofing Lock, and OVIP <code>.symproof.json</code> bundles.
+              <strong>SymbioteOS v15.0 (Law 28)</strong> is online with full <code>k=8</code> exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (Unified Law 26 Grassmannian Cone-Free MPU + Wire Guard, Law 27 Adaptive <code>0..2048t</code>),
+              orthogonal CPU BF16 <code>Mamba-370M</code> (Law 28 Confidence-Weighted Log-Odds + Closed-Form <code>agree_js = 1 - JS_bits</code> + Jeffreys <code>D_J</code>), live Homeostatic Slot Throttling, 14 permanent QR organs, Hard Anti-Spoofing Lock, and OVIP <code>.symproof.json</code>.
             </p>
             <div class="starter-grid">
               <div class="starter-card" onclick="usePrompt('Audit your own live telemetry and Merkle chain using Organ 30, then summarize your Law 26 cone-free margin, Jeffreys divergence bits, and Law 27 compute tier.')">
@@ -662,13 +663,13 @@
             <button class="mode-opt" data-mode="fast" onclick="setThinkMode('fast')">Fast</button>
             <button class="mode-opt deep" data-mode="deep" onclick="setThinkMode('deep')">Deep</button>
           </div>
-          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v14.0..."></textarea>
+          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v15.0..."></textarea>
           <button class="dock-btn" id="micBtn" onclick="toggleMic()" title="Voice Input (Speech-to-Text)">Mic</button>
           <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
         </div>
 
         <div class="dock-foot">
-          <span id="microStatus">Online | SymbioteOS v14.0 Glass-Box Core (k=8 Full, Law 26 + Law 27)</span>
+          <span id="microStatus">Online | SymbioteOS v15.0 Law 28 Unified Glass-Box Core (k=8 Full)</span>
           <div style="display:flex;align-items:center;gap:14px">
             <label><input type="checkbox" id="autoExpandTel" /> Auto-expand telemetry</label>
             <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..7 Tabs</span>
@@ -1262,7 +1263,7 @@ function drawConstellation(t) {
   const mems = (latestStatus.memories || []).slice(-8);
   const hops = (latestStatus.dag_log || []).slice(-10);
 
-  const nodes = [{ x: cx, y: cy, r: 16, col: '#38bdf8', label: 'SymbioteOS v14.0', detail: `Merkle Root: ${String(latestStatus.dag_root || '--').slice(0, 20)} | Hops: ${latestStatus.dag_hops || 0}` }];
+  const nodes = [{ x: cx, y: cy, r: 16, col: '#38bdf8', label: 'SymbioteOS v15.0', detail: `Merkle Root: ${String(latestStatus.dag_root || '--').slice(0, 20)} | Hops: ${latestStatus.dag_hops || 0}` }];
 
   // Inner ring: Permanent QR Organs
   const rOrg = 82;
@@ -1897,9 +1898,9 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
       `</div>` +
     `</div>` +
     `<div class="tel-drawer ${drawerOpen ? 'open' : ''}">` +
-      `<div class="tel-box"><div class="k">Qwen4-CORTEX-v2 (GPU k=8) Law 26</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | raw_m=${q55.raw_cos_margin} L26_m=${q55.law26_margin ?? q55.raw_cos_margin} (bias=${q55.slot_throttle_bias ?? 0}) | wire_z=${wp.wire_z ?? 0} | rawP=${rawP} calP=${calP}${hcPct}</div></div>` +
-      `<div class="tel-box"><div class="k">${escHtml(sentinelShort)} (CPU BF16) + Log-Odds</div><div class="v">eff_conf=${sm.eff_conf ?? sm.conf} | open_p=${sm.open_chat_p ?? '--'} | shift=${sm.ssm_shift} | D_J=${lo.jeffreys_div_bits ?? 0}b | fused_p=${lo.fused_open_p ?? '--'} | ${t.sense.mamba_ms ?? '--'}ms</div></div>` +
-      `<div class="tel-box"><div class="k">Law 27 Adaptive Gate &amp; Timing</div><div class="v">${escHtml(t.sense.cross_state)} (${Math.round((t.sense.graded_agree ?? 1) * 100)}%) | ${escHtml(t.law27_tier || 'TIER_0_FAST')} (${rBudget}t) | triggers=${escHtml((t.causal_triggers || []).join(', ') || 'NONE')} | sense=${t.sense_ms}ms</div></div>` +
+      `<div class="tel-box"><div class="k">Qwen4-CORTEX-v2 (GPU k=8) Law 26 Unified</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | open_p=${q55.open_chat_p ?? q55.prob} | L26_m=${q55.law26_margin ?? q55.raw_cos_margin} (bias=${q55.slot_throttle_bias ?? 0}) | wire_z=${wp.wire_z ?? 0} | rawP=${rawP} calP=${calP}${hcPct}</div></div>` +
+      `<div class="tel-box"><div class="k">${escHtml(sentinelShort)} (CPU BF16) + Law 28 Fusion</div><div class="v">eff_conf=${sm.eff_conf ?? sm.conf} | open_p=${sm.open_chat_p ?? '--'} | shift=${sm.ssm_shift} | wQ=${lo.w_qwen ?? 0.55} wM=${lo.w_mamba ?? 0.45} | D_J=${lo.jeffreys_div_bits ?? 0}b | fused_p=${lo.fused_open_p ?? '--'}</div></div>` +
+      `<div class="tel-box"><div class="k">Law 27/28 Gate &amp; Timing</div><div class="v">${escHtml(t.sense.cross_state)} | agree_js=${lo.agree_js ?? t.sense.graded_agree ?? 1} (JS=${lo.js_div_bits ?? 0}b) | ${escHtml(t.law27_tier || 'TIER_0_FAST')} (${rBudget}t) | sense=${t.sense_ms}ms</div></div>` +
     `</div>`;
 
   container.querySelector('[data-role="copy"]').onclick = (e) => copyText(rawReplyGetter(), e.target);

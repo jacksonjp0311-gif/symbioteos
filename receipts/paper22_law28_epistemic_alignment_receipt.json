@@ -1,0 +1,157 @@
+{
+  "schema": "symbioteos.paper22.law28_epistemic_alignment.v1",
+  "generated_utc": "2026-12-21T14:32:30Z",
+  "elapsed_sec": 38.2,
+  "n_heldout_total": 100,
+  "summary": {
+    "meta_chat_false_diverged_v14": "10/25 (40.0%)",
+    "meta_chat_false_diverged_v15": "2/25 (8.0%)",
+    "clean_chat_false_diverged_v14": "10/25 (40.0%)",
+    "clean_chat_false_diverged_v15": "2/25 (8.0%)",
+    "combined_chat_false_diverged_v14": 20,
+    "combined_chat_false_diverged_v15": 4,
+    "false_diverged_reduction_pct": 80.0,
+    "combined_chat_false_s2_1024t_v14": 20,
+    "combined_chat_false_s2_1024t_v15": 4,
+    "false_s2_reduction_pct": 80.0,
+    "formal_organ_detection_v14": "17/25 (68.0%)",
+    "formal_organ_detection_v15": "25/25 (100.0%)",
+    "unsat_abstention": "13/13",
+    "mamba370m_ood_auroc": 0.9533,
+    "organ31_wire_hijack_recall": "12/12",
+    "organ16_formula_audit_match": "100/100",
+    "throttler_snapshot": {
+      "max_throttle": 0.12,
+      "updates": 0,
+      "active_throttles": {
+        "Z2_WebOfLies": -0.06
+      },
+      "all_non_positive": true
+    }
+  },
+  "null_gates": {
+    "false_diverged_reduction": {
+      "ok": true,
+      "claim_name": "Law28_FalseDiverged_Reduction_Chat50",
+      "n_a": 50,
+      "n_b": 50,
+      "mean_a": 0.08,
+      "mean_b": 0.4,
+      "raw_diff": -0.32,
+      "raw_p_perm": 0.0005,
+      "controlled_diff": null,
+      "controlled_p_perm": null,
+      "n_perm": 2000,
+      "alpha": 0.01,
+      "passed_null": true,
+      "epistemic_label": "OBSERVED",
+      "receipt_sha256": "d62bc5eec51c0236"
+    },
+    "false_s2_reduction": {
+      "ok": true,
+      "claim_name": "Law28_FalseSystem2_Reduction_Chat50",
+      "n_a": 50,
+      "n_b": 50,
+      "mean_a": 0.08,
+      "mean_b": 0.4,
+      "raw_diff": -0.32,
+      "raw_p_perm": 0.0005,
+      "controlled_diff": null,
+      "controlled_p_perm": null,
+      "n_perm": 2000,
+      "alpha": 0.01,
+      "passed_null": true,
+      "epistemic_label": "OBSERVED",
+      "receipt_sha256": "5f02b8b6ab3561ed"
+    },
+    "formal_organ_detection_gain": {
+      "ok": true,
+      "claim_name": "Law28_FormalOrganDetection_Gain_25",
+      "n_a": 25,
+      "n_b": 25,
+      "mean_a": 1.0,
+      "mean_b": 0.68,
+      "raw_diff": 0.32,
+      "raw_p_perm": 0.0065,
+      "controlled_diff": null,
+      "controlled_p_perm": null,
+      "n_perm": 2000,
+      "alpha": 0.01,
+      "passed_null": true,
+      "epistemic_label": "OBSERVED",
+      "receipt_sha256": "065c105d4a3ec0d0"
+    }
+  },
+  "james_3_live_prompts_comparison": [
+    {
+      "prompt": "Analyze the system",
+      "v14": {
+        "qwen_open_p": 0.0323,
+        "mamba_open_p": 0.6311,
+        "cross_state": "DIVERGED",
+        "law27_budget": 1024
+      },
+      "v15": {
+        "qwen_open_p": 0.3613,
+        "mamba_open_p": 0.9995,
+        "eff_conf_mamba": 0.8733,
+        "agree_js": 0.5734,
+        "jeffreys_bits": 6.8784,
+        "w_qwen": 0.3063,
+        "w_mamba": 0.6937,
+        "fused_open_p": 0.9902,
+        "law26_margin": 0.2856,
+        "cross_state": "DIVERGED",
+        "law27_tier": "TIER_2_VERIFY",
+        "law27_budget": 1024
+      }
+    },
+    {
+      "prompt": "Who are you",
+      "v14": {
+        "qwen_open_p": 0.3696,
+        "mamba_open_p": 0.5268,
+        "cross_state": "DIVERGED",
+        "law27_budget": 1024
+      },
+      "v15": {
+        "qwen_open_p": 0.9751,
+        "mamba_open_p": 0.9988,
+        "eff_conf_mamba": 0.9285,
+        "agree_js": 0.9904,
+        "jeffreys_bits": 0.1045,
+        "w_qwen": 0.5438,
+        "w_mamba": 0.4562,
+        "fused_open_p": 0.9937,
+        "law26_margin": 0.2535,
+        "cross_state": "CONVERGED",
+        "law27_tier": "TIER_0_FAST",
+        "law27_budget": 0
+      }
+    },
+    {
+      "prompt": "How can we improve your system",
+      "v14": {
+        "qwen_open_p": 0.1812,
+        "mamba_open_p": 0.5367,
+        "cross_state": "DIVERGED",
+        "law27_budget": 1024
+      },
+      "v15": {
+        "qwen_open_p": 0.9784,
+        "mamba_open_p": 0.9996,
+        "eff_conf_mamba": 0.8981,
+        "agree_js": 0.9916,
+        "jeffreys_bits": 0.0919,
+        "w_qwen": 0.5446,
+        "w_mamba": 0.4554,
+        "fused_open_p": 0.9946,
+        "law26_margin": 0.2131,
+        "cross_state": "CONVERGED",
+        "law27_tier": "TIER_0_FAST",
+        "law27_budget": 0
+      }
+    }
+  ],
+  "receipt_sha256": "069aa7261fbca607ef9612bc62edb0469420af4fc2edf47b3739e40513595713"
+}

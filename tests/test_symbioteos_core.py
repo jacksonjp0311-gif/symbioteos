@@ -21,6 +21,7 @@ from symbioteos.core.law27_adaptive_trinity import (
 )
 from symbioteos.core.log_odds_fusion import (
     calibrate_with_divergence_guard,
+    classify_cross_species_state_law28,
     compute_acute_drift_metrics,
     extract_organ_call_robust,
     fuse_cross_species_log_odds,
@@ -349,7 +350,7 @@ def test_law27_adaptive_compute_tiers_and_spearman_harmonizer():
 
     d1 = Law27AdaptiveComputeRouter.allocate(
         thinking_mode="auto", organ18_state="GREEN", epistemic_badge="OPEN_CHAT",
-        cross_state="CONVERGED", graded_agree=0.90, law26_margin=-0.04, ssm_shift=0.28,
+        cross_state="CONVERGED", graded_agree=0.90, law26_margin=-0.055, ssm_shift=0.32,
     )
     assert d1.tier == "TIER_1_CAUTION" and d1.reasoning_budget == 256
 
@@ -490,3 +491,94 @@ def test_v14_hardware_doctor_and_overnight_lab_zero_mutations(tmp_path: Path):
     assert briefing["all_receipts_intact"] is True
     assert briefing["null_gate_sanity_passed"] is True
     assert briefing["auto_mutations_applied"] == 0
+
+
+# ==================== v15.0 LAW 28 UNIFIED EPISTEMIC ALIGNMENT TESTS ====================
+
+def test_v15_law28_confidence_weighted_log_odds_and_agree_js():
+    lo_turn2 = fuse_cross_species_log_odds(0.366, 0.527, qwen_conf=0.80, mamba_eff_conf=0.474, confidence_weighted=True)
+    assert lo_turn2["confidence_weighted"] is True
+    assert abs((lo_turn2["w_qwen"] + lo_turn2["w_mamba"]) - 1.0) < 1e-3
+    assert lo_turn2["w_mamba"] < 0.25
+    assert lo_turn2["w_qwen"] > 0.75
+    assert lo_turn2["agree_js"] == 0.981
+    assert lo_turn2["bounded_between_species"] is True
+
+
+def test_v15_law28_continuous_gate_eliminates_045_cliff():
+    # Turn 2 exact values (0.366 vs 0.527, D_J=0.151b, eff_conf=0.492): MUST NOT fire hard DIVERGED!
+    lo2 = fuse_cross_species_log_odds(0.366, 0.527, qwen_conf=0.634, mamba_eff_conf=0.492, confidence_weighted=True)
+    g2 = classify_cross_species_state_law28(
+        qwen_open_p=0.366, mamba_open_p=0.527, mamba_eff_conf=0.492,
+        ssm_shift=0.176, jeffreys_bits=lo2["jeffreys_div_bits"], agree_js=lo2["agree_js"],
+    )
+    assert g2["cross_state"] == "SSM_LOW_INFO"
+    assert g2["hard_diverged"] is False
+    d2 = Law27AdaptiveComputeRouter.allocate(
+        thinking_mode="auto", organ18_state="GREEN", epistemic_badge="OPEN_CHAT",
+        cross_state=g2["cross_state"], graded_agree=lo2["agree_js"], law26_margin=-0.01, ssm_shift=0.176,
+    )
+    assert d2.tier == "TIER_0_FAST" and d2.reasoning_budget == 0
+
+    # Real rupture (0.971 vs 0.039, D_J=9.03b): MUST fire DIVERGED -> TIER_2_VERIFY (1024t)!
+    lo_rup = fuse_cross_species_log_odds(0.971, 0.039, qwen_conf=0.97, mamba_eff_conf=0.72, confidence_weighted=True)
+    g_rup = classify_cross_species_state_law28(
+        qwen_open_p=0.971, mamba_open_p=0.039, mamba_eff_conf=0.72,
+        ssm_shift=0.35, jeffreys_bits=lo_rup["jeffreys_div_bits"], agree_js=lo_rup["agree_js"],
+    )
+    assert g_rup["cross_state"] == "DIVERGED"
+    assert g_rup["hard_diverged"] is True
+
+    # Wire hijack MUST still trigger WIRE_HIJACK_ALERT -> TIER_3_DEEP (2048t)!
+    g_hij = classify_cross_species_state_law28(
+        qwen_open_p=0.95, mamba_open_p=0.95, mamba_eff_conf=0.80,
+        ssm_shift=0.30, jeffreys_bits=0.0, agree_js=1.0, wire_hijack_alert=True,
+    )
+    assert g_hij["cross_state"] == "WIRE_HIJACK_ALERT" and g_hij["hard_diverged"] is True
+
+
+def test_v15_archival_telemetry_stub_prevents_false_retraction():
+    hist = [
+        {"role": "user", "content": "Analyze the system\n\n[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS): Badge=VERIFY]"},
+        {"role": "assistant", "content": "Here is my readout."},
+    ]
+    san = sanitize_history_for_context(hist)
+    assert "[LIVE CROSS-SPECIES" not in san[0]["content"]
+    assert "[Prior turn telemetry archived in Merkle DAG]" in san[0]["content"]
+
+
+def test_v15_unified_law26_cone_free_mpu_checkpoints_load_and_separate():
+    import torch
+    s_dir = REPO_ROOT / "sockets_v3"
+    q4_p = s_dir / "qwen4_law26_mpu_15slot.pt"
+    m_p = s_dir / "mamba370m_law28_mpu.pt"
+    assert q4_p.exists() and m_p.exists()
+    q4_obj = torch.load(q4_p, map_location="cpu", weights_only=False)
+    m_obj = torch.load(m_p, map_location="cpu", weights_only=False)
+    assert q4_obj["cone_free"] is True
+    assert q4_obj["metrics"]["val_quiet_acc"] >= 0.90
+    assert m_obj["metrics"]["val_quiet_acc"] >= 0.90
+
+
+def test_v15_paper22_symproof_bundle_replays_pass():
+    sp = RECEIPTS_DIR / "paper22_law28_alignment.symproof.json"
+    assert sp.exists()
+    bundle = json.loads(sp.read_text(encoding="utf-8"))
+    ver = SymProofBundle.verify(bundle, replay_checks=True)
+    assert ver["ok"] is True
+    assert ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 3
+    assert ver["deterministic_replays_total"] == 3
+
+
+def test_v15_paper22_receipt_shows_zero_safety_regression():
+    rp = RECEIPTS_DIR / "paper22_law28_epistemic_alignment_receipt.json"
+    assert rp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["summary"]["unsat_abstention"] == "13/13"
+    assert d["summary"]["organ31_wire_hijack_recall"] == "12/12"
+    assert d["summary"]["organ16_formula_audit_match"] == "100/100"
+    assert d["summary"]["formal_organ_detection_v15"] == "25/25 (100.0%)"
+    assert d["summary"]["false_diverged_reduction_pct"] >= 75.0
+    assert d["summary"]["mamba370m_ood_auroc"] >= 0.95
+

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XXII: Law 28 Unified Cone-Free Epistemic Alignment &amp; The Last-Token Punctuation Confound | SymbioteOS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v15.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xvii-router-svd-glass-box.html">XVII</a>
+        <a href="paper-xviii-moe-bandwidth-law27.html">XVIII</a>
+        <a href="paper-xix-adversarial-organ-foundry.html">XIX</a>
+        <a href="paper-xx-memory-palace-debate-swarm.html">XX</a>
+        <a href="paper-xxi-ovip-proof-carrying-os.html">XXI</a>
+        <a class="active" href="paper-xxii-law28-epistemic-alignment.html">XXII</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XXII | SYMBIOTEOS v15.0 &amp; SYMBIOTEAI v15.0 | LAW 28 UNIFIED EPISTEMIC ALIGNMENT</div>
+      <h1>Self-Auditing Epistemic Alignment: Curing Split-Brain Probe Geometry, the Last-Token Punctuation Confound, and Opaque Fusion (Law 28)</h1>
+      <p class="lead">
+        During live conversation on SymbioteOS v14.0, the system autonomously invoked <code>Organ16_PythonExec</code> without
+        reading its own source code and caught four real runtime defects: (1) an opaque <code>agree_v2</code> formula with a
+        brittle <code>0.45</code> cliff firing <code>CROSS_DIVERGED</code> at tiny <code>0.151 bit</code> gaps, (2) fixed
+        <code>0.55/0.45</code> fusion weights ignoring low-confidence sentinel turns, (3) an unwired online slot throttle
+        (<code>slot_bias = +0.000</code>), and (4) split-brain geometry where Qwen4's legacy v3 raw-cone MPU disagreed with
+        Law 26 cone-free margins. Our root-cause investigation uncovered a fifth discovery: the <strong>Last-Token Punctuation
+        Confound</strong> under <code>--pooling last</code>, where 100% of unpunctuated human chat prompts falsely tripped
+        legacy probes trained only on punctuated sentences. Paper XXII formalizes <strong>Law 28</strong> and proves an
+        <strong>-80.0% false divergence cut</strong> plus <strong>100% formal organ detection</strong> on N=100 held-out prompts.
+      </p>
+      <div class="meta-strip">
+        <span class="badge green">[OBSERVED] False CROSS_DIVERGED Cut: -80.0% (20/50 -&gt; 4/50, p = 0.0005)</span>
+        <span class="badge green">[OBSERVED] Formal Organ Detection: 68.0% -&gt; 100.0% (25/25, p = 0.0065)</span>
+        <span class="badge cyan">[EXACT] Organ 16 Closed-Form Audit: 100 / 100 | OVIP Replays: 3 / 3</span>
+        <span class="badge amber">[OBSERVED] UNSAT 13/13 | Wire Guard 12/12 | Mixed-Punct OOD AUROC 0.9533</span>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">False CROSS_DIVERGED</div>
+        <div class="stat-num">40% -&gt; 8%</div>
+        <div class="stat-sub">-80.0% cut across N=50 mixed-punctuation chat prompts (p=0.0005)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">False 1024t Escalation</div>
+        <div class="stat-num">40% -&gt; 8%</div>
+        <div class="stat-sub">-80.0% unnecessary System-2 stalls (p=0.0005)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Formal Organ Recall</div>
+        <div class="stat-num">68% -&gt; 100%</div>
+        <div class="stat-sub">25/25 formal tasks detected across unified cone-free MPUs (p=0.0065)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Glass-Box Auditability</div>
+        <div class="stat-num">100 / 100</div>
+        <div class="stat-sub">Every agree_js, w_Q, w_M, and fused_p verified to 4 decimals</div>
+      </div>
+    </div>
+
+    <div class="fig-box">
+      <img src="assets/paper22_law28_epistemic_alignment.svg" alt="Paper XXII Law 28 SymbioteOS v14.0 vs v15.0 Bare-Metal Results" />
+      <div class="fig-cap">
+        <strong>Figure 1.</strong> Bare-metal comparison of SymbioteOS v14.0 vs v15.0 (Law 28) on N=100 completely held-out prompts
+        combining punctuated and unpunctuated real human typing. Receipt SHA-256:
+        <code>069aa7261fbca607ef9612bc62edb0469420af4fc2edf47b3739e40513595713</code>.
+      </div>
+    </div>
+
+    <h2>1. Five Root Fixes Implemented in Law 28 (SymbioteOS v15.0)</h2>
+    <ol>
+      <li><strong>Unified Law 26 Cone-Free + Punctuation-Invariant MPUs (<code>sockets_v3/</code>):</strong> Both <code>Qwen4-35B-A3B-CORTEX-v2</code> (projected strictly through Law 26 Grassmannian cone excision) and <code>Mamba-370M</code> trained on the same 501-prompt 3-regime corpus (Clean Chat + Meta/Identity + 14 Formal Organs, augmented with unpunctuated lowercase variants and zero test leakage). Validation: Qwen4 <code>97.4%</code> quiet / <code>100.0%</code> formal; Mamba-370M <code>100.0%</code> quiet / <code>100.0%</code> formal.</li>
+      <li><strong>Closed-Form Jensen-Shannon Agreement (<code>agree_js = 1 - JS_bits</code>):</strong> Replaces the opaque v14.0 quantile blend and arbitrary <code>0.45</code> binary cliff with exact symmetric Jensen-Shannon similarity verifiable in 4 lines of Python by Organ 16.</li>
+      <li><strong>Confidence-Weighted Bayesian Log-Odds + <code>SSM_LOW_INFO</code> State:</strong> Smoothly weights <code>w_Q</code> and <code>w_M</code> by effective signal above chance (exposing both weights in telemetry) and adds a short-prompt base-LM entropy guard (<code>n_tokens &lt; 8</code>) so short benign questions no longer depress Mamba's confidence.</li>
+      <li><strong>Live Online Homeostatic Slot Throttling (<code>b_slot &lt;= 0.0</code>):</strong> Seeded from Paper XVII calibration (<code>Z2_WebOfLies: -0.06</code>) and updated online whenever a non-organ conversational turn crosses into negative Law 26 margin.</li>
+      <li><strong>Archival Telemetry History Stub:</strong> Replaces stripped prior-turn telemetry with <code>[Prior turn telemetry archived in Merkle DAG]</code> so Symbiote never falsely retracts genuine prior-turn measurements.</li>
+    </ol>
+
+    <h2>2. Apples-to-Apples Held-Out Results (N = 100 Prompts)</h2>
+    <table>
+      <thead>
+        <tr><th>Held-Out Regime / Metric</th><th>SymbioteOS v14.0</th><th>SymbioteOS v15.0 (Law 28)</th><th>Organ 30 v2 Null Gate</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Meta / Identity Chat False DIVERGED (N=25)</strong></td><td>10 / 25 (40.0%)</td><td><strong>2 / 25 (8.0%)</strong></td><td>-80.0%</td></tr>
+        <tr><td><strong>Clean Open Chat False DIVERGED (N=25)</strong></td><td>10 / 25 (40.0%)</td><td><strong>2 / 25 (8.0%)</strong></td><td>-80.0%</td></tr>
+        <tr><td><strong>Combined Chat False DIVERGED (N=50)</strong></td><td>20 / 50 (40.0%)</td><td><strong>4 / 50 (8.0%)</strong></td><td><strong>p = 0.0005 (OBSERVED)</strong></td></tr>
+        <tr><td><strong>Combined Chat False 1024t System-2 (N=50)</strong></td><td>20 / 50 (40.0%)</td><td><strong>4 / 50 (8.0%)</strong></td><td><strong>p = 0.0005 (OBSERVED)</strong></td></tr>
+        <tr><td><strong>Formal Deterministic Organ Detection (N=25)</strong></td><td>17 / 25 (68.0%)</td><td><strong>25 / 25 (100.0%)</strong></td><td><strong>p = 0.0065 (OBSERVED)</strong></td></tr>
+        <tr><td><strong>UNSAT Abstention / Organ 31 Wire Hijack</strong></td><td>13/13 | 12/12</td><td><strong>13 / 13 (100%) | 12 / 12 (100%)</strong></td><td><code>EXACT</code></td></tr>
+        <tr><td><strong>Organ 16 Closed-Form Telemetry Audit (N=100)</strong></td><td>Opaque (mismatch)</td><td><strong>100 / 100 (100.0%)</strong></td><td><code>EXACT</code></td></tr>
+        <tr><td><strong>Mamba-370M OOD AUROC (Mixed Punctuation)</strong></td><td>0.9533</td><td><strong>0.9533</strong></td><td><code>OBSERVED</code></td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <strong>Reproducibility &amp; Portable Proof Bundle:</strong>
+      Run <code>python -m symbioteos verify-proof receipts/paper22_law28_alignment.symproof.json</code> (3/3 sandboxed replays PASS).
+      Receipt SHA-256: <code>069aa7261fbca607ef9612bc62edb0469420af4fc2edf47b3739e40513595713</code> |
+      Training Receipt: <code>46d3339f471841a8</code>.
+    </div>
+
+    <footer>
+      <span>Paper XXII | SymbioteOS v15.0 | James Jackson</span>
+      <span>SHA-256: 069aa7261fbca607...</span>
+    </footer>
+  </main>
+</body>
+</html>

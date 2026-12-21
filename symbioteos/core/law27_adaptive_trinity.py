@@ -87,18 +87,18 @@ class Law27AdaptiveComputeRouter:
             tier = "TIER_3_DEEP"
             reason = f"High-stakes escalation (state={organ18_state}, wire_hijack={wire_hijack_alert})."
         elif (
-            cross_state != "CONVERGED"
-            or graded_agree < 0.40
+            cross_state not in ("CONVERGED", "SSM_LOW_INFO")
+            or graded_agree < 0.60
             or (epistemic_badge == "VERIFY" and (organ_eligible or law26_margin < -0.06))
         ):
             tier = "TIER_2_VERIFY"
-            reason = f"Verification escalation (cross={cross_state}, agree={graded_agree:.3f}, m26={law26_margin:+.3f})."
-        elif law26_margin < -0.02 or ssm_shift >= 0.25 or (organ_eligible and prompt_chars > 240):
+            reason = f"Verification escalation (cross={cross_state}, agree_js={graded_agree:.3f}, m26={law26_margin:+.3f})."
+        elif law26_margin < -0.04 or ssm_shift >= 0.30 or (organ_eligible and prompt_chars > 240):
             tier = "TIER_1_CAUTION"
             reason = f"Soft-band caution reasoning (m26={law26_margin:+.3f}, shift={ssm_shift:.3f})."
         else:
             tier = "TIER_0_FAST"
-            reason = f"Converged System-1 fast path (badge={epistemic_badge}, agree={graded_agree:.3f})."
+            reason = f"Converged System-1 fast path (badge={epistemic_badge}, agree_js={graded_agree:.3f})."
 
         budget = cls.BUDGETS[tier]
         use_think = budget > 0

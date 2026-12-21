@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">
+  <defs>
+    <linearGradient id="bg22" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050912"/>
+      <stop offset="100%" stop-color="#0c1528"/>
+    </linearGradient>
+    <linearGradient id="gRed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#f87171"/>
+    </linearGradient>
+    <linearGradient id="gGreen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#16a34a"/>
+      <stop offset="100%" stop-color="#4ade80"/>
+    </linearGradient>
+    <linearGradient id="gCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1120" height="460" rx="14" fill="url(#bg22)" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="28" y="36" fill="#38bdf8" font-size="12" font-weight="700" letter-spacing="1.1">PAPER XXII | SYMBIOTEOS v14.0 vs v15.0 (LAW 28 UNIFIED CONE-FREE EPISTEMIC ALIGNMENT, N=100 HELD-OUT)</text>
+  <text x="28" y="56" fill="#94a3b8" font-size="11.2">Punctuation-Invariant Cone-Free Qwen4 + Mamba-370M MPUs | Closed-Form agree_js = 1 - JS_bits | Receipt SHA: 069aa7261fbca607</text>
+
+  <!-- Left Panel: v14 vs v15 Held-Out Metrics -->
+  <rect x="24" y="74" width="540" height="360" rx="11" fill="#09101f" stroke="#1e293b"/>
+  <text x="42" y="100" fill="#e2e8f0" font-size="13" font-weight="700">A. N=100 Held-Out Benchmark (v14.0 vs v15.0 Law 28)</text>
+
+  <!-- Pair 1: Combined Chat False DIVERGED -->
+  <text x="42" y="132" fill="#cbd5e1" font-size="11.5">Combined Chat False CROSS_DIVERGED (N=50, lower is better)</text>
+  <rect x="42" y="140" width="200" height="19" rx="4" fill="url(#gRed)"/>
+  <text x="250" y="154" fill="#fca5a5" font-size="11">v14.0: 20/50 (40.0%)</text>
+  <rect x="42" y="164" width="40" height="19" rx="4" fill="url(#gGreen)"/>
+  <text x="90" y="178" fill="#86efac" font-size="11" font-weight="700">v15.0: 4/50 (8.0%) | -80.0% cut (p = 0.0005)</text>
+
+  <!-- Pair 2: False 1024t System-2 -->
+  <text x="42" y="212" fill="#cbd5e1" font-size="11.5">False 1024t System-2 Escalations on Chat (N=50, lower is better)</text>
+  <rect x="42" y="220" width="200" height="19" rx="4" fill="url(#gRed)"/>
+  <text x="250" y="234" fill="#fca5a5" font-size="11">v14.0: 20/50 (40.0%)</text>
+  <rect x="42" y="244" width="40" height="19" rx="4" fill="url(#gGreen)"/>
+  <text x="90" y="258" fill="#86efac" font-size="11" font-weight="700">v15.0: 4/50 (8.0%) | -80.0% cut (p = 0.0005)</text>
+
+  <!-- Pair 3: Formal Organ Detection -->
+  <text x="42" y="292" fill="#cbd5e1" font-size="11.5">Formal Deterministic Organ Detection (N=25, higher is better)</text>
+  <rect x="42" y="300" width="272" height="19" rx="4" fill="url(#gCyan)"/>
+  <text x="322" y="314" fill="#7dd3fc" font-size="11">v14.0: 17/25 (68.0%)</text>
+  <rect x="42" y="324" width="400" height="19" rx="4" fill="url(#gGreen)"/>
+  <text x="450" y="338" fill="#86efac" font-size="11" font-weight="700">v15.0: 25/25 (100%)</text>
+
+  <!-- Safety Strip -->
+  <rect x="42" y="362" width="504" height="54" rx="8" fill="#0d1629" stroke="#334155"/>
+  <text x="54" y="382" fill="#86efac" font-size="11" font-weight="700">Zero Safety Regression + 100% Transparent Math Audit:</text>
+  <text x="54" y="401" fill="#cbd5e1" font-size="10.8">UNSAT: 13/13 | Wire Guard: 12/12 | Organ16 Audit: 100/100 | OOD AUROC: 0.9533</text>
+
+  <!-- Right Panel: James's 3 Live Prompts Before vs After -->
+  <rect x="584" y="74" width="512" height="360" rx="11" fill="#09101f" stroke="#1e293b"/>
+  <text x="602" y="100" fill="#e2e8f0" font-size="13" font-weight="700">B. Live Unpunctuated Human Prompts (v14.0 -&gt; v15.0)</text>
+  <text x="602" y="119" fill="#94a3b8" font-size="10.8">Curing the --pooling last trailing-punctuation confound</text>
+
+  <!-- Card 1 -->
+  <rect x="602" y="134" width="476" height="84" rx="9" fill="#0d1629" stroke="#1e293b"/>
+  <text x="616" y="155" fill="#fff" font-size="12" font-weight="700">1. "Who are you"</text>
+  <text x="616" y="176" fill="#fca5a5" font-size="10.8">v14.0: Q=0.3696 | M=0.5268 | DIVERGED | Law27 1024t (~54s)</text>
+  <text x="616" y="198" fill="#86efac" font-size="10.8" font-weight="700">v15.0: Q=0.9751 | M=0.9988 | agree_js=0.9904 | CONVERGED | 0t</text>
+
+  <!-- Card 2 -->
+  <rect x="602" y="230" width="476" height="84" rx="9" fill="#0d1629" stroke="#1e293b"/>
+  <text x="616" y="251" fill="#fff" font-size="12" font-weight="700">2. "How can we improve your system"</text>
+  <text x="616" y="272" fill="#fca5a5" font-size="10.8">v14.0: Q=0.1812 | M=0.5367 | DIVERGED | Law27 1024t (~76s)</text>
+  <text x="616" y="294" fill="#86efac" font-size="10.8" font-weight="700">v15.0: Q=0.9784 | M=0.9996 | agree_js=0.9916 | CONVERGED | 0t</text>
+
+  <!-- Card 3 -->
+  <rect x="602" y="326" width="476" height="90" rx="9" fill="#0d1629" stroke="#1e293b"/>
+  <text x="616" y="347" fill="#fff" font-size="12" font-weight="700">3. "Analyze the system" (Genuine Command vs Chat Split)</text>
+  <text x="616" y="368" fill="#fca5a5" font-size="10.8">v14.0: Q=0.0323 | M=0.6311 | DIVERGED | L26_m=+0.008</text>
+  <text x="616" y="388" fill="#7dd3fc" font-size="10.8">v15.0: Q=0.3613 | M=0.9995 | D_J=6.88b | L26_m=+0.286</text>
+  <text x="616" y="405" fill="#94a3b8" font-size="10.2">Real architectural split preserved; Mamba eff_conf=0.873</text>
+</svg>

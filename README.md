@@ -1,11 +1,11 @@
-# SymbioteOS v14.0 (Glass-Box Endosymbiotic Cognitive OS)
+# SymbioteOS v15.0 (Law 28 Unified Glass-Box Cognitive OS)
 
-**A verifiable multi-species Glass-Box cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
+**A self-auditing, verifiable multi-species Glass-Box cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
 
-- **Documentation & Live Papers XIII-XXI:** https://jacksonjp0311-gif.github.io/symbioteos/
+- **Documentation & Live Papers XIII-XXII:** https://jacksonjp0311-gif.github.io/symbioteos/
 - **Synchronized Model & Socket Weights (Hugging Face):** https://huggingface.co/unifiedenergy11/SymbioteAI
 - **Foundational Lineage (CORTEX Papers I-XII):** https://jacksonjp0311-gif.github.io/symbioteos/cortex-archive.html
-- **Portable OVIP Proof Bundle (`.symproof.json`):** [`receipts/paper17_20model_moe_atlas.symproof.json`](receipts/paper17_20model_moe_atlas.symproof.json)
+- **Portable OVIP Proof Bundles (`.symproof.json`):** [`paper17_20model_moe_atlas.symproof.json`](receipts/paper17_20model_moe_atlas.symproof.json) | [`paper22_law28_alignment.symproof.json`](receipts/paper22_law28_alignment.symproof.json)
 
 ---
 
@@ -39,6 +39,7 @@ Every figure below is computed directly from reproducible scripts in `experiment
 | **Paper XIX** | Adversarial Organ Foundry v12.0 (4-Gate Crucible) | 9 permanent QR organs (`Organ_21..29`) | **14 permanent QR organs (`Organ_32..36`, 4/4 gates, 601-786 B)** | [`paper19_organ_foundry_receipt.json`](receipts/paper19_organ_foundry_receipt.json) |
 | **Paper XX** | 3-Tier Memory Palace, Debate Swarm & v9 Stress Replay | `0.00%` Turn-7 haircut / prose spoofing | **`0` leaks, `0` false-EXACT (`p=0.001`), `20.98%` T7 haircut, spoof locked** | [`paper20_memory_palace_swarm_receipt.json`](receipts/paper20_memory_palace_swarm_receipt.json) |
 | **Paper XXI** | OVIP `.symproof.json`, Hardware Doctor & Lab Daemon | Unverified static markdown claims | **`5/5` sandboxed replays, 1-char tamper caught, `14/14` organs, `0` mutations** | [`paper21_ovip_receipt.json`](receipts/paper21_ovip_receipt.json) |
+| **Paper XXII** | Law 28 Unified Cone-Free Alignment & Punctuation Invariance (`N=100`) | v14.0 `40%` false DIVERGED / `68%` formal detect | **`8%` (-80.0%, `p=0.0005`) / `100%` formal (`p=0.0065`) / `100/100` Organ 16 audit** | [`paper22_law28_epistemic_alignment_receipt.json`](receipts/paper22_law28_epistemic_alignment_receipt.json) |
 
 ---
 

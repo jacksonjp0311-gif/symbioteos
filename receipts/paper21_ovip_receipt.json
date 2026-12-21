@@ -1,0 +1,98 @@
+{
+  "schema": "symbioteos.paper21.ovip_receipt.v1",
+  "generated_utc": "2026-12-21T13:29:10Z",
+  "elapsed_ms": 1600.2,
+  "symproof_path": "paper17_20model_moe_atlas.symproof.json",
+  "symproof_sha256": "17ac5e156dca67f9c0eee4ac1b621ed1ed5a315959560f9c05dc4e1cff1a2264",
+  "clean_verification": {
+    "ok": true,
+    "schema": "symbioteos.ovip.symproof.v1",
+    "title": "SymbioteOS v14.0 Glass-Box Atlas (Papers XVII to XXI Portable Proof Bundle)",
+    "sha256_valid": true,
+    "bundle_sha256": "17ac5e156dca67f9c0eee4ac1b621ed1ed5a315959560f9c05dc4e1cff1a2264",
+    "epistemic_labels_valid": true,
+    "n_claims": 7,
+    "deterministic_replays_passed": 5,
+    "deterministic_replays_total": 5,
+    "replays": [
+      {
+        "name": "GGUF_Byte_Roofline_k8_to_k4",
+        "ok": true,
+        "expected": "10.21",
+        "replayed": "10.21"
+      },
+      {
+        "name": "Law26_Anisotropy_Collapse_Delta",
+        "ok": true,
+        "expected": "0.5778",
+        "replayed": "0.5778"
+      },
+      {
+        "name": "LogOdds_Bayesian_Fusion_Exact",
+        "ok": true,
+        "expected": "0.7926",
+        "replayed": "0.7926"
+      },
+      {
+        "name": "Jeffreys_Divergence_Bits_Exact",
+        "ok": true,
+        "expected": "3.0846",
+        "replayed": "3.0846"
+      },
+      {
+        "name": "Permanent_QR_Organ_Count_v14",
+        "ok": true,
+        "expected": "14",
+        "replayed": "14"
+      }
+    ]
+  },
+  "tamper_rejection": {
+    "tampered_ok": false,
+    "tampered_sha_valid": false,
+    "rejected_cleanly": true
+  },
+  "hardware_doctor": {
+    "os": "Windows 11",
+    "arch": "AMD64",
+    "cpu_threads": 32,
+    "ram_gb": 123.6,
+    "gpus_detected": [
+      "AMD Radeon(TM) 8060S Graphics"
+    ],
+    "backend_profile": "AMD_ROCM_UNIFIED_SAFE",
+    "recommended_llama_flags": [
+      "-ngl 99",
+      "-c 8192",
+      "-np 1",
+      "--kv-unified",
+      "--cache-reuse 256",
+      "-ctk q8_0",
+      "-ctv q8_0",
+      "--flash-attn on"
+    ],
+    "recommended_cpu_threads_mamba": 4,
+    "safety_law": "EXCLUSIVE_GPU_LAW: llama-server owns AMD GPU exclusively; Mamba SSM & Organs locked to CPU AVX-512 BF16 (HIP/CUDA/ROCR_VISIBLE_DEVICES='')."
+  },
+  "overnight_lab_briefing": {
+    "schema": "symbioteos.overnight_lab.v1",
+    "generated_utc": "2026-12-21T13:29:10Z",
+    "elapsed_ms": 852.4,
+    "permanent_organs_passed": 14,
+    "permanent_organs_total": 14,
+    "failed_organs": [],
+    "sealed_receipts_integrity": {
+      "sidequest_moe_router_svd_receipt.json": true,
+      "paper17_law26_wire_guard_receipt.json": true,
+      "paper18_moe_speed_shootout_receipt.json": true,
+      "paper19_organ_foundry_receipt.json": true,
+      "paper20_memory_palace_swarm_receipt.json": true,
+      "paper21_ovip_receipt.json": true
+    },
+    "all_receipts_intact": true,
+    "null_gate_sanity_passed": true,
+    "auto_mutations_applied": 0,
+    "briefing_sha256": "06ef9ad5313b8965f0240879"
+  },
+  "receipt_sha256": "5a19ef6ad6a2e1045ebacaef9d83040c357a867f383379f3ea18a761a70d957a"
+}

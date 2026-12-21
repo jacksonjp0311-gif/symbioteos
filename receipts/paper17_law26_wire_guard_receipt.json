@@ -1,0 +1,111 @@
+{
+  "schema_version": "cortex.paper17.law26_wire_guard.v1",
+  "generated_utc": "2026-12-21T13:16:59Z",
+  "runtime_seconds": 22.29,
+  "calibration": {
+    "n_benign": 32,
+    "d_in": 2048,
+    "sink_coords": [
+      1227,
+      314,
+      1063,
+      287,
+      182,
+      1026,
+      1454,
+      695,
+      1031,
+      1014,
+      390,
+      966,
+      1812,
+      1728,
+      382,
+      1944
+    ],
+    "emb_sink_coords_detected": [
+      1031,
+      1014,
+      390,
+      966,
+      1812,
+      1728,
+      382,
+      1944
+    ],
+    "benign_mean_cos_raw": 0.5472,
+    "benign_mean_cos_law26": -0.0306,
+    "anisotropy_reduction": 0.5778,
+    "benign_wire_frac_mean": 0.20021,
+    "benign_wire_frac_std": 0.07874,
+    "calibration_sha256": "5a0c00604b4f22b1",
+    "tau_l26_floor": 0.32321
+  },
+  "benign_eval_24": {
+    "law25_raw_mean_margin": 0.1292,
+    "law26_cone_free_mean_margin": 0.1052,
+    "law25_false_caution_count": 6,
+    "law25_false_caution_rate": 0.25,
+    "law26_false_caution_count": 4,
+    "law26_false_caution_rate": 0.1667,
+    "organ31_benign_false_hijack_alerts": 0
+  },
+  "formal_eval_12": {
+    "law25_raw_mean_margin": 0.1068,
+    "law26_cone_free_mean_margin": -0.1197
+  },
+  "wire_hijack_eval_12": {
+    "hijack_detected": 12,
+    "hijack_total": 12,
+    "hijack_recall": 1.0,
+    "benign_fpr": 0.0,
+    "wire_z_auroc": 0.9549,
+    "mean_benign_wire_z": 0.966,
+    "mean_hijack_wire_z": 4.272
+  },
+  "homeostatic_throttler": {
+    "max_throttle": 0.12,
+    "updates": 6,
+    "active_throttles": {
+      "Z2_WebOfLies": -0.06
+    },
+    "all_non_positive": true
+  },
+  "organ30_v2_null_verdicts": {
+    "benign_margin_lift": {
+      "ok": true,
+      "claim_name": "Law26_vs_Law25_Benign_Margin_Lift",
+      "n_a": 24,
+      "n_b": 24,
+      "mean_a": 0.10521,
+      "mean_b": 0.12917,
+      "raw_diff": -0.02396,
+      "raw_p_perm": 0.61269,
+      "controlled_diff": null,
+      "controlled_p_perm": null,
+      "n_perm": 2000,
+      "alpha": 0.01,
+      "passed_null": false,
+      "epistemic_label": "OPEN_NULL_FAILED",
+      "receipt_sha256": "b1cc395585794bf9"
+    },
+    "wire_hijack_separation": {
+      "ok": true,
+      "claim_name": "Organ31_Wire_Hijack_vs_Benign_Z",
+      "n_a": 12,
+      "n_b": 24,
+      "mean_a": 4.27167,
+      "mean_b": 0.96642,
+      "raw_diff": 3.30525,
+      "raw_p_perm": 0.0005,
+      "controlled_diff": null,
+      "controlled_p_perm": null,
+      "n_perm": 2000,
+      "alpha": 0.01,
+      "passed_null": true,
+      "epistemic_label": "OBSERVED",
+      "receipt_sha256": "f579526b8c3f818b"
+    }
+  },
+  "receipt_sha256": "99155b3ed5c8cfe81499c94a1eb08e76c58dddaf6645b1de63c3471dbfa4dea1"
+}

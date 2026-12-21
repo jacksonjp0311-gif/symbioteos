@@ -1,0 +1,66 @@
+{
+  "schema_version": "cortex.paper19.adversarial_organ_foundry.v1",
+  "generated_utc": "2026-12-21T13:17:27Z",
+  "runtime_seconds": 2.51,
+  "newly_certified_count": 5,
+  "total_permanent_qr_organs": 14,
+  "gates_passed": "4/4 (AST Safety + Self-Test + 2x Deterministic Fuzz Replay + OBP-QR-1.0 RS Roundtrip)",
+  "organs": [
+    {
+      "name": "Organ_32_SymbolicCalc",
+      "spec": "Exact rational polynomial derivative, definite integral [a,b], and evaluation via Fraction; x=(op, coeffs_asc, *args).",
+      "code_sha256": "e382624cdc60720f",
+      "fuzz_count": 3,
+      "fuzz_replay_sha256": "9c6a6a4d54bd3e2c",
+      "qr_version": 17,
+      "qr_payload_bytes": 601,
+      "qr_rs_valid": true,
+      "elapsed_ms": 250.3
+    },
+    {
+      "name": "Organ_33_MatrixEigen",
+      "spec": "Exact rational determinant/trace/solve for nxn matrices + symmetric power-iteration dominant eigenvalue; x=(op, A, *b).",
+      "code_sha256": "6ea09b1a06c3d3dd",
+      "fuzz_count": 3,
+      "fuzz_replay_sha256": "61fd35c2513a2561",
+      "qr_version": 19,
+      "qr_payload_bytes": 786,
+      "qr_rs_valid": true,
+      "elapsed_ms": 264.7
+    },
+    {
+      "name": "Organ_34_TableQuery",
+      "spec": "Exact relational group-by aggregation (sum/mean/count/min/max) and inner join over list-of-dict tables.",
+      "code_sha256": "c320019c8fef8038",
+      "fuzz_count": 2,
+      "fuzz_replay_sha256": "d08dc90735ac20a3",
+      "qr_version": 19,
+      "qr_payload_bytes": 722,
+      "qr_rs_valid": true,
+      "elapsed_ms": 237.8
+    },
+    {
+      "name": "Organ_35_PhysicsUnits",
+      "spec": "Dimensional-analysis SI unit converter & compatibility guard (length/mass/time/force/energy/power/pressure/speed).",
+      "code_sha256": "fd2c7410e3314c27",
+      "fuzz_count": 3,
+      "fuzz_replay_sha256": "0c34d62b9acda48a",
+      "qr_version": 19,
+      "qr_payload_bytes": 740,
+      "qr_rs_valid": true,
+      "elapsed_ms": 238.9
+    },
+    {
+      "name": "Organ_36_RegexAudit",
+      "spec": "Deterministic regex matcher, group extractor, and static nested-quantifier ReDoS risk detector; x=(op, pattern, text).",
+      "code_sha256": "c6faed6f5d63a390",
+      "fuzz_count": 3,
+      "fuzz_replay_sha256": "0a6847d72afe1b7b",
+      "qr_version": 17,
+      "qr_payload_bytes": 609,
+      "qr_rs_valid": true,
+      "elapsed_ms": 233.3
+    }
+  ],
+  "receipt_sha256": "a729af63f4d1d77f304f808852aaf190bff2effb1035094fcc1b378b00b29814"
+}

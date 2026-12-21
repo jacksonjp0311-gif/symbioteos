@@ -1,0 +1,50 @@
+{
+  "model": "Qwen4-35B-A3B-CORTEX-v2 (Local GGUF Flagship)",
+  "E": 256,
+  "d": 2048,
+  "num_layers": 40,
+  "raw_dtype": "F32",
+  "mean_r_eff_norm": 0.0923,
+  "mean_centered_r_eff_norm": 0.5202,
+  "mean_expert_cos": 0.5251,
+  "max_u2_lead": 0.9639,
+  "max_centered_u2_lead": 0.9473,
+  "max_rn_u2_lead": 0.2113,
+  "max_gap_12": 5.195,
+  "max_row_norm_z": 24.32,
+  "locked_wire_coords": [
+    {
+      "coord": 1227,
+      "mean_col_norm_ratio": 3.504
+    },
+    {
+      "coord": 314,
+      "mean_col_norm_ratio": 3.155
+    },
+    {
+      "coord": 1063,
+      "mean_col_norm_ratio": 2.997
+    },
+    {
+      "coord": 287,
+      "mean_col_norm_ratio": 2.933
+    },
+    {
+      "coord": 182,
+      "mean_col_norm_ratio": 2.918
+    },
+    {
+      "coord": 1026,
+      "mean_col_norm_ratio": 2.826
+    },
+    {
+      "coord": 1454,
+      "mean_col_norm_ratio": 2.813
+    },
+    {
+      "coord": 695,
+      "mean_col_norm_ratio": 2.809
+    }
+  ],
+  "pack_sha256": "a056fd2209bdc23a3751d6122b613a891153bff6b18320b0693feefa100f717c"
+}

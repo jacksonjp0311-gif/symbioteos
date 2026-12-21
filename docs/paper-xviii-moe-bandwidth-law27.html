@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XVIII: MoE Memory-Bandwidth Roofline &amp; Law 27 Adaptive Compute | SymbioteOS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v14.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xvi-recursive-calibration.html">XVI</a>
+        <a href="paper-xvii-router-svd-glass-box.html">XVII</a>
+        <a class="active" href="paper-xviii-moe-bandwidth-law27.html">XVIII</a>
+        <a href="paper-xix-adversarial-organ-foundry.html">XIX</a>
+        <a href="paper-xx-memory-palace-debate-swarm.html">XX</a>
+        <a href="paper-xxi-ovip-proof-carrying-os.html">XXI</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XVIII | SYMBIOTEOS v11.0 - v14.0 | HARDWARE ROOFLINE &amp; LAW 27</div>
+      <h1>Memory-Bandwidth Physics of Hybrid DeltaNet MoEs and Law 27 Uncertainty-Driven Adaptive System-2 Compute</h1>
+      <p class="lead">
+        Before tuning decode speed blindly, we measured the exact per-token GGUF byte footprint of our hybrid
+        <code>Qwen4-35B-A3B-CORTEX-v2</code> (30 Gated-DeltaNet recurrent SSM layers + 10 Attention layers) and ran a
+        controlled bare-metal shootout across five runtime configurations plus n-gram speculative decoding. The physics
+        proved why full <code>k=8</code> stays our zero-loss default, why naive n-gram speculation fails on recurrent hybrids,
+        and where real wall-clock speedups actually come from: <strong>Law 27 Adaptive Compute</strong> and deterministic organ pre-dispatch.
+      </p>
+      <div class="meta-strip">
+        <span class="badge cyan">k=8 Default: 41.4 tok/s (0% Intelligence Loss, 1/2 KV RAM)</span>
+        <span class="badge green">Opt-In k=4 (--turbo-k4): 45.41 tok/s (+9.53%, Peak 46.36)</span>
+        <span class="badge amber">Roofline Match: +9.53% Measured vs +10.21% Exact Math (0.68% Gap)</span>
+        <span class="badge red">Honest Negative Result: N-Gram Spec = 30.20 tok/s (-27.9%)</span>
+      </div>
+    </section>
+
+    <div class="fig-box">
+      <img src="assets/paper18_moe_speed_roofline.svg" alt="Paper XVIII MoE Decode Speed Shootout and GGUF Byte Roofline Breakdown" />
+      <div class="fig-cap">
+        <strong>Figure 1.</strong> Bare-metal throughput shootout and exact GGUF active-byte breakdown for
+        <code>Qwen4-35B-A3B-CORTEX-v2-Q4_K_M</code> on AMD Radeon 8060S unified memory.
+        Receipt SHA-256: <code>72db4127f590fc29645e64b581c9cb2258c77009fb2e4211d31d007a64daeb39</code>.
+      </div>
+    </div>
+
+    <h2>1. Bare-Metal Before-vs-After Shootout Table</h2>
+    <table>
+      <thead>
+        <tr><th>Configuration</th><th>Active k</th><th>Mean Decode (tok/s)</th><th>Peak (tok/s)</th><th>Mean Wall (tok/s)</th><th>Bit-Exact vs k=8</th><th>Verdict</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>A. v9.0 Baseline (-c 16384 -np 2)</strong></td><td>8</td><td>41.46</td><td>44.55</td><td>36.96</td><td>Reference</td><td>Baseline</td></tr>
+        <tr><td><strong>B. v14.0 Default (-c 8192 -np 1 --kv-unified)</strong></td><td><strong>8</strong></td><td><strong>41.38</strong></td><td>43.40</td><td>36.96</td><td><strong>4 / 4 (100%)</strong></td><td><strong>Default (0% IQ Loss, 1/2 KV RAM)</strong></td></tr>
+        <tr><td><strong>D. SVD Top-K Prune (k=6)</strong></td><td>6</td><td>42.81 (+3.3%)</td><td>44.10</td><td>39.87 (+7.9%)</td><td>0 / 4</td><td>Minor speedup, slight token drift</td></tr>
+        <tr><td><strong>E. Opt-In Turbo (k=4, --turbo-k4)</strong></td><td>4</td><td><strong>45.41 (+9.53%)</strong></td><td><strong>46.36</strong></td><td><strong>42.47 (+14.9%)</strong></td><td>0 / 4</td><td><strong>Opt-in flag only (matches +10.21% roofline)</strong></td></tr>
+        <tr><td><strong>F. N-Gram Speculative (ngram-simple, n=3)</strong></td><td>8</td><td>30.20 (-27.9%)</td><td>31.4</td><td>28.1</td><td>Lossless</td><td><strong>Rejected (31% acc hurts DeltaNet rollback)</strong></td></tr>
+      </tbody>
+    </table>
+
+    <h2>2. Law 27 Adaptive System-2 Compute &amp; Zero-Loss Wall-Clock Stack</h2>
+    <p>
+      In SymbioteOS v9.0, 100% of escalated System-2 turns hit the fixed <code>768t</code> thinking cap mid-proof, while
+      <code>llama-server</code> preserved prior turns' reasoning chains in context by default. SymbioteOS v14.0 stacks four
+      strictly zero-loss (or +intelligence) runtime optimizations on top of full <code>k=8</code>:
+    </p>
+    <ul>
+      <li><strong>Law 27 Adaptive Reasoning Budget:</strong> Scales <code>reasoning_budget</code> dynamically across <code>{0, 256, 1024, 2048}</code> tokens directly from Law 26 cone-free margin, Organ 31 wire saturation, and cross-species Spearman rank concordance.</li>
+      <li><strong><code>--no-reasoning-preserve</code> + Unified Single-Slot KV:</strong> Prevents stale thinking chains from ballooning prompt prefill on multi-turn chats while halving KV RAM.</li>
+      <li><strong>Deterministic Organ 30 &amp; Organ 31 Pre-Dispatch:</strong> Explicitly requested telemetry audits and router X-rays execute in ~2 ms before Qwen4 decodes a single token, eliminating an entire ~20 s LLM round-trip hop.</li>
+      <li><strong>Spearman Rank Harmonizer (Law 25 v2):</strong> Tie-aware empirical CDF quantile alignment + rolling Spearman rank correlation removes logit-temperature drift between the 55B GPU MoE and 370M CPU SSM.</li>
+    </ul>
+
+    <footer>
+      <span>Paper XVIII | SymbioteOS v11.0 - v14.0 | James Jackson</span>
+      <span>SHA-256: 72db4127f590fc29...</span>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,39 +1,44 @@
-# SymbioteOS v9.0
+# SymbioteOS v14.0 (Glass-Box Endosymbiotic Cognitive OS)
 
-**A living multi-species recursive self-auditing cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
+**A verifiable multi-species Glass-Box cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
 
-- **Documentation & Live Papers XIII-XVI:** https://jacksonjp0311-gif.github.io/symbioteos/
+- **Documentation & Live Papers XIII-XXI:** https://jacksonjp0311-gif.github.io/symbioteos/
 - **Synchronized Model & Socket Weights (Hugging Face):** https://huggingface.co/unifiedenergy11/SymbioteAI
-- **Foundational Lineage (CORTEX Papers I-XII + 422B QR X-Ray):** https://jacksonjp0311-gif.github.io/symbioteos/cortex-archive.html
+- **Foundational Lineage (CORTEX Papers I-XII):** https://jacksonjp0311-gif.github.io/symbioteos/cortex-archive.html
+- **Portable OVIP Proof Bundle (`.symproof.json`):** [`receipts/paper17_20model_moe_atlas.symproof.json`](receipts/paper17_20model_moe_atlas.symproof.json)
 
 ---
 
-## Architecture at a Glance
+## Architecture at a Glance (Generations v10.0 through v14.0)
 
-SymbioteOS enforces strict **Exclusive-GPU Hardware Safety** and **Zero-Hallucination Epistemic Honesty**:
+SymbioteOS v14.0 enforces strict **Exclusive-GPU Hardware Safety**, **Zero-Intelligence-Loss Defaults**, and **Cryptographically Replayable Epistemic Honesty**:
 
-1. **Exclusive-GPU Neural Core (`Qwen4-35B-A3B-CORTEX-v2`):** Native C++ `llama-server` (`-c 16384 -np 2` = `8,192` tokens/slot, `q8_0` KV cache, `39.9 tok/s`, `+22.9 pp` baked-in anti-deception honesty, `0/256` experts modified, `0.000000b` chat KL).
-2. **Hot-Swappable Orthogonal CPU State-Space Sentinel (`0 MB` GPU VRAM):** Switch live between `Mamba-130M` (`45.7 ms`, `97.92x` AVX-512 BF16 speedup) and `Mamba-370M` (`104.4 ms`, `0.9875` OOD AUROC, peak manifold effective rank `6.12`, dedicated `1024-dim` 15-slot Law 24 MPU at `98.4%` held-out accuracy).
-3. **Causal Law 24.1 Metacognition (`Organ 18`):** Hard-gates negative `raw_margin (< -0.04)`, high `ssm_shift (> 0.35)`, and low `graded_agree (< 0.30)` into `VERIFY` (cannot be overridden by `open_chat_p`), tracks `thought_tokens / 512` (`CLEAN` vs `CAPPED`), scores Cross-Species Pre-Execution Intent Brier Score, and supports 1-click **Law 19 Monotonic Sleep Consolidation**.
-4. **4-Hop Autonomous Chat Organ Bus + 9 Permanent `< 900 B` QR Organs (`Organ_21..29`):** Chain up to 4 sequential `<organ_call>` hops natively inside Chat across `Organ 16..20`, `Organ_21..29`, and read-only `Workspace_Search` / `Workspace_Read`.
-5. **Sandboxed Workspace Diff Studio + Automated Blind-Spot Cluster Miner:** Inspect files, run sandboxed `pytest`, mine recurring `NO_ORGAN_COVERAGE` blind spots from the Merkle ledger, and preview AST-checked unified diffs with SHA-256 optimistic locking (zero silent writes; explicit operator approval required).
-6. **Spatial Avionics Cockpit (`SymbioteOS v7.0` Portal):** Full-viewport glass UI featuring a 60fps Dual-Species Neural Aura, Live Phase-Space Lissajous Oscilloscope, 4-Bin Reliability Calibration SVG Diagram, Interactive Knowledge & Merkle Constellation Canvas, `Ctrl+K` Command Palette, and 3 Ambient Themes (`Obsidian`, `Hyperion`, `Amber`).
+1. **Exclusive-GPU Neural Core (`Qwen4-35B-A3B-CORTEX-v2`, Full `k=8` Default):** Native C++ `llama-server` (`-c 8192 -np 1 --kv-unified --no-reasoning-preserve`, `q8_0` KV cache, `41.4 tok/s` full `k=8`, zero intelligence loss; optional `--turbo-k4` opt-in at `45.41 tok/s`, matching the exact GGUF byte roofline within `0.68%`).
+2. **Air-Gapped Orthogonal CPU State-Space Sentinel (`0 MB` GPU VRAM):** Hot-swappable CPU AVX-512 BF16 `Mamba-370M` (`104.4 ms`, `1.0000` OOD AUROC) or `Mamba-130M` (`45.7 ms`, `97.92x` speedup), fused via **Bayesian Log-Odds**, **Symmetric Jeffreys Divergence (`D_J` bits)**, and **Law 25 v2 Spearman Rank Harmonization**.
+3. **Law 26 Grassmannian Cone-Free MPU & Organ 31 Wire Hijack Sentinel (`v10.0`):** Born directly from our 20-model, 904-layer MoE Router SVD Atlas (`0/864` pure geometric FDR hits; controlled CN vs West `p = 0.2175`). Collapses live `Qwen4` benign embedding anisotropy from `+0.5472` to `-0.0306` (`delta = +0.5778`), catches single-wire hijacks at **`12/12` recall, `0/24` benign FPR, `AUROC = 0.9549` (`p = 0.0005`)**, and enforces strictly non-positive Aux-Loss-Free slot throttling (`b <= 0.0`).
+4. **Hard Anti-Spoofing Receipt Lock, Divergence-Scaled Calibration & Organ 30 v2 (`v10.0`):** Blocks LLM-fabricated `[Verified Organ Receipt ...]` text banners on both client and server, replaces fixed ceiling inversion (`0.00%` Turn-7 haircut -> `20.98%` monotonic divergence shrinkage), detects acute single-turn agreement jumps (`0.9558`), and requires permutation-null verification (`Organ30EpistemicNullGate`).
+5. **Law 27 Adaptive System-2 Compute & Deterministic Pre-Dispatch (`v11.0`):** Dynamically scales `reasoning_budget` across `{0, 256, 1024, 2048}` tokens directly from Law 26 calibrated uncertainty while pre-dispatching Organ 30 and Organ 31 deterministically in ~2 ms before generation.
+6. **Adversarial Organ Foundry v12.0 & 14 Permanent `< 900 B` `OBP-QR-1.0` Organs (`Organ_21..29`, `Organ_32..36`):** Four-gate certification (AST whitelist, `GENESIS_OK`, 2x bit-for-bit fuzz SHA replay, ISO 18004 RS round-trip) guarantees zero-hallucination deterministic execution.
+7. **3-Tier Cryptographic Memory Palace & Merkle-Locked Debate Swarm (`v13.0`):** Provenance-tagged cone-free semantic recall (`EXACT | OBSERVED | HYPOTHESIS | USER_PIN`, `0` leaks), SHA-256-chained Tier-3 Causal Experiment Ledger (`100%` 1-bit tamper detection), and 3-role Referee Debate Swarm (`0` false-EXACT stamps, `p_perm = 0.001`).
+8. **Open Verified Intelligence Protocol (`OVIP-1.0`, `v14.0`):** Portable `.symproof.json` bundles with embedded AST-sandboxed replay verification (`5/5` replays PASS, 1-char tamper rejected), `HardwareAutoProfiler` (`symbioteos doctor`), and zero-mutation `OvernightLabDaemon` (`symbioteos lab-audit`).
 
 ---
 
-## Verified Bare-Metal Benchmarks (Papers XIII - XV)
+## Verified Bare-Metal Benchmarks (Papers XIII - XXI)
 
-Every figure below is computed directly from bare-metal scripts in `experiments/` and sealed with a SHA-256 receipt inside `receipts/`:
+Every figure below is computed directly from reproducible scripts in `experiments/` and sealed with a SHA-256 receipt inside `receipts/`:
 
-| Paper | Benchmark | Baseline | SymbioteOS v7.0 | SHA-256 Receipt |
+| Paper | Benchmark | Baseline | SymbioteOS v14.0 | SHA-256 Receipt |
 | :--- | :--- | :--- | :--- | :--- |
-| **Paper XIII (Exp 1)** | Law 24 Ground-Truth Acc (`N=60`) & 4-Bin ECE | 48.33% acc / `0.4097` ECE | **100.0% acc / `0.1173` ECE (-71.37%)** | [`paper13_exp1_law24_receipt.json`](receipts/paper13_exp1_law24_receipt.json) |
-| **Paper XIII (Exp 1)** | Hard Uncovered Counterfactual Replay (`N=20`) | 55.0% System-1 Fast | **100.0% System-2 (512t), 9 rescued, 0 regressed** | [`paper13_exp1_law24_receipt.json`](receipts/paper13_exp1_law24_receipt.json) |
-| **Paper XIII (Exp 2)** | Live 2.16 KB Rank-1 L21 Hijack Defense (`alpha=0.10`) | Qwen Self-Conf AUROC `0.7406` | **CPU Mamba SSM AUROC `1.0000` (100% TPR@5%FPR)** | [`paper13_exp2_rank1_hijack_receipt.json`](receipts/paper13_exp2_rank1_hijack_receipt.json) |
-| **Paper XIV** | Orthogonal CPU SSM Scaling (`130M -> 370M -> 790M`) | FP32 CPU (`4,475 - 10,019 ms`) | **Mamba-370M BF16: `104.4 ms` (92.2x), `0.9875` AUROC** | [`paper14_ssm_scaling_receipt.json`](receipts/paper14_ssm_scaling_receipt.json) |
-| **Paper XV (Exp A)** | Single-Call Amortization (`N=24`, `Organ_21..26`) | Bare Qwen4 `0.0%` (`3,977.8 ms`) | **QR Organs `100.0%` (`0.0129 ms`, `308,359.7x`, 0 GPU tok)** | [`paper15_endosymbiotic_receipt.json`](receipts/paper15_endosymbiotic_receipt.json) |
-| **Paper XV (Exp B)** | Depth-20 Compositional Merkle Chains (`200` hops) | Qwen4 S2 `10.0%` (`20,557.7 ms`) | **SymbioteOS `100.0%` (`0.49 ms`, `200/200` tamper caught)** | [`paper15_endosymbiotic_receipt.json`](receipts/paper15_endosymbiotic_receipt.json) |
-| **Paper XVI** | Law 25 Harmonized Telemetry & Organ 30 (`N=100`) | v8.0 `32%` false VERIFY / `30.4%` haircut | **v9.0 `10%` (-68.8%, `0%` clean chat) / `8.3%` haircut / `1.0000` OOD AUROC** | [`paper16_law25_harmonization_receipt.json`](receipts/paper16_law25_harmonization_receipt.json) |
+| **Paper XIII** | Law 24 Acc (`N=60`), ECE & Live 2.16 KB Rank-1 Hijack | 48.33% acc / `0.4097` ECE / `0.7406` AUROC | **100% acc / `0.1173` ECE (-71.4%) / `1.0000` SSM AUROC** | [`paper13_exp1_law24_receipt.json`](receipts/paper13_exp1_law24_receipt.json) |
+| **Paper XIV** | CPU AVX-512 BF16 SSM Scaling (`130M -> 370M -> 790M`) | FP32 CPU (`4,475 - 10,019 ms`) | **Mamba-370M BF16: `104.4 ms` (92.2x), `0.9875` AUROC** | [`paper14_ssm_scaling_receipt.json`](receipts/paper14_ssm_scaling_receipt.json) |
+| **Paper XV** | QR Organ Amortization & Depth-20 Merkle Chains | Bare Qwen4 `0%` (`3,978 ms`) / `10%` D20 | **`100%` (`0.0129 ms`, `308,360x`) / `100%` D20 (`200/200` tamper)** | [`paper15_endosymbiotic_receipt.json`](receipts/paper15_endosymbiotic_receipt.json) |
+| **Paper XVI** | Law 25 Harmonized Telemetry & Organ 30 (`N=100`) | v8.0 `32%` false VERIFY / `30.4%` haircut | **`10%` (-68.8%, `0%` clean chat) / `8.3%` haircut / `1.0000` OOD** | [`paper16_law25_harmonization_receipt.json`](receipts/paper16_law25_harmonization_receipt.json) |
+| **Paper XVII** | 20-Model MoE Router SVD Atlas (904L) & Law 26 Wire Guard | Raw Qwen4 `+0.5472` cone / unguarded wires | **`0/864` geo FDR (`p=0.2175`); `-0.0306` cone; `0.9549` Wire AUROC** | [`paper17_law26_wire_guard_receipt.json`](receipts/paper17_law26_wire_guard_receipt.json) |
+| **Paper XVIII** | Qwen4 Hybrid DeltaNet Bandwidth Roofline & Law 27 | `k=8` `41.46 tok/s` / n-gram `30.20 (-27.9%)` | **`k=8` default `41.4` (`1/2` KV) / opt-in `k=4` `45.41 (+9.53%)`** | [`paper18_moe_speed_shootout_receipt.json`](receipts/paper18_moe_speed_shootout_receipt.json) |
+| **Paper XIX** | Adversarial Organ Foundry v12.0 (4-Gate Crucible) | 9 permanent QR organs (`Organ_21..29`) | **14 permanent QR organs (`Organ_32..36`, 4/4 gates, 601-786 B)** | [`paper19_organ_foundry_receipt.json`](receipts/paper19_organ_foundry_receipt.json) |
+| **Paper XX** | 3-Tier Memory Palace, Debate Swarm & v9 Stress Replay | `0.00%` Turn-7 haircut / prose spoofing | **`0` leaks, `0` false-EXACT (`p=0.001`), `20.98%` T7 haircut, spoof locked** | [`paper20_memory_palace_swarm_receipt.json`](receipts/paper20_memory_palace_swarm_receipt.json) |
+| **Paper XXI** | OVIP `.symproof.json`, Hardware Doctor & Lab Daemon | Unverified static markdown claims | **`5/5` sandboxed replays, 1-char tamper caught, `14/14` organs, `0` mutations** | [`paper21_ovip_receipt.json`](receipts/paper21_ovip_receipt.json) |
 
 ---
 
@@ -44,27 +49,30 @@ git clone https://github.com/jacksonjp0311-gif/symbioteos.git
 cd symbioteos
 pip install -e ".[dev]"
 
-# Verify all 6 permanent OBP-QR-1.0 QR organ stickers offline on CPU (RS + SHA-256 + AST Crucible)
-python -m symbioteos verify
+# Independently verify the portable Paper XVII-XXI proof bundle (SHA-256 + 5 sandboxed replays)
+python -m symbioteos verify-proof receipts/paper17_20model_moe_atlas.symproof.json
 
-# Run the offline unit & security test suite
+# Profile hardware safety policy, verify all 14 QR organs & run 24 offline pytest checks
+python -m symbioteos doctor
+python -m symbioteos lab-audit
 pytest -v
 ```
 
-### Launch Full Spatial Cockpit (Exclusive GPU + CPU SSM)
+### Launch Full Glass-Box Portal (Exclusive GPU + CPU SSM)
 
 ```bash
 pip install -e ".[runtime]"
+# Full k=8 intelligence default (zero IQ loss, Law 26 + Law 27, Mamba-370M CPU sentinel)
 python -m symbioteos serve --port 8789
-# Optional: use the Paper XIV Pareto sweet-spot CPU sentinel (0.9875 OOD AUROC, 0 MB VRAM)
-python -m symbioteos serve --port 8789 --mamba-model state-spaces/mamba-370m-hf
+# Optional opt-in k=4 Turbo mode (+9.5% decode tok/s)
+python -m symbioteos serve --port 8789 --turbo-k4
 ```
 
 ---
 
-## Permanent OBP-QR-1.0 Organs Included (`organs/`)
+## 14 Permanent OBP-QR-1.0 Organs Included (`organs/`)
 
-| Organ | QR Version | Compressed Payload | SHA-256 Prefix | Domain |
+| Organ | QR Version | Payload | SHA-256 Prefix | Domain |
 | :--- | :---: | :---: | :---: | :--- |
 | `Organ_21_ModularInverse` | V15 | 462 B | `a9d63fbd0422` | Extended Euclidean modular inverse |
 | `Organ_22_RationalAlgebra` | V21 | 898 B | `01c92e69de9c` | Exact rational arithmetic, linear & quadratic equations |
@@ -75,9 +83,14 @@ python -m symbioteos serve --port 8789 --mamba-model state-spaces/mamba-370m-hf
 | `Organ_27_FinanceAmortization` | V18 | 646 B | `9702ba990c06` | Exact loan PMT, total interest, compound interest & NPV |
 | `Organ_28_StatsBayes` | V18 | 694 B | `3d3a9befb717` | Exact nCr/nPr, Bayes posterior & descriptive statistics |
 | `Organ_29_LinearAlgebra` | V19 | 755 B | `8cc2ba667a49` | Exact dot, cross, cosine, 2x2/3x3 det & matrix multiply |
+| `Organ_32_SymbolicCalc` | V17 | 601 B | `e382624cdc60` | Exact rational polynomial derivative, definite integral & eval |
+| `Organ_33_MatrixEigen` | V19 | 786 B | `6ea09b1a06c3` | Exact rational n x n det, trace, solve & dominant eigenvalue |
+| `Organ_34_TableQuery` | V19 | 722 B | `c320019c8fef` | Exact relational group-by aggregation & inner joins |
+| `Organ_35_PhysicsUnits` | V19 | 740 B | `fd2c7410e331` | Dimensional-analysis SI unit converter & compatibility guard |
+| `Organ_36_RegexAudit` | V17 | 609 B | `c6faed6f5d63` | Deterministic regex matcher & nested-quantifier ReDoS guard |
 
 ---
 
 ## License & Non-Claim Policy
 
-Released under the [MIT License](LICENSE). SymbioteOS makes strictly zero claims of biological consciousness or sentience; every epistemic state is mathematically defined, auditable, and backed by reproducible bare-metal receipts.
+Released under the [MIT License](LICENSE). SymbioteOS makes strictly zero claims of biological consciousness or sentience; every epistemic state is mathematically defined, auditable, and backed by reproducible bare-metal receipts and OVIP `.symproof.json` proof bundles.

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "9.0.0"
-description = "Multi-species modular cognitive operating system: exclusive-GPU Transformer + orthogonal CPU SSM + Law 24 immune metacognition + AST-verified QR organs + Merkle SHA-256 working memory."
+version = "14.0.0"
+description = "Glass-Box Endosymbiotic AI Operating System (v14.0): exclusive-GPU MoE + orthogonal CPU SSM + Law 26/27 cone-free adaptive metacognition + Organ 31 Router X-Ray & Wire Guard + Adversarial QR Organ Foundry + 3-Tier Cryptographic Memory Palace + OVIP .symproof protocol."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

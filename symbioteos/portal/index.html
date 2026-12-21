@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v9.0 Recursive Self-Auditing Portal</title>
+<title>SymbioteOS v14.0 Glass-Box Endosymbiotic Portal</title>
 <style>
   :root, [data-theme="obsidian"] {
     --bg: #050810;
@@ -513,7 +513,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v9.0</span>
+        <span class="brand-ver" id="brandVerBadge">v14.0</span>
       </div>
     </div>
 
@@ -533,6 +533,9 @@
       </button>
       <button class="tab-btn" data-tab="memory" onclick="switchTab('memory')">
         Merkle Memory <span class="tab-count" id="tabDagCount">0</span>
+      </button>
+      <button class="tab-btn" data-tab="xray" onclick="switchTab('xray')">
+        X-Ray &amp; OVIP
       </button>
     </nav>
 
@@ -591,14 +594,19 @@
             <canvas id="heroAura" width="248" height="248"></canvas>
             <h2>Welcome home, James.</h2>
             <p>
-              <strong>SymbioteOS v9.0</strong> is online with exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (8,192 tokens/slot + 768t bounded System-2),
-              balanced temperature-scaled CPU BF16 <code>Mamba-370M</code> (<code>0.9875</code> OOD AUROC, Law 25 Harmonized Agreement), <code>Organ 30</code> Deterministic Telemetry Self-Audit, 9 scannable QR organs (<code>Organ_21..29</code>), and Empirical Bayes Sleep Consolidation.
+              <strong>SymbioteOS v14.0</strong> is online with full <code>k=8</code> exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (Law 26 Grassmannian Cone-Free MPU + Wire Guard, Law 27 Adaptive <code>0..2048t</code> reasoning),
+              orthogonal CPU BF16 <code>Mamba-370M</code> (Bayesian Log-Odds + Jeffreys <code>D_J</code> bits), <code>Organ 30 v2</code> &amp; <code>Organ 31</code> Router X-Ray, 14 permanent QR organs (<code>Organ_21..36</code>), Hard Anti-Spoofing Lock, and OVIP <code>.symproof.json</code> bundles.
             </p>
             <div class="starter-grid">
-              <div class="starter-card" onclick="usePrompt('Report your live v4.0 calibrated telemetry right now across Qwen4-55.5B (GPU) and Mamba-130M (CPU-SSM), including NO_ORGAN_COVERAGE and CrossState.')">
-                <span class="starter-tag">v4.0 Calibrated Sense</span>
-                <span class="starter-title">Inspect Live v4.0 Core</span>
-                <span class="starter-desc">Verify 3-state cross-species gating, ~40ms BF16 Mamba, and NO_ORGAN_COVERAGE live.</span>
+              <div class="starter-card" onclick="usePrompt('Audit your own live telemetry and Merkle chain using Organ 30, then summarize your Law 26 cone-free margin, Jeffreys divergence bits, and Law 27 compute tier.')">
+                <span class="starter-tag">Organ 30 v2 Pre-Dispatch</span>
+                <span class="starter-title">Live Glass-Box Self-Audit</span>
+                <span class="starter-desc">Instant deterministic telemetry audit, acute-jump drift check, and Merkle chain proof.</span>
+              </div>
+              <div class="starter-card" onclick="usePrompt('Run Organ 31 router X-ray on the 20-model MoE SVD atlas and report our local Qwen4 anisotropy collapse and guarded sink wires.')">
+                <span class="starter-tag">Organ 31 Router X-Ray</span>
+                <span class="starter-title">20-Model MoE SVD Atlas</span>
+                <span class="starter-desc">Verify 0/864 geometric FDR hits, Law 26 Grassmannian projection, and 16 wire guards.</span>
               </div>
               <div class="starter-card" onclick="usePrompt('If I invest $14,750 at 6.85% annual interest compounded monthly for 19 years, what is the exact final balance and total interest earned?')">
                 <span class="starter-tag">Autonomous Organ 16</span>
@@ -614,11 +622,6 @@
                 <span class="starter-tag">Organ 20 Genesis</span>
                 <span class="starter-title">3D SE(3) Kinematics</span>
                 <span class="starter-desc">Compute exact 3D rigid-body spatial coordinates via mounted Genesis organ.</span>
-              </div>
-              <div class="starter-card" onclick="usePrompt('Directed edges: HubA->HubB (cost 5), HubB->HubD (cost 3), HubA->HubC (cost 2), HubC->HubD (cost 4), HubA->HubD (cost 12). Shortest path from HubA to HubD?')">
-                <span class="starter-tag">Organ 19 Genesis</span>
-                <span class="starter-title">Directed Graph Dijkstra</span>
-                <span class="starter-desc">Solve shortest path deterministically and log the verified hop into persistent memory.</span>
               </div>
             </div>
           </div>
@@ -654,21 +657,21 @@
           </div>
 
           <button class="dock-btn" id="popBtn" onclick="togglePopover(event)" title="Quick Organ Tests">+ Tests</button>
-          <div class="mode-seg" title="Cognitive Mode (System-1 Fast vs Bounded 512t System-2 Deep)">
+          <div class="mode-seg" title="Law 27 Adaptive Compute (Auto: 0..2048t | Fast: 0t | Deep: 2048t)">
             <button class="mode-opt active" data-mode="auto" onclick="setThinkMode('auto')">Auto</button>
             <button class="mode-opt" data-mode="fast" onclick="setThinkMode('fast')">Fast</button>
             <button class="mode-opt deep" data-mode="deep" onclick="setThinkMode('deep')">Deep</button>
           </div>
-          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v9.0..."></textarea>
+          <textarea id="input" rows="1" placeholder="Speak freely with SymbioteOS v14.0..."></textarea>
           <button class="dock-btn" id="micBtn" onclick="toggleMic()" title="Voice Input (Speech-to-Text)">Mic</button>
           <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
         </div>
 
         <div class="dock-foot">
-          <span id="microStatus">Online | SymbioteOS v9.0 Recursive Self-Auditing Core</span>
+          <span id="microStatus">Online | SymbioteOS v14.0 Glass-Box Core (k=8 Full, Law 26 + Law 27)</span>
           <div style="display:flex;align-items:center;gap:14px">
             <label><input type="checkbox" id="autoExpandTel" /> Auto-expand telemetry</label>
-            <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..6 Tabs</span>
+            <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..7 Tabs</span>
           </div>
         </div>
       </div>
@@ -1028,6 +1031,98 @@
         </div>
       </div>
     </section>
+
+    <!-- ==================== TAB 7: X-RAY GLASS-BOX, MEMORY PALACE & OVIP (v10-v14) ==================== -->
+    <section class="view" id="view-xray">
+      <div class="page-scroll">
+        <div class="page-wrap">
+          <div class="page-head">
+            <div>
+              <h2>Glass-Box Router X-Ray, Memory Palace &amp; OVIP v14.0</h2>
+              <p>Organ 31 MoE Router SVD Atlas (20 models, 904 layers), Law 26 Wire Hijack Guard, 3-Tier Provenance Memory Palace, Merkle Debate Swarm, and portable .symproof.json verification.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="primary-btn" onclick="loadXrayTab()">Refresh Glass-Box</button>
+              <button class="primary-btn purple" id="btnOvipExport" onclick="exportAndVerifySymproof()">Export &amp; Verify .symproof.json</button>
+              <button class="ghost-btn" id="btnDoctor" onclick="runHardwareDoctor()">Hardware Doctor</button>
+              <button class="ghost-btn" id="btnLabAudit" onclick="runOvernightLabAudit()">Overnight Lab Audit</button>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div class="panel">
+              <h3>Law 26 Cone-Free Anisotropy</h3>
+              <div class="big-val" id="xrAnisoVal">-0.0306</div>
+              <div class="sub-val" id="xrAnisoSub">Collapsed from +0.5472 (delta +0.5778)</div>
+            </div>
+            <div class="panel">
+              <h3>Organ 31 Wire Guard</h3>
+              <div class="big-val" id="xrWireVal">16 wires</div>
+              <div class="sub-val" id="xrWireSub">AUROC 0.9549 | 12/12 recall, 0/24 FPR</div>
+            </div>
+            <div class="panel">
+              <h3>Anti-Spoofing Receipt Lock</h3>
+              <div class="big-val" id="xrSpoofVal">0 blocked</div>
+              <div class="sub-val" id="xrSpoofSub">Hard filter blocks LLM-fabricated receipt headers</div>
+            </div>
+            <div class="panel">
+              <h3>Memory Palace (3-Tier)</h3>
+              <div class="big-val" id="xrPalaceVal">0 nodes</div>
+              <div class="sub-val" id="xrPalaceSub">Cone-free provenance tags + causal chain</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <h3>20-Model MoE Router SVD Atlas &amp; Remote HF X-Ray (Organ 31)</h3>
+              <div class="gen-run-row" style="margin-bottom:10px">
+                <input class="gen-arg-input" id="xrRepoInput" placeholder="Hugging Face MoE repo (e.g. Qwen/Qwen3-30B-A3B)" />
+                <button class="primary-btn" id="btnXrRepo" onclick="xrayRemoteRepo()">X-Ray HF Repo</button>
+              </div>
+              <div id="xrRepoOut" style="margin-bottom:10px"></div>
+              <div style="overflow-x:auto;max-height:290px">
+                <table class="data-table">
+                  <thead><tr><th>Model</th><th>Family</th><th>Layers</th><th>r_eff/E</th><th>Geo FDR</th><th>Status</th></tr></thead>
+                  <tbody id="xrAtlasBody"><tr><td colspan="6" class="empty-note">Loading 20-model SVD atlas...</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div class="panel">
+                <h3>Merkle-Locked 3-Role Debate Swarm (v13.0)</h3>
+                <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted)">Adjudicates competing claims through Proposer -&gt; Adversarial Skeptic -&gt; Deterministic Organ Referee (Organs 16/17/30/31).</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+                  <button class="primary-btn purple" id="btnDebate" onclick="runDebateSwarmDemo()">Run Merkle Debate Referee</button>
+                  <button class="ghost-btn" onclick="runNullGateDemo()">Test Organ 30 v2 Null Gate</button>
+                </div>
+                <div id="swarmOut"><div class="empty-note">Click above to watch claims get stamped EXACT, REFUTED_UNSAT, or OPEN with SHA-256 receipts.</div></div>
+              </div>
+
+              <div class="panel">
+                <h3>Tier-2 Provenance Memory Palace Pin</h3>
+                <div class="gen-run-row" style="margin-bottom:8px">
+                  <select id="palaceTagSel" class="gen-arg-input" style="max-width:130px">
+                    <option value="EXACT">EXACT</option>
+                    <option value="OBSERVED">OBSERVED</option>
+                    <option value="HYPOTHESIS">HYPOTHESIS</option>
+                    <option value="USER_PIN" selected>USER_PIN</option>
+                  </select>
+                  <input class="gen-arg-input" id="palacePinText" placeholder="Pin provenance-locked fact to Cone-Free Palace..." />
+                  <button class="primary-btn" onclick="pinPalaceNode()">Pin</button>
+                </div>
+                <div id="palaceNodesOut" style="max-height:170px;overflow-y:auto"><div class="empty-note">Provenance-locked nodes appear here.</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>OVIP .symproof.json Proof Bundle, Hardware Doctor &amp; Overnight Lab Output</h3>
+            <div id="ovipOut"><div class="empty-note">Export a self-verifying .symproof.json bundle, profile local hardware, or trigger an offline Overnight Lab self-audit.</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -1167,7 +1262,7 @@ function drawConstellation(t) {
   const mems = (latestStatus.memories || []).slice(-8);
   const hops = (latestStatus.dag_log || []).slice(-10);
 
-  const nodes = [{ x: cx, y: cy, r: 16, col: '#38bdf8', label: 'SymbioteOS v7.0', detail: `Merkle Root: ${String(latestStatus.dag_root || '--').slice(0, 20)} | Hops: ${latestStatus.dag_hops || 0}` }];
+  const nodes = [{ x: cx, y: cy, r: 16, col: '#38bdf8', label: 'SymbioteOS v14.0', detail: `Merkle Root: ${String(latestStatus.dag_root || '--').slice(0, 20)} | Hops: ${latestStatus.dag_hops || 0}` }];
 
   // Inner ring: Permanent QR Organs
   const rOrg = 82;
@@ -1359,6 +1454,7 @@ function switchTab(name) {
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   if (name === 'chat') setTimeout(() => inputEl.focus(), 60);
   else if (name === 'workspace') { fetchStatus(); loadWorkspaceFiles(); }
+  else if (name === 'xray') { fetchStatus(); loadXrayTab(); }
   else fetchStatus();
 }
 function toggleDrawer(force) {
@@ -1380,11 +1476,14 @@ function getCmdActions() {
     { label: 'Open Live Telemetry & Lissajous Scope', tag: 'Alt+4', run: () => switchTab('telemetry') },
     { label: 'Open Organ Lab & Blind-Spot Miner', tag: 'Alt+5', run: () => switchTab('lab') },
     { label: 'Open Spatial Merkle Constellation', tag: 'Alt+6', run: () => switchTab('memory') },
+    { label: 'Open Glass-Box X-Ray & OVIP v14.0', tag: 'Alt+7', run: () => switchTab('xray') },
+    { label: 'Export & Verify OVIP .symproof.json Bundle', tag: 'OVIP', run: () => { switchTab('xray'); exportAndVerifySymproof(); } },
+    { label: 'Run Overnight Lab Self-Audit', tag: 'OVIP', run: () => { switchTab('xray'); runOvernightLabAudit(); } },
     { label: 'Mine Blind Spots from Merkle Ledger', tag: 'Organ Lab', run: () => { switchTab('lab'); mineBlindSpots(); } },
     { label: 'Run Sandboxed Pytest in Workspace', tag: 'Workspace', run: () => { switchTab('workspace'); runWorkspacePytest(); } },
-    { label: 'Mode: Auto (Organ 18 Smart Gate)', tag: 'System', run: () => setThinkMode('auto') },
-    { label: 'Mode: System-1 Fast (Max tok/s)', tag: 'System', run: () => setThinkMode('fast') },
-    { label: 'Mode: System-2 Deep (512t Bounded)', tag: 'System', run: () => setThinkMode('deep') },
+    { label: 'Mode: Auto (Law 27 Adaptive 0..2048t)', tag: 'System', run: () => setThinkMode('auto') },
+    { label: 'Mode: System-1 Fast (0t Max tok/s)', tag: 'System', run: () => setThinkMode('fast') },
+    { label: 'Mode: System-2 Deep (2048t Law 27)', tag: 'System', run: () => setThinkMode('deep') },
     { label: 'Theme: Obsidian Home', tag: 'Theme', run: () => applyTheme(0) },
     { label: 'Theme: Alienware Hyperion', tag: 'Theme', run: () => applyTheme(1) },
     { label: 'Theme: Tactical Amber (3 AM Mode)', tag: 'Theme', run: () => applyTheme(2) },
@@ -1429,6 +1528,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.altKey && e.key === '4') { e.preventDefault(); switchTab('telemetry'); }
   else if (e.altKey && e.key === '5') { e.preventDefault(); switchTab('lab'); }
   else if (e.altKey && e.key === '6') { e.preventDefault(); switchTab('memory'); }
+  else if (e.altKey && e.key === '7') { e.preventDefault(); switchTab('xray'); }
   else if (e.key === 'Escape') {
     quickPop.classList.remove('open'); closeCmdPalette(); closeQrModal(); toggleDrawer(false);
     if (isStreaming) stopStreaming();
@@ -1541,11 +1641,29 @@ function syncAllTabs(d) {
     vp.className = `pill ${d.dag_valid ? 'GREEN' : 'RED'}`;
   }
 
+  if (typeof d.spoof_blocks_total === 'number') {
+    const sp = document.getElementById('xrSpoofVal');
+    if (sp) sp.textContent = `${d.spoof_blocks_total} blocked`;
+  }
+  if (d.law26) {
+    const av = document.getElementById('xrAnisoVal'), as = document.getElementById('xrAnisoSub');
+    if (av) av.textContent = `${Number(d.law26.law26_mean_cos).toFixed(4)}`;
+    if (as) as.textContent = `Raw ${Number(d.law26.raw_mean_cos).toFixed(4)} -> Cone-Free ${Number(d.law26.law26_mean_cos).toFixed(4)} (tau=${d.law26.tau_floor})`;
+    const wv = document.getElementById('xrWireVal');
+    if (wv && Array.isArray(d.law26.sink_coords)) wv.textContent = `${d.law26.sink_coords.length} wires`;
+  }
+  if (d.memory_palace) {
+    const pv = document.getElementById('xrPalaceVal'), ps = document.getElementById('xrPalaceSub');
+    if (pv) pv.textContent = `${d.memory_palace.semantic_nodes || 0} nodes`;
+    if (ps) ps.textContent = `Causal logs: ${d.memory_palace.causal_experiments || 0} | Valid: ${d.memory_palace.causal_chain_valid}`;
+  }
   if (d.sense) {
     const q55 = d.sense.qwen55b, sm = d.sense.mamba130m;
+    const lo = d.sense.log_odds || d.log_odds || {};
+    const wp = d.sense.wire_probe || d.wire_probe || {};
     const pct = (v) => `${Math.max(0, Math.min(100, Math.round((Number(v) || 0) * 100)))}%`;
     document.getElementById('telQ55Val').textContent = q55.organ_coverage === 'NO_ORGAN_COVERAGE' ? 'OPEN CHAT' : q55.organ_coverage;
-    document.getElementById('telQ55Sub').textContent = `prob=${q55.prob} | raw=${q55.raw_cos_margin} eff=${q55.effective_margin} (near:${q55.raw_nearest_organ})`;
+    document.getElementById('telQ55Sub').textContent = `raw_m=${q55.raw_cos_margin} | L26=${q55.law26_margin ?? q55.raw_cos_margin} | wire_z=${wp.wire_z ?? 0} (near:${q55.law26_nearest_organ || q55.raw_nearest_organ})`;
     document.getElementById('telQ55Bar').style.width = pct(q55.prob);
 
     document.getElementById('telMambaVal').textContent = `${sm.eff_conf ?? sm.conf}`;
@@ -1559,10 +1677,10 @@ function syncAllTabs(d) {
     const lp = document.getElementById('lissajousStatePill');
     if (lp) {
       lp.textContent = auraState.crossState === 'CONVERGED' ? 'PHASE LOCK' : auraState.crossState;
-      lp.className = `pill ${auraState.crossState === 'CONVERGED' ? 'GREEN' : (auraState.crossState === 'SSM_UNSTABLE' ? 'RED' : 'YELLOW')}`;
+      lp.className = `pill ${auraState.crossState === 'CONVERGED' ? 'GREEN' : (auraState.crossState === 'SSM_UNSTABLE' || auraState.crossState === 'WIRE_HIJACK_ALERT' ? 'RED' : 'YELLOW')}`;
     }
     document.getElementById('telAgreeVal').textContent = d.sense.cross_state || 'CONVERGED';
-    document.getElementById('telAgreeSub').textContent = `Graded TV=${Math.round(ga * 100)}% | 3-condition gate`;
+    document.getElementById('telAgreeSub').textContent = `Agree v2=${Math.round(ga * 100)}% | D_J=${lo.jeffreys_div_bits ?? 0}b | Fused=${lo.fused_open_p ?? '--'}`;
     document.getElementById('telAgreeBar').style.width = pct(ga);
 
     if (d.organ18_state) {
@@ -1736,11 +1854,17 @@ document.addEventListener('click', (e) => { if (!quickPop.contains(e.target) && 
 /* ---------- Chat Receipt & Streaming ---------- */
 function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInfo) {
   const q55 = t.sense.qwen55b, sm = t.sense.mamba130m;
+  const lo = t.log_odds || t.sense.log_odds || {};
+  const wp = t.wire_probe || t.sense.wire_probe || {};
+  const rBudget = t.reasoning_budget ?? (t.use_thinking ? 1024 : 0);
   const speedHtml = tokS ? `<span class="pill SPEED">${tokS} tok/s</span>` : '';
   const organHtml = t.organ_fired ? `<span class="pill ORGAN">${escHtml(t.active_organ)}</span>` : '';
-  const modePill = t.use_thinking ? `<span class="pill DEEP">System-2 (768t)</span>` : `<span class="pill MUTED">System-1 Fast</span>`;
+  const modePill = t.use_thinking ? `<span class="pill DEEP">Law27 (${rBudget}t)</span>` : `<span class="pill MUTED">System-1 Fast</span>`;
   const thoughtPill = (thoughtInfo && thoughtInfo.thought_tokens > 0)
-    ? `<span class="pill ${thoughtInfo.thought_status === 'CAPPED' ? 'YELLOW' : 'GREEN'}">Think ${thoughtInfo.thought_tokens}/${thoughtInfo.thought_budget || 768} (${thoughtInfo.thought_status})</span>`
+    ? `<span class="pill ${thoughtInfo.thought_status === 'CAPPED' ? 'YELLOW' : 'GREEN'}">Think ${thoughtInfo.thought_tokens}/${thoughtInfo.thought_budget || rBudget} (${thoughtInfo.thought_status})</span>`
+    : '';
+  const spoofPill = (thoughtInfo && thoughtInfo.spoof_blocks_turn > 0)
+    ? `<span class="pill RED">Spoof Blocked: ${thoughtInfo.spoof_blocks_turn}</span>`
     : '';
   const trigs = Array.isArray(t.causal_triggers) && t.causal_triggers.length
     ? `<span class="pill YELLOW">Hard: ${escHtml(t.causal_triggers[0])}</span>`
@@ -1751,17 +1875,18 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
   const badge = t.epistemic_badge || (t.organ_fired ? 'VERIFIED' : (t.organ18_state === 'RED' ? 'ABSTAIN' : 'OPEN_CHAT'));
   const calP = t.calibrated_p ?? t.p_correct;
   const rawP = t.raw_p_correct ?? t.p_correct;
+  const hcPct = t.haircut_pct != null ? ` (-${t.haircut_pct}%)` : '';
   const badgeLabel = badge === 'VERIFIED' ? `VERIFIED (Organ)` : (badge === 'OPEN_CHAT' ? `OPEN CHAT (Unverified, Cal P=${calP})` : (badge === 'ABSTAIN' ? `ABSTAIN (Organ 18 RED)` : `VERIFY (${t.organ18_state}, Cal P=${calP})`));
   const latTxt = latencyMs ? `${(latencyMs / 1000).toFixed(1)}s` : 'streaming...';
   const drawerOpen = container.dataset.drawerOpen === '1' || autoExpandTel.checked;
   container.dataset.drawerOpen = drawerOpen ? '1' : '0';
-  const sentinelShort = String(t.mamba_model_id || 'mamba-130m-hf').split('/').pop();
+  const sentinelShort = String(t.mamba_model_id || 'mamba-370m-hf').split('/').pop();
 
   container.innerHTML =
     `<div class="receipt-bar">` +
       `<div class="receipt-left">` +
         `<span class="pill ${badge}">${escHtml(badgeLabel)}</span>` +
-        trigs + crossPill + modePill + thoughtPill + organHtml + speedHtml +
+        trigs + crossPill + modePill + thoughtPill + spoofPill + organHtml + speedHtml +
         `<span class="pill MUTED">${latTxt}</span>` +
         `<span>SHA:${escHtml(t.receipt_sha)}</span>` +
       `</div>` +
@@ -1772,9 +1897,9 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
       `</div>` +
     `</div>` +
     `<div class="tel-drawer ${drawerOpen ? 'open' : ''}">` +
-      `<div class="tel-box"><div class="k">Qwen4-CORTEX-v2 (GPU) Law 24.1</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | open_chat_p=${q55.open_chat_p ?? q55.prob} | raw_margin=${q55.raw_cos_margin} (near:${escHtml(q55.raw_nearest_organ || 'None')}) | rawP=${rawP} calP=${calP}</div></div>` +
-      `<div class="tel-box"><div class="k">${escHtml(sentinelShort)} (CPU BF16)</div><div class="v">eff_conf=${sm.eff_conf ?? sm.conf} | open_chat_p=${sm.open_chat_p ?? '--'} | shift=${sm.ssm_shift} | ${t.sense.mamba_ms ?? '--'}ms</div></div>` +
-      `<div class="tel-box"><div class="k">Causal Gate &amp; Timing</div><div class="v">${escHtml(t.sense.cross_state)} (${Math.round((t.sense.graded_agree ?? 1) * 100)}%) | triggers=${escHtml((t.causal_triggers || []).join(', ') || 'NONE')} | sense=${t.sense_ms}ms</div></div>` +
+      `<div class="tel-box"><div class="k">Qwen4-CORTEX-v2 (GPU k=8) Law 26</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | raw_m=${q55.raw_cos_margin} L26_m=${q55.law26_margin ?? q55.raw_cos_margin} (bias=${q55.slot_throttle_bias ?? 0}) | wire_z=${wp.wire_z ?? 0} | rawP=${rawP} calP=${calP}${hcPct}</div></div>` +
+      `<div class="tel-box"><div class="k">${escHtml(sentinelShort)} (CPU BF16) + Log-Odds</div><div class="v">eff_conf=${sm.eff_conf ?? sm.conf} | open_p=${sm.open_chat_p ?? '--'} | shift=${sm.ssm_shift} | D_J=${lo.jeffreys_div_bits ?? 0}b | fused_p=${lo.fused_open_p ?? '--'} | ${t.sense.mamba_ms ?? '--'}ms</div></div>` +
+      `<div class="tel-box"><div class="k">Law 27 Adaptive Gate &amp; Timing</div><div class="v">${escHtml(t.sense.cross_state)} (${Math.round((t.sense.graded_agree ?? 1) * 100)}%) | ${escHtml(t.law27_tier || 'TIER_0_FAST')} (${rBudget}t) | triggers=${escHtml((t.causal_triggers || []).join(', ') || 'NONE')} | sense=${t.sense_ms}ms</div></div>` +
     `</div>`;
 
   container.querySelector('[data-role="copy"]').onclick = (e) => copyText(rawReplyGetter(), e.target);
@@ -1878,11 +2003,11 @@ async function sendMessage() {
             memSlot.innerHTML = `<div class="mem-recall">Memory Recalled (${payload.recalled_memories.length}): ${payload.recalled_memories.map((m) => `${escHtml(m.text.slice(0, 72))} (cos ${m.cos})`).join(' | ')}</div>`;
           }
           renderReceipt(recWrap, payload, null, null, () => fullReply);
-          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(payload.use_thinking ? 'System-2 Bounded Thinking (512t cap)...' : `Streaming Qwen4-55.5B Turbo (sense ${payload.sense_ms}ms)...`)}</div>`;
+          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(payload.use_thinking ? `Law 27 Adaptive Thinking (${payload.reasoning_budget || 1024}t cap)...` : `Streaming Qwen4-55.5B Full k=8 (sense ${payload.sense_ms}ms)...`)}</div>`;
           microStatus.textContent = `Organ 18: ${payload.organ18_state} | ${payload.sense.cross_state} | ${payload.compute_mode} | sense ${payload.sense_ms}ms`;
         } else if (ev === 'thought') {
           ensureThinkBox(); fullThought += payload.text;
-          if (thinkTitle) thinkTitle.textContent = `System-2 Reasoning Trace (${fullThought.length} chars, bounded 512t)`;
+          if (thinkTitle) thinkTitle.textContent = `Law 27 Reasoning Trace (${fullThought.length} chars, budget ${lastTelemetry?.reasoning_budget || 1024}t)`;
           scheduleRender();
         } else if (ev === 'organ_call') {
           const hopLbl = payload.hop ? `Hop #${payload.hop} · ` : '';
@@ -1930,11 +2055,9 @@ async function sendMessage() {
       }
     }
     if (fullReply) {
+      // Hard anti-spoofing history rule: NEVER inject synthetic `[Verified Organ Receipts...]` text into assistant history!
       history.push({ role: 'user', content: text });
-      const histReply = turnReceipts.length
-        ? `[Verified Organ Receipts Executed This Turn: ${turnReceipts.join(' ; ')}]\n\n${fullReply}`
-        : fullReply;
-      history.push({ role: 'assistant', content: histReply });
+      history.push({ role: 'assistant', content: fullReply });
       autoSaveSession();
     }
   } catch (err) {
@@ -2347,6 +2470,161 @@ async function runSleepConsolidation() {
       `<span class="pill MUTED">N=${d.n_samples} | ${d.elapsed_ms}ms</span>` +
     `</div>`;
   } finally { btn.disabled = false; btn.textContent = 'Run Law 19 Sleep Consolidation'; }
+}
+
+/* ---------- Tab 7 (v10-v14): Glass-Box X-Ray, Memory Palace, Debate Swarm & OVIP ---------- */
+async function loadXrayTab() {
+  try {
+    const [rAt, rPal] = await Promise.all([fetch('/api/xray/atlas'), fetch('/api/palace/summary')]);
+    const at = await rAt.json();
+    const pal = await rPal.json();
+    const body = document.getElementById('xrAtlasBody');
+    if (body) {
+      const models = Array.isArray(at.models) ? at.models : [];
+      const rows = [];
+      if (at.local_qwen4) {
+        const lq = at.local_qwen4;
+        rows.push(
+          `<tr style="background:rgba(56,189,248,0.08)">` +
+            `<td><strong>${escHtml(lq.model || 'Qwen4-35B-A3B-CORTEX-v2 (Local)')}</strong></td>` +
+            `<td>Local Flagship</td><td>${lq.layers || 40}</td>` +
+            `<td>${lq.raw_r_eff_frac ?? 0.092} -&gt; ${lq.centered_r_eff_frac ?? 0.520}</td>` +
+            `<td>0/40</td><td><span class="pill GREEN">LAW 26 GUARDED</span></td>` +
+          `</tr>`
+        );
+      }
+      models.forEach((m) => {
+        rows.push(
+          `<tr>` +
+            `<td>${escHtml(m.repo || m.model || m.id || 'MoE')}</td>` +
+            `<td>${escHtml(m.region || m.family || '--')}</td>` +
+            `<td>${m.n_layers ?? m.layers ?? '--'}</td>` +
+            `<td>${m.mean_r_eff_frac != null ? Number(m.mean_r_eff_frac).toFixed(3) : '--'}</td>` +
+            `<td>${m.geo_fdr_hits ?? 0}</td>` +
+            `<td><span class="pill MUTED">SEALED</span></td>` +
+          `</tr>`
+        );
+      });
+      body.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="6" class="empty-note">No atlas rows found.</td></tr>';
+    }
+    if (pal && pal.ok) {
+      syncAllTabs({ memory_palace: pal.summary });
+      renderPalaceNodes(pal.nodes || []);
+    }
+  } catch (_) {}
+}
+
+function renderPalaceNodes(nodes) {
+  const el = document.getElementById('palaceNodesOut');
+  if (!el) return;
+  if (!nodes.length) { el.innerHTML = '<div class="empty-note">No provenance-locked nodes yet. Pin an EXACT, OBSERVED, or USER_PIN fact above.</div>'; return; }
+  el.innerHTML = nodes.slice().reverse().map((n) =>
+    `<div class="timeline-item kind-MEMORY"><div><span class="pill ${n.epistemic_tag === 'EXACT' ? 'GREEN' : (n.epistemic_tag === 'HYPOTHESIS' ? 'YELLOW' : 'SPEED')}">${escHtml(n.epistemic_tag)}</span> <span style="color:#e2e8f0">${escHtml(n.text)}</span></div><span style="color:var(--muted)">${escHtml(n.node_sha)}</span></div>`
+  ).join('');
+}
+
+async function xrayRemoteRepo() {
+  const inp = document.getElementById('xrRepoInput');
+  const out = document.getElementById('xrRepoOut');
+  const btn = document.getElementById('btnXrRepo');
+  const repo = (inp?.value || '').trim();
+  if (!repo) return;
+  btn.disabled = true; btn.textContent = 'Scanning...';
+  try {
+    const r = await fetch('/api/xray/repo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo_id: repo }) });
+    const d = await r.json();
+    out.innerHTML = `<div class="code-wrap" style="margin:0"><div class="code-head"><span>Organ 31 X-Ray (${d.ok ? 'OK' : 'ERR'})</span></div><pre style="max-height:130px"><code>${escHtml(JSON.stringify(d, null, 2))}</code></pre></div>`;
+  } finally { btn.disabled = false; btn.textContent = 'X-Ray HF Repo'; }
+}
+
+async function pinPalaceNode() {
+  const txt = (document.getElementById('palacePinText')?.value || '').trim();
+  const tag = document.getElementById('palaceTagSel')?.value || 'USER_PIN';
+  if (!txt) return;
+  document.getElementById('palacePinText').value = '';
+  const r = await fetch('/api/palace/pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: txt, epistemic_tag: tag }) });
+  const d = await r.json();
+  if (d.ok) loadXrayTab();
+}
+
+async function runDebateSwarmDemo() {
+  const btn = document.getElementById('btnDebate');
+  const out = document.getElementById('swarmOut');
+  btn.disabled = true; btn.textContent = 'Adjudicating...';
+  try {
+    const r = await fetch('/api/swarm/debate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+    const d = await r.json();
+    syncAllTabs(d);
+    out.innerHTML =
+      `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
+        `<span class="pill GREEN">EXACT: ${d.exact_verified}</span>` +
+        `<span class="pill RED">REFUTED UNSAT: ${d.refuted_unsat}</span>` +
+        `<span class="pill MUTED">OPEN: ${d.open_unverified}</span>` +
+        `<span class="pill SPEED">SHA ${escHtml(d.receipt_sha256)}</span>` +
+      `</div>` +
+      (d.verdicts || []).map((v) =>
+        `<div class="timeline-item"><div><span class="pill ${v.epistemic_label === 'EXACT' ? 'GREEN' : (v.epistemic_label === 'REFUTED_UNSAT' ? 'RED' : 'YELLOW')}">${escHtml(v.epistemic_label)}</span> <strong style="color:#fff">${escHtml(v.claim)}</strong><div style="color:var(--muted);margin-top:3px">Referee: ${escHtml(v.organ || 'None')} -&gt; ${escHtml(String(v.exact_value || v.verifier_status))}</div></div></div>`
+      ).join('');
+  } finally { btn.disabled = false; btn.textContent = 'Run Merkle Debate Referee'; }
+}
+
+async function runNullGateDemo() {
+  const out = document.getElementById('swarmOut');
+  const r = await fetch('/api/null_gate/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim_name: 'Benign_vs_Hijack_WireEnergy', group_a: [0.42, 0.45, 0.39, 0.48, 0.41], group_b: [0.02, 0.03, 0.01, 0.025, 0.018], n_perm: 1000 }) });
+  const d = await r.json();
+  if (d.ok) {
+    const res = d.result;
+    out.innerHTML = `<div class="timeline-item kind-MEMORY"><div><span class="pill ${res.passed_null ? 'GREEN' : 'YELLOW'}">${escHtml(res.epistemic_label)}</span> <strong style="color:#fff">${escHtml(res.claim_name)}</strong><div style="color:#dbeafe;margin-top:3px">delta=${res.observed_delta} | p_perm=${res.p_perm} (B=${res.n_perm}) | SHA ${escHtml(res.receipt_sha256)}</div></div></div>`;
+  }
+}
+
+async function exportAndVerifySymproof() {
+  const btn = document.getElementById('btnOvipExport');
+  const out = document.getElementById('ovipOut');
+  btn.disabled = true; btn.textContent = 'Sealing & Replaying...';
+  try {
+    const r = await fetch('/api/ovip/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'SymbioteOS v14.0 Live Glass-Box Proof Bundle' }) });
+    const d = await r.json();
+    const sv = d.self_verify || {};
+    out.innerHTML =
+      `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
+        `<span class="pill ${sv.ok ? 'GREEN' : 'RED'}">OVIP REPLAY: ${sv.ok ? 'VERIFIED' : 'FAILED'}</span>` +
+        `<span class="pill SPEED">Replays: ${sv.deterministic_replays_passed}/${sv.deterministic_replays_total}</span>` +
+        `<span class="pill MUTED">SHA ${escHtml(String(sv.bundle_sha256 || '').slice(0, 18))}</span>` +
+      `</div>` +
+      `<div class="code-wrap" style="margin:0"><div class="code-head"><span>symproof.json</span><button class="code-copy" onclick="copyCodeFromBtn(this)">Copy JSON</button></div><pre style="max-height:220px"><code>${escHtml(JSON.stringify(d.bundle, null, 2))}</code></pre></div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Export & Verify .symproof.json'; }
+}
+
+async function runHardwareDoctor() {
+  const out = document.getElementById('ovipOut');
+  const r = await fetch('/api/doctor');
+  const d = await r.json();
+  out.innerHTML =
+    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
+      `<span class="pill GREEN">${escHtml(d.backend_profile)}</span>` +
+      `<span class="pill SPEED">${d.cpu_threads} threads | ${d.ram_gb} GB RAM</span>` +
+    `</div>` +
+    `<div class="code-wrap" style="margin:0"><div class="code-head"><span>symbioteos doctor</span></div><pre style="max-height:200px"><code>${escHtml(JSON.stringify(d, null, 2))}</code></pre></div>`;
+}
+
+async function runOvernightLabAudit() {
+  const btn = document.getElementById('btnLabAudit');
+  const out = document.getElementById('ovipOut');
+  btn.disabled = true; btn.textContent = 'Auditing...';
+  try {
+    const r = await fetch('/api/lab/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+    const d = await r.json();
+    const br = d.briefing || {};
+    out.innerHTML =
+      `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
+        `<span class="pill ${br.all_receipts_intact && br.null_gate_sanity_passed ? 'GREEN' : 'YELLOW'}">ORGANS: ${br.permanent_organs_passed}/${br.permanent_organs_total}</span>` +
+        `<span class="pill GREEN">AUTO-MUTATIONS: ${br.auto_mutations_applied} (SAFE)</span>` +
+        `<span class="pill SPEED">${br.elapsed_ms} ms</span>` +
+        `<span class="pill MUTED">SHA ${escHtml(br.briefing_sha256 || '')}</span>` +
+      `</div>` +
+      `<div class="code-wrap" style="margin:0"><div class="code-head"><span>morning_lab_briefing.json</span></div><pre style="max-height:200px"><code>${escHtml(JSON.stringify(br, null, 2))}</code></pre></div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Overnight Lab Audit'; }
 }
 
 function copyAuditJson(btn) { copyText(JSON.stringify(latestStatus, null, 2), btn); }

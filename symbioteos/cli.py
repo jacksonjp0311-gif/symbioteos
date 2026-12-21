@@ -1,16 +1,19 @@
-"""Command-line interface for SymbioteOS v7.0 (`python -m symbioteos` or `symbioteos`)."""
+"""Command-line interface for SymbioteOS v14.0 (`python -m symbioteos` or `symbioteos`)."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
 import os
-import sys
 from pathlib import Path
 
 from symbioteos import __version__
 from symbioteos.core.ncpu_coprocessor import SandboxedPythonExecCoprocessor
+from symbioteos.core.organ31_router_xray import Organ31RouterXRay
+from symbioteos.core.ovip_protocol_v14 import HardwareAutoProfiler, OvernightLabDaemon, SymProofBundle
 from symbioteos.qr_codec import decode_qr_png_to_organ, encode_organ_to_qr_png
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
@@ -40,6 +43,40 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return 0 if ok_count == len(manifest) else 1
 
 
+def cmd_verify_proof(args: argparse.Namespace) -> int:
+    p = Path(args.bundle).resolve()
+    if not p.exists():
+        print(f"ERROR: proof bundle not found: {p}")
+        return 1
+    bundle = json.loads(p.read_text(encoding="utf-8"))
+    res = SymProofBundle.verify(bundle, replay_checks=not args.no_replay)
+    print(json.dumps(res, indent=2))
+    return 0 if res.get("ok") else 1
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    prof = HardwareAutoProfiler.profile()
+    print(json.dumps(prof, indent=2))
+    return 0
+
+
+def cmd_xray(args: argparse.Namespace) -> int:
+    xray = Organ31RouterXRay(REPO_ROOT / "receipts")
+    if args.repo == "atlas":
+        res = xray.get_atlas_summary()
+    else:
+        res = xray.xray_remote_hf_repo(args.repo, max_layers=args.layers, n_perm=args.n_perm)
+    print(json.dumps(res, indent=2))
+    return 0 if res.get("ok") else 1
+
+
+def cmd_lab_audit(args: argparse.Namespace) -> int:
+    out_p = Path(args.output).resolve() if args.output else (REPO_ROOT / "receipts" / "morning_lab_briefing.json")
+    briefing = OvernightLabDaemon.run_audit(REPO_ROOT, out_p)
+    print(json.dumps(briefing, indent=2))
+    return 0 if briefing.get("all_receipts_intact") and briefing.get("null_gate_sanity_passed") else 1
+
+
 def cmd_qr_encode(args: argparse.Namespace) -> int:
     code = Path(args.input_py).read_text(encoding="utf-8")
     png_bytes, meta = encode_organ_to_qr_png(args.name, args.spec, code)
@@ -61,6 +98,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
         os.environ["SYMBIOTE_MAMBA_MODEL"] = args.mamba_model
     if args.workspace:
         os.environ["SYMBIOTE_WORKSPACE"] = str(Path(args.workspace).resolve())
+    if getattr(args, "turbo_k4", False):
+        os.environ["SYMBIOTE_TURBO_K4"] = "1"
     from symbioteos import server
     if args.host:
         server.HOST = args.host
@@ -70,20 +109,39 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="symbioteos", description=f"SymbioteOS v{__version__} Cognitive Operating System")
+    parser = argparse.ArgumentParser(prog="symbioteos", description=f"SymbioteOS v{__version__} Glass-Box Cognitive OS")
     parser.add_argument("--version", action="version", version=f"SymbioteOS {__version__}")
     sub = parser.add_subparsers(dest="cmd")
 
-    p_serve = sub.add_parser("serve", help="Launch SymbioteOS v7.0 Spatial Portal (exclusive GPU + CPU SSM)")
+    p_serve = sub.add_parser("serve", help="Launch SymbioteOS v14.0 Glass-Box Portal (exclusive GPU + CPU SSM)")
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8789)
-    p_serve.add_argument("--mamba-model", default=None, help="CPU SSM model id (e.g. state-spaces/mamba-130m-hf or state-spaces/mamba-370m-hf)")
+    p_serve.add_argument("--mamba-model", default=None, help="CPU SSM model id (mamba-370m-hf or mamba-130m-hf)")
     p_serve.add_argument("--workspace", default=None, help="Sandboxed workspace root for Diff Studio")
+    p_serve.add_argument("--turbo-k4", action="store_true", help="Optional opt-in k=4 MoE routing (+9.5% raw tok/s; default is full k=8 intelligence)")
     p_serve.set_defaults(func=cmd_serve)
 
     p_ver = sub.add_parser("verify", help="Verify all OBP-QR-1.0 permanent organ stickers offline on CPU")
-    p_ver.add_argument("--organs-dir", default=str(Path(__file__).resolve().parent.parent / "organs"))
+    p_ver.add_argument("--organs-dir", default=str(REPO_ROOT / "organs"))
     p_ver.set_defaults(func=cmd_verify)
+
+    p_vp = sub.add_parser("verify-proof", help="Independently verify a portable OVIP .symproof.json bundle")
+    p_vp.add_argument("bundle", help="Path to .symproof.json file")
+    p_vp.add_argument("--no-replay", action="store_true", help="Verify SHA-256 & epistemic tags without re-running Python checks")
+    p_vp.set_defaults(func=cmd_verify_proof)
+
+    p_doc = sub.add_parser("doctor", help="Run universal hardware auto-profiler and Exclusive-GPU Safety Law check")
+    p_doc.set_defaults(func=cmd_doctor)
+
+    p_xr = sub.add_parser("xray", help="Run Organ 31 MoE Router SVD X-Ray on 'atlas' or any public HF repo")
+    p_xr.add_argument("repo", default="atlas", nargs="?")
+    p_xr.add_argument("--layers", type=int, default=3)
+    p_xr.add_argument("--n-perm", type=int, default=120)
+    p_xr.set_defaults(func=cmd_xray)
+
+    p_lab = sub.add_parser("lab-audit", help="Run opt-in offline Overnight Lab Daemon audit (0 silent mutations)")
+    p_lab.add_argument("--output", default=None)
+    p_lab.set_defaults(func=cmd_lab_audit)
 
     p_enc = sub.add_parser("qr-encode", help="Encode a verified Python organ into an OBP-QR-1.0 PNG sticker")
     p_enc.add_argument("--name", required=True)

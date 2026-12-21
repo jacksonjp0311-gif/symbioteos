@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XIX: Adversarial Organ Foundry v12.0 &amp; 14 Permanent QR Organs | SymbioteOS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v14.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xvi-recursive-calibration.html">XVI</a>
+        <a href="paper-xvii-router-svd-glass-box.html">XVII</a>
+        <a href="paper-xviii-moe-bandwidth-law27.html">XVIII</a>
+        <a class="active" href="paper-xix-adversarial-organ-foundry.html">XIX</a>
+        <a href="paper-xx-memory-palace-debate-swarm.html">XX</a>
+        <a href="paper-xxi-ovip-proof-carrying-os.html">XXI</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XIX | SYMBIOTEOS v12.0 - v14.0 | ADVERSARIAL ORGAN FOUNDRY</div>
+      <h1>Self-Compiling Deterministic Cortex: Four-Gate Adversarial Organ Crucible and Expansion to 14 Permanent OBP-QR-1.0 Organs</h1>
+      <p class="lead">
+        Rather than allowing unconstrained tool-calling scripts to accumulate unchecked technical debt, SymbioteOS v12.0
+        introduces <code>AdversarialOrganCrucible</code>: a four-gate formal certification pipeline that enforces static AST
+        whitelisting, embedded self-test execution (<code>GENESIS_OK</code>), bit-for-bit double deterministic fuzz replay,
+        and full ISO 18004 <code>OBP-QR-1.0</code> Reed-Solomon encode-decode-execute round-trip verification before any organ
+        can mount permanently on disk.
+      </p>
+      <div class="meta-strip">
+        <span class="badge green">Permanent QR Organs: 9 -&gt; 14 (100% 4/4 Gates Passed)</span>
+        <span class="badge cyan">All 5 New QR Cartridges: 601 - 786 Bytes (V17 - V19)</span>
+        <span class="badge amber">Bit-for-Bit Fuzz Determinism: 5 / 5 Verified</span>
+      </div>
+    </section>
+
+    <h2>1. Five Newly Certified Permanent OBP-QR-1.0 Organs (Organ_32 through Organ_36)</h2>
+    <table>
+      <thead>
+        <tr><th>Organ Cartridge</th><th>QR Ver</th><th>Payload Bytes</th><th>Code SHA-256</th><th>Fuzz Replay SHA</th><th>Domain Capability</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Organ_32_SymbolicCalc</strong></td><td>V17</td><td>601 B</td><td><code>e382624cdc60720f</code></td><td><code>9c6a6a4d54bd3e2c</code></td><td>Exact rational polynomial derivative, definite integral [a,b], and evaluation via Fraction.</td></tr>
+        <tr><td><strong>Organ_33_MatrixEigen</strong></td><td>V19</td><td>786 B</td><td><code>6ea09b1a06c3d3dd</code></td><td><code>61fd35c2513a2561</code></td><td>Exact rational n x n determinant, trace, Gaussian solve, and symmetric dominant eigenvalue.</td></tr>
+        <tr><td><strong>Organ_34_TableQuery</strong></td><td>V19</td><td>722 B</td><td><code>c320019c8fef8038</code></td><td><code>d08dc90735ac20a3</code></td><td>Exact relational group-by aggregation (sum/mean/count/min/max) and inner joins.</td></tr>
+        <tr><td><strong>Organ_35_PhysicsUnits</strong></td><td>V19</td><td>740 B</td><td><code>fd2c7410e3314c27</code></td><td><code>0c34d62b9acda48a</code></td><td>Dimensional-analysis SI unit converter with hard dimensional incompatibility guard.</td></tr>
+        <tr><td><strong>Organ_36_RegexAudit</strong></td><td>V17</td><td>609 B</td><td><code>c6faed6f5d63a390</code></td><td><code>0a6847d72afe1b7b</code></td><td>Deterministic regex matching, group extraction, and nested-quantifier ReDoS risk detector.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>2. Four-Gate Formal Promotion Contract</h2>
+    <ol>
+      <li><strong>Gate 1 (Static AST Security Audit):</strong> Blocks 21 forbidden OS/network/subprocess modules, 10 dynamic execution builtins (<code>eval</code>, <code>exec</code>, <code>open</code>, <code>__import__</code>), and all dunder attribute escapes before code ever executes.</li>
+      <li><strong>Gate 2 (Embedded Self-Test):</strong> Executes candidate inside Organ 16's isolated subprocess sandbox and requires explicit <code>GENESIS_OK</code> stdout.</li>
+      <li><strong>Gate 3 (2x Deterministic Fuzz Replay):</strong> Executes candidate twice across adversarial edge-case inputs and enforces bit-for-bit identical SHA-256 digests.</li>
+      <li><strong>Gate 4 (OBP-QR-1.0 Physical Round-Trip):</strong> Compresses to &lt;2,953 bytes, renders to ISO 18004 PNG, decodes back from raw pixels, verifies Reed-Solomon syndromes, and re-executes the decoded payload.</li>
+    </ol>
+
+    <div class="callout">
+      <strong>Sealed Foundry Receipt:</strong>
+      <code>receipts/paper19_organ_foundry_receipt.json</code> |
+      SHA-256: <code>a729af63f4d1d77f304f808852aaf190bff2effb1035094fcc1b378b00b29814</code> (total runtime: 2.51 s on CPU, 0 MB GPU VRAM).
+    </div>
+
+    <footer>
+      <span>Paper XIX | SymbioteOS v12.0 - v14.0 | James Jackson</span>
+      <span>SHA-256: a729af63f4d1d77f...</span>
+    </footer>
+  </main>
+</body>
+</html>

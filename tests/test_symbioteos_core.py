@@ -633,6 +633,7 @@ def test_v16_organ38_chart_plotter_bar_line_pie_radar_heatmap(tmp_path: Path):
     specs = [
         {"type": "bar", "title": "Bar", "labels": ["A", "B", "C"], "values": [10, 25, 18]},
         {"type": "grouped_bar", "title": "Grouped", "labels": ["T1", "T2"], "series": [{"name": "v15", "values": [20, 68]}, {"name": "v16", "values": [4, 100]}]},
+        {"type": "grouped_bar", "title": "NestedVals", "labels": ["Chat", "Formal", "QR"], "values": [[20, 68, 14], [4, 100, 15]], "series_names": ["v15", "v16"]},
         {"type": "line", "title": "Line", "labels": ["1", "2", "3", "4"], "values": [0.2, 0.5, 0.8, 0.95]},
         {"type": "scatter", "title": "Scatter", "points": [[1, 2], [2, 3.5], [4, 5.1]]},
         {"type": "pie", "title": "Pie", "labels": ["Fast", "Verify", "Abstain"], "values": [70, 22, 8]},

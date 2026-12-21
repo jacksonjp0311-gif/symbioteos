@@ -211,18 +211,34 @@ class Organ38ChartPlotter:
         pal = PALETTES.get(theme, PALETTES["obsidian"])
         labels = [str(x) for x in (spec.get("labels") or [])]
 
-        # Normalize series input: either `values: [...]` or `series: [{name, values}, ...]`
-        raw_series = spec.get("series")
+        # Normalize series input: `series: [{name, values}]` OR `series: [[...]]` OR `datasets` OR flat/nested `values` OR `points`
+        raw_series = spec.get("series") or spec.get("datasets")
+        s_names = spec.get("series_names") or spec.get("series_labels") or spec.get("legend") or []
         series: list[dict[str, Any]] = []
         if isinstance(raw_series, list) and raw_series:
             for i, s in enumerate(raw_series):
                 if isinstance(s, dict):
+                    vals = s.get("values") if s.get("values") is not None else (s.get("data") or [])
                     series.append({
-                        "name": str(s.get("name", f"Series {i+1}")),
-                        "values": [float(v) for v in (s.get("values") or [])],
+                        "name": str(s.get("name") or s.get("label") or (s_names[i] if i < len(s_names) else f"Series {i+1}")),
+                        "values": [float(v) for v in vals],
                     })
-        elif isinstance(spec.get("values"), list):
-            series.append({"name": str(spec.get("series_name", "Value")), "values": [float(v) for v in spec["values"]]})
+                elif isinstance(s, list):
+                    series.append({
+                        "name": str(s_names[i] if i < len(s_names) else f"Series {i+1}"),
+                        "values": [float(v) for v in s],
+                    })
+        elif isinstance(spec.get("values"), list) and spec["values"]:
+            raw_vals = spec["values"]
+            if ctype != "heatmap" and isinstance(raw_vals[0], list):
+                for i, sub in enumerate(raw_vals):
+                    if isinstance(sub, list):
+                        series.append({
+                            "name": str(s_names[i] if i < len(s_names) else f"Series {i+1}"),
+                            "values": [float(v) for v in sub],
+                        })
+            elif ctype != "heatmap":
+                series.append({"name": str(spec.get("series_name", "Value")), "values": [float(v) for v in raw_vals]})
         elif isinstance(spec.get("points"), list) and spec["points"]:
             pts = spec["points"]
             spec = dict(spec)

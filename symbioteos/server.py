@@ -1761,11 +1761,12 @@ class SymbioteSafeFlagshipEngine:
     def _build_system_prompt(self) -> str:
         genesis_lines = ""
         if self.genesis_organs:
-            g_list = "\n".join(
-                f"  - `{g['name']}`: {g['spec'][:130]} (call with Python expression for `x` passed to `solve(x)`)"
-                for g in self.genesis_organs[-15:]
-            )
-            genesis_lines = f"\nPersistent hot-mounted OBP-QR-1.0 Organs available to call:\n{g_list}\n"
+            g_rows = []
+            for g in self.genesis_organs[-15:]:
+                exs = re.findall(r"assert\s+[^\n]*?solve\((.+?)\)\s*==", str(g.get("code", "")))
+                ex_hint = (" | examples: " + ", ".join(f"`{e[:56]}`" for e in exs[:3])) if exs else ""
+                g_rows.append(f"  - `{g['name']}`: {g['spec'][:210]}{ex_hint}")
+            genesis_lines = "\nPersistent hot-mounted OBP-QR-1.0 Organs available to call (pass Python expression for `x` in `solve(x)`):\n" + "\n".join(g_rows) + "\n"
         return (
             SYSTEM_PROMPT
             + "\n\nNATIVE MULTI-HOP AUTONOMOUS ORGAN CALLING (Up to 4 Chained Hops per Turn):\n"
@@ -2468,7 +2469,8 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
             self.wfile.write(raw)
 
         def do_GET(self) -> None:
-            if self.path in ("/", "/index.html"):
+            path_only = self.path.split("?", 1)[0]
+            if path_only in ("/", "/index.html"):
                 raw = PORTAL_HTML_PATH.read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")

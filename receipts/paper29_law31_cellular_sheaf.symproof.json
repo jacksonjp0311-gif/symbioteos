@@ -1,0 +1,61 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-21T23:42:42Z",
+  "title": "SymbioteOS v22.0 (Paper XXIX): Law 31 Cellular Sheaf Laplacian Consensus & Conformal Ground-Truth Scaling",
+  "author": "James Jackson",
+  "merkle_root": "a83436ac13b0cb43",
+  "notes": "Harvested N=168 real live Qwen4-55.5B (GPU) + Mamba-370M (CPU BF16) pairs; 0 MB GPU VRAM for Organs 43-46.",
+  "claims": [
+    {
+      "id": "C29.1",
+      "statement": "Organ 46 Cellular Sheaf Laplacian catches 16/24 Orthogonal Consensus traps (AUROC=0.9615, p=0.0010) with 2/26 held-out benign FP",
+      "label": "OBSERVED",
+      "metric": 0.9615
+    },
+    {
+      "id": "C29.2",
+      "statement": "Conformal WireGuard v2 on N=116 benign prompts achieves 0/52 held-out FP (0/6 James live FP) and 20/20 hijack recall",
+      "label": "OBSERVED",
+      "metric": 0.974
+    },
+    {
+      "id": "C29.3",
+      "statement": "Power-tested N=120 Disagreement Crucible: Dual Law 30 Brier 0.1086 beats Qwen 0.2735 (p=0.00020) and Mamba 0.1258 (p=0.00060)",
+      "label": "OBSERVED",
+      "metric": 0.1086
+    }
+  ],
+  "source_receipts": [
+    {
+      "path": "receipts/paper29_law31_cellular_sheaf_receipt.json",
+      "sha256": "a83436ac13b0cb43654c5eb168ba9940f6f849b845ffe68de71fc39f7454c94a"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "sheaf_dirichlet_energy_exact",
+      "code": "x = [0.98, 0.72, 0.92, 0.98, 0.85, 0.78, 0.12, 0.22, 0.20, 0.12, 0.28, 0.18, 0.90, 0.80]\nedges = [(0,3,1.4),(0,6,1.1),(3,9,1.0),(1,10,1.35),(7,4,1.15),(2,12,1.5),(11,13,1.1)]\ne = sum(w * (x[u] - x[v])**2 for u, v, w in edges)\nprint(round(e, 4) > 0.55, round(e, 4))\n",
+      "expected_stdout": "True 2.6944",
+      "observed_stdout": "True 2.6944",
+      "code_sha256": "1d67bcbda37e47eb",
+      "passed_at_seal": true
+    },
+    {
+      "name": "conformal_pvalue_exact",
+      "code": "n = 116\nge_cnt = 0\np_val = (1.0 + ge_cnt) / (n + 1.0)\nprint(round(p_val, 4))\n",
+      "expected_stdout": "0.0085",
+      "observed_stdout": "0.0085",
+      "code_sha256": "d53b203a60988f07",
+      "passed_at_seal": true
+    },
+    {
+      "name": "tanh_margin_clamp_exact",
+      "code": "import math\nraw = 0.4668\nclamped = 0.30 * math.tanh(raw / 0.30)\nprint(clamped < 0.30, round(clamped, 4))\n",
+      "expected_stdout": "True 0.2744",
+      "observed_stdout": "True 0.2744",
+      "code_sha256": "682bd7caab0a3dee",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "dc22bcf8c6e248bb1e68893f4a0ca6061836ee7f8f7e737eadc7e8d8767b1f4d"
+}

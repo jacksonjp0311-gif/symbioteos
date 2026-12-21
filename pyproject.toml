@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "21.0.0"
+version = "22.0.0"
 description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v21.0): Law 30 Mondrian Venn-Abers (0% bracket violations), 3-Channel Kelly-Betting Shiryaev-Roberts E-Detectors, Adaptive Copula Co-Signing Sentinel, Organ 43 Lorentzian Hyperbolic Entailment-Cone Alignment (H^16), Organ 44 Mamba Multi-Layer Lookahead + TACR + REFRAIN Exact-Budget Control, Organ 45 Self-Healing Reflexion & Disagreement Crucible, Creative Organs 38-42, and 15 Adversarial QR Organs."
 readme = "README.md"
 license = { text = "MIT" }

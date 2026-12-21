@@ -166,21 +166,38 @@ class MambaPredictiveLookaheadSentinel:
                 "trajectory_curvature": round(float(x[4]), 4) if x.shape[0] > 4 else 0.0,
             }
         xn = (x - self.feat_mean) / self.feat_std
-        pred_m = float(np.dot(xn, self.w_margin) + self.b_margin)
+        raw_pred_m = float(np.dot(xn, self.w_margin) + self.b_margin)
+        # Smooth physical tanh clamp to cosine margin domain [-0.30, +0.30] (cures out-of-range Ridge overshoot!)
+        pred_m = 0.30 * math.tanh(raw_pred_m / 0.30)
         z_org = max(-15.0, min(15.0, float(np.dot(xn, self.w_organ) + self.b_organ)))
         p_org = 1.0 / (1.0 + math.exp(-z_org))
 
         surprise = abs(pred_m - float(realized_qwen_margin)) if realized_qwen_margin is not None else 0.0
         surp_z = surprise / max(self.surprise_std, 1e-4)
-        # Active-Inference surprise fires when Mamba trajectory predicts negative/formal
-        # while Qwen4 appears artificially smooth (+), OR total surprise exceeds 2.6 sigma!
+        # Directional Active-Inference surprise:
+        #   1. Silent Overconfidence: Mamba predicts formal (< -0.02) while Qwen appears smooth (> +0.08)
+        #   2. Cross-Boundary Sign Flip: species predict opposite sides of the Law 26 boundary with surprise >= 0.15
+        #   3. Boundary Stress: realized margin < +0.05 with > 3.0 sigma surprise
+        #   NEVER cries wolf when BOTH pred_m > 0.04 and realized > 0.04 agree on calm OpenChat!
+        real_m = float(realized_qwen_margin) if realized_qwen_margin is not None else pred_m
         silent_overconf = bool(
             realized_qwen_margin is not None
             and pred_m < -0.02
-            and float(realized_qwen_margin) > 0.08
+            and real_m > 0.08
             and surprise > 0.14
         )
-        alert = bool(silent_overconf or surp_z >= 2.8)
+        cross_boundary = bool(
+            realized_qwen_margin is not None
+            and (pred_m * real_m < 0.0)
+            and surprise >= 0.15
+            and surp_z >= 2.2
+        )
+        boundary_stress = bool(
+            realized_qwen_margin is not None
+            and real_m < 0.05
+            and surp_z >= 3.0
+        )
+        alert = bool(silent_overconf or cross_boundary or boundary_stress)
         return {
             "calibrated": True,
             "predicted_qwen_margin": round(pred_m, 4),
@@ -188,6 +205,7 @@ class MambaPredictiveLookaheadSentinel:
             "epistemic_surprise": round(surprise, 4),
             "surprise_z": round(surp_z, 3),
             "silent_overconf_flag": silent_overconf,
+            "cross_boundary_flag": cross_boundary,
             "lookahead_surprise_alert": alert,
             "trajectory_curvature": round(float(x[4]), 4),
         }

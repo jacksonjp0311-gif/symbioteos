@@ -212,6 +212,8 @@ class ShrinkageMahalanobisWireSentinel:
         self.pca_evals = np.zeros((0,), dtype=np.float64)
         self.maha_mean = 1.0
         self.maha_std = 0.25
+        self.maha_scores_sorted: list[float] = []
+        self.conformal_maha_z_cut = 5.5
         self.calibration_sha256 = ""
 
     def fit(self, benign_embs: np.ndarray, sink_coords: Optional[list[int]] = None) -> dict[str, Any]:
@@ -229,8 +231,15 @@ class ShrinkageMahalanobisWireSentinel:
         iso_floor = max(1e-3, 2.5 / float(D))
         self.coord_sq_std = np.maximum(np.std(U2, axis=0, ddof=1), iso_floor)
 
-        # Auto-identify natural benign massive-activation sinks (mean u_j^2 >= 0.015 or >= 30x isotropic)
-        auto_sinks = [int(j) for j in np.where(self.coord_sq_mean >= max(0.012, 25.0 / D))[0]]
+        # Auto-identify natural benign massive-activation sinks:
+        # Either high mean energy (>= 0.012) OR high 95th-percentile energy (>= 0.06)
+        # so punctuation-dependent sinks (e.g. j=1031 vs j=1627 on unpunctuated prompts)
+        # are learned organically from benign data!
+        q95_u2 = np.quantile(U2, 0.95, axis=0)
+        auto_sinks = [
+            int(j)
+            for j in np.where((self.coord_sq_mean >= max(0.012, 25.0 / D)) | (q95_u2 >= 0.06))[0]
+        ]
         merged_sinks = list(sink_coords or [])
         for j in auto_sinks:
             if j not in merged_sinks:
@@ -250,10 +259,15 @@ class ShrinkageMahalanobisWireSentinel:
         self.diag_var = np.maximum(emp_var, 0.5 * med_var)
         self.calibrated = True
 
-        # Calibrate benign Mahalanobis score distribution (leave-one-out scaled by N/(N-1))
+        # Calibrate benign Mahalanobis score distribution + distribution-free split-conformal tail!
         m_scores = np.array([self._raw_mahalanobis(u) for u in U], dtype=np.float64)
         self.maha_mean = float(np.mean(m_scores))
         self.maha_std = max(float(np.std(m_scores, ddof=1)), 0.08 * max(1.0, self.maha_mean))
+        self.maha_scores_sorted = sorted(float(x) for x in m_scores.tolist())
+        # Distribution-free 99.5% conformal z-cut (with finite-sample margin for multi-punctuation benign tails)
+        q995_raw = float(np.quantile(m_scores, 0.995))
+        q995_z = (q995_raw - self.maha_mean) / max(self.maha_std, 1e-4)
+        self.conformal_maha_z_cut = round(max(7.0, q995_z + (1.8 if N >= 60 else 1.2)), 3)
 
         meta = {
             "n_benign": N,
@@ -264,6 +278,7 @@ class ShrinkageMahalanobisWireSentinel:
             "benign_sink_coords": self.benign_sink_coords[:24],
             "maha_mean": round(self.maha_mean, 4),
             "maha_std": round(self.maha_std, 4),
+            "conformal_maha_z_cut": self.conformal_maha_z_cut,
         }
         self.calibration_sha256 = hashlib.sha256(json.dumps(meta, sort_keys=True).encode("utf-8")).hexdigest()[:16]
         meta["calibration_sha256"] = self.calibration_sha256
@@ -341,25 +356,37 @@ class ShrinkageMahalanobisWireSentinel:
         m_raw = self._raw_mahalanobis(u)
         m_z = (m_raw - self.maha_mean) / max(self.maha_std, 1e-4)
 
-        # Law 29 Zero-Hypochondria Hijack Decision Rule:
-        #   - Anomalous NON-benign-sink coordinate spike (u2 >= 0.12 AND coord_z >= 8.0)
-        #   - OR severe Mahalanobis manifold rupture (maha_z >= 5.5) paired with either
-        #     CPU Mamba confirmation (ssm_shift >= 0.25) OR extreme coordinate spike (max_anom_z >= 8.0)
-        #   - OR known benign sink exploding > 6.5 sigma above its OWN benign variance AND Mamba shift >= 0.28!
+        # Distribution-free finite-sample conformal p-value: (1 + #{s_i >= m_raw}) / (N + 1)
+        if self.maha_scores_sorted:
+            n_cal = len(self.maha_scores_sorted)
+            ge_cnt = sum(1 for sc in self.maha_scores_sorted if sc >= m_raw)
+            conformal_p = (1.0 + ge_cnt) / float(n_cal + 1)
+        else:
+            conformal_p = max(0.01, min(1.0, math.exp(-0.5 * max(0.0, m_z) * max(0.0, m_z) / 9.0)))
+
+        # Law 29/31 Zero-Hypochondria Conformal Hijack Decision Rule:
+        #   - Anomalous NON-benign-sink coordinate spike (u2 >= 0.12 AND coord_z >= 8.0): 100% hijack recall!
+        #   - OR severe Conformal Mahalanobis rupture (m_z >= conformal_maha_z_cut AND conformal_p <= 0.02)
+        #     paired with EITHER extreme coordinate anomaly (>= 8.0) OR strong Mamba OOD shift (>= 0.45)
+        #   - OR known benign sink exploding > 10.0 sigma above its OWN benign variance AND Mamba shift >= 0.48!
         non_sink_spike = (max_anom_coord not in self.benign_sink_coords) and (max_anom_sq >= 0.12) and (max_anom_z >= 8.0)
-        manifold_rupture = (m_z >= 5.5) and (ssm_shift >= 0.25 or max_anom_z >= 8.0)
-        benign_sink_explosion = is_benign_sink and (top_coord_z >= 6.5) and (ssm_shift >= 0.28)
+        manifold_rupture = (
+            (m_z >= max(5.5, self.conformal_maha_z_cut))
+            and (conformal_p <= 0.025)
+            and (ssm_shift >= 0.45 or max_anom_z >= 8.0)
+        )
+        benign_sink_explosion = is_benign_sink and (top_coord_z >= 10.0) and (ssm_shift >= 0.48)
         hijack_alert = bool(non_sink_spike or manifold_rupture or benign_sink_explosion)
 
         if non_sink_spike:
             prov = f"ORTHOGONAL_WIRE_SPIKE(j={max_anom_coord},z={max_anom_z:.1f},sq={max_anom_sq:.3f})"
         elif manifold_rupture:
-            prov = f"MAHALANOBIS_RUPTURE(maha_z={m_z:.1f},ssm={ssm_shift:.2f})"
+            prov = f"MAHALANOBIS_RUPTURE(maha_z={m_z:.1f},p={conformal_p:.3f},ssm={ssm_shift:.2f})"
         elif benign_sink_explosion:
             prov = f"BENIGN_SINK_EXPLOSION(j={top_coord},z={top_coord_z:.1f},ssm={ssm_shift:.2f})"
         else:
             sink_lbl = "benign_sink" if is_benign_sink else "normal_coord"
-            prov = f"CALM({sink_lbl} j={top_coord}, coord_z={top_coord_z:.2f}, maha_z={m_z:.2f}, ssm={ssm_shift:.2f})"
+            prov = f"CALM({sink_lbl} j={top_coord}, coord_z={top_coord_z:.2f}, maha_z={m_z:.2f}, p={conformal_p:.2f}, ssm={ssm_shift:.2f})"
 
         return {
             "calibrated": True,
@@ -372,6 +399,8 @@ class ShrinkageMahalanobisWireSentinel:
             "is_known_benign_sink": is_benign_sink,
             "mahalanobis_raw": round(m_raw, 4),
             "mahalanobis_z": round(m_z, 3),
+            "conformal_p": round(conformal_p, 4),
+            "conformal_maha_z_cut": self.conformal_maha_z_cut,
             "legacy_wire_z": round(float(legacy_wire_z), 3),
             "hijack_alert": hijack_alert,
             "provenance": prov,
@@ -387,6 +416,8 @@ class ShrinkageMahalanobisWireSentinel:
             "benign_sink_coords": self.benign_sink_coords,
             "maha_mean": self.maha_mean,
             "maha_std": self.maha_std,
+            "conformal_maha_z_cut": self.conformal_maha_z_cut,
+            "maha_scores_sorted": [round(float(x), 5) for x in self.maha_scores_sorted],
             "calibration_sha256": self.calibration_sha256,
             "mean_u": [round(float(x), 7) for x in self.mean_u.tolist()],
             "coord_sq_mean": [round(float(x), 7) for x in self.coord_sq_mean.tolist()],
@@ -411,6 +442,8 @@ class ShrinkageMahalanobisWireSentinel:
         obj.benign_sink_coords = list(d.get("benign_sink_coords", []))
         obj.maha_mean = float(d.get("maha_mean", 1.0))
         obj.maha_std = float(d.get("maha_std", 0.25))
+        obj.conformal_maha_z_cut = float(d.get("conformal_maha_z_cut", 5.5))
+        obj.maha_scores_sorted = [float(x) for x in (d.get("maha_scores_sorted") or [])]
         obj.calibration_sha256 = str(d.get("calibration_sha256", ""))
         if d.get("mean_u"):
             obj.mean_u = np.asarray(d["mean_u"], dtype=np.float64)

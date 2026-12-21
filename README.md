@@ -1,11 +1,11 @@
-# SymbioteOS v21.0 (Law 30 Mondrian, Lorentzian Hyperbolic Alignment & Self-Healing Cognitive OS)
+# SymbioteOS v22.0 (Law 31 Cellular Sheaf Consensus, Conformal Ground Truth & Human Sanctuary OS)
 
-**A self-auditing, security-hardened, verifiable multi-species Glass-Box cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
+**A self-auditing, security-hardened, human-intuitive multi-species Glass-Box cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
 
-- **Documentation & Live Papers XIII-XXVIII:** https://jacksonjp0311-gif.github.io/symbioteos/
+- **Documentation & Live Papers XIII-XXIX:** https://jacksonjp0311-gif.github.io/symbioteos/
 - **Synchronized Model & Socket Weights (Hugging Face):** https://huggingface.co/unifiedenergy11/SymbioteAI
 - **Foundational Lineage (CORTEX Papers I-XII):** https://jacksonjp0311-gif.github.io/symbioteos/cortex-archive.html
-- **Portable OVIP Proof Bundles (8 `.symproof.json`, 22/22 sandboxed replays):** [`paper17`](receipts/paper17_20model_moe_atlas.symproof.json) | [`paper22`](receipts/paper22_law28_alignment.symproof.json) | [`paper23`](receipts/paper23_multimodal_visuals.symproof.json) | [`paper24`](receipts/paper24_law29_conformal.symproof.json) | [`paper25`](receipts/paper25_law30_mondrian_sr.symproof.json) | [`paper26`](receipts/paper26_organ43_hyperbolic.symproof.json) | [`paper27`](receipts/paper27_organ44_lookahead_refrain.symproof.json) | [`paper28`](receipts/paper28_organ45_reflexion_crucible.symproof.json)
+- **Portable OVIP Proof Bundles (9 `.symproof.json`, 25/25 sandboxed replays):** [`paper17`](receipts/paper17_20model_moe_atlas.symproof.json) | [`paper22`](receipts/paper22_law28_alignment.symproof.json) | [`paper23`](receipts/paper23_multimodal_visuals.symproof.json) | [`paper24`](receipts/paper24_law29_conformal.symproof.json) | [`paper25`](receipts/paper25_law30_mondrian_sr.symproof.json) | [`paper26`](receipts/paper26_organ43_hyperbolic.symproof.json) | [`paper27`](receipts/paper27_organ44_lookahead_refrain.symproof.json) | [`paper28`](receipts/paper28_organ45_reflexion_crucible.symproof.json) | [`paper29`](receipts/paper29_law31_cellular_sheaf.symproof.json)
 
 ---
 
@@ -19,7 +19,8 @@ SymbioteOS v21.0 enforces strict **Exclusive-GPU Hardware Safety**, **Defense-in
 4. **Organ 43 Lorentzian Hyperbolic Entailment-Cone Alignment on `H^16` (`v19.0`, Paper XXVI):** Aligns live `Qwen4-55.5B` (`2048-d`) and `Mamba-370M` (`1024-d`) embeddings on a shared 16D Lorentz hyperboloid (`K = -1`): **`0.9048` held-out cross-species AUROC (`p_perm = 0.001`)**, strict 3-level radial depth (`0.717 < 1.945 < 2.642`), **`100.0%` (`24/24`) Einstein Midpoint branch accuracy**, and real-time Poincare Disk (`B^2`) projection in **`0.066 ms` CPU (`0 MB` VRAM)**.
 5. **Organ 44 Mamba Lookahead Sentinel, TACR Conformal Routing & REFRAIN Exact-Budget Control (`v20.0`, Paper XXVII):** Predicts `Qwen4` Law 26 margin from Mamba `L12/L24/L36/L46` trajectories (**`-43.09%` held-out MAE**, **`1.0000` organ AUROC, `p = 0.001`**, `8/11` silent overconfidence probes caught), replaces binary `OrganEligible` with 3-sensor TACR routing intervals (**`100%` held-out accuracy**), cures `llama-server` ignoring per-request `reasoning_budget` via REFRAIN exact streaming caps (**`-74.80%` thought tokens** on `256t` tier, loop stop `64t`, convergence stop `96t`) + zero-thinking synthesis handoff, and enforces a 3-part Organ 18 RED Escalation-With-Decomposition contract.
 6. **Organ 45 Self-Healing Organ Reflexion, Adversarial Disagreement Crucible & Live Hyperbolic HUD (`v21.0`, Paper XXVIII):** Deterministically repairs **`5/5` (`100%`)** malformed JSON/fence/trailing-comma/Python-bool organ payloads on CPU, evaluates dual-species Law 30 on a 24-case manufactured disagreement crucible (**`0.0961` Brier** vs `0.2750` Qwen4 `paired_p = 0.0445 [OBSERVED]` and `0.1179` Mamba `paired_p = 0.0765 [OPEN_NULL_FAILED at N=24]`, `24/24` brackets consistent, `0.36 ms` CPU), and renders live **Poincare Disk** + **2D Epistemic Cartography** canvases, `/api/merkle/verify`, and `/api/crucible/run` inside the portal.
-7. **Law 26-29 Guards, 3-Layer Security Lockdown, 15 QR Organs & Creative Studio Organs 38-42 (`v10.0 - v17.0`):** Ledoit-Wolf Shrinkage-Mahalanobis Wire Sentinel (`0/30` benign FP curing `j=1031`, `15/15` hijack recall), 3-layer AST + `sys.addaudithook` Organ 16 Python sandbox (`15/15` escapes blocked, zero leaked local paths, DOM XSS & CSRF locked down), 15 permanent `OBP-QR-1.0` cartridges (`Organ_21..29`, `Organ_32..37`), 3-Tier Cryptographic Memory Palace, Merkle Debate Swarm, and zero-VRAM CPU Creative Studio Organs 38-42.
+7. **Law 31 Cellular Sheaf Consensus (Organ 46), Conformal Ground-Truth Scaling & Human Sanctuary UI (`v22.0`, Paper XXIX):** 5-sensor Cellular Sheaf Laplacian (`L_F = delta^T W delta`, `0.9615` Orthogonal Consensus trap AUROC, `5.85x` energy separation, `0.152 ms` CPU, `0 MB` VRAM); `N = 168` live dual-species corpus discovering Qwen4's unpunctuated massive-activation sink `j = 1627` (`0/52` held-out WireGuard FP, `0/6` live FP, `20/20` hijack recall); Radial-Aligned Organ 43 `H^16` reaching **`0.9617` AUROC** and **Einstein Midpoint `92.31%` beating both Qwen4 (`84.62%`) and Mamba (`86.54%`)**; Bounded Directional Organ 44 (`0/6` live false alerts, `0.9852` AUROC); `N = 120` power-tested Crucible proving Dual Law 30 Brier **`0.1086`** beats BOTH Qwen4 (`p = 0.0002`) and Mamba (`p = 0.0006`); and a calm, human-intuitive Sanctuary Chat keeping deep instruments cleanly in the `Telemetry` tab.
+8. **Law 26-29 Guards, 3-Layer Security Lockdown, 15 QR Organs & Creative Studio Organs 38-42 (`v10.0 - v17.0`):** Ledoit-Wolf Shrinkage-Mahalanobis Wire Sentinel, 3-layer AST + `sys.addaudithook` Organ 16 Python sandbox (`15/15` escapes blocked, zero leaked local paths, DOM XSS & CSRF locked down), 15 permanent `OBP-QR-1.0` cartridges (`Organ_21..29`, `Organ_32..37`), 3-Tier Cryptographic Memory Palace, Merkle Debate Swarm, and zero-VRAM CPU Creative Studio Organs 38-42.
 
 ---
 
@@ -45,6 +46,7 @@ Every figure below is computed directly from reproducible scripts in `experiment
 | **Paper XXVI** | Organ 43 Lorentzian Hyperbolic Alignment `H^16` (`v19.0`) | Scalar-only cross-species fusion | **`0.9048` AUROC (`p=0.001`) / `0.717<1.945<2.642` depth / `100%` Midpoint branch / `0.066 ms`** | [`paper26_organ43_hyperbolic_receipt.json`](receipts/paper26_organ43_hyperbolic_receipt.json) |
 | **Paper XXVII** | Organ 44 Mamba 4-Layer Lookahead, TACR & REFRAIN (`v20.0`) | `0.1373` margin MAE / `1016t` leaked on `256t` tier | **`0.0782` MAE (`-43.09%`) / `1.0000` AUROC / `100%` TACR / `256t` exact (`-74.80%`)** | [`paper27_organ44_lookahead_refrain_receipt.json`](receipts/paper27_organ44_lookahead_refrain_receipt.json) |
 | **Paper XXVIII** | Self-Healing Reflexion & Organ 45 Disagreement Crucible (`v21.0`) | Raw `EXEC_FAIL` slips / Qwen `0.2750` & Mamba `0.1179` Brier | **`5/5` healed / Dual Brier `0.0961` (`p=0.0445` vs Qwen, `p=0.0765 OPEN` vs Mamba) / `24/24` ok** | [`paper28_organ45_reflexion_crucible_receipt.json`](receipts/paper28_organ45_reflexion_crucible_receipt.json) |
+| **Paper XXIX** | Law 31 Cellular Sheaf (O46), Sink `j=1627`, `H^16` v2 & `N=120` Crucible (`v22.0`) | `5/6` unpunct. `j=1627` FP / `0.9048` `H^16` / `N=24` power gap | **Sheaf `0.9615` AUROC / `0/52` FP, `20/20` recall / Midpoint `92.31%` / Dual `0.1086` (`p=0.0002`, `0.0006`)** | [`paper29_law31_cellular_sheaf_receipt.json`](receipts/paper29_law31_cellular_sheaf_receipt.json) |
 
 ---
 
@@ -55,7 +57,7 @@ git clone https://github.com/jacksonjp0311-gif/symbioteos.git
 cd symbioteos
 pip install -e ".[dev]"
 
-# Independently verify all 8 portable proof bundles (22/22 sandboxed replays)
+# Independently verify all 9 portable proof bundles (25/25 sandboxed replays)
 python -m symbioteos verify-proof receipts/paper17_20model_moe_atlas.symproof.json
 python -m symbioteos verify-proof receipts/paper22_law28_alignment.symproof.json
 python -m symbioteos verify-proof receipts/paper23_multimodal_visuals.symproof.json
@@ -64,8 +66,9 @@ python -m symbioteos verify-proof receipts/paper25_law30_mondrian_sr.symproof.js
 python -m symbioteos verify-proof receipts/paper26_organ43_hyperbolic.symproof.json
 python -m symbioteos verify-proof receipts/paper27_organ44_lookahead_refrain.symproof.json
 python -m symbioteos verify-proof receipts/paper28_organ45_reflexion_crucible.symproof.json
+python -m symbioteos verify-proof receipts/paper29_law31_cellular_sheaf.symproof.json
 
-# Profile hardware safety policy, verify all 15 QR organs & run 59 offline pytest checks
+# Profile hardware safety policy, verify all 15 QR organs & run 63 offline pytest checks
 python -m symbioteos doctor
 python -m symbioteos lab-audit
 pytest -v

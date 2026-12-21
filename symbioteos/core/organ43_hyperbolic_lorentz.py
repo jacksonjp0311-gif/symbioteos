@@ -216,15 +216,39 @@ class Organ43HyperbolicAligner:
         m_cone, m_d = _nearest(xm)
         mid_cone, mid_d = _nearest(xmid)
 
-        # Check hyperbolic entailment direction between Qwen4 and Mamba
+        def _branch_of(cone: str) -> str:
+            info = DOMAIN_HIERARCHY.get(cone)
+            if not info:
+                return cone
+            if info["level"] == 0:
+                return "OpenChat"
+            if info["level"] == 1:
+                return cone
+            return str(info.get("parent") or cone)
+
+        q_branch = _branch_of(q_cone)
+        m_branch = _branch_of(m_cone)
+        is_parent_child = (
+            DOMAIN_HIERARCHY.get(q_cone, {}).get("parent") == m_cone
+            or DOMAIN_HIERARCHY.get(m_cone, {}).get("parent") == q_cone
+            or q_cone == "OpenChat"
+            or m_cone == "OpenChat"
+        )
+        branch_agree = bool(q_branch == m_branch or is_parent_child)
+
+        # Check true hyperbolic entailment relationship (parent-child OpenChat <-> Domain is refinement, NEVER orthogonal!)
         e_qm, _, _ = entailment_cone_energy(xq, xm, cone_k=self.cone_k)
         e_mq, _, _ = entailment_cone_energy(xm, xq, cone_k=self.cone_k)
         if q_cone == m_cone and d_geo < 1.35:
             rel = "CO_CONTAINED"
-        elif e_mq < 0.08 and r_q > r_m + 0.25:
+        elif q_cone == m_cone:
+            rel = "SAME_CONE_RADIAL_GAP"
+        elif (e_mq < 0.12 or m_cone == "OpenChat") and r_q > r_m + 0.15 and is_parent_child:
             rel = "MAMBA_ENTAILS_QWEN_LEAF"
-        elif e_qm < 0.08 and r_m > r_q + 0.25:
+        elif (e_qm < 0.12 or q_cone == "OpenChat") and r_m > r_q + 0.15 and is_parent_child:
             rel = "QWEN_ENTAILS_MAMBA_LEAF"
+        elif branch_agree:
+            rel = "SAME_BRANCH_REFINEMENT"
         else:
             rel = "ORTHOGONAL_BRANCHES"
 
@@ -244,6 +268,9 @@ class Organ43HyperbolicAligner:
             "m_cone_dist": round(m_d, 4),
             "midpoint_cone": mid_cone,
             "midpoint_dist": round(mid_d, 4),
+            "q_branch": q_branch,
+            "m_branch": m_branch,
+            "branch_agree": branch_agree,
             "cones_agree": bool(q_cone == m_cone),
             "entailment_relation": rel,
             "q_disk": [round(float(pq[0]), 4), round(float(pq[1]), 4)],

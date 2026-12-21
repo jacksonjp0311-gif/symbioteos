@@ -1,7 +1,7 @@
 {
   "schema": "symbioteos.overnight_lab.v1",
-  "generated_utc": "2026-12-21T16:38:20Z",
-  "elapsed_ms": 1459.0,
+  "generated_utc": "2026-12-21T23:43:38Z",
+  "elapsed_ms": 1663.7,
   "permanent_organs_passed": 15,
   "permanent_organs_total": 15,
   "failed_organs": [],
@@ -18,10 +18,11 @@
     "paper25_law30_mondrian_sr_receipt.json": true,
     "paper26_organ43_hyperbolic_receipt.json": true,
     "paper27_organ44_lookahead_refrain_receipt.json": true,
-    "paper28_organ45_reflexion_crucible_receipt.json": true
+    "paper28_organ45_reflexion_crucible_receipt.json": true,
+    "paper29_law31_cellular_sheaf_receipt.json": true
   },
   "all_receipts_intact": true,
   "null_gate_sanity_passed": true,
   "auto_mutations_applied": 0,
-  "briefing_sha256": "c538e578f5fb391ca881460f"
+  "briefing_sha256": "448d64d5f1f78b1f9ec8782c"
 }

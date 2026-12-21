@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v21.0 | Law 30, Lorentz H^16 &amp; Creative Studio OS</title>
+<title>SymbioteOS v22.0 | Human Sanctuary &amp; Law 31 Cellular Sheaf Cognitive OS</title>
 <style>
   :root, [data-theme="obsidian"] {
     --bg: #050810;
@@ -551,6 +551,20 @@
   .pill.OPEN_CHAT { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.28); }
   .pill.VERIFY { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.32); }
   .pill.ABSTAIN { background: rgba(239, 68, 68, 0.20); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+  .human-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+    font-family: var(--sans); font-size: 11.8px; font-weight: 600; letter-spacing: 0.1px;
+  }
+  .human-pill .hdot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .human-pill.tone-calm { background: rgba(56, 189, 248, 0.11); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.24); }
+  .human-pill.tone-calm .hdot { background: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.7); }
+  .human-pill.tone-green { background: rgba(34, 197, 94, 0.14); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.32); }
+  .human-pill.tone-green .hdot { background: #4ade80; box-shadow: 0 0 8px rgba(74, 222, 128, 0.7); }
+  .human-pill.tone-amber { background: rgba(245, 158, 11, 0.14); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.32); }
+  .human-pill.tone-amber .hdot { background: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, 0.7); }
+  .human-pill.tone-red { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.36); }
+  .human-pill.tone-red .hdot { background: #f87171; box-shadow: 0 0 8px rgba(248, 113, 113, 0.75); }
+  .receipt-meta-quiet { font-size: 11.5px; color: var(--muted); font-family: var(--sans); }
   .m-dag { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 13px; margin-top: 14px; }
   .m-step { background: rgba(6, 10, 20, 0.85); border: 1px solid var(--border); border-top: 3px solid var(--muted); border-radius: 13px; padding: 14px; display: flex; flex-direction: column; gap: 8px; transition: all 0.25s var(--ease); }
   .m-step.st-GATED { border-top-color: var(--accent); }
@@ -571,7 +585,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v21.0</span>
+        <span class="brand-ver" id="brandVerBadge">v22.0</span>
       </div>
     </div>
 
@@ -666,9 +680,8 @@
             <canvas id="heroAura" width="248" height="248"></canvas>
             <h2>Welcome home, James.</h2>
             <p>
-              <strong>SymbioteOS v21.0 (Law 30 Conformal Covariance, Organ 43 Lorentz H^16, Organ 44 Mamba Lookahead + REFRAIN &amp; Organ 45 Self-Healing Crucible)</strong> is online with full <code>k=8</code> exclusive-GPU <code>Qwen4-55.5B-CORTEX-v2</code> (<code>-c 16384</code>, exact REFRAIN thinking cap),
-              air-gapped CPU BF16 <code>Mamba-370M</code> (<code>0 MB</code> GPU VRAM), <strong>0% bracket-violation Mondrian Venn-Abers</strong>, <strong>3-Channel Shiryaev-Roberts E-Detectors</strong>, <strong>15 permanent OBP-QR-1.0 organs</strong>,
-              and <strong>5 Creative Studio Organs (Organs 38..42)</strong>.
+              <strong>SymbioteOS v22.0</strong> is ready. Speak naturally, think through big ideas, build visuals, or run exact math and logic.
+              Every guard, dual-species sensor, cellular sheaf check, and cryptographic proof runs quietly under the hood and lives in the <strong>Telemetry</strong> and <strong>X-Ray &amp; OVIP</strong> tabs whenever you want to inspect it.
             </p>
             <div class="starter-grid">
               <div class="starter-card" onclick="usePrompt('Create a 3-piece Creative Studio showcase: (1) use Organ39_DiagramSVG mindmap mode to map SymbioteOS v17 Law 29, (2) use Organ40_ImageStudio cosmic_horizon preset in hyperion palette for a high-res PNG, and (3) use Organ42_CreativeCanvas to build an interactive 3-slide glass deck summarizing what we unlocked.')">
@@ -759,15 +772,15 @@
             <button class="mode-opt" data-mode="fast" onclick="setThinkMode('fast')">Fast</button>
             <button class="mode-opt deep" data-mode="deep" onclick="setThinkMode('deep')">Deep</button>
           </div>
-          <textarea id="input" rows="1" placeholder="Ask SymbioteOS v21.0 anything..."></textarea>
+          <textarea id="input" rows="1" placeholder="Talk with Symbiote..."></textarea>
           <button class="dock-btn" id="micBtn" onclick="toggleMic()" title="Voice Input (Speech-to-Text)">Mic</button>
           <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
         </div>
 
         <div class="dock-foot">
-          <span id="microStatus">Online | SymbioteOS v21.0 Law 30 + Organ 43 H^16 + Organ 44 REFRAIN + Organ 45 Crucible (k=8 Full, -c 16384)</span>
+          <span id="microStatus">Online · Ready</span>
           <div style="display:flex;align-items:center;gap:14px">
-            <label><input type="checkbox" id="autoExpandTel" /> Auto-expand telemetry</label>
+            <label><input type="checkbox" id="autoExpandTel" /> Show glass-box details</label>
             <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..7 Tabs</span>
           </div>
         </div>
@@ -958,6 +971,16 @@
               <canvas id="cartographyCanvas" class="spatial-canvas" width="480" height="220"></canvas>
               <div class="sub-val" id="cartSub" style="margin-top:6px">X: Qwen4 open_p | Y: Mamba open_p | Top-right amber box = Co-Signing Zone</div>
             </div>
+          </div>
+
+          <!-- v22.0 Organ 46: Cellular Sheaf Laplacian (L_F) Live Sensor Graph -->
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <h3 style="margin:0">Organ 46 (Law 31): Cellular Sheaf Laplacian Sensor Graph (L_F = delta^T W delta)</h3>
+              <span class="pill GREEN" id="sheafVerdictPill">HARMONIC CONSENSUS (E=0.000)</span>
+            </div>
+            <canvas id="sheafCanvas" class="spatial-canvas" width="960" height="210"></canvas>
+            <div class="sub-val" id="sheafSub" style="margin-top:6px">5 sensor stalks glued across 7 weighted restriction edges (Green = H^0 Harmonic Consensus | Amber = Mild Tension | Red = H^1 Obstruction)</div>
           </div>
 
           <!-- LIVE MULTI-TURN NEURAL OSCILLOSCOPE -->
@@ -1834,6 +1857,9 @@ function syncAllTabs(d) {
   if (d.hyperbolic || (d.sense && d.sense.hyperbolic)) {
     renderPoincareCanvas(d.hyperbolic || d.sense.hyperbolic);
   }
+  if (d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf)) {
+    renderSheafCanvas(d.sheaf || d.law31_sheaf || d.sense.sheaf);
+  }
   if (d.sr_detector) {
     const sp = document.getElementById('srPolicyPill');
     if (sp) {
@@ -2059,7 +2085,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'open-lb') { openMediaLightbox(actEl.dataset.title || '', actEl.dataset.url || '', actEl.dataset.kind || '', null); }
 });
 
-/* ---------- Chat Receipt & Streaming ---------- */
+/* ---------- Chat Receipt & Streaming (v22.0 Calm Human-First Footer + Deep Inspect Drawer) ---------- */
 function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInfo) {
   const q55 = t.sense.qwen55b, sm = t.sense.mamba130m;
   const lo = t.log_odds || t.sense.log_odds || {};
@@ -2069,32 +2095,26 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
   const hyp = t.hyperbolic || (t.sense && t.sense.hyperbolic) || null;
   const la = t.lookahead || (t.sense && t.sense.lookahead) || null;
   const tacr = t.tacr || (t.sense && t.sense.tacr) || null;
+  const sheaf = t.sheaf || (t.sense && t.sense.sheaf) || null;
   const cop = t.copula || null;
   const rBudget = t.reasoning_budget ?? (t.use_thinking ? 1024 : 0);
-  const speedHtml = tokS ? `<span class="pill SPEED">${tokS} tok/s</span>` : '';
-  const organHtml = t.organ_fired ? `<span class="pill ORGAN">${escHtml(t.active_organ)}</span>` : '';
-  const vaPill = va ? `<span class="pill MUTED">VA [${Number(va.p_low).toFixed(2)}, ${Number(va.p_high).toFixed(2)}]</span>` : '';
-  const epPill = sr ? `<span class="pill ${sr.alarm_active ? 'RED' : (sr.caution_active ? 'YELLOW' : 'MUTED')}">SR3 ${Number(sr.max_channel_sr).toFixed(2)}</span>` : '';
-  const hypPill = (hyp && hyp.calibrated) ? `<span class="pill MUTED">H16:${escHtml(hyp.midpoint_cone)}</span>` : '';
-  const modePill = t.use_thinking ? `<span class="pill DEEP">REFRAIN (${rBudget}t)</span>` : `<span class="pill MUTED">System-1 Fast</span>`;
-  const thoughtPill = (thoughtInfo && thoughtInfo.thought_tokens > 0)
-    ? `<span class="pill ${thoughtInfo.thought_status === 'CAPPED' ? 'YELLOW' : 'GREEN'}">Think ${thoughtInfo.thought_tokens}/${thoughtInfo.thought_budget || rBudget} (${thoughtInfo.thought_status})</span>`
-    : '';
-  const spoofPill = (thoughtInfo && thoughtInfo.spoof_blocks_turn > 0)
-    ? `<span class="pill RED">Spoof Blocked: ${thoughtInfo.spoof_blocks_turn}</span>`
-    : '';
-  const trigs = Array.isArray(t.causal_triggers) && t.causal_triggers.length
-    ? `<span class="pill YELLOW">Hard: ${escHtml(t.causal_triggers[0])}</span>`
-    : (Array.isArray(t.soft_warnings) && t.soft_warnings.length
-        ? `<span class="pill MUTED">Band: ${escHtml(t.soft_warnings[0])}</span>`
-        : '');
-  const crossPill = `<span class="pill ${t.sense.cross_state || 'CONVERGED'}">${escHtml(t.sense.cross_state || 'CONVERGED')}</span>`;
   const badge = t.epistemic_badge || (t.organ_fired ? 'VERIFIED' : (t.organ18_state === 'RED' ? 'ABSTAIN' : 'OPEN_CHAT'));
   const calP = t.calibrated_p ?? t.p_correct;
-  const rawP = t.raw_p_correct ?? t.p_correct;
-  const hcPct = t.haircut_pct != null ? ` (-${t.haircut_pct}%)` : '';
-  const badgeLabel = badge === 'VERIFIED' ? `VERIFIED (Organ)` : (badge === 'OPEN_CHAT' ? `OPEN CHAT (Unverified, Cal P=${calP})` : (badge === 'ABSTAIN' ? `ABSTAIN (Organ 18 RED)` : `VERIFY (${t.organ18_state}, Cal P=${calP})`));
-  const latTxt = latencyMs ? `${(latencyMs / 1000).toFixed(1)}s` : 'streaming...';
+  const hs = t.human_status || (
+    badge === 'VERIFIED' ? { label: 'Verified', tone: 'green', hint: 'Backed by a signed deterministic organ check.' }
+    : badge === 'ABSTAIN' ? { label: 'Stopped: Contradiction', tone: 'red', hint: 'Premises are logically contradictory.' }
+    : badge === 'VERIFY' ? { label: 'Checking', tone: 'amber', hint: 'Double-checking with bounded reasoning.' }
+    : { label: 'Clear', tone: 'calm', hint: 'Sensors aligned cleanly.' }
+  );
+  // Keep human status updated immediately when an organ finishes mid-turn
+  const effLabel = badge === 'VERIFIED' ? 'Verified' : (badge === 'ABSTAIN' ? 'Stopped: Contradiction' : hs.label);
+  const effTone = badge === 'VERIFIED' ? 'green' : (badge === 'ABSTAIN' ? 'red' : hs.tone);
+  const effHint = badge === 'VERIFIED' ? 'Backed by a signed deterministic organ check.' : (hs.hint || '');
+
+  const organHtml = t.organ_fired ? `<span class="pill ORGAN">${escHtml(t.active_organ)}</span>` : '';
+  const quietMeta = latencyMs
+    ? `<span class="receipt-meta-quiet">${(latencyMs / 1000).toFixed(1)}s${tokS ? ` · ${tokS} tok/s` : ''}</span>`
+    : `<span class="receipt-meta-quiet">thinking...</span>`;
   const drawerOpen = container.dataset.drawerOpen === '1' || autoExpandTel.checked;
   container.dataset.drawerOpen = drawerOpen ? '1' : '0';
   const sentinelShort = String(t.mamba_model_id || 'mamba-370m-hf').split('/').pop();
@@ -2102,21 +2122,19 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
   container.innerHTML =
     `<div class="receipt-bar">` +
       `<div class="receipt-left">` +
-        `<span class="pill ${badge}">${escHtml(badgeLabel)}</span>` +
-        trigs + crossPill + vaPill + epPill + hypPill + modePill + thoughtPill + spoofPill + organHtml + speedHtml +
-        `<span class="pill MUTED">${latTxt}</span>` +
-        `<span>SHA:${escHtml(t.receipt_sha)}</span>` +
+        `<span class="human-pill tone-${escHtml(effTone)}" title="${escHtml(effHint)}"><span class="hdot"></span>${escHtml(effLabel)}</span>` +
+        organHtml + quietMeta +
       `</div>` +
       `<div class="receipt-right">` +
         `<button class="mini-btn" data-role="pin">Pin</button>` +
         `<button class="mini-btn" data-role="copy">Copy</button>` +
-        `<button class="mini-btn" data-role="toggle">Telemetry ${drawerOpen ? '&#9652;' : '&#9662;'}</button>` +
+        `<button class="mini-btn" data-role="toggle">Inspect ${drawerOpen ? '&#9652;' : '&#9662;'}</button>` +
       `</div>` +
     `</div>` +
     `<div class="tel-drawer ${drawerOpen ? 'open' : ''}">` +
       `<div class="tel-box"><div class="k">Qwen4-CORTEX-v2 (GPU k=8, -c 16384) Law 29/30 Mondrian</div><div class="v">${escHtml(q55.organ_coverage || 'OPEN')} | ${escHtml(wp.provenance || ('wire_z=' + (wp.wire_z ?? 0)))} | Mondrian calP=${calP} in ${va ? `[${va.p_low}, ${va.p_high}]` : '--'} (w=${va ? va.epistemic_width : '--'}, ok=${va ? va.bracket_consistent : true})</div></div>` +
       `<div class="tel-box"><div class="k">${escHtml(sentinelShort)} (CPU) + Organ 43 Lorentz H^16 &amp; Organ 44 Lookahead</div><div class="v">shift=${sm.ssm_shift} | H16 d=${hyp ? hyp.geodesic_dist : '--'} mid=${escHtml(hyp ? hyp.midpoint_cone : '--')} (${escHtml(hyp ? hyp.entailment_relation : '--')}) | Lookahead S=${la ? la.epistemic_surprise : '--'} | TACR=${escHtml(tacr ? tacr.verdict : '--')}</div></div>` +
-      `<div class="tel-box"><div class="k">Organ 30 v4 SR-3Ch &amp; Adaptive Copula Hedge</div><div class="v">SR3(Q=${sr ? sr.sr_q : 0}, M=${sr ? sr.sr_m : 0}, X=${sr ? sr.sr_x : 0}) ${escHtml(sr ? sr.adaptation_policy : 'CALM')} | rho_t=${cop ? cop.rho_t : 0.35} cosign=${cop ? cop.cosign_risk : false} | ${escHtml(t.law27_tier || 'TIER_0_FAST')} (${rBudget}t) | sense=${t.sense_ms}ms</div></div>` +
+      `<div class="tel-box"><div class="k">Organ 46 Cellular Sheaf (Law 31) &amp; Organ 30 v4 SR-3Ch</div><div class="v">Sheaf=${escHtml(sheaf ? sheaf.verdict : 'HARMONIC_CONSENSUS')} (E=${sheaf ? sheaf.sheaf_energy : 0}, cons=${sheaf ? sheaf.sheaf_consensus : 1}, edge=${escHtml(sheaf ? sheaf.dominant_edge : 'none')}) | SR3(Q=${sr ? sr.sr_q : 0}, M=${sr ? sr.sr_m : 0}, X=${sr ? sr.sr_x : 0}) ${escHtml(sr ? sr.adaptation_policy : 'CALM')} | rho_t=${cop ? cop.rho_t : 0.35} | ${escHtml(t.law27_tier || 'TIER_0_FAST')} (${rBudget}t) | SHA:${escHtml(t.receipt_sha)}</div></div>` +
     `</div>`;
 
   container.querySelector('[data-role="copy"]').onclick = (e) => copyText(rawReplyGetter(), e.target);
@@ -2132,7 +2150,7 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
     const dr = container.querySelector('.tel-drawer');
     const nowOpen = dr.classList.toggle('open');
     container.dataset.drawerOpen = nowOpen ? '1' : '0';
-    e.target.innerHTML = nowOpen ? 'Telemetry &#9652;' : 'Telemetry &#9662;';
+    e.target.innerHTML = nowOpen ? 'Inspect &#9652;' : 'Inspect &#9662;';
   };
 }
 
@@ -2224,8 +2242,8 @@ async function sendMessage() {
             memSlot.innerHTML = `<div class="mem-recall">Memory Recalled (${payload.recalled_memories.length}): ${payload.recalled_memories.map((m) => `${escHtml(m.text.slice(0, 72))} (cos ${m.cos})`).join(' | ')}</div>`;
           }
           renderReceipt(recWrap, payload, null, null, () => fullReply);
-          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(payload.use_thinking ? `Law 27 Adaptive Thinking (${payload.reasoning_budget || 1024}t cap)...` : `Streaming Qwen4-55.5B Full k=8 (sense ${payload.sense_ms}ms)...`)}</div>`;
-          microStatus.textContent = `Organ 18: ${payload.organ18_state} | ${payload.sense.cross_state} | ${payload.compute_mode} | sense ${payload.sense_ms}ms`;
+          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(payload.use_thinking ? 'Thinking carefully...' : 'Responding...')}</div>`;
+          microStatus.textContent = `${payload.human_status ? payload.human_status.label : 'Active'} · ${payload.use_thinking ? 'Reasoning' : 'Streaming'}`;
         } else if (ev === 'thought') {
           ensureThinkBox(); fullThought += payload.text;
           if (thinkTitle) thinkTitle.textContent = `Law 27 Reasoning Trace (${fullThought.length} chars, budget ${lastTelemetry?.reasoning_budget || 1024}t)`;
@@ -2273,7 +2291,8 @@ async function sendMessage() {
           flushRender(true);
           if (lastTelemetry) {
             renderReceipt(recWrap, lastTelemetry, payload.latency_ms, payload.tok_s, () => fullReply, payload);
-            microStatus.textContent = `Organ 18: ${lastTelemetry.organ18_state} | ${lastTelemetry.sense.cross_state} | ${payload.tok_s} tok/s | sense ${lastTelemetry.sense_ms}ms`;
+            const hl = lastTelemetry.epistemic_badge === 'VERIFIED' ? 'Verified' : (lastTelemetry.human_status ? lastTelemetry.human_status.label : 'Ready');
+            microStatus.textContent = `Online · ${hl} · ${payload.tok_s} tok/s`;
           }
           if (payload.intent_stats) syncAllTabs({ intent_stats: payload.intent_stats });
           if (payload.turn_history) syncAllTabs({ turn_history: payload.turn_history });
@@ -3021,6 +3040,56 @@ function renderCartographyCanvas(pts, rhoT) {
   });
   const sub = document.getElementById('cartSub');
   if (sub) sub.textContent = `Points: ${(pts || []).length} | Online Copula rho_t=${Number(rhoT ?? 0.35).toFixed(3)} | Green=Converged Amber=Co-Sign Red=Disagree`;
+}
+
+function renderSheafCanvas(sh) {
+  const cv = document.getElementById('sheafCanvas');
+  if (!cv || !sh || !Array.isArray(sh.edges)) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#040710'; ctx.fillRect(0, 0, W, H);
+  const pos = {
+    Qwen4: [W * 0.14, H * 0.48],
+    Mamba370M: [W * 0.42, H * 0.22],
+    Organ43_H16: [W * 0.42, H * 0.78],
+    Organ44_Lookahead: [W * 0.68, H * 0.30],
+    WireGuard: [W * 0.86, H * 0.64],
+  };
+  const labels = {
+    Qwen4: 'Qwen4-55.5B (GPU)',
+    Mamba370M: 'Mamba-370M (CPU)',
+    Organ43_H16: 'Organ 43 H^16',
+    Organ44_Lookahead: 'Organ 44 Lookahead',
+    WireGuard: 'Conformal WireGuard',
+  };
+  sh.edges.forEach((ed) => {
+    const p1 = pos[ed.u], p2 = pos[ed.v];
+    if (!p1 || !p2) return;
+    const eVal = Number(ed.energy || 0);
+    const col = eVal >= 0.20 ? '#ef4444' : (eVal >= 0.08 ? '#f59e0b' : '#22c55e');
+    ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]);
+    ctx.strokeStyle = col; ctx.lineWidth = Math.min(5, 1.5 + eVal * 7); ctx.stroke();
+    const mx = 0.5 * (p1[0] + p2[0]), my = 0.5 * (p1[1] + p2[1]);
+    ctx.fillStyle = 'rgba(4,7,16,0.86)'; ctx.fillRect(mx - 22, my - 8, 44, 15);
+    ctx.fillStyle = col; ctx.font = '10px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(eVal.toFixed(3), mx, my + 3);
+  });
+  Object.entries(pos).forEach(([k, [x, y]]) => {
+    ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a'; ctx.fill();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = '#e2e8f0'; ctx.font = '10.5px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(labels[k] || k, x, y + 30);
+  });
+  ctx.textAlign = 'left';
+  const pill = document.getElementById('sheafVerdictPill');
+  if (pill) {
+    pill.textContent = `${sh.verdict || 'HARMONIC_CONSENSUS'} (E=${Number(sh.sheaf_energy || 0).toFixed(3)}, cons=${Number(sh.sheaf_consensus || 1).toFixed(3)})`;
+    pill.className = `pill ${sh.verdict === 'H1_OBSTRUCTION' ? 'RED' : (sh.verdict === 'MILD_SHEAF_TENSION' ? 'YELLOW' : 'GREEN')}`;
+  }
+  const sub = document.getElementById('sheafSub');
+  if (sub) sub.textContent = `H^0 dim=${sh.h0_dim ?? 7} | Spectral gap=${sh.spectral_gap ?? 0} | Top edge=${sh.dominant_edge || 'none'} (${sh.dominant_edge_energy ?? 0}) | Trap=${sh.orthogonal_consensus_trap ? 'YES' : 'NO'}`;
 }
 
 async function runOrgan45Crucible() {

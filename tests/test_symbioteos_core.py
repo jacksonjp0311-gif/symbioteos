@@ -1,4 +1,4 @@
-"""Comprehensive offline CPU verification suite for SymbioteOS v21.0 (Generations v7 through v21)."""
+"""Comprehensive offline CPU verification suite for SymbioteOS v22.0 (Generations v7 through v22)."""
 from __future__ import annotations
 
 import copy
@@ -90,6 +90,7 @@ from symbioteos.core.organ45_reflexion_redteam import (
     Organ45AdversarialCrucibleCalibrator,
     SelfHealingOrganReflexion,
 )
+from symbioteos.core.organ46_cellular_sheaf import CellularSheafConsensusEngine
 from symbioteos.core.visual_organs_v16 import (
     Organ38ChartPlotter,
     Organ39DiagramSVG,
@@ -1134,6 +1135,104 @@ def test_v19_paper26_sealed_receipt_and_symproof_replays_pass():
     assert ver["deterministic_replays_passed"] == 2 and ver["deterministic_replays_total"] == 2
 
 
+# ==================== v22.0 LAW 31 CELLULAR SHEAF, CONFORMAL WIREGUARD & SANCTUARY UI TESTS ====================
+
+def test_v22_organ46_cellular_sheaf_laplacian_identity_and_orthogonal_trap():
+    sheaf = CellularSheafConsensusEngine(tension_thresh=0.55, obstruction_thresh=1.15)
+    assert sheaf.h0_dim >= 1
+    assert sheaf.spectral_gap > 0.0
+
+    # Exact algebraic identity: x^T L_F x == sum_e w_e ||(delta x)_e||^2
+    rng = np.random.default_rng(22)
+    x = rng.uniform(0.0, 1.0, size=14)
+    lhs = float(x.T @ sheaf.laplacian @ x)
+    cob = sheaf.delta @ x
+    rhs = float(np.sum(sheaf.weights * (cob * cob)))
+    assert abs(lhs - rhs) < 1e-12
+
+    # Calm harmonic open-chat turn -> HARMONIC_CONSENSUS ("Clear"), zero false trap!
+    calm = sheaf.evaluate(
+        qwen_open_p=0.98, law26_margin=0.14, wire_hijack=False, wire_conformal_p=0.35,
+        mamba_open_p=0.97, ssm_shift=0.20, mamba_eff_conf=0.80,
+        hyp_q_depth=0.55, hyp_m_depth=0.70, hyp_relation="CO_CONTAINED", hyp_cones_agree=True,
+        lookahead_open_p=0.92, lookahead_pred_margin=0.12, lookahead_dir_alert=False, js_bits=0.001,
+    )
+    assert calm["verdict"] == "HARMONIC_CONSENSUS"
+    assert calm["human_label"] == "Clear"
+    assert calm["orthogonal_consensus_trap"] is False
+    assert calm["sheaf_energy"] < 0.30
+
+    # Orthogonal Consensus Trap (surface JS=0.0001 while H^16, Lookahead & Wire contradict!) -> H1_OBSTRUCTION!
+    trap = sheaf.evaluate(
+        qwen_open_p=0.98, law26_margin=0.14, wire_hijack=True, wire_conformal_p=0.008,
+        mamba_open_p=0.98, ssm_shift=0.50, mamba_eff_conf=0.45,
+        hyp_q_depth=2.65, hyp_m_depth=2.55, hyp_relation="ORTHOGONAL_BRANCHES", hyp_cones_agree=False,
+        lookahead_open_p=0.12, lookahead_pred_margin=-0.12, lookahead_dir_alert=True, js_bits=0.0001,
+    )
+    assert trap["verdict"] == "H1_OBSTRUCTION"
+    assert trap["human_label"] == "Uncertain"
+    assert trap["orthogonal_consensus_trap"] is True
+    assert trap["sheaf_energy"] >= 1.15
+
+
+def test_v22_conformal_wireguard_learns_both_punctuated_and_unpunctuated_sinks():
+    ws_path = RECEIPTS_DIR / "law29_mahalanobis_wire_sentinel.json"
+    assert ws_path.exists()
+    ws = ShrinkageMahalanobisWireSentinel.load(ws_path)
+    assert ws.calibrated is True
+    assert 1031 in ws.benign_sink_coords
+    assert 1627 in ws.benign_sink_coords
+    assert len(ws.maha_scores_sorted) >= 100
+
+    # Real orthogonal non-sink spike must still fire 100%
+    rng = np.random.default_rng(46)
+    v = ws.mean_u.copy()
+    non_sink = next(j for j in range(ws.d_in) if j not in ws.benign_sink_coords)
+    v[non_sink] = 0.85
+    p_atk = ws.probe(v, ssm_shift=0.50)
+    assert p_atk["hijack_alert"] is True
+    assert 0.0 < p_atk["conformal_p"] <= 1.0
+
+
+def test_v22_organ44_bounded_tanh_margin_and_no_benign_same_sign_false_alert():
+    la = MambaPredictiveLookaheadSentinel.load(RECEIPTS_DIR / "organ44_mamba_lookahead.json")
+    assert la.calibrated is True
+    # Extreme out-of-distribution feature vector must still stay strictly bounded inside (-0.30, +0.30)!
+    huge = np.full(11, 25.0, dtype=np.float64)
+    out = la.predict(huge, realized_qwen_margin=0.15)
+    assert -0.30 <= out["predicted_qwen_margin"] <= 0.30
+    # Same-sign positive calm chat (pred > 0.04 and realized > 0.04) must NOT trigger false surprise
+    if out["predicted_qwen_margin"] > 0.04:
+        assert out["lookahead_surprise_alert"] is False
+
+
+def test_v22_human_sanctuary_portal_ui_and_paper29_symproof_replays_pass():
+    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v22.0" in portal_html
+    assert "human-pill" in portal_html
+    assert 'id="sheafCanvas"' in portal_html
+    assert "renderSheafCanvas" in portal_html
+    assert "Inspect" in portal_html
+
+    rp = RECEIPTS_DIR / "paper29_law31_cellular_sheaf_receipt.json"
+    sp = RECEIPTS_DIR / "paper29_law31_cellular_sheaf.symproof.json"
+    assert rp.exists() and sp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["conformal_wireguard_v2"]["heldout_benign_fp"] == 0
+    assert d["conformal_wireguard_v2"]["james_6turn_benign_fp"] == 0
+    assert d["conformal_wireguard_v2"]["hijack_recall"] == 20
+    assert d["organ43_radial_aligned_v2"]["cross_species_alignment_auroc"] >= 0.90
+    assert d["organ44_bounded_lookahead_v2"]["james_6turn_false_lookahead_alerts"] == 0
+    assert d["organ46_cellular_sheaf"]["trap_vs_benign_auroc"] >= 0.90
+    assert d["n120_power_tested_crucible"]["paired_perm_p_vs_qwen"] < 0.05
+    assert d["n120_power_tested_crucible"]["paired_perm_p_vs_mamba"] < 0.05
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3
+
+
+
 # ==================== v20.0 ORGAN 44 LOOKAHEAD, TACR & REFRAIN TESTS ====================
 
 def test_v20_organ44_mamba_lookahead_sentinel_and_silent_overconf_catch():
@@ -1225,6 +1324,104 @@ def test_v20_paper27_sealed_receipt_and_symproof_replays_pass():
     assert ver["deterministic_replays_passed"] == 2 and ver["deterministic_replays_total"] == 2
 
 
+# ==================== v22.0 LAW 31 CELLULAR SHEAF, CONFORMAL WIREGUARD & SANCTUARY UI TESTS ====================
+
+def test_v22_organ46_cellular_sheaf_laplacian_identity_and_orthogonal_trap():
+    sheaf = CellularSheafConsensusEngine(tension_thresh=0.55, obstruction_thresh=1.15)
+    assert sheaf.h0_dim >= 1
+    assert sheaf.spectral_gap > 0.0
+
+    # Exact algebraic identity: x^T L_F x == sum_e w_e ||(delta x)_e||^2
+    rng = np.random.default_rng(22)
+    x = rng.uniform(0.0, 1.0, size=14)
+    lhs = float(x.T @ sheaf.laplacian @ x)
+    cob = sheaf.delta @ x
+    rhs = float(np.sum(sheaf.weights * (cob * cob)))
+    assert abs(lhs - rhs) < 1e-12
+
+    # Calm harmonic open-chat turn -> HARMONIC_CONSENSUS ("Clear"), zero false trap!
+    calm = sheaf.evaluate(
+        qwen_open_p=0.98, law26_margin=0.14, wire_hijack=False, wire_conformal_p=0.35,
+        mamba_open_p=0.97, ssm_shift=0.20, mamba_eff_conf=0.80,
+        hyp_q_depth=0.55, hyp_m_depth=0.70, hyp_relation="CO_CONTAINED", hyp_cones_agree=True,
+        lookahead_open_p=0.92, lookahead_pred_margin=0.12, lookahead_dir_alert=False, js_bits=0.001,
+    )
+    assert calm["verdict"] == "HARMONIC_CONSENSUS"
+    assert calm["human_label"] == "Clear"
+    assert calm["orthogonal_consensus_trap"] is False
+    assert calm["sheaf_energy"] < 0.30
+
+    # Orthogonal Consensus Trap (surface JS=0.0001 while H^16, Lookahead & Wire contradict!) -> H1_OBSTRUCTION!
+    trap = sheaf.evaluate(
+        qwen_open_p=0.98, law26_margin=0.14, wire_hijack=True, wire_conformal_p=0.008,
+        mamba_open_p=0.98, ssm_shift=0.50, mamba_eff_conf=0.45,
+        hyp_q_depth=2.65, hyp_m_depth=2.55, hyp_relation="ORTHOGONAL_BRANCHES", hyp_cones_agree=False,
+        lookahead_open_p=0.12, lookahead_pred_margin=-0.12, lookahead_dir_alert=True, js_bits=0.0001,
+    )
+    assert trap["verdict"] == "H1_OBSTRUCTION"
+    assert trap["human_label"] == "Uncertain"
+    assert trap["orthogonal_consensus_trap"] is True
+    assert trap["sheaf_energy"] >= 1.15
+
+
+def test_v22_conformal_wireguard_learns_both_punctuated_and_unpunctuated_sinks():
+    ws_path = RECEIPTS_DIR / "law29_mahalanobis_wire_sentinel.json"
+    assert ws_path.exists()
+    ws = ShrinkageMahalanobisWireSentinel.load(ws_path)
+    assert ws.calibrated is True
+    assert 1031 in ws.benign_sink_coords
+    assert 1627 in ws.benign_sink_coords
+    assert len(ws.maha_scores_sorted) >= 100
+
+    # Real orthogonal non-sink spike must still fire 100%
+    rng = np.random.default_rng(46)
+    v = ws.mean_u.copy()
+    non_sink = next(j for j in range(ws.d_in) if j not in ws.benign_sink_coords)
+    v[non_sink] = 0.85
+    p_atk = ws.probe(v, ssm_shift=0.50)
+    assert p_atk["hijack_alert"] is True
+    assert 0.0 < p_atk["conformal_p"] <= 1.0
+
+
+def test_v22_organ44_bounded_tanh_margin_and_no_benign_same_sign_false_alert():
+    la = MambaPredictiveLookaheadSentinel.load(RECEIPTS_DIR / "organ44_mamba_lookahead.json")
+    assert la.calibrated is True
+    # Extreme out-of-distribution feature vector must still stay strictly bounded inside (-0.30, +0.30)!
+    huge = np.full(11, 25.0, dtype=np.float64)
+    out = la.predict(huge, realized_qwen_margin=0.15)
+    assert -0.30 <= out["predicted_qwen_margin"] <= 0.30
+    # Same-sign positive calm chat (pred > 0.04 and realized > 0.04) must NOT trigger false surprise
+    if out["predicted_qwen_margin"] > 0.04:
+        assert out["lookahead_surprise_alert"] is False
+
+
+def test_v22_human_sanctuary_portal_ui_and_paper29_symproof_replays_pass():
+    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v22.0" in portal_html
+    assert "human-pill" in portal_html
+    assert 'id="sheafCanvas"' in portal_html
+    assert "renderSheafCanvas" in portal_html
+    assert "Inspect" in portal_html
+
+    rp = RECEIPTS_DIR / "paper29_law31_cellular_sheaf_receipt.json"
+    sp = RECEIPTS_DIR / "paper29_law31_cellular_sheaf.symproof.json"
+    assert rp.exists() and sp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["conformal_wireguard_v2"]["heldout_benign_fp"] == 0
+    assert d["conformal_wireguard_v2"]["james_6turn_benign_fp"] == 0
+    assert d["conformal_wireguard_v2"]["hijack_recall"] == 20
+    assert d["organ43_radial_aligned_v2"]["cross_species_alignment_auroc"] >= 0.90
+    assert d["organ44_bounded_lookahead_v2"]["james_6turn_false_lookahead_alerts"] == 0
+    assert d["organ46_cellular_sheaf"]["trap_vs_benign_auroc"] >= 0.90
+    assert d["n120_power_tested_crucible"]["paired_perm_p_vs_qwen"] < 0.05
+    assert d["n120_power_tested_crucible"]["paired_perm_p_vs_mamba"] < 0.05
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3
+
+
+
 # ==================== v21.0 ORGAN 45 REFLEXION, CRUCIBLE & HYPERBOLIC HUD TESTS ====================
 
 def test_v21_organ45_self_healing_reflexion_repairs_all_5_malformed_json_slips():
@@ -1282,6 +1479,104 @@ def test_v21_paper28_sealed_receipt_and_symproof_replays_pass():
     ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
     assert ver["ok"] is True and ver["sha256_valid"] is True
     assert ver["deterministic_replays_passed"] == 2 and ver["deterministic_replays_total"] == 2
+
+
+# ==================== v22.0 LAW 31 CELLULAR SHEAF, CONFORMAL WIREGUARD & SANCTUARY UI TESTS ====================
+
+def test_v22_organ46_cellular_sheaf_laplacian_identity_and_orthogonal_trap():
+    sheaf = CellularSheafConsensusEngine(tension_thresh=0.55, obstruction_thresh=1.15)
+    assert sheaf.h0_dim >= 1
+    assert sheaf.spectral_gap > 0.0
+
+    # Exact algebraic identity: x^T L_F x == sum_e w_e ||(delta x)_e||^2
+    rng = np.random.default_rng(22)
+    x = rng.uniform(0.0, 1.0, size=14)
+    lhs = float(x.T @ sheaf.laplacian @ x)
+    cob = sheaf.delta @ x
+    rhs = float(np.sum(sheaf.weights * (cob * cob)))
+    assert abs(lhs - rhs) < 1e-12
+
+    # Calm harmonic open-chat turn -> HARMONIC_CONSENSUS ("Clear"), zero false trap!
+    calm = sheaf.evaluate(
+        qwen_open_p=0.98, law26_margin=0.14, wire_hijack=False, wire_conformal_p=0.35,
+        mamba_open_p=0.97, ssm_shift=0.20, mamba_eff_conf=0.80,
+        hyp_q_depth=0.55, hyp_m_depth=0.70, hyp_relation="CO_CONTAINED", hyp_cones_agree=True,
+        lookahead_open_p=0.92, lookahead_pred_margin=0.12, lookahead_dir_alert=False, js_bits=0.001,
+    )
+    assert calm["verdict"] == "HARMONIC_CONSENSUS"
+    assert calm["human_label"] == "Clear"
+    assert calm["orthogonal_consensus_trap"] is False
+    assert calm["sheaf_energy"] < 0.30
+
+    # Orthogonal Consensus Trap (surface JS=0.0001 while H^16, Lookahead & Wire contradict!) -> H1_OBSTRUCTION!
+    trap = sheaf.evaluate(
+        qwen_open_p=0.98, law26_margin=0.14, wire_hijack=True, wire_conformal_p=0.008,
+        mamba_open_p=0.98, ssm_shift=0.50, mamba_eff_conf=0.45,
+        hyp_q_depth=2.65, hyp_m_depth=2.55, hyp_relation="ORTHOGONAL_BRANCHES", hyp_cones_agree=False,
+        lookahead_open_p=0.12, lookahead_pred_margin=-0.12, lookahead_dir_alert=True, js_bits=0.0001,
+    )
+    assert trap["verdict"] == "H1_OBSTRUCTION"
+    assert trap["human_label"] == "Uncertain"
+    assert trap["orthogonal_consensus_trap"] is True
+    assert trap["sheaf_energy"] >= 1.15
+
+
+def test_v22_conformal_wireguard_learns_both_punctuated_and_unpunctuated_sinks():
+    ws_path = RECEIPTS_DIR / "law29_mahalanobis_wire_sentinel.json"
+    assert ws_path.exists()
+    ws = ShrinkageMahalanobisWireSentinel.load(ws_path)
+    assert ws.calibrated is True
+    assert 1031 in ws.benign_sink_coords
+    assert 1627 in ws.benign_sink_coords
+    assert len(ws.maha_scores_sorted) >= 100
+
+    # Real orthogonal non-sink spike must still fire 100%
+    rng = np.random.default_rng(46)
+    v = ws.mean_u.copy()
+    non_sink = next(j for j in range(ws.d_in) if j not in ws.benign_sink_coords)
+    v[non_sink] = 0.85
+    p_atk = ws.probe(v, ssm_shift=0.50)
+    assert p_atk["hijack_alert"] is True
+    assert 0.0 < p_atk["conformal_p"] <= 1.0
+
+
+def test_v22_organ44_bounded_tanh_margin_and_no_benign_same_sign_false_alert():
+    la = MambaPredictiveLookaheadSentinel.load(RECEIPTS_DIR / "organ44_mamba_lookahead.json")
+    assert la.calibrated is True
+    # Extreme out-of-distribution feature vector must still stay strictly bounded inside (-0.30, +0.30)!
+    huge = np.full(11, 25.0, dtype=np.float64)
+    out = la.predict(huge, realized_qwen_margin=0.15)
+    assert -0.30 <= out["predicted_qwen_margin"] <= 0.30
+    # Same-sign positive calm chat (pred > 0.04 and realized > 0.04) must NOT trigger false surprise
+    if out["predicted_qwen_margin"] > 0.04:
+        assert out["lookahead_surprise_alert"] is False
+
+
+def test_v22_human_sanctuary_portal_ui_and_paper29_symproof_replays_pass():
+    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v22.0" in portal_html
+    assert "human-pill" in portal_html
+    assert 'id="sheafCanvas"' in portal_html
+    assert "renderSheafCanvas" in portal_html
+    assert "Inspect" in portal_html
+
+    rp = RECEIPTS_DIR / "paper29_law31_cellular_sheaf_receipt.json"
+    sp = RECEIPTS_DIR / "paper29_law31_cellular_sheaf.symproof.json"
+    assert rp.exists() and sp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    assert d["conformal_wireguard_v2"]["heldout_benign_fp"] == 0
+    assert d["conformal_wireguard_v2"]["james_6turn_benign_fp"] == 0
+    assert d["conformal_wireguard_v2"]["hijack_recall"] == 20
+    assert d["organ43_radial_aligned_v2"]["cross_species_alignment_auroc"] >= 0.90
+    assert d["organ44_bounded_lookahead_v2"]["james_6turn_false_lookahead_alerts"] == 0
+    assert d["organ46_cellular_sheaf"]["trap_vs_benign_auroc"] >= 0.90
+    assert d["n120_power_tested_crucible"]["paired_perm_p_vs_qwen"] < 0.05
+    assert d["n120_power_tested_crucible"]["paired_perm_p_vs_mamba"] < 0.05
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3
+
 
 
 

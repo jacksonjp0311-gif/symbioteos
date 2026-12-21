@@ -107,10 +107,10 @@
 
   /* ==================== TOP GLASS COCKPIT BAR ==================== */
   .topbar {
-    height: 58px; flex-shrink: 0; padding: 0 18px;
+    height: 58px; flex-shrink: 0; padding: 0 14px;
     background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
     border-bottom: 1px solid var(--border);
-    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; z-index: 40;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; z-index: 40;
   }
 
   .top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -150,9 +150,9 @@
     background: rgba(8, 12, 22, 0.72); border: 1px solid var(--border); border-radius: 12px;
   }
   .tab-btn {
-    display: inline-flex; align-items: center; gap: 7px;
+    display: inline-flex; align-items: center; gap: 5px;
     background: transparent; border: 1px solid transparent; color: var(--muted);
-    padding: 6px 14px; border-radius: 9px; font-size: 12.8px; font-weight: 600;
+    padding: 6px 10px; border-radius: 9px; font-size: 12.2px; font-weight: 600;
     cursor: pointer; transition: all 0.2s var(--ease); white-space: nowrap;
   }
   .tab-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
@@ -2480,7 +2480,7 @@ async function loadXrayTab() {
     const pal = await rPal.json();
     const body = document.getElementById('xrAtlasBody');
     if (body) {
-      const models = Array.isArray(at.models) ? at.models : [];
+      const models = Array.isArray(at.atlas_models) ? at.atlas_models : (Array.isArray(at.models) ? at.models : []);
       const rows = [];
       if (at.local_qwen4) {
         const lq = at.local_qwen4;
@@ -2494,13 +2494,15 @@ async function loadXrayTab() {
         );
       }
       models.forEach((m) => {
+        const rVal = m.r_eff_norm != null ? Number(m.r_eff_norm).toFixed(3) : (m.mean_r_eff_frac != null ? Number(m.mean_r_eff_frac).toFixed(3) : '--');
+        const geoFdr = m.geometric_fdr_hits ?? m.geo_fdr_hits ?? 0;
         rows.push(
           `<tr>` +
-            `<td>${escHtml(m.repo || m.model || m.id || 'MoE')}</td>` +
-            `<td>${escHtml(m.region || m.family || '--')}</td>` +
-            `<td>${m.n_layers ?? m.layers ?? '--'}</td>` +
-            `<td>${m.mean_r_eff_frac != null ? Number(m.mean_r_eff_frac).toFixed(3) : '--'}</td>` +
-            `<td>${m.geo_fdr_hits ?? 0}</td>` +
+            `<td>${escHtml(m.repo || m.slug || m.model || 'MoE')}</td>` +
+            `<td>${escHtml(m.origin ? `${m.origin} / ${m.family || ''}` : (m.family || '--'))}</td>` +
+            `<td>${m.layers ?? m.n_layers ?? '--'}</td>` +
+            `<td>${rVal}</td>` +
+            `<td>${geoFdr}/${m.layers ?? '--'}</td>` +
             `<td><span class="pill MUTED">SEALED</span></td>` +
           `</tr>`
         );
@@ -2574,7 +2576,7 @@ async function runNullGateDemo() {
   const d = await r.json();
   if (d.ok) {
     const res = d.result;
-    out.innerHTML = `<div class="timeline-item kind-MEMORY"><div><span class="pill ${res.passed_null ? 'GREEN' : 'YELLOW'}">${escHtml(res.epistemic_label)}</span> <strong style="color:#fff">${escHtml(res.claim_name)}</strong><div style="color:#dbeafe;margin-top:3px">delta=${res.observed_delta} | p_perm=${res.p_perm} (B=${res.n_perm}) | SHA ${escHtml(res.receipt_sha256)}</div></div></div>`;
+    out.innerHTML = `<div class="timeline-item kind-MEMORY"><div><span class="pill ${res.passed_null ? 'GREEN' : 'YELLOW'}">${escHtml(res.epistemic_label)}</span> <strong style="color:#fff">${escHtml(res.claim_name)}</strong><div style="color:#dbeafe;margin-top:3px">delta=${res.raw_diff ?? res.observed_delta ?? '--'} | p_perm=${res.raw_p_perm ?? res.p_perm ?? '--'} (B=${res.n_perm}) | SHA ${escHtml(res.receipt_sha256)}</div></div></div>`;
   }
 }
 

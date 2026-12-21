@@ -2123,8 +2123,9 @@ class SymbioteSafeFlagshipEngine:
         # Score Cross-Species Pre-Execution Intent Prediction!
         self.record_intent_outcome(p_intent_qwen, p_intent_mamba, any_organ_fired, user_message)
 
-        cap_thresh = int(reasoning_budget * 0.96) if reasoning_budget > 0 else 999999
-        thought_status = "CAPPED" if (reasoning_budget > 0 and thought_chunks >= cap_thresh) else ("CLEAN" if thought_chunks > 0 else "OFF")
+        eff_budget = max(reasoning_budget, 1024) if (reasoning_budget > 0 and thought_chunks > reasoning_budget) else reasoning_budget
+        cap_thresh = int(eff_budget * 0.96) if eff_budget > 0 else 999999
+        thought_status = "CAPPED" if (eff_budget > 0 and thought_chunks >= cap_thresh) else ("CLEAN" if thought_chunks > 0 else "OFF")
         gen_sec = max(0.05, time.perf_counter() - t_gen)
         lat_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         tok_s = round(n_chunks / gen_sec, 1)
@@ -2137,7 +2138,7 @@ class SymbioteSafeFlagshipEngine:
             "latency_ms": lat_ms,
             "tok_s": tok_s,
             "thought_tokens": thought_chunks,
-            "thought_budget": reasoning_budget,
+            "thought_budget": eff_budget,
             "law27_tier": l27.tier,
             "thought_status": thought_status,
             "spoof_blocks_turn": spoof_blocks_turn,

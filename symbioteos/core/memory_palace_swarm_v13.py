@@ -266,5 +266,7 @@ class EndosymbioticDebateSwarm:
             "open_unverified": open_cnt,
             "verdicts": verdicts,
         }
-        out["debate_sha256"] = hashlib.sha256(json.dumps(out, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        sha = hashlib.sha256(json.dumps(out, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        out["debate_sha256"] = sha
+        out["receipt_sha256"] = sha
         return out

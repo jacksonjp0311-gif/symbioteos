@@ -894,7 +894,7 @@
               <div class="meter"><div class="fill-amber" id="telQ55Bar" style="width:0%"></div></div>
             </div>
             <div class="panel">
-              <h3>Mamba-130M (CPU BF16 ~40ms)</h3>
+              <h3 id="telMambaTitle">Mamba-370M (CPU AVX-512 BF16)</h3>
               <div class="big-val" id="telMambaVal">--</div>
               <div class="sub-val" id="telMambaSub">Shift-weighted effective confidence</div>
               <div class="meter"><div class="fill-cyan" id="telMambaBar" style="width:0%"></div></div>
@@ -1770,6 +1770,8 @@ function syncAllTabs(d) {
     const is370 = String(d.mamba_model_id).includes('370m');
     document.getElementById('btnSent130')?.classList.toggle('active', !is370);
     document.getElementById('btnSent370')?.classList.toggle('active', is370);
+    const mt = document.getElementById('telMambaTitle');
+    if (mt) mt.textContent = is370 ? 'Mamba-370M (CPU AVX-512 BF16)' : 'Mamba-130M (CPU AVX-512 BF16)';
   }
   if (d.intent_stats && typeof d.intent_stats.n === 'number') {
     const is = d.intent_stats;
@@ -2245,6 +2247,8 @@ async function sendMessage() {
             lastTelemetry.active_organ = payload.organ;
             lastTelemetry.organ_fired = true;
             if (payload.epistemic_badge) lastTelemetry.epistemic_badge = payload.epistemic_badge;
+            if (payload.venn_abers) lastTelemetry.venn_abers = payload.venn_abers;
+            if (typeof payload.p_correct === 'number') lastTelemetry.p_correct = payload.p_correct;
             renderReceipt(recWrap, lastTelemetry, null, null, () => fullReply);
           }
           const hopLbl = payload.hop ? `Hop #${payload.hop} · ` : '';
@@ -2948,27 +2952,41 @@ function renderPoincareCanvas(hyp) {
   const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.42;
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#040710'; ctx.fillRect(0, 0, W, H);
-  [1.0, 0.72, 0.36].forEach((f, idx) => {
+  // Concentric Lorentzian radial specificity rings: L0 OpenChat, L1 Domain, L2 Organ Leaf
+  [[1.0, 'L2 Leaf', 'rgba(56,189,248,0.48)'], [0.72, 'L1 Domain', 'rgba(148,163,184,0.22)'], [0.36, 'L0 Chat', 'rgba(148,163,184,0.22)']].forEach(([f, tag, col], idx) => {
     ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, Math.PI * 2);
-    ctx.strokeStyle = idx === 0 ? 'rgba(56,189,248,0.45)' : 'rgba(148,163,184,0.18)';
-    ctx.lineWidth = idx === 0 ? 1.6 : 1; ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = idx === 0 ? 1.6 : 1; ctx.stroke();
+    ctx.fillStyle = 'rgba(148,163,184,0.55)'; ctx.font = '9px monospace';
+    ctx.fillText(tag, cx + 4, cy - R * f + 10);
   });
-  const toXY = (pt) => {
+  // Preserve exact hyperbolic radial depth rho = tanh(r / 2) in B^2 while keeping angular separation!
+  const toXY = (pt, depth, fallbackAng) => {
     const px = Number((pt && pt[0]) || 0), py = Number((pt && pt[1]) || 0);
-    return [cx + Math.max(-0.95, Math.min(0.95, px)) * R, cy - Math.max(-0.95, Math.min(0.95, py)) * R];
+    const mag = Math.hypot(px, py);
+    const ang = mag > 1e-4 ? Math.atan2(py, px) : fallbackAng;
+    const rho = Math.max(0.08, Math.min(0.93, Math.tanh(Math.max(0, Number(depth) || 0) / 2.0)));
+    return [cx + Math.cos(ang) * rho * R, cy - Math.sin(ang) * rho * R];
   };
-  const [qx, qy] = toXY(hyp.q_disk);
-  const [mx, my] = toXY(hyp.m_disk);
-  const [ex, ey] = toXY(hyp.mid_disk);
+  const qDepth = Number(hyp.q_depth || 0.5), mDepth = Number(hyp.m_depth || 0.5);
+  const midDepth = 0.5 * (qDepth + mDepth);
+  const [qx, qy] = toXY(hyp.q_disk, qDepth, -0.5);
+  const [mx, my] = toXY(hyp.m_disk, mDepth, 2.3);
+  const [ex, ey] = toXY(hyp.mid_disk, midDepth, 0.9);
   ctx.beginPath(); ctx.moveTo(qx, qy); ctx.quadraticCurveTo(ex, ey, mx, my);
-  ctx.strokeStyle = 'rgba(167,139,250,0.65)'; ctx.lineWidth = 2; ctx.stroke();
-  const drawPt = (x, y, col, lbl) => {
+  ctx.strokeStyle = 'rgba(167,139,250,0.72)'; ctx.lineWidth = 2; ctx.stroke();
+  const drawPt = (x, y, col, lbl, ox, oy) => {
     ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
-    ctx.fillStyle = '#e2e8f0'; ctx.font = '10px monospace'; ctx.fillText(lbl, x + 8, y + 3);
+    ctx.strokeStyle = '#040710'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = '10px monospace';
+    const tw = ctx.measureText(lbl).width;
+    const lx = Math.max(4, Math.min(W - tw - 8, x + ox));
+    const ly = Math.max(13, Math.min(H - 6, y + oy));
+    ctx.fillStyle = 'rgba(4,7,16,0.82)'; ctx.fillRect(lx - 2, ly - 10, tw + 4, 13);
+    ctx.fillStyle = col; ctx.fillText(lbl, lx, ly);
   };
-  drawPt(qx, qy, '#38bdf8', `Q(${Number(hyp.q_depth || 0).toFixed(2)})`);
-  drawPt(mx, my, '#f59e0b', `M(${Number(hyp.m_depth || 0).toFixed(2)})`);
-  drawPt(ex, ey, '#a78bfa', 'Mid');
+  drawPt(qx, qy, '#38bdf8', `Q(${qDepth.toFixed(2)})`, 9, -6);
+  drawPt(mx, my, '#f59e0b', `M(${mDepth.toFixed(2)})`, 9, 13);
+  drawPt(ex, ey, '#a78bfa', 'Mid', -30, 4);
   const pill = document.getElementById('hypConePill');
   if (pill) pill.textContent = `${hyp.midpoint_cone || 'OpenChat'} (d=${Number(hyp.geodesic_dist || 0).toFixed(2)})`;
   const sub = document.getElementById('hypSub');

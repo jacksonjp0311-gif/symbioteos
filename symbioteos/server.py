@@ -355,7 +355,7 @@ class Qwen4ExclusiveGPURuntime:
         if turbo_k4:
             cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v17.0 llama-server (-c 16384 -np 1 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v21.0 llama-server (-c 16384 -np 1 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(cmd, stdout=self.log_f, stderr=subprocess.STDOUT)
         atexit.register(self.stop)
         for _ in range(120):
@@ -2598,6 +2598,15 @@ class SymbioteSafeFlagshipEngine:
                     p_low=va_pred["p_low"], p_high=va_pred["p_high"], p_va=va_pred["p_va"],
                     turn_sha=turn_hash, source=f"Hop{hop_i+1}:{dyn_res['organ']}",
                 )
+            va_post = None
+            if dyn_res["verifier_status"] == "EXACT_VERIFIED":
+                va_post = self.mondrian_cal.predict(
+                    verdict.p_correct,
+                    stratum="VERIFIED_ORGAN",
+                    has_verified_receipt=True,
+                    organ_eligible=True,
+                )
+                turn_entry["p_correct"] = va_post["calibrated_p"]
             yield ("organ_result", {
                 "hop": hop_i + 1,
                 "organ": dyn_res["organ"],
@@ -2606,6 +2615,8 @@ class SymbioteSafeFlagshipEngine:
                 "exact_value": dyn_res["exact_value"],
                 "summary": dyn_res["summary"],
                 "auto_healed": was_healed,
+                "venn_abers": va_post,
+                "p_correct": va_post["calibrated_p"] if va_post else None,
                 "visual": dyn_res.get("visual"),
                 "calibration_stats": self.get_calibration_stats(),
                 "dag_hops": self.hop_counter,

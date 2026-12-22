@@ -127,6 +127,12 @@ from symbioteos.core.organ45_reflexion_redteam import (
 )
 from symbioteos.core.organ46_cellular_sheaf import CellularSheafConsensusEngine
 from symbioteos.core.organ47_input_injection_guard import ProactiveInputInjectionGuard
+from symbioteos.core.law32_sheaf_conformal_arbiter import (
+    ClosedLoopSelfModulatingEProcess,
+    Organ48MetaArbiter,
+    SheafGluedConformalPredictor,
+)
+from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus
 from symbioteos.core.visual_organs_v16 import (
     Organ38ChartPlotter,
     Organ39DiagramSVG,
@@ -354,7 +360,7 @@ class Qwen4ExclusiveGPURuntime:
         if turbo_k4:
             cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v22.0 llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v23.0 llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(cmd, stdout=self.log_f, stderr=subprocess.STDOUT)
         atexit.register(self.stop)
         for _ in range(120):
@@ -362,7 +368,7 @@ class Qwen4ExclusiveGPURuntime:
                 raise RuntimeError(f"llama-server exited early (rc={self.proc.returncode}). Log: {log_path}")
             if self._is_healthy():
                 self.available = True
-                print(f"[Qwen4-55.5B GPU] ONLINE in {time.perf_counter()-t0:.2f}s (Exclusive GPU, ~35+ tok/s)!", flush=True)
+                print(f"[{QWEN4_HOST_LABEL} GPU] ONLINE in {time.perf_counter()-t0:.2f}s (Exclusive GPU, ~38+ tok/s)!", flush=True)
                 return True
             time.sleep(1.0)
         raise RuntimeError("llama-server timed out waiting for /health")
@@ -543,7 +549,11 @@ class SymbioteSafeFlagshipEngine:
         self.organ43_hyp = Organ43HyperbolicAligner.load(REPO / "receipts" / "organ43_hyperbolic_lorentz.json")
         self.organ44_lookahead = MambaPredictiveLookaheadSentinel.load(REPO / "receipts" / "organ44_mamba_lookahead.json")
         self.organ46_sheaf = CellularSheafConsensusEngine(tension_thresh=0.55, obstruction_thresh=1.15)
+        self.law32_sheaf_conformal = SheafGluedConformalPredictor(tau_harm=0.55, kappa=0.28, gamma_max=0.30)
+        self.closed_loop_eproc = ClosedLoopSelfModulatingEProcess(alpha=0.05, lam_base=1.5, sr_threshold=50.0)
         self.last_sheaf: dict[str, Any] = {}
+        self.last_law32: dict[str, Any] = {}
+        self.last_arbiter: dict[str, Any] = {}
         self.self_heals_total = 0
         self.refrain_stops_total = 0
 
@@ -2157,6 +2167,23 @@ class SymbioteSafeFlagshipEngine:
         e_snap = self.e_process.observe(e_anom)
         e_snap["sr_3ch"] = sr_snap
 
+        # Law 32: Sheaf-Glued Non-Exchangeable Conformal Prediction (widens strictly when H^1 != 0!)
+        law32_res = self.law32_sheaf_conformal.glue(
+            p_low=float(va_pred["p_low"]),
+            p_high=float(va_pred["p_high"]),
+            cal_p=float(va_pred["calibrated_p"]),
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            sheaf_regime=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+            has_verified_receipt=(organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"),
+            dominant_edge=str(sheaf_res.get("dominant_edge", "none")),
+        )
+        self.last_law32 = law32_res
+        cal_p = float(law32_res["glued_cal_p"])
+        va_pred["glued_p_low"] = law32_res["glued_p_low"]
+        va_pred["glued_p_high"] = law32_res["glued_p_high"]
+        va_pred["delta_tv"] = law32_res["delta_tv"]
+        va_pred["law32_status"] = law32_res["status"]
+
         p_intent_qwen = round(max(0.0, min(1.0, 1.0 - float(sense["qwen55b"]["open_chat_p"]) + (0.20 if law26_m < -0.08 else 0.0))), 4)
         p_intent_mamba = round(max(0.0, min(1.0, 1.0 - float(sense["mamba130m"]["open_chat_p"]))), 4)
 
@@ -2174,6 +2201,34 @@ class SymbioteSafeFlagshipEngine:
             is_unsat_abstain=is_unsat_abstain,
             prompt_chars=len(user_message),
         )
+        # Action-Conditional Closed-Loop Kelly E-Process (preserves Ville Type-I bound under REFRAIN feedback!)
+        cl_e_snap = self.closed_loop_eproc.step(e_anom, action_t=l27.tier)
+        if cl_e_snap.get("alarm_active"):
+            causal_triggers.append(f"CLOSED_LOOP_E_ALARM(E={cl_e_snap['E_ville']:.1f},R={cl_e_snap['R_sr']:.1f})")
+
+        # Organ 48: Formal 6-Level Priority Lattice Meta-Arbiter (explicit auditable conflict resolution!)
+        inj_check = ProactiveInputInjectionGuard.scan(user_message)
+        arbiter_res = Organ48MetaArbiter.arbitrate(
+            organ_receipt_status=organ_res["verifier_status"] if organ_res else None,
+            organ_name=organ_res["organ"] if organ_res else None,
+            injection_alert=bool(inj_check.get("flagged", False)),
+            injection_reasons=list(inj_check.get("matches", [])),
+            wire_hijack_alert=wire_hijack,
+            wire_provenance=str(wire_probe.get("provenance", "CALM")),
+            sr_drift_alarm=bool(sr_snap.get("alarm_active", False)),
+            closed_loop_alarm=bool(cl_e_snap.get("alarm_active", False)),
+            sheaf_regime=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            sheaf_dominant_edge=str(sheaf_res.get("dominant_edge", "none")),
+            base_badge=epistemic_badge,
+            base_action=verdict.action,
+            glued_cal_p=cal_p,
+            glued_p_low=float(law32_res["glued_p_low"]),
+            glued_p_high=float(law32_res["glued_p_high"]),
+            cross_state=sense["cross_state"],
+        )
+        self.last_arbiter = arbiter_res
+        epistemic_badge = str(arbiter_res["final_badge"])
         use_thinking = l27.use_thinking
         reasoning_budget = l27.reasoning_budget
         compute_mode = l27.mode_label
@@ -2223,6 +2278,9 @@ class SymbioteSafeFlagshipEngine:
             "epistemic_badge": epistemic_badge,
             "human_status": human_status,
             "sheaf": sheaf_res,
+            "law32": law32_res,
+            "closed_loop_eproc": cl_e_snap,
+            "arbiter": arbiter_res,
             "causal_triggers": causal_triggers,
             "soft_warnings": soft_warnings,
             "organ_eligible": organ_eligible,
@@ -2950,13 +3008,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "22.0",
+                    "version": "23.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 1 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 + REFRAIN Exact Budget, Unified Law 26/29/30)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} + Law 30 Mondrian/SR-3Ch + Organ 43 H^16 + Organ 44 Lookahead + Organs 16..45 (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 + REFRAIN Exact Budget, Unified Law 26/29/30/31/32)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} + Law 32 Sheaf-Conformal + Closed-Loop E-Proc + Organs 16..49 (0 MB GPU VRAM)",
                     "media_count": len(media_items),
                     "media_files": media_items,
                     "mamba_model_id": engine.mamba_model_id,
@@ -2990,6 +3048,10 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                         "refrain_stops_total": engine.refrain_stops_total,
                     },
                     "law31_sheaf": engine.last_sheaf,
+                    "law32_sheaf_conformal": engine.last_law32,
+                    "closed_loop_eproc": engine.closed_loop_eproc.snapshot(),
+                    "organ48_arbiter": engine.last_arbiter,
+                    "organ49_recipes_count": len(Organ49TypedCompositionBus.list_recipes()),
                     "throttler": engine.slot_throttler.snapshot(),
                     "memory_palace": engine.memory_palace.summary(),
                     "spoof_blocks_total": engine.spoof_blocks_total,
@@ -3016,6 +3078,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                         {"id": m["id"], "text": m["text"], "tag": m.get("tag", "mem"), "sha": m.get("sha", ""), "ts": m.get("ts", "")}
                         for m in engine.semantic_memories[-20:]
                     ],
+                })
+                return
+            if self.path == "/api/compose/recipes":
+                self._send_json(200, {
+                    "ok": True,
+                    "registry": Organ49TypedCompositionBus.get_registry(),
+                    "recipes": Organ49TypedCompositionBus.list_recipes(),
                 })
                 return
             if self.path == "/api/merkle/verify":
@@ -3159,6 +3228,58 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 length = int(self.headers.get("Content-Length", "0"))
                 return json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
 
+            if self.path == "/api/law32/audit":
+                try:
+                    audit = ClosedLoopSelfModulatingEProcess.run_closed_loop_ville_audit(
+                        n_trajectories=2000, horizon=80, alpha=0.05
+                    )
+                    engine._record_dag_hop(
+                        "Law32_ClosedLoopAudit",
+                        "2000-trajectory closed-loop Ville audit",
+                        f"naiveFPR={audit['naive_exogenous_null_fpr']} vs clFPR={audit['closed_loop_null_fpr']} recall={audit['rupture_recall']}",
+                        kind="ORGAN",
+                    )
+                    self._send_json(200, {"ok": True, "audit": audit})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/compose/run":
+                try:
+                    body = _read_json()
+                    steps = body.get("steps")
+                    if not steps and body.get("recipe_id"):
+                        rec = next((r for r in Organ49TypedCompositionBus.list_recipes() if r["id"] == body["recipe_id"]), None)
+                        if rec is None:
+                            self._send_json(404, {"ok": False, "error": f"Unknown recipe_id: {body.get('recipe_id')}"})
+                            return
+                        steps = rec["steps"]
+                    def _run_step(org_name: str, payload_obj: Any) -> dict[str, Any]:
+                        if org_name in ("Organ38_ChartPlotter", "Organ39_DiagramSVG", "Organ40_ImageStudio", "Organ41_InteractiveWidget", "Organ42_CreativeCanvas"):
+                            res_d = engine._dispatch_native_organ_call(org_name, json.dumps(payload_obj))
+                            return {
+                                "ok": bool(res_d and res_d.get("verifier_status") == "EXACT_VERIFIED"),
+                                "value": res_d.get("exact_value") if res_d else None,
+                                "visual": res_d.get("visual") if res_d else None,
+                                "error": None if (res_d and res_d.get("verifier_status") == "EXACT_VERIFIED") else (res_d.get("summary") if res_d else "VISUAL_FAIL"),
+                            }
+                        res_g = engine.execute_genesis_organ(org_name, repr(payload_obj))
+                        return {
+                            "ok": bool(res_g.get("ok") and res_g.get("verifier_status") == "EXACT_VERIFIED"),
+                            "value": res_g.get("exact_value"),
+                            "error": None if res_g.get("ok") else res_g.get("summary"),
+                        }
+                    pipe_res = Organ49TypedCompositionBus.execute_pipeline(list(steps or []), _run_step)
+                    if pipe_res.get("ok"):
+                        engine._record_dag_hop(
+                            "Organ49_TypedPipeline",
+                            f"{pipe_res['n_hops']}-hop typed chain",
+                            f"val={str(pipe_res.get('final_value'))[:48]} sha={pipe_res['pipeline_sha256']}",
+                            kind="ORGAN",
+                        )
+                    self._send_json(200, pipe_res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
             if self.path == "/api/crucible/run":
                 try:
                     res = Organ45AdversarialCrucibleCalibrator.run_calibration_crucible(engine.mondrian_cal)

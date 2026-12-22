@@ -1,0 +1,387 @@
+{
+  "schema": "symbioteos.paper30.speculative_draft_shootout.v1",
+  "timestamp_utc": "2026-12-22T02:30:22Z",
+  "target_model": "Qwen4-35B-A3B-CORTEX-v2-Q4_K_M",
+  "draft_model": "unsloth/Qwen3.5-0.8B-GGUF (Qwen3.5-0.8B-Q4_K_M.gguf)",
+  "tokenizer_exact_match": true,
+  "vocab_size": 248077,
+  "n_prompts": 4,
+  "max_tokens": 200,
+  "temperature": 0.0,
+  "summary": {
+    "A_baseline_k8": {
+      "ok": true,
+      "mean_decode_tok_s": 40.91,
+      "speedup_vs_k8": 1.0,
+      "delta_pct": 0.0,
+      "greedy_exact_parity": "4/4",
+      "draft_accept_rate": null,
+      "mean_wall_ms": 5151.3
+    },
+    "B_draft_08b_n4": {
+      "ok": true,
+      "mean_decode_tok_s": 24.01,
+      "speedup_vs_k8": 0.587,
+      "delta_pct": -41.31,
+      "greedy_exact_parity": "0/4",
+      "draft_accept_rate": 0.336,
+      "mean_wall_ms": 8872.1
+    },
+    "C_draft_08b_n8": {
+      "ok": true,
+      "mean_decode_tok_s": 14.56,
+      "speedup_vs_k8": 0.356,
+      "delta_pct": -64.41,
+      "greedy_exact_parity": "0/4",
+      "draft_accept_rate": 0.2491,
+      "mean_wall_ms": 14516.8
+    },
+    "D_draft_08b_n12": {
+      "ok": true,
+      "mean_decode_tok_s": 12.71,
+      "speedup_vs_k8": 0.311,
+      "delta_pct": -68.93,
+      "greedy_exact_parity": "1/4",
+      "draft_accept_rate": 0.1612,
+      "mean_wall_ms": 16580.0
+    },
+    "E_turbo_k4": {
+      "ok": true,
+      "mean_decode_tok_s": 40.78,
+      "speedup_vs_k8": 0.997,
+      "delta_pct": -0.32,
+      "greedy_exact_parity": "4/4",
+      "draft_accept_rate": null,
+      "mean_wall_ms": 5162.2
+    }
+  },
+  "results": {
+    "A_baseline_k8": {
+      "name": "A_baseline_k8",
+      "ok": true,
+      "boot_sec": 12.31,
+      "mean_decode_tok_s": 40.91,
+      "mean_wall_ms": 5151.3,
+      "total_draft_n": 0,
+      "total_draft_accepted": 0,
+      "overall_draft_accept_rate": null,
+      "runs": [
+        {
+          "prompt_id": "code_dijkstra",
+          "predicted_n": 200,
+          "predicted_tok_s": 42.08,
+          "prompt_tok_s": 182.5,
+          "wall_ms": 5106.3,
+          "draft_n": 0,
+          "draft_n_accepted": 0,
+          "draft_accept_rate": null,
+          "output_sha256": "77b1ea1ae7f27bcf",
+          "output_prefix": "```python\nimport heapq\nfrom typing import Dict, Hashable, Tuple\n\ndef dijkstra(adj: Dict[Ha"
+        },
+        {
+          "prompt_id": "math_proof",
+          "predicted_n": 200,
+          "predicted_tok_s": 40.56,
+          "prompt_tok_s": 245.4,
+          "wall_ms": 5153.6,
+          "draft_n": 0,
+          "draft_n_accepted": 0,
+          "draft_accept_rate": null,
+          "output_sha256": "6340c91b6c1a0c52",
+          "output_prefix": "## Why the algorithm works\n\n**Invariant.** Maintain four integers with the property that a"
+        },
+        {
+          "prompt_id": "systems_prose",
+          "predicted_n": 200,
+          "predicted_tok_s": 40.53,
+          "prompt_tok_s": 198.6,
+          "wall_ms": 5177.5,
+          "draft_n": 0,
+          "draft_n_accepted": 0,
+          "draft_accept_rate": null,
+          "output_sha256": "e67bae86b22484ad",
+          "output_prefix": "## First, a correction to the premise\n\nThere is no established technique called \"dual-spec"
+        },
+        {
+          "prompt_id": "structured_json",
+          "predicted_n": 200,
+          "predicted_tok_s": 40.49,
+          "prompt_tok_s": 197.1,
+          "wall_ms": 5167.9,
+          "draft_n": 0,
+          "draft_n_accepted": 0,
+          "draft_accept_rate": null,
+          "output_sha256": "b90229b5055da7c1",
+          "output_prefix": "```json\n{\n  \"schema_version\": \"1.0.0\",\n  \"component\": \"verification_subsystem\",\n  \"descrip"
+        }
+      ],
+      "spec_log_notes": []
+    },
+    "B_draft_08b_n4": {
+      "name": "B_draft_08b_n4",
+      "ok": true,
+      "boot_sec": 12.96,
+      "mean_decode_tok_s": 24.01,
+      "mean_wall_ms": 8872.1,
+      "total_draft_n": 1009,
+      "total_draft_accepted": 339,
+      "overall_draft_accept_rate": 0.336,
+      "runs": [
+        {
+          "prompt_id": "code_dijkstra",
+          "predicted_n": 200,
+          "predicted_tok_s": 26.59,
+          "prompt_tok_s": 159.9,
+          "wall_ms": 7917.6,
+          "draft_n": 239,
+          "draft_n_accepted": 92,
+          "draft_accept_rate": 0.3849,
+          "output_sha256": "87ce5e2a3182fa6e",
+          "output_prefix": "```python\nimport heapq\nfrom typing import Dict, Hashable, Tuple\n\ndef dijkstra(adj: Dict[Ha"
+        },
+        {
+          "prompt_id": "math_proof",
+          "predicted_n": 200,
+          "predicted_tok_s": 28.51,
+          "prompt_tok_s": 208.8,
+          "wall_ms": 7270.0,
+          "draft_n": 221,
+          "draft_n_accepted": 109,
+          "draft_accept_rate": 0.4932,
+          "output_sha256": "58525760e9f653fe",
+          "output_prefix": "## Why the algorithm works\n\n**Invariant.** Maintain four integers with the property that a"
+        },
+        {
+          "prompt_id": "systems_prose",
+          "predicted_n": 200,
+          "predicted_tok_s": 18.07,
+          "prompt_tok_s": 174.3,
+          "wall_ms": 11307.5,
+          "draft_n": 294,
+          "draft_n_accepted": 56,
+          "draft_accept_rate": 0.1905,
+          "output_sha256": "66009975323043f3",
+          "output_prefix": "## First, a correction to the premise\n\nThere is no established technique by this name, and"
+        },
+        {
+          "prompt_id": "structured_json",
+          "predicted_n": 200,
+          "predicted_tok_s": 22.87,
+          "prompt_tok_s": 169.0,
+          "wall_ms": 8993.5,
+          "draft_n": 255,
+          "draft_n_accepted": 82,
+          "draft_accept_rate": 0.3216,
+          "output_sha256": "3e22d1d9b174688f",
+          "output_prefix": "```json\n{\n  \"schema_version\": \"1.0.0\",\n  \"component\": \"verification_subsystem\",\n  \"descrip"
+        }
+      ],
+      "spec_log_notes": [
+        "0.11.239.607 I common_speculative_init_result: loading draft model '<HOME>\\.cache\\huggingface\\hub\\models--unsloth--Qwen3.5-0.8B-GGUF",
+        "0.15.650.121 I slot print_timing: id  0 | task 0 | draft acceptance = 0.00000 (    0 accepted /     8 generated), mean len =  1.00",
+        "0.23.567.969 I slot print_timing: id  0 | task 8 | draft acceptance = 0.38494 (   92 accepted /   239 generated), mean len =  2.53",
+        "0.30.838.098 I slot print_timing: id  0 | task 119 | draft acceptance = 0.49321 (  109 accepted /   221 generated), mean len =  2.95",
+        "0.42.145.803 I slot print_timing: id  0 | task 212 | draft acceptance = 0.19048 (   56 accepted /   294 generated), mean len =  1.76",
+        "0.51.139.235 I slot print_timing: id  0 | task 358 | draft acceptance = 0.32157 (   82 accepted /   255 generated), mean len =  2.28"
+      ]
+    },
+    "C_draft_08b_n8": {
+      "name": "C_draft_08b_n8",
+      "ok": true,
+      "boot_sec": 12.93,
+      "mean_decode_tok_s": 14.56,
+      "mean_wall_ms": 14516.8,
+      "total_draft_n": 1626,
+      "total_draft_accepted": 405,
+      "overall_draft_accept_rate": 0.2491,
+      "runs": [
+        {
+          "prompt_id": "code_dijkstra",
+          "predicted_n": 200,
+          "predicted_tok_s": 15.69,
+          "prompt_tok_s": 159.1,
+          "wall_ms": 13131.2,
+          "draft_n": 312,
+          "draft_n_accepted": 124,
+          "draft_accept_rate": 0.3974,
+          "output_sha256": "4bc0a066ebeb147b",
+          "output_prefix": "```python\nimport heapq\nfrom typing import Dict, Hashable, Tuple\n\ndef dijkstra(adj: Dict[Ha"
+        },
+        {
+          "prompt_id": "math_proof",
+          "predicted_n": 200,
+          "predicted_tok_s": 17.8,
+          "prompt_tok_s": 173.5,
+          "wall_ms": 11543.8,
+          "draft_n": 352,
+          "draft_n_accepted": 121,
+          "draft_accept_rate": 0.3438,
+          "output_sha256": "80427e1bf55c3078",
+          "output_prefix": "## Why the algorithm works\n\n**Invariant.** Maintain four integers with the property that a"
+        },
+        {
+          "prompt_id": "systems_prose",
+          "predicted_n": 200,
+          "predicted_tok_s": 10.72,
+          "prompt_tok_s": 178.3,
+          "wall_ms": 18854.8,
+          "draft_n": 549,
+          "draft_n_accepted": 60,
+          "draft_accept_rate": 0.1093,
+          "output_sha256": "006f0fe671e2556a",
+          "output_prefix": "## First, a correction to the premise\n\nThere is no established technique by this name, and"
+        },
+        {
+          "prompt_id": "structured_json",
+          "predicted_n": 200,
+          "predicted_tok_s": 14.02,
+          "prompt_tok_s": 139.9,
+          "wall_ms": 14537.5,
+          "draft_n": 413,
+          "draft_n_accepted": 100,
+          "draft_accept_rate": 0.2421,
+          "output_sha256": "0e88607a1eefa589",
+          "output_prefix": "```json\n{\n  \"schema_version\": \"1.0.0\",\n  \"component\": \"verification_subsystem\",\n  \"descrip"
+        }
+      ],
+      "spec_log_notes": [
+        "0.11.775.198 I common_speculative_init_result: loading draft model '<HOME>\\.cache\\huggingface\\hub\\models--unsloth--Qwen3.5-0.8B-GGUF",
+        "0.18.559.901 I slot print_timing: id  0 | task 0 | draft acceptance = 0.00000 (    0 accepted /    10 generated), mean len =  1.00",
+        "0.31.690.672 I slot print_timing: id  0 | task 8 | draft acceptance = 0.39744 (  124 accepted /   312 generated), mean len =  4.10",
+        "0.43.235.096 I slot print_timing: id  0 | task 87 | draft acceptance = 0.34375 (  121 accepted /   352 generated), mean len =  3.75",
+        "1.02.089.949 I slot print_timing: id  0 | task 168 | draft acceptance = 0.10929 (   60 accepted /   549 generated), mean len =  1.86",
+        "1.16.627.714 I slot print_timing: id  0 | task 310 | draft acceptance = 0.24213 (  100 accepted /   413 generated), mean len =  2.92"
+      ]
+    },
+    "D_draft_08b_n12": {
+      "name": "D_draft_08b_n12",
+      "ok": true,
+      "boot_sec": 13.0,
+      "mean_decode_tok_s": 12.71,
+      "mean_wall_ms": 16580.0,
+      "total_draft_n": 2432,
+      "total_draft_accepted": 392,
+      "overall_draft_accept_rate": 0.1612,
+      "runs": [
+        {
+          "prompt_id": "code_dijkstra",
+          "predicted_n": 200,
+          "predicted_tok_s": 13.07,
+          "prompt_tok_s": 156.8,
+          "wall_ms": 15667.8,
+          "draft_n": 564,
+          "draft_n_accepted": 103,
+          "draft_accept_rate": 0.1826,
+          "output_sha256": "32589e70a9ad6876",
+          "output_prefix": "```python\nimport heapq\nfrom typing import Dict, Hashable, Tuple\n\ndef dijkstra(adj: Dict[Ha"
+        },
+        {
+          "prompt_id": "math_proof",
+          "predicted_n": 200,
+          "predicted_tok_s": 15.75,
+          "prompt_tok_s": 212.6,
+          "wall_ms": 12944.5,
+          "draft_n": 511,
+          "draft_n_accepted": 120,
+          "draft_accept_rate": 0.2348,
+          "output_sha256": "6340c91b6c1a0c52",
+          "output_prefix": "## Why the algorithm works\n\n**Invariant.** Maintain four integers with the property that a"
+        },
+        {
+          "prompt_id": "systems_prose",
+          "predicted_n": 200,
+          "predicted_tok_s": 9.24,
+          "prompt_tok_s": 164.9,
+          "wall_ms": 21848.9,
+          "draft_n": 812,
+          "draft_n_accepted": 59,
+          "draft_accept_rate": 0.0727,
+          "output_sha256": "55500228a886697e",
+          "output_prefix": "## First, a correction to the premise\n\nThere is no established technique by this name, and"
+        },
+        {
+          "prompt_id": "structured_json",
+          "predicted_n": 200,
+          "predicted_tok_s": 12.8,
+          "prompt_tok_s": 151.5,
+          "wall_ms": 15858.9,
+          "draft_n": 545,
+          "draft_n_accepted": 110,
+          "draft_accept_rate": 0.2018,
+          "output_sha256": "c33a0fd64ada9825",
+          "output_prefix": "```json\n{\n  \"schema_version\": \"1.0.0\",\n  \"component\": \"verification_subsystem\",\n  \"descrip"
+        }
+      ],
+      "spec_log_notes": [
+        "0.11.908.275 I common_speculative_init_result: loading draft model '<HOME>\\.cache\\huggingface\\hub\\models--unsloth--Qwen3.5-0.8B-GGUF",
+        "0.13.658.800 I slot print_timing: id  0 | task 0 | draft acceptance = 0.00000 (    0 accepted /    10 generated), mean len =  1.00",
+        "0.29.326.235 I slot print_timing: id  0 | task 8 | draft acceptance = 0.18262 (  103 accepted /   564 generated), mean len =  3.10",
+        "0.42.271.285 I slot print_timing: id  0 | task 108 | draft acceptance = 0.23483 (  120 accepted /   511 generated), mean len =  3.79",
+        "1.04.120.612 I slot print_timing: id  0 | task 190 | draft acceptance = 0.07266 (   59 accepted /   812 generated), mean len =  1.84",
+        "1.19.979.860 I slot print_timing: id  0 | task 333 | draft acceptance = 0.20183 (  110 accepted /   545 generated), mean len =  3.39"
+      ]
+    },
+    "E_turbo_k4": {
+      "name": "E_turbo_k4",
+      "ok": true,
+      "boot_sec": 11.72,
+      "mean_decode_tok_s": 40.78,
+      "mean_wall_ms": 5162.2,
+      "total_draft_n": 0,
+      "total_draft_accepted": 0,
+      "overall_draft_accept_rate": null,
+      "runs": [
+        {
+          "prompt_id": "code_dijkstra",
+          "predicted_n": 200,
+          "predicted_tok_s": 40.72,
+          "prompt_tok_s": 179.4,
+          "wall_ms": 5253.6,
+          "draft_n": 0,
+          "draft_n_accepted": 0,
+          "draft_accept_rate": null,
+          "output_sha256": "77b1ea1ae7f27bcf",
+          "output_prefix": "```python\nimport heapq\nfrom typing import Dict, Hashable, Tuple\n\ndef dijkstra(adj: Dict[Ha"
+        },
+        {
+          "prompt_id": "math_proof",
+          "predicted_n": 200,
+          "predicted_tok_s": 40.57,
+          "prompt_tok_s": 237.1,
+          "wall_ms": 5176.8,
+          "draft_n": 0,
+          "draft_n_accepted": 0,
+          "draft_accept_rate": null,
+          "output_sha256": "6340c91b6c1a0c52",
+          "output_prefix": "## Why the algorithm works\n\n**Invariant.** Maintain four integers with the property that a"
+        },
+        {
+          "prompt_id": "systems_prose",
+          "predicted_n": 200,
+          "predicted_tok_s": 41.0,
+          "prompt_tok_s": 206.3,
+          "wall_ms": 5099.6,
+          "draft_n": 0,
+          "draft_n_accepted": 0,
+          "draft_accept_rate": null,
+          "output_sha256": "e67bae86b22484ad",
+          "output_prefix": "## First, a correction to the premise\n\nThere is no established technique called \"dual-spec"
+        },
+        {
+          "prompt_id": "structured_json",
+          "predicted_n": 200,
+          "predicted_tok_s": 40.85,
+          "prompt_tok_s": 197.8,
+          "wall_ms": 5118.8,
+          "draft_n": 0,
+          "draft_n_accepted": 0,
+          "draft_accept_rate": null,
+          "output_sha256": "b90229b5055da7c1",
+          "output_prefix": "```json\n{\n  \"schema_version\": \"1.0.0\",\n  \"component\": \"verification_subsystem\",\n  \"descrip"
+        }
+      ],
+      "spec_log_notes": []
+    }
+  },
+  "receipt_sha256": "2cecb44ea18dec78491586bcdcf6bb3a694979e95105ceca0adf2b2d1458a747"
+}

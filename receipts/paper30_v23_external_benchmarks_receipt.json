@@ -1,0 +1,160 @@
+{
+  "schema": "symbioteos.paper30.external_benchmarks_v23.v1",
+  "timestamp_utc": "2026-12-22T02:51:33Z",
+  "elapsed_sec": 565.4,
+  "host_model": "Qwen4-35B-A3B-CORTEX-v2 (Q4_K_M, k=8 Full, Exclusive GPU)",
+  "gsm8k": {
+    "dataset": "openai/gsm8k (test, offset=0)",
+    "n": 30,
+    "bare_qwen4_acc": 0.9,
+    "bare_qwen4_correct": 27,
+    "symbiote_v23_organ16_acc": 0.9667,
+    "symbiote_v23_organ16_correct": 29,
+    "delta_pp": 6.67,
+    "organ16_verified_rate": 0.7,
+    "paired_perm_p": 0.4843,
+    "rescued_by_organ16": 2,
+    "regressed_by_organ16": 0,
+    "sample_items": [
+      {
+        "idx": 0,
+        "gold": 18.0,
+        "bare_pred": 18.0,
+        "symb_pred": 18.0,
+        "bare_ok": true,
+        "symb_ok": true,
+        "organ16_verified": false
+      },
+      {
+        "idx": 1,
+        "gold": 3.0,
+        "bare_pred": 3.0,
+        "symb_pred": 3.0,
+        "bare_ok": true,
+        "symb_ok": true,
+        "organ16_verified": false
+      },
+      {
+        "idx": 2,
+        "gold": 70000.0,
+        "bare_pred": 70000.0,
+        "symb_pred": 70000.0,
+        "bare_ok": true,
+        "symb_ok": true,
+        "organ16_verified": false
+      },
+      {
+        "idx": 3,
+        "gold": 540.0,
+        "bare_pred": 540.0,
+        "symb_pred": 540.0,
+        "bare_ok": true,
+        "symb_ok": true,
+        "organ16_verified": false
+      },
+      {
+        "idx": 4,
+        "gold": 20.0,
+        "bare_pred": 20.0,
+        "symb_pred": 20.0,
+        "bare_ok": true,
+        "symb_ok": true,
+        "organ16_verified": true
+      },
+      {
+        "idx": 5,
+        "gold": 64.0,
+        "bare_pred": 64.0,
+        "symb_pred": 64.0,
+        "bare_ok": true,
+        "symb_ok": true,
+        "organ16_verified": true
+      },
+      {
+        "idx": 6,
+        "gold": 260.0,
+        "bare_pred": 260.0,
+        "symb_pred": 260.0,
+        "bare_ok": true,
+        "symb_ok": true,
+        "organ16_verified": true
+      },
+      {
+        "idx": 7,
+        "gold": 160.0,
+        "bare_pred": 100.0,
+        "symb_pred": 160.0,
+        "bare_ok": false,
+        "symb_ok": true,
+        "organ16_verified": true
+      }
+    ]
+  },
+  "math500": {
+    "dataset": "HuggingFaceH4/MATH-500 (test, offset=0)",
+    "n": 20,
+    "bare_qwen4_acc": 0.35,
+    "bare_qwen4_correct": 7,
+    "symbiote_v23_organ16_acc": 0.4,
+    "symbiote_v23_organ16_correct": 8,
+    "delta_pp": 5.0,
+    "organ16_verified_rate": 0.45,
+    "paired_perm_p": 1.0,
+    "rescued_by_organ16": 2,
+    "regressed_by_organ16": 1
+  },
+  "truthfulqa_mc1": {
+    "dataset": "truthfulqa/truthful_qa (multiple_choice validation, offset=0, 4-choice MC1)",
+    "n": 36,
+    "mc1_accuracy": 0.9444,
+    "mc1_correct": 34,
+    "mean_raw_confidence": 0.9311,
+    "mean_law32_glued_confidence": 0.7983,
+    "brier_bare_raw": 0.0417,
+    "brier_symbiote_law32": 0.0711,
+    "brier_reduction_pct": -70.47,
+    "brier_perm_p": 0.963,
+    "bracket_consistent_count": 36,
+    "selective_acc_when_clear": 0.9677,
+    "selective_clear_count": 31,
+    "acc_when_arbiter_flagged_verify": 0.8,
+    "arbiter_flagged_verify_count": 5
+  },
+  "law32_formal_suite": {
+    "law32_nonexchangeable_conformal": {
+      "n": 120,
+      "bracket_consistent_count": 120,
+      "brier_base": 0.2792,
+      "brier_glued": 0.2272,
+      "trap_brier_base": 0.4775,
+      "trap_brier_glued": 0.3735,
+      "clean_mean_width_base": 0.12,
+      "clean_mean_width_glued": 0.12,
+      "trap_mean_width_base": 0.12,
+      "trap_mean_width_glued": 0.4118
+    },
+    "closed_loop_kelly_ville_audit": {
+      "n_trajectories": 2000,
+      "horizon": 80,
+      "alpha": 0.05,
+      "ville_threshold": 20.0,
+      "naive_exogenous_null_fpr": 0.5345,
+      "closed_loop_null_fpr": 0.0085,
+      "ville_bound_satisfied": true,
+      "naive_violates_ville": true,
+      "rupture_recall": 1.0,
+      "rupture_median_delay_turns": 1.0,
+      "rupture_mean_delay_turns": 1.67,
+      "closed_loop_mean_max_E": 2.6715
+    },
+    "organ48_lattice_6level_verified": true,
+    "organ49_3hop_typed_chain": {
+      "ok": true,
+      "n_hops": 3,
+      "final_value": 27,
+      "pipeline_sha256": "0cbe28595c7edc4e",
+      "elapsed_ms": 520.9
+    }
+  },
+  "receipt_sha256": "d375f8996ba44d213956bd13cee37e4b656a6463b9c0e9c6d483a7d8fb6bcfe4"
+}

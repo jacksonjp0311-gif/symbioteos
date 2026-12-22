@@ -252,6 +252,8 @@ class OvernightLabDaemon:
             "paper27_organ44_lookahead_refrain_receipt.json",
             "paper28_organ45_reflexion_crucible_receipt.json",
             "paper29_law31_cellular_sheaf_receipt.json",
+            "paper30_speculative_draft_receipt.json",
+            "paper30_v23_external_benchmarks_receipt.json",
         ):
             rp = repo_root / "receipts" / rname
             if rp.exists():

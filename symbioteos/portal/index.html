@@ -984,6 +984,19 @@
             <div class="sub-val" id="sheafSub" style="margin-top:6px">5 sensor stalks glued across 7 weighted restriction edges (Green = H^0 Harmonic Consensus | Amber = Mild Tension | Red = H^1 Obstruction)</div>
           </div>
 
+          <!-- v23.0 Law 32 Sheaf-Glued Conformal + Closed-Loop E-Process + Organ 48 Meta-Arbiter Lattice -->
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <h3 style="margin:0">v23.0 Law 32 Sheaf-Conformal, Closed-Loop Kelly E-Process &amp; Organ 48 Meta-Arbiter</h3>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <span class="pill GREEN" id="arbiterWinPill">L6: DUAL_SPECIES_CONFORMAL</span>
+                <button class="ghost-btn" id="btnLaw32Audit" onclick="runLaw32Audit()">Run 2,000-Path Closed-Loop Ville Audit</button>
+              </div>
+            </div>
+            <div class="sub-val" id="law32ArbiterSub" style="margin-bottom:8px">Priority Lattice: L1 Deterministic Receipt &gt; L2 Organ 47 Security &gt; L3 WireGuard ALERT &gt; L4 Closed-Loop Drift &gt; L5 Sheaf H^1 &gt; L6 Law 32 Conformal</div>
+            <div id="law32AuditOut"></div>
+          </div>
+
           <!-- LIVE MULTI-TURN NEURAL OSCILLOSCOPE -->
           <div class="panel">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
@@ -1069,6 +1082,16 @@
                 <p style="margin:0 0 11px;font-size:12.8px;color:var(--muted)">Chains Organ 19 Dijkstra -&gt; Organ 20 3D SE(3) -&gt; Organ 16 Python with persistent SHA-256 Merkle hashing.</p>
                 <button class="primary-btn" id="btnDag" onclick="runDagLab()">Run 3-Organ Chained Pipeline</button>
                 <div id="dagOut" style="margin-top:10px"></div>
+              </div>
+
+              <div class="panel">
+                <h3>Organ 49 (v23.0): Typed Organ Composition Bus</h3>
+                <p style="margin:0 0 11px;font-size:12.8px;color:var(--muted)">Statically type-checked multi-organ pipelines with automatic signature adaptation (zero tuple-mismatch errors).</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="primary-btn purple" id="btnComp1" onclick="runTypedCompose('calc_eigen_modinv')">Integral + Det -&gt; ModInv (3-Hop)</button>
+                  <button class="ghost-btn" id="btnComp2" onclick="runTypedCompose('bellman_to_diagram')">Bellman-Ford -&gt; SVG Graph (2-Hop)</button>
+                </div>
+                <div id="composeOut" style="margin-top:10px"></div>
               </div>
             </div>
           </div>
@@ -1860,6 +1883,13 @@ function syncAllTabs(d) {
   }
   if (d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf)) {
     renderSheafCanvas(d.sheaf || d.law31_sheaf || d.sense.sheaf);
+  }
+  if (d.arbiter || d.organ48_arbiter || d.law32 || d.law32_sheaf_conformal) {
+    renderLaw32Arbiter(
+      d.arbiter || d.organ48_arbiter || {},
+      d.law32 || d.law32_sheaf_conformal || {},
+      d.closed_loop_eproc || {}
+    );
   }
   if (d.sr_detector) {
     const sp = document.getElementById('srPolicyPill');
@@ -3058,7 +3088,7 @@ function renderSheafCanvas(sh) {
     WireGuard: [W * 0.86, H * 0.64],
   };
   const labels = {
-    Qwen4: 'Qwen4-55.5B (GPU)',
+    Qwen4: 'Qwen4-35B-A3B (GPU)',
     Mamba370M: 'Mamba-370M (CPU)',
     Organ43_H16: 'Organ 43 H^16',
     Organ44_Lookahead: 'Organ 44 Lookahead',
@@ -3112,6 +3142,71 @@ async function runOrgan45Crucible() {
       : `<span class="pill RED">${escHtml(d.error || 'Crucible failed')}</span>`;
     fetchStatus();
   } finally { btn.disabled = false; btn.textContent = 'Organ 45 Crucible'; }
+}
+
+function renderLaw32Arbiter(arb, l32, cl) {
+  const pill = document.getElementById('arbiterWinPill');
+  const sub = document.getElementById('law32ArbiterSub');
+  if (pill && arb && arb.winning_level) {
+    pill.textContent = `L${arb.winning_rank}: ${arb.winning_level} -> ${arb.final_badge}`;
+    pill.className = `pill ${arb.final_badge === 'ABSTAIN' ? 'RED' : (arb.final_badge === 'VERIFIED' ? 'GREEN' : (arb.final_badge === 'VERIFY' ? 'YELLOW' : 'SPEED'))}`;
+  }
+  if (sub && (l32.status || arb.rationale || cl.policy)) {
+    const tv = l32.delta_tv != null ? `Delta_TV=${l32.delta_tv} [${l32.glued_p_low}, ${l32.glued_p_high}] (${l32.status})` : 'Law 32 ready';
+    const clTxt = cl.E_ville != null ? `Closed-Loop E=${cl.E_ville} R=${cl.R_sr} (${cl.policy})` : '';
+    const ovTxt = arb.overridden_count ? `Overridden=${arb.overridden_count}` : 'Conflicts=0';
+    sub.textContent = `${tv} | ${clTxt} | ${ovTxt} | ${arb.rationale || ''}`;
+  }
+}
+
+async function runLaw32Audit() {
+  const btn = document.getElementById('btnLaw32Audit');
+  const out = document.getElementById('law32AuditOut');
+  if (!btn || !out) return;
+  btn.disabled = true; btn.textContent = 'Running 2,000 Trajectories...';
+  try {
+    const r = await fetch('/api/law32/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json();
+    if (d.ok && d.audit) {
+      const a = d.audit;
+      out.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">` +
+        `<span class="pill RED">Naive Exogenous Null FPR: ${(a.naive_exogenous_null_fpr * 100).toFixed(2)}% (VIOLATES Ville)</span>` +
+        `<span class="pill GREEN">Closed-Loop Kelly Null FPR: ${(a.closed_loop_null_fpr * 100).toFixed(2)}% (&lt;= 5.0% Ville OK)</span>` +
+        `<span class="pill SPEED">Rupture Recall: ${(a.rupture_recall * 100).toFixed(1)}% (Delay ${a.rupture_mean_delay_turns}t)</span></div>`;
+    } else {
+      out.innerHTML = `<span class="pill RED">${escHtml(d.error || 'Audit failed')}</span>`;
+    }
+    fetchStatus();
+  } finally { btn.disabled = false; btn.textContent = 'Run 2,000-Path Closed-Loop Ville Audit'; }
+}
+
+async function runTypedCompose(recipeId) {
+  const out = document.getElementById('composeOut');
+  if (!out) return;
+  out.innerHTML = `<div class="thinking"><span class="spinner"></span>Type-checking &amp; executing Organ 49 pipeline (${escHtml(recipeId)})...</div>`;
+  try {
+    const r = await fetch('/api/compose/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipe_id: recipeId }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      out.innerHTML = `<span class="pill RED">${escHtml(d.error || 'Pipeline failed')}</span>`;
+      return;
+    }
+    const hopsHtml = (d.hops || []).map((h, i) =>
+      `<div style="font-family:var(--mono);font-size:11.5px;color:#cbd5e1;margin-top:4px">Hop ${i + 1}: <strong style="color:#a78bfa">${escHtml(h.organ)}</strong> (${escHtml(h.input_type)} -&gt; ${escHtml(h.output_type)}) = <strong style="color:#4ade80">${escHtml(h.result_str)}</strong></div>`
+    ).join('');
+    out.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">` +
+      `<span class="pill GREEN">TYPE-CHECKED PASS (${escHtml(d.n_hops)} Hops)</span>` +
+      `<span class="pill SPEED">${escHtml(d.elapsed_ms)} ms</span>` +
+      `<span class="pill MUTED">SHA:${escHtml(d.pipeline_sha256)}</span></div>${hopsHtml}`;
+    if (d.final_visual) appendVisualCard(out, d.final_visual, 'Organ49_TypedPipeline');
+    fetchStatus();
+  } catch (err) {
+    out.innerHTML = `<span class="pill RED">${escHtml(err.message)}</span>`;
+  }
 }
 
 function copyAuditJson(btn) { copyText(JSON.stringify(latestStatus, null, 2), btn); }

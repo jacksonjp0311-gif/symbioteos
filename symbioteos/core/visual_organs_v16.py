@@ -653,7 +653,17 @@ class Organ39DiagramSVG:
 
     @staticmethod
     def _render_graph(title: str, spec: dict[str, Any], pal: dict[str, Any]) -> str:
-        edges = spec.get("edges") or []
+        raw_edges = spec.get("edges") or []
+        edges: list[tuple[str, str, Any]] = []
+        for e in raw_edges:
+            if isinstance(e, dict):
+                u = str(e.get("from") or e.get("src") or e.get("u") or "")
+                v = str(e.get("to") or e.get("dst") or e.get("v") or "")
+                w = e.get("label") if e.get("label") is not None else e.get("weight", "")
+                if u and v:
+                    edges.append((u, v, w))
+            elif isinstance(e, (list, tuple)) and len(e) >= 2:
+                edges.append((str(e[0]), str(e[1]), e[2] if len(e) > 2 else ""))
         nodes = list(spec.get("nodes") or [])
         if not nodes:
             seen = []

@@ -1533,6 +1533,115 @@ def test_v22_redteam_organ17_zero_eval_and_foundry_traversal_and_media_csp():
     assert "default-src 'none'; sandbox; style-src 'unsafe-inline';" in srv_src
 
 
+# ==================== v23.0 LAW 32, CLOSED-LOOP E-PROCESS & ORGANS 48-49 TESTS ====================
+
+
+def test_v23_law32_sheaf_glued_conformal_preserves_brackets_and_widens_on_h1():
+    from symbioteos.core.law32_sheaf_conformal_arbiter import SheafGluedConformalPredictor
+
+    l32 = SheafGluedConformalPredictor(tau_harm=0.55, kappa=0.28, gamma_max=0.30)
+    calm = l32.glue(p_low=0.78, p_high=0.90, cal_p=0.84, sheaf_energy=0.35, sheaf_regime="HARMONIC_CONSENSUS")
+    assert calm["delta_tv"] == 0.0
+    assert calm["glued_width"] == calm["base_width"]
+    assert calm["bracket_ok"] is True
+
+    trap = l32.glue(
+        p_low=0.78, p_high=0.90, cal_p=0.84, sheaf_energy=2.31,
+        sheaf_regime="H1_OBSTRUCTION", dominant_edge="geom_coherence_HM",
+    )
+    assert trap["delta_tv"] > 0.15
+    assert trap["glued_width"] > trap["base_width"] + 0.20
+    assert trap["glued_cal_p"] < trap["base_cal_p"]
+    assert trap["bracket_ok"] is True
+
+    rcpt = l32.glue(
+        p_low=0.98, p_high=0.995, cal_p=0.99, sheaf_energy=2.50,
+        sheaf_regime="H1_OBSTRUCTION", has_verified_receipt=True,
+    )
+    assert rcpt["delta_tv"] == 0.0 and rcpt["status"] == "RECEIPT_ANCHORED"
+
+
+def test_v23_closed_loop_kelly_e_process_satisfies_ville_while_naive_violates():
+    from symbioteos.core.law32_sheaf_conformal_arbiter import ClosedLoopSelfModulatingEProcess
+
+    audit = ClosedLoopSelfModulatingEProcess.run_closed_loop_ville_audit(
+        n_trajectories=500, horizon=60, alpha=0.05, seed=2301,
+    )
+    assert audit["ville_bound_satisfied"] is True
+    assert audit["closed_loop_null_fpr"] <= 0.05
+    assert audit["naive_violates_ville"] is True
+    assert audit["naive_exogenous_null_fpr"] > 0.25
+    assert audit["rupture_recall"] >= 0.98
+
+
+def test_v23_organ48_meta_arbiter_priority_lattice_and_organ49_typed_composition():
+    from symbioteos.core.law32_sheaf_conformal_arbiter import Organ48MetaArbiter
+    from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus
+    from symbioteos.core.ncpu_coprocessor import SandboxedPythonExecCoprocessor
+
+    # 1. Organ 48 strict L1 > L2 > L3 > L4 > L5 > L6 priority resolution
+    c1 = Organ48MetaArbiter.arbitrate(organ_receipt_status="UNSAT", wire_hijack_alert=True, sheaf_regime="H1_OBSTRUCTION")
+    assert c1["winning_rank"] == 1 and c1["final_badge"] == "ABSTAIN"
+    c2 = Organ48MetaArbiter.arbitrate(injection_alert=True, injection_reasons=["SPOOF"], base_badge="OPEN_CHAT")
+    assert c2["winning_rank"] == 2 and c2["final_badge"] == "VERIFY" and c2["conflict_detected"] is True
+    c3 = Organ48MetaArbiter.arbitrate(wire_hijack_alert=True, base_badge="OPEN_CHAT")
+    assert c3["winning_rank"] == 3 and c3["final_action"] == "ESCALATE_GIANT"
+    c5 = Organ48MetaArbiter.arbitrate(sheaf_regime="H1_OBSTRUCTION", sheaf_energy=2.2, base_badge="OPEN_CHAT")
+    assert c5["winning_rank"] == 5 and c5["final_badge"] == "VERIFY" and c5["overridden_count"] >= 1
+    c6 = Organ48MetaArbiter.arbitrate(base_badge="OPEN_CHAT", base_action="EXECUTE_FAST")
+    assert c6["winning_rank"] == 6 and c6["final_badge"] == "OPEN_CHAT" and c6["conflict_detected"] is False
+
+    # 2. Organ 49 static type checker catches invalid pipelines & executes 3-hop exact chain
+    bad_pipe = Organ49TypedCompositionBus.validate_pipeline([
+        {"id": "a", "organ": "Organ_36_RegexAudit", "payload": ("audit", "a+", "aaa")},
+        {"id": "b", "organ": "Organ_33_MatrixEigen", "consumes": ["a"], "payload": "$a"},
+    ])
+    assert bad_pipe["ok"] is False and "Type mismatch" in bad_pipe["error"]
+
+    sb = SandboxedPythonExecCoprocessor(timeout_sec=3.0)
+    def _exec(org: str, payload):
+        code = (REPO_ROOT / "organs" / f"{org}.py").read_text(encoding="utf-8")
+        r = sb.execute_forward(code, repr(payload))
+        return {"ok": bool(r.get("ok")), "value": r.get("result_repr"), "error": r.get("error")}
+
+    recipe = Organ49TypedCompositionBus.list_recipes()[0]
+    res = Organ49TypedCompositionBus.execute_pipeline(recipe["steps"], _exec)
+    assert res["ok"] is True and res["n_hops"] == 3 and res["final_value"] == 27
+
+
+def test_v23_paper30_sealed_receipts_and_symproof_replays_pass():
+    import hashlib
+
+    r_spec_p = RECEIPTS_DIR / "paper30_speculative_draft_receipt.json"
+    r_ext_p = RECEIPTS_DIR / "paper30_v23_external_benchmarks_receipt.json"
+    sp_p = RECEIPTS_DIR / "paper30_law32_v23.symproof.json"
+    assert r_spec_p.exists() and r_ext_p.exists() and sp_p.exists()
+
+    for rp in (r_spec_p, r_ext_p):
+        d = json.loads(rp.read_text(encoding="utf-8"))
+        claimed = d["receipt_sha256"]
+        body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+        comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        assert claimed == comp
+
+    spec = json.loads(r_spec_p.read_text(encoding="utf-8"))
+    assert spec["summary"]["A_baseline_k8"]["mean_decode_tok_s"] > spec["summary"]["B_draft_08b_n4"]["mean_decode_tok_s"]
+    assert spec["summary"]["B_draft_08b_n4"]["mean_decode_tok_s"] > spec["summary"]["D_draft_08b_n12"]["mean_decode_tok_s"]
+
+    ext = json.loads(r_ext_p.read_text(encoding="utf-8"))
+    assert ext["law32_formal_suite"]["closed_loop_kelly_ville_audit"]["ville_bound_satisfied"] is True
+    assert ext["law32_formal_suite"]["organ48_lattice_6level_verified"] is True
+    assert ext["law32_formal_suite"]["organ49_3hop_typed_chain"]["final_value"] == 27
+
+    ver = SymProofBundle.verify(json.loads(sp_p.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True
+    assert ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 4
+    assert ver["deterministic_replays_total"] == 4
+
+
+
+
 
 
 

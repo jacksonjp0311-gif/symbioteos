@@ -2297,7 +2297,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2480,7 +2480,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3186,14 +3186,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert st["compression_pct"] > 50.0
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert ("v34.0" in html or "v35.0" in html)
+    assert ("v34.0" in html or "v35.0" in html or "v36.0" in html)
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
 
@@ -3315,14 +3315,14 @@ def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
     assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert '"version": "35.0"' in srv
+    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0"))
     assert "Organ60ActiveInquiryEngine" in srv
     assert "self.mod_mamba.backbone(" in srv
     assert "detect_followup_offered_organ" in srv
     assert '"/api/inquiry/status"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert "v35.0" in html
+    assert ("v35.0" in html or "v36.0" in html)
     assert "Organ60_ActiveInquiry" in html
     assert "ev === 'active_inquiry'" in html
     assert "inquiry-card" in html
@@ -3349,6 +3349,147 @@ def test_v35_paper42_sealed_receipt_and_full_22_bundle_ovip_corpus_pass():
 
     bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
     assert len(bundles) >= 22
+    for bp in bundles:
+        ver = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
+        assert ver["ok"] is True and ver["sha256_valid"] is True, f"Bundle failed: {bp.name}"
+
+
+# ==================== v36.0 SCIENTIFIC TRUTH ENGINE (L2 MAMBA SCAN, ORGAN 61 & ORGAN 62) ====================
+
+
+def test_v36_mamba_fast_scan_numerical_equivalence():
+    import torch
+    from symbioteos.core.mamba_fast_scan import (
+        _jit_zero_alloc_l2_scan_b1,
+        fast_mamba_scan_status,
+    )
+
+    torch.manual_seed(36)
+    T, D, N = 16, 32, 8
+    u = torch.randn(T, D, dtype=torch.float32)
+    dt = torch.nn.functional.softplus(torch.randn(T, D, dtype=torch.float32) * 0.2)
+    A = -torch.rand(D, N, dtype=torch.float32) - 0.1
+    B = torch.randn(T, N, dtype=torch.float32) * 0.2
+    C = torch.randn(T, N, dtype=torch.float32) * 0.2
+
+    fast_out = _jit_zero_alloc_l2_scan_b1(u, dt, A, B, C)
+    # Reference recurrence
+    h = torch.zeros(D, N, dtype=torch.float32)
+    ref_list = []
+    for t in range(T):
+        dA = torch.exp(dt[t].unsqueeze(1) * A)
+        h = h * dA + (dt[t] * u[t]).unsqueeze(1) * B[t].unsqueeze(0)
+        ref_list.append((h * C[t].unsqueeze(0)).sum(dim=-1))
+    ref_out = torch.stack(ref_list, dim=1).unsqueeze(0)
+
+    max_diff = float((fast_out - ref_out).abs().max().item())
+    assert max_diff < 1e-5, f"L2 scan mismatch: {max_diff}"
+    st = fast_mamba_scan_status()
+    assert st["gpu_vram_mb"] == 0.0
+    assert "fast_calls" in st and "avg_call_ms" in st
+
+
+def test_v36_organ61_dataset_bias_forensics_and_citation_guard():
+    import random
+    from symbioteos.core.organ61_data_bias_auditor import (
+        Organ61DataBiasAuditor,
+        audit_unverified_memory_citations,
+    )
+
+    auditor = Organ61DataBiasAuditor()
+    # 1. Clean Benford dataset
+    rng = random.Random(3601)
+    clean_rows = ["site,val"] + [f"S{i%3},{round(10**rng.uniform(1.0, 4.0) + 0.37, 2)}" for i in range(120)]
+    r_clean = auditor.run_audit("\n".join(clean_rows), dataset_name="clean.csv")
+    assert r_clean["ok"] is True
+    assert r_clean["audit"]["verdict"] == "CLEAN_INTEGRITY"
+    assert r_clean["chart_spec"] is not None
+
+    # 2. Multi-decade fabricated uniform dataset -> Benford flag
+    fraud_rows = ["dept,cost"] + [f"D{i%4},{round(rng.uniform(25.1, 9999.9), 2)}" for i in range(150)]
+    r_fraud = auditor.run_audit("\n".join(fraud_rows), dataset_name="fraud.csv")
+    assert r_fraud["audit"]["verdict"] == "MANIPULATION_OR_PARADOX_FLAG"
+    assert any(f.startswith("BENFORD_ANOMALY") for f in r_fraud["audit"]["flags"])
+
+    # 3. Simpson's Paradox reversal
+    simp = ["clinic,treatment,recovered"]
+    simp += ["Easy,Control,1"] * 35 + ["Easy,Control,0"] * 5 + ["Easy,DrugNew,1"] * 9 + ["Easy,DrugNew,0"] * 1
+    simp += ["Hard,Control,1"] * 2 + ["Hard,Control,0"] * 8 + ["Hard,DrugNew,1"] * 12 + ["Hard,DrugNew,0"] * 28
+    r_simp = auditor.run_audit("\n".join(simp), dataset_name="simpson.csv")
+    assert r_simp["audit"]["verdict"] == "MANIPULATION_OR_PARADOX_FLAG"
+    assert any(f.startswith("SIMPSONS_PARADOX") for f in r_simp["audit"]["flags"])
+
+    # 4. Unverified memory citation boundary guard
+    unv = audit_unverified_memory_citations("Ochem and Rao (2012) proved any odd perfect number exceeds 10^1500.", has_provenance_source=False)
+    assert unv["unverified_cites_count"] >= 1
+    ver_ok = audit_unverified_memory_citations("Ochem and Rao (2012) verified.", has_provenance_source=True)
+    assert ver_ok["unverified_cites_count"] == 0
+
+
+def test_v36_organ62_discovery_lab_and_server_portal_wiring():
+    from symbioteos.core.cognitive_bus_64d import CORE_STATIC_SYSTEM_PROMPT, DynamicOrganSchemaRouter
+    from symbioteos.core.law35_mti_interruption import detect_explicit_named_organ
+    from symbioteos.core.organ62_discovery_lab import Organ62AutonomousDiscoveryLab
+
+    lab = Organ62AutonomousDiscoveryLab(timeout_sec=5.0)
+    r_spoof = lab.run_experiment(template_id="odd_spoof_gap_scan")
+    assert r_spoof["ok"] is True
+    assert r_spoof["discovery"]["ovip_verified"] is True
+    assert r_spoof["discovery"]["result"]["spoofs_found"] == 1
+    assert r_spoof["discovery"]["result"]["spoofs"][0]["D"] == 198585576189
+    assert r_spoof["chart_spec"] is not None
+
+    r_col = lab.run_experiment(template_id="collatz_convergent_resonances")
+    assert r_col["ok"] is True and r_col["discovery"]["result"]["tightest_S"] == 1054
+
+    r_pr = lab.run_experiment(template_id="prime_gap_cramer_ratio")
+    assert r_pr["ok"] is True and r_pr["discovery"]["result"]["max_gap"] == 52
+
+    assert detect_explicit_named_organ("Invoke Organ62_DiscoveryLab on prime_gap_cramer_ratio right now") == (
+        "Organ62_DiscoveryLab",
+        "prime_gap_cramer_ratio",
+    )
+    assert 200 <= DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) <= 800
+
+    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert '"version": "36.0"' in srv
+    assert "install_fast_mamba_cpu_scan" in srv
+    assert '"/api/audit/dataset"' in srv
+    assert '"/api/discovery/run"' in srv
+    assert '"/api/discovery/templates"' in srv
+
+    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v36.0" in html
+    assert "Organ61_DataBiasAudit" in html
+    assert "Organ62_DiscoveryLab" in html
+    assert "initSymbioticDropzone" in html
+    assert "dropFileBtn" in html
+
+
+def test_v36_paper43_sealed_receipt_and_full_23_bundle_ovip_corpus_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper43_v36_scientific_truth_engine_receipt.json"
+    sp = RECEIPTS_DIR / "paper43_scientific_truth_v36.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["exp1_mamba_l2_fast_scan"]["mean_speedup_x"] > 1.2
+    assert d["exp1_mamba_l2_fast_scan"]["min_l46_cosine"] > 0.999
+    assert d["exp1_mamba_l2_fast_scan"]["paired_sign_flip_p"] < 0.01
+    assert d["exp2_organ61_data_bias_crucible"]["exact_regime_rate"] == 1.0
+    assert d["exp2_organ61_data_bias_crucible"]["clean_false_flag_rate"] == 0.0
+    assert d["exp2_organ61_data_bias_crucible"]["citation_guard_rate"] == 1.0
+    assert d["exp3_organ62_discovery_lab"]["ok"] is True
+    assert d["exp4_live_v36_server"]["status_version"] == "36.0"
+    assert d["exp4_live_v36_server"]["live_discovery_bundle_download_200"] is True
+
+    bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
+    assert len(bundles) >= 23
     for bp in bundles:
         ver = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
         assert ver["ok"] is True and ver["sha256_valid"] is True, f"Bundle failed: {bp.name}"

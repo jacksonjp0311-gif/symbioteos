@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "35.0.0"
-description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v35.0): Organ 60 & Law 39 Active Epistemic Inquiry, Counterfactual Clause Attribution, Last-Token Mamba Acceleration, Law 38 Actuated Sheaf, H^16 Episodic Recall, Organ 59 Branch Predictor & Symbiotic Flow UI."
+version = "36.0.0"
+description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v36.0): Zero-Alloc L2 Mamba-370M CPU Fast Scan, Organ 61 Dataset Bias Forensics & Citation Guard, Organ 62 Autonomous Discovery Lab, Symbiotic Dropzone UI, Organ 60 Law 39 Active Inquiry & Law 38 Actuated Sheaf."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

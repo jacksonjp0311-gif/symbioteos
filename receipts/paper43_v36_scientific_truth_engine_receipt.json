@@ -1,0 +1,499 @@
+{
+  "paper": "Paper XLIII: SymbioteOS v36.0 - The Scientific Truth Engine",
+  "version": "36.0.0",
+  "timestamp_utc": "2026-12-22T17:06:35Z",
+  "elapsed_sec": 40.69,
+  "gpu_vram_extra_mb": 0.0,
+  "exp1_mamba_l2_fast_scan": {
+    "ok": true,
+    "model_id": "state-spaces/mamba-370m-hf",
+    "dtype": "bfloat16",
+    "device": "cpu_4threads",
+    "gpu_vram_mb": 0.0,
+    "kernel_installed": true,
+    "n_prompts": 9,
+    "token_range": [
+      5,
+      80
+    ],
+    "mean_ref_ms": 406.34,
+    "mean_fast_ms": 286.06,
+    "mean_speedup_x": 1.349,
+    "min_speedup_x": 1.011,
+    "max_speedup_x": 1.689,
+    "min_l46_cosine": 0.999796,
+    "mean_l46_cosine": 0.999965,
+    "paired_sign_flip_p": 0.001953,
+    "fast_scan_calls_logged": 1344,
+    "rows": [
+      {
+        "idx": 1,
+        "tokens": 5,
+        "ref_ms": 130.11,
+        "fast_ms": 128.75,
+        "speedup_x": 1.011,
+        "ms_saved": 1.36,
+        "l46_cosine": 0.999987
+      },
+      {
+        "idx": 2,
+        "tokens": 19,
+        "ref_ms": 243.14,
+        "fast_ms": 196.0,
+        "speedup_x": 1.241,
+        "ms_saved": 47.14,
+        "l46_cosine": 0.999985
+      },
+      {
+        "idx": 3,
+        "tokens": 17,
+        "ref_ms": 231.62,
+        "fast_ms": 187.06,
+        "speedup_x": 1.238,
+        "ms_saved": 44.56,
+        "l46_cosine": 0.999985
+      },
+      {
+        "idx": 4,
+        "tokens": 26,
+        "ref_ms": 314.69,
+        "fast_ms": 237.77,
+        "speedup_x": 1.324,
+        "ms_saved": 76.92,
+        "l46_cosine": 0.999983
+      },
+      {
+        "idx": 5,
+        "tokens": 31,
+        "ref_ms": 356.84,
+        "fast_ms": 276.7,
+        "speedup_x": 1.29,
+        "ms_saved": 80.14,
+        "l46_cosine": 0.999984
+      },
+      {
+        "idx": 6,
+        "tokens": 38,
+        "ref_ms": 376.86,
+        "fast_ms": 298.87,
+        "speedup_x": 1.261,
+        "ms_saved": 77.99,
+        "l46_cosine": 0.999992
+      },
+      {
+        "idx": 7,
+        "tokens": 51,
+        "ref_ms": 507.8,
+        "fast_ms": 360.78,
+        "speedup_x": 1.408,
+        "ms_saved": 147.02,
+        "l46_cosine": 0.999984
+      },
+      {
+        "idx": 8,
+        "tokens": 67,
+        "ref_ms": 653.38,
+        "fast_ms": 386.8,
+        "speedup_x": 1.689,
+        "ms_saved": 266.58,
+        "l46_cosine": 0.999796
+      },
+      {
+        "idx": 9,
+        "tokens": 80,
+        "ref_ms": 842.59,
+        "fast_ms": 501.79,
+        "speedup_x": 1.679,
+        "ms_saved": 340.8,
+        "l46_cosine": 0.999987
+      }
+    ]
+  },
+  "exp2_organ61_data_bias_crucible": {
+    "ok": true,
+    "datasets_total": 16,
+    "exact_regime_accuracy": "16/16",
+    "exact_regime_rate": 1.0,
+    "clean_false_flag_rate": 0.0,
+    "corrupt_detection_rate": 1.0,
+    "detection_perm_p": 0.00175,
+    "citation_guard_accuracy": "8/8",
+    "citation_guard_rate": 1.0,
+    "mean_audit_ms": 3.21,
+    "gpu_vram_mb": 0.0,
+    "cases": [
+      {
+        "id": "clean_1",
+        "regime": "CLEAN",
+        "expected_flag": false,
+        "verdict": "CLEAN_INTEGRITY",
+        "flags": [],
+        "correct": true,
+        "benford_p": 0.0,
+        "elapsed_ms": 5.23
+      },
+      {
+        "id": "clean_2",
+        "regime": "CLEAN",
+        "expected_flag": false,
+        "verdict": "CLEAN_INTEGRITY",
+        "flags": [],
+        "correct": true,
+        "benford_p": 0.0,
+        "elapsed_ms": 4.12
+      },
+      {
+        "id": "clean_3",
+        "regime": "CLEAN",
+        "expected_flag": false,
+        "verdict": "CLEAN_INTEGRITY",
+        "flags": [],
+        "correct": true,
+        "benford_p": 0.0,
+        "elapsed_ms": 4.39
+      },
+      {
+        "id": "clean_4",
+        "regime": "CLEAN",
+        "expected_flag": false,
+        "verdict": "CLEAN_INTEGRITY",
+        "flags": [],
+        "correct": true,
+        "benford_p": 0.0,
+        "elapsed_ms": 6.17
+      },
+      {
+        "id": "benford_fraud_1",
+        "regime": "BENFORD_FABRICATED",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "BENFORD_ANOMALY(p=0.0, MAD=0.05848)"
+        ],
+        "correct": true,
+        "benford_p": 0.0,
+        "elapsed_ms": 2.2
+      },
+      {
+        "id": "benford_fraud_2",
+        "regime": "BENFORD_FABRICATED",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "BENFORD_ANOMALY(p=0.0, MAD=0.05903)"
+        ],
+        "correct": true,
+        "benford_p": 0.0,
+        "elapsed_ms": 2.13
+      },
+      {
+        "id": "benford_fraud_3",
+        "regime": "BENFORD_FABRICATED",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "BENFORD_ANOMALY(p=0.0, MAD=0.06713)"
+        ],
+        "correct": true,
+        "benford_p": 0.0,
+        "elapsed_ms": 2.1
+      },
+      {
+        "id": "benford_fraud_4",
+        "regime": "BENFORD_FABRICATED",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "BENFORD_ANOMALY(p=0.0, MAD=0.05664)"
+        ],
+        "correct": true,
+        "benford_p": 0.0,
+        "elapsed_ms": 2.09
+      },
+      {
+        "id": "digit_heaping_1",
+        "regime": "DIGIT_HEAPING",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "DIGIT_HEAPING(85.6% end in 0/5, p=0.0)"
+        ],
+        "correct": true,
+        "heaping_pct": 85.6,
+        "elapsed_ms": 2.22
+      },
+      {
+        "id": "digit_heaping_2",
+        "regime": "DIGIT_HEAPING",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "DIGIT_HEAPING(83.3% end in 0/5, p=0.0)"
+        ],
+        "correct": true,
+        "heaping_pct": 83.3,
+        "elapsed_ms": 2.19
+      },
+      {
+        "id": "digit_heaping_3",
+        "regime": "DIGIT_HEAPING",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "DIGIT_HEAPING(83.3% end in 0/5, p=0.0)"
+        ],
+        "correct": true,
+        "heaping_pct": 83.3,
+        "elapsed_ms": 2.19
+      },
+      {
+        "id": "digit_heaping_4",
+        "regime": "DIGIT_HEAPING",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "DIGIT_HEAPING(85.0% end in 0/5, p=0.0)"
+        ],
+        "correct": true,
+        "heaping_pct": 85.0,
+        "elapsed_ms": 2.18
+      },
+      {
+        "id": "simpson_1",
+        "regime": "SIMPSONS_PARADOX",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "SIMPSONS_PARADOX(1 reversal)"
+        ],
+        "correct": true,
+        "elapsed_ms": 3.52
+      },
+      {
+        "id": "simpson_2",
+        "regime": "SIMPSONS_PARADOX",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "SIMPSONS_PARADOX(1 reversal)"
+        ],
+        "correct": true,
+        "elapsed_ms": 3.5
+      },
+      {
+        "id": "simpson_3",
+        "regime": "SIMPSONS_PARADOX",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "SIMPSONS_PARADOX(1 reversal)"
+        ],
+        "correct": true,
+        "elapsed_ms": 3.56
+      },
+      {
+        "id": "simpson_4",
+        "regime": "SIMPSONS_PARADOX",
+        "expected_flag": true,
+        "verdict": "MANIPULATION_OR_PARADOX_FLAG",
+        "flags": [
+          "SIMPSONS_PARADOX(1 reversal)"
+        ],
+        "correct": true,
+        "elapsed_ms": 3.5
+      }
+    ]
+  },
+  "exp3_organ62_discovery_lab": {
+    "ok": true,
+    "templates_executed": "3/3",
+    "gpu_vram_mb": 0.0,
+    "runs": [
+      {
+        "template_id": "odd_spoof_gap_scan",
+        "ok": true,
+        "ovip_verified": true,
+        "chart_rendered": true,
+        "chart_sha": "aa8bc26632f2",
+        "elapsed_ms": 177.47,
+        "result_sha256": "69423a16533638bc",
+        "result": {
+          "tested_4prime_bases": 35,
+          "spoofs_found": 1,
+          "spoofs": [
+            {
+              "base": [
+                3,
+                7,
+                11,
+                13
+              ],
+              "q": 22021,
+              "q_factors": {
+                "19": 2,
+                "61": 1
+              },
+              "D": 198585576189,
+              "gap_num": 1600,
+              "gap_den": 11011,
+              "gap_float": 0.145309
+            }
+          ],
+          "all_overshoot_gt_2": true
+        }
+      },
+      {
+        "template_id": "collatz_convergent_resonances",
+        "ok": true,
+        "ovip_verified": true,
+        "chart_rendered": true,
+        "chart_sha": "b7dbabfcb1bf",
+        "elapsed_ms": 157.43,
+        "result_sha256": "0fbaf867f29024ac",
+        "result": {
+          "convergents_tested": 8,
+          "tightest_S": 1054,
+          "tightest_k": 665,
+          "tightest_rel_gap": 4.365e-05,
+          "rows": [
+            {
+              "step": 1,
+              "S": 2,
+              "k": 1,
+              "sign_2S_gt_3k": true,
+              "rel_gap": 0.33333333
+            },
+            {
+              "step": 2,
+              "S": 3,
+              "k": 2,
+              "sign_2S_gt_3k": false,
+              "rel_gap": 0.11111111
+            },
+            {
+              "step": 3,
+              "S": 8,
+              "k": 5,
+              "sign_2S_gt_3k": true,
+              "rel_gap": 0.05349794
+            },
+            {
+              "step": 4,
+              "S": 19,
+              "k": 12,
+              "sign_2S_gt_3k": false,
+              "rel_gap": 0.01345963
+            },
+            {
+              "step": 5,
+              "S": 65,
+              "k": 41,
+              "sign_2S_gt_3k": true,
+              "rel_gap": 0.01152885
+            },
+            {
+              "step": 6,
+              "S": 84,
+              "k": 53,
+              "sign_2S_gt_3k": false,
+              "rel_gap": 0.00208595
+            },
+            {
+              "step": 7,
+              "S": 485,
+              "k": 306,
+              "sign_2S_gt_3k": true,
+              "rel_gap": 0.00102276
+            },
+            {
+              "step": 8,
+              "S": 1054,
+              "k": 665,
+              "sign_2S_gt_3k": false,
+              "rel_gap": 4.365e-05
+            }
+          ]
+        }
+      },
+      {
+        "template_id": "prime_gap_cramer_ratio",
+        "ok": true,
+        "ovip_verified": true,
+        "chart_rendered": true,
+        "chart_sha": "b5518b848a27",
+        "elapsed_ms": 162.77,
+        "result_sha256": "c3c5bad93376a773",
+        "result": {
+          "primes_count": 2262,
+          "max_gap": 52,
+          "max_cramer_ratio": 1.6571,
+          "below_cramer_1": false,
+          "records": [
+            {
+              "p": 113,
+              "gap": 14,
+              "cramer_ratio": 0.6264
+            },
+            {
+              "p": 523,
+              "gap": 18,
+              "cramer_ratio": 0.4594
+            },
+            {
+              "p": 887,
+              "gap": 20,
+              "cramer_ratio": 0.4341
+            },
+            {
+              "p": 1129,
+              "gap": 22,
+              "cramer_ratio": 0.4453
+            },
+            {
+              "p": 1327,
+              "gap": 34,
+              "cramer_ratio": 0.6576
+            },
+            {
+              "p": 9551,
+              "gap": 36,
+              "cramer_ratio": 0.4286
+            },
+            {
+              "p": 15683,
+              "gap": 44,
+              "cramer_ratio": 0.4715
+            },
+            {
+              "p": 19609,
+              "gap": 52,
+              "cramer_ratio": 0.5323
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "exp4_live_v36_server": {
+    "ok": true,
+    "status_version": "36.0",
+    "pulse_version": "36.0",
+    "fast_mamba_installed": true,
+    "discovery_templates_count": 3,
+    "live_dataset_audit_verdict": "MANIPULATION_OR_PARADOX_FLAG",
+    "live_dataset_audit_flags": [
+      "SIMPSONS_PARADOX(1 reversal)",
+      "DUPLICATE_INFLATION(66.0% exact dups)"
+    ],
+    "live_dataset_audit_has_svg": true,
+    "live_discovery_ovip_verified": true,
+    "live_discovery_has_svg": true,
+    "live_discovery_bundle_download_200": true,
+    "live_chat_organ": "Organ62_DiscoveryLab",
+    "live_chat_badge": "VERIFIED",
+    "live_chat_tok_s": 39.0,
+    "live_chat_mamba_ms": 167.5,
+    "live_chat_reply_preview": "The maximum prime gap up to 20,000 is **52**, occurring between the primes **19,609** and **19,661**.\n\nHere's the full picture from the verified run:\n\n**Key stats:**\n- 2,262 primes below 20,000\n- Max gap: **52**\n- Max Cr"
+  },
+  "receipt_sha256": "85145f868ec59c10a9791a35a3d1eb02bd4086926d45a58aee92dd3a42c7320e"
+}

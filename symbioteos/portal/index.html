@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v35.0 | Organ 60 Law 39 Active Epistemic Inquiry, Law 38 Actuated Sheaf &amp; Symbiotic Flow Command Deck</title>
+<title>SymbioteOS v36.0 | Scientific Truth Engine: Fast Mamba L2 Scan, Organ 61 Data Forensics, Organ 62 Discovery Lab &amp; Symbiotic Dropzone</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -1148,6 +1148,20 @@
   .inquiry-btn { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(56, 189, 248, 0.32); color: #e0f2fe; border-radius: 99px; padding: 4px 11px; font-size: 11.4px; cursor: pointer; transition: all 0.18s var(--ease); }
   .inquiry-btn:hover { background: rgba(56, 189, 248, 0.18); border-color: var(--bio-a, #00f5c4); color: #fff; transform: translateY(-1px); }
   .axis-mini-row { display: grid; grid-template-columns: 74px 1fr 34px; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10.2px; }
+  /* v36.0 Symbiotic Drag-and-Drop Dropzone + Inline Organ 61/62 Scientific Truth Cards */
+  .dock.drop-active { border-color: color-mix(in srgb, var(--bio-a, #00f5c4) 88%, #fff 12%) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--bio-a, #00f5c4) 40%, transparent), 0 0 32px color-mix(in srgb, var(--bio-a, #00f5c4) 26%, transparent) !important; background: rgba(8, 22, 38, 0.94) !important; }
+  .truth-card { margin: 10px 0; padding: 13px 15px; border-radius: 14px; background: linear-gradient(140deg, rgba(11, 21, 42, 0.88), rgba(7, 14, 28, 0.92)); border: 1px solid color-mix(in srgb, var(--bio-a, #00f5c4) 34%, transparent); display: flex; flex-direction: column; gap: 9px; font-size: 12.6px; color: #e2e8f0; }
+  .truth-card.flag-warn { border-color: rgba(251, 191, 36, 0.52); }
+  .truth-card.flag-danger { border-color: rgba(251, 113, 133, 0.58); }
+  .truth-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .truth-title { font-weight: 600; font-size: 13.4px; color: #f8fafc; }
+  .truth-meta { font-family: var(--mono); font-size: 10.6px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; }
+  .truth-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .truth-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+  .truth-kpi { padding: 7px 9px; border-radius: 9px; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(148, 163, 184, 0.14); }
+  .truth-kpi .k { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .truth-kpi .v { font-family: var(--mono); font-size: 12px; font-weight: 600; color: #f1f5f9; margin-top: 2px; }
+  .cite-bound-pill { font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 99px; background: rgba(251, 191, 36, 0.12); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.34); }
 </style>
 </head>
 <body>
@@ -1160,7 +1174,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v35.0</span>
+        <span class="brand-ver" id="brandVerBadge">v36.0</span>
       </div>
     </div>
 
@@ -1329,7 +1343,7 @@
                 <canvas id="heroAura" width="128" height="128"></canvas>
                 <h2>Welcome home, James.</h2>
                 <p>
-                  <strong>SymbioteOS v30.0</strong> fuses a live <strong>Symbiotic Thinking Buffer &amp; Entropy ECG</strong>, <strong>Chronological Inline Tool Spine</strong>, <strong>Organ 56 Biological Safe Sleep Consolidation &amp; Law 36 Conformal Epoch Re-Anchoring</strong>, <strong>Law 35 Mid-Thought MTI</strong>, <strong>Organ 55 Intellect-Absorption Predictor</strong>, and <strong>Bidirectional Co-Calibration</strong> into one calm cognitive sanctuary.
+                  <strong>SymbioteOS v36.0</strong> (The Scientific Truth Engine) unites a <strong>Zero-Alloc L2 Mamba-370M CPU Fast Scan</strong>, <strong>Organ 61 Dataset Bias &amp; Simpson Paradox Forensics</strong>, <strong>Organ 62 Autonomous Discovery Lab with Portable OVIP Proof Briefs</strong>, a <strong>Drag-and-Drop Symbiotic Dropzone</strong>, <strong>Organ 60 Law 39 Active Inquiry</strong>, and <strong>Law 38 Actuated Sheaf Control</strong> in one calm glass-box sanctuary.
                 </p>
                 <div class="starter-grid">
                   <div class="starter-card" onclick="usePrompt('Invoke Organ51_Cymatics right now to compute my live Helmholtz-Bessel Chladni standing-wave resonance field and render the 24-bit cymatic plate inline.')">
@@ -1370,6 +1384,22 @@
             </div>
             <div class="dock" id="chatDock">
               <div class="popover" id="quickPop">
+                <button class="pop-item" onclick="runDiscoveryInline('odd_spoof_gap_scan')">
+                  <div class="pt">Discovery Lab: Odd Spoof Gap Scan (Organ 62)</div>
+                  <div class="ps">Sandboxed CPU experiment + inline Organ 38 chart + sealed OVIP proof</div>
+                </button>
+                <button class="pop-item" onclick="runDiscoveryInline('collatz_convergent_resonances')">
+                  <div class="pt">Discovery Lab: Collatz Convergents (Organ 62)</div>
+                  <div class="ps">Test 2^a vs 3^b stopping-time resonances &amp; seal portable .symproof.json</div>
+                </button>
+                <button class="pop-item" onclick="runDiscoveryInline('prime_gap_cramer_ratio')">
+                  <div class="pt">Discovery Lab: Cramer Prime Gap Scan (Organ 62)</div>
+                  <div class="ps">Exact prime-gap ratio g / (ln p)^2 up to 100,000 in CPU AST sandbox</div>
+                </button>
+                <button class="pop-item" onclick="runSampleDatasetAuditInline()">
+                  <div class="pt">Data Forensics: Simpson &amp; Benford Audit (Organ 61)</div>
+                  <div class="ps">Drop any .csv/.json or run live Benford + Simpson Paradox detector</div>
+                </button>
                 <button class="pop-item" onclick="usePrompt('Invoke Organ54_ShadowInstinct and Organ53_EpisodicMemory right now to report my live online shadow-distilled instinct stance, Brier learning progress, and episodic calibration history.')">
                   <div class="pt">Shadow Instinct &amp; Episodic Memory (O53/54)</div>
                   <div class="ps">Online CPU shadow distillation + Merkle episodic recall</div>
@@ -1408,8 +1438,10 @@
               </div>
               <div class="popover" id="createPop"></div>
 
-              <button class="dock-orb-btn" id="popBtn" onclick="togglePopover(event)" title="Quick Organs, Creative Studio &amp; Options">+</button>
-              <textarea id="input" rows="1" placeholder="Talk with Symbiote..."></textarea>
+              <button class="dock-orb-btn" id="popBtn" onclick="togglePopover(event)" title="Quick Organs, Discovery Lab &amp; Options">+</button>
+              <button class="dock-orb-btn" id="dropFileBtn" onclick="document.getElementById('dropFileInput').click()" title="Audit CSV/JSON Dataset, Verify .symproof.json, or Inspect File">&#128206;</button>
+              <input type="file" id="dropFileInput" accept=".csv,.json,.md,.txt,.py" style="display:none" />
+              <textarea id="input" rows="1" placeholder="Talk with Symbiote, or drop a .csv / .json / .symproof.json to verify..."></textarea>
               <button class="dock-orb-btn" id="micBtn" onclick="toggleMic()" title="Voice Input">&#127908;</button>
               <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
             </div>
@@ -3319,6 +3351,10 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
   const effHint = badge === 'VERIFIED' ? 'Backed by a signed deterministic organ check.' : (hs.hint || '');
 
   const organHtml = t.organ_fired ? `<span class="pill ORGAN">${escHtml(t.active_organ)}</span>` : '';
+  const citeB = (thoughtInfo && thoughtInfo.claim_audit && thoughtInfo.claim_audit.citation_boundary) || null;
+  const citePillHtml = (citeB && citeB.unverified_cites_count > 0)
+    ? `<span class="cite-bound-pill" title="${escHtml(citeB.boundary_note || '')}">Memory cites (${citeB.unverified_cites_count})</span>`
+    : '';
   const quietMeta = latencyMs
     ? `<span class="receipt-meta-quiet">${(latencyMs / 1000).toFixed(1)}s${tokS ? ` · ${tokS} tok/s` : ''}</span>`
     : `<span class="receipt-meta-quiet">thinking...</span>`;
@@ -3330,7 +3366,7 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
     `<div class="receipt-bar">` +
       `<div class="receipt-left">` +
         `<span class="human-pill tone-${escHtml(effTone)}" title="${escHtml(effHint)}"><span class="hdot"></span>${escHtml(effLabel)}</span>` +
-        organHtml + quietMeta +
+        organHtml + citePillHtml + quietMeta +
       `</div>` +
       `<div class="receipt-right">` +
         `<button class="mini-btn" data-role="pin">Pin</button>` +
@@ -5163,6 +5199,8 @@ const ORG_SATELLITES = [
   { id: 'Organ58_VerifiedMissions', short: 'O58 DAG', kind: 'agentic', probe: 'Invoke Organ58_VerifiedMissions right now to report verified mission nodes and counterfactual rollbacks.' },
   { id: 'Organ59_BranchPredictor', short: 'O59 Brch', kind: 'foresight', probe: 'Invoke Organ59_BranchPredictor right now to report speculative branch hit rate, pre-warmed schemas, and Law 38 actuated temperature.' },
   { id: 'Organ60_ActiveInquiry', short: 'O60 Inq', kind: 'xray', probe: 'Invoke Organ60_ActiveInquiry right now to report my 4-axis uncertainty decomposition, asymmetric risk, and Law 39 active inquiry posture.' },
+  { id: 'Organ61_DataBiasAudit', short: 'O61 Bias', kind: 'logic', probe: 'Invoke Organ61_DataBiasAudit right now to report deterministic dataset bias, Benford Law, Simpson Paradox, and unverified citation boundary audits.' },
+  { id: 'Organ62_DiscoveryLab', short: 'O62 Lab', kind: 'math', probe: 'Invoke Organ62_DiscoveryLab right now on odd_spoof_gap_scan to run a sandboxed CPU discovery experiment and seal an OVIP proof brief.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
@@ -5385,6 +5423,9 @@ async function refreshPulseLens() {
     const o60 = d.organ60_inquiry || {};
     const o60Last = o60.last_inquiry || {};
     const o60Ax = o60Last.axes || { intent: 0, grounding: 0, framing: 0, integrity: 0 };
+    const o61 = d.organ61_auditor || {};
+    const o62 = d.organ62_lab || {};
+    const fm = d.fast_mamba_scan || {};
     const oc = d.outcome_calibration || {};
     const hd = d.history_distill || {};
     const ep = d.episodic_memory || {};
@@ -5422,6 +5463,12 @@ async function refreshPulseLens() {
         `<div class="axis-mini-row"><span>Framing</span><div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${Math.round((o60Ax.framing || 0) * 100)}%"></div></div><span>${Math.round((o60Ax.framing || 0) * 100)}%</span></div>` +
         `<div class="axis-mini-row"><span>Integrity</span><div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${Math.round((o60Ax.integrity || 0) * 100)}%"></div></div><span>${Math.round((o60Ax.integrity || 0) * 100)}%</span></div>` +
         `<div>Inquiries: ${o60.inquiries_triggered ?? 0}/${o60.turns_analyzed ?? 0} | Clause Probes: ${o60.clause_probes_run ?? 0} | Fast Mamba: ${d.last_mamba_ms ?? '--'}ms</div>` +
+      `</div>` +
+      `<div class="pulse-card">` +
+        `<h4><span>Scientific Truth Engine (v36.0 L2 + O61/O62)</span><span class="pill ${fm.installed ? 'GREEN' : 'YELLOW'}">${fm.installed ? 'L2 JIT ON' : 'REF SCAN'}</span></h4>` +
+        `<div>Mamba CPU Scan: <strong>${escHtml(fm.kernel || 'zero_alloc_l2_blas_jit_b1')}</strong> | Calls: ${fm.fast_calls ?? 0} | Avg: ${fm.avg_call_ms ?? 0}ms | 0 MB VRAM</div>` +
+        `<div>Organ 61 Bias Audits: <strong>${o61.audits_run ?? 0}</strong> (Flagged: ${o61.manipulations_flagged ?? 0} | Cite Guards: ${o61.citation_boundaries_flagged ?? 0} | Last: ${escHtml(o61.last_verdict || 'READY')})</div>` +
+        `<div>Organ 62 Discovery Lab: <strong>${o62.verified_runs ?? 0}/${o62.runs_total ?? 0}</strong> verified briefs (${(o62.templates || []).length} templates)</div>` +
       `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Law 38 Actuated Sheaf &amp; Organ 59 Branch</span><span class="pill SPEED">T=${l38Last.actuated_temp ?? '--'}</span></h4>` +
@@ -7182,6 +7229,210 @@ function drawBioWaveform(t) {
 
   ctx.restore();
 }
+
+/* ==================== v36.0 SYMBIOTIC DRAG-AND-DROP DROPZONE + INLINE ORGAN 61/62 TRUTH ENGINE ==================== */
+function _ensureTruthChatReady() {
+  quickPop?.classList.remove('open');
+  createPop?.classList.remove('open');
+  if (activeTab !== 'chat') switchTab('chat');
+  const hero = document.getElementById('welcomeHero');
+  if (hero) hero.style.display = 'none';
+}
+
+async function runDatasetAuditInline(content, filename) {
+  _ensureTruthChatReady();
+  const card = document.createElement('div');
+  card.className = 'truth-card';
+  card.innerHTML = `<div class="truth-head"><span class="truth-title">Organ 61 Deterministic Dataset Forensics: ${escHtml(filename || 'dataset')}</span><span class="pill ORGAN">Scanning...</span></div>`;
+  chatCol.appendChild(card);
+  scrollToBottom(true);
+  if (typeof pulseOrganSatellite === 'function') pulseOrganSatellite('Organ61_DataBiasAudit');
+  try {
+    const r = await fetch('/api/audit/dataset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content, filename }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      card.classList.add('flag-warn');
+      card.innerHTML = `<div class="truth-head"><span class="truth-title">Organ 61 Forensics (${escHtml(filename)})</span><span class="pill YELLOW">NEED MORE ROWS</span></div><div>${escHtml(d.summary || d.error || 'Could not parse tabular dataset.')}</div>`;
+      return;
+    }
+    const a = d.audit || {};
+    const v = a.verdict || 'CLEAN_INTEGRITY';
+    const tone = v === 'MANIPULATION_OR_PARADOX_FLAG' ? 'RED' : (v === 'CAUTION_DATA_BIAS' ? 'YELLOW' : 'GREEN');
+    if (tone === 'RED') card.classList.add('flag-danger');
+    else if (tone === 'YELLOW') card.classList.add('flag-warn');
+    const flagsHtml = (a.flags || []).length
+      ? a.flags.map((fl) => `<span class="pill ${tone}">${escHtml(fl)}</span>`).join('')
+      : `<span class="pill GREEN">NO BIAS OR PARADOX FLAGS</span>`;
+    const bf = a.benford || {};
+    const sp = a.simpsons_paradox || {};
+    const spNote = sp.paradox_detected && sp.details && sp.details.length
+      ? `<div style="color:#fda4af">${escHtml(sp.details[0].summary)}</div>` : '';
+    card.innerHTML =
+      `<div class="truth-head">` +
+        `<span class="truth-title">Organ 61 Dataset Bias Forensics · ${escHtml(a.dataset_name || filename)}</span>` +
+        `<span class="pill ${tone}">${escHtml(v)}</span>` +
+      `</div>` +
+      `<div class="truth-flags">${flagsHtml}</div>` +
+      `<div class="truth-grid">` +
+        `<div class="truth-kpi"><div class="k">Rows / Primary Col</div><div class="v">${a.rows ?? 0} · ${escHtml(a.primary_numeric_col || '--')}</div></div>` +
+        `<div class="truth-kpi"><div class="k">Benford p / MAD</div><div class="v">${bf.applicable ? (bf.p_value + ' / ' + bf.mad) : 'N/A'}</div></div>` +
+        `<div class="truth-kpi"><div class="k">Dup / Missing / Top1</div><div class="v">${a.duplicate_pct ?? 0}% / ${a.missing_pct ?? 0}% / ${a.top1_leverage_pct ?? 0}%</div></div>` +
+        `<div class="truth-kpi"><div class="k">CPU Latency / SHA</div><div class="v">${a.elapsed_ms ?? 0}ms · ${escHtml(String(a.audit_sha256 || '').slice(0, 10))}</div></div>` +
+      `</div>` +
+      spNote;
+    if (d.visual && typeof appendVisualCard === 'function') {
+      const visSlot = document.createElement('div');
+      card.appendChild(visSlot);
+      appendVisualCard(visSlot, d.visual, 'Organ61_DataBiasAudit');
+    }
+    if (typeof fetchStatus === 'function') fetchStatus();
+    scrollToBottom(true);
+  } catch (e) {
+    card.innerHTML = `<div class="truth-head"><span class="truth-title">Organ 61 Forensics Error</span><span class="pill RED">ERROR</span></div><div>${escHtml(e.message || 'Audit request failed.')}</div>`;
+  }
+}
+
+function runSampleDatasetAuditInline() {
+  const rows = ['group,treatment,outcome,reported_value'];
+  // Classic Simpson's Paradox + subtle 0/5 digit heaping sample for instant 1-click verification
+  for (let i = 0; i < 40; i++) rows.push(`ClinicA,DrugNew,${i < 36 ? 1 : 0},${100 + (i % 8) * 50}`);
+  for (let i = 0; i < 10; i++) rows.push(`ClinicA,Control,${i < 8 ? 1 : 0},${150 + (i % 5) * 50}`);
+  for (let i = 0; i < 10; i++) rows.push(`ClinicB,DrugNew,${i < 4 ? 1 : 0},${200 + (i % 4) * 50}`);
+  for (let i = 0; i < 40; i++) rows.push(`ClinicB,Control,${i < 12 ? 1 : 0},${250 + (i % 6) * 50}`);
+  runDatasetAuditInline(rows.join('\n'), 'sample_simpson_heaping_trial.csv');
+}
+
+async function runDiscoveryInline(templateId) {
+  _ensureTruthChatReady();
+  const card = document.createElement('div');
+  card.className = 'truth-card';
+  card.innerHTML = `<div class="truth-head"><span class="truth-title">Organ 62 Autonomous Discovery Lab · ${escHtml(templateId)}</span><span class="pill ORGAN">Executing CPU Sandbox...</span></div>`;
+  chatCol.appendChild(card);
+  scrollToBottom(true);
+  if (typeof pulseOrganSatellite === 'function') pulseOrganSatellite('Organ62_DiscoveryLab');
+  try {
+    const r = await fetch('/api/discovery/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template_id: templateId }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      card.classList.add('flag-danger');
+      card.innerHTML = `<div class="truth-head"><span class="truth-title">Organ 62 Discovery Error</span><span class="pill RED">FAIL</span></div><div>${escHtml(d.summary || d.error || 'Sandbox execution failed.')}</div>`;
+      return;
+    }
+    const disc = d.discovery || {};
+    const resObj = disc.result || {};
+    const kvItems = Object.entries(resObj)
+      .filter(([, val]) => typeof val !== 'object' || val === null)
+      .slice(0, 4)
+      .map(([k, val]) => `<div class="truth-kpi"><div class="k">${escHtml(k)}</div><div class="v">${escHtml(String(val))}</div></div>`)
+      .join('');
+    const bundleUrl = disc.bundle_file ? `/api/media/${encodeURIComponent(disc.bundle_file)}` : '';
+    const bundleLink = bundleUrl
+      ? `<a class="mini-btn" href="${bundleUrl}" download="${escHtml(disc.bundle_file)}" style="text-decoration:none">Download .symproof.json</a>`
+      : '';
+    card.innerHTML =
+      `<div class="truth-head">` +
+        `<span class="truth-title">Organ 62 Discovery Brief · ${escHtml(disc.title || templateId)}</span>` +
+        `<span class="pill GREEN">OVIP ${disc.ovip_verified ? 'VERIFIED' : 'CHECK'} · ${disc.elapsed_ms ?? 0}ms</span>` +
+      `</div>` +
+      `<div style="color:#cbd5e1">${escHtml(disc.hypothesis || '')}</div>` +
+      `<div class="truth-grid">${kvItems}</div>` +
+      `<div class="truth-meta"><span>SHA-256: ${escHtml(disc.result_sha256 || '')}</span><span>0 MB GPU VRAM</span>${bundleLink}</div>`;
+    if (d.visual && typeof appendVisualCard === 'function') {
+      const visSlot = document.createElement('div');
+      card.appendChild(visSlot);
+      appendVisualCard(visSlot, d.visual, 'Organ62_DiscoveryLab');
+    }
+    if (typeof fetchStatus === 'function') fetchStatus();
+    scrollToBottom(true);
+  } catch (e) {
+    card.innerHTML = `<div class="truth-head"><span class="truth-title">Organ 62 Discovery Error</span><span class="pill RED">ERROR</span></div><div>${escHtml(e.message || 'Request failed.')}</div>`;
+  }
+}
+
+async function verifySymProofInline(text, filename) {
+  _ensureTruthChatReady();
+  const card = document.createElement('div');
+  card.className = 'truth-card';
+  card.innerHTML = `<div class="truth-head"><span class="truth-title">OVIP Cryptographic Verification · ${escHtml(filename)}</span><span class="pill ORGAN">Replaying...</span></div>`;
+  chatCol.appendChild(card);
+  scrollToBottom(true);
+  try {
+    const bundle = JSON.parse(text);
+    const r = await fetch('/api/ovip/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bundle }),
+    });
+    const ver = await r.json();
+    const ok = !!(ver.ok && ver.sha256_valid);
+    if (!ok) card.classList.add('flag-danger');
+    card.innerHTML =
+      `<div class="truth-head">` +
+        `<span class="truth-title">OVIP Proof Replay · ${escHtml(bundle.title || filename)}</span>` +
+        `<span class="pill ${ok ? 'GREEN' : 'RED'}">${ok ? 'CRYPTOGRAPHICALLY VERIFIED' : 'VERIFICATION FAILED'}</span>` +
+      `</div>` +
+      `<div class="truth-meta"><span>SHA-256 Valid: ${ver.sha256_valid}</span><span>Replays: ${ver.deterministic_replays_passed ?? 0}/${ver.deterministic_replays_total ?? 0}</span><span>Claims: ${(bundle.claims || []).length}</span></div>`;
+    scrollToBottom(true);
+  } catch (e) {
+    card.classList.add('flag-danger');
+    card.innerHTML = `<div class="truth-head"><span class="truth-title">OVIP Parse Error · ${escHtml(filename)}</span><span class="pill RED">INVALID JSON</span></div><div>${escHtml(e.message || 'Invalid bundle')}</div>`;
+  }
+}
+
+async function handleSymbioticFileDrop(file) {
+  if (!file) return;
+  const name = String(file.name || 'file');
+  const low = name.toLowerCase();
+  const text = await file.text();
+  if (low.endsWith('.symproof.json') || (low.endsWith('.json') && (text.includes('"protocol"') || text.includes('"bundle_sha256"')))) {
+    return verifySymProofInline(text, name);
+  }
+  if (low.endsWith('.csv') || low.endsWith('.tsv') || low.endsWith('.json')) {
+    return runDatasetAuditInline(text, name);
+  }
+  // Markdown, Python, or text file: stage cleanly into composer for analysis
+  _ensureTruthChatReady();
+  inputEl.value = `Analyze this attached file (${name}) carefully and separate verified facts from hypotheses:\n\n${text.slice(0, 3200)}`;
+  if (typeof resizeInput === 'function') resizeInput();
+  inputEl.focus();
+}
+
+(function initSymbioticDropzone() {
+  const dock = document.getElementById('chatDock');
+  const scroll = document.getElementById('chatScroll');
+  const fileIn = document.getElementById('dropFileInput');
+  if (fileIn) {
+    fileIn.addEventListener('change', (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (f) handleSymbioticFileDrop(f);
+      fileIn.value = '';
+    });
+  }
+  [dock, scroll].forEach((zone) => {
+    if (!zone) return;
+    zone.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      dock?.classList.add('drop-active');
+    });
+    zone.addEventListener('dragleave', () => {
+      dock?.classList.remove('drop-active');
+    });
+    zone.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      dock?.classList.remove('drop-active');
+      const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (f) handleSymbioticFileDrop(f);
+    });
+  });
+})();
 </script>
 </body>
 </html>

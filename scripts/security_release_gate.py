@@ -110,11 +110,15 @@ def main() -> int:
             "symbioteos/core/organ58_verified_missions.py",
             "symbioteos/core/law38_actuated_sheaf_branch.py",
             "symbioteos/core/organ60_active_inquiry.py",
+            "symbioteos/core/mamba_fast_scan.py",
+            "symbioteos/core/organ61_data_bias_auditor.py",
+            "symbioteos/core/organ62_discovery_lab.py",
             "docs/PAPER_XXXVIII_V31_REFLEXIVE_AGENTIC_SUBSTRATE.md",
             "docs/PAPER_XXXIX_V32_TRAJECTORY_FORESIGHT_ALIENWARE.md",
             "docs/PAPER_XL_V33_AUTONOMOUS_VERIFIED_MISSIONS.md",
             "docs/PAPER_XLI_V34_ACTUATED_SHEAF_H16_BRANCH.md",
             "docs/PAPER_XLII_V35_ACTIVE_INQUIRY_SYMBIOTIC_FLOW.md",
+            "docs/PAPER_XLIII_V36_SCIENTIFIC_TRUTH_ENGINE.md",
         ):
             if "\u2014" in txt or "\u2013" in txt or "&mdash;" in txt or "&ndash;" in txt:
                 findings.append(f"[HYGIENE:AI_DASH] {rel}")

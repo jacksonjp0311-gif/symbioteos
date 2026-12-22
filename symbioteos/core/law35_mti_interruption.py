@@ -40,6 +40,8 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ62_DiscoveryLab", "odd_spoof_gap_scan", re.compile(r"\bOrgan[_\s]*62(?:_DiscoveryLab)?\b", re.I)),
+    ("Organ61_DataBiasAudit", "status", re.compile(r"\bOrgan[_\s]*61(?:_DataBiasAudit)?\b", re.I)),
     ("Organ60_ActiveInquiry", "status", re.compile(r"\bOrgan[_\s]*60(?:_ActiveInquiry)?\b", re.I)),
     ("Organ59_BranchPredictor", "status", re.compile(r"\bOrgan[_\s]*59(?:_BranchPredictor)?\b", re.I)),
     ("Organ58_VerifiedMissions", "status", re.compile(r"\bOrgan[_\s]*58(?:_VerifiedMissions)?\b", re.I)),
@@ -71,6 +73,14 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
         return None
     for name, default_payload, pat in _EXPLICIT_NAMED_ORGANS:
         if pat.search(txt):
+            if name == "Organ62_DiscoveryLab":
+                for tid in ("prime_gap_cramer_ratio", "collatz_convergent_resonances", "odd_spoof_gap_scan"):
+                    if tid in low:
+                        return name, tid
+                if "collatz" in low:
+                    return name, "collatz_convergent_resonances"
+                if "prime" in low or "cramer" in low:
+                    return name, "prime_gap_cramer_ratio"
             return name, default_payload
     return None
 

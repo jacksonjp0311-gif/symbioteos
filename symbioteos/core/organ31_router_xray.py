@@ -625,10 +625,21 @@ class Organ31RouterXRay:
                     }
 
         # Live remote HTTP byte-range fetch of index + sample router shards
+        from symbioteos.local_security import (
+            MAX_HF_HEADER_BYTES,
+            MAX_HF_INDEX_BYTES,
+            MAX_HF_TENSOR_BYTES,
+            SAFE_HF_OPENER,
+            read_bounded,
+            validate_hf_repo_id,
+            validate_hf_shard_name,
+        )
+
+        repo = validate_hf_repo_id(repo)
         idx_url = f"https://huggingface.co/{repo}/resolve/main/model.safetensors.index.json"
         req = urllib.request.Request(idx_url, headers={"User-Agent": "SymbioteOS-Organ31-XRay/10.0"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            wm = json.loads(r.read().decode("utf-8"))["weight_map"]
+        with SAFE_HF_OPENER.open(req, timeout=20) as r:
+            wm = json.loads(read_bounded(r, MAX_HF_INDEX_BYTES).decode("utf-8"))["weight_map"]
         gates = sorted([
             k for k in wm
             if any(tok in k for tok in (".mlp.gate.weight", ".block_sparse_moe.gate.weight", ".feed_forward.router.weight", ".mlp.router.weight"))
@@ -642,20 +653,27 @@ class Organ31RouterXRay:
         layer_reports = []
         for gi in idxs:
             gk = gates[gi]
-            shard = wm[gk]
+            shard = validate_hf_shard_name(str(wm[gk]))
             surl = f"https://huggingface.co/{repo}/resolve/main/{shard}"
             r1 = urllib.request.Request(surl, headers={"Range": "bytes=0-7", "User-Agent": "SymbioteOS-Organ31/10.0"})
-            with urllib.request.urlopen(r1, timeout=25) as resp:
-                hlen = struct.unpack("<Q", resp.read(8))[0]
+            with SAFE_HF_OPENER.open(r1, timeout=25) as resp:
+                hlen_bytes = resp.read(8)
+                if len(hlen_bytes) != 8:
+                    raise ValueError("Truncated safetensors header length")
+                hlen = struct.unpack("<Q", hlen_bytes)[0]
+            if hlen == 0 or hlen > MAX_HF_HEADER_BYTES:
+                raise ValueError(f"Safetensors header length out of bounds: {hlen}")
             r2 = urllib.request.Request(surl, headers={"Range": f"bytes=8-{8+hlen-1}", "User-Agent": "SymbioteOS-Organ31/10.0"})
-            with urllib.request.urlopen(r2, timeout=25) as resp:
-                hdr = json.loads(resp.read(hlen).decode("utf-8"))
+            with SAFE_HF_OPENER.open(r2, timeout=25) as resp:
+                hdr = json.loads(read_bounded(resp, hlen).decode("utf-8"))
             meta = hdr[gk]
-            s_off, e_off = meta["data_offsets"]
+            s_off, e_off = int(meta["data_offsets"][0]), int(meta["data_offsets"][1])
+            if s_off < 0 or e_off <= s_off or (e_off - s_off) > MAX_HF_TENSOR_BYTES:
+                raise ValueError(f"Safetensors tensor slice out of bounds: {s_off}..{e_off}")
             base = 8 + hlen
             r3 = urllib.request.Request(surl, headers={"Range": f"bytes={base+s_off}-{base+e_off-1}", "User-Agent": "SymbioteOS-Organ31/10.0"})
-            with urllib.request.urlopen(r3, timeout=30) as resp:
-                raw = resp.read()
+            with SAFE_HF_OPENER.open(r3, timeout=30) as resp:
+                raw = read_bounded(resp, e_off - s_off)
             dt = meta["dtype"]
             if dt == "F32":
                 arr = np.frombuffer(raw, dtype=np.float32).copy().reshape(meta["shape"])

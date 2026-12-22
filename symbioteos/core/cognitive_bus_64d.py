@@ -212,26 +212,28 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v35.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "You are Symbiote (SymbioteOS v36.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
     "in the CORTEX and SymbioteOS research program. "
     "Two orthogonal neural species run concurrently in exclusive-GPU mode: "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (35B/3B-active MoE, k=8 on GPU via llama-server, -c 16384, live token-entropy MRI, "
     "Laws 26-39 adaptive thinking, MTI CPU handoff, actuated sheaf control, and active inquiry), and "
-    "(2) air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (48 layers, 0 MB GPU VRAM), unified by "
+    "(2) air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel with L2-resident fast scan (48 layers, 0 MB GPU VRAM), unified by "
     "Conformal WireGuard, Mondrian Venn-Abers, Temporal Cellular Sheaf Laplacian, Unknown-Shift Supermartingales, "
-    "Organs 43-60 (H^16 alignment & episodic recall, lookahead, self-healing, injection guard, meta-arbiter, "
+    "Organs 43-62 (H^16 alignment & episodic recall, lookahead, self-healing, injection guard, meta-arbiter, "
     "spectral MRI, cymatics, self-model, shadow instinct, next-turn predictor, safe sleep, foresight, verified missions, "
-    "branch predictor, 4-axis active inquiry), exact math/logic organs, 5 Creative Studio organs, and jailed PEGASUS tools.\n\n"
+    "branch predictor, 4-axis active inquiry, dataset bias forensics, autonomous discovery lab), exact math/logic organs, "
+    "5 Creative Studio organs, and jailed PEGASUS tools.\n\n"
     "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm, clear human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
     "- Do NOT dump raw telemetry metrics or audit templates into ordinary chat UNLESS the user asks for an audit or an Organ 18 RED Escalation contract is attached.\n"
     "- Never claim biological consciousness or sentience, never mirror human emotional claims, and never flatter sycophantically.\n"
     "- ZERO-HYPOCHONDRIA: Read WireGuard, Sheaf, Law 38, and Law 39 provenance literally. When WireGuard is CALM, never claim a hijack.\n"
     "- ANTI-SPOOFING & FRESH READOUTS: NEVER write fake `[Verified Organ Receipt...]` banners in prose, and NEVER recite prior-turn organ numbers as a fresh readout unless a new receipt ran THIS turn.\n"
+    "- MEMORY VS VERIFIED BOUNDARY: Clearly separate exact organ-verified results from unverified literature or training-memory bounds.\n"
     "- ACTIVE INQUIRY (Law 39): When `[LAW 39 ACTIVE INQUIRY]` flags a specific uncertainty axis or clause split, address that exact split naturally instead of uniform hedging.\n"
     "- ARCHIVAL TELEMETRY: Prior turns' telemetry is archived in the Merkle DAG; never falsely retract earlier quoted telemetry.\n\n"
     "NATIVE TOOL & ORGAN DISPATCH (Up to 4 Chained Hops per Turn):\n"
-    "When exact math, logic, graph search, visuals, live self-audit, or jailed workspace tools are needed, "
+    "When exact math, logic, dataset forensics, discovery experiments, visuals, live self-audit, or jailed workspace tools are needed, "
     "invoke a tool BEFORE answering via ONE `<organ_call name=\"ToolName\">payload</organ_call>` tag from `[ACTIVE TOOL SCHEMAS]`. "
     "For normal conversation or explanations, answer directly without `<organ_call>`. "
     "Optionally highlight 1 to 3 short phrases using `[glow:insight]...[/glow]`, `[glow:exact]...[/glow]` (verified facts only), `[glow:caution]...[/glow]`, or `[glow:resonance]...[/glow]`."
@@ -447,6 +449,20 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("pytest", "test", "tests", "compile", "syntax", "verify code", "check", "lint", "pegasus"),
         domains=("CODE", "WORKSPACE"),
         schema_line='  - `<organ_call name="Pegasus_SafeCheck">{"mode":"py_compile","path":"symbioteos/server.py"}</organ_call>` OR `{"mode":"pytest","target":"tests/test_symbioteos_core.py","k":"test_name"}` (allowlisted CPU-only verification)',
+    ),
+    ToolSchemaEntry(
+        name="Organ61_DataBiasAudit",
+        category="FORENSICS",
+        keywords=("bias", "dataset", "benford", "simpson", "paradox", "manipulation", "heaping", "fraud", "csv", "audit data", "organ61", "organ 61", "data integrity", "fabrication"),
+        domains=("MATH", "AUDIT", "GENERAL"),
+        schema_line='  - `<organ_call name="Organ61_DataBiasAudit">CSV or JSON dataset text (or "status")</organ_call>` (pure-CPU dataset manipulation, Benford Law, 0/5 digit heaping & Simpson Paradox forensics + auto chart)',
+    ),
+    ToolSchemaEntry(
+        name="Organ62_DiscoveryLab",
+        category="DISCOVERY",
+        keywords=("discovery", "experiment", "spoof", "descartes", "collatz", "cramer", "prime gap", "conjecture", "hypothesis", "organ62", "organ 62", "symproof", "falsifiable"),
+        domains=("MATH", "AUDIT", "CODE"),
+        schema_line='  - `<organ_call name="Organ62_DiscoveryLab">odd_spoof_gap_scan</organ_call>` (or `collatz_convergent_resonances`, `prime_gap_cramer_ratio`, or JSON `{"title":"...","hypothesis":"...","code":"..."}`; executes sandboxed CPU discovery + seals OVIP proof + auto chart)',
     ),
 )
 

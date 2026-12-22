@@ -122,10 +122,16 @@ class SandboxedWorkspaceAgent:
         if not p.exists():
             return {"ok": False, "error": f"Test path not found: {target}", "stdout": ""}
         t0 = time.perf_counter()
-        env = dict(os.environ)
-        env["HIP_VISIBLE_DEVICES"] = ""
-        env["CUDA_VISIBLE_DEVICES"] = ""
-        env["ROCR_VISIBLE_DEVICES"] = ""
+        from symbioteos.local_security import scrub_subprocess_env
+
+        env = scrub_subprocess_env(
+            os.environ,
+            extra={
+                "HIP_VISIBLE_DEVICES": "",
+                "CUDA_VISIBLE_DEVICES": "",
+                "ROCR_VISIBLE_DEVICES": "",
+            },
+        )
         try:
             proc = subprocess.run(
                 [sys.executable, "-m", "pytest", "-q", str(p)],

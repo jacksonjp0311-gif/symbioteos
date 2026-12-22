@@ -191,6 +191,12 @@ from symbioteos.core.law38_actuated_sheaf_branch import (
     distill_sliding_history,
 )
 from symbioteos.core.organ60_active_inquiry import Organ60ActiveInquiryEngine
+from symbioteos.core.mamba_fast_scan import (
+    fast_mamba_scan_status,
+    install_fast_mamba_cpu_scan,
+)
+from symbioteos.core.organ61_data_bias_auditor import Organ61DataBiasAuditor
+from symbioteos.core.organ62_discovery_lab import Organ62AutonomousDiscoveryLab
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -650,6 +656,9 @@ class SymbioteSafeFlagshipEngine:
         self.outcome_calibrator = OutcomeGroundedCalibrator()
         self.organ59_branch = Organ59CognitiveBranchPredictor(hit_cos_threshold=0.72, min_prob_admit=0.18)
         self.organ60_inquiry = Organ60ActiveInquiryEngine(divergence_trigger=0.25, risk_escalate_cut=1.65)
+        self.organ61_auditor = Organ61DataBiasAuditor()
+        self.organ62_lab = Organ62AutonomousDiscoveryLab(timeout_sec=4.5)
+        self.fast_mamba_info: dict[str, Any] = {}
         self.last_history_distill: dict[str, Any] = {}
         self.last_mamba_ms: float = 0.0
         self.cognitive_bus = UnifiedCognitiveBus64D(dim=64)
@@ -1250,6 +1259,7 @@ class SymbioteSafeFlagshipEngine:
             mpu = None
         m_temp = float(mpu_meta.get("temperature", 1.0))
         m_ref = list(mpu_meta.get("chat_open_p_ref", []))
+        self.fast_mamba_info = install_fast_mamba_cpu_scan()
         with torch.no_grad():
             _w = tok("ok", return_tensors="pt")
             _ = mod(**_w, output_hidden_states=True, use_cache=False)
@@ -1292,7 +1302,7 @@ class SymbioteSafeFlagshipEngine:
         self.qwen4.start()
         self.load_sec = round(time.perf_counter() - t0, 2)
         self.ready = True
-        print(f"[SymbioteOS v25.0 Organ 50 CORTEX Live X-Ray MRI & Living Organism Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v36.0 Scientific Truth Engine Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -2005,6 +2015,71 @@ class SymbioteSafeFlagshipEngine:
             rcpt = self.organ60_inquiry.render_organ_receipt()
             self._record_dag_hop("Organ60_ActiveInquiry", body[:56] or "inquiry_status", rcpt["exact_value"][:84], kind="ORGAN")
             return rcpt
+
+        if low in ("organ61", "organ61_databiasaudit", "data_bias", "bias_audit", "benford", "simpson"):
+            if not body or body.lower() in ("status", "summary", "audit"):
+                rcpt = self.organ61_auditor.render_organ_receipt()
+                self._record_dag_hop("Organ61_DataBiasAudit", "status", rcpt["exact_value"][:84], kind="ORGAN")
+                return rcpt
+            res61 = self.organ61_auditor.run_audit(body, dataset_name="inline_dataset")
+            if res61.get("chart_spec"):
+                try:
+                    vres = Organ38ChartPlotter.render(res61["chart_spec"], MEDIA_DIR)
+                    res61["visual"] = {
+                        "kind": vres["kind"],
+                        "title": vres["title"],
+                        "media_url": vres["media_url"],
+                        "filename": vres["filename"],
+                        "svg": vres["svg"],
+                        "sha256": vres["sha256"],
+                        "elapsed_ms": vres["elapsed_ms"],
+                    }
+                except Exception:
+                    pass
+            self._record_dag_hop("Organ61_DataBiasAudit", body[:56], str(res61.get("exact_value", ""))[:84], kind="ORGAN")
+            return res61
+
+        if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
+            if body.lower() in ("status", "summary", "list", "templates"):
+                rcpt = self.organ62_lab.render_organ_receipt()
+                self._record_dag_hop("Organ62_DiscoveryLab", "status", rcpt["exact_value"][:84], kind="ORGAN")
+                return rcpt
+            tid = body.strip() or "odd_spoof_gap_scan"
+            c_code = ""
+            c_title = ""
+            c_hyp = ""
+            if tid.startswith("{"):
+                try:
+                    obj62 = json.loads(tid)
+                    tid = str(obj62.get("template_id") or "")
+                    c_code = str(obj62.get("code") or "")
+                    c_title = str(obj62.get("title") or "")
+                    c_hyp = str(obj62.get("hypothesis") or "")
+                except Exception:
+                    pass
+            res62 = self.organ62_lab.run_experiment(
+                template_id=tid,
+                custom_code=c_code,
+                custom_title=c_title,
+                custom_hypothesis=c_hyp,
+                save_bundle_dir=MEDIA_DIR,
+            )
+            if res62.get("chart_spec"):
+                try:
+                    vres = Organ38ChartPlotter.render(res62["chart_spec"], MEDIA_DIR)
+                    res62["visual"] = {
+                        "kind": vres["kind"],
+                        "title": vres["title"],
+                        "media_url": vres["media_url"],
+                        "filename": vres["filename"],
+                        "svg": vres["svg"],
+                        "sha256": vres["sha256"],
+                        "elapsed_ms": vres["elapsed_ms"],
+                    }
+                except Exception:
+                    pass
+            self._record_dag_hop("Organ62_DiscoveryLab", (tid or "custom")[:56], str(res62.get("exact_value", ""))[:84], kind="ORGAN")
+            return res62
 
         if low in ("organ31", "organ31_routerxray", "router_xray", "xray"):
             target_repo = body.strip() or "atlas"
@@ -3578,12 +3653,17 @@ class SymbioteSafeFlagshipEngine:
                 "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{repair_note}\n{next_hint}",
             })
 
-        # Pillar 2 (v31.0): Silent Claim-Level Prose Verifier (0 MB GPU VRAM, < 15 ms CPU)
+        # Pillar 2 (v31.0 + v36.0): Silent Claim-Level Prose Verifier & Unverified Memory Citation Guard (0 MB GPU VRAM)
         full_reply_draft = "".join(reply_acc_parts)
         if full_reply_draft and register_info.get("register") != "CASUAL":
             claim_audit = ProseClaimVerifier.audit_prose(full_reply_draft)
         else:
             claim_audit = {"ok": True, "claims_checked": 0, "verified_count": 0, "contradiction_count": 0, "contradictions": [], "correction_note": "", "elapsed_ms": 0.0, "gpu_vram_mb": 0.0}
+        cite_boundary = self.organ61_auditor.check_prose_citations(
+            full_reply_draft,
+            has_provenance_source=bool(any_organ_fired),
+        )
+        claim_audit["citation_boundary"] = cite_boundary
         self.last_claim_audit = claim_audit
         if claim_audit.get("contradiction_count", 0) > 0:
             self.claim_audits_caught_total += int(claim_audit["contradiction_count"])
@@ -3772,6 +3852,9 @@ class SymbioteSafeFlagshipEngine:
             "outcome_calibration": cal_stab,
             "organ59_branch": {**self.organ59_branch.snapshot(), "prewarm": branch_prewarm},
             "organ60_inquiry": inquiry_res,
+            "organ61_auditor": self.organ61_auditor.snapshot(),
+            "organ62_lab": self.organ62_lab.snapshot(),
+            "fast_mamba_scan": fast_mamba_scan_status(),
             "history_distill": hist_distill_stats,
             "mamba_ms": self.last_mamba_ms,
             "epistemic_badge": turn_entry.get("epistemic_badge", epistemic_badge),
@@ -3987,13 +4070,14 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "35.0",
+                    "version": "36.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
                     "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38/39)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} Last-Token BF16 48L + 64D Bus + Law 38-39 Active Inquiry + H^16 Episodic + Organ 57-60 + PEGASUS Suite (0 MB GPU VRAM)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} L2-FastScan BF16 48L + 64D Bus + Law 38-39 + Organ 57-62 Truth Engine + PEGASUS Suite (0 MB GPU VRAM)",
+                    "fast_mamba_scan": fast_mamba_scan_status(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "claim_audits_caught_total": engine.claim_audits_caught_total,
                     "last_claim_audit": engine.last_claim_audit,
@@ -4004,6 +4088,8 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
                     "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "organ61_auditor": engine.organ61_auditor.snapshot(),
+                    "organ62_lab": engine.organ62_lab.snapshot(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
@@ -4184,19 +4270,29 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
             if self.path == "/api/inquiry/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "35.0",
+                    "version": "36.0",
                     "organ60_inquiry": engine.organ60_inquiry.snapshot(),
                     "receipt": engine.organ60_inquiry.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/discovery/templates":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "36.0",
+                    **engine.organ62_lab.snapshot(),
                 })
                 return
             if self.path == "/api/actuation/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "35.0",
+                    "version": "36.0",
                     "law38_actuation": engine.law38_sheaf_act.snapshot(),
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
                     "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "organ61_auditor": engine.organ61_auditor.snapshot(),
+                    "organ62_lab": engine.organ62_lab.snapshot(),
+                    "fast_mamba_scan": fast_mamba_scan_status(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "episodic_memory": engine.organ53_episodic.summary(),
@@ -4206,7 +4302,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "35.0",
+                    "version": "36.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
@@ -4215,6 +4311,9 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
                     "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "organ61_auditor": engine.organ61_auditor.snapshot(),
+                    "organ62_lab": engine.organ62_lab.snapshot(),
+                    "fast_mamba_scan": fast_mamba_scan_status(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "episodic_memory": engine.organ53_episodic.summary(),
@@ -4277,7 +4376,10 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                     self.send_error(404)
                     return
                 ext = fpath.suffix.lower()
-                ctype = {".svg": "image/svg+xml; charset=utf-8", ".png": "image/png", ".html": "text/html; charset=utf-8"}.get(ext)
+                if fpath.name.lower().endswith(".symproof.json"):
+                    ctype = "application/json; charset=utf-8"
+                else:
+                    ctype = {".svg": "image/svg+xml; charset=utf-8", ".png": "image/png", ".html": "text/html; charset=utf-8"}.get(ext)
                 if not ctype:
                     self.send_error(403)
                     return
@@ -4588,6 +4690,68 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                     b = _read_json()
                     bundle = b.get("bundle", b)
                     self._send_json(200, SymProofBundle.verify(bundle, replay_checks=True))
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/audit/dataset":
+                try:
+                    b = _read_json()
+                    raw_content = b.get("content", b.get("data", ""))
+                    fname = str(b.get("filename", b.get("dataset_name", "uploaded_dataset")) or "uploaded_dataset")[:96]
+                    res61 = engine.organ61_auditor.run_audit(raw_content, dataset_name=fname)
+                    if res61.get("chart_spec"):
+                        try:
+                            vres = Organ38ChartPlotter.render(res61["chart_spec"], MEDIA_DIR)
+                            res61["visual"] = {
+                                "kind": vres["kind"],
+                                "title": vres["title"],
+                                "media_url": vres["media_url"],
+                                "filename": vres["filename"],
+                                "svg": vres["svg"],
+                                "sha256": vres["sha256"],
+                                "elapsed_ms": vres["elapsed_ms"],
+                            }
+                        except Exception:
+                            pass
+                    engine._record_dag_hop("Organ61_DataBiasAudit", fname[:56], str(res61.get("exact_value", ""))[:84], kind="ORGAN")
+                    res61["dag_hops"] = engine.hop_counter
+                    res61["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res61)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/discovery/run":
+                try:
+                    b = _read_json()
+                    tid = str(b.get("template_id") or "")
+                    c_code = str(b.get("code") or "")
+                    c_title = str(b.get("title") or "")
+                    c_hyp = str(b.get("hypothesis") or "")
+                    res62 = engine.organ62_lab.run_experiment(
+                        template_id=tid,
+                        custom_code=c_code,
+                        custom_title=c_title,
+                        custom_hypothesis=c_hyp,
+                        save_bundle_dir=MEDIA_DIR,
+                    )
+                    if res62.get("chart_spec"):
+                        try:
+                            vres = Organ38ChartPlotter.render(res62["chart_spec"], MEDIA_DIR)
+                            res62["visual"] = {
+                                "kind": vres["kind"],
+                                "title": vres["title"],
+                                "media_url": vres["media_url"],
+                                "filename": vres["filename"],
+                                "svg": vres["svg"],
+                                "sha256": vres["sha256"],
+                                "elapsed_ms": vres["elapsed_ms"],
+                            }
+                        except Exception:
+                            pass
+                    engine._record_dag_hop("Organ62_DiscoveryLab", (tid or "custom")[:56], str(res62.get("exact_value", ""))[:84], kind="ORGAN")
+                    res62["dag_hops"] = engine.hop_counter
+                    res62["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res62)
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return

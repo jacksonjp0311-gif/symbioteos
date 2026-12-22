@@ -579,12 +579,19 @@ def encode_organ_to_qr_png(name: str, spec: str, code: str) -> tuple[bytes, dict
     }
 
 
+from symbioteos.local_security import MAX_QR_DECOMPRESSED_BYTES, sanitize_organ_name
+
+
 def decode_qr_png_to_organ(png_bytes: bytes) -> tuple[dict[str, Any], dict[str, Any]]:
     comp, qr_meta = decode_qr_png_bytes(png_bytes)
-    raw = zlib.decompress(comp)
+    dobj = zlib.decompressobj()
+    raw = dobj.decompress(comp, MAX_QR_DECOMPRESSED_BYTES + 1)
+    if len(raw) > MAX_QR_DECOMPRESSED_BYTES or not dobj.eof:
+        raise ValueError(f"QR payload exceeds {MAX_QR_DECOMPRESSED_BYTES} byte decompressed safety cap")
     obj = json.loads(raw.decode("utf-8"))
     if not isinstance(obj, dict) or obj.get("v") != "OBP-QR-1.0":
         raise ValueError("Decoded QR is not a valid OBP-QR-1.0 Symbiote Organ Cartridge")
+    obj["name"] = sanitize_organ_name(str(obj.get("name", "")))
     code = str(obj.get("code", ""))
     expected = str(obj.get("sha256", ""))
     actual = hashlib.sha256(code.encode("utf-8")).hexdigest()

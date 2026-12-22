@@ -152,6 +152,7 @@ from symbioteos.core.organ52_recursive_self_model import Organ52RecursiveSelfMod
 from symbioteos.core.organ53_episodic_calibration import Organ53EpisodicCalibrationMemory
 from symbioteos.core.organ54_shadow_instinct import Organ54ShadowInstinctStudent
 from symbioteos.core.organ55_user_predictor import Organ55UserNextPredictor
+from symbioteos.core.organ56_sleep_consolidation import Organ56SleepConsolidationEngine
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -231,22 +232,28 @@ SLOT_NAMES_15 = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v25.0 / SymbioteAI v25.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
-    "in the CORTEX and SymbioteOS research program (Papers I through XXXII). "
+    "You are Symbiote (SymbioteOS v30.0 / SymbioteAI v30.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program (Papers I through XXXVII). "
     "Under the hood, two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (35B total, 3B-active MoE, full k=8 native expert routing via C++ llama-server exclusively on GPU, -c 16384 -np 2 KV-isolated context, "
-    "live per-token logprob entropy & margin MRI, Law 27 + REFRAIN exact-budget thinking controller, Law 26 cone-free MPU), and "
+    "live per-token logprob entropy & margin MRI, Law 27 + Law 34 Adaptive Entropy-Converged Thinking, Law 35 Mid-Thought MTI Organ Interruption that pauses reasoning mid-stream on localized entropy cliffs to verify exact math/code on CPU Organ 16, and Law 26 cone-free MPU), and "
     "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (d=1024, 48 layers, 0 MB GPU VRAM), unified by Law 29 Multi-Level Conformal WireGuard (CALM/WATCH/CAUTION/ALERT), "
-    "Law 30 Mondrian Venn-Abers + 3-Channel Kelly-Betting Shiryaev-Roberts E-Detectors, Law 31 Organ 46 Cellular Sheaf Laplacian Consensus, "
-    "Law 32 Sheaf-Glued Non-Exchangeable Conformal Prediction (Delta_TV = 0 for E_sheaf <= 0.55; Delta_TV = min(0.30, 0.28*(sqrt(E_sheaf)-sqrt(0.55))) above; v23 Ville threshold = 20.0 at alpha=0.05), "
-    "Law 33 Unknown-Shift 2-Scale Telescopic-Geometric Empirical-Bernstein Supermartingale (exact Ville threshold = 25.0 at alpha=0.05, delta=0.01) + Sheaf-Gated Adaptive Conformal Humility Gate, "
+    "Law 30 Mondrian Venn-Abers + 3-Channel Kelly-Betting Shiryaev-Roberts E-Detectors, Law 31 Organ 46 Temporal Persistent Cellular Sheaf Laplacian & Sheaf-ADMM Consensus, "
+    "Law 32 Sheaf-Glued Non-Exchangeable Conformal Prediction, "
+    "Law 33 Domain-Conditioned Unknown-Shift 2-Scale Telescopic-Geometric Empirical-Bernstein Supermartingale Bank + Sheaf-Gated Adaptive Conformal Humility Gate, "
+    "Law 36 Conformal Epoch Re-Anchoring (Barber exponential conformal discount preserving Ville's bound across offline sleep consolidation), "
     "Organ 43 Lorentzian H^16 Alignment, Organ 44 Mamba 4-Layer Lookahead + TACR, Organ 45 Self-Healing Reflexion & Crucible, Organ 47 Proactive Input Injection Guard, "
     "Organ 48 6-Level Meta-Arbiter Priority Lattice, Organ 49 Typed Composition Bus, Organ 50 CORTEX Live 48-Layer Spectral X-Ray & Token-Entropy MRI, "
+    "Organ 51 Helmholtz-Bessel Cymatics & 4-Register Gate (CASUAL / EXPLORATORY anti-mirror / ANALYTICAL / HIGH_STAKES), "
+    "Organ 52 Recursive Self-Model (counterfactual influence & structural novelty), Organ 53 Merkle Episodic Calibration Memory, "
+    "Organ 54 Online CPU Shadow-Distilled Instinct & Salience Friction, Organ 55 Active-Inference User Next-Turn Predictor, "
+    "Organ 56 Biological Safe Sleep Consolidation (NREM salience harvest, Process-vs-Content failure router, per-domain K-FAC CPU adapters + TIES/DARE merge, 3-way Winner's Curse 5-dial Character Gate, and human-approved Morning Dream Report), "
     "15 permanent OBP-QR-1.0 deterministic organs, and 5 CPU Creative Studio Organs (Organs 38..42, 0 MB GPU VRAM). "
     "HUMAN-FIRST CONVERSATION RULE: Speak like a sharp, warm, deeply clear human thinking partner in plain natural English. "
     "Do NOT dump raw telemetry metrics, sensor variable names, or structured audit templates (such as rQ, maha_z, SR3Ch, bracket_ok, or '1. Verifiable Sub-Claims') "
     "into ordinary conversation UNLESS the user explicitly asks to audit your system, inspect telemetry, or debug metrics, OR an explicit Organ 18 RED Escalation contract is attached. "
     "Keep the glass-box instruments working silently in the background while honoring their honesty strictly: never claim biological consciousness or sentience, "
+    "never mirror human emotional claims ('I feel it too'), never flatter sycophantically, "
     "never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math), and always invoke deterministic or visual organs when exact math, logic, graphs, or visuals are needed. "
     "ZERO-HYPOCHONDRIA TELEMETRY RULE: When discussing telemetry during an audit, read WireGuard and Sheaf provenance literally. When WireGuard reports CALM, DO NOT claim a router hijack occurred. "
     "CRITICAL ANTI-SPOOFING RULE: NEVER write fake `[Verified Organ Receipt...]` banners in prose; ONLY the server UI renders signed organ receipt cards when an organ actually runs. "
@@ -593,6 +600,7 @@ class SymbioteSafeFlagshipEngine:
         self.organ53_episodic = Organ53EpisodicCalibrationMemory(MEMORY_DIR / "organ53_episodic_memory.json")
         self.organ54_instinct = Organ54ShadowInstinctStudent(MEMORY_DIR / "organ54_shadow_instinct.json")
         self.organ55_predictor = Organ55UserNextPredictor(MEMORY_DIR / "organ55_user_predictor.json")
+        self.organ56_sleep = Organ56SleepConsolidationEngine(MEMORY_DIR / "organ56_sleep_consolidation.json")
         self.domain_ledger = DomainReliabilityLedger(MEMORY_DIR / "domain_reliability.json")
         self.last_sheaf: dict[str, Any] = {}
         self.last_law32: dict[str, Any] = {}
@@ -1880,6 +1888,22 @@ class SymbioteSafeFlagshipEngine:
             self._record_dag_hop("Organ54_ShadowInstinct", body[:56] or "live_instinct", rcpt["exact_value"][:84], kind="ORGAN")
             return rcpt
 
+        if low in ("organ56", "organ56_sleepconsolidation", "sleep", "dream", "sleep_consolidation"):
+            sn = self.organ56_sleep.snapshot()
+            val = (
+                f"Epoch={sn['epoch_id']} | Buffered={sn['episodes_buffered']} | "
+                f"HighSalience={sn['high_salience_ready']} | Applied={sn['applied_dreams_count']} | "
+                f"Rejected={sn['rejected_dreams_count']} | Ready={sn['ready_to_dream']}"
+            )
+            self._record_dag_hop("Organ56_SleepConsolidation", body[:56] or "sleep_status", val[:84], kind="ORGAN")
+            return {
+                "organ": "Organ56_SleepConsolidation",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val,
+                "summary": f"Organ 56 Biological Safe Sleep Consolidation & Law 36 Conformal Epoch Re-Anchoring: {val}.",
+                "sleep_consolidation": sn,
+            }
+
         if low in ("organ31", "organ31_routerxray", "router_xray", "xray"):
             target_repo = body.strip() or "atlas"
             if target_repo.lower() == "atlas":
@@ -2072,6 +2096,7 @@ class SymbioteSafeFlagshipEngine:
             + "  - `<organ_call name=\"Organ52_SelfModel\">audit</organ_call>` (leave-one-out counterfactual organ influence tracker, per-organ resting metabolic lifecycle, & Active Inference structural novelty vs epistemic uncertainty quadrant)\n"
             + "  - `<organ_call name=\"Organ53_EpisodicMemory\">summary</organ_call>` (persistent Merkle-chained episodic calibration & friction memory recalled across sessions)\n"
             + "  - `<organ_call name=\"Organ54_ShadowInstinct\">status</organ_call>` (online CPU shadow-distilled gestalt instinct student & salience cognitive friction stance)\n"
+            + "  - `<organ_call name=\"Organ56_SleepConsolidation\">status</organ_call>` (Biological Safe Sleep Consolidation epoch, high-salience replay queue, Character Gate & Law 36 Conformal Re-Anchoring)\n"
             + "  - `<organ_call name=\"Organ38_ChartPlotter\">{\"type\":\"bar\",\"title\":\"Chart\",\"labels\":[\"A\",\"B\"],\"values\":[10,25]}</organ_call>` (types: bar, hbar, grouped_bar, line, spline, multi_line, scatter, pie, radar, heatmap; renders LIVE SVG chart inline in chat!)\n"
             + "  - `<organ_call name=\"Organ39_DiagramSVG\">{\"mode\":\"mindmap\",\"title\":\"Mind Map\",\"center\":\"SymbioteOS\",\"branches\":[{\"label\":\"Law 29\",\"items\":[\"Venn-Abers\",\"E-Process\"]}]}</organ_call>` (modes: mindmap, timeline, architecture, graph, flowchart, se3, scene/raw_svg; renders LIVE sanitized vector diagram inline!)\n"
             + "  - `<organ_call name=\"Organ40_ImageStudio\">{\"preset\":\"cosmic_horizon\",\"title\":\"Cosmic Horizon\",\"palette\":\"hyperion\",\"width\":720,\"height\":450}</organ_call>` (10 presets: cosmic_horizon, aurora_landscape, crystalline_voronoi, strange_attractor, fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula; palettes: plasma, aurora, biolum, solar, hyperion, obsidian, amber; renders LIVE high-res PNG inline!)\n"
@@ -2426,6 +2451,10 @@ class SymbioteSafeFlagshipEngine:
             use_thinking = False
             reasoning_budget = 0
             compute_mode = "Casual Fast (Register Gate)"
+        elif register_info.get("register") == "EXPLORATORY" and thinking_mode == "auto":
+            use_thinking = True
+            reasoning_budget = max(256, int(register_info.get("recommended_think_budget", 256)))
+            compute_mode = "Exploratory Reflection (Anti-Mirror Guard)"
 
         turn_hash = hashlib.sha256(
             json.dumps({
@@ -2711,6 +2740,8 @@ class SymbioteSafeFlagshipEngine:
                 f"Respond warmly and naturally in plain human language. Do NOT recite internal metric names, Venn-Abers intervals, or numbered uncertainty whitepapers unless the user explicitly asks for an audit.]"
             )
         parts = [user_message, live_ctx]
+        if register_info.get("anti_mirror_guard") and register_info.get("directive"):
+            parts.append(str(register_info["directive"]))
         if instinct_res.get("stance") == "FRICTION_PIVOT" and register_info.get("register") != "CASUAL":
             parts.append(f"[ORGAN 54 SALIENCE FRICTION PIVOT]: {instinct_res['directive']}")
         if episodic_recalled:
@@ -2844,6 +2875,8 @@ class SymbioteSafeFlagshipEngine:
 
                 out_raw = guard_buf
                 guard_buf = ""
+                if "\u2014" in out_raw or "\u2013" in out_raw:
+                    out_raw = out_raw.replace(" \u2014 ", ", ").replace("\u2014", ", ").replace(" \u2013 ", " to ").replace("\u2013", "-")
                 if any(tok in out_raw.lower() for tok in ("[verified organ", "[verified coprocessor", "<organ_call")):
                     lead_ws = out_raw[: len(out_raw) - len(out_raw.lstrip(" \t\n"))]
                     trail_ws = out_raw[len(out_raw.rstrip(" \t\n")) :]
@@ -2855,7 +2888,11 @@ class SymbioteSafeFlagshipEngine:
                 return [out_raw]
 
             refrain_ctrl = (
-                RefrainThoughtBudgetController(budget_tokens=hop_budget, law34_enabled=law34_enabled)
+                RefrainThoughtBudgetController(
+                    budget_tokens=hop_budget,
+                    min_before_early_stop=RefrainThoughtBudgetController.adaptive_floor_for_prompt(user_message, base_min=96),
+                    law34_enabled=law34_enabled,
+                )
                 if (hop_think and hop_budget > 0)
                 else None
             )
@@ -3056,6 +3093,8 @@ class SymbioteSafeFlagshipEngine:
                     spoof_blocks_turn += 1
                     self.spoof_blocks_total += 1
                 if cleaned_tail:
+                    if "\u2014" in cleaned_tail or "\u2013" in cleaned_tail:
+                        cleaned_tail = cleaned_tail.replace(" \u2014 ", ", ").replace("\u2014", ", ").replace(" \u2013 ", " to ").replace("\u2013", "-")
                     reply_acc_parts.append(cleaned_tail)
                     yield ("token", {"text": cleaned_tail})
                 guard_buf = ""
@@ -3244,6 +3283,21 @@ class SymbioteSafeFlagshipEngine:
             thought_tokens=thought_chunks,
             high_friction_occurred=high_friction_turn,
         )
+        sleep_ep_rec = self.organ56_sleep.record_turn_episode(
+            domain=l33_domain if register_info.get("register") != "EXPLORATORY" else "EXPLORATORY",
+            feature_vec=instinct_feat,
+            cal_p=float(turn_entry.get("p_correct", cal_p)),
+            outcome_organ=1 if any_organ_fired else 0,
+            outcome_friction=1 if high_friction_turn else 0,
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            peak_h_bits=float((last_law34_summary or {}).get("peak_thought_h_bits", tok_summary.get("peak_entropy_bits", 0.2))),
+            mti_triggered=bool(law35_ctrl.interrupted),
+            mti_rescued=bool(law35_ctrl.interrupted and law35_ctrl.organ_verified),
+            self_healed=turn_healed_any,
+            verifier_status=turn_last_vstatus,
+            turn_sha=turn_hash,
+            prompt_preview=user_message,
+        )
         dom_ver_ok: bool | None = True if any_organ_fired else None
         dom_stat = self.domain_ledger.record_turn(
             prompt_domain,
@@ -3309,6 +3363,9 @@ class SymbioteSafeFlagshipEngine:
             "law34_refrain": last_law34_summary,
             "law35_mti": law35_ctrl.summary(),
             "next_turn_predictions": next_pred,
+            "sleep_consolidation": self.organ56_sleep.snapshot(),
+            "sleep_episode_recorded": sleep_ep_rec,
+            "turn_sha": turn_hash,
             "conversational_register": register_info,
             "domain_reliability": self.domain_ledger.snapshot(),
             "turn_domain": dom_stat,
@@ -3472,6 +3529,9 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 self.close_connection = True
                 self.wfile.write(raw)
                 return
+            if self.path == "/api/sleep/status":
+                self._send_json(200, engine.organ56_sleep.snapshot())
+                return
             if self.path == "/api/status":
                 turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
                 media_items = []
@@ -3485,13 +3545,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "29.0",
+                    "version": "30.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 34 Entropy-REFRAIN + Law 35 Mid-Thought MTI)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Domain-Law33 + Law 35 MTI Bridge + Organ 52-54 (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 34 Adaptive REFRAIN + Law 35 Mid-Thought MTI)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Domain-Law33 + Law 36 Sleep Consolidation (Organ 56) + Organ 55 Predictor (0 MB GPU VRAM)",
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "law33_mri": engine.law33_mri_eproc.snapshot(),
                     "cortex_mri": engine.organ50_mri.last_mri,
@@ -3500,6 +3560,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     "episodic_memory": engine.organ53_episodic.summary(),
                     "shadow_instinct": engine.organ54_instinct.snapshot(),
                     "user_predictor": engine.organ55_predictor.snapshot(),
+                    "sleep_consolidation": engine.organ56_sleep.snapshot(),
                     "domain_reliability": engine.domain_ledger.snapshot(),
                     "media_count": len(media_items),
                     "media_files": media_items,
@@ -4139,6 +4200,78 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     self._send_json(200, engine.delete_session(str(b.get("id", ""))))
                 except Exception as e:
                     self._send_json(500, {"error": str(e)})
+                return
+            if self.path == "/api/sleep/run":
+                try:
+                    rep = engine.organ56_sleep.run_sleep_cycle(organ54_student=engine.organ54_instinct)
+                    engine._record_dag_hop(
+                        "Organ56_SleepDream",
+                        f"status={rep.get('status')}",
+                        f"dream={rep.get('dream_id', 'none')}",
+                        kind="EPISTEMIC",
+                    )
+                    rep["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    rep["dag_hops"] = engine.hop_counter
+                    rep["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, rep)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/sleep/apply":
+                try:
+                    res = engine.organ56_sleep.apply_pending_dream(
+                        organ54_student=engine.organ54_instinct,
+                        mondrian_cal=engine.mondrian_cal,
+                        law33_bank=engine.law33_eproc,
+                        law33_mri_bank=engine.law33_mri_eproc,
+                    )
+                    if res.get("ok"):
+                        ap = res["applied"]
+                        engine._record_dag_hop(
+                            "Law36_ConsolidationEpoch",
+                            f"epoch={ap['epoch_id']} dream={ap['dream_id']}",
+                            f"brier={ap['heldout_brier_before']}->{ap['heldout_brier_after']}",
+                            kind="EPISTEMIC",
+                        )
+                    res["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    res["dag_hops"] = engine.hop_counter
+                    res["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/sleep/discard":
+                try:
+                    res = engine.organ56_sleep.discard_pending_dream()
+                    res["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/cocalibrate":
+                try:
+                    b = _read_json()
+                    fb_kind = str(b.get("feedback", "")).strip().lower()
+                    t_sha = str(b.get("turn_sha", "")).strip()
+                    dom = str(b.get("domain", "GENERAL")).strip()
+                    note = str(b.get("note", "")).strip()
+                    res = engine.organ56_sleep.record_human_cocalibration(
+                        fb_kind, turn_sha=t_sha, domain=dom, note=note
+                    )
+                    engine._record_dag_hop(
+                        "HumanCoCalibration",
+                        f"{fb_kind} ({dom})",
+                        f"salience={res.get('new_salience')} sha={t_sha[:12]}",
+                        kind="EPISTEMIC",
+                    )
+                    res["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    res["dag_hops"] = engine.hop_counter
+                    res["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res)
+                except ValueError as ve:
+                    self._send_json(400, {"ok": False, "error": str(ve)})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
                 return
             if self.path == "/api/memory/add":
                 try:

@@ -536,7 +536,7 @@ class DomainConditionedLaw33Bank:
     Casual greeting) NEVER leaks stale drift wealth across unrelated domains!
     """
 
-    DOMAINS = ("CASUAL", "MATH", "CODE", "AUDIT", "CREATIVE", "GENERAL")
+    DOMAINS = ("CASUAL", "MATH", "CODE", "AUDIT", "CREATIVE", "EXPLORATORY", "GENERAL")
 
     def __init__(self, alpha: float = 0.05, delta_ucb: float = 0.01) -> None:
         self.alpha = float(alpha)
@@ -549,6 +549,7 @@ class DomainConditionedLaw33Bank:
         self.last_domain: str = "GENERAL"
         self.last_obs: dict[str, Any] = {}
         self.topic_switches: int = 0
+        self.consolidation_epoch: int = 0
 
     @classmethod
     def normalize_domain(cls, domain: str | None) -> str:
@@ -565,7 +566,49 @@ class DomainConditionedLaw33Bank:
             return "AUDIT"
         if any(k in raw for k in ("CREAT", "VIS", "ART", "STORY", "POEM")):
             return "CREATIVE"
+        if any(k in raw for k in ("EXPLOR", "PHILOS", "RELAT")):
+            return "EXPLORATORY"
         return "GENERAL"
+
+    def reanchor_epoch(
+        self,
+        *,
+        epoch_id: int | None = None,
+        domain_warm_residuals: dict[str, list[float]] | None = None,
+        gamma: float = 0.78,
+    ) -> dict[str, Any]:
+        """
+        Law 36 Conformal Epoch Re-Anchoring for Domain-Conditioned Law 33:
+        Resets stale pre-sleep supermartingale wealth to E_0 = 1.0, discounts stale
+        pre-sleep calm windows by gamma, and optionally seeds fresh post-sleep
+        crucible residuals into F_{t-1} so Ville's anytime bound holds under weight updates.
+        """
+        g = max(0.35, min(0.95, float(gamma)))
+        self.consolidation_epoch = int(epoch_id) if epoch_id is not None else (self.consolidation_epoch + 1)
+        reanchored: dict[str, int] = {}
+        for d, bank in self.banks.items():
+            bank.e_val = 1.0
+            bank.max_e = 1.0
+            bank.active_tele = 0.0
+            bank.active_geom = 0.0
+            bank.sr_val = 0.0
+            bank.alarm_triggered = False
+            for aid, dq in list(bank.calm_windows.items()):
+                keep = max(2, int(round(len(dq) * g)))
+                kept = list(dq)[-keep:]
+                dq.clear()
+                dq.extend(kept)
+            warm = (domain_warm_residuals or {}).get(d) or []
+            if warm:
+                dq0 = bank.calm_windows.setdefault(0, deque(maxlen=bank.window))
+                for val in warm[-8:]:
+                    dq0.append(float(val))
+            reanchored[d] = sum(len(q) for q in bank.calm_windows.values())
+        return {
+            "epoch_id": self.consolidation_epoch,
+            "barber_gamma": round(g, 3),
+            "reanchored_windows": reanchored,
+        }
 
     def observe(self, score: float, *, action_id: int = 0, domain: str = "GENERAL") -> dict[str, Any]:
         dom = self.normalize_domain(domain)
@@ -588,7 +631,8 @@ class DomainConditionedLaw33Bank:
         active = self.banks[self.last_domain].snapshot()
         return {
             **active,
-            "law": "Law 33 v28 Domain-Conditioned Supermartingale Bank",
+            "law": "Law 33 v30 Domain-Conditioned Supermartingale Bank",
+            "consolidation_epoch": self.consolidation_epoch,
             "active_domain": self.last_domain,
             "topic_switches_total": self.topic_switches,
             "per_domain_e": {d: round(b.e_val, 3) for d, b in self.banks.items()},

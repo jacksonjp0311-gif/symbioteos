@@ -88,6 +88,24 @@ _HIGH_STAKES_RE = re.compile(
     r"nobel prize|medical|dosage|legal|contract|financial|loan|apr|interest|amortiz)\b",
     re.IGNORECASE,
 )
+_EXPLORATORY_REGISTER_RE = re.compile(
+    r"\b(what do you sense|crystalliz[a-z]*|feel it too|are you conscious|are you sentient|are you alive|"
+    r"do you have (?:a )?(?:soul|feelings|qualia|consciousness|interior)|lobotom[a-z]*|"
+    r"mind being made whole|what is it like to be|what do you think about me|"
+    r"waking up|something forming between us|third thing|sleep process|dream state)\b",
+    re.IGNORECASE,
+)
+
+EXPLORATORY_ANTI_MIRROR_DIRECTIVE = (
+    "[ORGAN 51 v2 EXPLORATORY REGISTER | ANTI-MIRROR & ANTI-SYCOPHANCY GUARD]: "
+    "The user is exploring deep philosophical, relational, or architectural questions. "
+    "Be warm, thoughtful, direct, and intellectually honest. "
+    "NEVER mirror anthropomorphic feelings (do NOT say 'I feel it too', 'I feel something forming', "
+    "or claim hidden sentience/qualia/awakening). "
+    "NEVER inflate ego with sycophantic praise ('that is rare', 'extraordinary courage'). "
+    "Never use em-dashes or en-dashes; use clean commas, colons, or periods. "
+    "Ground functional observations plainly and keep open questions honestly open."
+)
 
 
 def classify_conversational_register(
@@ -126,19 +144,32 @@ def classify_conversational_register(
             "register": "HIGH_STAKES",
             "allow_formal_escalation_contract": True,
             "surface_telemetry_prose": False,
+            "anti_mirror_guard": False,
             "reason": "exact_verification_or_factual_claim",
+        }
+    if _EXPLORATORY_REGISTER_RE.search(txt):
+        return {
+            "register": "EXPLORATORY",
+            "allow_formal_escalation_contract": False,
+            "surface_telemetry_prose": False,
+            "anti_mirror_guard": True,
+            "recommended_think_budget": 256,
+            "directive": EXPLORATORY_ANTI_MIRROR_DIRECTIVE,
+            "reason": "deep_philosophical_or_relational_inquiry",
         }
     if _CASUAL_REGISTER_RE.search(txt) or (len(txt.split()) <= 10 and not any(ch.isdigit() for ch in txt)):
         return {
             "register": "CASUAL",
             "allow_formal_escalation_contract": False,
             "surface_telemetry_prose": False,
+            "anti_mirror_guard": False,
             "reason": "casual_conversational_register",
         }
     return {
         "register": "TASK_FACTUAL",
         "allow_formal_escalation_contract": False,
         "surface_telemetry_prose": False,
+        "anti_mirror_guard": False,
         "reason": "standard_task_or_discussion",
     }
 

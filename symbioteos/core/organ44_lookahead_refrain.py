@@ -320,6 +320,19 @@ class RefrainThoughtBudgetController:
         r"\b(ready to (?:answer|respond|reply)|final answer is|let me now write|putting it all together)\b",
         flags=re.I,
     )
+    _MULTISTEP_MATH_RE = re.compile(
+        r"(\\frac|\\sum|\\prod|\\int|\\binom|\\sqrt|how many|find all|prove|polynomial|divisible|remainder|sequence|probability|matrix|eigenvalue|system of)",
+        flags=re.I,
+    )
+
+    @classmethod
+    def adaptive_floor_for_prompt(cls, prompt: str, base_min: int = 96) -> int:
+        """Raise Law 34 minimum thought floor slightly on dense multi-step math to prevent premature stops."""
+        txt = str(prompt or "")
+        hits = len(cls._MULTISTEP_MATH_RE.findall(txt))
+        if hits >= 2 or (hits >= 1 and len(txt) >= 180):
+            return max(base_min, 144)
+        return int(base_min)
 
     def __init__(
         self,

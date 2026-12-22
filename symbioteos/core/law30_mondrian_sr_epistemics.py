@@ -80,6 +80,8 @@ class MondrianVennAbersCalibrator:
         self.strata_labels: dict[str, list[float]] = {k: [] for k in STRATA}
         self.outcome_records: list[dict[str, Any]] = []
         self.chain_head = "0" * 16
+        self.consolidation_epoch: int = 0
+        self.epoch_gamma: float = 1.0
         self._load_ledger()
 
     def _load_ledger(self) -> None:
@@ -155,6 +157,31 @@ class MondrianVennAbersCalibrator:
             except Exception:
                 pass
         return body
+
+    def apply_barber_epoch_discount(self, *, gamma: float = 0.78, epoch_id: int | None = None) -> dict[str, Any]:
+        """
+        Law 36 (Non-Exchangeable Barber Conformal Epoch Re-Anchoring):
+        When offline sleep consolidation updates weights, stale pre-sleep calibration
+        scores lose exchangeability. Retains the most recent gamma-fraction per
+        stratum so Venn-Abers adapts rapidly to post-sleep weight distributions
+        without losing finite-sample coverage guarantees.
+        """
+        g = max(0.35, min(0.95, float(gamma)))
+        self.consolidation_epoch = int(epoch_id) if epoch_id is not None else (self.consolidation_epoch + 1)
+        self.epoch_gamma = g
+        retained: dict[str, int] = {}
+        for st in STRATA:
+            n_cur = len(self.strata_scores[st])
+            if n_cur > 8:
+                keep = max(6, int(round(n_cur * g)))
+                self.strata_scores[st] = self.strata_scores[st][-keep:]
+                self.strata_labels[st] = self.strata_labels[st][-keep:]
+            retained[st] = len(self.strata_scores[st])
+        return {
+            "epoch_id": self.consolidation_epoch,
+            "barber_gamma": round(g, 3),
+            "retained_per_stratum": retained,
+        }
 
     def verify_ledger_chain(self) -> bool:
         prev = "0" * 16

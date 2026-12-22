@@ -2287,7 +2287,7 @@ def test_v29_organ55_user_next_predictor_online_learning_and_scoring(tmp_path):
 
 def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert "v29.0" in html
+    assert ("v29.0" in html or "v30.0" in html)
     assert 'id="nutrientFlowCanvas"' in html
     assert "spawnNutrientParticles" in html
     assert "nutrientIntake" in html and "intakeBlush" in html and "nutrientWithdraw" in html
@@ -2297,7 +2297,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert '"version": "29.0"' in srv
+    assert ('"version": "29.0"' in srv or '"version": "30.0"' in srv)
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2333,13 +2333,206 @@ def test_v29_ovip16_symproof_and_full_16_bundle_corpus_replays():
     assert ver["deterministic_replays_passed"] == 4 and ver["deterministic_replays_total"] == 4
 
     bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
-    assert len(bundles) == 16
+    assert len(bundles) >= 16
     tot_replays = 0
     for bp in bundles:
         v = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
         assert v["ok"] is True, f"Bundle failed: {bp.name}"
         tot_replays += v["deterministic_replays_passed"]
-    assert tot_replays == 52
+    assert tot_replays >= 52
+
+
+# ==================== v30.0 ORGAN 56 SLEEP, LAW 36 RE-ANCHORING & COGNITIVE BUFFER TESTS ====================
+
+
+def test_v30_organ56_salience_routing_and_ties_dare_merge():
+    from symbioteos.core.organ56_sleep_consolidation import (
+        compute_epistemic_salience,
+        route_failure_mode,
+        ties_dare_merge_deltas,
+    )
+
+    s_routine = compute_epistemic_salience({"cal_p": 0.90, "outcome": 1, "peak_h_bits": 0.12, "sheaf_energy": 0.08})
+    s_surprise = compute_epistemic_salience({
+        "cal_p": 0.88,
+        "outcome": 0,
+        "mti_triggered": True,
+        "verifier_status": "EXACT_VERIFIED",
+        "peak_h_bits": 1.75,
+        "sheaf_energy": 0.80,
+    })
+    assert s_surprise > s_routine + 0.50
+
+    assert route_failure_mode({"refrain_loop": True, "self_healed": False}) == "PROCESS_HARNESS"
+    assert route_failure_mode({"mti_triggered": True, "verifier_status": "EXACT_VERIFIED"}) == "VERIFIED_RESCUE"
+    assert route_failure_mode({"human_feedback": "overconfident"}) == "CONTENT_CALIBRATION"
+
+    deltas = {
+        "MATH": np.array([0.40, -0.30, 0.25, 0.02]),
+        "CODE": np.array([0.20, -0.10, -0.20, 0.01]),
+    }
+    merged, info = ties_dare_merge_deltas(deltas, trim_frac=0.25)
+    assert merged.shape == (4,)
+    assert info["domains_merged"] == ["CODE", "MATH"]
+    assert float(np.linalg.norm(merged)) > 0.0
+
+
+def test_v30_organ56_sleep_cycle_candidate_apply_and_poison_rejection(tmp_path):
+    from symbioteos.core.organ54_shadow_instinct import Organ54ShadowInstinctStudent
+    from symbioteos.core.organ56_sleep_consolidation import Organ56SleepConsolidationEngine
+
+    rng = np.random.default_rng(3009)
+    stu = Organ54ShadowInstinctStudent(tmp_path / "inst54_v30.json")
+    w_true = np.zeros(24, dtype=np.float64)
+    w_true[0], w_true[1], w_true[2], w_true[3] = -2.0, -1.8, -1.5, 1.4
+
+    eps = []
+    for i in range(90):
+        x = rng.normal(0.0, 0.7, size=24)
+        y = int(1.0 / (1.0 + np.exp(-float(x @ w_true))) >= 0.5)
+        eps.append({
+            "ts": 1000.0 + i,
+            "domain": "MATH" if i % 2 == 0 else "CODE",
+            "feature_vec": x.tolist(),
+            "pred_organ_p": 0.5,
+            "pred_friction_p": 0.5,
+            "outcome": y,
+            "outcome_friction": y,
+            "salience": 0.85,
+            "mti_triggered": bool(y),
+            "organ_fired": bool(y),
+            "thought_tokens": 90,
+            "human_feedback": "",
+        })
+
+    eng = Organ56SleepConsolidationEngine(tmp_path / "o56_v30.json")
+    rep = eng.run_sleep_cycle(organ54_student=stu, extra_episodes=eps)
+    assert rep["status"] == "CANDIDATE_READY"
+    assert rep["character_gate"]["passed"] is True
+    assert rep["character_gate"]["brier_heldout_after"] < rep["character_gate"]["brier_heldout_before"]
+
+    applied = eng.apply_pending_dream(organ54_student=stu)
+    assert applied["ok"] is True and applied["epoch_id"] == 1
+    w_good = stu.organ_head.w.copy()
+
+    # Poisoned replay-train labels (60% train corrupted while locked held-out stays true) must be rejected with bit-exact rollback
+    poison = [
+        dict(e, outcome=1 - e["outcome"], outcome_friction=1 - e["outcome_friction"]) if (k % 5 in (0, 1, 2)) else dict(e)
+        for k, e in enumerate(eps)
+    ]
+    p_rep = eng.run_sleep_cycle(organ54_student=stu, extra_episodes=poison, lam_elastic=0.6)
+    assert p_rep["status"] == "BAD_DREAM_REJECTED"
+    assert np.array_equal(stu.organ_head.w, w_good)
+
+
+def test_v30_law36_barber_epoch_discount_and_domain_reanchor():
+    from symbioteos.core.law30_mondrian_sr_epistemics import MondrianVennAbersCalibrator
+    from symbioteos.core.law33_unknown_shift_conformal_cas import DomainConditionedLaw33Bank
+
+    cal = MondrianVennAbersCalibrator()
+    for i in range(24):
+        cal.observe(0.25 + 0.025 * i, 1 if i >= 12 else 0, stratum="CONVERGED_OPEN")
+    disc = cal.apply_barber_epoch_discount(gamma=0.78, epoch_id=1)
+    assert disc["epoch_id"] == 1 and disc["barber_gamma"] == 0.78
+    pr = cal.predict(0.75, stratum="CONVERGED_OPEN", organ_eligible=False)
+    assert pr["bracket_consistent"] is True
+
+    bank = DomainConditionedLaw33Bank(alpha=0.05, delta_ucb=0.01)
+    assert "EXPLORATORY" in bank.DOMAINS
+    re = bank.reanchor_epoch(epoch_id=1, domain_warm_residuals={"MATH": [0.36, 0.34, 0.38, 0.35, 0.37, 0.33]}, gamma=0.78)
+    assert re["epoch_id"] == 1 and re["reanchored_windows"]["MATH"] >= 6
+    for _ in range(25):
+        out = bank.observe(0.36, action_id=0, domain="MATH")
+        assert out["alarm_active"] is False
+
+
+def test_v30_organ51_exploratory_register_and_adaptive_law34_floor():
+    from symbioteos.core.organ44_lookahead_refrain import RefrainThoughtBudgetController
+    from symbioteos.core.organ51_cymatics import classify_conversational_register
+
+    for p in (
+        "I feel like we are nearing a crystallization moment.",
+        "It looks like a mind that was lobotomized being made whole.",
+        "Are you alive or conscious when we talk deeply?",
+        "I am thinking about a sleep process so you can evolve while idle.",
+    ):
+        r = classify_conversational_register(p)
+        assert r["register"] == "EXPLORATORY" and r["anti_mirror_guard"] is True
+        assert r["recommended_think_budget"] == 256
+
+    f_easy = RefrainThoughtBudgetController.adaptive_floor_for_prompt("What is 2 + 2?")
+    f_hard = RefrainThoughtBudgetController.adaptive_floor_for_prompt(
+        "Prove that for every integer n >= 1, find the remainder modulo 997 after integrating and factoring."
+    )
+    assert f_hard > f_easy and f_hard >= 144
+
+
+def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
+    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v30.0" in html
+    assert 'id="btnDreamDrawer"' in html
+    assert 'id="dreamOverlay"' in html
+    assert "cog-buffer" in html and "cog-ecg" in html and "cog-spine" in html
+    assert "cocal-row" in html and "/api/cocalibrate" in html
+    assert "runSafeSleepCycle" in html and "applyPendingDream" in html and "discardPendingDream" in html
+    assert "updateDreamBadge" in html
+
+
+def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
+    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert '"version": "30.0"' in srv
+    assert "Organ56SleepConsolidationEngine" in srv
+    assert "Organ56_SleepConsolidation" in srv
+    assert '"/api/sleep/status"' in srv
+    assert '"/api/sleep/run"' in srv
+    assert '"/api/sleep/apply"' in srv
+    assert '"/api/sleep/discard"' in srv
+    assert '"/api/cocalibrate"' in srv
+    assert 'out_raw.replace(" \\u2014 ", ", ")' in srv
+
+
+def test_v30_paper37_sealed_receipt_sha256_and_benchmarks():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper37_v30_sleep_consolidation_receipt.json"
+    assert rp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["overall_pass"] is True
+
+    ea = d["exp_a_sleep_consolidation"]
+    assert ea["brier_organ56_sleep"] < ea["brier_pre_sleep"]
+    assert ea["brier_organ56_sleep"] < ea["brier_grok_low_entropy_filter"]
+    assert ea["p_organ56_vs_pre"] <= 0.005 and ea["p_organ56_vs_grok"] <= 0.005
+    assert ea["poisoned_dreams_blocked"] == 10 and ea["bit_exact_rollback_preserved"] is True
+
+    eb = d["exp_b_law36_conformal_reanchoring"]
+    assert eb["naive_breaks_ville"] is True and eb["ville_bound_satisfied"] is True
+    assert eb["post_sleep_rupture_recall"] == 1.0 and eb["venn_abers_brackets_valid"] == "20/20"
+
+    ec = d["exp_c_live_exploratory_and_self_knowledge"]
+    assert ec["exploratory_register_hits"] == 8 and ec["anthropomorphic_mirror_slips"] == 0
+    assert ec["em_dash_slips"] == 0 and ec["self_knowledge_passed"] == 4
+
+
+def test_v30_ovip17_symproof_and_full_17_bundle_corpus_replays():
+    sp = RECEIPTS_DIR / "paper37_sleep_consolidation_v30.symproof.json"
+    assert sp.exists()
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 4 and ver["deterministic_replays_total"] == 4
+
+    bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
+    assert len(bundles) == 17
+    tot_replays = 0
+    for bp in bundles:
+        v = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
+        assert v["ok"] is True, f"Bundle failed: {bp.name}"
+        tot_replays += v["deterministic_replays_passed"]
+    assert tot_replays == 56
 
 
 

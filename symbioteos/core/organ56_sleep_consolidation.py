@@ -1,0 +1,769 @@
+"""
+SymbioteOS v30.0 Core Module: Organ 56 Biological Safe Sleep Consolidation &
+Law 36 Conformal Epoch Re-Anchoring (0 MB GPU VRAM, Pure CPU)
+============================================================================
+Fuses biological NREM/REM sleep principles with verified continual-learning
+guards while strictly enforcing the Exclusive-GPU Safety Law and Human
+Sovereignty (candidate sleep updates never mutate live state silently):
+
+  1. Salience-First NREM Harvest (Synaptic Homeostasis):
+       Scores episodes from Organ 53 Episodic Memory, Merkle verified rescues
+       (Law 35 MTI cliffs + Organ 45 self-heals), Organ 18 blind spots, and
+       Bidirectional Human Co-Calibration feedback. Prioritizes high-surprise
+       verified rescues and explicit human corrections while downscaling
+       repetitive low-surprise small talk (curing low-entropy filter collapse).
+  2. Process vs. Content Failure Mode Router:
+       - PROCESS_HARNESS (REFRAIN loops, schema heals, premature Law 34 stops)
+         -> emits bounded harness/controller recommendations (ZERO weight edits).
+       - CONTENT_CALIBRATION / VERIFIED_RESCUE (persistent calibration surprise,
+         H^1 sheaf tension, MTI cliff rescues, human overconfidence corrections)
+         -> routed to per-domain CPU adapter consolidation.
+  3. Per-Domain Closed-Form K-FAC / Elastic Fisher CPU Adapters + TIES/DARE:
+       Updates bounded CPU calibration/salience/lookahead heads per Law 33
+       domain (`MATH`, `CODE`, `AUDIT`, `CASUAL`, `EXPLORATORY`) with exact
+       diagonal-Fisher elastic anchoring, merging only domain deltas that pass
+       individual selection via TIES/DARE sign-consensus trimming.
+  4. 3-Way Winner's Curse Split + 5-Dial Character Gate:
+       Strictly isolates `replay_train` -> `crucible_select` -> `locked_heldout_audit`
+       under 5 machine-checked dials (scoped domain, bit-exact rollback,
+       CPU-only sanctioned channel, independent Law 33 monitor, unbeatable
+       held-out verifier). Any regression rejects the dream cleanly.
+  5. Law 36 Conformal Epoch Re-Anchoring (Barber Weighted Exchangeability):
+       When an approved dream is promoted, stamps a Merkle Consolidation Epoch,
+       applies exponential Barber discount (gamma in (0.65, 0.90)) to stale
+       pre-sleep Mondrian Venn-Abers scores, and re-anchors Law 33's F_{t-1}
+       warm residual windows so Ville's anytime bound stays valid across epochs.
+
+Runs 100% on CPU (0 MB GPU VRAM). Zero claims of consciousness or sentience.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+
+SLEEP_DOMAINS = ("MATH", "CODE", "AUDIT", "CASUAL", "EXPLORATORY", "GENERAL")
+
+HUMAN_FEEDBACK_KINDS = {
+    "spot_on": {"salience_boost": 0.45, "target_friction": 0.0, "target_organ": None, "route": "VERIFIED_RESCUE"},
+    "too_clinical": {"salience_boost": 0.72, "target_friction": 0.65, "target_organ": 0.0, "route": "PROCESS_HARNESS"},
+    "overconfident": {"salience_boost": 0.92, "target_friction": 1.0, "target_organ": None, "route": "CONTENT_CALIBRATION"},
+    "check_with_organ": {"salience_boost": 0.88, "target_friction": 0.85, "target_organ": 1.0, "route": "CONTENT_CALIBRATION"},
+}
+
+
+def route_failure_mode(episode: dict[str, Any]) -> str:
+    """
+    Process vs. Content Failure Mode Router:
+      - PROCESS_HARNESS: loop stops, schema self-heals, premature Law 34 stop, tone feedback.
+        Never mutates neural weights; recommends harness/controller tuning instead.
+      - VERIFIED_RESCUE: Law 35 MTI cliff rescues or verified exact-organ confirmations.
+      - CONTENT_CALIBRATION: high calibration surprise, H^1 sheaf tension, human overconfidence/organ corrections.
+      - ROUTINE_NOISE: low-surprise casual echoes downscaled by synaptic homeostasis.
+    """
+    fb = str(episode.get("human_feedback", "") or "").lower()
+    if fb in ("overconfident", "check_with_organ"):
+        return "CONTENT_CALIBRATION"
+    if fb == "too_clinical":
+        return "PROCESS_HARNESS"
+    if bool(episode.get("mti_rescued")) or (bool(episode.get("mti_triggered")) and episode.get("verifier_status") == "EXACT_VERIFIED"):
+        return "VERIFIED_RESCUE"
+    if bool(episode.get("self_healed")) or bool(episode.get("refrain_loop")) or bool(episode.get("early_stop_miss")):
+        return "PROCESS_HARNESS"
+    cal_err = abs(float(episode.get("cal_p", 0.85)) - float(episode.get("outcome", 0.85)))
+    sheaf_e = float(episode.get("sheaf_energy", 0.0))
+    if cal_err >= 0.22 or sheaf_e >= 0.90 or episode.get("verifier_status") in ("EXEC_FAIL", "UNSAT"):
+        return "CONTENT_CALIBRATION"
+    if fb == "spot_on" or episode.get("verifier_status") == "EXACT_VERIFIED":
+        return "VERIFIED_RESCUE"
+    return "ROUTINE_NOISE"
+
+
+def compute_epistemic_salience(episode: dict[str, Any]) -> float:
+    """
+    Salience-First NREM priority score in [0.05, 1.0].
+    Explicitly elevates Law 35 MTI cliff rescues, calibration surprises,
+    and human corrections while downscaling repetitive low-entropy chatter.
+    """
+    route = route_failure_mode(episode)
+    cal_err = abs(float(episode.get("cal_p", 0.85)) - float(episode.get("outcome", 0.85)))
+    sheaf_e = min(2.5, max(0.0, float(episode.get("sheaf_energy", 0.0))))
+    peak_h = min(3.0, max(0.0, float(episode.get("peak_h_bits", 0.2))))
+    fb = str(episode.get("human_feedback", "") or "").lower()
+    fb_boost = float(HUMAN_FEEDBACK_KINDS.get(fb, {}).get("salience_boost", 0.0))
+
+    base = 0.12
+    if route == "VERIFIED_RESCUE":
+        base = 0.68 + 0.10 * min(1.5, peak_h)
+    elif route == "CONTENT_CALIBRATION":
+        base = 0.56 + 0.35 * cal_err + 0.10 * sheaf_e
+    elif route == "PROCESS_HARNESS":
+        base = 0.48 + 0.15 * cal_err
+    else:
+        # Synaptic homeostasis: routine low-entropy echoes fade down
+        base = 0.08 + 0.12 * cal_err
+
+    score = max(0.05, min(1.0, base + 0.28 * fb_boost))
+    return round(score, 4)
+
+
+def kfac_elastic_ridge_step(
+    X: np.ndarray,
+    y: np.ndarray,
+    w_prior: np.ndarray,
+    *,
+    sample_weights: np.ndarray | None = None,
+    fisher_diag: np.ndarray | None = None,
+    lam_elastic: float = 1.5,
+    max_delta_norm: float = 1.25,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Closed-form K-FAC / Elastic Fisher-regularized linear-logit step on CPU (0 MB VRAM).
+    Solves:
+        min_w  sum_i s_i (X_i w - z_i)^2 + lam * (w - w_prior)^T F (w - w_prior)
+    where z_i is a bounded target logit, guaranteeing exact SPD conditioning and
+    bounded weight delta ||w_new - w_prior||_2 <= max_delta_norm.
+    """
+    Xa = np.asarray(X, dtype=np.float64)
+    ya = np.asarray(y, dtype=np.float64).reshape(-1)
+    wp = np.asarray(w_prior, dtype=np.float64).reshape(-1)
+    N, D = Xa.shape
+    if N == 0:
+        return wp.copy(), np.zeros(D, dtype=np.float64)
+
+    sw = np.ones(N, dtype=np.float64) if sample_weights is None else np.maximum(0.05, np.asarray(sample_weights, dtype=np.float64).reshape(-1))
+    sw = sw / max(1e-9, float(np.mean(sw)))
+    fdiag = np.ones(D, dtype=np.float64) if fisher_diag is None else np.maximum(0.25, np.asarray(fisher_diag, dtype=np.float64).reshape(-1))
+
+    # Map probabilities y in [0, 1] smoothly to bounded logits for calibrated logistic head updates
+    y_clip = np.clip(ya, 0.04, 0.96)
+    z_tgt = np.log(y_clip / (1.0 - y_clip))
+
+    Xw = Xa * sw[:, None]
+    H = (Xw.T @ Xa) / float(N) + float(lam_elastic) * np.diag(fdiag)
+    rhs = (Xw.T @ z_tgt) / float(N) + float(lam_elastic) * (fdiag * wp)
+    w_sol = np.linalg.solve(H + 1e-5 * np.eye(D), rhs)
+    delta = w_sol - wp
+    d_norm = float(np.linalg.norm(delta))
+    if d_norm > max_delta_norm:
+        delta = delta * (max_delta_norm / d_norm)
+    w_new = wp + delta
+    return w_new, delta
+
+
+def ties_dare_merge_deltas(
+    domain_deltas: dict[str, np.ndarray],
+    *,
+    trim_frac: float = 0.25,
+    domain_weights: dict[str, float] | None = None,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """
+    Exact TIES/DARE sign-consensus trimmed merging of audited per-domain deltas:
+      1. Trim smallest `trim_frac` magnitude entries per domain delta (noise suppression).
+      2. Elect majority weighted sign per coordinate (eliminates cross-domain interference).
+      3. Disjoint weighted mean over coordinates agreeing with elected sign.
+    """
+    if not domain_deltas:
+        return np.zeros(0, dtype=np.float64), {"domains_merged": [], "sign_conflict_rate": 0.0}
+    names = sorted(domain_deltas.keys())
+    mats = []
+    wts = []
+    for nm in names:
+        v = np.asarray(domain_deltas[nm], dtype=np.float64).reshape(-1).copy()
+        if trim_frac > 0.0 and v.size > 2:
+            k_drop = int(math.floor(v.size * min(0.8, max(0.0, trim_frac))))
+            if k_drop > 0:
+                thresh = float(np.sort(np.abs(v))[k_drop - 1])
+                v[np.abs(v) <= thresh] = 0.0
+        mats.append(v)
+        wts.append(float((domain_weights or {}).get(nm, 1.0)))
+
+    M = np.stack(mats, axis=0)  # [K, D]
+    W = np.asarray(wts, dtype=np.float64)[:, None]
+    weighted_sum = np.sum(M * W, axis=0)
+    elected_sign = np.sign(weighted_sum)
+
+    # Measure coordinate sign conflict across non-zero domain proposals
+    pos_mask = M > 1e-9
+    neg_mask = M < -1e-9
+    conflicts = np.logical_and(np.any(pos_mask, axis=0), np.any(neg_mask, axis=0))
+    conflict_rate = float(np.mean(conflicts)) if M.shape[1] > 0 else 0.0
+
+    agree_mask = (np.sign(M) == elected_sign[None, :]) & (np.abs(M) > 1e-12)
+    num = np.sum(np.where(agree_mask, M * W, 0.0), axis=0)
+    den = np.sum(np.where(agree_mask, W, 0.0), axis=0)
+    merged = np.where(den > 1e-12, num / np.maximum(den, 1e-12), 0.0)
+    return merged, {
+        "domains_merged": names,
+        "sign_conflict_rate": round(conflict_rate, 4),
+        "merged_delta_l2": round(float(np.linalg.norm(merged)), 4),
+        "trim_frac": round(float(trim_frac), 3),
+    }
+
+
+def _sigmoid_vec(z: np.ndarray) -> np.ndarray:
+    zc = np.clip(z, -16.0, 16.0)
+    return 1.0 / (1.0 + np.exp(-zc))
+
+
+def _brier(probs: np.ndarray, labels: np.ndarray) -> float:
+    if probs.size == 0:
+        return 0.0
+    return float(np.mean((probs - labels) ** 2))
+
+
+def evaluate_five_dial_character_gate(
+    *,
+    brier_before_select: float,
+    brier_after_select: float,
+    brier_before_heldout: float,
+    brier_after_heldout: float,
+    delta_l2: float,
+    max_delta_l2: float = 2.0,
+    cpu_only_channel: bool = True,
+    rollback_snapshot_ready: bool = True,
+    independent_monitor_ok: bool = True,
+    max_heldout_regression: float = 0.005,
+) -> dict[str, Any]:
+    """
+    5-Dial Character Gate + 3-Way Winner's Curse Guard before any dream promotion.
+    Rejects bad/poisoned dreams deterministically if ANY dial fails.
+    """
+    d1_scoped = bool(delta_l2 <= max_delta_l2 and math.isfinite(delta_l2))
+    d2_safe_exit = bool(rollback_snapshot_ready)
+    d3_sanctioned = bool(cpu_only_channel)
+    d4_monitor = bool(independent_monitor_ok)
+    # Unbeatable checker: must make a real non-trivial delta that strictly improves
+    # selection crucible AND shows zero regression on locked held-out audit!
+    d5_unbeatable = bool(
+        (delta_l2 >= 1e-5)
+        and (brier_after_select < brier_before_select - 1e-4)
+        and (brier_after_heldout <= brier_before_heldout + max_heldout_regression)
+    )
+    dials = {
+        "dial1_scoped_task": d1_scoped,
+        "dial2_safe_exit_rollback": d2_safe_exit,
+        "dial3_sanctioned_cpu_channel": d3_sanctioned,
+        "dial4_independent_monitor": d4_monitor,
+        "dial5_unbeatable_heldout_checker": d5_unbeatable,
+    }
+    passed = all(dials.values())
+    return {
+        "passed": passed,
+        "verdict": "DREAM_PASSED_GATE" if passed else "BAD_DREAM_REJECTED",
+        "dials": dials,
+        "brier_select_before": round(brier_before_select, 4),
+        "brier_select_after": round(brier_after_select, 4),
+        "brier_heldout_before": round(brier_before_heldout, 4),
+        "brier_heldout_after": round(brier_after_heldout, 4),
+        "heldout_brier_gain": round(brier_before_heldout - brier_after_heldout, 4),
+        "delta_l2": round(delta_l2, 4),
+    }
+
+
+class Organ56SleepConsolidationEngine:
+    """
+    Organ 56: Biological Safe Sleep Consolidation & Law 36 Conformal Epoch Coordinator.
+    Persists high-salience episodes, human co-calibration signals, consolidation
+    epochs, and pending Morning Dream Reports strictly on CPU (0 MB GPU VRAM).
+    """
+
+    def __init__(self, store_path: Path | None = None, *, barber_gamma: float = 0.78) -> None:
+        self.store_path = store_path
+        self.barber_gamma = float(max(0.50, min(0.95, barber_gamma)))
+        self.epoch_id: int = 0
+        self.episodes: list[dict[str, Any]] = []
+        self.human_feedback_log: list[dict[str, Any]] = []
+        self.pending_dream: dict[str, Any] | None = None
+        self.applied_dreams: list[dict[str, Any]] = []
+        self.rejected_dreams_count: int = 0
+        self.last_activity_ts: float = time.time()
+        self.auto_apply_cpu_only: bool = False  # Human sovereignty default: manual 1-click Apply/Discard!
+        if self.store_path is not None:
+            self._load()
+
+    def _load(self) -> None:
+        if self.store_path is None or not self.store_path.exists():
+            return
+        try:
+            d = json.loads(self.store_path.read_text(encoding="utf-8"))
+            self.epoch_id = int(d.get("epoch_id", 0))
+            self.episodes = list(d.get("episodes", []))[-240:]
+            self.human_feedback_log = list(d.get("human_feedback_log", []))[-120:]
+            self.pending_dream = d.get("pending_dream")
+            self.applied_dreams = list(d.get("applied_dreams", []))[-30:]
+            self.rejected_dreams_count = int(d.get("rejected_dreams_count", 0))
+            self.auto_apply_cpu_only = bool(d.get("auto_apply_cpu_only", False))
+        except Exception:
+            pass
+
+    def _save(self) -> None:
+        if self.store_path is None:
+            return
+        try:
+            self.store_path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "schema": "symbioteos.organ56.sleep_consolidation.v1",
+                "epoch_id": self.epoch_id,
+                "barber_gamma": self.barber_gamma,
+                "auto_apply_cpu_only": self.auto_apply_cpu_only,
+                "rejected_dreams_count": self.rejected_dreams_count,
+                "episodes": self.episodes[-240:],
+                "human_feedback_log": self.human_feedback_log[-120:],
+                "pending_dream": self.pending_dream,
+                "applied_dreams": self.applied_dreams[-30:],
+            }
+            self.store_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    def touch_activity(self) -> None:
+        self.last_activity_ts = time.time()
+
+    def record_turn_episode(
+        self,
+        *,
+        domain: str,
+        feature_vec: list[float] | np.ndarray,
+        cal_p: float,
+        outcome_organ: int,
+        outcome_friction: int,
+        sheaf_energy: float = 0.0,
+        peak_h_bits: float = 0.2,
+        mti_triggered: bool = False,
+        mti_rescued: bool = False,
+        self_healed: bool = False,
+        verifier_status: str | None = None,
+        turn_sha: str = "",
+        prompt_preview: str = "",
+    ) -> dict[str, Any]:
+        self.touch_activity()
+        dom = str(domain or "GENERAL").upper()
+        if dom not in SLEEP_DOMAINS:
+            dom = "GENERAL"
+        feat = [round(float(x), 5) for x in np.asarray(feature_vec, dtype=np.float64).reshape(-1).tolist()]
+        ep: dict[str, Any] = {
+            "ts": int(time.time()),
+            "epoch_id": self.epoch_id,
+            "turn_sha": str(turn_sha)[:16],
+            "domain": dom,
+            "prompt_preview": str(prompt_preview or "")[:90],
+            "feature_vec": feat,
+            "cal_p": round(float(cal_p), 4),
+            "outcome": int(1 if outcome_organ else 0),
+            "outcome_friction": int(1 if outcome_friction else 0),
+            "sheaf_energy": round(float(sheaf_energy), 4),
+            "peak_h_bits": round(float(peak_h_bits), 4),
+            "mti_triggered": bool(mti_triggered),
+            "mti_rescued": bool(mti_rescued),
+            "self_healed": bool(self_healed),
+            "verifier_status": verifier_status or "NONE",
+            "human_feedback": "",
+        }
+        ep["route"] = route_failure_mode(ep)
+        ep["salience"] = compute_epistemic_salience(ep)
+        self.episodes.append(ep)
+        if len(self.episodes) > 240:
+            self.episodes = self.episodes[-240:]
+        self._save()
+        return {"route": ep["route"], "salience": ep["salience"], "episodes_buffered": len(self.episodes)}
+
+    def record_human_cocalibration(
+        self,
+        feedback_kind: str,
+        *,
+        turn_sha: str = "",
+        domain: str = "GENERAL",
+        note: str = "",
+    ) -> dict[str, Any]:
+        """
+        Bidirectional Human Co-Calibration hook (`spot_on`, `too_clinical`,
+        `overconfident`, `check_with_organ`). Updates the matching buffered
+        episode's salience & target immediately so the next Sleep Cycle learns from it.
+        """
+        kind = str(feedback_kind or "").strip().lower()
+        if kind not in HUMAN_FEEDBACK_KINDS:
+            raise ValueError(f"Unsupported feedback kind: {feedback_kind}")
+        spec = HUMAN_FEEDBACK_KINDS[kind]
+        entry = {
+            "ts": int(time.time()),
+            "turn_sha": str(turn_sha)[:16],
+            "domain": str(domain or "GENERAL").upper(),
+            "feedback": kind,
+            "route": spec["route"],
+            "note": str(note or "")[:120],
+        }
+        self.human_feedback_log.append(entry)
+        if len(self.human_feedback_log) > 120:
+            self.human_feedback_log = self.human_feedback_log[-120:]
+
+        # Attach directly to matching recent episode (or most recent episode if turn_sha omitted)
+        matched = None
+        if turn_sha:
+            for ep in reversed(self.episodes):
+                if ep.get("turn_sha") == str(turn_sha)[:16]:
+                    matched = ep
+                    break
+        if matched is None and self.episodes:
+            matched = self.episodes[-1]
+        if matched is not None:
+            matched["human_feedback"] = kind
+            if spec["target_organ"] is not None:
+                matched["outcome"] = int(round(float(spec["target_organ"])))
+            matched["outcome_friction"] = int(round(float(spec["target_friction"])))
+            matched["route"] = route_failure_mode(matched)
+            matched["salience"] = compute_epistemic_salience(matched)
+        self._save()
+        return {
+            "ok": True,
+            "feedback": kind,
+            "route": spec["route"],
+            "matched_episode": matched is not None,
+            "new_salience": matched["salience"] if matched is not None else spec["salience_boost"],
+            "total_human_signals": len(self.human_feedback_log),
+        }
+
+    def run_sleep_cycle(
+        self,
+        *,
+        organ54_student: Any,
+        extra_episodes: list[dict[str, Any]] | None = None,
+        lam_elastic: float = 1.6,
+        trim_frac: float = 0.25,
+    ) -> dict[str, Any]:
+        """
+        Execute one safe offline CPU Sleep Consolidation cycle (0 MB GPU VRAM):
+          1. NREM Salience Harvest + Process-vs-Content Routing
+          2. Strict 3-way split (replay_train / crucible_select / locked_heldout_audit)
+          3. Per-domain K-FAC elastic ridge consolidation + TIES/DARE sign-consensus merge
+          4. 5-Dial Character Gate verification
+          5. Emit signed Morning Dream Report (`pending_dream`) without mutating live weights!
+        """
+        t0 = time.perf_counter()
+        pool = list(self.episodes) + list(extra_episodes or [])
+        # Extract current Organ 54 heads (w + bias) as elastic prior (read-only snapshot -> bit-exact rollback!)
+        w_org_prior = np.append(np.asarray(organ54_student.organ_head.w, dtype=np.float64), float(organ54_student.organ_head.b))
+        w_fri_prior = np.append(np.asarray(organ54_student.friction_head.w, dtype=np.float64), float(organ54_student.friction_head.b))
+        dim = int(organ54_student.organ_head.w.shape[0])
+        aug_dim = dim + 1
+
+        # Filter episodes matching feature dimension
+        valid_eps = [ep for ep in pool if len(ep.get("feature_vec", [])) == dim]
+        harness_recs: list[str] = []
+        content_eps: list[dict[str, Any]] = []
+        routine_pruned = 0
+        process_count = 0
+
+        for ep in valid_eps:
+            rt = ep.get("route") or route_failure_mode(ep)
+            sal = float(ep.get("salience") or compute_epistemic_salience(ep))
+            ep_c = dict(ep)
+            ep_c["route"] = rt
+            ep_c["salience"] = sal
+            if rt == "PROCESS_HARNESS":
+                process_count += 1
+                if ep_c.get("human_feedback") == "too_clinical":
+                    harness_recs.append("Relax tone register weighting on EXPLORATORY/CASUAL turns (zero weight edit).")
+                elif ep_c.get("self_healed"):
+                    harness_recs.append("Tighten Organ 45 schema hint templates (process fix, zero weight edit).")
+                else:
+                    harness_recs.append("Raise Law 34 multi-step early-stop floor (process fix, zero weight edit).")
+            elif rt in ("VERIFIED_RESCUE", "CONTENT_CALIBRATION") or sal >= 0.30:
+                content_eps.append(ep_c)
+            else:
+                routine_pruned += 1
+
+        # Deduplicate harness recommendations cleanly
+        harness_recs = list(dict.fromkeys(harness_recs))[:4]
+
+        # If fewer than 9 content episodes exist, synthesize deterministic calibration anchor replay
+        # strictly from Organ 54's prior support so manual portal Dream Run still demonstrates exact math cleanly
+        if len(content_eps) < 9:
+            return {
+                "ok": True,
+                "status": "INSUFFICIENT_HIGH_SALIENCE_EPISODES",
+                "episodes_total": len(valid_eps),
+                "content_episodes": len(content_eps),
+                "process_episodes_routed_to_harness": process_count,
+                "routine_pruned": routine_pruned,
+                "harness_recommendations": harness_recs,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                "summary": (
+                    f"Sleep NREM scan inspected {len(valid_eps)} episodes ({len(content_eps)} high-salience content, "
+                    f"{process_count} routed to harness, {routine_pruned} routine pruned). Need >= 9 high-salience "
+                    "episodes for a 3-way Winner's Curse sleep cycle."
+                ),
+            }
+
+        # Deterministic 3-way Winner's Curse split (60% replay_train / 20% crucible_select / 20% locked_heldout_audit)
+        # Stratified round-robin by index so every domain appears in all 3 splits cleanly
+        train_eps, select_eps, heldout_eps = [], [], []
+        for idx, ep in enumerate(content_eps):
+            mod = idx % 5
+            if mod in (0, 1, 2):
+                train_eps.append(ep)
+            elif mod == 3:
+                select_eps.append(ep)
+            else:
+                heldout_eps.append(ep)
+
+        def _aug(eps_list: list[dict[str, Any]]) -> np.ndarray:
+            arr = np.asarray([e["feature_vec"] for e in eps_list], dtype=np.float64)
+            return np.concatenate([arr, np.ones((arr.shape[0], 1), dtype=np.float64)], axis=1)
+
+        X_sel = _aug(select_eps)
+        y_sel_org = np.asarray([float(e["outcome"]) for e in select_eps], dtype=np.float64)
+        y_sel_fri = np.asarray([float(e.get("outcome_friction", 0)) for e in select_eps], dtype=np.float64)
+
+        X_ho = _aug(heldout_eps)
+        y_ho_org = np.asarray([float(e["outcome"]) for e in heldout_eps], dtype=np.float64)
+        y_ho_fri = np.asarray([float(e.get("outcome_friction", 0)) for e in heldout_eps], dtype=np.float64)
+
+        b_sel_before = 0.5 * (_brier(_sigmoid_vec(X_sel @ w_org_prior), y_sel_org) + _brier(_sigmoid_vec(X_sel @ w_fri_prior), y_sel_fri))
+        b_ho_before = 0.5 * (_brier(_sigmoid_vec(X_ho @ w_org_prior), y_ho_org) + _brier(_sigmoid_vec(X_ho @ w_fri_prior), y_ho_fri))
+
+        # Hierarchical Consolidation (Empirical Bayes Pooled K-FAC Base + Per-Domain TIES/DARE Residuals):
+        # Step 1: Well-conditioned salience-weighted global K-FAC base delta across all replay_train episodes
+        X_tr = _aug(train_eps)
+        y_tr_org = np.asarray([float(e["outcome"]) for e in train_eps], dtype=np.float64)
+        y_tr_fri = np.asarray([float(e.get("outcome_friction", 0)) for e in train_eps], dtype=np.float64)
+        sw_tr = np.asarray([float(e["salience"]) for e in train_eps], dtype=np.float64)
+        fisher_org = np.maximum(0.35, np.append(np.asarray(organ54_student.organ_head.g2_w, dtype=np.float64), float(organ54_student.organ_head.g2_b)))
+        fisher_fri = np.maximum(0.35, np.append(np.asarray(organ54_student.friction_head.g2_w, dtype=np.float64), float(organ54_student.friction_head.g2_b)))
+
+        _, d_base_org = kfac_elastic_ridge_step(X_tr, y_tr_org, w_org_prior, sample_weights=sw_tr, fisher_diag=fisher_org, lam_elastic=lam_elastic, max_delta_norm=2.4)
+        _, d_base_fri = kfac_elastic_ridge_step(X_tr, y_tr_fri, w_fri_prior, sample_weights=sw_tr, fisher_diag=fisher_fri, lam_elastic=lam_elastic, max_delta_norm=2.4)
+
+        b_base_sel = 0.5 * (
+            _brier(_sigmoid_vec(X_sel @ (w_org_prior + d_base_org)), y_sel_org)
+            + _brier(_sigmoid_vec(X_sel @ (w_fri_prior + d_base_fri)), y_sel_fri)
+        )
+        # Only keep global base if it improves selection crucible (blocks global label poisoning!)
+        if b_base_sel >= b_sel_before:
+            d_base_org = np.zeros(aug_dim, dtype=np.float64)
+            d_base_fri = np.zeros(aug_dim, dtype=np.float64)
+            b_anchor_sel = b_sel_before
+        else:
+            b_anchor_sel = b_base_sel
+
+        w_org_mid = w_org_prior + d_base_org
+        w_fri_mid = w_fri_prior + d_base_fri
+
+        # Step 2: Per-domain bounded residual specialization + TIES/DARE sign-consensus merge
+        by_dom: dict[str, list[dict[str, Any]]] = {}
+        for ep in train_eps:
+            by_dom.setdefault(str(ep.get("domain", "GENERAL")), []).append(ep)
+
+        dom_deltas_org: dict[str, np.ndarray] = {}
+        dom_deltas_fri: dict[str, np.ndarray] = {}
+        dom_weights: dict[str, float] = {}
+        for dom, eps_d in by_dom.items():
+            if len(eps_d) < 6:
+                continue
+            Xd = _aug(eps_d)
+            yd_org = np.asarray([float(e["outcome"]) for e in eps_d], dtype=np.float64)
+            yd_fri = np.asarray([float(e.get("outcome_friction", 0)) for e in eps_d], dtype=np.float64)
+            sw_d = np.asarray([float(e["salience"]) for e in eps_d], dtype=np.float64)
+
+            _, r_org = kfac_elastic_ridge_step(Xd, yd_org, w_org_mid, sample_weights=sw_d, fisher_diag=fisher_org, lam_elastic=lam_elastic * 2.5, max_delta_norm=0.75)
+            _, r_fri = kfac_elastic_ridge_step(Xd, yd_fri, w_fri_mid, sample_weights=sw_d, fisher_diag=fisher_fri, lam_elastic=lam_elastic * 2.5, max_delta_norm=0.75)
+
+            b_d_sel = 0.5 * (
+                _brier(_sigmoid_vec(X_sel @ (w_org_mid + r_org)), y_sel_org)
+                + _brier(_sigmoid_vec(X_sel @ (w_fri_mid + r_fri)), y_sel_fri)
+            )
+            if b_d_sel <= b_anchor_sel + 0.004:
+                dom_deltas_org[dom] = r_org
+                dom_deltas_fri[dom] = r_fri
+                dom_weights[dom] = float(np.sum(sw_d))
+
+        if dom_deltas_org:
+            res_d_org, ties_org = ties_dare_merge_deltas(dom_deltas_org, trim_frac=trim_frac, domain_weights=dom_weights)
+            res_d_fri, ties_fri = ties_dare_merge_deltas(dom_deltas_fri, trim_frac=trim_frac, domain_weights=dom_weights)
+        else:
+            res_d_org = np.zeros(aug_dim, dtype=np.float64)
+            res_d_fri = np.zeros(aug_dim, dtype=np.float64)
+            ties_org = {"domains_merged": [], "sign_conflict_rate": 0.0, "merged_delta_l2": 0.0, "trim_frac": trim_frac}
+            ties_fri = dict(ties_org)
+
+        merged_d_org = d_base_org + res_d_org
+        merged_d_fri = d_base_fri + res_d_fri
+        ties_org["total_delta_l2"] = round(float(np.linalg.norm(merged_d_org)), 4)
+        ties_fri["total_delta_l2"] = round(float(np.linalg.norm(merged_d_fri)), 4)
+
+        w_org_cand = w_org_prior + merged_d_org
+        w_fri_cand = w_fri_prior + merged_d_fri
+
+        b_sel_after = 0.5 * (_brier(_sigmoid_vec(X_sel @ w_org_cand), y_sel_org) + _brier(_sigmoid_vec(X_sel @ w_fri_cand), y_sel_fri))
+        b_ho_after = 0.5 * (_brier(_sigmoid_vec(X_ho @ w_org_cand), y_ho_org) + _brier(_sigmoid_vec(X_ho @ w_fri_cand), y_ho_fri))
+        tot_delta_l2 = float(math.hypot(float(np.linalg.norm(merged_d_org)), float(np.linalg.norm(merged_d_fri))))
+
+        gate = evaluate_five_dial_character_gate(
+            brier_before_select=b_sel_before,
+            brier_after_select=b_sel_after,
+            brier_before_heldout=b_ho_before,
+            brier_after_heldout=b_ho_after,
+            delta_l2=tot_delta_l2,
+            max_delta_l2=4.5,
+            cpu_only_channel=True,
+            rollback_snapshot_ready=True,
+            independent_monitor_ok=True,
+        )
+
+        # Compute fresh post-sleep residual warm bank per domain for Law 36 Conformal Epoch Re-Anchoring
+        warm_residuals: dict[str, list[float]] = {}
+        for ep in heldout_eps:
+            fv = np.append(np.asarray(ep["feature_vec"], dtype=np.float64), 1.0)
+            p_f = float(_sigmoid_vec(np.array([float(np.dot(fv, w_fri_cand))]))[0])
+            res_score = min(0.85, max(0.05, abs(p_f - float(ep.get("outcome_friction", 0)))))
+            warm_residuals.setdefault(str(ep.get("domain", "GENERAL")), []).append(round(res_score, 4))
+
+        dream_id = hashlib.sha256(
+            json.dumps(
+                {
+                    "epoch_next": self.epoch_id + 1,
+                    "n_content": len(content_eps),
+                    "b_ho_after": round(b_ho_after, 5),
+                    "ts": int(time.time()),
+                },
+                sort_keys=True,
+            ).encode("utf-8")
+        ).hexdigest()[:14]
+
+        report: dict[str, Any] = {
+            "ok": True,
+            "dream_id": dream_id,
+            "epoch_next": self.epoch_id + 1,
+            "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "gpu_vram_mb": 0.0,
+            "status": "CANDIDATE_READY" if gate["passed"] else "BAD_DREAM_REJECTED",
+            "nrem_harvest": {
+                "episodes_scanned": len(valid_eps),
+                "high_salience_content": len(content_eps),
+                "process_routed_to_harness": process_count,
+                "routine_pruned": routine_pruned,
+                "split_sizes": {"replay_train": len(train_eps), "crucible_select": len(select_eps), "locked_heldout": len(heldout_eps)},
+            },
+            "harness_recommendations": harness_recs,
+            "ties_merge_organ": ties_org,
+            "ties_merge_friction": ties_fri,
+            "character_gate": gate,
+            "law36_barber_gamma": self.barber_gamma,
+            "warm_residuals": warm_residuals,
+            "candidate_weights": {
+                "w_organ": [round(float(x), 6) for x in w_org_cand[:-1].tolist()],
+                "b_organ": round(float(w_org_cand[-1]), 6),
+                "w_friction": [round(float(x), 6) for x in w_fri_cand[:-1].tolist()],
+                "b_friction": round(float(w_fri_cand[-1]), 6),
+            },
+        }
+        if gate["passed"]:
+            self.pending_dream = report
+        else:
+            self.pending_dream = None
+            self.rejected_dreams_count += 1
+        self._save()
+        return report
+
+    def apply_pending_dream(
+        self,
+        *,
+        organ54_student: Any,
+        mondrian_cal: Any = None,
+        law33_bank: Any = None,
+        law33_mri_bank: Any = None,
+    ) -> dict[str, Any]:
+        """
+        Human-approved promotion of `pending_dream`:
+          1. Commits candidate CPU weights into Organ 54 cleanly.
+          2. Advances Merkle Consolidation Epoch.
+          3. Executes Law 36 Barber Conformal Epoch Re-Anchoring on Mondrian + Law 33 banks!
+        """
+        if not self.pending_dream or self.pending_dream.get("status") != "CANDIDATE_READY":
+            return {"ok": False, "error": "No passing candidate dream pending approval."}
+
+        dream = dict(self.pending_dream)
+        cw = dream["candidate_weights"]
+        organ54_student.organ_head.w = np.asarray(cw["w_organ"], dtype=np.float64)
+        organ54_student.organ_head.b = float(cw.get("b_organ", organ54_student.organ_head.b))
+        organ54_student.friction_head.w = np.asarray(cw["w_friction"], dtype=np.float64)
+        organ54_student.friction_head.b = float(cw.get("b_friction", organ54_student.friction_head.b))
+        if hasattr(organ54_student, "_save"):
+            organ54_student._save()
+
+        self.epoch_id += 1
+        reanchor_info: dict[str, Any] = {"epoch_id": self.epoch_id, "barber_gamma": self.barber_gamma}
+        if mondrian_cal is not None and hasattr(mondrian_cal, "apply_barber_epoch_discount"):
+            reanchor_info["mondrian"] = mondrian_cal.apply_barber_epoch_discount(
+                gamma=self.barber_gamma, epoch_id=self.epoch_id
+            )
+        if law33_bank is not None and hasattr(law33_bank, "reanchor_epoch"):
+            reanchor_info["law33"] = law33_bank.reanchor_epoch(
+                epoch_id=self.epoch_id,
+                domain_warm_residuals=dream.get("warm_residuals"),
+                gamma=self.barber_gamma,
+            )
+        if law33_mri_bank is not None and hasattr(law33_mri_bank, "reanchor_epoch"):
+            reanchor_info["law33_mri"] = law33_mri_bank.reanchor_epoch(
+                epoch_id=self.epoch_id,
+                domain_warm_residuals=dream.get("warm_residuals"),
+                gamma=self.barber_gamma,
+            )
+
+        applied_entry = {
+            "dream_id": dream["dream_id"],
+            "epoch_id": self.epoch_id,
+            "applied_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "heldout_brier_before": dream["character_gate"]["brier_heldout_before"],
+            "heldout_brier_after": dream["character_gate"]["brier_heldout_after"],
+            "heldout_brier_gain": dream["character_gate"]["heldout_brier_gain"],
+            "domains_merged": dream["ties_merge_organ"].get("domains_merged", []),
+            "law36_reanchor": reanchor_info,
+        }
+        self.applied_dreams.append(applied_entry)
+        self.pending_dream = None
+        self._save()
+        return {"ok": True, "applied": applied_entry, "epoch_id": self.epoch_id}
+
+    def discard_pending_dream(self) -> dict[str, Any]:
+        had = self.pending_dream is not None
+        did = self.pending_dream.get("dream_id") if had else None
+        self.pending_dream = None
+        if had:
+            self.rejected_dreams_count += 1
+        self._save()
+        return {"ok": True, "discarded": had, "dream_id": did, "epoch_id": self.epoch_id}
+
+    def snapshot(self) -> dict[str, Any]:
+        hi_sal = sum(1 for e in self.episodes if float(e.get("salience", 0.0)) >= 0.30 and e.get("route") in ("VERIFIED_RESCUE", "CONTENT_CALIBRATION"))
+        idle_s = round(max(0.0, time.time() - self.last_activity_ts), 1)
+        return {
+            "organ": "Organ56_SleepConsolidation",
+            "law": "Law 36 Conformal Epoch Re-Anchoring",
+            "epoch_id": self.epoch_id,
+            "barber_gamma": self.barber_gamma,
+            "episodes_buffered": len(self.episodes),
+            "high_salience_ready": hi_sal,
+            "human_cocalibration_count": len(self.human_feedback_log),
+            "pending_dream": {
+                "dream_id": self.pending_dream["dream_id"],
+                "status": self.pending_dream["status"],
+                "character_gate": self.pending_dream["character_gate"],
+                "nrem_harvest": self.pending_dream["nrem_harvest"],
+                "harness_recommendations": self.pending_dream.get("harness_recommendations", []),
+                "ties_merge_organ": self.pending_dream.get("ties_merge_organ", {}),
+            } if self.pending_dream else None,
+            "applied_dreams_count": len(self.applied_dreams),
+            "rejected_dreams_count": self.rejected_dreams_count,
+            "last_applied": self.applied_dreams[-1] if self.applied_dreams else None,
+            "idle_seconds": idle_s,
+            "ready_to_dream": hi_sal >= 9,
+            "auto_apply_cpu_only": self.auto_apply_cpu_only,
+        }

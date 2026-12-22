@@ -1,7 +1,7 @@
 {
   "schema": "symbioteos.overnight_lab.v1",
-  "generated_utc": "2026-12-22T06:34:12Z",
-  "elapsed_ms": 2402.0,
+  "generated_utc": "2026-12-22T09:03:04Z",
+  "elapsed_ms": 1225.4,
   "permanent_organs_passed": 15,
   "permanent_organs_total": 15,
   "failed_organs": [],
@@ -26,10 +26,12 @@
     "paper32_v25_cortex_xray_mri_receipt.json": true,
     "paper33_v26_cymatics_register_receipt.json": true,
     "paper34_v27_frontier_breakthroughs_receipt.json": true,
-    "paper35_v28_cognitive_resonance_receipt.json": true
+    "paper35_v28_cognitive_resonance_receipt.json": true,
+    "paper36_v29_math500_law35_receipt.json": true,
+    "paper37_v30_sleep_consolidation_receipt.json": true
   },
   "all_receipts_intact": true,
   "null_gate_sanity_passed": true,
   "auto_mutations_applied": 0,
-  "briefing_sha256": "e7543b5fcd897ecceab06fbe"
+  "briefing_sha256": "6be3dee2cad3edb762571c5f"
 }

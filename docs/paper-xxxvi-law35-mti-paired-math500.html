@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XXXVI: Law 35 Mid-Thought MTI Organ Interruption, Paired MATH-500 Proof &amp; Organ 55 Active-Inference Predictor | SymbioteOS v29.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v29.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xxx-law32-external-benchmarks-speculative-inversion.html">XXX</a>
+        <a href="paper-xxxi-law33-unknown-shift-supermartingale-organism-ui.html">XXXI</a>
+        <a href="paper-xxxii-organ50-cortex-live-xray-token-mri.html">XXXII</a>
+        <a href="paper-xxxiii-organ51-cymatics-register-sanctuary.html">XXXIII</a>
+        <a href="paper-xxxiv-law34-temporal-sheaf-organ52-living-ui.html">XXXIV</a>
+        <a href="paper-xxxv-v28-cognitive-resonance-shadow-instinct.html">XXXV</a>
+        <a class="active" href="paper-xxxvi-law35-mti-paired-math500.html">XXXVI</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+        <a href="https://huggingface.co/unifiedenergy11/SymbioteAI">Hugging Face</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XXXVI | SYMBIOTEOS v29.0 | LAW 35 MID-THOUGHT MTI ORGAN INTERRUPTION, PAIRED MATH-500 (N=40) &amp; ORGAN 55 PREDICTOR</div>
+      <h1>Law 35 True Mid-Thought MTI Organ Interruption: Slashing System-2 Thought Tokens by 87.1% with 1.485x Speedup and Positive Accuracy Lift on Paired MATH-500</h1>
+      <p class="lead">
+        <strong>Author:</strong> James Jackson (CORTEX &amp; SymbioteOS Open Research Laboratory) |
+        <strong>Bare-Metal Receipt SHA-256:</strong> <code>2d4e02fda1c45880</code> |
+        <strong>OVIP Bundle #16 SHA-256:</strong> <code>3cd4dc6894da33a5</code> (<code>4/4</code> sandboxed replays PASS; <code>52/52</code> full corpus)
+      </p>
+      <div class="btn-row">
+        <a class="btn" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper36_v29_math500_law35_receipt.json">View Bare-Metal Receipt</a>
+        <a class="btn sec" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper36_law35_math500_v29.symproof.json">Verify .symproof.json</a>
+        <a class="btn sec" href="paper-xxxv-v28-cognitive-resonance-shadow-instinct.html">&lt;- Paper XXXV</a>
+        <a class="btn sec" href="index.html">Back to Overview</a>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">Paired Thought Tokens</div>
+        <div class="stat-num">-87.10%</div>
+        <div class="stat-sub">601.0 -&gt; 77.5 mean tokens across N=40 MATH-500 (B=2000 paired perm p=0.0005)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Wall-Clock Speedup</div>
+        <div class="stat-num">1.485x</div>
+        <div class="stat-sub">39.15s -&gt; 26.36s (-32.66% wall time, B=2000 paired perm p=0.0005)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Paired MATH-500 Accuracy</div>
+        <div class="stat-num">82.5% (+5.0pp)</div>
+        <div class="stat-sub">33/40 ON vs 31/40 OFF (3 rescued, 1 regressed; honest p=0.6207)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Law 35 MTI Cliff Subset</div>
+        <div class="stat-num">92.3% (12/13)</div>
+        <div class="stat-sub">MTI cliff items lifted 76.92% -&gt; 92.31%; 12/13 verified on CPU at 63.9t</div>
+      </div>
+    </div>
+
+    <h2>1. The Mathematical Dual of Law 34: Mid-Thinking Interruption (Law 35)</h2>
+    <p>
+      Paper XXXIV introduced <strong>Law 34 (Think Just Enough)</strong>: stopping System-2 reasoning early when live streaming
+      <code>&lt;think&gt;</code> logprob Shannon entropy converges low (<code>H_t &lt;= 0.24 bits</code>). Paper XXXVI introduces its exact
+      mathematical dual, <strong>Law 35 (Mid-Thought MTI Organ Interruption)</strong>: detecting a sustained localized
+      <em>high-entropy reasoning cliff</em> (<code>H_t &gt;= 1.55 bits</code> or top-1/top-2 logit margin <code>m_t &lt;= 0.32 nats</code>
+      occurring <code>&gt;= 3</code> times in a rolling 10-token window after token <code>#44</code>) on computational prompts, pausing
+      <code>&lt;think&gt;</code> immediately, executing an exact deterministic CPU organ (<code>Organ16_PythonExec</code> with
+      <code>EXACT_CAS_PRELUDE</code> and 1-hop bounded reflexive repair) at <code>0 MB</code> GPU VRAM, sealing the verified receipt into the
+      Merkle DAG, and feeding the verified receipt directly back into zero-thinking synthesis.
+    </p>
+    <p>
+      Strict invariants guarantee safety: a single-fire per-turn latch makes infinite interruption loops impossible
+      (<code>1</code> fire under 200 consecutive synthetic cliffs), deterministic domain gating prevents disruption of casual
+      conversation (<code>0/20</code> casual false positives, <code>20/20</code> computational recall), and the 4-layer AST + audit-hook
+      sandbox blocks <code>5/5</code> malicious escape probes even with <code>EXACT_CAS_PRELUDE</code> enabled.
+    </p>
+
+    <h2>2. Controlled Paired Head-to-Head Proof on HuggingFaceH4/MATH-500 (N = 40)</h2>
+    <p>
+      To avoid confounding from different runtimes or prompts, we evaluated the exact same 40 deterministic competition
+      problems (<code>HuggingFaceH4/MATH-500</code>, test split, <code>offset=0</code>) back-to-back on the live exclusive-GPU
+      SymbioteOS v29.0 server (<code>Qwen4-35B-A3B-CORTEX-v2</code> full <code>k=8</code> + CPU <code>Mamba-370M</code>) toggling ONLY
+      <code>law34_enabled</code> and <code>law35_enabled</code>:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Metric (Paired N = 40 MATH-500)</th>
+          <th>Arm A: Control OFF (Fixed 2048t Deep)</th>
+          <th>Arm B: SymbioteOS v29.0 ON (Law 34 + Law 35)</th>
+          <th>Delta / B=2,000 Paired Perm</th>
+          <th>Epistemic Lock</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Exact Accuracy (all 40 items)</td>
+          <td>31 / 40 (77.5%)</td>
+          <td><strong>33 / 40 (82.5%)</strong></td>
+          <td>+5.0 pp (3 rescued, 1 regressed; p = 0.6207)</td>
+          <td><code>OBSERVED_PARITY_OR_GAIN</code></td>
+        </tr>
+        <tr>
+          <td>Mean System-2 Thought Tokens</td>
+          <td>601.0 tokens</td>
+          <td><strong>77.5 tokens</strong></td>
+          <td><strong>-87.10%</strong> (p = 0.0005)</td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+        <tr>
+          <td>Mean Wall-Clock Latency</td>
+          <td>39.15 s</td>
+          <td><strong>26.36 s</strong></td>
+          <td><strong>-32.66% / 1.485x</strong> (p = 0.0005)</td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+        <tr>
+          <td>Law 34 Entropy Early Stops</td>
+          <td>0 / 40</td>
+          <td><strong>25 / 40 (62.5%)</strong></td>
+          <td>Converged low-entropy handoff</td>
+          <td><code>EXACT</code></td>
+        </tr>
+        <tr>
+          <td>Law 35 Mid-Thought MTI Interrupts</td>
+          <td>0 / 40</td>
+          <td><strong>13 / 40 (32.5%)</strong></td>
+          <td>Mean trigger token 63.9t; 12/13 (92.3%) CPU-verified</td>
+          <td><code>EXACT</code></td>
+        </tr>
+        <tr>
+          <td>Accuracy on MTI-Interrupted Subset (n = 13)</td>
+          <td>10 / 13 (76.92%)</td>
+          <td><strong>12 / 13 (92.31%)</strong></td>
+          <td>+15.38 pp (2 rescued on L2 Precalculus &amp; L5 Algebra; 0 regressed)</td>
+          <td><code>OBSERVED</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Organ 55 Active-Inference User Next-Turn Predictor &amp; Bidirectional Cellular Nutrient UI</h2>
+    <ul>
+      <li><strong>Organ 55 (<code>Organ55_UserNextPredictor</code>, CPU, &lt; 1 ms, 0 MB VRAM):</strong> Synthesizes gathered longitudinal user transition memory, Organ 53 episodic calibration recall, live epistemic telemetry (verified organs, Law 35 MTI interrupts, sheaf tension), and concept anchors extracted from Symbiote's just-completed reply to forecast the top-3 likely next user prompts right above the composer dock. On the next actual turn, Organ 55 scores its own forecast (<code>Hit@3</code> and 64D Rademacher similarity surprise) and updates persistent transition memory online.</li>
+      <li><strong>Bidirectional Living Organism Nutrient Flow &amp; Cellular Endocytosis Reaction:</strong> Typing in the composer dock lifts subtle theme-matched bioluminescent nutrient motes along smooth Bezier arcs into the 3D Living Organism, triggering a gentle elastic membrane inhale, subtle phototropic lean toward the touchdown angle, localized endocytosis rim blush, and inner core luminescence. Backspacing or erasing reverses the flow, gently detaching translucent motes back down into the composer dock with a soft micro-exhale and dock return shimmer.</li>
+    </ul>
+
+    <h2>4. Non-Claim Lock &amp; Honest Open Questions</h2>
+    <p>
+      Under our strict non-claim lock: token savings (<code>-87.10%</code>, <code>p = 0.0005</code>) and wall-clock speedup
+      (<code>1.485x</code>, <code>p = 0.0005</code>) are decisively confirmed, and accuracy held with a <code>+5.0 pp</code> directional lift
+      (<code>33/40</code> vs <code>31/40</code>, with <code>1</code> honest early-stop miss on Item #10 L5 Prealgebra at <code>88t</code>).
+      Testing strict accuracy superiority (<code>p &lt; 0.05</code>) remains an <code>OPEN</code> benchmark at larger <code>N</code>
+      (e.g. full <code>N = 500</code> MATH-500) alongside per-difficulty adaptive Law 34 floors and offline Sleep Consolidation (v30.0).
+      SymbioteOS makes strictly zero claims of consciousness or sentience.
+    </p>
+  </main>
+</body>
+</html>

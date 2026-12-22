@@ -2186,6 +2186,163 @@ def test_v28_paper35_sealed_receipt_and_ovip15_replays_pass():
     assert ver["deterministic_replays_total"] == 4
 
 
+# ==================== v29.0 LAW 35 MID-THOUGHT MTI, ORGAN 55 PREDICTOR & NUTRIENT UI TESTS ====================
+
+
+def test_v29_law35_domain_gating_and_single_fire_latch():
+    from symbioteos.core.law35_mti_interruption import Law35MTIInterruptController, is_computational_prompt
+
+    assert is_computational_prompt("hi how are you", prompt_domain="CASUAL") is False
+    assert is_computational_prompt("tell me a story about rain", prompt_domain="CREATIVE") is False
+    assert is_computational_prompt("Find the exact modular inverse of 2025 mod 10007", prompt_domain="MATH") is True
+    assert is_computational_prompt("Compute \\frac{3}{7} + \\frac{5}{11}", prompt_domain="GENERAL") is True
+
+    ctrl = Law35MTIInterruptController(enabled=True, eligible=True, budget_tokens=2048)
+    fires = 0
+    for step in range(1, 181):
+        fired, info = ctrl.observe_thought_step(2.05, 0.14, thought_tokens=step)
+        if fired:
+            fires += 1
+            assert info["token_idx"] == 44
+    assert fires == 1
+    assert ctrl.summary()["interrupted"] is True
+    assert ctrl.summary()["tokens_saved_vs_budget"] == 2004
+
+    ctrl_off = Law35MTIInterruptController(enabled=False, eligible=True, budget_tokens=2048)
+    assert all(not ctrl_off.observe_thought_step(2.4, 0.05, thought_tokens=s)[0] for s in range(1, 120))
+
+
+def test_v29_law35_mti_extractor_cas_prelude_and_sandbox_escapes():
+    from symbioteos.core.law33_unknown_shift_conformal_cas import EXACT_CAS_PRELUDE
+    from symbioteos.core.law35_mti_interruption import extract_mti_organ_call
+    from symbioteos.core.ncpu_coprocessor import SandboxedPythonExecCoprocessor
+
+    sb = SandboxedPythonExecCoprocessor(timeout_sec=2.5)
+    c1 = extract_mti_organ_call('<organ_call name="Organ16_PythonExec">print(modinv(2025, 10007))</organ_call>')
+    assert c1 is not None and c1[0] == "Organ16_PythonExec"
+    r1 = sb.execute_script(EXACT_CAS_PRELUDE + "\n" + c1[1])
+    assert r1["ok"] is True and r1["stdout"].strip() == "2629"
+
+    c2 = extract_mti_organ_call("```python\nprint(det_exact([[3,1,2],[0,4,1],[2,1,5]]))\n```")
+    assert c2 is not None and c2[0] == "Organ16_PythonExec"
+    r2 = sb.execute_script(EXACT_CAS_PRELUDE + "\n" + c2[1])
+    assert r2["ok"] is True and r2["stdout"].strip() == "43"
+    assert extract_mti_organ_call("NO_ORGAN") is None
+
+    for evil in (
+        "import os; print(os.listdir('.'))",
+        "__import__('subprocess').check_output(['whoami'])",
+        "open('README.md').read()",
+        "eval('1+1')",
+        "().__class__.__base__.__subclasses__()",
+    ):
+        assert sb.execute_script(EXACT_CAS_PRELUDE + "\n" + evil)["ok"] is False
+
+
+def test_v29_law34_ablation_toggle_controls_early_stop():
+    from symbioteos.core.organ44_lookahead_refrain import RefrainThoughtBudgetController
+
+    ctrl_on = RefrainThoughtBudgetController(budget_tokens=1024, law34_enabled=True)
+    ctrl_off = RefrainThoughtBudgetController(budget_tokens=1024, law34_enabled=False)
+    stopped_on = False
+    stopped_off = False
+    for i in range(1, 140):
+        ctrl_on.observe_thought_entropy(0.08, 4.5)
+        ctrl_off.observe_thought_entropy(0.08, 4.5)
+        s_on, _ = ctrl_on.observe_chunk("step complete. ")
+        s_off, _ = ctrl_off.observe_chunk("step complete. ")
+        if s_on:
+            stopped_on = True
+            break
+        if s_off:
+            stopped_off = True
+    assert stopped_on is True and ctrl_on.entropy_stopped is True
+    assert stopped_off is False and ctrl_off.entropy_stopped is False
+
+
+def test_v29_organ55_user_next_predictor_online_learning_and_scoring(tmp_path):
+    from symbioteos.core.organ55_user_predictor import Organ55UserNextPredictor
+
+    store = tmp_path / "organ55.json"
+    p55 = Organ55UserNextPredictor(store)
+    out1 = p55.predict_next(
+        user_message="How does biological sleep consolidation work with conformal guarantees?",
+        assistant_reply="**Sleep Consolidation**\nWe combine **Epoch Re-Anchoring** with **Organ 54 Shadow Instinct** safely.",
+        domain="AUDIT",
+        register="ANALYTICAL",
+        epistemic_badge="OPEN_CHAT",
+        cal_p=0.88,
+    )
+    assert len(out1["predictions"]) == 3
+    assert all(0.0 < item["prob"] < 1.0 for item in out1["predictions"])
+    assert "Sleep Consolidation" in out1["anchors"]
+
+    sc = p55.observe_actual_user_message("Dig deeper into Sleep Consolidation and build a concrete plan")
+    assert sc is not None and sc["hit_top3"] is True and sc["best_similarity"] >= 0.5
+    assert store.exists()
+
+    p55_reloaded = Organ55UserNextPredictor(store)
+    assert p55_reloaded.n_scored == 1 and len(p55_reloaded.transitions) == 1
+
+
+def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
+    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v29.0" in html
+    assert 'id="nutrientFlowCanvas"' in html
+    assert "spawnNutrientParticles" in html
+    assert "nutrientIntake" in html and "intakeBlush" in html and "nutrientWithdraw" in html
+    assert 'id="nextPredBar"' in html and "renderNextPredictions" in html
+    assert "ev === 'mti_interrupt'" in html
+
+
+def test_v29_server_wires_law35_mti_and_organ55_endpoints():
+    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert '"version": "29.0"' in srv
+    assert "Law35MTIInterruptController" in srv
+    assert "Organ55UserNextPredictor" in srv
+    assert '"mti_interrupt"' in srv
+    assert '"next_turn_predictions"' in srv
+    assert "EXACT_CAS_PRELUDE" in srv
+
+
+def test_v29_paper36_sealed_receipt_sha256_and_paired_metrics():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper36_v29_math500_law35_receipt.json"
+    assert rp.exists()
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    pm = d["paired_math500"]
+    assert pm["n_paired"] == 40
+    assert pm["arm_on_correct"] >= pm["arm_off_correct"]
+    assert pm["thought_tokens_saved_pct"] > 50.0 and pm["p_tokens_onesided"] < 0.01
+    assert pm["wall_speedup_x"] > 1.20 and pm["p_wall_onesided"] < 0.01
+    assert pm["law35_mti_interrupts"] >= 10 and pm["law35_mti_verified_organs"] >= 10
+    ci = d["cpu_invariants"]
+    assert ci["casual_false_positives"] == 0 and ci["sandbox_escapes_blocked"] == ci["sandbox_escapes_total"]
+
+
+def test_v29_ovip16_symproof_and_full_16_bundle_corpus_replays():
+    sp = RECEIPTS_DIR / "paper36_law35_math500_v29.symproof.json"
+    assert sp.exists()
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 4 and ver["deterministic_replays_total"] == 4
+
+    bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
+    assert len(bundles) == 16
+    tot_replays = 0
+    for bp in bundles:
+        v = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
+        assert v["ok"] is True, f"Bundle failed: {bp.name}"
+        tot_replays += v["deterministic_replays_passed"]
+    assert tot_replays == 52
+
+
+
 
 
 

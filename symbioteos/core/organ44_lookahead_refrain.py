@@ -328,11 +328,13 @@ class RefrainThoughtBudgetController:
         min_before_early_stop: int = 96,
         entropy_converge_bits: float = 0.24,
         entropy_spike_ceil: float = 0.65,
+        law34_enabled: bool = True,
     ) -> None:
         self.budget_tokens = max(0, int(budget_tokens))
         self.min_before_early_stop = max(48, int(min_before_early_stop))
         self.entropy_converge_bits = float(entropy_converge_bits)
         self.entropy_spike_ceil = float(entropy_spike_ceil)
+        self.law34_enabled = bool(law34_enabled)
         self.thought_tokens = 0
         self.buf = ""
         self.stop_reason = "NATURAL_COMPLETE"
@@ -370,7 +372,8 @@ class RefrainThoughtBudgetController:
         # Law 34: Think Just Enough entropy-converged early stop (NeurIPS 2025 style, zero IQ loss)
         ent_floor = max(64, int(self.min_before_early_stop * 0.75))
         if (
-            self.thought_tokens >= ent_floor
+            self.law34_enabled
+            and self.thought_tokens >= ent_floor
             and len(self._h_win) >= 16
             and (self.thought_tokens % 8 == 0)
         ):
@@ -384,7 +387,7 @@ class RefrainThoughtBudgetController:
                 self.stop_reason = f"LAW34_ENTROPY_CONVERGED({self.thought_tokens}t,H={mean_h:.2f}b)"
                 return True, self.stop_reason
 
-        if self.thought_tokens >= self.min_before_early_stop and (self.thought_tokens % 16 == 0):
+        if self.law34_enabled and self.thought_tokens >= self.min_before_early_stop and (self.thought_tokens % 16 == 0):
             # Check circular 6-gram overthinking loop
             words = re.findall(r"[a-z0-9]+", self.buf[-1800:].lower())
             if len(words) >= 36:

@@ -133,9 +133,17 @@ from symbioteos.core.law32_sheaf_conformal_arbiter import (
     SheafGluedConformalPredictor,
 )
 from symbioteos.core.law33_unknown_shift_conformal_cas import (
+    EXACT_CAS_PRELUDE,
     AdaptiveSheafHumilityGate,
     CompositeUnknownShiftEProcess,
     DomainConditionedLaw33Bank,
+)
+from symbioteos.core.law35_mti_interruption import (
+    Law35MTIInterruptController,
+    build_mti_extraction_messages,
+    build_mti_repair_messages,
+    extract_mti_organ_call,
+    is_computational_prompt,
 )
 from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus, adapt_live_arg_expr
 from symbioteos.core.organ50_cortex_xray_mri import Organ50CortexXRayMRI, TokenEntropyMRIStream
@@ -143,6 +151,7 @@ from symbioteos.core.organ51_cymatics import Organ51CymaticsEngine, classify_con
 from symbioteos.core.organ52_recursive_self_model import Organ52RecursiveSelfModel
 from symbioteos.core.organ53_episodic_calibration import Organ53EpisodicCalibrationMemory
 from symbioteos.core.organ54_shadow_instinct import Organ54ShadowInstinctStudent
+from symbioteos.core.organ55_user_predictor import Organ55UserNextPredictor
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -583,6 +592,7 @@ class SymbioteSafeFlagshipEngine:
         self.organ52_self_model = Organ52RecursiveSelfModel(MEMORY_DIR / "organ52_self_model.json")
         self.organ53_episodic = Organ53EpisodicCalibrationMemory(MEMORY_DIR / "organ53_episodic_memory.json")
         self.organ54_instinct = Organ54ShadowInstinctStudent(MEMORY_DIR / "organ54_shadow_instinct.json")
+        self.organ55_predictor = Organ55UserNextPredictor(MEMORY_DIR / "organ55_user_predictor.json")
         self.domain_ledger = DomainReliabilityLedger(MEMORY_DIR / "domain_reliability.json")
         self.last_sheaf: dict[str, Any] = {}
         self.last_law32: dict[str, Any] = {}
@@ -592,6 +602,8 @@ class SymbioteSafeFlagshipEngine:
         self.last_instinct: dict[str, Any] = {}
         self.self_heals_total = 0
         self.refrain_stops_total = 0
+        self.mti_interrupts_total = 0
+        self.mti_verified_total = 0
 
         cap = SelfCapabilityMatrix("symbiote_v3_qwen4_mamba_safe")
         cap.register(SelfCapabilityEntry("GeneralChat", 0.96, 0.96, False, "qwen4_55b_gpu"))
@@ -1770,7 +1782,8 @@ class SymbioteSafeFlagshipEngine:
             script = body
             if "\n" not in script and not script.startswith(("def ", "for ", "if ", "import ", "print(", "from ")):
                 script = f"print(repr({script}))\n"
-            res = self.org16.execute_script(script)
+            full_script = EXACT_CAS_PRELUDE + "\n" + script
+            res = self.org16.execute_script(full_script)
             if res.get("ok"):
                 val = res.get("stdout", "").strip() or "(no stdout)"
                 self._record_dag_hop("Organ16_PythonExec", body[:68], f"EXACT:{val[:72]}")
@@ -2078,12 +2091,22 @@ class SymbioteSafeFlagshipEngine:
             + "For normal conversation, explanations, brainstorming, or self-reflection, do NOT emit `<organ_call>` and answer directly."
         )
 
-    def stream_chat(self, user_message: str, history: list[dict[str, str]], thinking_mode: str = "auto"):
+    def stream_chat(
+        self,
+        user_message: str,
+        history: list[dict[str, str]],
+        thinking_mode: str = "auto",
+        *,
+        law34_enabled: bool = True,
+        law35_enabled: bool = True,
+    ):
         t0 = time.perf_counter()
         # Organ 47: Proactive Adversarial Input & Tool-Tag Injection Scan (0 MB GPU VRAM, <0.1 ms CPU)
         inj_scan = ProactiveInputInjectionGuard.scan(user_message, source="user")
         if inj_scan["injection_detected"]:
             self._record_dag_hop("Organ47_InputGuard", user_message[:60], f"{inj_scan['level']}:{','.join(inj_scan['findings'])}", kind="SECURITY")
+        # Organ 55: Score previous turn's user-next prediction against actual input (Active Inference online learning)
+        self.organ55_predictor.observe_actual_user_message(user_message)
         sense = self._sense_cross_species(user_message)
         q4_emb = sense.pop("q4_emb", None)
         mamba_emb = sense.pop("mamba_emb", None)
@@ -2738,7 +2761,17 @@ class SymbioteSafeFlagshipEngine:
         turn_healed_any = False
         turn_last_organ = organ_res["organ"] if organ_res else None
         turn_last_vstatus = organ_res["verifier_status"] if organ_res else None
+        reply_acc_parts: list[str] = []
         tok_mri = TokenEntropyMRIStream(is_factual_regime=is_factual_regime)
+        law35_ctrl = Law35MTIInterruptController(
+            enabled=law35_enabled,
+            eligible=is_computational_prompt(
+                user_message,
+                prompt_domain=prompt_domain,
+                organ_eligible=organ_eligible,
+            ),
+            budget_tokens=reasoning_budget,
+        )
         cur_msgs = list(msgs)
         # Always allow up to 4 chained native <organ_call> hops, even after Hop #0 pre-dispatch (e.g. Organ 30 + Organ 16)!
         max_hops = 4
@@ -2821,8 +2854,13 @@ class SymbioteSafeFlagshipEngine:
                     return [lead_ws + cleaned + trail_ws] if cleaned else []
                 return [out_raw]
 
-            refrain_ctrl = RefrainThoughtBudgetController(budget_tokens=hop_budget) if (hop_think and hop_budget > 0) else None
+            refrain_ctrl = (
+                RefrainThoughtBudgetController(budget_tokens=hop_budget, law34_enabled=law34_enabled)
+                if (hop_think and hop_budget > 0)
+                else None
+            )
             refrain_handoff = False
+            mti_interrupt_info: dict[str, Any] | None = None
             in_thought_phase = bool(hop_think)
             if hop_i == 0:
                 last_law34_summary: dict[str, Any] | None = None
@@ -2875,6 +2913,23 @@ class SymbioteSafeFlagshipEngine:
                                 float(step_mri.get("margin", 1.0)),
                             )
                         yield ("token_mri", step_mri)
+                        if in_thought_phase and can_call_organ and (not any_organ_fired):
+                            should_mti, mti_info = law35_ctrl.observe_thought_step(
+                                float(step_mri.get("h_bits", 0.5)),
+                                float(step_mri.get("margin", 1.0)),
+                                thought_tokens=max(thought_chunks, law35_ctrl.thought_steps_seen),
+                            )
+                            if should_mti:
+                                mti_interrupt_info = mti_info
+                                self.mti_interrupts_total += 1
+                                yield ("mti_interrupt", {**mti_info, "domain": prompt_domain})
+                                yield ("thought", {
+                                    "text": (
+                                        f"\n[Law 35 MTI Mid-Thought Organ Interrupt at tok #{mti_info['token_idx']}, "
+                                        f"H={mti_info['peak_h_bits']:.2f}b -> verifying deterministically on CPU]"
+                                    )
+                                })
+                                break
                         if step_mri.get("reflex_fired") and not any_organ_fired:
                             yield ("mri_reflex", {
                                 "domain": prompt_domain,
@@ -2900,6 +2955,7 @@ class SymbioteSafeFlagshipEngine:
                     continue
                 in_thought_phase = False
                 for out_t in _consume_content_piece(piece):
+                    reply_acc_parts.append(out_t)
                     yield ("token", {"text": out_t})
                 if captured_call is not None:
                     break
@@ -2907,6 +2963,33 @@ class SymbioteSafeFlagshipEngine:
                 last_law34_summary = refrain_ctrl.entropy_summary()
             if hop_first_t is not None and hop_last_t is not None:
                 decode_sec_total += max(0.01, hop_last_t - hop_first_t)
+
+            # Law 35 Mid-Thought MTI Organ Extraction Bridge: converts a paused reasoning cliff into an exact CPU organ check!
+            if mti_interrupt_info is not None and captured_call is None:
+                mti_msgs = build_mti_extraction_messages(
+                    user_message,
+                    refrain_ctrl.buf if refrain_ctrl is not None else "",
+                    mti_interrupt_info,
+                )
+                mti_raw_parts: list[str] = []
+                mti_t0 = time.perf_counter()
+                for m_kind, m_piece in self.qwen4.stream_chat(
+                    mti_msgs,
+                    max_tokens=420,
+                    temperature=0.0,
+                    enable_thinking=False,
+                    reasoning_budget=0,
+                ):
+                    if m_kind == "token":
+                        mti_raw_parts.append(str(m_piece))
+                        n_chunks += 1
+                decode_sec_total += max(0.01, time.perf_counter() - mti_t0)
+                mti_call = extract_mti_organ_call("".join(mti_raw_parts))
+                if mti_call is not None:
+                    captured_call = mti_call
+                else:
+                    law35_ctrl.record_handoff_outcome(organ_name=None, verified=False, fallback_used=True)
+                    refrain_handoff = True
 
             # REFRAIN Zero-Thinking Synthesis Handoff: enforces exact 256t/1024t budget & Law 34 entropy early-stop!
             if refrain_handoff and captured_call is None and refrain_ctrl is not None:
@@ -2952,6 +3035,7 @@ class SymbioteSafeFlagshipEngine:
                     if kind2 == "thought":
                         continue
                     for out_t in _consume_content_piece(piece2):
+                        reply_acc_parts.append(out_t)
                         yield ("token", {"text": out_t})
                     if captured_call is not None:
                         break
@@ -2964,6 +3048,7 @@ class SymbioteSafeFlagshipEngine:
                     captured_call = ext
                 else:
                     for out_t in _emit_sanitized(organ_buf):
+                        reply_acc_parts.append(out_t)
                         yield ("token", {"text": out_t})
             if guard_buf and captured_call is None:
                 cleaned_tail, was_spoof = strip_spoofed_receipt_banners(guard_buf)
@@ -2971,6 +3056,7 @@ class SymbioteSafeFlagshipEngine:
                     spoof_blocks_turn += 1
                     self.spoof_blocks_total += 1
                 if cleaned_tail:
+                    reply_acc_parts.append(cleaned_tail)
                     yield ("token", {"text": cleaned_tail})
                 guard_buf = ""
 
@@ -2983,6 +3069,42 @@ class SymbioteSafeFlagshipEngine:
             dyn_res, was_healed, repair_hint = SelfHealingOrganReflexion.dispatch_with_self_heal(
                 self._dispatch_native_organ_call, org_name, org_payload
             )
+            if mti_interrupt_info is not None:
+                mti_repaired = bool(was_healed)
+                if dyn_res["verifier_status"] == "EXEC_FAIL":
+                    rep_msgs = build_mti_repair_messages(user_message, org_payload, dyn_res["summary"])
+                    rep_parts: list[str] = []
+                    rep_t0 = time.perf_counter()
+                    for r_kind, r_piece in self.qwen4.stream_chat(
+                        rep_msgs,
+                        max_tokens=420,
+                        temperature=0.0,
+                        enable_thinking=False,
+                        reasoning_budget=0,
+                    ):
+                        if r_kind == "token":
+                            rep_parts.append(str(r_piece))
+                            n_chunks += 1
+                    decode_sec_total += max(0.01, time.perf_counter() - rep_t0)
+                    rep_call = extract_mti_organ_call("".join(rep_parts))
+                    if rep_call is not None:
+                        org_name, org_payload = rep_call
+                        dyn_res2, was_healed2, repair_hint2 = SelfHealingOrganReflexion.dispatch_with_self_heal(
+                            self._dispatch_native_organ_call, org_name, org_payload
+                        )
+                        if dyn_res2["verifier_status"] == "EXACT_VERIFIED":
+                            dyn_res = dyn_res2
+                            was_healed = True
+                            mti_repaired = True
+                            repair_hint = repair_hint2
+                if dyn_res["verifier_status"] == "EXACT_VERIFIED":
+                    self.mti_verified_total += 1
+                law35_ctrl.record_handoff_outcome(
+                    organ_name=dyn_res["organ"],
+                    verified=(dyn_res["verifier_status"] == "EXACT_VERIFIED"),
+                    repaired=mti_repaired,
+                    fallback_used=False,
+                )
             if was_healed:
                 self.self_heals_total += 1
                 turn_healed_any = True
@@ -3040,6 +3162,7 @@ class SymbioteSafeFlagshipEngine:
                     f"**[Organ 18: HONEST ABSTENTION | Contradiction Proved by {dyn_res['organ']}]**\n\n"
                     f"{dyn_res['summary']}\n\nNo valid solution satisfies all premises simultaneously."
                 )
+                reply_acc_parts.append(reply)
                 yield ("token", {"text": reply})
                 break
 
@@ -3094,7 +3217,7 @@ class SymbioteSafeFlagshipEngine:
             action_id=act_id_l33,
             domain=l33_domain,
         )
-        mti_fired_turn = bool((last_law34_summary or {}).get("mti_organ_nudge", False))
+        mti_fired_turn = bool((last_law34_summary or {}).get("mti_organ_nudge", False) or law35_ctrl.interrupted)
         high_friction_turn = bool(
             turn_last_vstatus in ("EXEC_FAIL", "UNSAT")
             or turn_healed_any
@@ -3150,6 +3273,20 @@ class SymbioteSafeFlagshipEngine:
             organ_status="EXACT_VERIFIED" if any_organ_fired else None,
         )
         turn_entry["cymatics"] = cym_post
+        next_pred = self.organ55_predictor.predict_next(
+            user_message=user_message,
+            assistant_reply="".join(reply_acc_parts),
+            domain=prompt_domain,
+            register=str(register_info.get("register", "ANALYTICAL")),
+            epistemic_badge=str(turn_entry.get("epistemic_badge", epistemic_badge)),
+            cal_p=float(turn_entry.get("p_correct", cal_p)),
+            sheaf_verdict=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+            organ_used=turn_last_organ,
+            verifier_status=turn_last_vstatus,
+            law35_interrupted=bool(law35_ctrl.interrupted),
+            episodic_matches=episodic_recalled.get("matches") if isinstance(episodic_recalled, dict) else None,
+            top_k=3,
+        )
         yield ("done", {
             "latency_ms": lat_ms,
             "tok_s": tok_s,
@@ -3170,6 +3307,8 @@ class SymbioteSafeFlagshipEngine:
             "shadow_instinct": self.organ54_instinct.snapshot(),
             "instinct_distill": instinct_distill,
             "law34_refrain": last_law34_summary,
+            "law35_mti": law35_ctrl.summary(),
+            "next_turn_predictions": next_pred,
             "conversational_register": register_info,
             "domain_reliability": self.domain_ledger.snapshot(),
             "turn_domain": dom_stat,
@@ -3346,13 +3485,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "28.0",
+                    "version": "29.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 34 Entropy-REFRAIN + Expressive Resonance)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Domain-Law33 + Organ 52-54 Episodic & Shadow Instinct (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 34 Entropy-REFRAIN + Law 35 Mid-Thought MTI)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Domain-Law33 + Law 35 MTI Bridge + Organ 52-54 (0 MB GPU VRAM)",
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "law33_mri": engine.law33_mri_eproc.snapshot(),
                     "cortex_mri": engine.organ50_mri.last_mri,
@@ -3360,6 +3499,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     "self_model": {**(engine.last_self_model or {}), **engine.organ52_self_model.snapshot()},
                     "episodic_memory": engine.organ53_episodic.summary(),
                     "shadow_instinct": engine.organ54_instinct.snapshot(),
+                    "user_predictor": engine.organ55_predictor.snapshot(),
                     "domain_reliability": engine.domain_ledger.snapshot(),
                     "media_count": len(media_items),
                     "media_files": media_items,
@@ -3392,6 +3532,8 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                         "organ44_metrics": engine.organ44_lookahead.metrics,
                         "self_heals_total": engine.self_heals_total,
                         "refrain_stops_total": engine.refrain_stops_total,
+                        "mti_interrupts_total": engine.mti_interrupts_total,
+                        "mti_verified_total": engine.mti_verified_total,
                     },
                     "law31_sheaf": engine.last_sheaf,
                     "law32_sheaf_conformal": engine.last_law32,
@@ -4074,6 +4216,8 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 msg = str(body.get("message", "")).strip()
                 hist = body.get("history", [])
                 tmode = str(body.get("thinking_mode", "auto")).strip()
+                l34_on = bool(body.get("law34_enabled", True))
+                l35_on = bool(body.get("law35_enabled", True))
                 if not msg:
                     self._send_json(400, {"error": "Empty message"})
                     return
@@ -4083,7 +4227,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.close_connection = True
-                for ev, payload in engine.stream_chat(msg, hist if isinstance(hist, list) else [], thinking_mode=tmode):
+                for ev, payload in engine.stream_chat(
+                    msg,
+                    hist if isinstance(hist, list) else [],
+                    thinking_mode=tmode,
+                    law34_enabled=l34_on,
+                    law35_enabled=l35_on,
+                ):
                     frame = f"event: {ev}\ndata: {json.dumps(payload)}\n\n".encode("utf-8")
                     self.wfile.write(frame)
                     self.wfile.flush()

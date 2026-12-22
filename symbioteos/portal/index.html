@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v28.0 | Cognitive Resonance, Living Expressive Typography, Shadow Instinct &amp; 3D Organism</title>
+<title>SymbioteOS v29.0 | Law 35 Mid-Thought MTI, Law 34 REFRAIN, Cognitive Resonance &amp; 3D Organism</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -1045,9 +1045,25 @@
   .m-step.st-ABSTAIN { border-top-color: var(--red); }
   .m-assim { margin-top: 14px; padding: 15px 18px; border-radius: 13px; background: linear-gradient(135deg, rgba(34, 197, 94, 0.10), rgba(99, 102, 241, 0.12)); border: 1px solid rgba(34, 197, 94, 0.36); }
   .empty-note { font-size: 12.5px; color: var(--muted); padding: 10px 4px; }
+  /* Subtle Bidirectional Typing Nutrient Flow + Post-Run User Next Predictor (v29.0) */
+  #nutrientFlowCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 44; }
+  @media (prefers-reduced-motion: reduce) { #nutrientFlowCanvas { display: none; } }
+  .dock.nutrient-return { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-2, #38bdf8) 48%, transparent), 0 0 20px color-mix(in srgb, var(--accent-2, #38bdf8) 20%, transparent); }
+  .next-pred-bar { display: none; flex-direction: column; gap: 6px; width: 100%; max-width: 780px; margin: 0 auto 8px; padding: 0 2px; animation: predRise 0.32s var(--ease) both; }
+  .next-pred-bar.show { display: flex; }
+  @keyframes predRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .next-pred-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--muted); padding: 0 4px; letter-spacing: 0.02em; }
+  .next-pred-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .next-pred-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 6px 11px; border-radius: 999px; background: rgba(11, 18, 34, 0.72); border: 1px solid rgba(148, 163, 184, 0.20); color: #dbe7f5; font-size: 12px; line-height: 1.25; cursor: pointer; text-align: left; backdrop-filter: blur(10px); transition: border-color 0.2s var(--ease), background 0.2s var(--ease), transform 0.2s var(--ease); }
+  .next-pred-chip:hover { border-color: color-mix(in srgb, var(--accent, #38bdf8) 55%, transparent); background: rgba(15, 25, 48, 0.88); transform: translateY(-1px); }
+  .next-pred-tag { font-family: var(--mono); font-size: 10px; color: var(--accent, #38bdf8); opacity: 0.85; white-space: nowrap; }
+  .next-pred-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 440px; }
+  .next-pred-go { font-size: 11px; opacity: 0.65; padding-left: 2px; }
+  .next-pred-chip:hover .next-pred-go { opacity: 1; color: var(--accent, #38bdf8); }
 </style>
 </head>
 <body>
+<canvas id="nutrientFlowCanvas" aria-hidden="true"></canvas>
 <div class="app">
   <!-- TOP GLASS COCKPIT BAR -->
   <header class="topbar">
@@ -1056,7 +1072,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v28.0</span>
+        <span class="brand-ver" id="brandVerBadge">v29.0</span>
       </div>
     </div>
 
@@ -1178,7 +1194,7 @@
                 <canvas id="heroAura" width="128" height="128"></canvas>
                 <h2>Welcome home, James.</h2>
                 <p>
-                  <strong>SymbioteOS v28.0</strong> fuses a 3D Microscopic Living Organism, <strong>Expressive Glow Typography</strong>, <strong>Organ 53 Episodic Calibration Memory</strong>, <strong>Organ 54 CPU Shadow Instinct</strong>, and <strong>Domain-Conditioned Law 33</strong> into one fluid cognitive sanctuary. Hover any organelle, scroll freely while thinking, or pick from 8 ambient themes.
+                  <strong>SymbioteOS v29.0</strong> fuses <strong>Law 35 Mid-Thought MTI Organ Interruption</strong>, <strong>Law 34 Entropy-Converged Thinking</strong>, a 3D Microscopic Living Organism, <strong>Expressive Glow Typography</strong>, <strong>Organ 53 Episodic Memory</strong>, <strong>Organ 54 Shadow Instinct</strong>, and <strong>Domain-Conditioned Law 33</strong> into one fluid cognitive sanctuary. Hover any organelle, scroll freely while thinking, or pick from 8 ambient themes.
                 </p>
                 <div class="starter-grid">
                   <div class="starter-card" onclick="usePrompt('Invoke Organ51_Cymatics right now to compute my live Helmholtz-Bessel Chladni standing-wave resonance field and render the 24-bit cymatic plate inline.')">
@@ -1210,6 +1226,13 @@
 
           <!-- Floating Glass Composer Dock (Pure Expanding Chat Only!) -->
           <div class="dock-wrap">
+            <div class="next-pred-bar" id="nextPredBar" aria-label="Predicted next user prompts">
+              <div class="next-pred-head">
+                <span id="nextPredLabel">Predicted next · Organ 55 Active Inference</span>
+                <span id="nextPredMeta"></span>
+              </div>
+              <div class="next-pred-list" id="nextPredList"></div>
+            </div>
             <div class="dock" id="chatDock">
               <div class="popover" id="quickPop">
                 <button class="pop-item" onclick="usePrompt('Invoke Organ54_ShadowInstinct and Organ53_EpisodicMemory right now to report my live online shadow-distilled instinct stance, Brier learning progress, and episodic calibration history.')">
@@ -2770,12 +2793,214 @@ function updateTypingFocus() {
   const active = (inputEl.value || '').trim().length > 0;
   pane.classList.toggle('typing-focus', active);
 }
-function resizeInput() {
+/* ---------- Subtle Bidirectional Typing Nutrient Flow (Composer <-> Living Organism, v29.0) ---------- */
+let prevComposerLen = 0;
+const nutrientParticles = [];
+let nutrientRafId = null;
+let nutrientReturnTimer = null;
+window.__nutrientStats = { fed: 0, returned: 0, active: 0 };
+
+function _nutrientEndpoints(charCount) {
+  const inp = inputEl || document.getElementById('chatInput');
+  const org = document.getElementById('livingOrganismCanvas');
+  const fallback = document.getElementById('miniAura');
+  if (!inp) return null;
+  const ir = inp.getBoundingClientRect();
+  if (!ir.width && !ir.height) return null;
+  const orgVisible = org && org.offsetParent !== null && org.getBoundingClientRect().width > 40;
+  const targetEl = orgVisible ? org : fallback;
+  if (!targetEl) return null;
+  const tr = targetEl.getBoundingClientRect();
+  const frac = Math.min(0.92, Math.max(0.06, ((charCount || 1) * 7.6) / Math.max(120, ir.width)));
+  const barX = ir.left + 14 + frac * Math.max(40, ir.width - 28) + (Math.random() - 0.5) * 18;
+  const barY = ir.top + Math.min(ir.height * 0.52, 24) + (Math.random() - 0.5) * 6;
+  const orgX = tr.left + tr.width * 0.5 + (Math.random() - 0.5) * Math.min(72, tr.width * 0.28);
+  const orgY = tr.top + tr.height * 0.48 + (Math.random() - 0.5) * Math.min(72, tr.height * 0.28);
+  return { barX, barY, orgX, orgY };
+}
+
+function _themeNutrientColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const c1 = (cs.getPropertyValue('--accent') || '#38bdf8').trim() || '#38bdf8';
+  const c2 = (cs.getPropertyValue('--accent-2') || '#a78bfa').trim() || '#a78bfa';
+  return { c1, c2 };
+}
+
+function spawnNutrientParticles(direction, count, charCount) {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const n = Math.max(1, Math.min(8, count || 1));
+  const { c1, c2 } = _themeNutrientColors();
+  for (let i = 0; i < n; i++) {
+    const ep = _nutrientEndpoints(charCount);
+    if (!ep) break;
+    const isFeed = direction !== 'return';
+    const sx = isFeed ? ep.barX : ep.orgX;
+    const sy = isFeed ? ep.barY : ep.orgY;
+    const ex = isFeed ? ep.orgX : ep.barX;
+    const ey = isFeed ? ep.orgY : ep.barY;
+    const mx = (sx + ex) * 0.5;
+    const my = (sy + ey) * 0.5;
+    const arcLift = isFeed ? (-52 - Math.random() * 64) : (36 + Math.random() * 54);
+    const arcDrift = (Math.random() - 0.5) * 90;
+    if (nutrientParticles.length > 64) nutrientParticles.shift();
+    nutrientParticles.push({
+      dir: isFeed ? 'feed' : 'return',
+      sx, sy,
+      cx: mx + arcDrift,
+      cy: my + arcLift,
+      ex, ey,
+      t: -i * 0.045,
+      spd: (isFeed ? 0.0155 : 0.0175) + Math.random() * 0.0065,
+      r: (isFeed ? 1.7 : 1.55) + Math.random() * 1.45,
+      wobble: (Math.random() - 0.5) * 14,
+      phase: Math.random() * Math.PI * 2,
+      color: isFeed ? (Math.random() > 0.35 ? c1 : c2) : (Math.random() > 0.4 ? c2 : '#dbeafe'),
+      alphaMax: isFeed ? 0.42 : 0.36,
+      detached: false,
+      trail: [],
+    });
+    if (isFeed) window.__nutrientStats.fed += 1;
+    else window.__nutrientStats.returned += 1;
+  }
+  window.__nutrientStats.active = nutrientParticles.length;
+  if (!nutrientRafId) nutrientRafId = requestAnimationFrame(_stepNutrientFlow);
+}
+window.__spawnNutrientWave = spawnNutrientParticles;
+
+function _stepNutrientFlow() {
+  const cvs = document.getElementById('nutrientFlowCanvas');
+  if (!cvs) { nutrientRafId = null; return; }
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (cvs.width !== Math.floor(w * dpr) || cvs.height !== Math.floor(h * dpr)) {
+    cvs.width = Math.floor(w * dpr);
+    cvs.height = Math.floor(h * dpr);
+  }
+  const ctx = cvs.getContext('2d');
+  if (!ctx) { nutrientRafId = null; return; }
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+
+  const orgEl = document.getElementById('livingOrganismCanvas');
+  const orgRect = orgEl && orgEl.offsetParent !== null ? orgEl.getBoundingClientRect() : null;
+  const orgCx = orgRect ? (orgRect.left + orgRect.width * 0.5) : (w * 0.72);
+  const orgCy = orgRect ? (orgRect.top + orgRect.height * 0.48) : (h * 0.48);
+
+  for (let i = nutrientParticles.length - 1; i >= 0; i--) {
+    const p = nutrientParticles[i];
+    p.t += p.spd;
+    if (p.t < 0) continue;
+    if (p.dir === 'return' && !p.detached) {
+      p.detached = true;
+      if (typeof bioState !== 'undefined') {
+        bioState.nutrientWithdraw = Math.min(1.0, (bioState.nutrientWithdraw || 0) + 0.22);
+        const relAng = Math.atan2(p.sy - orgCy, p.sx - orgCx);
+        if (Array.isArray(bioState.intakeBlush)) {
+          if (bioState.intakeBlush.length > 14) bioState.intakeBlush.shift();
+          bioState.intakeBlush.push({ ang: relAng, alpha: 0.38, r: 0.11, color: '#dbeafe', retract: true });
+        }
+      }
+    }
+    if (p.t >= 1) {
+      if (p.dir === 'feed' && typeof bioState !== 'undefined') {
+        bioState.typingPulse = Math.min(1.0, (bioState.typingPulse || 0) + 0.14);
+        bioState.nutrientIntake = Math.min(1.0, (bioState.nutrientIntake || 0) + 0.24);
+        const hitAng = Math.atan2(p.ey - orgCy, p.ex - orgCx);
+        bioState.nutrientLeanX = Math.max(-1, Math.min(1, (bioState.nutrientLeanX || 0) + Math.cos(hitAng) * 0.18));
+        bioState.nutrientLeanY = Math.max(-1, Math.min(1, (bioState.nutrientLeanY || 0) + Math.sin(hitAng) * 0.14));
+        if (!bioState.dragging) bioState.yaw -= 0.011;
+        if (Array.isArray(bioState.intakeBlush)) {
+          if (bioState.intakeBlush.length > 14) bioState.intakeBlush.shift();
+          bioState.intakeBlush.push({ ang: hitAng, alpha: 0.72, r: 0.07, color: p.color, retract: false });
+        }
+        if (Array.isArray(bioState.rings) && bioState.rings.length < 12 && Math.random() < 0.62) {
+          bioState.rings.push({ r: 0.11, alpha: 0.36, color: p.color });
+        }
+        if (typeof emitBioSpark === 'function' && Math.random() < 0.48) {
+          emitBioSpark('token');
+        }
+      } else if (p.dir === 'return') {
+        const box = document.getElementById('chatDock');
+        if (box) {
+          box.classList.add('nutrient-return');
+          clearTimeout(nutrientReturnTimer);
+          nutrientReturnTimer = setTimeout(() => box.classList.remove('nutrient-return'), 240);
+        }
+      }
+      nutrientParticles.splice(i, 1);
+      continue;
+    }
+    const u = p.t < 0.5 ? (2 * p.t * p.t) : (1 - Math.pow(-2 * p.t + 2, 2) / 2);
+    const inv = 1 - u;
+    const bx = inv * inv * p.sx + 2 * inv * u * p.cx + u * u * p.ex;
+    const by = inv * inv * p.sy + 2 * inv * u * p.cy + u * u * p.ey;
+    const wob = Math.sin(u * Math.PI) * Math.sin(u * 8.5 + p.phase) * p.wobble;
+    const x = bx + wob;
+    const y = by + wob * 0.45;
+    p.trail.push({ x, y });
+    if (p.trail.length > 6) p.trail.shift();
+
+    const env = Math.sin(u * Math.PI);
+    const a = p.alphaMax * (0.28 + 0.72 * env);
+
+    // Subtle organic trailing filament
+    if (p.trail.length >= 2) {
+      ctx.beginPath();
+      ctx.moveTo(p.trail[0].x, p.trail[0].y);
+      for (let k = 1; k < p.trail.length; k++) ctx.lineTo(p.trail[k].x, p.trail[k].y);
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = a * 0.34;
+      ctx.lineWidth = Math.max(0.8, p.r * 0.55);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
+    // Soft bioluminescent halo + crisp nutrient core
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, p.r * 3.4);
+    grad.addColorStop(0, p.color);
+    grad.addColorStop(1, 'transparent');
+    ctx.globalAlpha = a * 0.55;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, p.r * 3.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = Math.min(0.75, a * 1.35);
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(0.9, p.r * 0.52), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  window.__nutrientStats.active = nutrientParticles.length;
+  if (nutrientParticles.length > 0) {
+    nutrientRafId = requestAnimationFrame(_stepNutrientFlow);
+  } else {
+    nutrientRafId = null;
+  }
+}
+
+function resizeInput(opts) {
   inputEl.style.height = 'auto';
   inputEl.style.height = Math.min(220, Math.max(38, inputEl.scrollHeight)) + 'px';
   updateTypingFocus();
+  const curLen = (inputEl.value || '').length;
+  const fromSend = Boolean(opts && opts.fromSend);
+  const delta = curLen - prevComposerLen;
+  if (fromSend) {
+    if (prevComposerLen > 0) spawnNutrientParticles('feed', Math.min(6, Math.max(2, Math.ceil(prevComposerLen / 18))), prevComposerLen);
+    prevComposerLen = 0;
+  } else if (delta > 0) {
+    spawnNutrientParticles('feed', Math.min(5, Math.max(1, Math.ceil(delta / 2))), curLen);
+    prevComposerLen = curLen;
+  } else if (delta < 0) {
+    spawnNutrientParticles('return', Math.min(6, Math.max(1, Math.ceil(Math.abs(delta) / 2))), curLen);
+    prevComposerLen = curLen;
+  }
   if (typeof bioState !== 'undefined') {
-    bioState.typingPulse = Math.min(1.0, (bioState.typingPulse || 0) + 0.38);
+    bioState.typingPulse = Math.min(1.0, (bioState.typingPulse || 0) + (delta >= 0 ? 0.34 : 0.16));
     if (Array.isArray(bioState.seamPulses)) {
       if (bioState.seamPulses.length > 18) bioState.seamPulses.splice(0, 2);
       bioState.seamPulses.push({ yFrac: 0.24 + Math.random() * 0.56, prog: 0.0, spd: 0.032 + Math.random() * 0.018, bend: (Math.random() - 0.5) * 68 });
@@ -2890,12 +3115,56 @@ function onSendOrStop() { if (isStreaming) stopStreaming(); else sendMessage(); 
 function usePrompt(txt) { quickPop.classList.remove('open'); createPop?.classList.remove('open'); if (activeTab !== 'chat') switchTab('chat'); inputEl.value = txt; resizeInput(); sendMessage(); }
 function testOrganInChat(prompt) { switchTab('chat'); setTimeout(() => usePrompt(prompt), 80); }
 
+function hideNextPredictions() {
+  const bar = document.getElementById('nextPredBar');
+  if (bar) bar.classList.remove('show');
+}
+function renderNextPredictions(predData) {
+  const bar = document.getElementById('nextPredBar');
+  const list = document.getElementById('nextPredList');
+  const meta = document.getElementById('nextPredMeta');
+  if (!bar || !list) return;
+  const preds = Array.isArray(predData?.predictions) ? predData.predictions : [];
+  if (!preds.length) { bar.classList.remove('show'); return; }
+  list.innerHTML = '';
+  preds.slice(0, 3).forEach((p) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'next-pred-chip';
+    btn.title = `${p.rationale || 'Predicted from gathered history & live turn analysis'} (click to fill, click arrow to send)`;
+    const pct = Math.round((Number(p.prob || 0)) * 100);
+    btn.innerHTML = `<span class="next-pred-tag">${escHtml(p.source || 'Next')} ${pct}%</span><span class="next-pred-txt">${escHtml(p.text || '')}</span><span class="next-pred-go" data-send="1" title="Send immediately">&#8593;</span>`;
+    btn.addEventListener('pointerenter', () => {
+      if (typeof bioState !== 'undefined') bioState.typingPulse = Math.min(1.0, (bioState.typingPulse || 0) + 0.16);
+    });
+    btn.addEventListener('click', (ev) => {
+      const sendNow = Boolean(ev.target?.dataset?.send === '1' || ev.shiftKey);
+      inputEl.value = String(p.text || '');
+      resizeInput();
+      hideNextPredictions();
+      if (sendNow && !isStreaming) sendMessage();
+      else inputEl.focus();
+    });
+    list.appendChild(btn);
+  });
+  if (meta) {
+    const nSc = Number(predData?.n_scored || 0);
+    const hr = predData?.hit_rate_top3;
+    meta.textContent = nSc > 0 && typeof hr === 'number'
+      ? `Learned ${predData.transitions_learned || 0} transitions · Hit@3 ${(hr * 100).toFixed(0)}% (${nSc} turns)`
+      : `Grounded in reply analysis + ${predData?.transitions_learned || 0} learned transitions`;
+  }
+  bar.classList.add('show');
+}
+window.__renderNextPredictions = renderNextPredictions;
+
 async function sendMessage() {
   const text = inputEl.value.trim();
   if (!text || isStreaming) return;
+  hideNextPredictions();
   quickPop.classList.remove('open');
   welcomeHero.classList.add('hidden');
-  inputEl.value = ''; resizeInput(); setStreamingUI(true);
+  inputEl.value = ''; resizeInput({ fromSend: true }); setStreamingUI(true);
 
   const uMsg = document.createElement('div'); uMsg.className = 'msg user';
   uMsg.innerHTML = `<div class="bubble">${escHtml(text)}</div>`;
@@ -3036,6 +3305,14 @@ async function sendMessage() {
         } else if (ev === 'mri_reflex') {
           if (typeof setBioTheme === 'function') setBioTheme('tension', `IN-FLIGHT MRI REFLEX (TOK #${payload.token_idx})`);
           microStatus.textContent = `Checking · In-flight uncertainty burst at tok #${payload.token_idx} (H=${payload.rolling_h_bits}b)`;
+        } else if (ev === 'mti_interrupt') {
+          ensureThinkBox();
+          if (typeof setBioPipelineStep === 'function') setBioPipelineStep('organ');
+          if (typeof setBioTheme === 'function') setBioTheme('organ', `LAW 35 MTI INTERRUPT (TOK #${payload.token_idx}, H=${payload.peak_h_bits}b)`);
+          if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ16_PythonExec', 'firing');
+          if (typeof emitBioSpark === 'function') emitBioSpark('organ');
+          if (thinkTitle) thinkTitle.textContent = `Law 35 MTI Mid-Thought Interrupt (tok #${payload.token_idx}, H=${payload.peak_h_bits}b -> CPU Organ)`;
+          microStatus.textContent = `Law 35 MTI · Verifying mid-thought on CPU (tok #${payload.token_idx}, H=${payload.peak_h_bits}b)`;
         } else if (ev === 'token') {
           if (typeof emitBioSpark === 'function') emitBioSpark('token');
           if (thinkBox && !thinkClosed) {
@@ -3056,6 +3333,7 @@ async function sendMessage() {
           }
           if (payload.intent_stats) syncAllTabs({ intent_stats: payload.intent_stats });
           if (payload.turn_history) syncAllTabs({ turn_history: payload.turn_history });
+          if (payload.next_turn_predictions) renderNextPredictions(payload.next_turn_predictions);
           streamDone = true; break;
         }
       }
@@ -4156,6 +4434,11 @@ const bioState = {
   pointerDownX: 0,
   pointerDownY: 0,
   typingPulse: 0,
+  nutrientIntake: 0,
+  nutrientWithdraw: 0,
+  nutrientLeanX: 0,
+  nutrientLeanY: 0,
+  intakeBlush: [],
   cymatics: {
     cymatic_regime: 'HARMONIC_MANDALA',
     dominant_mode: [4, 2],
@@ -4877,6 +5160,10 @@ function drawLivingOrganism(t) {
   const tgtC = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.c : ((cs.getPropertyValue('--bio-c') || '#818cf8').trim()));
   if (bioState.overridePigmentDecay > 0.01) bioState.overridePigmentDecay *= 0.997;
   if (bioState.typingPulse > 0.005) bioState.typingPulse *= 0.93;
+  if (bioState.nutrientIntake > 0.004) bioState.nutrientIntake *= 0.945; else bioState.nutrientIntake = 0;
+  if (bioState.nutrientWithdraw > 0.004) bioState.nutrientWithdraw *= 0.92; else bioState.nutrientWithdraw = 0;
+  if (Math.abs(bioState.nutrientLeanX) > 0.003) bioState.nutrientLeanX *= 0.935; else bioState.nutrientLeanX = 0;
+  if (Math.abs(bioState.nutrientLeanY) > 0.003) bioState.nutrientLeanY *= 0.935; else bioState.nutrientLeanY = 0;
   // 60fps fluid spring-damped RGB pigment interpolation (zero abrupt color snaps!)
   for (let cIdx = 0; cIdx < 3; cIdx++) {
     bioState.curRgbA[cIdx] += (tgtA[cIdx] - bioState.curRgbA[cIdx]) * 0.065;
@@ -4887,7 +5174,8 @@ function drawLivingOrganism(t) {
   const colB = _rgbToHex(bioState.curRgbB[0], bioState.curRgbB[1], bioState.curRgbB[2]);
   const colC = _rgbToHex(bioState.curRgbC[0], bioState.curRgbC[1], bioState.curRgbC[2]);
 
-  const cx = cw * 0.5, cy = ch * 0.48;
+  const cx = cw * 0.5 + (bioState.nutrientLeanX || 0) * 6.5;
+  const cy = ch * 0.48 + (bioState.nutrientLeanY || 0) * 4.5;
   const R = Math.min(cw, ch) * 0.295;
   const fov = R * 3.5;
   const cyaw = Math.cos(bioState.yaw), syaw = Math.sin(bioState.yaw);
@@ -4916,8 +5204,9 @@ function drawLivingOrganism(t) {
   const isImmune = bioState.theme === 'immune';
   const isTension = bioState.theme === 'tension';
   const typingBoost = bioState.typingPulse * 0.045;
-  const breath = 1.0 + typingBoost + Math.sin(t * (isStreaming ? 3.2 : 1.35)) * (isStreaming ? 0.034 : 0.019);
-  const morphAmp = isImmune ? 0.19 : (isTension ? 0.095 : 0.048);
+  const nutReact = (bioState.nutrientIntake || 0) * 0.042 - (bioState.nutrientWithdraw || 0) * 0.024;
+  const breath = 1.0 + typingBoost + nutReact + Math.sin(t * (isStreaming ? 3.2 : 1.35)) * (isStreaming ? 0.034 : 0.019);
+  const morphAmp = (isImmune ? 0.19 : (isTension ? 0.095 : 0.048)) + (bioState.nutrientIntake || 0) * 0.024;
   const morphFreq = isImmune ? 6.0 : (isTension ? 4.0 : 3.0);
 
   // Subtle embedded Chladni nodal harmonics shimmering inside the living cytoplasm!
@@ -4951,6 +5240,37 @@ function drawLivingOrganism(t) {
   corGrad.addColorStop(1, 'transparent');
   ctx.fillStyle = corGrad;
   ctx.beginPath(); ctx.arc(cx, cy, coronaOut, 0, Math.PI * 2); ctx.fill();
+
+  // 1b. Subtle Cellular Endocytosis Reception Blush & Inner Nutrient Luminescence (v29.0)
+  if ((bioState.nutrientIntake || 0) > 0.015) {
+    const glowR = R * (0.68 + bioState.nutrientIntake * 0.34);
+    const nGrad = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, glowR);
+    nGrad.addColorStop(0, colA + Math.round(Math.min(0.28, bioState.nutrientIntake * 0.24) * 255).toString(16).padStart(2, '0'));
+    nGrad.addColorStop(0.6, colB + Math.round(Math.min(0.14, bioState.nutrientIntake * 0.12) * 255).toString(16).padStart(2, '0'));
+    nGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = nGrad;
+    ctx.beginPath(); ctx.arc(cx, cy, glowR, 0, Math.PI * 2); ctx.fill();
+  }
+  if (Array.isArray(bioState.intakeBlush) && bioState.intakeBlush.length) {
+    for (let bi = bioState.intakeBlush.length - 1; bi >= 0; bi--) {
+      const b = bioState.intakeBlush[bi];
+      b.r += b.retract ? 0.008 : 0.014;
+      b.alpha *= b.retract ? 0.90 : 0.92;
+      if (b.alpha < 0.025) { bioState.intakeBlush.splice(bi, 1); continue; }
+      const rimR = R * breath * 0.97;
+      const bx = cx + Math.cos(b.ang) * rimR;
+      const by = cy + Math.sin(b.ang) * rimR;
+      const rad = Math.max(6, R * b.r * 1.45);
+      const bGrad = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
+      bGrad.addColorStop(0, b.color);
+      bGrad.addColorStop(1, 'transparent');
+      ctx.save();
+      ctx.globalAlpha = b.alpha * 0.55;
+      ctx.fillStyle = bGrad;
+      ctx.beginPath(); ctx.arc(bx, by, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
 
   // 2. Translucent Organic Lipid Bilayer Cell Silhouette (Spherical-Harmonic Breathing Rim!)
   const drawOrganicRim = (scaleMul, strokeCol, fillCol, lineW, phaseOff) => {

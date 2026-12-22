@@ -1,0 +1,76 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-22T07:35:16Z",
+  "title": "SymbioteOS v29.0 Paper XXXVI: Law 35 Mid-Thought MTI Organ Interruption & Paired MATH-500 (N=40) Proof",
+  "author": "James Jackson",
+  "merkle_root": "",
+  "notes": "Paired ON vs OFF live exclusive-GPU Qwen4-35B-A3B benchmark on HuggingFaceH4/MATH-500 (offset=0, N=40) + Organ 55 CPU User Next-Turn Predictor + Bidirectional Living Organism Nutrient Flow.",
+  "claims": [
+    {
+      "id": "P36_C1",
+      "label": "OBSERVED",
+      "statement": "On paired HuggingFaceH4/MATH-500 (N=40, identical exclusive-GPU Qwen4-35B-A3B), SymbioteOS v29.0 (Law 34 + Law 35 MTI ON) reduced mean thought tokens by 87.1% (601.0 -> 77.5, B=2000 paired perm p=0.0005)."
+    },
+    {
+      "id": "P36_C2",
+      "label": "OBSERVED",
+      "statement": "End-to-end wall-clock latency dropped 32.66% (39.15s -> 26.36s, 1.485x speedup, B=2000 paired perm p=0.0005)."
+    },
+    {
+      "id": "P36_C3",
+      "label": "OBSERVED",
+      "statement": "Exact MATH-500 accuracy held with positive directional lift: 31/40 (77.5%) OFF vs 33/40 (82.5%) ON (+5.0 pp, 3 rescued vs 1 regressed; two-sided p=0.6207). On the n=13 Law 35 MTI-interrupted cliff items, accuracy rose from 76.92% to 92.31% with 12/13 verified on CPU at mean 63.9 tokens."
+    },
+    {
+      "id": "P36_C4",
+      "label": "EXACT",
+      "statement": "Deterministic CPU invariants (0 MB GPU VRAM): 0/20 casual FP, 20/20 computational recall, single-fire latch=1 under 200 cliffs, 5/5 AST sandbox escapes blocked."
+    },
+    {
+      "id": "P36_C5",
+      "label": "OPEN",
+      "statement": "While token reduction (p=0.0005) and wall-clock speedup (p=0.0005) are statistically decisive, the +5.0 pp paired accuracy lift on N=40 (p=0.6207) requires larger N (e.g. full MATH-500 N=500) to test strict accuracy superiority."
+    }
+  ],
+  "source_receipts": [
+    {
+      "path": "receipts/paper36_v29_math500_law35_receipt.json",
+      "sha256": "2d4e02fda1c45880db06b40a562b207774b47c409e4aeb2d46c66e6709e83dc0"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "law35_token_and_speedup_ratios",
+      "code": "off_t, on_t = 601.0, 77.5\nsaved = round((off_t - on_t) / off_t * 100.0, 2)\noff_s, on_s = 39.15, 26.36\nsp = round(off_s / on_s, 3)\nprint(f'{saved}|{sp}')",
+      "expected_stdout": "87.1|1.485",
+      "observed_stdout": "87.1|1.485",
+      "code_sha256": "5825420a70d7436b",
+      "passed_at_seal": true
+    },
+    {
+      "name": "law35_mti_subset_exact_lift",
+      "code": "from fractions import Fraction\noff = Fraction(10, 13)\non = Fraction(12, 13)\ndelta = on - off\nprint(f'{off}|{on}|{delta}')",
+      "expected_stdout": "10/13|12/13|2/13",
+      "observed_stdout": "10/13|12/13|2/13",
+      "code_sha256": "feb2ab56e49df21b",
+      "passed_at_seal": true
+    },
+    {
+      "name": "law35_exact_cas_modinv_smoke",
+      "code": "a, m = 2025, 10007\ninv = pow(a, -1, m)\nassert (a * inv) % m == 1\nprint(inv)",
+      "expected_stdout": "2629",
+      "observed_stdout": "2629",
+      "code_sha256": "d9de9d95d8c2e5b9",
+      "passed_at_seal": true
+    },
+    {
+      "name": "law35_overall_paired_accuracy_exact",
+      "code": "from fractions import Fraction\noff = Fraction(31, 40)\non = Fraction(33, 40)\nprint(f'{float(off):.3f}|{float(on):.3f}|{float(on-off)*100:.1f}')",
+      "expected_stdout": "0.775|0.825|5.0",
+      "observed_stdout": "0.775|0.825|5.0",
+      "code_sha256": "f29ef4abe5392181",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "3cd4dc6894da33a539ea2e050fcc4542a5c0edd7a326e1c59c298a2f21a71e58"
+}

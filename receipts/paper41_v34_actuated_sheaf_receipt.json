@@ -1,0 +1,251 @@
+{
+  "paper": "Paper XLI",
+  "version": "34.0.0",
+  "title": "SymbioteOS v34.0: Law 38 Actuated Sheaf Laplacian Control, Hyperbolic H^16 Episodic Recall, Outcome-Grounded Calibration Stabilizer & Organ 59 Cognitive Branch Predictor",
+  "timestamp_utc": "2026-12-22T15:54:56Z",
+  "gpu_vram_extra_mb": 0.0,
+  "elapsed_sec": 23.83,
+  "exp1_hyperbolic_h16_recall": {
+    "n_episodes": 24,
+    "n_queries": 24,
+    "flat_cos64_mean_margin": 0.0332,
+    "h16_lorentz_mean_margin": 0.1825,
+    "separation_gain_ratio": 5.5,
+    "flat_top1_domain_acc": 0.3333,
+    "h16_top1_domain_acc": 1.0,
+    "p_perm_h16_gt_flat": 0.00025,
+    "self_similarity_check": 1.0
+  },
+  "exp2_outcome_calibrator": {
+    "calm_turns": 30,
+    "trap_turns": 10,
+    "raw_mean_adjacent_jump": 0.0884,
+    "stabilized_mean_adjacent_jump": 0.0159,
+    "wobble_reduction_pct": 82.01,
+    "p_perm_wobble_reduced": 0.00025,
+    "trap_instant_bypass_passed": 10,
+    "trap_instant_bypass_total": 10,
+    "isolated_friction_suppressed": "3/3",
+    "sustained_2turn_friction_preserved": true
+  },
+  "exp3_law38_actuated_sheaf": {
+    "sweep_points": 7,
+    "temp_range": [
+      0.5,
+      0.238
+    ],
+    "max_temp_cooling_pct": 52.4,
+    "monotonic_temp_cooling": true,
+    "mti_floor_range": [
+      240,
+      160
+    ],
+    "law37_stall_range": [
+      1.75,
+      1.3
+    ],
+    "schema_escalation_armed_organ16": true,
+    "casual_register_protected": true,
+    "rows": [
+      {
+        "law": "Law 38 Actuated Sheaf Control",
+        "sheaf_energy": 0.0,
+        "sheaf_verdict": "HARMONIC_CONSENSUS",
+        "dominant_edge": "none",
+        "base_temp": 0.5,
+        "actuated_temp": 0.5,
+        "temp_cooling_pct": 0.0,
+        "base_law35_floor": 240,
+        "actuated_law35_floor": 240,
+        "actuated_law37_stall": 1.75,
+        "escalate_verification_schemas": false,
+        "gpu_vram_mb": 0.0
+      },
+      {
+        "law": "Law 38 Actuated Sheaf Control",
+        "sheaf_energy": 0.15,
+        "sheaf_verdict": "HARMONIC_CONSENSUS",
+        "dominant_edge": "none",
+        "base_temp": 0.5,
+        "actuated_temp": 0.5,
+        "temp_cooling_pct": 0.0,
+        "base_law35_floor": 240,
+        "actuated_law35_floor": 240,
+        "actuated_law37_stall": 1.75,
+        "escalate_verification_schemas": false,
+        "gpu_vram_mb": 0.0
+      },
+      {
+        "law": "Law 38 Actuated Sheaf Control",
+        "sheaf_energy": 0.35,
+        "sheaf_verdict": "HARMONIC_CONSENSUS",
+        "dominant_edge": "species_agreement_QM",
+        "base_temp": 0.5,
+        "actuated_temp": 0.457,
+        "temp_cooling_pct": 8.6,
+        "base_law35_floor": 240,
+        "actuated_law35_floor": 240,
+        "actuated_law37_stall": 1.75,
+        "escalate_verification_schemas": false,
+        "gpu_vram_mb": 0.0
+      },
+      {
+        "law": "Law 38 Actuated Sheaf Control",
+        "sheaf_energy": 0.55,
+        "sheaf_verdict": "MILD_SHEAF_TENSION",
+        "dominant_edge": "species_agreement_QM",
+        "base_temp": 0.5,
+        "actuated_temp": 0.418,
+        "temp_cooling_pct": 16.4,
+        "base_law35_floor": 240,
+        "actuated_law35_floor": 192,
+        "actuated_law37_stall": 1.5,
+        "escalate_verification_schemas": true,
+        "gpu_vram_mb": 0.0
+      },
+      {
+        "law": "Law 38 Actuated Sheaf Control",
+        "sheaf_energy": 0.85,
+        "sheaf_verdict": "MILD_SHEAF_TENSION",
+        "dominant_edge": "species_agreement_QM",
+        "base_temp": 0.5,
+        "actuated_temp": 0.365,
+        "temp_cooling_pct": 27.0,
+        "base_law35_floor": 240,
+        "actuated_law35_floor": 192,
+        "actuated_law37_stall": 1.5,
+        "escalate_verification_schemas": true,
+        "gpu_vram_mb": 0.0
+      },
+      {
+        "law": "Law 38 Actuated Sheaf Control",
+        "sheaf_energy": 1.25,
+        "sheaf_verdict": "H1_OBSTRUCTION",
+        "dominant_edge": "species_agreement_QM",
+        "base_temp": 0.5,
+        "actuated_temp": 0.305,
+        "temp_cooling_pct": 39.0,
+        "base_law35_floor": 240,
+        "actuated_law35_floor": 160,
+        "actuated_law37_stall": 1.3,
+        "escalate_verification_schemas": true,
+        "gpu_vram_mb": 0.0
+      },
+      {
+        "law": "Law 38 Actuated Sheaf Control",
+        "sheaf_energy": 1.8,
+        "sheaf_verdict": "H1_OBSTRUCTION",
+        "dominant_edge": "wire_integrity_QW",
+        "base_temp": 0.5,
+        "actuated_temp": 0.238,
+        "temp_cooling_pct": 52.4,
+        "base_law35_floor": 240,
+        "actuated_law35_floor": 160,
+        "actuated_law37_stall": 1.3,
+        "escalate_verification_schemas": true,
+        "gpu_vram_mb": 0.0
+      }
+    ]
+  },
+  "exp4_organ59_and_distiller": {
+    "prewarm_ms": 0.61,
+    "branches_prewarmed": 3,
+    "matched_hit_rate": "4/4",
+    "off_topic_false_hits": "0/2",
+    "organ59_snapshot": {
+      "organ": "Organ59_BranchPredictor",
+      "branches_cached": 3,
+      "lookups_total": 6,
+      "hits_total": 4,
+      "hit_rate": 0.6667,
+      "last_prewarm_ms": 0.61,
+      "last_lookup": {
+        "hit": false,
+        "best_cos": 0.3705,
+        "matched_text": null,
+        "prewarmed_tools": [],
+        "conservative_hint": false
+      },
+      "gpu_vram_mb": 0.0
+    },
+    "history_distill": {
+      "total_msgs": 20,
+      "distilled_msgs": 14,
+      "chars_saved": 4671,
+      "compression_pct": 67.43
+    },
+    "recent_3_pairs_verbatim": true,
+    "gpu_vram_mb": 0.0
+  },
+  "exp5_live_bare_metal": {
+    "status_version": "34.0",
+    "server_ready": true,
+    "pulse_version": "34.0",
+    "actuation_endpoint_ok": true,
+    "organ59_live_verified": true,
+    "turn1_tok_s": 32.2,
+    "turn2_cal_p": 0.8305,
+    "turn3_cal_p": 0.8305,
+    "adjacent_calm_delta": 0.0,
+    "turn2_law38": {
+      "law": "Law 38 Actuated Sheaf Control",
+      "sheaf_energy": 0.9303,
+      "sheaf_verdict": "MILD_SHEAF_TENSION",
+      "dominant_edge": "integrity_LW",
+      "base_temp": 0.5,
+      "actuated_temp": 0.352,
+      "temp_cooling_pct": 29.6,
+      "base_law35_floor": 64,
+      "actuated_law35_floor": 51,
+      "actuated_law37_stall": 1.5,
+      "escalate_verification_schemas": true,
+      "gpu_vram_mb": 0.0
+    },
+    "turn3_law38": {
+      "law": "Law 38 Actuated Sheaf Control",
+      "sheaf_energy": 0.9187,
+      "sheaf_verdict": "MILD_SHEAF_TENSION",
+      "dominant_edge": "integrity_LW",
+      "base_temp": 0.5,
+      "actuated_temp": 0.354,
+      "temp_cooling_pct": 29.2,
+      "base_law35_floor": 64,
+      "actuated_law35_floor": 51,
+      "actuated_law37_stall": 1.5,
+      "escalate_verification_schemas": true,
+      "gpu_vram_mb": 0.0
+    },
+    "turn3_outcome_cal": {
+      "raw_cal_p": 0.72,
+      "stabilized_cal_p": 0.8305,
+      "empirical_prior_mu": 0.9655,
+      "empirical_weight": 0.45,
+      "verified_n": 25,
+      "mode": "OUTCOME_GROUNDED_SMOOTH",
+      "raw_stance": "FRICTION_PIVOT",
+      "stabilized_stance": "FRICTION_PIVOT"
+    },
+    "turn3_organ59_branch": {
+      "organ": "Organ59_BranchPredictor",
+      "branches_cached": 3,
+      "lookups_total": 3,
+      "hits_total": 1,
+      "hit_rate": 0.3333,
+      "last_prewarm_ms": 2.11,
+      "last_lookup": {
+        "hit": false,
+        "best_cos": 0.2335,
+        "matched_text": null,
+        "prewarmed_tools": [],
+        "conservative_hint": false
+      },
+      "gpu_vram_mb": 0.0,
+      "prewarm": {
+        "branches_prewarmed": 3,
+        "prewarm_ms": 2.11,
+        "gpu_vram_mb": 0.0
+      }
+    }
+  },
+  "receipt_sha256": "8822bdb228f97f1c7c17a5cd5518084d20dffa8764baa632b9e74e3dca072249"
+}

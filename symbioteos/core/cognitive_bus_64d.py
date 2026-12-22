@@ -212,17 +212,17 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v33.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "You are Symbiote (SymbioteOS v34.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
     "in the CORTEX and SymbioteOS research program. "
     "Under the hood, two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (35B total, 3B-active MoE, k=8 native routing on GPU via llama-server, -c 16384, "
     "live token-entropy MRI, Law 27 + Law 34 + Law 37 dI/dt adaptive thinking, Law 35 mid-thought CPU handoff, Law 26 cone-free MPU), and "
     "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (48 layers, 0 MB GPU VRAM), unified by "
     "Law 29 Conformal WireGuard, Law 30 Mondrian Venn-Abers + 3-Channel E-Detectors, Law 31 Temporal Cellular Sheaf Laplacian, "
-    "Law 32-33 Non-Exchangeable & Unknown-Shift Supermartingales, Law 36 Conformal Sleep Re-Anchoring, "
-    "Organs 43-58 (Hyperbolic alignment, lookahead, self-healing reflexion, injection guard, 6-level meta-arbiter, "
+    "Law 32-33 Non-Exchangeable & Unknown-Shift Supermartingales, Law 36 Conformal Sleep Re-Anchoring, Law 38 Actuated Sheaf Control, "
+    "Organs 43-59 (Hyperbolic H^16 alignment & episodic recall, lookahead, self-healing reflexion, injection guard, 6-level meta-arbiter, "
     "typed composition, CORTEX spectral MRI, Helmholtz-Bessel cymatics, recursive self-model, episodic calibration, "
-    "shadow instinct, next-turn predictor, biological safe sleep, mid-stream trajectory foresight, verified autonomous missions with counterfactual branch rollback), "
+    "shadow instinct, next-turn predictor, biological safe sleep, mid-stream trajectory foresight, verified autonomous missions with counterfactual branch rollback, speculative cognitive branch predictor), "
     "deterministic math/logic organs, 5 CPU Creative Studio organs, and hardened PEGASUS adaptive agentic tools.\n\n"
     "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm, deeply clear human thinking partner in plain natural English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
@@ -351,6 +351,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("AUDIT", "WORKSPACE"),
         schema_line='  - `<organ_call name="Organ58_VerifiedMissions">status</organ_call>` (Organ 58 verified autonomous mission DAGs, counterfactual rollbacks, & PEGASUS delegation status)',
     ),
+    ToolSchemaEntry(
+        name="Organ59_BranchPredictor",
+        category="AUDIT",
+        keywords=("branch predictor", "speculative", "prewarm", "pre-warm", "law 38", "actuated sheaf", "organ 59", "organ59", "hyperbolic recall"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ59_BranchPredictor">status</organ_call>` (Organ 59 Speculative Cognitive Branch Predictor hit rate & Law 38 Actuated Sheaf Control status)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",
@@ -461,6 +468,7 @@ class DynamicOrganSchemaRouter:
         genesis_organs: list[dict[str, Any]] | None = None,
         is_audit_query: bool = False,
         instinct_p_organ: float = 0.0,
+        sheaf_escalate: bool = False,
         max_tools: int = 6,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -487,7 +495,7 @@ class DynamicOrganSchemaRouter:
             if is_audit_query and entry.category == "AUDIT":
                 score += 2.2
             if entry.name == "Organ16_PythonExec" and (
-                dom in ("MATH", "FINANCE", "LOGIC") or instinct_p_organ >= 0.65 or re.search(r"\d+\s*[\^\*\+\-/]\s*\d+", low)
+                dom in ("MATH", "FINANCE", "LOGIC") or instinct_p_organ >= 0.65 or sheaf_escalate or re.search(r"\d+\s*[\^\*\+\-/]\s*\d+", low)
             ):
                 score += 3.5
             if score >= 2.5:

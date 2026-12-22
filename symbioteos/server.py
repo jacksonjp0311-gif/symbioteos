@@ -172,6 +172,12 @@ from symbioteos.core.organ58_verified_missions import (
     Organ58VerifiedMissionPlanner,
     build_signed_sleep_digest,
 )
+from symbioteos.core.law38_actuated_sheaf_branch import (
+    Law38ActuatedSheafController,
+    Organ59CognitiveBranchPredictor,
+    OutcomeGroundedCalibrator,
+    distill_sliding_history,
+)
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -627,6 +633,10 @@ class SymbioteSafeFlagshipEngine:
         self.organ56_sleep = Organ56SleepConsolidationEngine(MEMORY_DIR / "organ56_sleep_consolidation.json")
         self.organ57_foresight = Organ57TrajectoryForesight()
         self.organ58_missions = Organ58VerifiedMissionPlanner(MEMORY_DIR / "organ58_verified_missions.json")
+        self.law38_sheaf_act = Law38ActuatedSheafController(lam_temp=0.45, tension_escalate_e=0.55)
+        self.outcome_calibrator = OutcomeGroundedCalibrator()
+        self.organ59_branch = Organ59CognitiveBranchPredictor(hit_cos_threshold=0.72)
+        self.last_history_distill: dict[str, Any] = {}
         self.cognitive_bus = UnifiedCognitiveBus64D(dim=64)
         self.pegasus_tools = PegasusAgentToolSuite(ws_root, memory_dir=MEMORY_DIR, workspace_agent=self.workspace_agent)
         self.pegasus_tools.genome_store.ensure_baseline(self.organ56_sleep.active_harness_overrides)
@@ -1957,6 +1967,13 @@ class SymbioteSafeFlagshipEngine:
             self._record_dag_hop("Organ58_VerifiedMissions", body[:56] or "mission_status", rcpt["exact_value"][:84], kind="AGENTIC")
             return rcpt
 
+        if low in ("organ59", "organ59_branchpredictor", "branch_predictor", "law38", "actuation"):
+            rcpt = self.organ59_branch.render_organ_receipt()
+            l38_sn = self.law38_sheaf_act.snapshot()
+            rcpt["law38_actuation"] = l38_sn
+            self._record_dag_hop("Organ59_BranchPredictor", body[:56] or "branch_status", rcpt["exact_value"][:84], kind="ORGAN")
+            return rcpt
+
         if low in ("organ31", "organ31_routerxray", "router_xray", "xray"):
             target_repo = body.strip() or "atlas"
             if target_repo.lower() == "atlas":
@@ -2156,6 +2173,8 @@ class SymbioteSafeFlagshipEngine:
             self._record_dag_hop("Organ47_InputGuard", user_message[:60], f"{inj_scan['level']}:{','.join(inj_scan['findings'])}", kind="SECURITY")
         # Organ 55: Score previous turn's user-next prediction against actual input (Active Inference online learning)
         self.organ55_predictor.observe_actual_user_message(user_message)
+        # Organ 59 (v34.0): Check Speculative Cognitive Branch Predictor cache (< 1 ms CPU, 0 MB VRAM)
+        branch_hit = self.organ59_branch.lookup(user_message)
         sense = self._sense_cross_species(user_message)
         q4_emb = sense.pop("q4_emb", None)
         mamba_emb = sense.pop("mamba_emb", None)
@@ -2440,14 +2459,17 @@ class SymbioteSafeFlagshipEngine:
             organ_verified=bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
         )
         self.last_self_model = self_model_res
-        # Organ 53 (Episodic Calibration Recall) & Organ 54 (Online CPU Shadow-Distilled Instinct Student)
+        # Organ 53 (Hyperbolic H^16 Episodic Calibration Recall) & Organ 54 (Online CPU Shadow-Distilled Instinct Student)
         episodic_recalled = self.organ53_episodic.recall(
             qwen_emb=q4_emb,
             mamba_emb=mamba_emb,
             domain=l33_domain,
             top_k=2,
             min_sim=0.44,
+            hyp_midpoint=hyp_probe.get("mid_h16"),
         )
+        if not episodic_recalled and branch_hit.get("hit") and (branch_hit.get("branch") or {}).get("episodic_hints"):
+            episodic_recalled = list(branch_hit["branch"]["episodic_hints"])[:2]
         instinct_res, instinct_feat = self.organ54_instinct.predict_gestalt(
             qwen_open_p=float(log_odds.get("qwen_open_p", sense["qwen55b"]["open_chat_p"])),
             mamba_open_p=float(log_odds.get("mamba_open_p", sense["mamba130m"]["open_chat_p"])),
@@ -2460,6 +2482,27 @@ class SymbioteSafeFlagshipEngine:
             qwen_emb=q4_emb,
             mamba_emb=mamba_emb,
         )
+        # v34.0 Outcome-Grounded Calibration Stabilizer & Friction Hysteresis (0 MB VRAM, instant safety bypass!)
+        dom_b = self.domain_ledger.stats.get(prompt_domain) or {}
+        emp_passes = int(dom_b.get("verified_ok", 0))
+        emp_fails = int(dom_b.get("verified_fail", 0)) + int(self.claim_audits_caught_total)
+        if emp_passes + emp_fails == 0 and self.calibration_log:
+            emp_passes = sum(1 for pt in self.calibration_log if int(pt.get("outcome", 0)) == 1)
+            emp_fails = sum(1 for pt in self.calibration_log if int(pt.get("outcome", 0)) == 0)
+        cal_stab = self.outcome_calibrator.stabilize(
+            raw_cal_p=cal_p,
+            domain=l33_domain,
+            verified_passes=emp_passes,
+            verified_fails=emp_fails,
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            wire_hijack=wire_hijack,
+            is_unsat_or_red=bool(verdict.state == "RED" or is_unsat_abstain),
+            instinct_stance=str(instinct_res.get("stance", "FLOW_FAST")),
+        )
+        if not (organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"):
+            cal_p = float(cal_stab["stabilized_cal_p"])
+        instinct_res["raw_stance"] = str(instinct_res.get("stance", "FLOW_FAST"))
+        instinct_res["stance"] = str(cal_stab["stabilized_stance"])
         self.last_instinct = instinct_res
         epistemic_badge = str(arbiter_res["final_badge"])
         use_thinking = l27.use_thinking
@@ -2564,6 +2607,8 @@ class SymbioteSafeFlagshipEngine:
             "self_model": self_model_res,
             "episodic_recall": episodic_recalled,
             "shadow_instinct": instinct_res,
+            "outcome_calibration": cal_stab,
+            "organ59_branch_lookup": {k: v for k, v in branch_hit.items() if k != "branch"},
             "conversational_register": register_info,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
@@ -2698,9 +2743,12 @@ class SymbioteSafeFlagshipEngine:
             yield ("done", {"latency_ms": lat_ms, "tok_s": 0.0, "turn_history": self.turn_history[-40:]})
             return
 
-        # Hard History Sanitizer: strips stale Turn-1 receipt banners & old telemetry blocks before passing to Qwen4!
+        # Hard History Sanitizer + v34.0 Merkle-Anchored Sliding History Distiller (keeps static Slot-0 prompt + last 3 turns verbatim!)
         msgs: list[dict[str, str]] = [{"role": "system", "content": self._build_system_prompt()}]
-        msgs.extend(sanitize_history_for_context(history, max_turns=8))
+        raw_hist_clean = sanitize_history_for_context(history, max_turns=10)
+        distilled_hist, hist_distill_stats = distill_sliding_history(raw_hist_clean, keep_recent_pairs=3, max_old_chars=220)
+        self.last_history_distill = hist_distill_stats
+        msgs.extend(distilled_hist)
 
         trig_str = ",".join(causal_triggers) if causal_triggers else "NONE"
         soft_str = ",".join(soft_warnings) if soft_warnings else "NONE"
@@ -2722,8 +2770,10 @@ class SymbioteSafeFlagshipEngine:
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v28.0 Domain-Law33 + Organ 53 Episodic + Organ 54 Shadow Instinct + Law 34 Entropy-REFRAIN + Temporal Sheaf-ADMM + Organ 52 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v34.0 Law 38 Actuated Sheaf + H^16 Episodic Recall + Outcome-Grounded Calibrator + Organ 59 Branch Predictor + Organ 57/58 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
+                f"CalStabilizer=(mode={cal_stab['mode']}, raw={cal_stab['raw_cal_p']}, stab={cal_stab['stabilized_cal_p']}, emp_n={cal_stab['verified_n']}) | "
+                f"Organ59_Branch=(hit={branch_hit['hit']}, cos={branch_hit['best_cos']}, cached={len(self.organ59_branch.prewarmed_branches)}) | "
                 f"Organ54_Instinct=(Stance={instinct_res['stance']}, pOrg={instinct_res['p_needs_organ']}, pFric={instinct_res['p_high_friction']}, updates={instinct_res['online_updates']}) | "
                 f"Organ53_Episodic=(total={len(self.organ53_episodic.episodes)}, recalled={len(episodic_recalled)}) | "
                 f"Organ52_SelfModel=(Quad={nov_sm.get('quadrant', 'FAMILIAR_CERTAIN')}, Nov={nov_sm.get('structural_novelty', 0.0)}, Policy={nov_sm.get('active_inference_policy', 'FAST_CONFIDENT')}, Flips={','.join(self_model_res.get('turn_causal_flips') or []) or 'NONE'}) | "
@@ -2758,7 +2808,7 @@ class SymbioteSafeFlagshipEngine:
             # Conversational Register Guard: warm, natural human voice without reciting raw metrics or whitepaper sections!
             reg_lbl = register_info["register"]
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v28.0): Register={reg_lbl} | Status={human_status['label']} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v34.0): Register={reg_lbl} | Status={human_status['label']} | "
                 f"Instinct={instinct_res['stance']} | {dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'} | "
                 f"Respond warmly and naturally in plain human language. Do NOT recite internal metric names, Venn-Abers intervals, or numbered uncertainty whitepapers unless the user explicitly asks for an audit.]"
@@ -2772,6 +2822,31 @@ class SymbioteSafeFlagshipEngine:
             domain=prompt_domain,
             register=str(register_info.get("register", "ANALYTICAL")),
         )
+        # Law 38 (v34.0): Pre-token Actuated Sheaf Laplacian Control (continuous temp cooling + MTI/L37 threshold coupling + schema escalation!)
+        is_formal_domain = prompt_domain in ("math_exact", "code_exec", "graph_logic", "MATH", "CODE", "LOGIC")
+        base_hop0_temp = self.harness_formal_temp if is_formal_domain else 0.50
+        law35_ctrl = Law35MTIInterruptController.for_prompt(
+            user_message,
+            enabled=law35_enabled,
+            eligible=is_computational_prompt(
+                user_message,
+                prompt_domain=prompt_domain,
+                organ_eligible=organ_eligible,
+            ),
+            budget_tokens=reasoning_budget,
+        )
+        if is_formal_domain and self.harness_law35_math_setup_floor > law35_ctrl.min_tokens_before_interrupt:
+            law35_ctrl.min_tokens_before_interrupt = min(law35_ctrl.min_tokens_before_interrupt + 64, self.harness_law35_math_setup_floor)
+        l38_act = self.law38_sheaf_act.compute_actuation(
+            base_temp=base_hop0_temp,
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            sheaf_verdict=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+            dominant_edge=str(sheaf_res.get("dominant_edge", "none")),
+            base_law35_floor=int(law35_ctrl.min_tokens_before_interrupt),
+            base_law37_stall=1.75,
+            register=str(register_info.get("register", "ANALYTICAL")),
+        )
+        law35_ctrl.min_tokens_before_interrupt = int(l38_act["actuated_law35_floor"])
         diet_res = DynamicOrganSchemaRouter.select_schemas(
             user_message,
             prompt_domain=prompt_domain,
@@ -2779,6 +2854,7 @@ class SymbioteSafeFlagshipEngine:
             genesis_organs=self.genesis_organs,
             is_audit_query=is_audit_query,
             instinct_p_organ=float(instinct_res.get("p_needs_organ", 0.0)),
+            sheaf_escalate=bool(l38_act.get("escalate_verification_schemas", False)),
             max_tools=6,
         )
         self.cognitive_bus.last_route_stats = {k: v for k, v in diet_res.items() if k != "schema_block"}
@@ -2838,25 +2914,13 @@ class SymbioteSafeFlagshipEngine:
         turn_last_vstatus = organ_res["verifier_status"] if organ_res else None
         reply_acc_parts: list[str] = []
         tok_mri = TokenEntropyMRIStream(is_factual_regime=is_factual_regime)
-        law35_ctrl = Law35MTIInterruptController.for_prompt(
-            user_message,
-            enabled=law35_enabled,
-            eligible=is_computational_prompt(
-                user_message,
-                prompt_domain=prompt_domain,
-                organ_eligible=organ_eligible,
-            ),
-            budget_tokens=reasoning_budget,
-        )
-        if prompt_domain == "MATH" and self.harness_law35_math_setup_floor > law35_ctrl.min_setup_tokens:
-            law35_ctrl.min_setup_tokens = min(law35_ctrl.min_setup_tokens + 64, self.harness_law35_math_setup_floor)
         cur_msgs = list(msgs)
         # Always allow up to 4 chained native <organ_call> hops, even after Hop #0 pre-dispatch (e.g. Organ 30 + Organ 16)!
         max_hops = 4
         prev_hop_was_mti_python = False
         law37_ctrl = Law37InformationGainController(
             min_tokens=max(96, RefrainThoughtBudgetController.adaptive_floor_for_prompt(user_message, base_min=96)),
-            stall_threshold=1.75,
+            stall_threshold=float(l38_act["actuated_law37_stall"]),
         )
         last_thought_h_bits = 0.35
         prev_o57_align: float | None = None
@@ -3033,8 +3097,7 @@ class SymbioteSafeFlagshipEngine:
 
             hop_first_t: float | None = None
             hop_last_t: float | None = None
-            is_formal_math = prompt_domain in ("MATH", "CODE", "LOGIC")
-            hop_temp = (self.harness_formal_temp if is_formal_math else 0.50) if hop_i == 0 else (max(0.10, self.harness_formal_temp - 0.05) if is_formal_math else 0.35)
+            hop_temp = float(l38_act["actuated_temp"]) if hop_i == 0 else (max(0.08, float(l38_act["actuated_temp"]) - 0.05) if is_formal_domain else min(0.35, float(l38_act["actuated_temp"])))
             # Zero-IQ-loss adaptive logprobs gating: full 5-top logprobs during <think> (Law 34/35 + ECG)
             # or active security/wire-hijack/ABSTAIN alerts; unthrottled fast decode (+18-26% tok/s) on all normal synthesis!
             hop_logprobs = bool(hop_think or wire_hijack or epistemic_badge == "ABSTAIN")
@@ -3462,6 +3525,7 @@ class SymbioteSafeFlagshipEngine:
             self_healed=turn_healed_any,
             thought_tokens=thought_chunks,
             mti_triggered=mti_fired_turn,
+            hyp_midpoint=hyp_probe.get("mid_h16"),
         )
         instinct_distill = self.organ54_instinct.distill_from_turn_outcome(
             instinct_feat,
@@ -3537,6 +3601,14 @@ class SymbioteSafeFlagshipEngine:
             episodic_matches=episodic_recalled.get("matches") if isinstance(episodic_recalled, dict) else None,
             top_k=3,
         )
+        # Organ 59 (v34.0): Pre-warm Dynamic Prompt Diet & Hyperbolic H^16 Organ 53 recalls during idle reading time!
+        branch_prewarm = self.organ59_branch.prewarm_from_predictions(
+            next_pred.get("predictions", []),
+            domain=prompt_domain,
+            register=str(register_info.get("register", "ANALYTICAL")),
+            genesis_organs=self.genesis_organs,
+            episodic_memory=self.organ53_episodic,
+        )
         yield ("done", {
             "latency_ms": lat_ms,
             "tok_s": tok_s,
@@ -3567,6 +3639,10 @@ class SymbioteSafeFlagshipEngine:
             "organ57_foresight": last_o57_ckpt or self.organ57_foresight.snapshot(),
             "organ58_missions": self.organ58_missions.snapshot(),
             "law37_info_gain": law37_ctrl.summary(),
+            "law38_actuation": l38_act,
+            "outcome_calibration": cal_stab,
+            "organ59_branch": {**self.organ59_branch.snapshot(), "prewarm": branch_prewarm},
+            "history_distill": hist_distill_stats,
             "epistemic_badge": turn_entry.get("epistemic_badge", epistemic_badge),
             "active_organ": turn_last_organ,
             "verifier_status": turn_last_vstatus,
@@ -3750,19 +3826,23 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "33.0",
+                    "version": "34.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L + 64D Bus + Organ 57/58 + Claim Audit + Organ 56 Sleep Digest + PEGASUS Adaptive Suite (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L + 64D Bus + Law 38 Actuated Sheaf + H^16 Episodic + Organ 57/58/59 + Claim Audit + PEGASUS Suite (0 MB GPU VRAM)",
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "claim_audits_caught_total": engine.claim_audits_caught_total,
                     "last_claim_audit": engine.last_claim_audit,
                     "pegasus_agent": engine.pegasus_tools.snapshot(),
                     "organ57_foresight": engine.organ57_foresight.snapshot(),
                     "organ58_missions": engine.organ58_missions.snapshot(),
+                    "law38_actuation": engine.law38_sheaf_act.snapshot(),
+                    "outcome_calibration": engine.outcome_calibrator.last_report,
+                    "organ59_branch": engine.organ59_branch.snapshot(),
+                    "history_distill": engine.last_history_distill,
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "law33_mri": engine.law33_mri_eproc.snapshot(),
                     "cortex_mri": engine.organ50_mri.last_mri,
@@ -3938,14 +4018,31 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 )
                 self._send_json(200, {"ok": True, "digest": dig})
                 return
+            if self.path == "/api/actuation/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "34.0",
+                    "law38_actuation": engine.law38_sheaf_act.snapshot(),
+                    "outcome_calibration": engine.outcome_calibrator.last_report,
+                    "organ59_branch": engine.organ59_branch.snapshot(),
+                    "history_distill": engine.last_history_distill,
+                    "episodic_memory": engine.organ53_episodic.summary(),
+                    "receipt": engine.organ59_branch.render_organ_receipt(),
+                })
+                return
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "33.0",
+                    "version": "34.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
                     "missions": engine.organ58_missions.snapshot(),
+                    "law38_actuation": engine.law38_sheaf_act.snapshot(),
+                    "outcome_calibration": engine.outcome_calibrator.last_report,
+                    "organ59_branch": engine.organ59_branch.snapshot(),
+                    "history_distill": engine.last_history_distill,
+                    "episodic_memory": engine.organ53_episodic.summary(),
                     "pegasus_agent": engine.pegasus_tools.snapshot(),
                     "claim_audits_caught_total": engine.claim_audits_caught_total,
                     "sleep": engine.organ56_sleep.snapshot(),

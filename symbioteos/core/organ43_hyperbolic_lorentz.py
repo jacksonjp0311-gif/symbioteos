@@ -258,6 +258,7 @@ class Organ43HyperbolicAligner:
 
         return {
             "calibrated": True,
+            "mid_h16": [round(float(v), 5) for v in xmid.tolist()],
             "geodesic_dist": round(d_geo, 4),
             "q_depth": round(r_q, 4),
             "m_depth": round(r_m, 4),

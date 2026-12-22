@@ -2297,7 +2297,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert ('"version": "29.0"' in srv or '"version": "30.0"' in srv or '"version": "31.0"' in srv or '"version": "32.0"' in srv or '"version": "33.0"' in srv)
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2480,7 +2480,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3044,6 +3044,181 @@ def test_v33_paper40_sealed_receipt_and_full_20_bundle_ovip_corpus_pass():
 
     bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
     assert len(bundles) >= 20
+    for bp in bundles:
+        ver = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
+        assert ver["ok"] is True and ver["sha256_valid"] is True, f"Bundle failed: {bp.name}"
+
+
+# ==================== v34.0 LAW 38 ACTUATED SHEAF, HYPERBOLIC H^16 RECALL, CALIBRATION STABILIZER & ORGAN 59 ====================
+
+def test_v34_law38_actuated_sheaf_and_dynamic_schema_escalation():
+    from symbioteos.core.cognitive_bus_64d import DynamicOrganSchemaRouter
+    from symbioteos.core.law38_actuated_sheaf_branch import Law38ActuatedSheafController
+
+    ctrl = Law38ActuatedSheafController(lam_temp=0.45, tension_escalate_e=0.55)
+    calm = ctrl.compute_actuation(
+        base_temp=0.50,
+        sheaf_energy=0.10,
+        sheaf_verdict="HARMONIC_CONSENSUS",
+        dominant_edge="none",
+        base_law35_floor=240,
+        base_law37_stall=1.75,
+        register="ANALYTICAL",
+    )
+    obstructed = ctrl.compute_actuation(
+        base_temp=0.50,
+        sheaf_energy=1.35,
+        sheaf_verdict="H1_OBSTRUCTION",
+        dominant_edge="species_agreement_QM",
+        base_law35_floor=240,
+        base_law37_stall=1.75,
+        register="ANALYTICAL",
+    )
+    casual_high = ctrl.compute_actuation(
+        base_temp=0.50,
+        sheaf_energy=0.95,
+        sheaf_verdict="MILD_SHEAF_TENSION",
+        register="CASUAL",
+    )
+
+    assert calm["actuated_temp"] == 0.50
+    assert calm["escalate_verification_schemas"] is False
+    assert obstructed["actuated_temp"] < calm["actuated_temp"]
+    assert obstructed["actuated_law35_floor"] == 160
+    assert obstructed["actuated_law37_stall"] < calm["actuated_law37_stall"]
+    assert obstructed["escalate_verification_schemas"] is True
+    assert casual_high["escalate_verification_schemas"] is False
+
+    diet_calm = DynamicOrganSchemaRouter.select_schemas("Explain quantum tunneling.", prompt_domain="factual_qa", sheaf_escalate=False)
+    diet_esc = DynamicOrganSchemaRouter.select_schemas("Explain quantum tunneling.", prompt_domain="factual_qa", sheaf_escalate=True)
+    assert "Organ16_PythonExec" not in diet_calm["selected_tools"]
+    assert "Organ16_PythonExec" in diet_esc["selected_tools"]
+
+
+def test_v34_hyperbolic_h16_episodic_recall_and_outcome_calibrator(tmp_path: Path):
+    import math
+    import numpy as np
+    from symbioteos.core.law38_actuated_sheaf_branch import OutcomeGroundedCalibrator
+    from symbioteos.core.organ53_episodic_calibration import (
+        Organ53EpisodicCalibrationMemory,
+        lorentz_geodesic_similarity,
+    )
+
+    # Exact Lorentzian self-similarity = 1.0, distant hyperboloid point < 0.3
+    origin = [1.0] + [0.0] * 16
+    far_u = [math.cosh(2.0), math.sinh(2.0)] + [0.0] * 15
+    assert abs(lorentz_geodesic_similarity(origin, origin) - 1.0) < 1e-6
+    assert lorentz_geodesic_similarity(origin, far_u) < 0.25
+
+    mem = Organ53EpisodicCalibrationMemory(tmp_path / "ep_h16.json")
+    same_q = np.ones(64, dtype=np.float32)
+    h_a = [math.cosh(1.4), math.sinh(1.4)] + [0.0] * 15
+    h_b = [math.cosh(1.4), 0.0, math.sinh(1.4)] + [0.0] * 14
+    mem.record_episode(
+        prompt_preview="Math episode A",
+        domain="MATH",
+        qwen_emb=same_q,
+        mamba_emb=same_q,
+        badge="VERIFIED",
+        cal_p=0.95,
+        sheaf_energy=0.10,
+        hyp_midpoint=h_a,
+    )
+    mem.record_episode(
+        prompt_preview="Graph episode B",
+        domain="GRAPH",
+        qwen_emb=same_q,
+        mamba_emb=same_q,
+        badge="VERIFIED",
+        cal_p=0.94,
+        sheaf_energy=0.10,
+        hyp_midpoint=h_b,
+    )
+    recalled = mem.recall(qwen_emb=same_q, mamba_emb=same_q, domain=None, top_k=2, min_sim=0.1, hyp_midpoint=h_a)
+    assert len(recalled) == 2
+    assert recalled[0]["domain"] == "MATH"
+    assert recalled[0]["metric"] == "H16_LORENTZ"
+    assert recalled[0]["similarity"] > recalled[1]["similarity"] + 0.35
+
+    # Outcome-grounded calibration stabilizer: smooths calm jitter, instant bypass on danger
+    cal = OutcomeGroundedCalibrator()
+    r1 = cal.stabilize(raw_cal_p=0.72, domain="FACTUAL", verified_passes=23, verified_fails=0, sheaf_energy=0.15, instinct_stance="FRICTION_PIVOT")
+    r2 = cal.stabilize(raw_cal_p=0.84, domain="FACTUAL", verified_passes=23, verified_fails=0, sheaf_energy=0.15, instinct_stance="FLOW_FAST")
+    assert r1["stabilized_stance"] == "FLOW_WATCH"
+    assert abs(r2["stabilized_cal_p"] - r1["stabilized_cal_p"]) < 0.06
+    trap = cal.stabilize(raw_cal_p=0.22, domain="FACTUAL", verified_passes=23, verified_fails=0, sheaf_energy=1.35, wire_hijack=True, instinct_stance="FRICTION_PIVOT")
+    assert trap["mode"] == "INSTANT_SAFETY_BYPASS"
+    assert trap["stabilized_cal_p"] == 0.22
+    assert trap["stabilized_stance"] == "FRICTION_PIVOT"
+    # Verify zero post-trap EMA hangover on the immediately following calm turn
+    r3 = cal.stabilize(raw_cal_p=0.80, domain="FACTUAL", verified_passes=23, verified_fails=0, sheaf_energy=0.14, instinct_stance="FLOW_FAST")
+    assert r3["mode"] == "OUTCOME_GROUNDED_SMOOTH"
+    assert r3["stabilized_cal_p"] > 0.78
+
+
+def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Path):
+    from symbioteos.core.law38_actuated_sheaf_branch import (
+        Organ59CognitiveBranchPredictor,
+        distill_sliding_history,
+    )
+
+    pred = Organ59CognitiveBranchPredictor(hit_cos_threshold=0.72)
+    pw = pred.prewarm_from_predictions([
+        {"text": "Verify the modular inverse calculation with exact Python.", "prob": 0.5, "source": "Organ55"},
+        {"text": "Audit the live telemetry consistency and Merkle chain.", "prob": 0.3, "source": "Organ55"},
+    ], domain="MATH", register="ANALYTICAL")
+    assert pw["branches_prewarmed"] == 2
+    assert pw["gpu_vram_mb"] == 0.0
+
+    hit = pred.lookup("Verify the modular inverse calculation with exact Python.")
+    miss = pred.lookup("Write a short haiku about mountain snow.")
+    assert hit["hit"] is True and "Organ16_PythonExec" in hit["prewarmed_tools"]
+    assert miss["hit"] is False
+
+    # Sliding history distiller preserves last 3 pairs verbatim and shrinks old turns
+    hist = []
+    for i in range(8):
+        hist.append({"role": "user", "content": f"Question {i}: " + ("background context text " * 22)})
+        hist.append({"role": "assistant", "content": f"Detailed answer {i}: " + ("narrative analysis " * 22) + f"\nFinal verified result: {i*10}"})
+    dist, st = distill_sliding_history(hist, keep_recent_pairs=3, max_old_chars=220)
+    assert len(dist) == len(hist)
+    assert dist[-6:] == hist[-6:]
+    assert st["compression_pct"] > 50.0
+
+    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert '"version": "34.0"' in srv
+    assert "Law38ActuatedSheafController" in srv
+    assert "OutcomeGroundedCalibrator" in srv
+    assert "Organ59CognitiveBranchPredictor" in srv
+    assert '"/api/actuation/status"' in srv
+
+    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v34.0" in html
+    assert "Organ59_BranchPredictor" in html
+    assert "Law 38 Actuated Sheaf" in html
+
+
+def test_v34_paper41_sealed_receipt_and_full_21_bundle_ovip_corpus_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper41_v34_actuated_sheaf_receipt.json"
+    sp = RECEIPTS_DIR / "paper41_actuated_sheaf_v34.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["exp1_hyperbolic_h16_recall"]["separation_gain_ratio"] > 1.5
+    assert d["exp2_outcome_calibrator"]["wobble_reduction_pct"] > 50.0
+    assert d["exp2_outcome_calibrator"]["trap_instant_bypass_passed"] == d["exp2_outcome_calibrator"]["trap_instant_bypass_total"]
+    assert d["exp3_law38_actuated_sheaf"]["monotonic_temp_cooling"] is True
+    assert d["exp4_organ59_and_distiller"]["recent_3_pairs_verbatim"] is True
+    assert d["exp5_live_bare_metal"]["status_version"] == "34.0"
+
+    bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
+    assert len(bundles) >= 21
     for bp in bundles:
         ver = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
         assert ver["ok"] is True and ver["sha256_valid"] is True, f"Bundle failed: {bp.name}"

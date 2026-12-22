@@ -60,6 +60,25 @@ def _cos_sim_list(a: list[float] | None, b: list[float] | None) -> float | None:
     return float(np.clip(np.dot(va, vb) / (na * nb), -1.0, 1.0))
 
 
+def lorentz_geodesic_similarity(u: list[float] | np.ndarray | None, v: list[float] | np.ndarray | None, *, gamma: float = 0.85) -> float | None:
+    """
+    Exact Lorentzian hyperbolic H^16 geodesic similarity (v34.0 Organ 43 + Organ 53 fusion):
+      <u, v>_L = -u_0 v_0 + sum_{i>=1} u_i v_i
+      d_H(u, v) = arccosh(max(1.0, -<u, v>_L))
+      sim_H = exp(-gamma * d_H(u, v)) in (0, 1]
+    Exponential hyperbolic volume prevents flat-Euclidean isotropic crowding!
+    """
+    if u is None or v is None:
+        return None
+    ua = np.asarray(u, dtype=np.float64).reshape(-1)
+    va = np.asarray(v, dtype=np.float64).reshape(-1)
+    if ua.size < 3 or ua.size != va.size or (not np.isfinite(ua).all()) or (not np.isfinite(va).all()):
+        return None
+    l_inner = -ua[0] * va[0] + float(np.dot(ua[1:], va[1:]))
+    d_h = float(np.arccosh(max(1.0, -l_inner)))
+    return float(np.exp(-float(gamma) * d_h))
+
+
 class Organ53EpisodicCalibrationMemory:
     """
     Organ 53: Persistent Merkle-chained Episodic Calibration Memory.
@@ -120,9 +139,11 @@ class Organ53EpisodicCalibrationMemory:
         self_healed: bool = False,
         thought_tokens: int = 0,
         mti_triggered: bool = False,
+        hyp_midpoint: list[float] | np.ndarray | None = None,
     ) -> dict[str, Any]:
         q64 = _deterministic_project(qwen_emb, out_dim=64, seed=5301)
         m64 = _deterministic_project(mamba_emb, out_dim=64, seed=5399)
+        h16 = [round(float(x), 5) for x in np.asarray(hyp_midpoint, dtype=np.float64).reshape(-1).tolist()] if hyp_midpoint is not None else None
         prev_sha = self.episodes[-1]["episode_sha"] if self.episodes else "GENESIS_EPISODIC_53"
 
         # Determine concise, brutally honest cognitive lesson tag
@@ -157,6 +178,7 @@ class Organ53EpisodicCalibrationMemory:
             "lesson": lesson,
             "q64": q64,
             "m64": m64,
+            "h16": h16,
         }
         ep["episode_sha"] = hashlib.sha256(
             json.dumps(ep, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -174,13 +196,14 @@ class Organ53EpisodicCalibrationMemory:
                     json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
                 ).hexdigest()[:16]
         self._save()
-        return {k: v for k, v in ep.items() if k not in ("q64", "m64")}
+        return {k: v for k, v in ep.items() if k not in ("q64", "m64", "h16")}
 
     def recall(
         self,
         *,
         qwen_emb: np.ndarray | None,
         mamba_emb: np.ndarray | None,
+        hyp_midpoint: list[float] | np.ndarray | None = None,
         domain: str = "",
         top_k: int = 2,
         min_sim: float = 0.42,
@@ -190,29 +213,42 @@ class Organ53EpisodicCalibrationMemory:
             return []
         q64 = _deterministic_project(qwen_emb, out_dim=64, seed=5301)
         m64 = _deterministic_project(mamba_emb, out_dim=64, seed=5399)
-        scored: list[tuple[float, dict[str, Any]]] = []
+        scored: list[tuple[float, str, dict[str, Any]]] = []
         for ep in self.episodes:
+            sh = lorentz_geodesic_similarity(hyp_midpoint, ep.get("h16")) if (hyp_midpoint is not None and ep.get("h16") is not None) else None
             sq = _cos_sim_list(q64, ep.get("q64"))
             sm = _cos_sim_list(m64, ep.get("m64"))
             if sq is not None and sm is not None:
-                sim = 0.60 * sq + 0.40 * sm
+                euc_sim = 0.60 * sq + 0.40 * sm
             elif sq is not None:
-                sim = sq
+                euc_sim = sq
             elif sm is not None:
-                sim = sm
+                euc_sim = sm
+            else:
+                euc_sim = None
+            if sh is not None and euc_sim is not None:
+                # Hyperbolic H^16 Lorentzian geodesic dominates hierarchy separation, fused with 64D content cosine
+                sim = 0.65 * sh + 0.35 * max(0.0, euc_sim)
+                metric_kind = "H16_LORENTZ"
+            elif sh is not None:
+                sim = sh
+                metric_kind = "H16_LORENTZ"
+            elif euc_sim is not None:
+                sim = euc_sim
+                metric_kind = "COS64"
             else:
                 continue
-            # Small domain coherence bonus (+0.05) capped at 1.0
             if domain and ep.get("domain") == domain:
-                sim = min(1.0, sim + 0.05)
+                sim = min(1.0, sim + 0.04)
             if sim >= min_sim:
-                scored.append((sim, ep))
-        scored.sort(key=lambda pair: pair[0], reverse=True)
+                scored.append((sim, metric_kind, ep))
+        scored.sort(key=lambda tup: tup[0], reverse=True)
         out = []
-        for sim, ep in scored[:top_k]:
+        for sim, mkind, ep in scored[:top_k]:
             out.append({
                 "id": ep["id"],
                 "similarity": round(float(sim), 4),
+                "metric": mkind,
                 "domain": ep["domain"],
                 "prompt_preview": ep["prompt_preview"],
                 "epistemic_tag": ep["epistemic_tag"],
@@ -224,6 +260,27 @@ class Organ53EpisodicCalibrationMemory:
             })
         self.last_recall = out
         return out
+
+    def recall_by_text(self, text: str, *, domain: str = "", top_k: int = 2) -> list[dict[str, Any]]:
+        """Lightweight lexical pre-warm recall for Organ 59 Speculative Cognitive Branch Prediction."""
+        toks = set(str(text or "").lower().split())
+        if not toks or not self.episodes:
+            return []
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for ep in self.episodes[-80:]:
+            pt = set(str(ep.get("prompt_preview", "")).lower().split())
+            if not pt:
+                continue
+            ov = len(toks & pt) / float(max(1, len(toks | pt)))
+            if domain and ep.get("domain") == domain:
+                ov += 0.08
+            if ov >= 0.18:
+                scored.append((ov, ep))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return [
+            {"id": e["id"], "similarity": round(sc, 4), "lesson": e["lesson"], "epistemic_tag": e["epistemic_tag"], "prompt_preview": e["prompt_preview"]}
+            for sc, e in scored[:top_k]
+        ]
 
     def format_prompt_block(self, recalled: list[dict[str, Any]]) -> str:
         if not recalled:
@@ -250,7 +307,7 @@ class Organ53EpisodicCalibrationMemory:
             "head_sha": self.episodes[-1]["episode_sha"] if self.episodes else "GENESIS_EPISODIC_53",
             "last_recall": self.last_recall,
             "recent": [
-                {k: v for k, v in e.items() if k not in ("q64", "m64")}
+                {k: v for k, v in e.items() if k not in ("q64", "m64", "h16")}
                 for e in self.episodes[-8:]
             ],
         }

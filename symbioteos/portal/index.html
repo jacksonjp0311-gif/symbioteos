@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v33.0 | Organ 58 Verified Missions, PEGASUS Adaptive Suite &amp; Alienware Symbiote Command Deck</title>
+<title>SymbioteOS v34.0 | Law 38 Actuated Sheaf, H^16 Episodic Recall, Organ 59 Branch Predictor &amp; Alienware Command Deck</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -1152,7 +1152,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v33.0</span>
+        <span class="brand-ver" id="brandVerBadge">v34.0</span>
       </div>
     </div>
 
@@ -5126,6 +5126,7 @@ const ORG_SATELLITES = [
   { id: 'Pegasus_ReadText', short: 'PEG Read', kind: 'agentic', probe: 'Use Pegasus_ProjectTree on symbioteos/core to list core modules.' },
   { id: 'Pegasus_ProposePatch', short: 'PEG Patch', kind: 'agentic', probe: 'Explain how Pegasus_ProposePatch enforces SHA-256 pre-image locks and human approval.' },
   { id: 'Organ58_VerifiedMissions', short: 'O58 DAG', kind: 'agentic', probe: 'Invoke Organ58_VerifiedMissions right now to report verified mission nodes and counterfactual rollbacks.' },
+  { id: 'Organ59_BranchPredictor', short: 'O59 Brch', kind: 'foresight', probe: 'Invoke Organ59_BranchPredictor right now to report speculative branch hit rate, pre-warmed schemas, and Law 38 actuated temperature.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
@@ -5342,6 +5343,12 @@ async function refreshPulseLens() {
     const diet = bus.last_prompt_diet || {};
     const f57 = d.foresight || {};
     const m58 = d.missions || {};
+    const l38 = d.law38_actuation || {};
+    const l38Last = l38.last_actuation || {};
+    const o59 = d.organ59_branch || {};
+    const oc = d.outcome_calibration || {};
+    const hd = d.history_distill || {};
+    const ep = d.episodic_memory || {};
     const peg = d.pegasus_agent || {};
     const gen = peg.genome || {};
     const props = (peg.proposals || []).filter((p) => p.status === 'PENDING_HUMAN_APPROVAL');
@@ -5368,6 +5375,12 @@ async function refreshPulseLens() {
         `<h4><span>64D Cognitive Bus &amp; Prompt Diet</span><span class="pill SPEED">${bus.avg_encode_us ?? 0} us</span></h4>` +
         `<div>Static Prompt: <strong>${diet.static_sys_tokens_est ?? 711}t</strong> (-82.7%) | Dynamic: +${diet.dynamic_schema_tokens_est ?? 0}t</div>` +
         `<div>Frames: ${bus.frames_encoded ?? 0} | Claim Audit Catches: ${d.claim_audits_caught_total ?? 0}</div>` +
+      `</div>` +
+      `<div class="pulse-card">` +
+        `<h4><span>Law 38 Actuated Sheaf &amp; Organ 59 Branch</span><span class="pill SPEED">T=${l38Last.actuated_temp ?? '--'}</span></h4>` +
+        `<div>Sheaf Cooling: <strong>-${l38Last.temp_cooling_pct ?? 0}%</strong> | MTI Floor: ${l38Last.actuated_law35_floor ?? '--'}t | L37 Stall: ${l38Last.actuated_law37_stall ?? '--'}</div>` +
+        `<div>Organ 59 Branch Hits: <strong>${o59.hits_total ?? 0}/${o59.lookups_total ?? 0}</strong> (${((o59.hit_rate || 0) * 100).toFixed(0)}%) | Pre-warm: ${o59.last_prewarm_ms ?? 0}ms | Cached: ${o59.branches_cached ?? 0}</div>` +
+        `<div>Cal Stabilizer: <strong>${escHtml(oc.mode || 'READY')}</strong> (n=${oc.verified_n ?? 0}) | H^16 Episodes: ${ep.total_episodes ?? 0} | Hist Saved: ${hd.compression_pct ?? 0}%</div>` +
       `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Organ 57 Foresight &amp; Organ 58 DAG</span><span class="pill ORGAN">Merkle #${d.dag_hops ?? 0}</span></h4>` +

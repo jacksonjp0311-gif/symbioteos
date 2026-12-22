@@ -1,0 +1,66 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-22T15:54:57Z",
+  "title": "Paper XLI (v34.0): Law 38 Actuated Sheaf, Hyperbolic H^16 Episodic Recall & Organ 59 Branch Predictor",
+  "author": "James Jackson / SymbioteOS v34.0",
+  "merkle_root": "8822bdb228f97f1c7c17a5cd5518084d20dffa8764baa632b9e74e3dca072249",
+  "notes": "Paper XLI sealed receipt sha256=8822bdb228f97f1c",
+  "claims": [
+    {
+      "id": "P41-C1",
+      "label": "OBSERVED",
+      "statement": "Hyperbolic H^16 Lorentzian episodic recall increased domain separation margin 5.5x over flat 64D cosine (0.1825 vs 0.0332, p=0.00025) with 100% top-1 domain accuracy."
+    },
+    {
+      "id": "P41-C2",
+      "label": "OBSERVED",
+      "statement": "OutcomeGroundedCalibrator reduced calm-turn confidence wobble by 82.01% (0.0884 -> 0.0159, p=0.00025) with 10/10 instant safety bypasses."
+    },
+    {
+      "id": "P41-C3",
+      "label": "EXACT",
+      "statement": "Law 38 Actuated Sheaf Control monotonically cooled sampling temp 0.5 -> 0.238 (-52.4%), tightened MTI floor 240t -> 160t, and auto-armed Organ 16 under sheaf tension while protecting casual turns."
+    },
+    {
+      "id": "P41-C4",
+      "label": "OBSERVED",
+      "statement": "Organ 59 pre-warmed 3 branches in 0.61 ms (0 MB VRAM, 4/4 hits, 0/2 false hits), Sliding History Distiller compressed old turns by 67.43% with recent 3 pairs verbatim, and live v34.0 bare-metal Organ59 verified=True."
+    }
+  ],
+  "source_receipts": [],
+  "deterministic_checks": [
+    {
+      "name": "Law38_Exponential_Temp_Cooling",
+      "code": "import math; t = round(0.50 * math.exp(-0.45 * (1.25 - 0.15)), 3); print(t)",
+      "expected_stdout": "0.305",
+      "observed_stdout": "0.305",
+      "code_sha256": "3088035106360070",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Lorentz_Origin_Geodesic_Identity",
+      "code": "import math; d = math.acosh(max(1.0, 1.0 * 1.0)); print(round(math.exp(-0.85 * d), 4))",
+      "expected_stdout": "1.0",
+      "observed_stdout": "1.0",
+      "code_sha256": "1e613c046f3f92b9",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Beta_Binomial_Empirical_Prior_23_0",
+      "code": "print(round((3.0 + 23) / (3.0 + 1.0 + 23), 4))",
+      "expected_stdout": "0.963",
+      "observed_stdout": "0.963",
+      "code_sha256": "a7a996502646f85b",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Law38_H1_MTI_Floor_Tightening",
+      "code": "print(max(160, int(round(240 * 0.65))))",
+      "expected_stdout": "160",
+      "observed_stdout": "160",
+      "code_sha256": "b1feeea9b8511e47",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "1f35090a10a0e6125e7068fbbb3014b44f02ba5aade661d71ff5c05ceda40b0c"
+}

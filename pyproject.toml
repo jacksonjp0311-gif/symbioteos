@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "33.0.0"
-description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v33.0): Organ 58 Verified Autonomous Missions & Counterfactual Rollback, PEGASUS Delegation & Hardened Agentic Suite, Cross-Session Sleep Digest v2, Organ 57 Foresight, Law 37 dI/dt & Alienware Command Deck UI."
+version = "34.0.0"
+description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v34.0): Law 38 Actuated Sheaf Control, Hyperbolic H^16 Episodic Recall, Outcome-Grounded Calibration Stabilizer, Organ 59 Speculative Cognitive Branch Predictor & Alienware Command Deck UI."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

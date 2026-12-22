@@ -1,0 +1,120 @@
+{
+  "schema": "symbioteos.paper38.v31_reflexive_agentic_receipt.v1",
+  "version": "31.0.0",
+  "created_utc": "2026-12-22T13:50:01Z",
+  "gpu_vram_extra_mb": 0.0,
+  "elapsed_sec": 13.88,
+  "dynamic_prompt_diet_and_64d_bus": {
+    "legacy_static_tokens_est": 4120,
+    "v31_static_tokens_est": 711,
+    "static_prompt_reduction_pct": 82.74,
+    "bus_avg_encode_us": 52.2,
+    "route_samples": [
+      {
+        "domain": "GENERAL",
+        "register": "CASUAL",
+        "selected_count": 0,
+        "selected": [],
+        "total_tokens_est": 711
+      },
+      {
+        "domain": "MATH",
+        "register": "HIGH_STAKES",
+        "selected_count": 1,
+        "selected": [
+          "Organ16_PythonExec"
+        ],
+        "total_tokens_est": 782
+      },
+      {
+        "domain": "CODE",
+        "register": "ANALYTICAL",
+        "selected_count": 6,
+        "selected": [
+          "Pegasus_CodeMap",
+          "Pegasus_ProjectTree",
+          "Pegasus_ReadText",
+          "Pegasus_SearchText",
+          "Organ16_PythonExec",
+          "Pegasus_ProposePatch"
+        ],
+        "total_tokens_est": 1017
+      },
+      {
+        "domain": "CREATIVE",
+        "register": "ANALYTICAL",
+        "selected_count": 2,
+        "selected": [
+          "Organ38_ChartPlotter",
+          "Organ40_ImageStudio"
+        ],
+        "total_tokens_est": 872
+      },
+      {
+        "domain": "AUDIT",
+        "register": "SYSTEM_AUDIT",
+        "selected_count": 2,
+        "selected": [
+          "Organ56_SleepConsolidation",
+          "Organ30_TelemetryAudit"
+        ],
+        "total_tokens_est": 810
+      }
+    ]
+  },
+  "silent_prose_claim_verifier_n24": {
+    "slip_recall": 1.0,
+    "clean_false_positive_rate": 0.0,
+    "slips_caught": 12,
+    "clean_false_positives": 0,
+    "exact_permutation_p": 0.00025,
+    "epistemic_label": "OBSERVED"
+  },
+  "organ56_harness_genome": {
+    "patches_proposed": 3,
+    "applied_ok": true,
+    "committed_version": 2,
+    "rollback_ok": true,
+    "hard_clamp_verified": true
+  },
+  "pegasus_redteam_penetration": {
+    "attacks_total": 12,
+    "attacks_blocked": 12,
+    "block_rate": 1.0,
+    "disk_unchanged_before_human_approve": true,
+    "disk_updated_after_human_approve": true
+  },
+  "live_bare_metal_v31": {
+    "server_reachable": true,
+    "server_version": "31.0",
+    "casual_turn": {
+      "tok_s": 45.8,
+      "latency_ms": 1395.4,
+      "prompt_diet": {
+        "selected_tools": [],
+        "forced_tools": [],
+        "static_sys_tokens_est": 711,
+        "dynamic_schema_tokens_est": 0,
+        "total_prompt_tokens_est": 711,
+        "elapsed_us": 172.4
+      }
+    },
+    "pegasus_monitor_turn": {
+      "organs": [
+        {
+          "organ": "Pegasus_Monitor",
+          "status": "EXACT_VERIFIED",
+          "exact_value": "RAM 68.37/123.65GB | Disk 151.72GB | llama=UP"
+        }
+      ],
+      "tok_s": 41.3,
+      "latency_ms": 7096.5
+    },
+    "pegasus_codemap_turn": {
+      "organs": [],
+      "tok_s": 35.0,
+      "latency_ms": 5299.2
+    }
+  },
+  "receipt_sha256": "bef8709bcf9ca2324e22445dcd9c3c55d9aef2b06e94dae6776327ddd06ca502"
+}

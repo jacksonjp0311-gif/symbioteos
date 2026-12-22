@@ -154,6 +154,16 @@ from symbioteos.core.organ53_episodic_calibration import Organ53EpisodicCalibrat
 from symbioteos.core.organ54_shadow_instinct import Organ54ShadowInstinctStudent
 from symbioteos.core.organ55_user_predictor import Organ55UserNextPredictor
 from symbioteos.core.organ56_sleep_consolidation import Organ56SleepConsolidationEngine
+from symbioteos.core.cognitive_bus_64d import (
+    CORE_STATIC_SYSTEM_PROMPT,
+    DynamicOrganSchemaRouter,
+    UnifiedCognitiveBus64D,
+)
+from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+from symbioteos.core.pegasus_agent_tools import (
+    PegasusAgentToolSuite,
+    classify_effort_task_kind,
+)
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -384,8 +394,11 @@ class Qwen4ExclusiveGPURuntime:
             "-ctk", "q8_0",
             "-ctv", "q8_0",
             "-b", "2048",
-            "-ub", "512",
+            "-ub", "2048",
             "--flash-attn", "on",
+            "--ctx-checkpoints", "16",
+            "--cache-reuse", "256",
+            "--threads-http", "4",
             "--embeddings",
             "--pooling", "last",
             "--embd-normalize", "-1",
@@ -452,6 +465,7 @@ class Qwen4ExclusiveGPURuntime:
         temperature: float = 0.55,
         enable_thinking: bool = False,
         reasoning_budget: int = 0,
+        want_logprobs: bool = False,
     ):
         eff_max = max(int(max_tokens), int(reasoning_budget) + 1600) if enable_thinking else int(max_tokens)
         body: dict[str, Any] = {
@@ -459,12 +473,13 @@ class Qwen4ExclusiveGPURuntime:
             "max_tokens": eff_max,
             "temperature": float(temperature),
             "stream": True,
-            "logprobs": True,
-            "top_logprobs": 5,
             "id_slot": 0,
             "cache_prompt": True,
             "chat_template_kwargs": {"enable_thinking": bool(enable_thinking)},
         }
+        if want_logprobs:
+            body["logprobs"] = True
+            body["top_logprobs"] = 5
         if enable_thinking and reasoning_budget > 0:
             body["reasoning_budget"] = int(reasoning_budget)
         req = urllib.request.Request(
@@ -528,7 +543,7 @@ class SymbioteSafeFlagshipEngine:
         self.ready = False
         self.load_sec = 0.0
 
-        self.org16 = SandboxedPythonExecCoprocessor(timeout_sec=2.0)
+        self.org16 = SandboxedPythonExecCoprocessor(timeout_sec=4.5)
         self.org17 = ExactConstraintSATCoprocessor()
         self.dag = WorkingMemoryDAG()
         self.hop_counter = 0
@@ -602,6 +617,9 @@ class SymbioteSafeFlagshipEngine:
         self.organ54_instinct = Organ54ShadowInstinctStudent(MEMORY_DIR / "organ54_shadow_instinct.json")
         self.organ55_predictor = Organ55UserNextPredictor(MEMORY_DIR / "organ55_user_predictor.json")
         self.organ56_sleep = Organ56SleepConsolidationEngine(MEMORY_DIR / "organ56_sleep_consolidation.json")
+        self.cognitive_bus = UnifiedCognitiveBus64D(dim=64)
+        self.pegasus_tools = PegasusAgentToolSuite(ws_root, memory_dir=MEMORY_DIR, workspace_agent=self.workspace_agent)
+        self.pegasus_tools.genome_store.ensure_baseline(self.organ56_sleep.active_harness_overrides)
         self.domain_ledger = DomainReliabilityLedger(MEMORY_DIR / "domain_reliability.json")
         self.last_sheaf: dict[str, Any] = {}
         self.last_law32: dict[str, Any] = {}
@@ -609,10 +627,16 @@ class SymbioteSafeFlagshipEngine:
         self.last_arbiter: dict[str, Any] = {}
         self.last_self_model: dict[str, Any] = {}
         self.last_instinct: dict[str, Any] = {}
+        self.last_claim_audit: dict[str, Any] = {}
+        self.claim_audits_caught_total = 0
         self.self_heals_total = 0
         self.refrain_stops_total = 0
         self.mti_interrupts_total = 0
         self.mti_verified_total = 0
+        self.harness_formal_temp = 0.20
+        self.harness_law34_multistep_floor = 320
+        self.harness_law35_math_setup_floor = 240
+        self._apply_harness_overrides()
 
         cap = SelfCapabilityMatrix("symbiote_v3_qwen4_mamba_safe")
         cap.register(SelfCapabilityEntry("GeneralChat", 0.96, 0.96, False, "qwen4_55b_gpu"))
@@ -637,6 +661,14 @@ class SymbioteSafeFlagshipEngine:
             except Exception:
                 pass
         self._load()
+
+    def _apply_harness_overrides(self) -> dict[str, Any]:
+        ov = dict(self.organ56_sleep.active_harness_overrides)
+        self.org16.timeout_sec = float(ov.get("organ16_timeout_sec", 4.5))
+        self.harness_formal_temp = float(ov.get("formal_math_temp", 0.20))
+        self.harness_law34_multistep_floor = int(ov.get("law34_multistep_floor", 320))
+        self.harness_law35_math_setup_floor = int(ov.get("law35_math_setup_floor", 240))
+        return ov
 
     def _load_persistent_memory(self) -> None:
         MEMORY_DIR.mkdir(parents=True, exist_ok=True)
@@ -1946,6 +1978,16 @@ class SymbioteSafeFlagshipEngine:
                 return {"organ": "Workspace_Read", "verifier_status": "EXACT_VERIFIED", "exact_value": f"{rel} ({rres['sha256']})", "summary": f"Read-only snippet of `{rel}` (SHA {rres['sha256']}):\n{rres['content'][:1600]}"}
             return {"organ": "Workspace_Read", "verifier_status": "EXEC_FAIL", "exact_value": "NOT_FOUND", "summary": str(rres.get("error", "Read failed"))}
 
+        peg_res = self.pegasus_tools.dispatch(name_clean, body)
+        if peg_res is not None:
+            self._record_dag_hop(
+                peg_res["organ"],
+                body[:64],
+                f"{peg_res['verifier_status']}:{str(peg_res['exact_value'])[:64]}",
+                kind="AGENTIC",
+            )
+            return peg_res
+
         if low in ("organ38", "organ38_chartplotter", "chart", "plot"):
             try:
                 spec = json.loads(body) if body.lstrip().startswith("{") else {"type": "bar", "title": "Chart", "labels": ["A", "B"], "values": [1, 2]}
@@ -2072,50 +2114,10 @@ class SymbioteSafeFlagshipEngine:
         return self.execute_genesis_organ(name_clean, body)
 
     def _build_system_prompt(self) -> str:
-        genesis_lines = ""
-        if self.genesis_organs:
-            g_rows = []
-            for g in self.genesis_organs[-15:]:
-                exs = re.findall(r"assert\s+[^\n]*?solve\((.+?)\)\s*==", str(g.get("code", "")))
-                ex_hint = (" | examples: " + ", ".join(f"`{e[:56]}`" for e in exs[:3])) if exs else ""
-                g_rows.append(f"  - `{g['name']}`: {g['spec'][:210]}{ex_hint}")
-            genesis_lines = "\nPersistent hot-mounted OBP-QR-1.0 Organs available to call (pass Python expression for `x` in `solve(x)`):\n" + "\n".join(g_rows) + "\n"
-        return (
-            SYSTEM_PROMPT
-            + "\n\nNATIVE MULTI-HOP AUTONOMOUS ORGAN CALLING (Up to 4 Chained Hops per Turn):\n"
-            + "For ANY exact math, finance, statistics, matrix/linear algebra, unit conversion, calendar, hashing, logic/CSP, "
-            + "graph shortest path, 3D kinematics, or read-only workspace inspection, invoke a deterministic organ BEFORE answering "
-            + "by outputting ONLY a single tag at the very start of your reply (you may chain up to 4 hops sequentially):\n"
-            + "  - `<organ_call name=\"Organ16_PythonExec\">python code that prints the exact result</organ_call>`\n"
-            + "  - `<organ_call name=\"Organ17_SAT_CSP\">{\"entities\":[\"A\",\"B\",\"C\"],\"relations\":[[\"A\",\">\",\"B\"],[\"B\",\">\",\"C\"]]}</organ_call>`\n"
-            + "  - `<organ_call name=\"Organ19_DirectedGraph\">{\"edges\":[[\"A\",\"B\",5]],\"start\":\"A\",\"goal\":\"B\"}</organ_call>`\n"
-            + "  - `<organ_call name=\"Organ20_SE3Kinematics\">{\"ops\":[[\"move_forward\",4],[\"pitch_up\",0]]}</organ_call>`\n"
-            + "  - `<organ_call name=\"Organ30_TelemetryAudit\">audit</organ_call>` (deterministic self-audit of Law 26 triggers, acute jump volatility, & Merkle chain)\n"
-            + "  - `<organ_call name=\"Organ31_RouterXRay\">atlas</organ_call>` (20-model MoE Router SVD Atlas & local Qwen4 locked-wire health card)\n"
-            + "  - `<organ_call name=\"Organ50_CortexXRay\">scan</organ_call>` (live 48-layer Mamba SVD spectral ellipsoid, Marchenko-Pastur null tightness, Qwen4 thin-shell sinks & token entropy MRI)\n"
-            + "  - `<organ_call name=\"Organ51_Cymatics\">resonance</organ_call>` (exact Helmholtz-Bessel Chladni standing-wave cymatics driven by live Sheaf/SVD/Entropy eigenmodes + renders live 24-bit Chladni PNG inline!)\n"
-            + "  - `<organ_call name=\"Organ52_SelfModel\">audit</organ_call>` (leave-one-out counterfactual organ influence tracker, per-organ resting metabolic lifecycle, & Active Inference structural novelty vs epistemic uncertainty quadrant)\n"
-            + "  - `<organ_call name=\"Organ53_EpisodicMemory\">summary</organ_call>` (persistent Merkle-chained episodic calibration & friction memory recalled across sessions)\n"
-            + "  - `<organ_call name=\"Organ54_ShadowInstinct\">status</organ_call>` (online CPU shadow-distilled gestalt instinct student & salience cognitive friction stance)\n"
-            + "  - `<organ_call name=\"Organ56_SleepConsolidation\">status</organ_call>` (LIVE on-demand queryable organ during active inference! Immediately returns live consolidation epoch, buffered high-salience episode count, human co-calibration count, and Law 36 adaptive Barber gamma. Weight updates only occur when the user runs/approves a Dream sleep cycle, but `status` is ALWAYS live-queryable right now!)\n"
-            + "  - `<organ_call name=\"Organ38_ChartPlotter\">{\"type\":\"bar\",\"title\":\"Chart\",\"labels\":[\"A\",\"B\"],\"values\":[10,25]}</organ_call>` (types: bar, hbar, grouped_bar, line, spline, multi_line, scatter, pie, radar, heatmap; renders LIVE SVG chart inline in chat!)\n"
-            + "  - `<organ_call name=\"Organ39_DiagramSVG\">{\"mode\":\"mindmap\",\"title\":\"Mind Map\",\"center\":\"SymbioteOS\",\"branches\":[{\"label\":\"Law 29\",\"items\":[\"Venn-Abers\",\"E-Process\"]}]}</organ_call>` (modes: mindmap, timeline, architecture, graph, flowchart, se3, scene/raw_svg; renders LIVE sanitized vector diagram inline!)\n"
-            + "  - `<organ_call name=\"Organ40_ImageStudio\">{\"preset\":\"cosmic_horizon\",\"title\":\"Cosmic Horizon\",\"palette\":\"hyperion\",\"width\":720,\"height\":450}</organ_call>` (10 presets: cosmic_horizon, aurora_landscape, crystalline_voronoi, strange_attractor, fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula; palettes: plasma, aurora, biolum, solar, hyperion, obsidian, amber; renders LIVE high-res PNG inline!)\n"
-            + "  - `<organ_call name=\"Organ41_InteractiveWidget\">{\"template\":\"orbital_sim\",\"title\":\"Live Orbital Simulator\",\"height\":360}</organ_call>` (instant templates: conformal_explorer, orbital_sim, particle_sandbox, OR custom {\"title\":\"...\",\"height\":340,\"html\":\"...\"}; renders LIVE interactive HTML/Canvas simulator inline!)\n"
-            + "  - `<organ_call name=\"Organ42_CreativeCanvas\">{\"title\":\"Deck Title\",\"slides\":[{\"kicker\":\"01\",\"title\":\"Slide 1\",\"subtitle\":\"...\",\"bullets\":[\"Point A\",\"Point B\"],\"metrics\":[{\"label\":\"FPR\",\"value\":\"0%\"}]}]}</organ_call>` (renders LIVE interactive multi-slide glass deck with Prev/Next navigation inline!)\n"
-            + "  - `<organ_call name=\"Workspace_Search\">search_term</organ_call>` or `<organ_call name=\"Workspace_Read\">rel/path.py|1|80</organ_call>`\n"
-            + "  - `<organ_call name=\"Organ_21_...\">(arg_for_solve)</organ_call>` (pass single Python tuple/object for `solve(x)`)\n"
-            + genesis_lines
-            + "When the user asks to plot, chart, mind map, timeline, diagram, draw, visualize, create artwork/image, build an interactive simulator/widget, or design a slide deck, IMMEDIATELY invoke Organ 38, 39, 40, 41, or 42 via `<organ_call>` so it renders live inline!\n"
-            + "EXPRESSIVE LIVING TYPOGRAPHY (v28.0 Human-AI Resonance):\n"
-            + "You may optionally emphasize 1 to 3 key short phrases in substantive replies using clean inline glow shortcodes that pulse in sync with the 3D Living Organism:\n"
-            + "  - `[glow:insight]key realization[/glow]` (soft theme-synced bioluminescent insight highlight)\n"
-            + "  - `[glow:exact]verified exact value[/glow]` (crystalline emerald highlight strictly for verified deterministic organ facts)\n"
-            + "  - `[glow:caution]honest caveat or open uncertainty[/glow]` (warm amber epistemic boundary glow)\n"
-            + "  - `[glow:resonance]deep cross-domain synthesis[/glow]` (fluid harmonic gradient sweep)\n"
-            + "Use these sparingly like light as punctuation (never wrap whole paragraphs, never emit raw HTML tags). For very brief 1-sentence replies, plain prose is fine.\n"
-            + "For normal conversation, explanations, brainstorming, or self-reflection, do NOT emit `<organ_call>` and answer directly."
-        )
+        # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
+        # so llama-server Slot-0 DeltaNet KV prefix caching stays >95% warm across turns!
+        # Turn-relevant organ and PEGASUS schemas are injected dynamically per turn in the user block.
+        return CORE_STATIC_SYSTEM_PROMPT
 
     def stream_chat(
         self,
@@ -2127,6 +2129,7 @@ class SymbioteSafeFlagshipEngine:
         law35_enabled: bool = True,
     ):
         t0 = time.perf_counter()
+        self.pegasus_tools.reset_turn_budget()
         # Organ 47: Proactive Adversarial Input & Tool-Tag Injection Scan (0 MB GPU VRAM, <0.1 ms CPU)
         inj_scan = ProactiveInputInjectionGuard.scan(user_message, source="user")
         if inj_scan["injection_detected"]:
@@ -2741,6 +2744,26 @@ class SymbioteSafeFlagshipEngine:
                 f"Respond warmly and naturally in plain human language. Do NOT recite internal metric names, Venn-Abers intervals, or numbered uncertainty whitepapers unless the user explicitly asks for an audit.]"
             )
         parts = [user_message, live_ctx]
+        # Pillar 1 (v31.0): Unified 64D CPU Cognitive Bus + Dynamic Prompt Diet (top-K relevant tool schemas only!)
+        bus_frame = self.cognitive_bus.encode_turn(
+            user_message,
+            qwen_emb=q4_emb,
+            mamba_emb=mamba_emb,
+            domain=prompt_domain,
+            register=str(register_info.get("register", "ANALYTICAL")),
+        )
+        diet_res = DynamicOrganSchemaRouter.select_schemas(
+            user_message,
+            prompt_domain=prompt_domain,
+            register=str(register_info.get("register", "ANALYTICAL")),
+            genesis_organs=self.genesis_organs,
+            is_audit_query=is_audit_query,
+            instinct_p_organ=float(instinct_res.get("p_needs_organ", 0.0)),
+            max_tools=6,
+        )
+        self.cognitive_bus.last_route_stats = {k: v for k, v in diet_res.items() if k != "schema_block"}
+        if diet_res.get("schema_block"):
+            parts.append(str(diet_res["schema_block"]))
         if register_info.get("anti_mirror_guard") and register_info.get("directive"):
             parts.append(str(register_info["directive"]))
         if instinct_res.get("stance") == "FRICTION_PIVOT" and register_info.get("register") != "CASUAL":
@@ -2795,7 +2818,8 @@ class SymbioteSafeFlagshipEngine:
         turn_last_vstatus = organ_res["verifier_status"] if organ_res else None
         reply_acc_parts: list[str] = []
         tok_mri = TokenEntropyMRIStream(is_factual_regime=is_factual_regime)
-        law35_ctrl = Law35MTIInterruptController(
+        law35_ctrl = Law35MTIInterruptController.for_prompt(
+            user_message,
             enabled=law35_enabled,
             eligible=is_computational_prompt(
                 user_message,
@@ -2804,9 +2828,12 @@ class SymbioteSafeFlagshipEngine:
             ),
             budget_tokens=reasoning_budget,
         )
+        if prompt_domain == "MATH" and self.harness_law35_math_setup_floor > law35_ctrl.min_setup_tokens:
+            law35_ctrl.min_setup_tokens = min(law35_ctrl.min_setup_tokens + 64, self.harness_law35_math_setup_floor)
         cur_msgs = list(msgs)
         # Always allow up to 4 chained native <organ_call> hops, even after Hop #0 pre-dispatch (e.g. Organ 30 + Organ 16)!
         max_hops = 4
+        prev_hop_was_mti_python = False
 
         for hop_i in range(max_hops + 1):
             can_call_organ = (hop_i < max_hops)
@@ -2816,8 +2843,18 @@ class SymbioteSafeFlagshipEngine:
             captured_call: tuple[str, str] | None = None
             pending_space: str = ""
             last_emitted_end: str = ""
-            hop_think = use_thinking if hop_i == 0 else False
-            hop_budget = reasoning_budget if hop_think else 0
+            # Law 35 v2 Two-Way Audit: allow bounded 256t thinking on the hop immediately following an MTI Python script
+            # so Qwen4 can verify that the script modeled every constraint of the problem before locking the answer!
+            if hop_i == 0:
+                hop_think = use_thinking
+                hop_budget = reasoning_budget if hop_think else 0
+            elif prev_hop_was_mti_python:
+                hop_think = True
+                hop_budget = 256
+            else:
+                hop_think = False
+                hop_budget = 0
+            prev_hop_was_mti_python = False
             max_toks = max(4096, hop_budget + 2400) if hop_think else 4096
 
             def _clean_stream_dashes(seg: str, *, flush: bool = False) -> str:
@@ -2920,10 +2957,13 @@ class SymbioteSafeFlagshipEngine:
                 seg = _clean_stream_dashes(out_raw)
                 return [seg] if seg else []
 
+            l34_floor = RefrainThoughtBudgetController.adaptive_floor_for_prompt(user_message, base_min=96)
+            if l34_floor >= 280:
+                l34_floor = max(l34_floor, self.harness_law34_multistep_floor)
             refrain_ctrl = (
                 RefrainThoughtBudgetController(
                     budget_tokens=hop_budget,
-                    min_before_early_stop=RefrainThoughtBudgetController.adaptive_floor_for_prompt(user_message, base_min=96),
+                    min_before_early_stop=l34_floor,
                     law34_enabled=law34_enabled,
                 )
                 if (hop_think and hop_budget > 0)
@@ -2966,12 +3006,18 @@ class SymbioteSafeFlagshipEngine:
 
             hop_first_t: float | None = None
             hop_last_t: float | None = None
+            is_formal_math = prompt_domain in ("MATH", "CODE", "LOGIC")
+            hop_temp = (self.harness_formal_temp if is_formal_math else 0.50) if hop_i == 0 else (max(0.10, self.harness_formal_temp - 0.05) if is_formal_math else 0.35)
+            # Zero-IQ-loss adaptive logprobs gating: full 5-top logprobs during <think> (Law 34/35 + ECG)
+            # or active security/wire-hijack/ABSTAIN alerts; unthrottled fast decode (+18-26% tok/s) on all normal synthesis!
+            hop_logprobs = bool(hop_think or wire_hijack or epistemic_badge == "ABSTAIN")
             for kind, piece in self.qwen4.stream_chat(
                 cur_msgs,
                 max_tokens=max_toks,
-                temperature=0.50 if hop_i == 0 else 0.35,
+                temperature=hop_temp,
                 enable_thinking=hop_think,
                 reasoning_budget=hop_budget,
+                want_logprobs=hop_logprobs,
             ):
                 now_c = time.perf_counter()
                 if kind == "logprobs":
@@ -2982,12 +3028,15 @@ class SymbioteSafeFlagshipEngine:
                                 float(step_mri.get("h_bits", 0.5)),
                                 float(step_mri.get("margin", 1.0)),
                             )
-                        yield ("token_mri", step_mri)
+                        idx_m = int(step_mri.get("idx", 0))
+                        if (idx_m <= 2) or (idx_m % 2 == 0) or float(step_mri.get("h_bits", 0.0)) >= 1.20 or step_mri.get("reflex_fired"):
+                            yield ("token_mri", step_mri)
                         if in_thought_phase and can_call_organ and (not any_organ_fired):
                             should_mti, mti_info = law35_ctrl.observe_thought_step(
                                 float(step_mri.get("h_bits", 0.5)),
                                 float(step_mri.get("margin", 1.0)),
                                 thought_tokens=max(thought_chunks, law35_ctrl.thought_steps_seen),
+                                partial_thought=(refrain_ctrl.buf if refrain_ctrl is not None else ""),
                             )
                             if should_mti:
                                 mti_interrupt_info = mti_info
@@ -3049,6 +3098,7 @@ class SymbioteSafeFlagshipEngine:
                     temperature=0.0,
                     enable_thinking=False,
                     reasoning_budget=0,
+                    want_logprobs=False,
                 ):
                     if m_kind == "token":
                         mti_raw_parts.append(str(m_piece))
@@ -3082,12 +3132,14 @@ class SymbioteSafeFlagshipEngine:
                 }]
                 hf_first: float | None = None
                 hf_last: float | None = None
+                handoff_lp = bool(wire_hijack or epistemic_badge == "ABSTAIN")
                 for kind2, piece2 in self.qwen4.stream_chat(
                     handoff_msgs,
                     max_tokens=4096,
                     temperature=0.45,
                     enable_thinking=False,
                     reasoning_budget=0,
+                    want_logprobs=handoff_lp,
                 ):
                     now_c2 = time.perf_counter()
                     if kind2 == "logprobs":
@@ -3162,6 +3214,7 @@ class SymbioteSafeFlagshipEngine:
                         temperature=0.0,
                         enable_thinking=False,
                         reasoning_budget=0,
+                        want_logprobs=False,
                     ):
                         if r_kind == "token":
                             rep_parts.append(str(r_piece))
@@ -3228,6 +3281,8 @@ class SymbioteSafeFlagshipEngine:
                 "venn_abers": va_post,
                 "p_correct": va_post["calibrated_p"] if va_post else None,
                 "visual": dyn_res.get("visual"),
+                "agent_payload": dyn_res.get("agent_payload"),
+                "pegasus_proposals": self.pegasus_tools.list_proposals() if dyn_res["organ"].startswith("Pegasus_") else None,
                 "self_model": self.organ52_self_model.snapshot(),
                 "calibration_stats": self.get_calibration_stats(),
                 "dag_hops": self.hop_counter,
@@ -3250,18 +3305,50 @@ class SymbioteSafeFlagshipEngine:
             cur_msgs.append({"role": "assistant", "content": f'<organ_call name="{org_name}">{org_payload}</organ_call>'})
             rem_hops = max_hops - hop_i - 1
             repair_note = f" SCHEMA REPAIR HINT: {repair_hint}" if repair_hint else ""
-            next_hint = (
-                f"You may emit ONE more `<organ_call>` if another exact step or schema repair is needed ({rem_hops} hops left), "
-                "OR give the clear, concise final answer grounded strictly in the verified receipt(s) (no raw LaTeX, no bracketed receipt banners)."
-                if rem_hops > 0
-                else "Now give the clear, concise final answer grounded strictly in all verified receipts (no `<organ_call>` tags, no bracketed receipt banners, no raw LaTeX)."
-            )
+            was_mti_py = bool(mti_interrupt_info is not None and dyn_res.get("organ") == "Organ16_PythonExec" and dyn_res.get("verifier_status") == "EXACT_VERIFIED")
+            prev_hop_was_mti_python = was_mti_py and (rem_hops > 0)
+            if prev_hop_was_mti_python:
+                next_hint = (
+                    "TWO-WAY FRAMING AUDIT (Law 35 v2): The arithmetic above is exact for the script that ran, "
+                    "but quickly verify EVERY condition, fraction, unit, edge case, and sign convention in your script "
+                    "against the user's exact problem statement. If ANY condition was missed or mis-modeled, IMMEDIATELY emit "
+                    f"a corrected `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` ({rem_hops} hops left); "
+                    "otherwise give the clear, concise final answer grounded strictly in the verified result."
+                )
+            else:
+                next_hint = (
+                    f"You may emit ONE more `<organ_call>` if another exact step or schema repair is needed ({rem_hops} hops left), "
+                    "OR give the clear, concise final answer grounded strictly in the verified receipt(s) (no raw LaTeX, no bracketed receipt banners)."
+                    if rem_hops > 0
+                    else "Now give the clear, concise final answer grounded strictly in all verified receipts (no `<organ_call>` tags, no bracketed receipt banners, no raw LaTeX)."
+                )
             # Sanitize untrusted workspace/organ summaries through Organ 47 before re-injecting into LLM context
             safe_summary = ProactiveInputInjectionGuard.scan(dyn_res["summary"], source="organ_output")["sanitized_text"]
             cur_msgs.append({
                 "role": "user",
                 "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{repair_note}\n{next_hint}",
             })
+
+        # Pillar 2 (v31.0): Silent Claim-Level Prose Verifier (0 MB GPU VRAM, < 15 ms CPU)
+        full_reply_draft = "".join(reply_acc_parts)
+        if full_reply_draft and register_info.get("register") != "CASUAL":
+            claim_audit = ProseClaimVerifier.audit_prose(full_reply_draft)
+        else:
+            claim_audit = {"ok": True, "claims_checked": 0, "verified_count": 0, "contradiction_count": 0, "contradictions": [], "correction_note": "", "elapsed_ms": 0.0, "gpu_vram_mb": 0.0}
+        self.last_claim_audit = claim_audit
+        if claim_audit.get("contradiction_count", 0) > 0:
+            self.claim_audits_caught_total += int(claim_audit["contradiction_count"])
+            self._record_dag_hop(
+                "ProseClaimAudit",
+                f"checked={claim_audit['claims_checked']}",
+                f"CAUGHT={claim_audit['contradiction_count']} ({claim_audit['contradictions'][0]['kind']})",
+                kind="EPISTEMIC",
+            )
+            yield ("claim_audit", claim_audit)
+            corr_note = str(claim_audit.get("correction_note") or "")
+            if corr_note:
+                reply_acc_parts.append(corr_note)
+                yield ("token", {"text": corr_note})
 
         # Score Cross-Species Pre-Execution Intent Prediction + Regime-Boosted Hedge Update!
         self.record_intent_outcome(p_intent_qwen, p_intent_mamba, any_organ_fired, user_message)
@@ -3337,8 +3424,18 @@ class SymbioteSafeFlagshipEngine:
             mti_rescued=bool(law35_ctrl.interrupted and law35_ctrl.organ_verified),
             self_healed=turn_healed_any,
             verifier_status=turn_last_vstatus,
+            claim_audit_contradictions=int(claim_audit.get("contradiction_count", 0)),
+            organ_timeout=("timeout" in str(turn_last_vstatus or "").lower()),
             turn_sha=turn_hash,
             prompt_preview=user_message,
+        )
+        # PEGASUS Wilson-Lower-Bound Shadow Effort Advisor observation
+        self.pegasus_tools.effort_advisor.observe_outcome(
+            task_kind=classify_effort_task_kind(user_message),
+            profile=("deep" if (compute_mode == "deep" or reasoning_budget >= 1024) else "fast"),
+            passed=bool(claim_audit.get("contradiction_count", 0) == 0 and turn_last_vstatus not in ("EXEC_FAIL",)),
+            seconds=lat_ms / 1000.0,
+            source_sha=turn_hash,
         )
         dom_ver_ok: bool | None = True if any_organ_fired else None
         dom_stat = self.domain_ledger.record_turn(
@@ -3407,6 +3504,9 @@ class SymbioteSafeFlagshipEngine:
             "next_turn_predictions": next_pred,
             "sleep_consolidation": self.organ56_sleep.snapshot(),
             "sleep_episode_recorded": sleep_ep_rec,
+            "cognitive_bus": self.cognitive_bus.snapshot(),
+            "claim_audit": claim_audit,
+            "pegasus_agent": self.pegasus_tools.snapshot(),
             "turn_sha": turn_hash,
             "conversational_register": register_info,
             "domain_reliability": self.domain_ledger.snapshot(),
@@ -3587,13 +3687,17 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "30.0",
+                    "version": "31.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 34 Adaptive REFRAIN + Law 35 Mid-Thought MTI)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Domain-Law33 + Law 36 Sleep Consolidation (Organ 56) + Organ 55 Predictor (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35 v2)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L + 64D Bus + Prose Claim Verifier + Organ 56 Sleep + PEGASUS Adaptive Agent Suite (0 MB GPU VRAM)",
+                    "cognitive_bus": engine.cognitive_bus.snapshot(),
+                    "claim_audits_caught_total": engine.claim_audits_caught_total,
+                    "last_claim_audit": engine.last_claim_audit,
+                    "pegasus_agent": engine.pegasus_tools.snapshot(),
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "law33_mri": engine.law33_mri_eproc.snapshot(),
                     "cortex_mri": engine.organ50_mri.last_mri,
@@ -3746,6 +3850,12 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 return
             if self.path == "/api/doctor":
                 self._send_json(200, HardwareAutoProfiler.profile())
+                return
+            if self.path == "/api/agent/state":
+                self._send_json(200, {"ok": True, **engine.pegasus_tools.snapshot()})
+                return
+            if self.path == "/api/agent/monitor":
+                self._send_json(200, engine.pegasus_tools.monitor_host())
                 return
             if self.path == "/api/sessions":
                 self._send_json(200, {"sessions": engine.list_sessions()})
@@ -4222,6 +4332,49 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
+            if self.path == "/api/agent/approve":
+                try:
+                    b = _read_json()
+                    pid = str(b.get("proposal_id", "")).strip()
+                    res = engine.pegasus_tools.approve_patch(pid)
+                    if res.get("ok"):
+                        root = engine._record_dag_hop("PegasusPatchApproved", f"{res['path']} (+{res['lines_added']}/-{res['lines_removed']})", f"SHA:{res['after_sha256']}", kind="AGENTIC")
+                        res["dag_hops"] = engine.hop_counter
+                        res["dag_root"] = root
+                        res["dag_log"] = engine.dag_log[-30:]
+                    res["pegasus_agent"] = engine.pegasus_tools.snapshot()
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/agent/reject":
+                try:
+                    b = _read_json()
+                    pid = str(b.get("proposal_id", "")).strip()
+                    res = engine.pegasus_tools.reject_patch(pid)
+                    res["pegasus_agent"] = engine.pegasus_tools.snapshot()
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/agent/genome/rollback":
+                try:
+                    b = _read_json()
+                    rid = b.get("release_id")
+                    res = engine.pegasus_tools.genome_store.rollback(str(rid).strip() if rid else None)
+                    if res.get("ok"):
+                        cfg = res["rolled_back_to"].get("config", {})
+                        from symbioteos.core.organ56_sleep_consolidation import clamp_harness_overrides
+                        engine.organ56_sleep.active_harness_overrides = clamp_harness_overrides(cfg)
+                        engine.organ56_sleep._save()
+                        engine._apply_harness_overrides()
+                        engine._record_dag_hop("PegasusGenomeRollback", res["rolled_back_to"]["release_id"], f"SHA:{res['rolled_back_to']['config_sha256']}", kind="AGENTIC")
+                    res["genome"] = engine.pegasus_tools.genome_store.snapshot()
+                    res["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
             if self.path == "/api/sessions/save":
                 try:
                     b = _read_json()
@@ -4269,13 +4422,22 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     )
                     if res.get("ok"):
                         ap = res["applied"]
+                        live_ov = engine._apply_harness_overrides()
+                        grel = engine.pegasus_tools.genome_store.commit_release(
+                            live_ov,
+                            source="organ56_sleep_approved",
+                            reason=f"Epoch #{ap['epoch_id']} dream {ap['dream_id']}",
+                            epoch_id=int(ap["epoch_id"]),
+                        )
+                        res["genome_release"] = grel
                         engine._record_dag_hop(
                             "Law36_ConsolidationEpoch",
-                            f"epoch={ap['epoch_id']} dream={ap['dream_id']}",
+                            f"epoch={ap['epoch_id']} dream={ap['dream_id']} genome={grel['release_id']}",
                             f"brier={ap['heldout_brier_before']}->{ap['heldout_brier_after']}",
                             kind="EPISTEMIC",
                         )
                     res["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    res["genome"] = engine.pegasus_tools.genome_store.snapshot()
                     res["dag_hops"] = engine.hop_counter
                     res["dag_root"] = engine.dag.summary()["root_hash"]
                     self._send_json(200, res)
@@ -4392,7 +4554,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 hist = body.get("history", [])
                 tmode = str(body.get("thinking_mode", "auto")).strip()
                 l34_on = bool(body.get("law34_enabled", True))
-                l35_on = bool(body.get("law35_enabled", True))
+                l35_on = bool(body["law35_enabled"]) if "law35_enabled" in body else (tmode.lower() != "deep")
                 if not msg:
                     self._send_json(400, {"error": "Empty message"})
                     return

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v30.0 | Symbiotic Thinking Buffer, Sleep Consolidation, Law 36 Conformal &amp; 3D Organism</title>
+<title>SymbioteOS v31.0 | Reflexive Agentic Substrate, Dynamic Prompt Diet, PEGASUS Tools &amp; 3D Organism</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -1138,7 +1138,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v30.0</span>
+        <span class="brand-ver" id="brandVerBadge">v31.0</span>
       </div>
     </div>
 
@@ -1221,8 +1221,10 @@
       </div>
       <div class="dream-actions">
         <button class="btn" id="btnRunSleep" onclick="runSafeSleepCycle()">Run Safe CPU Sleep Cycle (0 MB VRAM)</button>
-        <span style="font-family:var(--mono);font-size:11px;color:var(--muted)" id="dreamPhaseStatus">Idle · Human approval required before any weight write.</span>
+        <button class="ghost-btn" id="btnGenomeRollback" onclick="rollbackHarnessGenome()" title="Roll back to previous PEGASUS SHA-256 Harness Genome release">Rollback Genome</button>
+        <span style="font-family:var(--mono);font-size:11px;color:var(--muted)" id="dreamPhaseStatus">Idle · Human approval required before any weight or policy write.</span>
       </div>
+      <div id="dreamGenomeBar" style="font-family:var(--mono);font-size:11px;color:var(--muted);padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.025);border:1px solid var(--border)">Active Harness Genome: loading...</div>
       <div id="dreamReportArea"></div>
     </div>
   </div>
@@ -2473,7 +2475,7 @@ function renderCmdList() {
   filteredCmds = getCmdActions().filter((a) => !q || a.label.toLowerCase().includes(q) || a.tag.toLowerCase().includes(q));
   if (cmdSelIdx >= filteredCmds.length) cmdSelIdx = 0;
   document.getElementById('cmdList').innerHTML = filteredCmds.map((a, i) =>
-    `<div class="cmd-row ${i === cmdSelIdx ? 'sel' : ''}" onclick="execCmd(${i})"><span>${escHtml(a.label)}</span><span class="cmd-tag">${escHtml(a.tag)}</span></div>`
+    `<div class="cmd-row ${i === cmdSelIdx ? 'sel' : ''}" data-act="cmd-exec" data-idx="${i}"><span>${escHtml(a.label)}</span><span class="cmd-tag">${escHtml(a.tag)}</span></div>`
   ).join('') || '<div class="empty-note" style="padding:12px">No matching commands.</div>';
 }
 function execCmd(idx) { const item = filteredCmds[idx]; closeCmdPalette(); if (item) item.run(); }
@@ -3182,6 +3184,9 @@ document.addEventListener('click', (e) => {
   else if (act === 'ws-open') { openWorkspaceFile(actEl.dataset.path || ''); }
   else if (act === 'ws-apply') { applyWorkspaceDiff(actEl.dataset.pid || ''); }
   else if (act === 'ws-reject') { rejectWorkspaceDiff(actEl.dataset.pid || ''); }
+  else if (act === 'peg-approve') { approvePegasusPatch(actEl.dataset.pid || '', actEl); }
+  else if (act === 'peg-reject') { rejectPegasusPatch(actEl.dataset.pid || '', actEl); }
+  else if (act === 'cmd-exec') { execCmd(Number(actEl.dataset.idx || 0)); }
   else if (act === 'load-spec') { setGenesisSpec(actEl.dataset.spec || ''); document.getElementById('genesisSpec')?.focus(); }
   else if (act === 'open-lb') { openMediaLightbox(actEl.dataset.title || '', actEl.dataset.url || '', actEl.dataset.kind || '', null); }
 });
@@ -3292,7 +3297,7 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
 }
 
 /* ---------- Organ 56 Biological Safe Sleep Consolidation & Morning Dream Report (v30.0) ---------- */
-function updateDreamBadge(sc) {
+function updateDreamBadge(sc, genomeSnap) {
   if (!sc) return;
   const btn = document.getElementById('btnDreamDrawer');
   if (btn) btn.classList.toggle('ready', Boolean(sc.ready_to_dream || sc.pending_dream));
@@ -3302,6 +3307,13 @@ function updateDreamBadge(sc) {
   setT('drSal', sc.high_salience_ready ?? 0);
   setT('drHuman', sc.human_cocalibration_count ?? 0);
   setT('drAppRej', `${sc.applied_dreams_count ?? 0} / ${sc.rejected_dreams_count ?? 0}`);
+  const gBar = document.getElementById('dreamGenomeBar');
+  if (gBar) {
+    const ov = sc.active_harness_overrides || {};
+    const gId = genomeSnap?.active_release_id || 'baseline';
+    const gSha = genomeSnap?.active_sha256 ? ` · SHA ${String(genomeSnap.active_sha256).slice(0, 10)}` : '';
+    gBar.textContent = `Harness Genome: ${gId}${gSha} | L34 floor=${ov.law34_multistep_floor ?? 320}t | L35 math=${ov.law35_math_setup_floor ?? 240}t | temp=${ov.formal_math_temp ?? 0.2} | org16=${ov.organ16_timeout_sec ?? 4.5}s`;
+  }
   const area = document.getElementById('dreamReportArea');
   if (area && sc.pending_dream) {
     renderMorningDreamCard(sc.pending_dream);
@@ -3318,20 +3330,27 @@ function renderMorningDreamCard(dream) {
   const dPass = Object.values(dials).filter(Boolean).length;
   const dTot = Math.max(1, Object.keys(dials).length);
   const recs = (dream.harness_recommendations || []).map((r) => `<li>${escHtml(r)}</li>`).join('');
+  const patches = (dream.proposed_harness_patch || []).map((p) =>
+    `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.08);border:1px solid rgba(52,211,153,0.22);margin-top:4px;font-family:var(--mono);font-size:11px">` +
+      `<span><strong>${escHtml(p.param)}</strong>: ${escHtml(String(p.current_value))} -&gt; <strong style="color:#6ee7b7">${escHtml(String(p.proposed_value))}</strong></span>` +
+      `<span style="color:var(--muted)">${escHtml(p.reason || '')}</span>` +
+    `</div>`
+  ).join('');
   const isReady = dream.status === 'CANDIDATE_READY';
   area.innerHTML =
     `<div class="dream-card" style="border-color:${isReady ? 'rgba(52,211,153,0.45)' : 'rgba(248,113,113,0.45)'}">` +
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">` +
-        `<strong>Morning Dream Report · ID ${escHtml(dream.dream_id || '--')}</strong>` +
+        `<strong>Morning Dream Report · ID ${escHtml(dream.dream_id || '--')}${dream.harness_only ? ' (Harness Policy Only)' : ''}</strong>` +
         `<span class="pill ${isReady ? 'GREEN' : 'RED'}">${escHtml(dream.status || 'DONE')}</span>` +
       `</div>` +
       `<div>NREM Harvest: ${nr.high_salience_content ?? 0} high-salience content | ${nr.process_routed_to_harness ?? 0} process->harness | ${nr.routine_pruned ?? 0} routine pruned</div>` +
       `<div>5-Dial Character Gate: <strong>${dPass}/${dTot}</strong> | Locked Held-Out Brier: <strong>${cg.brier_heldout_before ?? '--'} -&gt; ${cg.brier_heldout_after ?? '--'}</strong> (gain ${cg.heldout_brier_gain ?? 0})</div>` +
       `<div>TIES/DARE Merged Domains: ${escHtml((ties.domains_merged || []).join(', ') || 'none')} | Conflict Rate: ${ties.sign_conflict_rate ?? 0}</div>` +
-      (recs ? `<div style="color:#fcd34d">Harness Process Recommendations (zero weight edit):<ul style="margin:4px 0 0 18px">${recs}</ul></div>` : '') +
+      (patches ? `<div style="margin-top:4px;color:#a7f3d0"><strong>Bounded Harness Policy Diff (Human Approval Required):</strong>${patches}</div>` : '') +
+      (recs ? `<div style="color:#fcd34d;margin-top:4px">Harness Process Notes:<ul style="margin:4px 0 0 18px">${recs}</ul></div>` : '') +
       (isReady ? (
-        `<div class="dream-actions" style="margin-top:4px">` +
-          `<button class="btn" onclick="applyPendingDream()">Apply Dream &amp; Stamp Law 36 Epoch</button>` +
+        `<div class="dream-actions" style="margin-top:6px">` +
+          `<button class="btn" onclick="applyPendingDream()">Apply Dream &amp; Commit Genome Release</button>` +
           `<button class="ghost-btn" onclick="discardPendingDream()">Discard Dream</button>` +
         `</div>`
       ) : '') +
@@ -3341,9 +3360,55 @@ async function openDreamDrawer() {
   const ov = document.getElementById('dreamOverlay');
   if (ov) ov.classList.add('open');
   try {
-    const r = await fetch('/api/sleep/status');
-    const sc = await r.json();
-    updateDreamBadge(sc);
+    const [r1, r2] = await Promise.all([fetch('/api/sleep/status'), fetch('/api/agent/state')]);
+    const sc = await r1.json();
+    const ag = await r2.json();
+    updateDreamBadge(sc, ag.genome || null);
+  } catch (_) {}
+}
+async function rollbackHarnessGenome() {
+  const st = document.getElementById('dreamPhaseStatus');
+  try {
+    const r = await fetch('/api/agent/genome/rollback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json();
+    if (d.sleep_consolidation) updateDreamBadge(d.sleep_consolidation, d.genome || null);
+    if (st) st.textContent = d.ok ? `Rolled back to ${d.rolled_back_to?.release_id} cleanly.` : (d.error || 'Rollback unavailable');
+  } catch (e) {
+    if (st) st.textContent = `Rollback error: ${e.message}`;
+  }
+}
+async function approvePegasusPatch(pid, btnEl) {
+  if (!pid) return;
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Applying...'; }
+  try {
+    const r = await fetch('/api/agent/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proposal_id: pid }) });
+    const d = await r.json();
+    syncAllTabs(d);
+    const card = btnEl?.closest('.peg-patch-card');
+    if (card) {
+      const stEl = card.querySelector('.peg-patch-status');
+      if (stEl) {
+        stEl.className = `pill ${d.ok ? 'GREEN' : 'RED'} peg-patch-status`;
+        stEl.textContent = d.ok ? `APPLIED (${String(d.after_sha256 || '').slice(0, 10)})` : (d.error || 'FAILED');
+      }
+      card.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    }
+    loadWorkspaceFiles();
+  } catch (_) {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Approve & Apply'; }
+  }
+}
+async function rejectPegasusPatch(pid, btnEl) {
+  if (!pid) return;
+  try {
+    await fetch('/api/agent/reject', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proposal_id: pid }) });
+    const card = btnEl?.closest('.peg-patch-card');
+    if (card) {
+      const stEl = card.querySelector('.peg-patch-status');
+      if (stEl) { stEl.className = 'pill RED peg-patch-status'; stEl.textContent = 'REJECTED'; }
+      card.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    }
+    loadWorkspaceFiles();
   } catch (_) {}
 }
 function closeDreamDrawer() {
@@ -3843,6 +3908,39 @@ async function sendMessage() {
             appendVisualCard(visualSlot, payload.visual, payload.organ);
             scrollToBottom(false);
           }
+          if (payload.organ === 'Pegasus_ProposePatch' && payload.agent_payload && payload.agent_payload.ok) {
+            const pp = payload.agent_payload;
+            const pCard = document.createElement('div');
+            pCard.className = 'peg-patch-card';
+            pCard.style.cssText = 'margin:8px 0;padding:12px;border-radius:12px;background:rgba(10,16,30,0.86);border:1px solid rgba(56,189,248,0.35);';
+            pCard.innerHTML =
+              `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">` +
+                `<span class="pill ORGAN">PEGASUS Patch · ${escHtml(pp.path || '')} (+${pp.lines_added || 0}/-${pp.lines_removed || 0})</span>` +
+                `<span class="pill YELLOW peg-patch-status">PENDING HUMAN APPROVAL</span>` +
+              `</div>` +
+              `<div class="sub-val" style="margin-bottom:6px">${escHtml(pp.expected_outcome || 'Proposed edit')} | conf ${(Number(pp.confidence || 0.8) * 100).toFixed(0)}% | SHA lock ${escHtml(String(pp.before_sha256 || '').slice(0, 12))}</div>` +
+              `<div class="diff-view" style="max-height:180px;overflow:auto">${renderDiffHtml(pp.diff || '')}</div>` +
+              `<div style="display:flex;gap:8px;margin-top:8px">` +
+                `<button class="primary-btn" data-act="peg-approve" data-pid="${escHtml(pp.proposal_id || '')}">Approve &amp; Apply</button>` +
+                `<button class="ghost-btn" data-act="peg-reject" data-pid="${escHtml(pp.proposal_id || '')}">Reject</button>` +
+              `</div>`;
+            visualSlot.appendChild(pCard);
+            scrollToBottom(false);
+          }
+        } else if (ev === 'claim_audit') {
+          ensureCogBuffer(false);
+          if (cogSpine) {
+            cogSpine.classList.add('has-items');
+            const caNode = document.createElement('div');
+            caNode.className = 'spine-node mti';
+            caNode.innerHTML =
+              `<div class="spine-pill">` +
+                `<span><strong>Silent Claim Audit</strong> caught ${payload.contradiction_count || 0} math slip(s) in ${payload.elapsed_ms || 0}ms</span>` +
+                `<span class="pill YELLOW">AUTO-CORRECTED</span>` +
+              `</div>`;
+            cogSpine.appendChild(caNode);
+          }
+          if (typeof setBioTheme === 'function') setBioTheme('tension', 'SILENT CLAIM AUDIT CORRECTION');
         } else if (ev === 'token_mri') {
           if (typeof ingestLiveTokenMRI === 'function') ingestLiveTokenMRI(payload);
           if (typeof payload.h_bits === 'number') {

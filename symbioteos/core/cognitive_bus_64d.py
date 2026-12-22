@@ -1,0 +1,538 @@
+"""
+SymbioteOS Core Module: Unified 64D CPU Cognitive Bus & Dynamic Prompt Diet Router
+==================================================================================
+Runs 100% on CPU (< 0.35 ms/turn, 0 MB GPU VRAM) to deliver two structural wins:
+
+  1. Unified 64D CPU Cognitive Bus (`UnifiedCognitiveBus64D`):
+       Computes ONE cached, deterministic 64D Rademacher turn representation
+       (`TurnState64D`) per prompt combining Qwen4 (2048-d), Mamba-370M L46
+       (1024-d), and SHA-256 n-gram text projections without repeated RNG
+       seeding across Organs 52, 53, 54, and 55. Exposes cross-bus cosine
+       coherence and compact Merkle-ready hashes.
+
+  2. Dynamic Organ & Agentic Schema Router (`DynamicOrganSchemaRouter`):
+       Keeps the static `SYSTEM_PROMPT` compact (~750 tokens instead of ~4,100)
+       so llama-server Slot-0 DeltaNet KV prefix caching stays > 95% warm across
+       turns, while injecting ONLY the top-K (0 to 6) turn-relevant organ and
+       PEGASUS agentic tool schemas into the per-turn user context block!
+       Explicitly named organs (e.g. "Organ_21_ModularInverse", "Pegasus_CodeMap")
+       are always force-included.
+
+Zero GPU VRAM. Strictly zero AI dashes.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+
+
+# Cached sparse Rademacher projection tables keyed by (in_dim, out_dim, seed)
+_PROJ_CACHE: dict[tuple[int, int, int], tuple[np.ndarray, np.ndarray]] = {}
+
+
+def _get_rademacher_table(in_dim: int, out_dim: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    key = (int(in_dim), int(out_dim), int(seed))
+    tbl = _PROJ_CACHE.get(key)
+    if tbl is None:
+        rng = np.random.default_rng(int(seed) + int(in_dim))
+        idx = rng.integers(0, int(out_dim), size=int(in_dim))
+        sgn = rng.choice(np.array([-1.0, 1.0], dtype=np.float32), size=int(in_dim))
+        tbl = (idx, sgn)
+        _PROJ_CACHE[key] = tbl
+    return tbl
+
+
+def project_vec_64d(vec: np.ndarray | list[float] | None, *, out_dim: int = 64, seed: int = 5301) -> np.ndarray:
+    """Fast cached deterministic sparse Rademacher projection to unit-norm 64D float32."""
+    if vec is None:
+        return np.zeros(out_dim, dtype=np.float32)
+    x = np.asarray(vec, dtype=np.float32).reshape(-1)
+    if x.size == 0 or not np.isfinite(x).all():
+        return np.zeros(out_dim, dtype=np.float32)
+    nrm = float(np.linalg.norm(x))
+    if nrm < 1e-8:
+        return np.zeros(out_dim, dtype=np.float32)
+    x = x / nrm
+    if x.size == out_dim:
+        return x.astype(np.float32, copy=True)
+    idx, sgn = _get_rademacher_table(x.size, out_dim, seed)
+    proj = np.zeros(out_dim, dtype=np.float32)
+    np.add.at(proj, idx, x * sgn)
+    pn = float(np.linalg.norm(proj))
+    if pn > 1e-8:
+        proj /= pn
+    return proj
+
+
+def project_text_64d(text: str, *, out_dim: int = 64) -> np.ndarray:
+    """Fast deterministic 64D signed SHA-256 unigram+bigram Rademacher projection."""
+    toks = re.findall(r"[a-z0-9_]{2,}", str(text or "").lower())
+    vec = np.zeros(out_dim, dtype=np.float32)
+    if not toks:
+        return vec
+    grams = list(toks) + [f"{toks[i]}_{toks[i + 1]}" for i in range(len(toks) - 1)]
+    mask = out_dim - 1
+    is_pow2 = (out_dim & mask) == 0
+    for g in grams[:160]:
+        h = hashlib.sha256(g.encode("utf-8")).digest()
+        idx = (h[0] & mask) if is_pow2 else (h[0] % out_dim)
+        sign = 1.0 if (h[1] & 1) else -1.0
+        vec[idx] += sign
+    nrm = float(np.linalg.norm(vec))
+    if nrm > 1e-8:
+        vec /= nrm
+    return vec
+
+
+def cosine_64d(a: np.ndarray | None, b: np.ndarray | None) -> float:
+    if a is None or b is None:
+        return 0.0
+    va = np.asarray(a, dtype=np.float32).reshape(-1)
+    vb = np.asarray(b, dtype=np.float32).reshape(-1)
+    if va.size != vb.size or va.size == 0:
+        return 0.0
+    na = float(np.linalg.norm(va))
+    nb = float(np.linalg.norm(vb))
+    if na < 1e-8 or nb < 1e-8:
+        return 0.0
+    return float(np.clip(np.dot(va, vb) / (na * nb), -1.0, 1.0))
+
+
+@dataclass
+class TurnState64D:
+    """Single-pass 64D CPU representation shared by Organs 52, 53, 54, 55, and schema router."""
+    q64: np.ndarray
+    m64: np.ndarray
+    t64: np.ndarray
+    fused64: np.ndarray
+    has_qwen: bool
+    has_mamba: bool
+    cross_bus_cos: float
+    frame_sha: str
+    elapsed_us: float
+    domain: str = "GENERAL"
+    register: str = "ANALYTICAL"
+
+    def to_compact_dict(self) -> dict[str, Any]:
+        return {
+            "dim": int(self.fused64.size),
+            "has_qwen": self.has_qwen,
+            "has_mamba": self.has_mamba,
+            "cross_bus_cos": round(self.cross_bus_cos, 4),
+            "frame_sha": self.frame_sha,
+            "elapsed_us": round(self.elapsed_us, 1),
+            "domain": self.domain,
+            "register": self.register,
+        }
+
+
+class UnifiedCognitiveBus64D:
+    """
+    Shared 64D CPU Cognitive Bus unifying Organs 52, 53, 54, and 55 on one
+    cached single-pass projection pipeline (0 MB GPU VRAM).
+    """
+
+    def __init__(self, *, dim: int = 64) -> None:
+        self.dim = int(dim)
+        self.frames_encoded: int = 0
+        self.total_encode_us: float = 0.0
+        self.last_frame: TurnState64D | None = None
+        self.last_route_stats: dict[str, Any] = {}
+
+    def encode_turn(
+        self,
+        user_message: str,
+        *,
+        qwen_emb: np.ndarray | None = None,
+        mamba_emb: np.ndarray | None = None,
+        domain: str = "GENERAL",
+        register: str = "ANALYTICAL",
+    ) -> TurnState64D:
+        t0 = time.perf_counter()
+        has_q = qwen_emb is not None and np.asarray(qwen_emb).size > 0
+        has_m = mamba_emb is not None and np.asarray(mamba_emb).size > 0
+        q64 = project_vec_64d(qwen_emb, out_dim=self.dim, seed=5301) if has_q else np.zeros(self.dim, dtype=np.float32)
+        m64 = project_vec_64d(mamba_emb, out_dim=self.dim, seed=5377) if has_m else np.zeros(self.dim, dtype=np.float32)
+        t64 = project_text_64d(user_message, out_dim=self.dim)
+
+        fused = np.zeros(self.dim, dtype=np.float32)
+        if has_q:
+            fused += 0.45 * q64
+        if has_m:
+            fused += 0.35 * m64
+        fused += (0.20 if (has_q or has_m) else 1.0) * t64
+        fn = float(np.linalg.norm(fused))
+        if fn > 1e-8:
+            fused /= fn
+
+        cross_cos = cosine_64d(q64, m64) if (has_q and has_m) else 0.0
+        sha_in = fused.tobytes() + str(domain).encode("utf-8")
+        frame_sha = hashlib.sha256(sha_in).hexdigest()[:12]
+        elapsed_us = (time.perf_counter() - t0) * 1e6
+
+        frame = TurnState64D(
+            q64=q64,
+            m64=m64,
+            t64=t64,
+            fused64=fused,
+            has_qwen=has_q,
+            has_mamba=has_m,
+            cross_bus_cos=cross_cos,
+            frame_sha=frame_sha,
+            elapsed_us=elapsed_us,
+            domain=str(domain or "GENERAL").upper(),
+            register=str(register or "ANALYTICAL").upper(),
+        )
+        self.frames_encoded += 1
+        self.total_encode_us += elapsed_us
+        self.last_frame = frame
+        return frame
+
+    def snapshot(self) -> dict[str, Any]:
+        avg_us = (self.total_encode_us / self.frames_encoded) if self.frames_encoded > 0 else 0.0
+        return {
+            "bus": "UnifiedCognitiveBus64D",
+            "dim": self.dim,
+            "gpu_vram_mb": 0.0,
+            "frames_encoded": self.frames_encoded,
+            "avg_encode_us": round(avg_us, 1),
+            "cached_projection_tables": len(_PROJ_CACHE),
+            "last_frame": self.last_frame.to_compact_dict() if self.last_frame else None,
+            "last_prompt_diet": dict(self.last_route_stats),
+        }
+
+
+# ---------------------------------------------------------------------------
+# Dynamic Prompt Diet: Lean Static Core + Per-Turn Dynamic Tool Schema Router
+# ---------------------------------------------------------------------------
+
+CORE_STATIC_SYSTEM_PROMPT = (
+    "You are Symbiote (SymbioteOS v31.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program. "
+    "Under the hood, two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
+    "(1) Qwen4-35B-A3B-CORTEX-v2 (35B total, 3B-active MoE, k=8 native routing on GPU via llama-server, -c 16384, "
+    "live token-entropy MRI, Law 27 + Law 34 adaptive thinking, Law 35 mid-thought CPU handoff, Law 26 cone-free MPU), and "
+    "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (48 layers, 0 MB GPU VRAM), unified by "
+    "Law 29 Conformal WireGuard, Law 30 Mondrian Venn-Abers + 3-Channel E-Detectors, Law 31 Temporal Cellular Sheaf Laplacian, "
+    "Law 32-33 Non-Exchangeable & Unknown-Shift Supermartingales, Law 36 Conformal Sleep Re-Anchoring, "
+    "Organs 43-56 (Hyperbolic alignment, lookahead, self-healing reflexion, injection guard, 6-level meta-arbiter, "
+    "typed composition, CORTEX spectral MRI, Helmholtz-Bessel cymatics, recursive self-model, episodic calibration, "
+    "shadow instinct, next-turn predictor, biological safe sleep), deterministic math/logic organs, 5 CPU Creative Studio organs, "
+    "and hardened read-only / human-approval-gated PEGASUS workspace agentic tools.\n\n"
+    "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
+    "- Speak like a sharp, warm, deeply clear human thinking partner in plain natural English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
+    "- Do NOT dump raw telemetry metrics, sensor variable names, or structured audit templates into ordinary conversation UNLESS the user asks to audit/inspect your system or an explicit Organ 18 RED Escalation contract is attached.\n"
+    "- Never claim biological consciousness or sentience, never mirror human emotional claims, and never flatter sycophantically.\n"
+    "- ZERO-HYPOCHONDRIA: Read WireGuard and Sheaf provenance literally. When WireGuard is CALM, do NOT claim a hijack occurred.\n"
+    "- ANTI-SPOOFING: NEVER write fake `[Verified Organ Receipt...]` banners in prose; only the server renders signed receipts.\n"
+    "- ARCHIVAL TELEMETRY: Prior turns' telemetry is archived in the Merkle DAG; never falsely retract earlier quoted telemetry.\n\n"
+    "NATIVE TOOL & ORGAN DISPATCH (Up to 4 Chained Hops per Turn):\n"
+    "When exact math, logic, graph search, visuals, live self-audit, or jailed workspace inspection/patch proposals are needed, "
+    "invoke a tool BEFORE answering by emitting ONE `<organ_call name=\"ToolName\">payload</organ_call>` tag. "
+    "Turn-relevant tool schemas appear in `[ACTIVE TOOL SCHEMAS]` when needed. "
+    "For normal conversation, brainstorming, or explanations, answer directly without emitting `<organ_call>`.\n"
+    "Optionally highlight 1 to 3 key short phrases in substantive replies using `[glow:insight]...[/glow]`, "
+    "`[glow:exact]...[/glow]` (verified facts only), `[glow:caution]...[/glow]`, or `[glow:resonance]...[/glow]`."
+)
+
+
+@dataclass(frozen=True)
+class ToolSchemaEntry:
+    name: str
+    category: str
+    keywords: tuple[str, ...]
+    schema_line: str
+    domains: tuple[str, ...] = ()
+
+
+BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
+    # Core Exact Compute & Logic
+    ToolSchemaEntry(
+        name="Organ16_PythonExec",
+        category="MATH",
+        keywords=("python", "compute", "calculate", "exact", "integral", "sum", "prime", "factor", "mod", "matrix", "determinant", "fraction", "probability", "equation", "solve", "verify", "recompute", "algorithm", "code", "script", "erdos", "diophantine", "conjecture", "proof", "divisors"),
+        domains=("MATH", "CODE", "LOGIC", "FINANCE"),
+        schema_line='  - `<organ_call name="Organ16_PythonExec">python code using exact int/Fraction/is_prime/factorint/bellman_ford/toposort_or_cycle that prints exact result</organ_call>`',
+    ),
+    ToolSchemaEntry(
+        name="Organ17_SAT_CSP",
+        category="LOGIC",
+        keywords=("schedule", "deploy", "before", "after", "constraint", "sat", "csp", "ordering", "topological", "cycle", "unsat", "sequence", "logic", "puzzle"),
+        domains=("LOGIC", "MATH"),
+        schema_line='  - `<organ_call name="Organ17_SAT_CSP">{"entities":["A","B","C"],"relations":[["A",">","B"],["B",">","C"]]}</organ_call>`',
+    ),
+    ToolSchemaEntry(
+        name="Organ19_DirectedGraph",
+        category="GRAPH",
+        keywords=("graph", "shortest path", "dijkstra", "route", "network", "node", "edge", "hop", "bellman", "arbitrage", "currency"),
+        domains=("MATH", "LOGIC"),
+        schema_line='  - `<organ_call name="Organ19_DirectedGraph">{"edges":[["A","B",5]],"start":"A","goal":"B"}</organ_call>`',
+    ),
+    ToolSchemaEntry(
+        name="Organ20_SE3Kinematics",
+        category="KINEMATICS",
+        keywords=("kinematics", "se3", "se(3)", "pitch", "yaw", "roll", "robot", "pose", "quaternion", "3d", "move_forward", "orientation"),
+        domains=("MATH",),
+        schema_line='  - `<organ_call name="Organ20_SE3Kinematics">{"ops":[["move_forward",4],["pitch_up",0]]}</organ_call>`',
+    ),
+    # Glass-Box Audit & Introspection Organs
+    ToolSchemaEntry(
+        name="Organ30_TelemetryAudit",
+        category="AUDIT",
+        keywords=("audit", "telemetry", "merkle", "consistency", "drift", "haircut", "organ 30", "organ30"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ30_TelemetryAudit">audit</organ_call>` (exact Law 26/30 consistency & Merkle chain audit)',
+    ),
+    ToolSchemaEntry(
+        name="Organ31_RouterXRay",
+        category="AUDIT",
+        keywords=("router", "svd", "atlas", "wire", "hijack", "moe", "expert", "xray", "x-ray", "organ 31", "organ31"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ31_RouterXRay">atlas</organ_call>` (MoE Router SVD Atlas & local Qwen4 wire health)',
+    ),
+    ToolSchemaEntry(
+        name="Organ50_CortexXRay",
+        category="AUDIT",
+        keywords=("cortex", "48-layer", "spectral", "mri", "marchenko", "pastur", "ellipsoid", "organ 50", "organ50"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ50_CortexXRay">scan</organ_call>` (live 48-layer Mamba SVD spectrum & token-entropy MRI)',
+    ),
+    ToolSchemaEntry(
+        name="Organ51_Cymatics",
+        category="AUDIT",
+        keywords=("cymatics", "chladni", "helmholtz", "bessel", "resonance", "standing wave", "organ 51", "organ51"),
+        domains=("AUDIT", "CREATIVE"),
+        schema_line='  - `<organ_call name="Organ51_Cymatics">resonance</organ_call>` (Helmholtz-Bessel Chladni cymatics + live PNG)',
+    ),
+    ToolSchemaEntry(
+        name="Organ52_SelfModel",
+        category="AUDIT",
+        keywords=("self model", "self-model", "counterfactual", "influence", "novelty", "prune", "organ 52", "organ52"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ52_SelfModel">audit</organ_call>` (counterfactual organ influence, lifecycle, & structural novelty)',
+    ),
+    ToolSchemaEntry(
+        name="Organ53_EpisodicMemory",
+        category="AUDIT",
+        keywords=("episodic", "recall", "past sessions", "memory", "organ 53", "organ53"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ53_EpisodicMemory">summary</organ_call>` (persistent Merkle episodic calibration memory)',
+    ),
+    ToolSchemaEntry(
+        name="Organ54_ShadowInstinct",
+        category="AUDIT",
+        keywords=("shadow", "instinct", "friction", "gestalt", "organ 54", "organ54"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ54_ShadowInstinct">status</organ_call>` (online CPU shadow-distilled instinct & friction stance)',
+    ),
+    ToolSchemaEntry(
+        name="Organ56_SleepConsolidation",
+        category="AUDIT",
+        keywords=("sleep", "dream", "consolidat", "barber", "epoch", "law 36", "organ 56", "organ56", "harness", "cocalibrat"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ56_SleepConsolidation">status</organ_call>` (live consolidation epoch, buffered episodes, Law 36 Barber gamma, & harness overrides)',
+    ),
+    # CPU Creative Studio (Organs 38-42)
+    ToolSchemaEntry(
+        name="Organ38_ChartPlotter",
+        category="CREATIVE",
+        keywords=("chart", "plot", "graph", "bar", "line", "scatter", "pie", "radar", "heatmap", "visualize data", "histogram"),
+        domains=("CREATIVE",),
+        schema_line='  - `<organ_call name="Organ38_ChartPlotter">{"type":"bar","title":"Chart","labels":["A","B"],"values":[10,25]}</organ_call>` (bar, hbar, grouped_bar, line, spline, multi_line, scatter, pie, radar, heatmap)',
+    ),
+    ToolSchemaEntry(
+        name="Organ39_DiagramSVG",
+        category="CREATIVE",
+        keywords=("diagram", "svg", "mindmap", "mind map", "flowchart", "architecture", "timeline", "draw", "visualiz"),
+        domains=("CREATIVE",),
+        schema_line='  - `<organ_call name="Organ39_DiagramSVG">{"mode":"architecture","title":"Diagram","center":"Core","branches":[{"label":"Layer","items":["A","B"]}]}</organ_call>` (mindmap, timeline, architecture, graph, flowchart, se3)',
+    ),
+    ToolSchemaEntry(
+        name="Organ40_ImageStudio",
+        category="CREATIVE",
+        keywords=("image", "art", "artwork", "picture", "render", "fractal", "nebula", "aurora", "voronoi", "png", "illustration"),
+        domains=("CREATIVE",),
+        schema_line='  - `<organ_call name="Organ40_ImageStudio">{"preset":"cosmic_horizon","title":"Title","palette":"hyperion","width":720,"height":450}</organ_call>` (cosmic_horizon, aurora_landscape, crystalline_voronoi, strange_attractor, fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula)',
+    ),
+    ToolSchemaEntry(
+        name="Organ41_InteractiveWidget",
+        category="CREATIVE",
+        keywords=("widget", "simulator", "interactive", "sandbox", "orbital", "html", "simulation", "demo"),
+        domains=("CREATIVE",),
+        schema_line='  - `<organ_call name="Organ41_InteractiveWidget">{"template":"orbital_sim","title":"Simulator","height":360}</organ_call>` (conformal_explorer, orbital_sim, particle_sandbox, or custom html)',
+    ),
+    ToolSchemaEntry(
+        name="Organ42_CreativeCanvas",
+        category="CREATIVE",
+        keywords=("slide", "slides", "deck", "presentation", "storyboard", "pitch", "canvas"),
+        domains=("CREATIVE",),
+        schema_line='  - `<organ_call name="Organ42_CreativeCanvas">{"title":"Deck","slides":[{"kicker":"01","title":"Slide","bullets":["Point"]}]}</organ_call>` (interactive multi-slide glass deck)',
+    ),
+    # Ported Hardened PEGASUS Agentic Workspace & System Tools
+    ToolSchemaEntry(
+        name="Pegasus_ProjectTree",
+        category="AGENTIC",
+        keywords=("tree", "files", "directory", "folder", "repo", "codebase", "project", "workspace", "structure", "pegasus", "list files"),
+        domains=("CODE", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Pegasus_ProjectTree">{"subpath":"","max_entries":100}</organ_call>` (jailed bounded project file tree, excludes secrets/symlinks)',
+    ),
+    ToolSchemaEntry(
+        name="Pegasus_ReadText",
+        category="AGENTIC",
+        keywords=("read file", "open file", "inspect file", "source code", "line", "module", "file", "workspace", "pegasus", "codebase", "read"),
+        domains=("CODE", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Pegasus_ReadText">{"path":"symbioteos/server.py","start_line":1,"end_line":80}</organ_call>` (jailed exact line-ranged read with SHA-256 receipt)',
+    ),
+    ToolSchemaEntry(
+        name="Pegasus_SearchText",
+        category="AGENTIC",
+        keywords=("search", "grep", "find", "where is", "defined", "reference", "codebase", "workspace", "pegasus", "function", "class"),
+        domains=("CODE", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Pegasus_SearchText">{"query":"pattern","subpath":"","max_hits":20,"is_regex":false}</organ_call>` (jailed fast code/text search)',
+    ),
+    ToolSchemaEntry(
+        name="Pegasus_CodeMap",
+        category="AGENTIC",
+        keywords=("codemap", "code map", "ast", "symbols", "classes", "functions", "imports", "outline", "inspect", "module", "pegasus", "architecture"),
+        domains=("CODE", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Pegasus_CodeMap">{"path":"symbioteos/workspace_agent.py"}</organ_call>` (pure-CPU Python AST symbol map: classes, functions, signatures, imports)',
+    ),
+    ToolSchemaEntry(
+        name="Pegasus_Monitor",
+        category="AGENTIC",
+        keywords=("monitor", "cpu", "ram", "memory", "disk", "gpu", "hardware", "machine", "health", "process", "llama-server", "system resources", "pegasus"),
+        domains=("AUDIT", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Pegasus_Monitor">status</organ_call>` (read-only live host telemetry: CPU %, RAM GB, Disk GB, llama-server health, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Pegasus_ProposePatch",
+        category="AGENTIC",
+        keywords=("patch", "edit", "modify", "fix", "refactor", "change code", "diff", "update file", "propose", "write", "pegasus"),
+        domains=("CODE", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Pegasus_ProposePatch">{"path":"rel/file.py","old_text":"exact old","new_text":"exact new","expected_outcome":"why","confidence":0.9,"confidence_basis":"verified via ReadText"}</organ_call>` (queues human-approval unified diff with SHA-256 lock; NEVER writes disk silently!)',
+    ),
+    ToolSchemaEntry(
+        name="Pegasus_SafeCheck",
+        category="AGENTIC",
+        keywords=("pytest", "test", "tests", "compile", "syntax", "verify code", "check", "lint", "pegasus"),
+        domains=("CODE", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Pegasus_SafeCheck">{"mode":"py_compile","path":"symbioteos/server.py"}</organ_call>` OR `{"mode":"pytest","target":"tests/test_symbioteos_core.py","k":"test_name"}` (allowlisted CPU-only verification)',
+    ),
+)
+
+
+class DynamicOrganSchemaRouter:
+    """
+    Selects ONLY the top-K (0 to max_tools) turn-relevant tool/organ schemas
+    for per-turn injection into the user prompt block, keeping the static
+    system prompt lean (~750 tokens) so Slot-0 KV prefix caching stays warm.
+    """
+
+    @staticmethod
+    def estimate_tokens(text: str) -> int:
+        return max(1, (len(str(text or "")) + 3) // 4)
+
+    @classmethod
+    def select_schemas(
+        cls,
+        user_message: str,
+        *,
+        prompt_domain: str = "GENERAL",
+        register: str = "ANALYTICAL",
+        genesis_organs: list[dict[str, Any]] | None = None,
+        is_audit_query: bool = False,
+        instinct_p_organ: float = 0.0,
+        max_tools: int = 6,
+    ) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        low = str(user_message or "").lower()
+        dom = str(prompt_domain or "GENERAL").upper()
+        reg = str(register or "ANALYTICAL").upper()
+
+        scored: list[tuple[float, str, str]] = []  # (score, name, line)
+        forced_names: set[str] = set()
+
+        # 1. Score built-in & PEGASUS tools
+        for entry in BUILTIN_TOOL_SCHEMAS:
+            nm_low = entry.name.lower()
+            explicit = (nm_low in low) or (nm_low.replace("_", " ") in low)
+            score = 0.0
+            if explicit:
+                score += 100.0
+                forced_names.add(entry.name)
+            kw_hits = sum(1 for kw in entry.keywords if kw in low)
+            if kw_hits > 0:
+                score += 3.0 * kw_hits
+            if dom in entry.domains:
+                score += 1.5
+            if is_audit_query and entry.category == "AUDIT":
+                score += 2.2
+            if entry.name == "Organ16_PythonExec" and (
+                dom in ("MATH", "FINANCE", "LOGIC") or instinct_p_organ >= 0.65 or re.search(r"\d+\s*[\^\*\+\-/]\s*\d+", low)
+            ):
+                score += 3.5
+            if score >= 2.5:
+                scored.append((score, entry.name, entry.schema_line))
+
+        # 2. Score persistent OBP-QR-1.0 Genesis organs (Organ_21+)
+        for g in (genesis_organs or [])[-20:]:
+            gname = str(g.get("name", "")).strip()
+            gspec = str(g.get("spec", "")).strip()
+            if not gname:
+                continue
+            g_low = gname.lower()
+            explicit = (g_low in low) or (g_low.replace("_", " ") in low)
+            # Also match "organ 21" / "organ_21" pattern
+            m_num = re.search(r"organ[_\s]?(\d+)", g_low)
+            if m_num and re.search(rf"\borgan[_\s]?{m_num.group(1)}\b", low):
+                explicit = True
+            score = 100.0 if explicit else 0.0
+            if explicit:
+                forced_names.add(gname)
+            spec_toks = {t for t in re.findall(r"[a-z]{4,}", f"{gname.replace('_', ' ')} {gspec}".lower()) if t not in ("organ", "exact", "solve", "accepts", "tuple", "returns", "compute", "input", "output", "deterministic")}
+            msg_toks = set(re.findall(r"[a-z]{4,}", low))
+            overlap = len(spec_toks & msg_toks)
+            if overlap >= 1:
+                score += 2.6 * overlap
+            if score >= 2.6:
+                exs = re.findall(r"assert\s+[^\n]*?solve\((.+?)\)\s*==", str(g.get("code", "")))
+                ex_hint = (" | ex: " + ", ".join(f"`{e[:44]}`" for e in exs[:2])) if exs else ""
+                line = f'  - `<organ_call name="{gname}">(arg_for_solve)</organ_call>`: {gspec[:140]}{ex_hint}'
+                scored.append((score, gname, line))
+
+        # On pure casual small talk with no explicit tool signals, inject ZERO tool schemas!
+        if reg == "CASUAL" and not forced_names and not is_audit_query and dom == "GENERAL" and instinct_p_organ < 0.55:
+            scored = [item for item in scored if item[0] >= 6.0]
+
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        chosen: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        for sc, nm, line in scored:
+            if nm in seen:
+                continue
+            if len(chosen) >= max_tools and nm not in forced_names:
+                continue
+            seen.add(nm)
+            chosen.append((nm, line))
+
+        block = ""
+        if chosen:
+            block = (
+                "[ACTIVE TOOL SCHEMAS (Dynamic Prompt Diet, call via `<organ_call name=\"...\">payload</organ_call>` ONLY if needed)]:\n"
+                + "\n".join(line for _, line in chosen)
+            )
+        elapsed_us = (time.perf_counter() - t0) * 1e6
+        return {
+            "selected_tools": [nm for nm, _ in chosen],
+            "forced_tools": sorted(forced_names),
+            "schema_block": block,
+            "static_sys_tokens_est": cls.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT),
+            "dynamic_schema_tokens_est": cls.estimate_tokens(block) if block else 0,
+            "total_prompt_tokens_est": cls.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) + (cls.estimate_tokens(block) if block else 0),
+            "elapsed_us": round(elapsed_us, 1),
+        }

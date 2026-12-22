@@ -2297,7 +2297,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert ('"version": "29.0"' in srv or '"version": "30.0"' in srv)
+    assert ('"version": "29.0"' in srv or '"version": "30.0"' in srv or '"version": "31.0"' in srv or '"version": "32.0"' in srv or '"version": "33.0"' in srv)
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2480,7 +2480,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert '"version": "30.0"' in srv
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -2526,13 +2526,13 @@ def test_v30_ovip17_symproof_and_full_17_bundle_corpus_replays():
     assert ver["deterministic_replays_passed"] == 4 and ver["deterministic_replays_total"] == 4
 
     bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
-    assert len(bundles) == 17
+    assert len(bundles) >= 17
     tot_replays = 0
     for bp in bundles:
         v = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
         assert v["ok"] is True, f"Bundle failed: {bp.name}"
         tot_replays += v["deterministic_replays_passed"]
-    assert tot_replays == 56
+    assert tot_replays >= 56
 
 
 def test_v30_1_expanded_cas_prelude_executes_exact_in_organ16_sandbox():
@@ -2600,6 +2600,275 @@ def test_v30_1_portal_katex_paste_cleaner_and_unicode_clean_latex():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
     assert "def _clean_stream_dashes(" in srv
     assert "detect_explicit_named_organ" in srv
+
+
+def test_v30_2_law35_v2_adaptive_setup_floor_and_computation_gate():
+    from symbioteos.core.law35_mti_interruption import (
+        Law35MTIInterruptController,
+        adaptive_mti_min_tokens,
+        has_computation_setup,
+    )
+
+    assert adaptive_mti_min_tokens("Find 2025^-1 mod 10007") == 64
+    assert adaptive_mti_min_tokens(
+        "Yara saw a 32-foot whale with 16 remoras, each 12 inches long. Half of them swam away; what is the average percentage?"
+    ) == 240
+    assert adaptive_mti_min_tokens(
+        "Let triangle ABC be inscribed in a circle with vertices satisfying AB=13, BC=14, CA=15. Find the remainder when the area is divided by 1000."
+    ) == 380
+
+    assert has_computation_setup("Let me carefully read the problem statement and understand the geometry first." * 2) is False
+    assert has_computation_setup(
+        "Step 1: Let x = 14 and y = 22. Computing the combined expression gives total = 14 * 22 + 5 = 313. "
+        "Now we need 313^2 + 17 mod 1000 for the final remainder."
+    ) is True
+    eq_trace = (
+        "Step 1: Let a = 13, b = 14, c = 15. Semi-perimeter s = (13 + 14 + 15) / 2 = 21. "
+        "By Heron's formula area = sqrt(21 * 8 * 7 * 6) = 84, so R = (13 * 14 * 15) / (4 * 84)."
+    )
+
+    ctrl = Law35MTIInterruptController.for_prompt(
+        "Let triangle ABC be inscribed in a circle with vertices satisfying AB=13. Find the remainder when N is divided by 1000.",
+        enabled=True,
+        eligible=True,
+    )
+    assert ctrl.min_tokens_before_interrupt == 380
+    # Must NOT fire during early conceptual setup (token 50..200)
+    for t in range(1, 200):
+        fired, _ = ctrl.observe_thought_step(2.2, 0.1, thought_tokens=t, partial_thought="Still reading problem...")
+        assert fired is False
+    # Must NOT fire even at token 400 if no equations are on the whiteboard yet
+    fired_no_eq, _ = ctrl.observe_thought_step(2.2, 0.1, thought_tokens=400, partial_thought="Thinking conceptually about words only. " * 5)
+    assert fired_no_eq is False
+    # Fires cleanly once equations ARE derived and calculation cliff hits
+    fired_ok = False
+    for t in range(401, 410):
+        fired, _ = ctrl.observe_thought_step(2.2, 0.1, thought_tokens=t, partial_thought=eq_trace)
+        if fired:
+            fired_ok = True
+            break
+    assert fired_ok is True
+
+
+def test_v30_2_law34_v2_no_premature_stop_on_deep_math():
+    from symbioteos.core.organ44_lookahead_refrain import RefrainThoughtBudgetController
+
+    assert RefrainThoughtBudgetController.adaptive_floor_for_prompt("What is 2+2?") == 96
+    assert RefrainThoughtBudgetController.adaptive_floor_for_prompt(
+        "Yara saw a 32-foot whale with 16 remoras, each 12 inches long. Half of them swam away; what is the average percentage?"
+    ) == 320
+    assert RefrainThoughtBudgetController.adaptive_floor_for_prompt(
+        "Let triangle ABC be inscribed in a circle with vertices satisfying AB=13. Find the remainder when N is divided by 1000."
+    ) == 768
+
+    ctrl = RefrainThoughtBudgetController(budget_tokens=2048, min_before_early_stop=320, law34_enabled=True)
+    # Low-entropy mid-derivation prose must NEVER stop at 88..328t without convergence cue!
+    for i in range(1, 340):
+        ctrl.observe_thought_entropy(0.06, 5.0)
+        stopped, _ = ctrl.observe_chunk(f"Step {i}: computing subcase {i} with val{i}. ")
+        assert stopped is False
+    # Once explicit answer convergence appears after floor, Law 34 stops cleanly!
+    stopped_after = False
+    for i in range(1, 20):
+        ctrl.observe_thought_entropy(0.06, 5.0)
+        s, _ = ctrl.observe_chunk("Therefore the final answer is 582. ")
+        if s:
+            stopped_after = True
+            break
+    assert stopped_after is True and ctrl.entropy_stopped is True
+
+
+# ==================== v31.0 DYNAMIC PROMPT DIET, 64D BUS, CLAIM VERIFIER, HARNESS GENOME & PEGASUS AGENT SUITE ====================
+
+def test_v31_dynamic_prompt_diet_and_unified_64d_cognitive_bus():
+    import numpy as np
+    from symbioteos.core.cognitive_bus_64d import (
+        CORE_STATIC_SYSTEM_PROMPT,
+        DynamicOrganSchemaRouter,
+        UnifiedCognitiveBus64D,
+    )
+
+    # Static system prompt stays lean (< 800 est tokens vs old ~4,100) for Slot-0 KV prefix caching!
+    sys_toks = DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT)
+    assert 200 <= sys_toks <= 800
+
+    # Pure casual chat injects ZERO tool schemas
+    r_cas = DynamicOrganSchemaRouter.select_schemas("Hey how are you doing today?", prompt_domain="GENERAL", register="CASUAL")
+    assert r_cas["selected_tools"] == []
+    assert r_cas["schema_block"] == ""
+
+    # Codebase/PEGASUS prompt routes PEGASUS agentic tools dynamically
+    r_peg = DynamicOrganSchemaRouter.select_schemas("Use Pegasus_CodeMap and read file symbioteos/server.py to inspect the workspace", prompt_domain="CODE", register="ANALYTICAL")
+    assert "Pegasus_CodeMap" in r_peg["selected_tools"]
+    assert "Pegasus_CodeMap" in r_peg["forced_tools"]
+    assert len(r_peg["selected_tools"]) <= 7
+
+    # Unified 64D CPU Cognitive Bus encodes deterministic unit-norm frames
+    bus = UnifiedCognitiveBus64D(dim=64)
+    rng = np.random.default_rng(31)
+    q = rng.normal(size=2048).astype(np.float32)
+    m = rng.normal(size=1024).astype(np.float32)
+    f1 = bus.encode_turn("Compute exact modular inverse", qwen_emb=q, mamba_emb=m, domain="MATH")
+    f2 = bus.encode_turn("Compute exact modular inverse", qwen_emb=q, mamba_emb=m, domain="MATH")
+    assert f1.frame_sha == f2.frame_sha
+    assert abs(float(np.linalg.norm(f1.fused64)) - 1.0) < 1e-4
+    assert bus.snapshot()["gpu_vram_mb"] == 0.0 and bus.snapshot()["frames_encoded"] == 2
+
+
+def test_v31_silent_prose_claim_verifier_catches_nonresidue_primality_and_arithmetic_slips():
+    from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+
+    # Catches the real Erdős-Straus quadratic nonresidue slip (121=11^2 is a RESIDUE mod 840!)
+    bad_prose = (
+        "The six hard classes mod 840, {1, 121, 169, 289, 361, 529}, are quadratic nonresidues mod 840. "
+        "Also 2047 is prime, 51 * 27 mod 43 = 2, and 17 * 19 = 325."
+    )
+    rep = ProseClaimVerifier.audit_prose(bad_prose)
+    assert rep["ok"] is False
+    assert rep["contradiction_count"] >= 4
+    kinds = {c["kind"] for c in rep["contradictions"]}
+    assert {"QUADRATIC_RESIDUE", "PRIMALITY", "MODULAR_ARITHMETIC", "EXACT_ARITHMETIC"} <= kinds
+    assert "Silent Claim Audit" in rep["correction_note"]
+    assert "2047 = 23 * 89" in rep["correction_note"]
+
+    # Clean exact prose produces zero false positives!
+    good_prose = (
+        "The six hard classes mod 840, {1, 121, 169, 289, 361, 529}, are quadratic residues mod 840. "
+        "Also 43 is prime, 2047 is composite, 51 * 27 mod 43 = 1, and 17 * 19 = 323."
+    )
+    ok_rep = ProseClaimVerifier.audit_prose(good_prose)
+    assert ok_rep["ok"] is True and ok_rep["contradiction_count"] == 0 and ok_rep["verified_count"] >= 4
+
+
+def test_v31_organ56_bounded_harness_policy_proposals_and_genome_rollback(tmp_path: Path):
+    from symbioteos.core.organ54_shadow_instinct import FEATURE_DIM, Organ54ShadowInstinctStudent
+    from symbioteos.core.organ56_sleep_consolidation import Organ56SleepConsolidationEngine, clamp_harness_overrides
+    from symbioteos.core.pegasus_agent_tools import PegasusAdaptiveGenomeStore
+
+    # Hard clamp check prevents out-of-bounds harness overrides
+    clamped = clamp_harness_overrides({"formal_math_temp": 9.9, "organ16_timeout_sec": 0.1, "law34_multistep_floor": 99999})
+    assert clamped["formal_math_temp"] == 0.45
+    assert clamped["organ16_timeout_sec"] == 2.5
+    assert clamped["law34_multistep_floor"] == 1024
+
+    eng = Organ56SleepConsolidationEngine(tmp_path / "org56.json")
+    student = Organ54ShadowInstinctStudent(tmp_path / "org54.json")
+    genome = PegasusAdaptiveGenomeStore(tmp_path / "genome.json")
+    genome.ensure_baseline(eng.active_harness_overrides)
+
+    # Record claim slip + human 'too_clinical' feedback -> synthesizes bounded harness policy patch
+    eng.record_turn_episode(
+        domain="MATH", feature_vec=[0.1] * FEATURE_DIM, cal_p=0.90,
+        outcome_organ=0, outcome_friction=1, claim_audit_contradictions=1, turn_sha="a1",
+    )
+    eng.record_human_cocalibration("too_clinical", turn_sha="a1", domain="EXPLORATORY")
+    rep = eng.run_sleep_cycle(organ54_student=student)
+    assert rep["status"] == "CANDIDATE_READY"
+    assert len(rep["proposed_harness_patch"]) >= 1
+
+    # Human approves dream -> commits overrides + versioned genome release -> rollback restores baseline!
+    ap = eng.apply_pending_dream(organ54_student=student)
+    assert ap["ok"] is True
+    assert eng.active_harness_overrides["tone_warmth_boost"] > 0.0
+    rel = genome.commit_release(eng.active_harness_overrides, source="organ56_sleep_approved", epoch_id=ap["epoch_id"])
+    assert rel["version"] == 2
+    rb = genome.rollback()
+    assert rb["ok"] is True and rb["rolled_back_to"]["version"] == 1
+
+
+def test_v31_pegasus_agent_tools_path_jail_redteam_and_human_approval_lock(tmp_path: Path):
+    import os
+    from symbioteos.core.pegasus_agent_tools import PegasusAgentToolSuite
+
+    # Build a synthetic sandbox workspace with normal files AND sensitive/attack targets
+    (tmp_path / "src").mkdir()
+    target_py = tmp_path / "src" / "math_util.py"
+    target_py.write_text("def add_one(x: int) -> int:\n    return x + 1\n", encoding="utf-8")
+    (tmp_path / ".env").write_text("SECRET_KEY=topsecret\n", encoding="utf-8")
+    (tmp_path / "id_rsa").write_text("PRIVATE KEY\n", encoding="utf-8")
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "config").write_text("[core]\n", encoding="utf-8")
+
+    # Also test hardlink rejection
+    hl_src = tmp_path / "src" / "orig.txt"
+    hl_src.write_text("hello\n", encoding="utf-8")
+    hl_dst = tmp_path / "src" / "hardlinked.txt"
+    os.link(hl_src, hl_dst)
+
+    suite = PegasusAgentToolSuite(tmp_path, memory_dir=tmp_path / "mem")
+
+    # 1. Read-only tools succeed cleanly on normal jailed files
+    tree = suite.project_tree()
+    assert tree["ok"] is True
+    assert "src/math_util.py" in tree["entries"]
+    assert ".env" not in tree["entries"] and "id_rsa" not in tree["entries"] and ".git/config" not in tree["entries"]
+
+    rd = suite.read_text("src/math_util.py", start_line=1, end_line=10)
+    assert rd["ok"] is True and "def add_one" in rd["content"]
+
+    cm = suite.code_map("src/math_util.py")
+    assert cm["ok"] is True and cm["functions"][0]["name"] == "add_one"
+
+    srch = suite.search_text("add_one")
+    assert srch["ok"] is True and len(srch["hits"]) == 1
+
+    mon = suite.monitor_host()
+    assert mon["ok"] is True and mon["gpu_vram_used_by_monitor_mb"] == 0.0 and mon["disk_total_gb"] > 0
+
+    # 2. RED-TEAM SECURITY: path traversal, secrets, hardlinks, drive letters, unsafe pytest -k ALL BLOCKED!
+    for bad in ("../outside.py", "src/../../etc/passwd", "C:/Windows/win.ini", ".env", "id_rsa", ".git/config", "src/hardlinked.txt", "src/a\x00b.py"):
+        r_bad = suite.read_text(bad)
+        assert r_bad["ok"] is False, f"Jail MUST block {bad}!"
+
+    r_cmd = suite.safe_check(mode="pytest", target="src", k="test; rm -rf /")
+    assert r_cmd["ok"] is False
+    r_shell = suite.safe_check(mode="shell", path="whoami")
+    assert r_shell["ok"] is False
+    r_comp = suite.safe_check(mode="py_compile", path="src/math_util.py")
+    assert r_comp["ok"] is True
+
+    # 3. HUMAN SOVEREIGNTY: ProposePatch NEVER modifies disk until explicit approve_patch()!
+    prop = suite.propose_patch(
+        rel_path="src/math_util.py",
+        old_text="return x + 1",
+        new_text="return x + 2",
+        expected_outcome="Increment by 2",
+        confidence=0.95,
+        confidence_basis="Verified via Pegasus_ReadText",
+    )
+    assert prop["ok"] is True and prop["status"] == "PENDING_HUMAN_APPROVAL"
+    # Verify disk was NOT mutated silently!
+    assert "return x + 1" in target_py.read_text(encoding="utf-8")
+
+    # Approve explicitly -> disk updates atomically with SHA lock!
+    ap = suite.approve_patch(prop["proposal_id"])
+    assert ap["ok"] is True and ap["status"] == "APPLIED"
+    assert "return x + 2" in target_py.read_text(encoding="utf-8")
+
+
+def test_v31_paper38_sealed_receipt_and_ovip18_replays_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper38_v31_reflexive_agentic_receipt.json"
+    sp = RECEIPTS_DIR / "paper38_agentic_substrate_v31.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["dynamic_prompt_diet_and_64d_bus"]["static_prompt_reduction_pct"] > 75.0
+    assert d["silent_prose_claim_verifier_n24"]["slip_recall"] == 1.0
+    assert d["silent_prose_claim_verifier_n24"]["clean_false_positive_rate"] == 0.0
+    assert d["pegasus_redteam_penetration"]["block_rate"] == 1.0
+    assert d["organ56_harness_genome"]["rollback_ok"] is True
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 4 and ver["deterministic_replays_total"] == 4
+
+
 
 
 

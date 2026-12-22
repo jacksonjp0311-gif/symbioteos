@@ -1,11 +1,11 @@
-# SymbioteOS v30.0 (Organ 56 Biological Safe Sleep Consolidation, Law 36 Conformal Epoch Re-Anchoring & Symbiotic Thinking Buffer)
+# SymbioteOS v31.0 (Reflexive Agentic Substrate, Dynamic Prompt Diet, Silent Claim Verifier & Hardened PEGASUS Integration)
 
 **A self-auditing, security-hardened, living-organism multi-species Glass-Box cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
 
-- **Documentation & Live Papers XIII-XXXVII:** https://jacksonjp0311-gif.github.io/symbioteos/
+- **Documentation & Live Papers XIII-XXXVIII:** https://jacksonjp0311-gif.github.io/symbioteos/
 - **Synchronized Model & Socket Weights (Hugging Face):** https://huggingface.co/unifiedenergy11/SymbioteAI
 - **Foundational Lineage (CORTEX Papers I-XII):** https://jacksonjp0311-gif.github.io/symbioteos/cortex-archive.html
-- **Portable OVIP Proof Bundles (17 `.symproof.json`, 56/56 sandboxed replays):** [`paper17`](receipts/paper17_20model_moe_atlas.symproof.json) | [`paper22`](receipts/paper22_law28_alignment.symproof.json) | [`paper23`](receipts/paper23_multimodal_visuals.symproof.json) | [`paper24`](receipts/paper24_law29_conformal.symproof.json) | [`paper25`](receipts/paper25_law30_mondrian_sr.symproof.json) | [`paper26`](receipts/paper26_organ43_hyperbolic.symproof.json) | [`paper27`](receipts/paper27_organ44_lookahead_refrain.symproof.json) | [`paper28`](receipts/paper28_organ45_reflexion_crucible.symproof.json) | [`paper29`](receipts/paper29_law31_cellular_sheaf.symproof.json) | [`paper30`](receipts/paper30_law32_v23.symproof.json) | [`paper31`](receipts/paper31_law33_v24.symproof.json) | [`paper32`](receipts/paper32_organ50_v25.symproof.json) | [`paper33`](receipts/paper33_cymatics_v26.symproof.json) | [`paper34`](receipts/paper34_frontier_v27.symproof.json) | [`paper35`](receipts/paper35_resonance_v28.symproof.json) | [`paper36`](receipts/paper36_law35_math500_v29.symproof.json) | [`paper37`](receipts/paper37_sleep_consolidation_v30.symproof.json)
+- **Portable OVIP Proof Bundles (18 `.symproof.json`, 60/60 sandboxed replays):** [`paper17`](receipts/paper17_20model_moe_atlas.symproof.json) | [`paper22`](receipts/paper22_law28_alignment.symproof.json) | [`paper23`](receipts/paper23_multimodal_visuals.symproof.json) | [`paper24`](receipts/paper24_law29_conformal.symproof.json) | [`paper25`](receipts/paper25_law30_mondrian_sr.symproof.json) | [`paper26`](receipts/paper26_organ43_hyperbolic.symproof.json) | [`paper27`](receipts/paper27_organ44_lookahead_refrain.symproof.json) | [`paper28`](receipts/paper28_organ45_reflexion_crucible.symproof.json) | [`paper29`](receipts/paper29_law31_cellular_sheaf.symproof.json) | [`paper30`](receipts/paper30_law32_v23.symproof.json) | [`paper31`](receipts/paper31_law33_v24.symproof.json) | [`paper32`](receipts/paper32_organ50_v25.symproof.json) | [`paper33`](receipts/paper33_cymatics_v26.symproof.json) | [`paper34`](receipts/paper34_frontier_v27.symproof.json) | [`paper35`](receipts/paper35_resonance_v28.symproof.json) | [`paper36`](receipts/paper36_law35_math500_v29.symproof.json) | [`paper37`](receipts/paper37_sleep_consolidation_v30.symproof.json) | [`paper38`](receipts/paper38_agentic_substrate_v31.symproof.json)
 
 ---
 
@@ -63,6 +63,7 @@ Every figure below is computed directly from reproducible scripts in `experiment
 | **Paper XXXV** | Domain-Conditioned Law 33, Organ 53 Episodic, Organ 54 CPU Shadow Instinct & Living Typography (`v28.0`) | Global Law 33 `20/20` casual spillover / cold-start Brier `0.170` & `0.125` / static prose | **`0/20` spillover (`0.00%` FWER null, `100%` recall) / Organ 54 Brier `0.043` (`-74.6%`) & `0.021` (`-83.4%`, `p=0.0005`, `0.82ms`, `0 MB` VRAM) / Organ 53 `p=0.0005` / `20/20` glow XSS blocked** | [`paper35_v28_cognitive_resonance_receipt.json`](receipts/paper35_v28_cognitive_resonance_receipt.json) |
 | **Paper XXXVI** | Law 35 Mid-Thought MTI Organ Interruption & Paired `MATH-500` `N=40` Proof (`v29.0`) | Fixed `2048t` Deep OFF (`31/40` `77.5%`, `601.0t`, `39.15s`) | **`33/40` (`82.5%`, `+5.0 pp`, `p=0.6207`) / `77.5t` (`-87.10%`, `p=0.0005`) / `26.36s` (`1.485x`, `p=0.0005`) / MTI cliff subset `92.31%` (`12/13` CPU-verified at `63.9t`)** | [`paper36_v29_math500_law35_receipt.json`](receipts/paper36_v29_math500_law35_receipt.json) |
 | **Paper XXXVII** | Organ 56 Safe Sleep Consolidation, Law 36 Epoch Re-Anchoring & Live `EXPLORATORY` (`v30.0`) | Pre-sleep `0.2500` & Grok Low-H `0.2508` Brier / Un-anchored `100%` FPR | **`0.0952` Brier (`-61.93%` & `-62.05%`, `p=0.0005`, `1.48 ms` CPU) / `10/10` poison blocked / Law 36 `0.00%` FPR & `100%` recall / `8/8` `EXPLORATORY` (`0` slips) & `4/4` live checks** | [`paper37_v30_sleep_consolidation_receipt.json`](receipts/paper37_v30_sleep_consolidation_receipt.json) |
+| **Paper XXXVIII** | Reflexive Agentic Substrate, Dynamic Prompt Diet, Claim Audit & PEGASUS Port (`v31.0`) | Static `4,120t` prompt / unchecked math prose / raw workspace paths | **`711t` static (`-82.74%`, `45.8 tok/s` live, `52.2 us` 64D bus) / `12/12` (100%) slip recall & `0/12` FPR (`p=0.00025`) / `12/12` PEGASUS red-team blocked + SHA genome rollback** | [`paper38_v31_reflexive_agentic_receipt.json`](receipts/paper38_v31_reflexive_agentic_receipt.json) |
 
 ---
 
@@ -91,6 +92,7 @@ python -m symbioteos verify-proof receipts/paper34_frontier_v27.symproof.json
 python -m symbioteos verify-proof receipts/paper35_resonance_v28.symproof.json
 python -m symbioteos verify-proof receipts/paper36_law35_math500_v29.symproof.json
 python -m symbioteos verify-proof receipts/paper37_sleep_consolidation_v30.symproof.json
+python -m symbioteos verify-proof receipts/paper38_agentic_substrate_v31.symproof.json
 
 # Profile hardware safety policy, verify all 15 QR organs & run 110 offline pytest checks
 python -m symbioteos doctor

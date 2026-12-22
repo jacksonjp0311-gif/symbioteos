@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""
+SymbioteOS Automated Release Security, Privacy, Zero-AI-Dash & OVIP Gate
+========================================================================
+Runs deterministically on CPU (0 MB GPU VRAM) before EVERY git commit/push:
+  1. Zero-PII / Personal Path / Secret Leak Scan across all publishable files
+  2. Zero-AI-Dash Hygiene Check on modified/new docs, UI, and core modules
+  3. Static RCE & XSS Audit (`shell=True`, unsafe `eval`, unescaped DOM handlers)
+  4. Full OVIP Proof Bundle Replay Verification across all `receipts/*.symproof.json`
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+os.environ["HIP_VISIBLE_DEVICES"] = ""
+os.environ["CUDA_VISIBLE_DEVICES"] = ""
+os.environ["ROCR_VISIBLE_DEVICES"] = ""
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+
+from symbioteos.core.ovip_protocol_v14 import SymProofBundle
+
+SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv", "scratch", "memory", "media"}
+SCAN_EXTS = {".py", ".md", ".html", ".json", ".js", ".toml", ".css", ".yml", ".yaml", ".txt"}
+
+PII_PATTERNS = [
+    ("WINDOWS_USER_PATH", re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+[A-Za-z0-9._-]+", re.I)),
+    ("PRIVATE_KEY_HEADER", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("GITHUB_TOKEN", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b")),
+    ("HF_TOKEN", re.compile(r"\bhf_[A-Za-z0-9]{20,}\b")),
+    ("AWS_ACCESS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("OPENAI_KEY", re.compile(r"\bsk-[A-Za-z0-9]{24,}\b")),
+]
+
+# Files allowed to mention security/path-jail test fixtures or em-dash stripping logic
+DASH_EXEMPT = {
+    "symbioteos/server.py",
+    "symbioteos/portal/index.html",
+    "tests/test_symbioteos_core.py",
+    "scripts/security_release_gate.py",
+}
+
+
+def iter_repo_files():
+    for dirpath, dirnames, filenames in os.walk(REPO):
+        dp = Path(dirpath)
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        for fn in sorted(filenames):
+            p = dp / fn
+            if p.suffix.lower() not in SCAN_EXTS:
+                continue
+            yield p, p.relative_to(REPO).as_posix()
+
+
+def main() -> int:
+    findings: list[str] = []
+    files_scanned = 0
+
+    for fp, rel in iter_repo_files():
+        files_scanned += 1
+        try:
+            txt = fp.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+
+        # 1. Zero-PII / Secret scan
+        if rel != "scripts/security_release_gate.py":
+            for kind, pat in PII_PATTERNS:
+                m = pat.search(txt)
+                if m:
+                    # Allow explicit synthetic test strings in unit tests if clearly not real username
+                    matched = m.group(0)
+                    if kind == "WINDOWS_USER_PATH" and rel.startswith("tests/") and "jacks" not in matched.lower():
+                        continue
+                    findings.append(f"[PII/SECRET:{kind}] {rel}: {matched[:40]}")
+
+        # 2. Static RCE scan inside symbioteos/
+        if rel.startswith("symbioteos/") and fp.suffix == ".py":
+            if re.search(r"shell\s*=\s*True", txt):
+                findings.append(f"[RCE:shell=True] {rel}")
+            if rel not in (
+                "symbioteos/core/organ16_python_exec.py",
+                "symbioteos/core/organ_genesis.py",
+                "symbioteos/core/symproof_ovip.py",
+                "symbioteos/core/pegasus_agent_tools.py",
+                "symbioteos/core/ncpu_coprocessor.py",
+            ):
+                if re.search(r"(?<![A-Za-z0-9_.])\beval\s*\(", txt):
+                    findings.append(f"[RCE:raw_eval] {rel}")
+
+        # 3. Portal XSS / unsafe inline handler scan
+        if rel == "symbioteos/portal/index.html":
+            if re.search(r"\bnew\s+Function\s*\(", txt):
+                findings.append("[XSS:new_Function] symbioteos/portal/index.html")
+            if re.search(r'onclick="[^"]*\$\{', txt):
+                findings.append("[XSS:interpolated_onclick] symbioteos/portal/index.html")
+
+        # 4. Zero AI dash check on v31+ core modules & new papers
+        if rel in (
+            "symbioteos/core/cognitive_bus_64d.py",
+            "symbioteos/core/prose_claim_verifier.py",
+            "symbioteos/core/pegasus_agent_tools.py",
+            "symbioteos/core/organ56_sleep_consolidation.py",
+            "symbioteos/core/organ57_trajectory_foresight.py",
+            "symbioteos/core/organ58_verified_missions.py",
+            "docs/PAPER_XXXVIII_V31_REFLEXIVE_AGENTIC_SUBSTRATE.md",
+            "docs/PAPER_XXXIX_V32_TRAJECTORY_FORESIGHT_ALIENWARE.md",
+            "docs/PAPER_XL_V33_AUTONOMOUS_VERIFIED_MISSIONS.md",
+        ):
+            if "\u2014" in txt or "\u2013" in txt or "&mdash;" in txt or "&ndash;" in txt:
+                findings.append(f"[HYGIENE:AI_DASH] {rel}")
+
+    # 5. Replay ALL OVIP proof bundles
+    ovip_files = sorted((REPO / "receipts").glob("*.symproof.json"))
+    ovip_passed = 0
+    replays_passed = 0
+    replays_total = 0
+    for bf in ovip_files:
+        try:
+            ver = SymProofBundle.verify(json.loads(bf.read_text(encoding="utf-8")), replay_checks=True)
+            replays_passed += int(ver.get("deterministic_replays_passed", 0))
+            replays_total += int(ver.get("deterministic_replays_total", 0))
+            if ver.get("ok") and ver.get("sha256_valid"):
+                ovip_passed += 1
+            else:
+                findings.append(f"[OVIP_FAIL] {bf.name}: {ver}")
+        except Exception as exc:
+            findings.append(f"[OVIP_ERR] {bf.name}: {exc}")
+
+    report = {
+        "ok": len(findings) == 0,
+        "files_scanned": files_scanned,
+        "ovip_bundles_verified": f"{ovip_passed}/{len(ovip_files)}",
+        "ovip_replays_verified": f"{replays_passed}/{replays_total}",
+        "findings_count": len(findings),
+        "findings": findings[:25],
+    }
+    print(json.dumps(report, indent=2))
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

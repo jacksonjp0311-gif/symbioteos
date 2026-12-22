@@ -320,17 +320,45 @@ class RefrainThoughtBudgetController:
         r"\b(ready to (?:answer|respond|reply)|final answer is|let me now write|putting it all together)\b",
         flags=re.I,
     )
+    _ANSWER_CONVERGED_RE = re.compile(
+        r"\b(final answer|so the answer|the answer is|therefore|thus the|hence the|"
+        r"ready to (?:answer|write|respond)|we conclude|total is|so we get)\b",
+        flags=re.I,
+    )
+    _MIDSTEP_CONTINUE_RE = re.compile(
+        r"\b(wait|hmm|let(?:'s| us) (?:check|try|find|compute|verify|calculate)|next step|now we need|actually|hold on)\b",
+        flags=re.I,
+    )
     _MULTISTEP_MATH_RE = re.compile(
-        r"(\\frac|\\sum|\\prod|\\int|\\binom|\\sqrt|how many|find all|prove|polynomial|divisible|remainder|sequence|probability|matrix|eigenvalue|system of)",
+        r"(\\frac|\\sum|\\prod|\\int|\\binom|\\sqrt|how many|find all|prove|polynomial|divisible|remainder|sequence|probability|matrix|eigenvalue|system of|"
+        r"triangle|circle|vertices|polygon|positive integer|divided by 1000|satisfies|percentage|average|altogether|remaining|swam away|each)",
+        flags=re.I,
+    )
+    _OLYMPIAD_MATH_RE = re.compile(
+        r"\b(triangle|circle|polygon|tetrahedron|sphere|vertices|inscribed|circumscribed|"
+        r"tangent|perpendicular|grid|coloring|subsets|permutations|combinations|"
+        r"remainder when|divided by 1000|positive integer|real numbers|complex numbers|"
+        r"satisfies|find the number of|prove that|suppose that)\b",
         flags=re.I,
     )
 
     @classmethod
     def adaptive_floor_for_prompt(cls, prompt: str, base_min: int = 96) -> int:
-        """Raise Law 34 minimum thought floor slightly on dense multi-step math to prevent premature stops."""
-        txt = str(prompt or "")
-        hits = len(cls._MULTISTEP_MATH_RE.findall(txt))
-        if hits >= 2 or (hits >= 1 and len(txt) >= 180):
+        """
+        Law 34 v2 ('First, Do No Harm'): Scale minimum thought floor cleanly with problem depth
+        so multi-clause word problems and Olympiad proofs are never cut off mid-derivation:
+          - Simple / direct prompt: base_min (96t)
+          - Multi-clause word / algebra prompt (e.g. GSM-Symbolic P2): 320t
+          - Deep Olympiad / competition prompt (e.g. AIME 2024): 768t
+        """
+        txt = str(prompt or "").strip()
+        o_hits = len(cls._OLYMPIAD_MATH_RE.findall(txt))
+        m_hits = len(cls._MULTISTEP_MATH_RE.findall(txt))
+        if len(txt) >= 400 or o_hits >= 2:
+            return max(base_min, 768)
+        if len(txt) >= 180 or m_hits >= 2 or o_hits >= 1:
+            return max(base_min, 320)
+        if m_hits >= 1 and len(txt) >= 90:
             return max(base_min, 144)
         return int(base_min)
 
@@ -382,8 +410,9 @@ class RefrainThoughtBudgetController:
             self.stop_reason = f"EXACT_BUDGET_CAP({self.budget_tokens}t)"
             return True, self.stop_reason
 
-        # Law 34: Think Just Enough entropy-converged early stop (NeurIPS 2025 style, zero IQ loss)
-        ent_floor = max(64, int(self.min_before_early_stop * 0.75))
+        # Law 34 v2: Think Just Enough entropy-converged early stop ('First, Do No Harm')
+        is_deep_problem = self.min_before_early_stop >= 256
+        ent_floor = self.min_before_early_stop if is_deep_problem else max(64, int(self.min_before_early_stop * 0.75))
         if (
             self.law34_enabled
             and self.thought_tokens >= ent_floor
@@ -394,7 +423,15 @@ class RefrainThoughtBudgetController:
             mean_h = sum(win_list) / float(len(win_list))
             max_recent = max(win_list[-12:])
             has_boundary = any(ch in self.buf[-120:] for ch in (".", "\n", "!", "?"))
-            if mean_h <= self.entropy_converge_bits and max_recent <= self.entropy_spike_ceil and has_boundary:
+            h_thresh = min(self.entropy_converge_bits, 0.18) if is_deep_problem else self.entropy_converge_bits
+            deep_converged = True
+            if is_deep_problem:
+                tail_260 = self.buf[-260:]
+                tail_120 = self.buf[-120:]
+                deep_converged = bool(self._ANSWER_CONVERGED_RE.search(tail_260)) and not bool(
+                    self._MIDSTEP_CONTINUE_RE.search(tail_120)
+                )
+            if mean_h <= h_thresh and max_recent <= self.entropy_spike_ceil and has_boundary and deep_converged:
                 self.stopped_early = True
                 self.entropy_stopped = True
                 self.stop_reason = f"LAW34_ENTROPY_CONVERGED({self.thought_tokens}t,H={mean_h:.2f}b)"

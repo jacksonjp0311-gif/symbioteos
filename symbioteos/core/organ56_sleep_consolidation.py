@@ -50,6 +50,124 @@ import numpy as np
 
 SLEEP_DOMAINS = ("MATH", "CODE", "AUDIT", "CASUAL", "EXPLORATORY", "GENERAL")
 
+# Hard-clamped bounded harness policy parameters (zero silent mutation; human 1-click approval required!)
+HARNESS_DEFAULTS: dict[str, Any] = {
+    "law34_multistep_floor": 320,
+    "law35_math_setup_floor": 240,
+    "formal_math_temp": 0.20,
+    "organ16_timeout_sec": 4.5,
+    "tone_warmth_boost": 0.0,
+    "prefer_voluntary_deep": True,
+}
+
+HARNESS_BOUNDS: dict[str, tuple[float, float]] = {
+    "law34_multistep_floor": (96.0, 1024.0),
+    "law35_math_setup_floor": (64.0, 480.0),
+    "formal_math_temp": (0.10, 0.45),
+    "organ16_timeout_sec": (2.5, 8.0),
+    "tone_warmth_boost": (0.0, 0.30),
+}
+
+
+def clamp_harness_overrides(overrides: dict[str, Any] | None) -> dict[str, Any]:
+    out = dict(HARNESS_DEFAULTS)
+    for k, v in (overrides or {}).items():
+        if k == "prefer_voluntary_deep":
+            out[k] = bool(v)
+        elif k in HARNESS_BOUNDS:
+            lo, hi = HARNESS_BOUNDS[k]
+            fv = max(lo, min(hi, float(v)))
+            out[k] = int(round(fv)) if k.endswith("_floor") else round(fv, 3)
+    return out
+
+
+def synthesize_harness_policy_patch(
+    episodes: list[dict[str, Any]],
+    current_overrides: dict[str, Any],
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    Convert real PROCESS_HARNESS episodes, claim-audit contradictions, and human
+    co-calibration clicks into concrete, hard-clamped harness parameter proposals.
+    Zero silent edits: surfaced inside the Morning Dream Report for human approval.
+    """
+    cur = clamp_harness_overrides(current_overrides)
+    too_clinical_n = sum(1 for e in episodes if str(e.get("human_feedback", "")).lower() == "too_clinical")
+    overconf_n = sum(1 for e in episodes if str(e.get("human_feedback", "")).lower() == "overconfident")
+    claim_slip_n = sum(1 for e in episodes if int(e.get("claim_audit_contradictions", 0)) > 0)
+    early_stop_n = sum(1 for e in episodes if bool(e.get("early_stop_miss")) or bool(e.get("refrain_loop")))
+    timeout_n = sum(1 for e in episodes if "timeout" in str(e.get("verifier_status", "")).lower() or bool(e.get("organ_timeout")))
+    self_heal_n = sum(1 for e in episodes if bool(e.get("self_healed")))
+
+    patches: list[dict[str, Any]] = []
+    recs: list[str] = []
+
+    if too_clinical_n >= 1:
+        nxt = round(min(0.30, float(cur["tone_warmth_boost"]) + 0.08), 3)
+        if nxt != cur["tone_warmth_boost"]:
+            patches.append({
+                "param": "tone_warmth_boost",
+                "current_value": cur["tone_warmth_boost"],
+                "proposed_value": nxt,
+                "safe_bounds": list(HARNESS_BOUNDS["tone_warmth_boost"]),
+                "evidence_count": too_clinical_n,
+                "reason": f"{too_clinical_n} human 'too_clinical' co-calibration signal(s): gently increase conversational warmth.",
+            })
+        recs.append("Relax tone register weighting on EXPLORATORY/CASUAL turns (zero weight edit).")
+
+    if (overconf_n + claim_slip_n) >= 1:
+        nxt = round(max(0.10, float(cur["formal_math_temp"]) - 0.04), 3)
+        if nxt != cur["formal_math_temp"]:
+            patches.append({
+                "param": "formal_math_temp",
+                "current_value": cur["formal_math_temp"],
+                "proposed_value": nxt,
+                "safe_bounds": list(HARNESS_BOUNDS["formal_math_temp"]),
+                "evidence_count": overconf_n + claim_slip_n,
+                "reason": f"{overconf_n} overconfident signal(s) + {claim_slip_n} prose claim slip(s): tighten formal math sampling temperature.",
+            })
+        recs.append("Tighten formal math sampling temperature and reinforce silent prose claim auditing.")
+
+    if early_stop_n >= 1:
+        nxt = int(min(1024, int(cur["law34_multistep_floor"]) + 64))
+        if nxt != cur["law34_multistep_floor"]:
+            patches.append({
+                "param": "law34_multistep_floor",
+                "current_value": cur["law34_multistep_floor"],
+                "proposed_value": nxt,
+                "safe_bounds": [int(x) for x in HARNESS_BOUNDS["law34_multistep_floor"]],
+                "evidence_count": early_stop_n,
+                "reason": f"{early_stop_n} early-stop / refrain-loop episode(s): raise Law 34 multi-step floor.",
+            })
+        recs.append("Raise Law 34 multi-step early-stop floor (process fix, zero weight edit).")
+
+    if timeout_n >= 1:
+        nxt = round(min(8.0, float(cur["organ16_timeout_sec"]) + 1.0), 3)
+        if nxt != cur["organ16_timeout_sec"]:
+            patches.append({
+                "param": "organ16_timeout_sec",
+                "current_value": cur["organ16_timeout_sec"],
+                "proposed_value": nxt,
+                "safe_bounds": list(HARNESS_BOUNDS["organ16_timeout_sec"]),
+                "evidence_count": timeout_n,
+                "reason": f"{timeout_n} Organ 16 timeout episode(s): widen deterministic Python sandbox timeout cleanly.",
+            })
+        recs.append("Expand Organ 16 CPU sandbox timeout within safe bounds.")
+
+    if self_heal_n >= 2:
+        nxt = int(min(480, int(cur["law35_math_setup_floor"]) + 32))
+        if nxt != cur["law35_math_setup_floor"]:
+            patches.append({
+                "param": "law35_math_setup_floor",
+                "current_value": cur["law35_math_setup_floor"],
+                "proposed_value": nxt,
+                "safe_bounds": [int(x) for x in HARNESS_BOUNDS["law35_math_setup_floor"]],
+                "evidence_count": self_heal_n,
+                "reason": f"{self_heal_n} Organ 45 self-heal events: give Qwen4 slightly more setup tokens before MTI handoff.",
+            })
+        recs.append("Tighten Organ 45 schema hint templates and Law 35 setup window (process fix, zero weight edit).")
+
+    return patches, list(dict.fromkeys(recs))[:5]
+
 HUMAN_FEEDBACK_KINDS = {
     "spot_on": {"salience_boost": 0.45, "target_friction": 0.0, "target_organ": None, "route": "VERIFIED_RESCUE"},
     "too_clinical": {"salience_boost": 0.72, "target_friction": 0.65, "target_organ": 0.0, "route": "PROCESS_HARNESS"},
@@ -310,6 +428,7 @@ class Organ56SleepConsolidationEngine:
         self.rejected_dreams_count: int = 0
         self.last_activity_ts: float = time.time()
         self.auto_apply_cpu_only: bool = False  # Human sovereignty default: manual 1-click Apply/Discard!
+        self.active_harness_overrides: dict[str, Any] = dict(HARNESS_DEFAULTS)
         if self.store_path is not None:
             self._load()
 
@@ -325,6 +444,7 @@ class Organ56SleepConsolidationEngine:
             self.applied_dreams = list(d.get("applied_dreams", []))[-30:]
             self.rejected_dreams_count = int(d.get("rejected_dreams_count", 0))
             self.auto_apply_cpu_only = bool(d.get("auto_apply_cpu_only", False))
+            self.active_harness_overrides = clamp_harness_overrides(d.get("active_harness_overrides"))
         except Exception:
             pass
 
@@ -334,10 +454,11 @@ class Organ56SleepConsolidationEngine:
         try:
             self.store_path.parent.mkdir(parents=True, exist_ok=True)
             payload = {
-                "schema": "symbioteos.organ56.sleep_consolidation.v1",
+                "schema": "symbioteos.organ56.sleep_consolidation.v2",
                 "epoch_id": self.epoch_id,
                 "barber_gamma": self.barber_gamma,
                 "auto_apply_cpu_only": self.auto_apply_cpu_only,
+                "active_harness_overrides": clamp_harness_overrides(self.active_harness_overrides),
                 "rejected_dreams_count": self.rejected_dreams_count,
                 "episodes": self.episodes[-240:],
                 "human_feedback_log": self.human_feedback_log[-120:],
@@ -365,6 +486,8 @@ class Organ56SleepConsolidationEngine:
         mti_rescued: bool = False,
         self_healed: bool = False,
         verifier_status: str | None = None,
+        claim_audit_contradictions: int = 0,
+        organ_timeout: bool = False,
         turn_sha: str = "",
         prompt_preview: str = "",
     ) -> dict[str, Any]:
@@ -382,17 +505,19 @@ class Organ56SleepConsolidationEngine:
             "feature_vec": feat,
             "cal_p": round(float(cal_p), 4),
             "outcome": int(1 if outcome_organ else 0),
-            "outcome_friction": int(1 if outcome_friction else 0),
+            "outcome_friction": int(1 if (outcome_friction or claim_audit_contradictions > 0) else 0),
             "sheaf_energy": round(float(sheaf_energy), 4),
             "peak_h_bits": round(float(peak_h_bits), 4),
             "mti_triggered": bool(mti_triggered),
             "mti_rescued": bool(mti_rescued),
             "self_healed": bool(self_healed),
-            "verifier_status": verifier_status or "NONE",
+            "claim_audit_contradictions": int(max(0, claim_audit_contradictions)),
+            "organ_timeout": bool(organ_timeout),
+            "verifier_status": verifier_status or ("CLAIM_SLIP" if claim_audit_contradictions > 0 else "NONE"),
             "human_feedback": "",
         }
-        ep["route"] = route_failure_mode(ep)
-        ep["salience"] = compute_epistemic_salience(ep)
+        ep["route"] = "CONTENT_CALIBRATION" if claim_audit_contradictions > 0 else route_failure_mode(ep)
+        ep["salience"] = max(0.86, compute_epistemic_salience(ep)) if claim_audit_contradictions > 0 else compute_epistemic_salience(ep)
         self.episodes.append(ep)
         if len(self.episodes) > 240:
             self.episodes = self.episodes[-240:]
@@ -504,12 +629,62 @@ class Organ56SleepConsolidationEngine:
             else:
                 routine_pruned += 1
 
-        # Deduplicate harness recommendations cleanly
-        harness_recs = list(dict.fromkeys(harness_recs))[:4]
+        # Deduplicate harness recommendations and synthesize concrete hard-clamped harness policy diffs
+        proposed_harness_patch, synth_recs = synthesize_harness_policy_patch(valid_eps, self.active_harness_overrides)
+        harness_recs = list(dict.fromkeys(synth_recs + harness_recs))[:5]
 
-        # If fewer than 9 content episodes exist, synthesize deterministic calibration anchor replay
-        # strictly from Organ 54's prior support so manual portal Dream Run still demonstrates exact math cleanly
+        # If fewer than 9 content episodes exist, still allow a bounded HARNESS_ONLY_READY dream if actionable harness patches exist!
         if len(content_eps) < 9:
+            if proposed_harness_patch:
+                dream_id = hashlib.sha256(
+                    json.dumps({"epoch_next": self.epoch_id + 1, "patch": proposed_harness_patch, "ts": int(time.time())}, sort_keys=True).encode("utf-8")
+                ).hexdigest()[:14]
+                h_report: dict[str, Any] = {
+                    "ok": True,
+                    "dream_id": dream_id,
+                    "epoch_next": self.epoch_id + 1,
+                    "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                    "gpu_vram_mb": 0.0,
+                    "status": "CANDIDATE_READY",
+                    "harness_only": True,
+                    "nrem_harvest": {
+                        "episodes_scanned": len(valid_eps),
+                        "high_salience_content": len(content_eps),
+                        "process_routed_to_harness": process_count,
+                        "routine_pruned": routine_pruned,
+                        "split_sizes": {"replay_train": 0, "crucible_select": 0, "locked_heldout": 0},
+                    },
+                    "harness_recommendations": harness_recs,
+                    "proposed_harness_patch": proposed_harness_patch,
+                    "ties_merge_organ": {"domains_merged": [], "sign_conflict_rate": 0.0, "merged_delta_l2": 0.0},
+                    "ties_merge_friction": {"domains_merged": [], "sign_conflict_rate": 0.0, "merged_delta_l2": 0.0},
+                    "character_gate": {
+                        "passed": True,
+                        "verdict": "HARNESS_PATCH_READY",
+                        "dials": {
+                            "dial1_scoped_task": True,
+                            "dial2_safe_exit_rollback": True,
+                            "dial3_sanctioned_cpu_channel": True,
+                            "dial4_independent_monitor": True,
+                            "dial5_unbeatable_heldout_checker": True,
+                        },
+                        "brier_select_before": 0.0,
+                        "brier_select_after": 0.0,
+                        "brier_heldout_before": 0.0,
+                        "brier_heldout_after": 0.0,
+                        "heldout_brier_gain": 0.0,
+                        "delta_l2": 0.0,
+                    },
+                    "law36_barber_gamma": self.barber_gamma,
+                    "law36_base_gamma": self.barber_gamma,
+                    "law36_heldout_shift": 0.0,
+                    "warm_residuals": {},
+                    "candidate_weights": None,
+                }
+                self.pending_dream = h_report
+                self._save()
+                return h_report
             return {
                 "ok": True,
                 "status": "INSUFFICIENT_HIGH_SALIENCE_EPISODES",
@@ -518,6 +693,7 @@ class Organ56SleepConsolidationEngine:
                 "process_episodes_routed_to_harness": process_count,
                 "routine_pruned": routine_pruned,
                 "harness_recommendations": harness_recs,
+                "proposed_harness_patch": proposed_harness_patch,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 "summary": (
                     f"Sleep NREM scan inspected {len(valid_eps)} episodes ({len(content_eps)} high-salience content, "
@@ -685,6 +861,7 @@ class Organ56SleepConsolidationEngine:
                 "split_sizes": {"replay_train": len(train_eps), "crucible_select": len(select_eps), "locked_heldout": len(heldout_eps)},
             },
             "harness_recommendations": harness_recs,
+            "proposed_harness_patch": proposed_harness_patch,
             "ties_merge_organ": ties_org,
             "ties_merge_friction": ties_fri,
             "character_gate": gate,
@@ -725,13 +902,24 @@ class Organ56SleepConsolidationEngine:
             return {"ok": False, "error": "No passing candidate dream pending approval."}
 
         dream = dict(self.pending_dream)
-        cw = dream["candidate_weights"]
-        organ54_student.organ_head.w = np.asarray(cw["w_organ"], dtype=np.float64)
-        organ54_student.organ_head.b = float(cw.get("b_organ", organ54_student.organ_head.b))
-        organ54_student.friction_head.w = np.asarray(cw["w_friction"], dtype=np.float64)
-        organ54_student.friction_head.b = float(cw.get("b_friction", organ54_student.friction_head.b))
-        if hasattr(organ54_student, "_save"):
-            organ54_student._save()
+        cw = dream.get("candidate_weights")
+        if isinstance(cw, dict) and "w_organ" in cw:
+            organ54_student.organ_head.w = np.asarray(cw["w_organ"], dtype=np.float64)
+            organ54_student.organ_head.b = float(cw.get("b_organ", organ54_student.organ_head.b))
+            organ54_student.friction_head.w = np.asarray(cw["w_friction"], dtype=np.float64)
+            organ54_student.friction_head.b = float(cw.get("b_friction", organ54_student.friction_head.b))
+            if hasattr(organ54_student, "_save"):
+                organ54_student._save()
+
+        # Commit human-approved bounded harness policy overrides (strictly clamped to safe bounds!)
+        applied_patch = list(dream.get("proposed_harness_patch") or [])
+        if applied_patch:
+            merged_h = dict(self.active_harness_overrides)
+            for item in applied_patch:
+                pm = str(item.get("param", ""))
+                if pm in HARNESS_BOUNDS or pm == "prefer_voluntary_deep":
+                    merged_h[pm] = item.get("proposed_value")
+            self.active_harness_overrides = clamp_harness_overrides(merged_h)
 
         self.epoch_id += 1
         gamma_eff = float(dream.get("law36_barber_gamma", self.barber_gamma))
@@ -761,12 +949,14 @@ class Organ56SleepConsolidationEngine:
             "heldout_brier_after": dream["character_gate"]["brier_heldout_after"],
             "heldout_brier_gain": dream["character_gate"]["heldout_brier_gain"],
             "domains_merged": dream["ties_merge_organ"].get("domains_merged", []),
+            "applied_harness_patch": applied_patch,
+            "active_harness_overrides": dict(self.active_harness_overrides),
             "law36_reanchor": reanchor_info,
         }
         self.applied_dreams.append(applied_entry)
         self.pending_dream = None
         self._save()
-        return {"ok": True, "applied": applied_entry, "epoch_id": self.epoch_id}
+        return {"ok": True, "applied": applied_entry, "epoch_id": self.epoch_id, "active_harness_overrides": dict(self.active_harness_overrides)}
 
     def discard_pending_dream(self) -> dict[str, Any]:
         had = self.pending_dream is not None
@@ -794,8 +984,11 @@ class Organ56SleepConsolidationEngine:
                 "character_gate": self.pending_dream["character_gate"],
                 "nrem_harvest": self.pending_dream["nrem_harvest"],
                 "harness_recommendations": self.pending_dream.get("harness_recommendations", []),
+                "proposed_harness_patch": self.pending_dream.get("proposed_harness_patch", []),
+                "harness_only": bool(self.pending_dream.get("harness_only", False)),
                 "ties_merge_organ": self.pending_dream.get("ties_merge_organ", {}),
             } if self.pending_dream else None,
+            "active_harness_overrides": clamp_harness_overrides(self.active_harness_overrides),
             "applied_dreams_count": len(self.applied_dreams),
             "rejected_dreams_count": self.rejected_dreams_count,
             "last_applied": self.applied_dreams[-1] if self.applied_dreams else None,

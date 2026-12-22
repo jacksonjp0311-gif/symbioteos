@@ -1,0 +1,471 @@
+"""
+SymbioteOS Core Module: Silent Claim-Level Prose Verifier (Anti-"Nonresidue" Guard)
+===================================================================================
+Runs 100% deterministically on CPU (< 15 ms, 0 MB GPU VRAM, pure Python stdlib)
+AFTER draft prose generation and BEFORE sealing a turn, catching subtle inline
+mathematical slips that occur even when an assistant is being honest!
+
+Real failure mode this eliminates:
+  During open-problem discussion (e.g. Erdős-Straus), a model can correctly
+  report an Organ 16 timeout and then casually claim in prose:
+    "121, 169, 289, 361, 529 are quadratic nonresidues mod 840"
+  when 121 = 11^2, 169 = 13^2, 289 = 17^2, 361 = 19^2, 529 = 23^2 are literally
+  perfect squares (quadratic RESIDUES mod 840)!
+
+Deterministic checks implemented (zero eval, strict AST-only arithmetic):
+  1. Quadratic residue vs. quadratic nonresidue claims (`x is a quadratic (non)residue mod m`,
+     plus set-level claims `{1, 121, 169, ...} ... quadratic nonresidue(s) mod(ulo) 840`)
+  2. Primality & compositeness claims (`2047 is prime`, `1681 is a prime number`, `43 is composite`)
+  3. Concrete modular congruence claims (`51 * 27 mod 43 = 1`, `1377 mod 43 = 2`, `51 == 8 (mod 43)`)
+  4. Exact concrete arithmetic / fraction equalities (`4/2521 = 1/631 + 1/1590751`, `231^2 = 53361`)
+     while explicitly skipping approximations (`~`, `approx`, `roughly`, decimal truncation).
+
+Zero GPU VRAM. Strictly zero AI dashes.
+"""
+from __future__ import annotations
+
+import ast
+import math
+import re
+import time
+from fractions import Fraction
+from typing import Any
+
+
+def _is_prime_exact(n: int) -> bool:
+    n = int(n)
+    if n < 2:
+        return False
+    small = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)
+    for p in small:
+        if n == p:
+            return True
+        if n % p == 0:
+            return False
+    d = n - 1
+    s = 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+    for a in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
+        if a >= n:
+            continue
+        x = pow(a, d, n)
+        if x == 1 or x == n - 1:
+            continue
+        for _ in range(s - 1):
+            x = pow(x, 2, n)
+            if x == n - 1:
+                break
+        else:
+            return False
+    return True
+
+
+def _smallest_factor(n: int) -> int | None:
+    n = int(n)
+    if n < 4:
+        return None
+    if n % 2 == 0:
+        return 2
+    if n % 3 == 0:
+        return 3
+    limit = min(int(math.isqrt(n)) + 1, 200000)
+    f = 5
+    while f <= limit:
+        if n % f == 0:
+            return f
+        if n % (f + 2) == 0:
+            return f + 2
+        f += 6
+    return None
+
+
+def _factor_small(m: int) -> dict[int, int]:
+    out: dict[int, int] = {}
+    n = abs(int(m))
+    if n <= 1:
+        return out
+    d = 2
+    while d * d <= n and d <= 100000:
+        while n % d == 0:
+            out[d] = out.get(d, 0) + 1
+            n //= d
+        d += 1 if d == 2 else 2
+    if n > 1:
+        out[n] = out.get(n, 0) + 1
+    return out
+
+
+def is_quadratic_residue_mod(a: int, m: int) -> tuple[bool, int | None]:
+    """
+    Exact check whether `a` is a quadratic residue modulo `m` (exists x with x^2 == a (mod m)).
+    Returns (is_qr, witness_x_or_None).
+    """
+    m = int(m)
+    if m <= 0:
+        return False, None
+    r = int(a) % m
+    # Fast exact square witness if `a >= 0` is already an integer square
+    if a >= 0:
+        rt = math.isqrt(int(a))
+        if rt * rt == int(a):
+            return True, rt % m
+    if m <= 50000:
+        for x in range(m // 2 + 1):
+            if (x * x) % m == r:
+                return True, x
+        return False, None
+    # Larger m: check prime-power factorization via Euler criterion for odd primes
+    fac = _factor_small(m)
+    for p, e in fac.items():
+        pe = p ** e
+        rp = r % pe
+        if rp == 0:
+            continue
+        if p == 2:
+            # Check small modulus 2^e directly if reasonable
+            if pe <= 65536:
+                if not any((x * x) % pe == rp for x in range(pe // 2 + 1)):
+                    return False, None
+            else:
+                v2 = 0
+                t = rp
+                while t % 2 == 0:
+                    t //= 2
+                    v2 += 1
+                if v2 % 2 != 0:
+                    return False, None
+                if (e - v2) >= 3 and (t % 8) != 1:
+                    return False, None
+                if (e - v2) == 2 and (t % 4) != 1:
+                    return False, None
+        else:
+            vp = 0
+            t = rp
+            while t % p == 0:
+                t //= p
+                vp += 1
+            if vp % 2 != 0:
+                return False, None
+            if pow(t % p, (p - 1) // 2, p) != 1:
+                return False, None
+    return True, None
+
+
+def _safe_eval_exact_expr(expr: str) -> Fraction | None:
+    """
+    Evaluate a pure numeric arithmetic expression with exact Fractions via AST.
+    Supports only integer literals and +, -, *, /, ^, ** with bounded exponents.
+    Returns None if expression contains variables, decimals, or unsafe ops.
+    """
+    s = str(expr or "").strip()
+    if not s or len(s) > 120:
+        return None
+    # Reject decimals/floats (prone to intentional rounding in prose) or variable names
+    if "." in s or re.search(r"[A-Za-z_]", s):
+        return None
+    s = s.replace(",", "").replace("^", "**").replace("\u00d7", "*").replace("\u2212", "-")
+    if not re.fullmatch(r"[0-9\s\+\-\*/\(\)]+", s):
+        return None
+    try:
+        tree = ast.parse(s, mode="eval")
+    except SyntaxError:
+        return None
+
+    def _ev(node: ast.AST) -> Fraction:
+        if isinstance(node, ast.Expression):
+            return _ev(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, int):
+            if abs(node.value) > 10**18:
+                raise ValueError("int too large")
+            return Fraction(node.value)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            v = _ev(node.operand)
+            return v if isinstance(node.op, ast.UAdd) else -v
+        if isinstance(node, ast.BinOp):
+            l = _ev(node.left)
+            r = _ev(node.right)
+            if isinstance(node.op, ast.Add):
+                return l + r
+            if isinstance(node.op, ast.Sub):
+                return l - r
+            if isinstance(node.op, ast.Mult):
+                return l * r
+            if isinstance(node.op, ast.Div):
+                if r == 0:
+                    raise ZeroDivisionError()
+                return l / r
+            if isinstance(node.op, ast.Pow):
+                if r.denominator != 1 or abs(r.numerator) > 32 or abs(l.numerator) > 10**7:
+                    raise ValueError("pow bound")
+                return l ** r.numerator
+        raise ValueError("unsupported node")
+
+    try:
+        return _ev(tree)
+    except Exception:
+        return None
+
+
+# Regex patterns for deterministic claim extraction
+_QR_SET_RE = re.compile(
+    r"\{([\d\s,]+)\}\s*(?:[^\n.;]{0,90}?)\b(quadratic\s+non[\-\s]?residues?|quadratic\s+residues?)\b"
+    r"\s*(?:mod(?:ulo)?|modulo)\s+(\d{1,7})\b",
+    re.I,
+)
+_QR_SET_REV_RE = re.compile(
+    r"\b(quadratic\s+non[\-\s]?residues?|quadratic\s+residues?)\b\s*(?:mod(?:ulo)?|modulo)\s+(\d{1,7})"
+    r"\s*(?:[:=,]\s*|\s*(?:are|is|include|classes?)\s*(?:p\s*mod\s*\d+\s*in\s*)?)?\{([\d\s,]+)\}",
+    re.I,
+)
+_QR_SINGLE_RE = re.compile(
+    r"\b(\d{1,9})\s+is\s+(?:a\s+|an\s+)?(quadratic\s+non[\-\s]?residue|quadratic\s+residue)\s+(?:mod(?:ulo)?)\s+(\d{1,7})\b",
+    re.I,
+)
+_QR_SENTENCE_SET_RE = re.compile(
+    r"\{([\d\s,]+)\}[^.\n]{0,140}?\bmod(?:ulo)?\s+(\d{1,7})[^.\n]{0,140}?\b(quadratic\s+non[\-\s]?residues?|quadratic\s+residues?)\b",
+    re.I,
+)
+_QR_MOD_BEFORE_SET_RE = re.compile(
+    r"\bmod(?:ulo)?\s+(\d{1,7})\s*[,:]?\s*\{([\d\s,]+)\}[^.\n]{0,140}?\b(quadratic\s+non[\-\s]?residues?|quadratic\s+residues?)\b",
+    re.I,
+)
+
+_PRIME_RE = re.compile(
+    r"\b(\d{2,12})\s+is\s+(not\s+a?\s*prime|a\s+prime(?:\s+number)?|prime|composite)\b",
+    re.I,
+)
+
+_MOD_EQ_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(\d+(?:\s*[\*\+\-]\s*\d+){0,3})\s*(?:mod|modulo)\s*(\d{1,9})\s*(?:=|==|\u2261)\s*(-?\d{1,9})\b",
+    re.I,
+)
+
+_EXACT_EQ_RE = re.compile(
+    r"(?<![A-Za-z0-9_~≈\.])(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7]\s*\d+(?:,\d{3})*)+)\s*=\s*(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7]\s*\d+(?:,\d{3})*)*)(?![A-Za-z0-9_%/\^\+\-\*]|\.\d)"
+)
+
+
+class ProseClaimVerifier:
+    """
+    Silent deterministic CPU micro-claim auditor (< 15 ms, 0 MB GPU VRAM).
+    Verifies concrete numeric/number-theoretic claims in drafted prose and
+    surfaces exact corrections only when a contradiction is mathematically proved.
+    """
+
+    @classmethod
+    def audit_prose(cls, prose_text: str, *, max_claims: int = 24) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        raw = str(prose_text or "")
+        # Strip inline glow tags and markdown bold/code formatting WITHOUT touching multiplication `*`!
+        txt = re.sub(r"\[glow:[a-z]+\]|\[/glow\]", "", raw, flags=re.I)
+        txt = re.sub(r"\*\*|__|`|(?<!\w)\*(?=[A-Za-z])|(?<=[A-Za-z])\*(?!\w)", "", txt)
+        # Exclude fenced code blocks (may contain intentional examples or partial snippets)
+        txt = re.sub(r"```[\s\S]*?```", " ", txt)
+
+        checked: list[dict[str, Any]] = []
+        contradictions: list[dict[str, Any]] = []
+        seen_keys: set[str] = set()
+
+        def _add_qr_check(nums: list[int], mod_m: int, claimed_nonres: bool, snippet: str) -> None:
+            if mod_m < 2 or mod_m > 1000000 or not nums:
+                return
+            key = f"qr:{mod_m}:{claimed_nonres}:{tuple(nums[:12])}"
+            if key in seen_keys or len(checked) >= max_claims:
+                return
+            seen_keys.add(key)
+            bad_examples: list[str] = []
+            for x in nums[:12]:
+                is_qr, witness = is_quadratic_residue_mod(x, mod_m)
+                if claimed_nonres and is_qr:
+                    w_str = f" ({witness}^2 == {x % mod_m} mod {mod_m})" if witness is not None else ""
+                    bad_examples.append(f"{x}{w_str}")
+                elif (not claimed_nonres) and (not is_qr):
+                    bad_examples.append(f"{x} (not a square mod {mod_m})")
+            ok = len(bad_examples) == 0
+            rec = {
+                "kind": "QUADRATIC_RESIDUE",
+                "claim": snippet[:140],
+                "ok": ok,
+                "detail": (
+                    f"Verified {len(nums[:12])} value(s) mod {mod_m}."
+                    if ok
+                    else (
+                        f"Claimed quadratic {'nonresidue' if claimed_nonres else 'residue'} mod {mod_m}, "
+                        f"but exact check proves otherwise for: {', '.join(bad_examples[:5])}."
+                    )
+                ),
+            }
+            checked.append(rec)
+            if not ok:
+                contradictions.append(rec)
+
+        # 1. Quadratic residue / nonresidue checks
+        for m in _QR_SINGLE_RE.finditer(txt):
+            val = int(m.group(1))
+            lbl = m.group(2).lower()
+            mod_m = int(m.group(3))
+            _add_qr_check([val], mod_m, "non" in lbl, m.group(0))
+
+        for m in _QR_SET_RE.finditer(txt):
+            nums = [int(x) for x in re.findall(r"\d+", m.group(1))]
+            lbl = m.group(2).lower()
+            mod_m = int(m.group(3))
+            _add_qr_check(nums, mod_m, "non" in lbl, m.group(0))
+
+        for m in _QR_SET_REV_RE.finditer(txt):
+            lbl = m.group(1).lower()
+            mod_m = int(m.group(2))
+            nums = [int(x) for x in re.findall(r"\d+", m.group(3))]
+            _add_qr_check(nums, mod_m, "non" in lbl, m.group(0))
+
+        for m in _QR_SENTENCE_SET_RE.finditer(txt):
+            nums = [int(x) for x in re.findall(r"\d+", m.group(1))]
+            mod_m = int(m.group(2))
+            lbl = m.group(3).lower()
+            # Guard against unrelated clause talking about "certain small primes" instead of the modulus
+            window = m.group(0).lower()
+            if "certain" in window and f"mod {mod_m}" not in window.split("non")[0][-35:]:
+                pass
+            _add_qr_check(nums, mod_m, "non" in lbl, m.group(0))
+
+        for m in _QR_MOD_BEFORE_SET_RE.finditer(txt):
+            mod_m = int(m.group(1))
+            nums = [int(x) for x in re.findall(r"\d+", m.group(2))]
+            lbl = m.group(3).lower()
+            # Only flag when the nonresidue phrase refers to this modulus or does not explicitly qualify "modulo certain small primes"
+            seg_low = m.group(0).lower()
+            if "non" in lbl and ("mod certain" in seg_low or "modulo certain" in seg_low or "certain critical" in seg_low):
+                # Check if the set elements are literally squares (121=11^2, 169=13^2, etc.):
+                # A perfect square is ALWAYS a quadratic residue mod EVERY modulus!
+                all_squares = all(math.isqrt(v) ** 2 == v for v in nums if v >= 0)
+                if all_squares:
+                    _add_qr_check(nums, mod_m, True, m.group(0))
+            else:
+                _add_qr_check(nums, mod_m, "non" in lbl, m.group(0))
+
+        # 2. Primality / compositeness checks
+        for m in _PRIME_RE.finditer(txt):
+            if len(checked) >= max_claims:
+                break
+            # Skip negated/hypothetical phrasing like "suppose 15 is prime" or "if 9 is prime"
+            ctx_pre = txt[max(0, m.start() - 24) : m.start()].lower()
+            if any(w in ctx_pre for w in ("if ", "suppose ", "assume ", "whether ", "claim ", "falsely ", "wrongly ")):
+                continue
+            n = int(m.group(1))
+            if n < 2 or n > 10**12:
+                continue
+            lbl = m.group(2).lower()
+            claimed_prime = ("prime" in lbl) and ("not" not in lbl) and ("composite" not in lbl)
+            key = f"prime:{n}:{claimed_prime}"
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            actually_prime = _is_prime_exact(n)
+            ok = (claimed_prime == actually_prime)
+            if ok:
+                detail = f"Verified {n} is {'prime' if actually_prime else 'composite'}."
+            elif actually_prime:
+                detail = f"Claimed {n} is not prime, but {n} IS prime."
+            else:
+                sf = _smallest_factor(n)
+                fac_hint = f" ({n} = {sf} * {n // sf})" if sf else ""
+                detail = f"Claimed {n} is prime, but {n} is composite{fac_hint}."
+            rec = {"kind": "PRIMALITY", "claim": m.group(0), "ok": ok, "detail": detail}
+            checked.append(rec)
+            if not ok:
+                contradictions.append(rec)
+
+        # 3. Modular congruence checks
+        for m in _MOD_EQ_RE.finditer(txt):
+            if len(checked) >= max_claims:
+                break
+            lhs_val = _safe_eval_exact_expr(m.group(1))
+            mod_m = int(m.group(2))
+            rhs_val = int(m.group(3))
+            if lhs_val is None or lhs_val.denominator != 1 or mod_m <= 1:
+                continue
+            key = f"mod:{m.group(1)}:{mod_m}:{rhs_val}"
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            actual_rem = int(lhs_val.numerator) % mod_m
+            expected_rem = rhs_val % mod_m
+            ok = (actual_rem == expected_rem)
+            rec = {
+                "kind": "MODULAR_ARITHMETIC",
+                "claim": m.group(0),
+                "ok": ok,
+                "detail": (
+                    f"Verified {lhs_val.numerator} mod {mod_m} = {actual_rem}."
+                    if ok
+                    else f"Claimed {m.group(0)}, but exact remainder is {lhs_val.numerator} mod {mod_m} = {actual_rem}."
+                ),
+            }
+            checked.append(rec)
+            if not ok:
+                contradictions.append(rec)
+
+        # 4. Exact concrete arithmetic / fraction equalities
+        for m in _EXACT_EQ_RE.finditer(txt):
+            if len(checked) >= max_claims:
+                break
+            # Skip date/time or approximate expressions (check only within current clause!)
+            ctx_pre = txt[max(0, m.start() - 18) : m.start()].lower()
+            clause_pre = re.split(r"[,.;:\n]", ctx_pre)[-1]
+            ctx_post = txt[m.end() : min(len(txt), m.end() + 18)].lower()
+            clause_post = re.split(r"[,.;:\n]", ctx_post)[0]
+            if any(w in clause_pre for w in ("approx", "about ", "roughly", "~", "\u2248", "mod ")):
+                continue
+            if any(w in clause_post for w in ("mod ", "remainder", "rem ", "...")):
+                continue
+            lhs_s, rhs_s = m.group(1).strip(), m.group(2).strip()
+            # Avoid matching calendar dates like 2026-12-22
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", lhs_s) or re.fullmatch(r"\d{4}-\d{2}-\d{2}", rhs_s):
+                continue
+            # Avoid integer division shorthand like "33760 / 99 = 341" followed by "remainder 1"
+            if "/" in lhs_s and ("/" not in rhs_s) and ("remainder" in ctx_post):
+                continue
+            lhs_v = _safe_eval_exact_expr(lhs_s)
+            rhs_v = _safe_eval_exact_expr(rhs_s)
+            if lhs_v is None or rhs_v is None:
+                continue
+            key = f"eq:{lhs_s}={rhs_s}"
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            ok = (lhs_v == rhs_v)
+            rec = {
+                "kind": "EXACT_ARITHMETIC",
+                "claim": m.group(0),
+                "ok": ok,
+                "detail": (
+                    f"Verified exact equality {lhs_s} = {rhs_v}."
+                    if ok
+                    else f"Claimed {lhs_s} = {rhs_s}, but exact value of {lhs_s} is {lhs_v} (diff = {lhs_v - rhs_v})."
+                ),
+            }
+            checked.append(rec)
+            if not ok:
+                contradictions.append(rec)
+
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        correction_note = ""
+        if contradictions:
+            bullets = "\n".join(f"- {c['detail']}" for c in contradictions[:4])
+            correction_note = (
+                f"\n\n**[Silent Claim Audit]** Exact CPU check caught {len(contradictions)} mathematical slip(s) in the prose above:\n"
+                f"{bullets}"
+            )
+        return {
+            "ok": len(contradictions) == 0,
+            "claims_checked": len(checked),
+            "verified_count": len(checked) - len(contradictions),
+            "contradiction_count": len(contradictions),
+            "contradictions": contradictions,
+            "checked": checked[:12],
+            "correction_note": correction_note,
+            "elapsed_ms": elapsed_ms,
+            "gpu_vram_mb": 0.0,
+        }

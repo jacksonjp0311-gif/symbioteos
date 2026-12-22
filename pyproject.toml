@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "30.0.0"
-description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v30.0): Organ 56 Biological Safe Sleep Consolidation, Law 36 Conformal Epoch Re-Anchoring, Organ 55 User Next-Turn Predictor, Law 35 Mid-Thought MTI Organ Interruption, Law 34 Adaptive Entropy-REFRAIN, Exploratory Anti-Mirror Register, Symbiotic Thinking Buffer & Chronological Tool Spine UI."
+version = "31.0.0"
+description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v31.0): Dynamic Prompt Diet & Unified 64D CPU Cognitive Bus, Silent Claim-Level Prose Verifier, Closed-Loop Organ 56 Harness Genome Proposals, and Ported Hardened PEGASUS Adaptive Agentic Suite."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

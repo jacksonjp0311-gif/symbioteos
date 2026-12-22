@@ -103,19 +103,38 @@ class SelfHealingOrganReflexion:
             lambda m: f'f{m.group(1)}{m.group(2)}{{{m.group(4).strip()}{m.group(3) or ""}}}{m.group(1)}',
             cand,
         )
-        # Drop bare `import sympy` / `import numpy` lines if body doesn't reference sympy/np/numpy
+        # Drop bare `import sympy` / `import numpy` or `from sympy import ...` lines when preloaded helpers cover them
         lines = cand.splitlines()
         cleaned_lines = []
         body_no_imp = "\n".join(
             ln for ln in lines if not re.match(r"^\s*(?:import|from)\s+(?:sympy|numpy)\b", ln)
         )
+        added_aliases: list[str] = []
         for ln in lines:
             m_imp = re.match(r"^\s*import\s+(sympy|numpy)(?:\s+as\s+(\w+))?\s*$", ln)
             if m_imp:
                 alias = m_imp.group(2) or m_imp.group(1)
                 if not re.search(rf"\b{re.escape(alias)}\b", body_no_imp):
                     continue
+            m_from_sym = re.match(r"^\s*from\s+sympy(?:\.\w+)*\s+import\s+(.+)$", ln)
+            if m_from_sym:
+                syms = [s.strip().split(" as ")[0].strip() for s in m_from_sym.group(1).split(",")]
+                supported = {"isprime", "is_prime", "factorint", "gcd", "lcm", "Rational", "mod_inverse", "divisors"}
+                if syms and all(s in supported for s in syms):
+                    if "Rational" in syms:
+                        added_aliases.append("Rational = Fraction")
+                    if "gcd" in syms:
+                        added_aliases.append("gcd = math.gcd")
+                    if "lcm" in syms:
+                        added_aliases.append("lcm = math.lcm")
+                    if "mod_inverse" in syms:
+                        added_aliases.append("mod_inverse = modinv")
+                    if "divisors" in syms:
+                        added_aliases.append("divisors = lambda n: sorted({d for i in range(1, int(abs(n)**0.5)+1) if n%i==0 for d in (i, abs(n)//i)})")
+                    continue
             cleaned_lines.append(ln)
+        if added_aliases:
+            cleaned_lines = added_aliases + cleaned_lines
         cand = "\n".join(cleaned_lines).strip()
         return cand if (cand and cand != raw) else None
 
@@ -145,11 +164,19 @@ class SelfHealingOrganReflexion:
                     retry["auto_healed"] = True
                     retry["summary"] = f"[Self-Healed Python] {retry.get('summary', '')}"
                     return retry, True, ""
-            hint_py = (
-                "Organ16_PythonExec uses pure stdlib Python only (NO .format(), NO sympy/numpy/os/sys). "
-                "Use f-strings and preloaded helpers: math, Fraction, Decimal, itertools, modinv, poly_eval, "
-                "det_exact, is_prime, factorint, bellman_ford, toposort_or_cycle."
-            )
+            err_txt = str(res.get("summary", ""))
+            if "TimeoutExpired" in err_txt or "timeout" in err_txt.lower():
+                hint_py = (
+                    "TIMEOUT (4.5s): Your script was too slow (e.g., O(N^2) brute-force or Fraction objects inside tight loops). "
+                    "Rewrite using PURE INTEGER arithmetic (cross-multiply instead of Fraction inside loops!) and O(sqrt(n)) "
+                    "divisor/factoring math (preloaded: is_prime, factorint, modinv, det_exact), verifying with Fraction ONLY once on the final witness."
+                )
+            else:
+                hint_py = (
+                    "Organ16_PythonExec uses pure stdlib Python only (NO .format(), NO sympy/numpy/os/sys). "
+                    "Use f-strings and preloaded helpers: math, Fraction, Decimal, itertools, modinv, poly_eval, "
+                    "det_exact, is_prime, factorint, bellman_ford, toposort_or_cycle."
+                )
             return res, False, hint_py
 
         repaired = cls.try_deterministic_json_repair(payload)

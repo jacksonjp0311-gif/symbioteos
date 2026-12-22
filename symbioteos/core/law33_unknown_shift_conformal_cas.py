@@ -695,6 +695,8 @@ def is_prime(n):
         i += 6
     return True
 
+isprime = is_prime
+
 def factorint(n):
     n = int(n)
     out = {}

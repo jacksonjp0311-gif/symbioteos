@@ -70,6 +70,53 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
     return None
 
 
+_OLYMPIAD_SETUP_RE = re.compile(
+    r"\b(triangle|circle|polygon|tetrahedron|sphere|vertices|inscribed|circumscribed|"
+    r"tangent|perpendicular|parallel|grid|coloring|subsets|permutations|combinations|"
+    r"remainder when|divided by 1000|positive integer|real numbers|complex numbers|"
+    r"satisfies|find the number of|prove that|show that|suppose that|let [a-z] be)\b",
+    flags=re.I,
+)
+
+_WORD_PROBLEM_RE = re.compile(
+    r"\b(each|every|percent|percentage|altogether|remaining|swam away|spent|earned|"
+    r"twice as|half of|times as|per hour|per day|per week|total cost|average|ratio|"
+    r"how many|how much)\b",
+    flags=re.I,
+)
+
+
+def adaptive_mti_min_tokens(prompt: str) -> int:
+    """
+    Law 35 v2 ('First, Do No Harm'): Scale the minimum thought tokens before MTI arms
+    so conceptual problem formulation on multi-clause word problems and Olympiad math
+    is NEVER aborted prematurely before equations are derived.
+      - Direct single-step computation (<180 chars, no Olympiad/word-problem framing): 64t
+      - Multi-clause word problem (e.g. GSM-Symbolic P2): 240t
+      - Deep Olympiad / geometry / combinatorics / multi-condition problem (e.g. AIME): 380t
+    """
+    txt = str(prompt or "").strip()
+    n_ch = len(txt)
+    if n_ch >= 420 or len(_OLYMPIAD_SETUP_RE.findall(txt)) >= 2:
+        return 380
+    if n_ch >= 180 or len(_WORD_PROBLEM_RE.findall(txt)) >= 2 or bool(_OLYMPIAD_SETUP_RE.search(txt)):
+        return 240
+    return 64
+
+
+def has_computation_setup(partial_thought: str) -> bool:
+    """
+    Distinguish Conceptual-Setup Entropy (still reading English prose) from
+    Arithmetic-Stall Entropy (equations/numbers are already on the whiteboard).
+    """
+    txt = str(partial_thought or "")
+    if len(txt) < 120:
+        return False
+    math_ops = re.findall(r"(?:[=+\-*/^]|\\frac|\bmod\b|\bgcd\b|\bdet\b)", txt)
+    nums = re.findall(r"\b\d+\b", txt)
+    return len(math_ops) >= 3 and len(nums) >= 3
+
+
 def is_computational_prompt(
     prompt: str,
     *,
@@ -143,17 +190,48 @@ class Law35MTIInterruptController:
         self.repaired: bool = False
         self.fallback_used: bool = False
 
+    @classmethod
+    def for_prompt(
+        cls,
+        prompt: str,
+        *,
+        enabled: bool = True,
+        eligible: bool = False,
+        budget_tokens: int = 2048,
+    ) -> "Law35MTIInterruptController":
+        """
+        Law 35 v2 prompt-adaptive constructor ('First, Do No Harm'):
+          - Adapts minimum thought floor (64t / 240t / 380t) to problem complexity
+          - Uses tighter sustained cliff thresholds (H >= 1.70b or margin <= 0.26, 4/10)
+            on multi-step word and Olympiad problems to eliminate premature setup aborts.
+        """
+        floor_t = adaptive_mti_min_tokens(prompt)
+        is_complex = floor_t >= 240
+        return cls(
+            enabled=enabled,
+            eligible=eligible,
+            budget_tokens=budget_tokens,
+            h_cliff_bits=1.70 if is_complex else 1.55,
+            margin_cliff_nats=0.26 if is_complex else 0.32,
+            cliffs_required=4 if is_complex else 3,
+            cliff_window=10,
+            min_tokens_before_interrupt=floor_t,
+        )
+
     def observe_thought_step(
         self,
         h_bits: float,
         margin_nats: float = 3.0,
         *,
         thought_tokens: int | None = None,
+        partial_thought: str | None = None,
     ) -> tuple[bool, dict[str, Any]]:
         """
         Observe one streaming `<think>` logprob step.
         Returns `(should_interrupt_now, snapshot_dict)`.
         Guaranteed to return `True` at most ONCE per turn.
+        When `partial_thought` is provided on complex prompts (floor >= 240t), requires
+        `has_computation_setup(partial_thought)` so conceptual setup is never aborted early.
         """
         h = max(0.0, float(h_bits))
         m = max(0.0, float(margin_nats))
@@ -169,12 +247,16 @@ class Law35MTIInterruptController:
             self.total_cliffs += 1
 
         rolling_cliffs = sum(self._cliff_ring)
+        setup_ok = True
+        if partial_thought is not None and self.min_tokens_before_interrupt >= 240:
+            setup_ok = has_computation_setup(partial_thought)
         if (
             self.enabled
             and self.eligible
             and not self.interrupted
             and tok_n >= self.min_tokens_before_interrupt
             and rolling_cliffs >= self.cliffs_required
+            and setup_ok
         ):
             self.interrupted = True
             self.trigger_token = tok_n
@@ -242,8 +324,8 @@ def build_mti_extraction_messages(
     (or an explicitly requested live status organ call such as Organ56_SleepConsolidation).
     """
     sketch = re.sub(r"\s+", " ", str(partial_thought or "")).strip()
-    if len(sketch) > 700:
-        sketch = sketch[:350] + " ... " + sketch[-350:]
+    if len(sketch) > 1500:
+        sketch = sketch[:450] + " ... " + sketch[-1050:]
     named_organ = detect_explicit_named_organ(user_message)
     named_hint = ""
     if named_organ is not None:
@@ -253,19 +335,22 @@ def build_mti_extraction_messages(
             f'If live status from `{o_name}` is requested, emit: <organ_call name="{o_name}">{o_pay}</organ_call>\n'
         )
     sys_msg = (
-        "You are SymbioteOS Law 35 Mid-Thought Organ Bridge. "
-        "Your reasoning stream hit a localized entropy cliff; pause prose reasoning and verify the exact answer "
-        "using deterministic CPU execution.\n"
+        "You are SymbioteOS Law 35 v2 Mid-Thought Verification Bridge ('First, Do No Harm'). "
+        "Your reasoning stream hit a localized calculation stall; translate the ALREADY-DERIVED setup into a concise, "
+        "exact deterministic CPU verification script.\n"
         "Output ONLY a single XML tag:\n"
         '<organ_call name="Organ16_PythonExec">\n'
         "# concise pure Python 3 code. PRELOADED helpers (do NOT re-implement unnecessarily):\n"
         "#   math, Fraction, Decimal, itertools, modinv(a,m), poly_eval(coeffs,x), det_exact(M),\n"
         "#   is_prime(n), factorint(n), bellman_ford(n_nodes, edges, src=0), toposort_or_cycle(nodes, edges)\n"
-        "# RULES: NEVER use .format() (use f-strings like f'{x:.6f}'). NEVER import sympy, numpy, os, sys, open, input.\n"
-        "# Keep code compact (<25 lines) and print ONLY the verified final results.\n"
+        "# RULES:\n"
+        "#   1. Encode EVERY constraint, fraction, unit, and edge condition from the problem statement verbatim.\n"
+        "#   2. Print key intermediate sanity checks AND the exact final answer so framing can be audited.\n"
+        "#   3. NEVER use .format() (use f-strings). NEVER import sympy, numpy, os, sys, open, input.\n"
+        "#   4. If the problem formulation in the reasoning sketch is NOT yet complete enough to model faithfully, output NO_ORGAN.\n"
         "</organ_call>\n"
         + named_hint
-        + "If exact computation or a live organ query is not needed, output NO_ORGAN."
+        + "If exact computation is not yet cleanly formulated or not needed, output NO_ORGAN."
     )
     usr_msg = (
         f"Problem:\n{user_message}\n\n"

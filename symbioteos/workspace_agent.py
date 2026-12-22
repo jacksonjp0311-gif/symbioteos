@@ -28,40 +28,52 @@ import time
 from pathlib import Path
 from typing import Any
 
+from symbioteos.core.pegasus_agent_tools import PegasusPathJail, is_private_name, is_reparse_or_link
+
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".mypy_cache", ".pytest_cache", "dist", "build"}
 TEXT_EXTS = {".py", ".md", ".txt", ".json", ".toml", ".yaml", ".yml", ".html", ".css", ".js", ".ts", ".sh", ".ps1"}
 
 
 class SandboxedWorkspaceAgent:
     def __init__(self, workspace_root: Path) -> None:
-        self.root = workspace_root.resolve()
+        self.jail = PegasusPathJail(workspace_root)
+        self.root = self.jail.root
         self.proposals: dict[str, dict[str, Any]] = {}
 
-    def _safe_path(self, rel_path: str) -> Path:
-        clean = str(rel_path or "").strip().lstrip("/\\")
-        cand = (self.root / clean).resolve()
-        try:
-            cand.relative_to(self.root)
-        except ValueError as exc:
-            raise PermissionError(f"Path escapes sandbox root: {rel_path}") from exc
-        return cand
+    def _safe_path(self, rel_path: str, *, allow_dir: bool = True) -> Path:
+        clean = str(rel_path or "").strip()
+        if not clean or clean in (".", "./"):
+            return self.root
+        return self.jail.resolve(clean, must_exist=False, allow_dir=allow_dir, allow_root=True)
 
     def list_files(self, subpath: str = "", max_files: int = 80) -> list[dict[str, Any]]:
-        base = self._safe_path(subpath) if subpath else self.root
+        base = self._safe_path(subpath, allow_dir=True) if subpath else self.root
         if not base.exists():
             return []
         out: list[dict[str, Any]] = []
-        for dirpath, dirnames, filenames in os.walk(base):
-            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
+        for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
+            dp = Path(dirpath)
+            if is_reparse_or_link(dp):
+                dirnames[:] = []
+                continue
+            dirnames[:] = sorted(
+                d for d in dirnames
+                if d not in SKIP_DIRS and not d.startswith(".") and not is_private_name(d) and not is_reparse_or_link(dp / d)
+            )
             for fn in sorted(filenames):
-                p = Path(dirpath) / fn
-                if p.suffix.lower() not in TEXT_EXTS:
+                if is_private_name(fn):
+                    continue
+                p = dp / fn
+                if p.suffix.lower() not in TEXT_EXTS or is_reparse_or_link(p):
+                    continue
+                try:
+                    st = p.lstat()
+                    if getattr(st, "st_nlink", 1) > 1:
+                        continue
+                    sz = st.st_size
+                except OSError:
                     continue
                 rel = p.relative_to(self.root).as_posix()
-                try:
-                    sz = p.stat().st_size
-                except OSError:
-                    sz = 0
                 out.append({"path": rel, "bytes": sz, "ext": p.suffix.lower()})
                 if len(out) >= max_files:
                     return out

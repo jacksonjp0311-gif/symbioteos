@@ -776,11 +776,11 @@
   }
 
   .chat-scroll {
-    flex: 1; overflow-y: auto; scroll-behavior: auto;
-    padding: 18px 18px 116px; display: flex; flex-direction: column; align-items: center;
+    flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: auto;
+    padding: 18px 18px 26px; display: flex; flex-direction: column; align-items: center;
     transition: padding 0.28s var(--ease);
   }
-  .chat-pane.typing-focus .chat-scroll { padding-top: 12px; padding-bottom: 132px; }
+  .chat-pane.typing-focus .chat-scroll { padding-top: 12px; padding-bottom: 24px; }
   .chat-col { width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 16px; }
 
   .hero { margin: 8px auto 6px; width: 100%; max-width: 780px; text-align: center; }
@@ -887,11 +887,12 @@
   .tel-box .k { font-size: 9.6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
   .tel-box .v { color: var(--text); }
 
-  .jump-btn { position: absolute; bottom: 142px; left: 50%; transform: translateX(-50%); background: var(--surface-solid); border: 1px solid var(--border-hi); color: var(--accent); padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); display: none; z-index: 20; }
+  .jump-btn { position: absolute; bottom: calc(var(--dock-h, 88px) + 12px); left: 50%; transform: translateX(-50%); background: var(--surface-solid); border: 1px solid var(--border-hi); color: var(--accent); padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); display: none; z-index: 30; transition: bottom 0.22s var(--ease); }
   .jump-btn.show { display: inline-flex; align-items: center; gap: 6px; }
 
-  /* Floating Glass Composer Dock (v26.0 Ultra-Clean Expanding Chat Coupled to Organism) */
-  .dock-wrap { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px 18px 16px; background: linear-gradient(to top, var(--bg) 62%, transparent); display: flex; flex-direction: column; align-items: center; pointer-events: none; z-index: 25; }
+  /* Dynamically Deconflicted Non-Overlapping Glass Composer Dock (v29.0) */
+  .dock-wrap { position: relative; flex-shrink: 0; padding: 8px 18px 14px; background: var(--bg); border-top: 1px solid rgba(148, 163, 184, 0.08); display: flex; flex-direction: column; align-items: center; pointer-events: auto; z-index: 25; }
+  .dock-wrap::before { content: ""; position: absolute; left: 0; right: 0; top: -24px; height: 24px; background: linear-gradient(to top, var(--bg), transparent); pointer-events: none; }
   .dock {
     position: relative; width: 100%; max-width: 820px; pointer-events: auto;
     background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
@@ -1050,12 +1051,12 @@
   @media (prefers-reduced-motion: reduce) { #nutrientFlowCanvas { display: none; } }
   .dock.nutrient-return { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-2, #38bdf8) 48%, transparent), 0 0 20px color-mix(in srgb, var(--accent-2, #38bdf8) 20%, transparent); }
   .dock.intellect-absorbed { border-color: color-mix(in srgb, var(--accent, #00f5c4) 72%, #fff 14%) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #00f5c4) 62%, transparent), 0 0 28px color-mix(in srgb, var(--accent, #00f5c4) 30%, transparent), inset 0 0 18px color-mix(in srgb, var(--accent-2, #38bdf8) 18%, transparent); transition: box-shadow 0.28s var(--ease), border-color 0.28s var(--ease); }
-  .next-pred-bar { display: none; flex-direction: column; gap: 6px; width: 100%; max-width: 780px; margin: 0 auto 8px; padding: 0 2px; animation: predRise 0.34s var(--ease) both; }
+  .next-pred-bar { display: none; flex-direction: column; gap: 6px; width: 100%; max-width: 780px; margin: 0 auto 8px; padding: 0 2px; pointer-events: auto; position: relative; z-index: 28; animation: predRise 0.34s var(--ease) both; }
   .next-pred-bar.show { display: flex; }
   @keyframes predRise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
   .next-pred-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--muted); padding: 0 4px; letter-spacing: 0.02em; }
-  .next-pred-list { display: flex; flex-wrap: wrap; gap: 7px; }
-  .next-pred-chip { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 12px; border-radius: 999px; background: rgba(11, 18, 34, 0.76); border: 1px solid rgba(148, 163, 184, 0.22); color: #dbe7f5; font-size: 12px; line-height: 1.25; cursor: pointer; text-align: left; backdrop-filter: blur(12px); transition: border-color 0.22s var(--ease), background 0.22s var(--ease), box-shadow 0.25s var(--ease), transform 0.28s var(--ease), opacity 0.28s var(--ease), filter 0.28s var(--ease); }
+  .next-pred-list { display: flex; flex-wrap: wrap; gap: 7px; pointer-events: auto; }
+  .next-pred-chip { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 12px; border-radius: 999px; background: rgba(11, 18, 34, 0.76); border: 1px solid rgba(148, 163, 184, 0.22); color: #dbe7f5; font-size: 12px; line-height: 1.25; cursor: pointer; pointer-events: auto; user-select: none; text-align: left; backdrop-filter: blur(12px); transition: border-color 0.22s var(--ease), background 0.22s var(--ease), box-shadow 0.25s var(--ease), transform 0.28s var(--ease), opacity 0.28s var(--ease), filter 0.28s var(--ease); }
   .next-pred-chip::before { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 20%, color-mix(in srgb, var(--accent, #00f5c4) 22%, transparent) 50%, transparent 80%); transform: translateX(-120%); transition: transform 0.65s var(--ease); pointer-events: none; }
   .next-pred-chip:hover::before, .next-pred-chip.selected::before { transform: translateX(120%); }
   .next-pred-chip:hover, .next-pred-chip:focus-visible, .next-pred-chip.selected { outline: none; border-color: color-mix(in srgb, var(--accent, #00f5c4) 72%, #fff 10%); background: rgba(14, 26, 52, 0.92); color: #f8fafc; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #00f5c4) 40%, transparent), 0 0 18px color-mix(in srgb, var(--accent, #00f5c4) 28%, transparent); transform: translateY(-1px); }
@@ -3244,7 +3245,29 @@ function absorbPredictionIntoHost(btn, fullText, sendNow) {
 function hideNextPredictions() {
   const bar = document.getElementById('nextPredBar');
   if (bar) bar.classList.remove('show');
+  syncDockDeconflict();
 }
+
+// Dynamic Dock <-> Chat Scroll Deconfliction (zero overlap at any dock height or split width!)
+let _lastDockHeight = 0;
+function syncDockDeconflict() {
+  const pane = document.getElementById('chatPane');
+  const wrap = document.querySelector('.dock-wrap');
+  if (!pane || !wrap) return;
+  const h = Math.round(wrap.getBoundingClientRect().height || 88);
+  pane.style.setProperty('--dock-h', h + 'px');
+  if (h > _lastDockHeight && typeof userNearBottom !== 'undefined' && userNearBottom) {
+    scrollToBottom(false);
+  }
+  _lastDockHeight = h;
+}
+(function initDockDeconflictObserver() {
+  const wrap = document.querySelector('.dock-wrap');
+  if (!wrap || typeof ResizeObserver === 'undefined') return;
+  const ro = new ResizeObserver(() => syncDockDeconflict());
+  ro.observe(wrap);
+  syncDockDeconflict();
+})();
 function renderNextPredictions(predData) {
   const bar = document.getElementById('nextPredBar');
   const list = document.getElementById('nextPredList');

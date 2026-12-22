@@ -83,6 +83,42 @@ class SelfHealingOrganReflexion:
         except Exception:
             return None
 
+    @staticmethod
+    def try_deterministic_python_repair(payload: str, error_summary: str = "") -> str | None:
+        """
+        Deterministic 0-LLM pre-repair for common Organ 16 Python sandbox rejections:
+          - strips accidental markdown ```python fences
+          - removes unused disallowed `import sympy`/`import numpy` lines when preloaded helpers suffice
+          - rewrites single-arg `"{:.Nf}".format(expr)` / `"{}".format(expr)` into AST-safe f-strings
+        Never weakens any sandbox security rule; repaired code still goes through full AST + audit hook.
+        """
+        raw = (payload or "").strip()
+        if not raw:
+            return None
+        cand = re.sub(r"^```(?:python|py)?\s*\n?", "", raw, flags=re.I)
+        cand = re.sub(r"\n?\s*```$", "", cand).strip()
+        # Rewrite simple "{...}".format(arg) patterns that trigger Forbidden attribute: format
+        cand = re.sub(
+            r'(["\'])([^"\']*?)\{(:[^}]+)?\}\1\.format\(([^,\n)]+)\)',
+            lambda m: f'f{m.group(1)}{m.group(2)}{{{m.group(4).strip()}{m.group(3) or ""}}}{m.group(1)}',
+            cand,
+        )
+        # Drop bare `import sympy` / `import numpy` lines if body doesn't reference sympy/np/numpy
+        lines = cand.splitlines()
+        cleaned_lines = []
+        body_no_imp = "\n".join(
+            ln for ln in lines if not re.match(r"^\s*(?:import|from)\s+(?:sympy|numpy)\b", ln)
+        )
+        for ln in lines:
+            m_imp = re.match(r"^\s*import\s+(sympy|numpy)(?:\s+as\s+(\w+))?\s*$", ln)
+            if m_imp:
+                alias = m_imp.group(2) or m_imp.group(1)
+                if not re.search(rf"\b{re.escape(alias)}\b", body_no_imp):
+                    continue
+            cleaned_lines.append(ln)
+        cand = "\n".join(cleaned_lines).strip()
+        return cand if (cand and cand != raw) else None
+
     @classmethod
     def dispatch_with_self_heal(
         cls,
@@ -92,13 +128,29 @@ class SelfHealingOrganReflexion:
     ) -> tuple[dict[str, Any], bool, str]:
         """
         Execute `dispatch_fn(organ_name, payload)`. If EXEC_FAIL occurs on a
-        JSON-taking organ, attempt 1 deterministic syntax/fence/trailing-comma
-        auto-repair before reporting failure, and attach a concrete schema hint!
+        JSON-taking organ or Organ 16 Python script, attempt 1 deterministic
+        syntax/fence/format auto-repair before reporting failure, and attach a concrete hint!
         Returns (result_dict, was_auto_healed, repair_hint).
         """
         res = dispatch_fn(organ_name, payload)
         if res.get("verifier_status") != "EXEC_FAIL":
             return res, False, ""
+
+        low_name = str(organ_name or "").strip().lower()
+        if low_name in ("organ16", "organ16_pythonexec", "python", "organ16_py"):
+            repaired_py = cls.try_deterministic_python_repair(payload, str(res.get("summary", "")))
+            if repaired_py is not None:
+                retry = dispatch_fn(organ_name, repaired_py)
+                if retry.get("verifier_status") != "EXEC_FAIL":
+                    retry["auto_healed"] = True
+                    retry["summary"] = f"[Self-Healed Python] {retry.get('summary', '')}"
+                    return retry, True, ""
+            hint_py = (
+                "Organ16_PythonExec uses pure stdlib Python only (NO .format(), NO sympy/numpy/os/sys). "
+                "Use f-strings and preloaded helpers: math, Fraction, Decimal, itertools, modinv, poly_eval, "
+                "det_exact, is_prime, factorint, bellman_ford, toposort_or_cycle."
+            )
+            return res, False, hint_py
 
         repaired = cls.try_deterministic_json_repair(payload)
         if repaired is not None:

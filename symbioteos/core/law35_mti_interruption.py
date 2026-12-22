@@ -39,6 +39,37 @@ _CASUAL_BLOCK_RE = re.compile(
 )
 
 
+_EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ56_SleepConsolidation", "status", re.compile(r"\bOrgan[_\s]*56(?:_SleepConsolidation)?\b", re.I)),
+    ("Organ54_ShadowInstinct", "status", re.compile(r"\bOrgan[_\s]*54(?:_ShadowInstinct)?\b", re.I)),
+    ("Organ53_EpisodicMemory", "summary", re.compile(r"\bOrgan[_\s]*53(?:_EpisodicMemory)?\b", re.I)),
+    ("Organ52_SelfModel", "audit", re.compile(r"\bOrgan[_\s]*52(?:_SelfModel)?\b", re.I)),
+    ("Organ51_Cymatics", "resonance", re.compile(r"\bOrgan[_\s]*51(?:_Cymatics)?\b", re.I)),
+    ("Organ50_CortexXRay", "scan", re.compile(r"\bOrgan[_\s]*50(?:_CortexXRay)?\b", re.I)),
+    ("Organ30_TelemetryAudit", "audit", re.compile(r"\bOrgan[_\s]*30(?:_TelemetryAudit)?\b", re.I)),
+    ("Organ31_RouterXRay", "atlas", re.compile(r"\bOrgan[_\s]*31(?:_RouterXRay)?\b", re.I)),
+)
+
+
+def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
+    """
+    Detect if the user explicitly asks to invoke a live read-only status/telemetry
+    organ (e.g. `invoke Organ56_SleepConsolidation`) so Law 35 MTI never hijacks
+    or drops that named organ call.
+    """
+    txt = str(prompt or "").strip()
+    if not txt:
+        return None
+    low = txt.lower()
+    wants_call = any(k in low for k in ("invoke", "call ", "run ", "cite your live", "report your live", "using organ"))
+    if not wants_call:
+        return None
+    for name, default_payload, pat in _EXPLICIT_NAMED_ORGANS:
+        if pat.search(txt):
+            return name, default_payload
+    return None
+
+
 def is_computational_prompt(
     prompt: str,
     *,
@@ -207,27 +238,44 @@ def build_mti_extraction_messages(
 ) -> list[dict[str, str]]:
     """
     Build a concise zero-thinking MTI Organ Extraction Bridge prompt that turns
-    a paused reasoning trace into an exact deterministic CPU Organ 16 script.
+    a paused reasoning trace into an exact deterministic CPU Organ 16 script
+    (or an explicitly requested live status organ call such as Organ56_SleepConsolidation).
     """
     sketch = re.sub(r"\s+", " ", str(partial_thought or "")).strip()
     if len(sketch) > 700:
         sketch = sketch[:350] + " ... " + sketch[-350:]
+    named_organ = detect_explicit_named_organ(user_message)
+    named_hint = ""
+    if named_organ is not None:
+        o_name, o_pay = named_organ
+        named_hint = (
+            f"\nIMPORTANT: The user explicitly requested live telemetry from `{o_name}`.\n"
+            f'If live status from `{o_name}` is requested, emit: <organ_call name="{o_name}">{o_pay}</organ_call>\n'
+        )
     sys_msg = (
         "You are SymbioteOS Law 35 Mid-Thought Organ Bridge. "
         "Your reasoning stream hit a localized entropy cliff; pause prose reasoning and verify the exact answer "
-        "using deterministic CPU Python execution.\n"
+        "using deterministic CPU execution.\n"
         "Output ONLY a single XML tag:\n"
         '<organ_call name="Organ16_PythonExec">\n'
-        "# short pure Python 3 code (math, Fraction, Decimal, itertools, modinv, poly_eval, det_exact are ALREADY imported)\n"
-        "# NO sympy, numpy, os, sys, open, or input. Print ONLY the exact final answer.\n"
+        "# concise pure Python 3 code. PRELOADED helpers (do NOT re-implement unnecessarily):\n"
+        "#   math, Fraction, Decimal, itertools, modinv(a,m), poly_eval(coeffs,x), det_exact(M),\n"
+        "#   is_prime(n), factorint(n), bellman_ford(n_nodes, edges, src=0), toposort_or_cycle(nodes, edges)\n"
+        "# RULES: NEVER use .format() (use f-strings like f'{x:.6f}'). NEVER import sympy, numpy, os, sys, open, input.\n"
+        "# Keep code compact (<25 lines) and print ONLY the verified final results.\n"
         "</organ_call>\n"
-        "If exact numerical/symbolic computation is impossible in pure stdlib Python, output NO_ORGAN."
+        + named_hint
+        + "If exact computation or a live organ query is not needed, output NO_ORGAN."
     )
     usr_msg = (
         f"Problem:\n{user_message}\n\n"
         f"[Paused reasoning sketch at token {cliff_info.get('token_idx', 0)}, H={cliff_info.get('peak_h_bits', 0):.2f}b]:\n"
         f"{sketch}\n\n"
-        "Emit ONLY `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` to compute the exact answer cleanly."
+        + (
+            f'Emit ONLY `<organ_call name="{named_organ[0]}">{named_organ[1]}</organ_call>` or `<organ_call name="Organ16_PythonExec">...</organ_call>` cleanly.'
+            if named_organ is not None
+            else 'Emit ONLY `<organ_call name="Organ16_PythonExec">...</organ_call>` to compute the exact answer cleanly.'
+        )
     )
     return [
         {"role": "system", "content": sys_msg},
@@ -243,9 +291,11 @@ def build_mti_repair_messages(
     """1-hop bounded reflexive repair prompt when an MTI Python script fails AST/runtime checks."""
     sys_msg = (
         "You are SymbioteOS Law 35 Reflexive Organ Repair Bridge. "
-        "Fix the Python script error cleanly using ONLY pure stdlib Python "
-        "(math, Fraction, Decimal, itertools, modinv, poly_eval, det_exact are already imported; "
-        "NO sympy, numpy, os, sys, open, input). Output ONLY `<organ_call name=\"Organ16_PythonExec\">...</organ_call>`."
+        "Fix the Python script error cleanly using ONLY pure stdlib Python. "
+        "Preloaded helpers: math, Fraction, Decimal, itertools, modinv(a,m), poly_eval(coeffs,x), "
+        "det_exact(M), is_prime(n), factorint(n), bellman_ford(n_nodes, edges, src=0), toposort_or_cycle(nodes, edges). "
+        "NEVER use .format() (use f-strings), NEVER import sympy/numpy/os/sys/open/input, keep script under 25 lines. "
+        'Output ONLY `<organ_call name="Organ16_PythonExec">...</organ_call>`.'
     )
     usr_msg = (
         f"Problem:\n{user_message}\n\n"

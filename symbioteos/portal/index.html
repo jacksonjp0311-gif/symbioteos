@@ -2295,18 +2295,40 @@ function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').r
 function cleanLatex(s) {
   let out = String(s || '');
   const tidy = (inner) => inner
+    .replace(/\\boxed\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, '$1')
     .replace(/\\text\{([^}]*)\}/g, '$1')
-    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
-    .replace(/\\cdot/g, '*')
-    .replace(/\\times/g, 'x')
-    .replace(/\\approx/g, '~')
-    .replace(/\\equiv/g, '===')
-    .replace(/\\le\b/g, '<=')
-    .replace(/\\ge\b/g, '>=')
-    .replace(/\\neq\b/g, '!=')
+    .replace(/\\mathrm\{([^}]*)\}/g, '$1')
+    .replace(/\\frac\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, '($1)/($2)')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\times/g, '×')
+    .replace(/\\approx/g, '≈')
+    .replace(/\\equiv/g, '≡')
+    .replace(/\\leq?|\\le\b/g, '≤')
+    .replace(/\\geq?|\\ge\b/g, '≥')
+    .replace(/\\neq\b/g, '≠')
+    .replace(/\\infty\b/g, '∞')
+    .replace(/\\sum\b/g, '∑')
+    .replace(/\\prod\b/g, '∏')
+    .replace(/\\rightarrow|\\to\b/g, '→')
+    .replace(/\\lceil\b/g, '⌈')
+    .replace(/\\rceil\b/g, '⌉')
+    .replace(/\\lfloor\b/g, '⌊')
+    .replace(/\\rfloor\b/g, '⌋')
+    .replace(/\\alpha\b/g, 'α')
+    .replace(/\\beta\b/g, 'β')
+    .replace(/\\gamma\b/g, 'γ')
+    .replace(/\\delta\b/g, 'δ')
+    .replace(/\\Delta\b/g, 'Δ')
+    .replace(/\\epsilon|\\varepsilon\b/g, 'ε')
+    .replace(/\\lambda\b/g, 'λ')
+    .replace(/\\sigma\b/g, 'σ')
+    .replace(/\\Sigma\b/g, 'Σ')
+    .replace(/\\rho\b/g, 'ρ')
+    .replace(/\\pi\b/g, 'π')
     .replace(/\\left|\\right/g, '')
-    .replace(/\\log/g, 'log')
-    .replace(/\\ln/g, 'ln')
+    .replace(/\\log\b/g, 'log')
+    .replace(/\\ln\b/g, 'ln')
+    .replace(/\s+/g, ' ')
     .trim();
   out = out.replace(/\$\$\s*([\s\S]*?)\s*\$\$/g, (_, inner) => '\n`' + tidy(inner) + '`\n');
   out = out.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_, inner) => '\n`' + tidy(inner) + '`\n');
@@ -3101,6 +3123,42 @@ function resizeInput(opts) {
     }
   }
 }
+function cleanPastedKatexHtml(htmlStr) {
+  if (!htmlStr || !/katex|application\/x-tex|<math\b/i.test(htmlStr)) return null;
+  try {
+    const doc = new DOMParser().parseFromString(htmlStr, 'text/html');
+    doc.querySelectorAll('.katex, .katex-display, math').forEach((el) => {
+      const ann = el.querySelector('annotation[encoding="application/x-tex"], annotation');
+      const tex = (ann ? ann.textContent : '').trim();
+      if (tex) {
+        const span = doc.createTextNode(' ' + tex + ' ');
+        el.replaceWith(span);
+      }
+    });
+    return (doc.body.textContent || '')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/ {2,}/g, ' ')
+      .trim();
+  } catch (_) {
+    return null;
+  }
+}
+inputEl.addEventListener('paste', (e) => {
+  try {
+    const html = e.clipboardData && e.clipboardData.getData('text/html');
+    const cleaned = cleanPastedKatexHtml(html);
+    if (cleaned) {
+      e.preventDefault();
+      const s = inputEl.selectionStart ?? inputEl.value.length;
+      const en = inputEl.selectionEnd ?? inputEl.value.length;
+      inputEl.value = inputEl.value.slice(0, s) + cleaned + inputEl.value.slice(en);
+      const pos = s + cleaned.length;
+      inputEl.selectionStart = inputEl.selectionEnd = pos;
+      resizeInput();
+    }
+  } catch (_) {}
+});
 inputEl.addEventListener('input', resizeInput);
 inputEl.addEventListener('blur', () => { if (!(inputEl.value || '').trim()) updateTypingFocus(); });
 inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!isStreaming) sendMessage(); } });

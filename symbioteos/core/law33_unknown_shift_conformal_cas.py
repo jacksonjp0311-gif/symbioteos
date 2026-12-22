@@ -679,4 +679,107 @@ def det_exact(M):
             for k in range(i, n):
                 A[j][k] -= fac * A[i][k]
     return det
+
+def is_prime(n):
+    n = int(n)
+    if n < 2:
+        return False
+    if n in (2, 3):
+        return True
+    if n % 2 == 0 or n % 3 == 0:
+        return False
+    i = 5
+    while i * i <= n:
+        if n % i == 0 or n % (i + 2) == 0:
+            return False
+        i += 6
+    return True
+
+def factorint(n):
+    n = int(n)
+    out = {}
+    if n < 0:
+        out[-1] = 1
+        n = -n
+    d = 2
+    while d * d <= n:
+        while n % d == 0:
+            out[d] = out.get(d, 0) + 1
+            n //= d
+        d += 1 if d == 2 else 2
+    if n > 1:
+        out[n] = out.get(n, 0) + 1
+    return out
+
+def bellman_ford(n_nodes, edges, src=0):
+    dist = [float('inf')] * n_nodes
+    parent = [-1] * n_nodes
+    dist[src] = 0.0
+    last = -1
+    for _ in range(n_nodes):
+        last = -1
+        for u, v, w in edges:
+            if dist[u] < float('inf') and dist[u] + w < dist[v]:
+                dist[v] = dist[u] + w
+                parent[v] = u
+                last = v
+    if last == -1:
+        return dist, None
+    cur = last
+    for _ in range(n_nodes):
+        cur = parent[cur]
+    cyc = [cur]
+    nxt = parent[cur]
+    while nxt != cur:
+        cyc.append(nxt)
+        nxt = parent[nxt]
+    cyc.append(cur)
+    cyc.reverse()
+    return dist, cyc
+
+def toposort_or_cycle(nodes, edges):
+    adj = {u: [] for u in nodes}
+    indeg = {u: 0 for u in nodes}
+    for u, v in edges:
+        adj.setdefault(u, []).append(v)
+        indeg[v] = indeg.get(v, 0) + 1
+        indeg.setdefault(u, 0)
+    q = [u for u in nodes if indeg[u] == 0]
+    order = []
+    while q:
+        u = q.pop(0)
+        order.append(u)
+        for v in adj.get(u, []):
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                q.append(v)
+    if len(order) == len(nodes):
+        return order, None
+    state = {}
+    par = {}
+    def dfs(u):
+        state[u] = 1
+        for v in adj.get(u, []):
+            if state.get(v, 0) == 1:
+                c = [v, u]
+                p = par.get(u)
+                while p is not None and p != v:
+                    c.append(p)
+                    p = par.get(p)
+                c.append(v)
+                c.reverse()
+                return c
+            if state.get(v, 0) == 0:
+                par[v] = u
+                res = dfs(v)
+                if res:
+                    return res
+        state[u] = 2
+        return None
+    for u in nodes:
+        if state.get(u, 0) == 0:
+            c = dfs(u)
+            if c:
+                return None, c
+    return None, []
 """

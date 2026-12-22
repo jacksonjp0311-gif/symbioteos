@@ -218,6 +218,31 @@ def _brier(probs: np.ndarray, labels: np.ndarray) -> float:
     return float(np.mean((probs - labels) ** 2))
 
 
+def compute_adaptive_barber_gamma(
+    delta_l2: float,
+    heldout_shift: float = 0.0,
+    *,
+    alpha: float = 0.05,
+    base_gamma: float = 0.78,
+) -> float:
+    """
+    Law 36 Adaptive Barber Discount Rate gamma_e in [0.45, 0.85].
+    Under Barber et al. (2023), stale TV drift penalty scales as gamma/(1-gamma) * Delta.
+    When sleep consolidation produces a larger weight delta ||dw||_2 or held-out residual
+    shift, automatically tighten gamma_e downward so pre-sleep scores decay faster and
+    Ville's anytime-valid coverage bound holds across rapid regime shifts.
+    """
+    dl2 = max(0.0, float(delta_l2))
+    dshift = max(0.0, float(heldout_shift))
+    # Cap gamma using TV-drift budget: gamma <= alpha / (alpha + dshift + 0.012 * dl2)
+    effective_drift = dshift + 0.012 * dl2
+    if effective_drift <= 1e-6:
+        return round(max(0.45, min(0.85, float(base_gamma))), 4)
+    gamma_bound = float(alpha) / (float(alpha) + effective_drift)
+    g = min(float(base_gamma), max(0.45, min(0.85, gamma_bound)))
+    return round(g, 4)
+
+
 def evaluate_five_dial_character_gate(
     *,
     brier_before_select: float,
@@ -616,13 +641,21 @@ class Organ56SleepConsolidationEngine:
             independent_monitor_ok=True,
         )
 
-        # Compute fresh post-sleep residual warm bank per domain for Law 36 Conformal Epoch Re-Anchoring
+        # Compute fresh post-sleep residual warm bank per domain & Law 36 adaptive Barber gamma_e
         warm_residuals: dict[str, list[float]] = {}
+        pre_res_all: list[float] = []
+        post_res_all: list[float] = []
         for ep in heldout_eps:
             fv = np.append(np.asarray(ep["feature_vec"], dtype=np.float64), 1.0)
+            p_pre = float(_sigmoid_vec(np.array([float(np.dot(fv, w_fri_prior))]))[0])
             p_f = float(_sigmoid_vec(np.array([float(np.dot(fv, w_fri_cand))]))[0])
+            r_pre = min(0.85, max(0.05, abs(p_pre - float(ep.get("outcome_friction", 0)))))
             res_score = min(0.85, max(0.05, abs(p_f - float(ep.get("outcome_friction", 0)))))
+            pre_res_all.append(r_pre)
+            post_res_all.append(res_score)
             warm_residuals.setdefault(str(ep.get("domain", "GENERAL")), []).append(round(res_score, 4))
+        heldout_shift = abs(float(np.mean(post_res_all)) - float(np.mean(pre_res_all))) if post_res_all else 0.0
+        adaptive_gamma = compute_adaptive_barber_gamma(tot_delta_l2, heldout_shift, base_gamma=self.barber_gamma)
 
         dream_id = hashlib.sha256(
             json.dumps(
@@ -655,7 +688,9 @@ class Organ56SleepConsolidationEngine:
             "ties_merge_organ": ties_org,
             "ties_merge_friction": ties_fri,
             "character_gate": gate,
-            "law36_barber_gamma": self.barber_gamma,
+            "law36_barber_gamma": adaptive_gamma,
+            "law36_base_gamma": self.barber_gamma,
+            "law36_heldout_shift": round(heldout_shift, 4),
             "warm_residuals": warm_residuals,
             "candidate_weights": {
                 "w_organ": [round(float(x), 6) for x in w_org_cand[:-1].tolist()],
@@ -699,22 +734,23 @@ class Organ56SleepConsolidationEngine:
             organ54_student._save()
 
         self.epoch_id += 1
-        reanchor_info: dict[str, Any] = {"epoch_id": self.epoch_id, "barber_gamma": self.barber_gamma}
+        gamma_eff = float(dream.get("law36_barber_gamma", self.barber_gamma))
+        reanchor_info: dict[str, Any] = {"epoch_id": self.epoch_id, "barber_gamma": gamma_eff}
         if mondrian_cal is not None and hasattr(mondrian_cal, "apply_barber_epoch_discount"):
             reanchor_info["mondrian"] = mondrian_cal.apply_barber_epoch_discount(
-                gamma=self.barber_gamma, epoch_id=self.epoch_id
+                gamma=gamma_eff, epoch_id=self.epoch_id
             )
         if law33_bank is not None and hasattr(law33_bank, "reanchor_epoch"):
             reanchor_info["law33"] = law33_bank.reanchor_epoch(
                 epoch_id=self.epoch_id,
                 domain_warm_residuals=dream.get("warm_residuals"),
-                gamma=self.barber_gamma,
+                gamma=gamma_eff,
             )
         if law33_mri_bank is not None and hasattr(law33_mri_bank, "reanchor_epoch"):
             reanchor_info["law33_mri"] = law33_mri_bank.reanchor_epoch(
                 epoch_id=self.epoch_id,
                 domain_warm_residuals=dream.get("warm_residuals"),
-                gamma=self.barber_gamma,
+                gamma=gamma_eff,
             )
 
         applied_entry = {

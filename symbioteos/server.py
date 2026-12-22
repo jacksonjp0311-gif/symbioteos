@@ -142,6 +142,7 @@ from symbioteos.core.law35_mti_interruption import (
     Law35MTIInterruptController,
     build_mti_extraction_messages,
     build_mti_repair_messages,
+    detect_explicit_named_organ,
     extract_mti_organ_call,
     is_computational_prompt,
 )
@@ -2096,7 +2097,7 @@ class SymbioteSafeFlagshipEngine:
             + "  - `<organ_call name=\"Organ52_SelfModel\">audit</organ_call>` (leave-one-out counterfactual organ influence tracker, per-organ resting metabolic lifecycle, & Active Inference structural novelty vs epistemic uncertainty quadrant)\n"
             + "  - `<organ_call name=\"Organ53_EpisodicMemory\">summary</organ_call>` (persistent Merkle-chained episodic calibration & friction memory recalled across sessions)\n"
             + "  - `<organ_call name=\"Organ54_ShadowInstinct\">status</organ_call>` (online CPU shadow-distilled gestalt instinct student & salience cognitive friction stance)\n"
-            + "  - `<organ_call name=\"Organ56_SleepConsolidation\">status</organ_call>` (Biological Safe Sleep Consolidation epoch, high-salience replay queue, Character Gate & Law 36 Conformal Re-Anchoring)\n"
+            + "  - `<organ_call name=\"Organ56_SleepConsolidation\">status</organ_call>` (LIVE on-demand queryable organ during active inference! Immediately returns live consolidation epoch, buffered high-salience episode count, human co-calibration count, and Law 36 adaptive Barber gamma. Weight updates only occur when the user runs/approves a Dream sleep cycle, but `status` is ALWAYS live-queryable right now!)\n"
             + "  - `<organ_call name=\"Organ38_ChartPlotter\">{\"type\":\"bar\",\"title\":\"Chart\",\"labels\":[\"A\",\"B\"],\"values\":[10,25]}</organ_call>` (types: bar, hbar, grouped_bar, line, spline, multi_line, scatter, pie, radar, heatmap; renders LIVE SVG chart inline in chat!)\n"
             + "  - `<organ_call name=\"Organ39_DiagramSVG\">{\"mode\":\"mindmap\",\"title\":\"Mind Map\",\"center\":\"SymbioteOS\",\"branches\":[{\"label\":\"Law 29\",\"items\":[\"Venn-Abers\",\"E-Process\"]}]}</organ_call>` (modes: mindmap, timeline, architecture, graph, flowchart, se3, scene/raw_svg; renders LIVE sanitized vector diagram inline!)\n"
             + "  - `<organ_call name=\"Organ40_ImageStudio\">{\"preset\":\"cosmic_horizon\",\"title\":\"Cosmic Horizon\",\"palette\":\"hyperion\",\"width\":720,\"height\":450}</organ_call>` (10 presets: cosmic_horizon, aurora_landscape, crystalline_voronoi, strange_attractor, fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula; palettes: plasma, aurora, biolum, solar, hyperion, obsidian, amber; renders LIVE high-res PNG inline!)\n"
@@ -2813,9 +2814,41 @@ class SymbioteSafeFlagshipEngine:
             organ_buf = ""
             guard_buf = ""
             captured_call: tuple[str, str] | None = None
+            pending_space: str = ""
+            last_emitted_end: str = ""
             hop_think = use_thinking if hop_i == 0 else False
             hop_budget = reasoning_budget if hop_think else 0
             max_toks = max(4096, hop_budget + 2400) if hop_think else 4096
+
+            def _clean_stream_dashes(seg: str, *, flush: bool = False) -> str:
+                nonlocal pending_space, last_emitted_end
+                s = pending_space + seg
+                pending_space = ""
+                if not s:
+                    return ""
+                if "\u2014" in s or "\u2013" in s:
+                    s = (
+                        s.replace(" \u2014 ", ", ")
+                        .replace(" \u2014", ", ")
+                        .replace("\u2014 ", ", ")
+                        .replace("\u2014", ", ")
+                        .replace(" \u2013 ", " to ")
+                        .replace("\u2013", "-")
+                    )
+                if last_emitted_end.endswith(",") and s.startswith("  "):
+                    s = " " + s.lstrip(" ")
+                elif last_emitted_end.endswith(", ") and s.startswith(" "):
+                    s = s[1:]
+                elif last_emitted_end.endswith(" ") and s.startswith(","):
+                    s = s.lstrip(" ")
+                s = re.sub(r" +, ", ", ", s)
+                s = re.sub(r", {2,}", ", ", s)
+                if (not flush) and s.endswith(" ") and not s.endswith("  "):
+                    pending_space = " "
+                    s = s[:-1]
+                if s:
+                    last_emitted_end = s[-2:]
+                return s
 
             def _emit_sanitized(chunk_txt: str):
                 nonlocal guard_buf, spoof_blocks_turn, captured_call
@@ -2875,8 +2908,6 @@ class SymbioteSafeFlagshipEngine:
 
                 out_raw = guard_buf
                 guard_buf = ""
-                if "\u2014" in out_raw or "\u2013" in out_raw:
-                    out_raw = out_raw.replace(" \u2014 ", ", ").replace("\u2014", ", ").replace(" \u2013 ", " to ").replace("\u2013", "-")
                 if any(tok in out_raw.lower() for tok in ("[verified organ", "[verified coprocessor", "<organ_call")):
                     lead_ws = out_raw[: len(out_raw) - len(out_raw.lstrip(" \t\n"))]
                     trail_ws = out_raw[len(out_raw.rstrip(" \t\n")) :]
@@ -2884,8 +2915,10 @@ class SymbioteSafeFlagshipEngine:
                     if was_spoof:
                         spoof_blocks_turn += 1
                         self.spoof_blocks_total += 1
-                    return [lead_ws + cleaned + trail_ws] if cleaned else []
-                return [out_raw]
+                    seg = _clean_stream_dashes(lead_ws + cleaned + trail_ws) if cleaned else ""
+                    return [seg] if seg else []
+                seg = _clean_stream_dashes(out_raw)
+                return [seg] if seg else []
 
             refrain_ctrl = (
                 RefrainThoughtBudgetController(
@@ -3012,7 +3045,7 @@ class SymbioteSafeFlagshipEngine:
                 mti_t0 = time.perf_counter()
                 for m_kind, m_piece in self.qwen4.stream_chat(
                     mti_msgs,
-                    max_tokens=420,
+                    max_tokens=900,
                     temperature=0.0,
                     enable_thinking=False,
                     reasoning_budget=0,
@@ -3025,8 +3058,12 @@ class SymbioteSafeFlagshipEngine:
                 if mti_call is not None:
                     captured_call = mti_call
                 else:
-                    law35_ctrl.record_handoff_outcome(organ_name=None, verified=False, fallback_used=True)
-                    refrain_handoff = True
+                    named_fallback = detect_explicit_named_organ(user_message)
+                    if named_fallback is not None:
+                        captured_call = named_fallback
+                    else:
+                        law35_ctrl.record_handoff_outcome(organ_name=None, verified=False, fallback_used=True)
+                        refrain_handoff = True
 
             # REFRAIN Zero-Thinking Synthesis Handoff: enforces exact 256t/1024t budget & Law 34 entropy early-stop!
             if refrain_handoff and captured_call is None and refrain_ctrl is not None:
@@ -3092,12 +3129,17 @@ class SymbioteSafeFlagshipEngine:
                 if was_spoof:
                     spoof_blocks_turn += 1
                     self.spoof_blocks_total += 1
-                if cleaned_tail:
-                    if "\u2014" in cleaned_tail or "\u2013" in cleaned_tail:
-                        cleaned_tail = cleaned_tail.replace(" \u2014 ", ", ").replace("\u2014", ", ").replace(" \u2013 ", " to ").replace("\u2013", "-")
-                    reply_acc_parts.append(cleaned_tail)
-                    yield ("token", {"text": cleaned_tail})
+                if cleaned_tail or pending_space:
+                    cleaned_tail = _clean_stream_dashes(cleaned_tail, flush=True)
+                    if cleaned_tail:
+                        reply_acc_parts.append(cleaned_tail)
+                        yield ("token", {"text": cleaned_tail})
                 guard_buf = ""
+            elif pending_space and captured_call is None:
+                flushed = _clean_stream_dashes("", flush=True)
+                if flushed:
+                    reply_acc_parts.append(flushed)
+                    yield ("token", {"text": flushed})
 
             if captured_call is None:
                 break
@@ -3116,7 +3158,7 @@ class SymbioteSafeFlagshipEngine:
                     rep_t0 = time.perf_counter()
                     for r_kind, r_piece in self.qwen4.stream_chat(
                         rep_msgs,
-                        max_tokens=420,
+                        max_tokens=900,
                         temperature=0.0,
                         enable_thinking=False,
                         reasoning_budget=0,

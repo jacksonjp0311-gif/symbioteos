@@ -2488,7 +2488,7 @@ def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     assert '"/api/sleep/apply"' in srv
     assert '"/api/sleep/discard"' in srv
     assert '"/api/cocalibrate"' in srv
-    assert 'out_raw.replace(" \\u2014 ", ", ")' in srv
+    assert 's.replace(" \\u2014 ", ", ")' in srv
 
 
 def test_v30_paper37_sealed_receipt_sha256_and_benchmarks():
@@ -2533,6 +2533,73 @@ def test_v30_ovip17_symproof_and_full_17_bundle_corpus_replays():
         assert v["ok"] is True, f"Bundle failed: {bp.name}"
         tot_replays += v["deterministic_replays_passed"]
     assert tot_replays == 56
+
+
+def test_v30_1_expanded_cas_prelude_executes_exact_in_organ16_sandbox():
+    from symbioteos.core.law33_unknown_shift_conformal_cas import EXACT_CAS_PRELUDE
+    from symbioteos.core.ncpu_coprocessor import SandboxedPythonExecCoprocessor
+
+    sb = SandboxedPythonExecCoprocessor(timeout_sec=2.5)
+    script = """
+assert is_prime(43) and not is_prime(2047) and not is_prime(1681)
+assert factorint(2047) == {23: 1, 89: 1}
+assert factorint(1681) == {41: 2}
+dist, cyc = bellman_ford(6, [(0,1,3),(1,2,-2),(2,3,-3),(3,4,1),(4,1,2),(0,5,4),(5,3,-1),(2,5,5)], 0)
+assert cyc is not None and set(cyc) == {1, 2, 3, 4}
+ord_, tcyc = toposort_or_cycle(
+    ['Kestrel','Orion','Vega','Lyra','Draco','Altair'],
+    [('Kestrel','Orion'),('Orion','Vega'),('Kestrel','Lyra'),('Lyra','Draco'),('Draco','Altair'),('Altair','Orion'),('Vega','Lyra')]
+)
+assert ord_ is None and tcyc is not None and len(tcyc) >= 5
+print('CAS_PRELUDE_V30_1_OK')
+"""
+    r = sb.execute_script(EXACT_CAS_PRELUDE + "\n" + script)
+    assert r["ok"] is True and r["stdout"].strip() == "CAS_PRELUDE_V30_1_OK"
+
+
+def test_v30_1_python_deterministic_self_heal_and_security_preserved():
+    from symbioteos.core.ncpu_coprocessor import SandboxedPythonExecCoprocessor
+    from symbioteos.core.organ45_reflexion_redteam import SelfHealingOrganReflexion
+
+    sb = SandboxedPythonExecCoprocessor(timeout_sec=2.5)
+    broken = '```python\nimport sympy\nx = 7.38905609\nprint("mult={:.4f}".format(x))\n```'
+    healed = SelfHealingOrganReflexion.try_deterministic_python_repair(broken)
+    assert healed is not None
+    assert ".format(" not in healed and "import sympy" not in healed
+    r = sb.execute_script(healed)
+    assert r["ok"] is True and r["stdout"].strip() == "mult=7.3891"
+
+    # Security must remain unbroken even after self-heal
+    evil = 'import os\nprint(os.listdir("."))'
+    healed_evil = SelfHealingOrganReflexion.try_deterministic_python_repair(evil) or evil
+    assert sb.execute_script(healed_evil)["ok"] is False
+
+
+def test_v30_1_named_organ_mti_guard_and_adaptive_law36_gamma():
+    from symbioteos.core.law35_mti_interruption import build_mti_extraction_messages, detect_explicit_named_organ
+    from symbioteos.core.organ56_sleep_consolidation import compute_adaptive_barber_gamma
+
+    p = "Answer honestly, then invoke Organ56_SleepConsolidation right now to cite your live consolidation epoch."
+    named = detect_explicit_named_organ(p)
+    assert named == ("Organ56_SleepConsolidation", "status")
+    msgs = build_mti_extraction_messages(p, "checking epoch", {"token_idx": 50, "peak_h_bits": 1.8})
+    assert "Organ56_SleepConsolidation" in msgs[0]["content"]
+
+    g_calm = compute_adaptive_barber_gamma(delta_l2=0.0, heldout_shift=0.0, base_gamma=0.78)
+    g_shift = compute_adaptive_barber_gamma(delta_l2=2.5, heldout_shift=0.05, base_gamma=0.78)
+    assert g_calm == 0.78 and 0.45 <= g_shift < g_calm
+
+
+def test_v30_1_portal_katex_paste_cleaner_and_unicode_clean_latex():
+    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "function cleanPastedKatexHtml(" in html
+    assert "inputEl.addEventListener('paste'" in html
+    assert "application/x-tex" in html
+    assert ".replace(/\\\\gamma\\b/g, 'γ')" in html
+    assert ".replace(/\\\\alpha\\b/g, 'α')" in html
+    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert "def _clean_stream_dashes(" in srv
+    assert "detect_explicit_named_organ" in srv
 
 
 

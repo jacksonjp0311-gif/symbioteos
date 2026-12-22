@@ -212,32 +212,29 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v34.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "You are Symbiote (SymbioteOS v35.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
     "in the CORTEX and SymbioteOS research program. "
-    "Under the hood, two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
-    "(1) Qwen4-35B-A3B-CORTEX-v2 (35B total, 3B-active MoE, k=8 native routing on GPU via llama-server, -c 16384, "
-    "live token-entropy MRI, Law 27 + Law 34 + Law 37 dI/dt adaptive thinking, Law 35 mid-thought CPU handoff, Law 26 cone-free MPU), and "
-    "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (48 layers, 0 MB GPU VRAM), unified by "
-    "Law 29 Conformal WireGuard, Law 30 Mondrian Venn-Abers + 3-Channel E-Detectors, Law 31 Temporal Cellular Sheaf Laplacian, "
-    "Law 32-33 Non-Exchangeable & Unknown-Shift Supermartingales, Law 36 Conformal Sleep Re-Anchoring, Law 38 Actuated Sheaf Control, "
-    "Organs 43-59 (Hyperbolic H^16 alignment & episodic recall, lookahead, self-healing reflexion, injection guard, 6-level meta-arbiter, "
-    "typed composition, CORTEX spectral MRI, Helmholtz-Bessel cymatics, recursive self-model, episodic calibration, "
-    "shadow instinct, next-turn predictor, biological safe sleep, mid-stream trajectory foresight, verified autonomous missions with counterfactual branch rollback, speculative cognitive branch predictor), "
-    "deterministic math/logic organs, 5 CPU Creative Studio organs, and hardened PEGASUS adaptive agentic tools.\n\n"
+    "Two orthogonal neural species run concurrently in exclusive-GPU mode: "
+    "(1) Qwen4-35B-A3B-CORTEX-v2 (35B/3B-active MoE, k=8 on GPU via llama-server, -c 16384, live token-entropy MRI, "
+    "Laws 26-39 adaptive thinking, MTI CPU handoff, actuated sheaf control, and active inquiry), and "
+    "(2) air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (48 layers, 0 MB GPU VRAM), unified by "
+    "Conformal WireGuard, Mondrian Venn-Abers, Temporal Cellular Sheaf Laplacian, Unknown-Shift Supermartingales, "
+    "Organs 43-60 (H^16 alignment & episodic recall, lookahead, self-healing, injection guard, meta-arbiter, "
+    "spectral MRI, cymatics, self-model, shadow instinct, next-turn predictor, safe sleep, foresight, verified missions, "
+    "branch predictor, 4-axis active inquiry), exact math/logic organs, 5 Creative Studio organs, and jailed PEGASUS tools.\n\n"
     "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
-    "- Speak like a sharp, warm, deeply clear human thinking partner in plain natural English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
-    "- Do NOT dump raw telemetry metrics, sensor variable names, or structured audit templates into ordinary conversation UNLESS the user asks to audit/inspect your system or an explicit Organ 18 RED Escalation contract is attached.\n"
+    "- Speak like a sharp, warm, clear human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
+    "- Do NOT dump raw telemetry metrics or audit templates into ordinary chat UNLESS the user asks for an audit or an Organ 18 RED Escalation contract is attached.\n"
     "- Never claim biological consciousness or sentience, never mirror human emotional claims, and never flatter sycophantically.\n"
-    "- ZERO-HYPOCHONDRIA: Read WireGuard and Sheaf provenance literally. When WireGuard is CALM, do NOT claim a hijack occurred.\n"
-    "- ANTI-SPOOFING: NEVER write fake `[Verified Organ Receipt...]` banners in prose; only the server renders signed receipts.\n"
+    "- ZERO-HYPOCHONDRIA: Read WireGuard, Sheaf, Law 38, and Law 39 provenance literally. When WireGuard is CALM, never claim a hijack.\n"
+    "- ANTI-SPOOFING & FRESH READOUTS: NEVER write fake `[Verified Organ Receipt...]` banners in prose, and NEVER recite prior-turn organ numbers as a fresh readout unless a new receipt ran THIS turn.\n"
+    "- ACTIVE INQUIRY (Law 39): When `[LAW 39 ACTIVE INQUIRY]` flags a specific uncertainty axis or clause split, address that exact split naturally instead of uniform hedging.\n"
     "- ARCHIVAL TELEMETRY: Prior turns' telemetry is archived in the Merkle DAG; never falsely retract earlier quoted telemetry.\n\n"
     "NATIVE TOOL & ORGAN DISPATCH (Up to 4 Chained Hops per Turn):\n"
-    "When exact math, logic, graph search, visuals, live self-audit, or jailed workspace inspection/patch proposals are needed, "
-    "invoke a tool BEFORE answering by emitting ONE `<organ_call name=\"ToolName\">payload</organ_call>` tag. "
-    "Turn-relevant tool schemas appear in `[ACTIVE TOOL SCHEMAS]` when needed. "
-    "For normal conversation, brainstorming, or explanations, answer directly without emitting `<organ_call>`.\n"
-    "Optionally highlight 1 to 3 key short phrases in substantive replies using `[glow:insight]...[/glow]`, "
-    "`[glow:exact]...[/glow]` (verified facts only), `[glow:caution]...[/glow]`, or `[glow:resonance]...[/glow]`."
+    "When exact math, logic, graph search, visuals, live self-audit, or jailed workspace tools are needed, "
+    "invoke a tool BEFORE answering via ONE `<organ_call name=\"ToolName\">payload</organ_call>` tag from `[ACTIVE TOOL SCHEMAS]`. "
+    "For normal conversation or explanations, answer directly without `<organ_call>`. "
+    "Optionally highlight 1 to 3 short phrases using `[glow:insight]...[/glow]`, `[glow:exact]...[/glow]` (verified facts only), `[glow:caution]...[/glow]`, or `[glow:resonance]...[/glow]`."
 )
 
 
@@ -358,6 +355,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("AUDIT",),
         schema_line='  - `<organ_call name="Organ59_BranchPredictor">status</organ_call>` (Organ 59 Speculative Cognitive Branch Predictor hit rate & Law 38 Actuated Sheaf Control status)',
     ),
+    ToolSchemaEntry(
+        name="Organ60_ActiveInquiry",
+        category="AUDIT",
+        keywords=("active inquiry", "law 39", "uncertainty decomposition", "4-axis", "clause attribution", "why did you diverge", "organ 60", "organ60"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ60_ActiveInquiry">status</organ_call>` (Organ 60 Law 39 Active Epistemic Inquiry 4-axis uncertainty decomposition & counterfactual clause attribution)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",
@@ -469,6 +473,7 @@ class DynamicOrganSchemaRouter:
         is_audit_query: bool = False,
         instinct_p_organ: float = 0.0,
         sheaf_escalate: bool = False,
+        prev_assistant_text: str = "",
         max_tools: int = 6,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -476,15 +481,33 @@ class DynamicOrganSchemaRouter:
         dom = str(prompt_domain or "GENERAL").upper()
         reg = str(register or "ANALYTICAL").upper()
 
+        # 1-turn conversational tool-offer carry-over (cures "Want me to fire Organ 59?" -> "yeah" dropping schema!)
+        prev_low = str(prev_assistant_text or "").lower()
+        is_short_confirm = bool(
+            len(low.strip()) <= 64
+            and re.match(
+                r"^\s*(?:yeah|yes|yep|yup|sure|ok|okay|do it|go ahead|run it|fire it|fire that|please do|try it|go for it|pull it)\b",
+                low.strip(),
+            )
+            and prev_low
+        )
+
         scored: list[tuple[float, str, str]] = []  # (score, name, line)
         forced_names: set[str] = set()
 
         # 1. Score built-in & PEGASUS tools
         for entry in BUILTIN_TOOL_SCHEMAS:
             nm_low = entry.name.lower()
-            explicit = (nm_low in low) or (nm_low.replace("_", " ") in low)
+            m_org_num = re.search(r"organ[_\s]?(\d+)", nm_low)
+            num_hit = bool(m_org_num and re.search(rf"\borgan[_\s]?{m_org_num.group(1)}\b", low))
+            explicit = (nm_low in low) or (nm_low.replace("_", " ") in low) or num_hit
+            carried = False
+            if is_short_confirm and not explicit:
+                prev_num_hit = bool(m_org_num and re.search(rf"\borgan[_\s]?{m_org_num.group(1)}\b", prev_low))
+                if (nm_low in prev_low) or (nm_low.replace("_", " ") in prev_low) or prev_num_hit:
+                    carried = True
             score = 0.0
-            if explicit:
+            if explicit or carried:
                 score += 100.0
                 forced_names.add(entry.name)
             kw_hits = sum(1 for kw in entry.keywords if kw in low)

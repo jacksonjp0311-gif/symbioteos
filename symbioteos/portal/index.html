@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v34.0 | Law 38 Actuated Sheaf, H^16 Episodic Recall, Organ 59 Branch Predictor &amp; Alienware Command Deck</title>
+<title>SymbioteOS v35.0 | Organ 60 Law 39 Active Epistemic Inquiry, Law 38 Actuated Sheaf &amp; Symbiotic Flow Command Deck</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -1140,6 +1140,14 @@
   @media (prefers-reduced-motion: reduce) { .next-pred-txt-wrap.is-overflow .next-pred-txt-inner { animation: none !important; } }
   .next-pred-go { font-size: 11px; opacity: 0.7; padding-left: 2px; flex-shrink: 0; transition: transform 0.2s var(--ease), opacity 0.2s var(--ease), color 0.2s var(--ease); }
   .next-pred-chip:hover .next-pred-go, .next-pred-chip.selected .next-pred-go { opacity: 1; color: var(--accent, #00f5c4); transform: translateY(-1px); }
+  .next-pred-ready { font-family: var(--mono); font-size: 9.2px; padding: 1px 6px; border-radius: 99px; background: rgba(0, 245, 196, 0.14); color: #5eead4; border: 1px solid rgba(0, 245, 196, 0.34); flex-shrink: 0; }
+  /* v35.0 Law 39 Inline Active Epistemic Inquiry Card */
+  .inquiry-card { margin-top: 10px; padding: 10px 13px; border-radius: 12px; background: linear-gradient(135deg, rgba(14, 24, 46, 0.76), rgba(9, 16, 32, 0.84)); border: 1px solid color-mix(in srgb, var(--bio-a, #00f5c4) 38%, transparent); display: flex; flex-direction: column; gap: 7px; font-size: 12.2px; color: #dbeafe; }
+  .inquiry-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-family: var(--mono); font-size: 10.6px; color: var(--bio-a, #00f5c4); }
+  .inquiry-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .inquiry-btn { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(56, 189, 248, 0.32); color: #e0f2fe; border-radius: 99px; padding: 4px 11px; font-size: 11.4px; cursor: pointer; transition: all 0.18s var(--ease); }
+  .inquiry-btn:hover { background: rgba(56, 189, 248, 0.18); border-color: var(--bio-a, #00f5c4); color: #fff; transform: translateY(-1px); }
+  .axis-mini-row { display: grid; grid-template-columns: 74px 1fr 34px; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10.2px; }
 </style>
 </head>
 <body>
@@ -1152,7 +1160,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v34.0</span>
+        <span class="brand-ver" id="brandVerBadge">v35.0</span>
       </div>
     </div>
 
@@ -3703,13 +3711,14 @@ function syncDockDeconflict() {
   ro.observe(wrap);
   syncDockDeconflict();
 })();
-function renderNextPredictions(predData) {
+function renderNextPredictions(predData, prewarmTexts) {
   const bar = document.getElementById('nextPredBar');
   const list = document.getElementById('nextPredList');
   const meta = document.getElementById('nextPredMeta');
   if (!bar || !list) return;
   const preds = Array.isArray(predData?.predictions) ? predData.predictions : [];
   if (!preds.length) { bar.classList.remove('show'); return; }
+  const pwSet = new Set(Array.isArray(prewarmTexts) ? prewarmTexts.map((s) => String(s || '').trim().toLowerCase()) : []);
   list.innerHTML = '';
   preds.slice(0, 3).forEach((p) => {
     const btn = document.createElement('button');
@@ -3717,8 +3726,10 @@ function renderNextPredictions(predData) {
     btn.className = 'next-pred-chip';
     btn.title = `${p.rationale || 'Predicted from gathered history & live turn analysis'} (click to absorb into bar, arrow to absorb & send)`;
     const pct = Math.round((Number(p.prob || 0)) * 100);
+    const isWarm = pwSet.has(String(p.text || '').trim().toLowerCase());
     btn.innerHTML =
       `<span class="next-pred-tag">${escHtml(p.source || 'Next')} ${pct}%</span>` +
+      (isWarm ? `<span class="next-pred-ready" title="Organ 59 pre-warmed schemas &amp; H^16 memory on CPU">Ready</span>` : '') +
       `<span class="next-pred-txt-wrap"><span class="next-pred-txt-inner">${escHtml(p.text || '')}</span></span>` +
       `<span class="next-pred-go" data-send="1" title="Absorb &amp; send immediately">&#8593;</span>`;
     btn.addEventListener('pointerenter', () => {
@@ -4089,6 +4100,30 @@ async function sendMessage() {
           if (nrOn && typeof payload.h_bits === 'number') {
             aMsg.classList.toggle('high-entropy-pulse', payload.h_bits >= 1.35);
           }
+        } else if (ev === 'active_inquiry') {
+          if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ60_ActiveInquiry', 'firing');
+          if (payload && payload.action && payload.action !== 'DIRECT_FLOW' && Array.isArray(payload.quick_actions) && payload.quick_actions.length) {
+            const ic = document.createElement('div');
+            ic.className = 'inquiry-card';
+            const btnsHtml = payload.quick_actions.map((qa, qi) =>
+              `<button type="button" class="inquiry-btn" data-qidx="${qi}">${escHtml(qa.label)}</button>`
+            ).join('');
+            ic.innerHTML =
+              `<div class="inquiry-head">` +
+                `<span>Law 39 Active Inquiry · ${escHtml(payload.dominant_label || payload.dominant_axis || 'Inquiry')}</span>` +
+                `<span class="pill SPEED">${escHtml(payload.action)}</span>` +
+              `</div>` +
+              `<div>${escHtml(payload.human_summary || '')}</div>` +
+              `<div class="inquiry-actions">${btnsHtml}</div>`;
+            ic.querySelectorAll('.inquiry-btn').forEach((bEl) => {
+              bEl.addEventListener('click', () => {
+                const qa = payload.quick_actions[Number(bEl.dataset.qidx || 0)];
+                if (qa && qa.prompt && !isStreaming) usePrompt(qa.prompt);
+              });
+            });
+            visualSlot.appendChild(ic);
+            scrollToBottom(false);
+          }
         } else if (ev === 'foresight_pulse') {
           ecgForesightIdx = Math.max(0, ecgPoints.length - 1);
           drawCogEcg();
@@ -4143,7 +4178,7 @@ async function sendMessage() {
           if (payload.intent_stats) syncAllTabs({ intent_stats: payload.intent_stats });
           if (payload.turn_history) syncAllTabs({ turn_history: payload.turn_history });
           if (payload.sleep_consolidation) updateDreamBadge(payload.sleep_consolidation);
-          if (payload.next_turn_predictions) renderNextPredictions(payload.next_turn_predictions);
+          if (payload.next_turn_predictions) renderNextPredictions(payload.next_turn_predictions, payload.organ59_branch?.prewarm?.prewarmed_texts || payload.organ59_branch?.cached_texts);
           streamDone = true; break;
         }
       }
@@ -5127,6 +5162,7 @@ const ORG_SATELLITES = [
   { id: 'Pegasus_ProposePatch', short: 'PEG Patch', kind: 'agentic', probe: 'Explain how Pegasus_ProposePatch enforces SHA-256 pre-image locks and human approval.' },
   { id: 'Organ58_VerifiedMissions', short: 'O58 DAG', kind: 'agentic', probe: 'Invoke Organ58_VerifiedMissions right now to report verified mission nodes and counterfactual rollbacks.' },
   { id: 'Organ59_BranchPredictor', short: 'O59 Brch', kind: 'foresight', probe: 'Invoke Organ59_BranchPredictor right now to report speculative branch hit rate, pre-warmed schemas, and Law 38 actuated temperature.' },
+  { id: 'Organ60_ActiveInquiry', short: 'O60 Inq', kind: 'xray', probe: 'Invoke Organ60_ActiveInquiry right now to report my 4-axis uncertainty decomposition, asymmetric risk, and Law 39 active inquiry posture.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
@@ -5346,6 +5382,9 @@ async function refreshPulseLens() {
     const l38 = d.law38_actuation || {};
     const l38Last = l38.last_actuation || {};
     const o59 = d.organ59_branch || {};
+    const o60 = d.organ60_inquiry || {};
+    const o60Last = o60.last_inquiry || {};
+    const o60Ax = o60Last.axes || { intent: 0, grounding: 0, framing: 0, integrity: 0 };
     const oc = d.outcome_calibration || {};
     const hd = d.history_distill || {};
     const ep = d.episodic_memory || {};
@@ -5375,6 +5414,14 @@ async function refreshPulseLens() {
         `<h4><span>64D Cognitive Bus &amp; Prompt Diet</span><span class="pill SPEED">${bus.avg_encode_us ?? 0} us</span></h4>` +
         `<div>Static Prompt: <strong>${diet.static_sys_tokens_est ?? 711}t</strong> (-82.7%) | Dynamic: +${diet.dynamic_schema_tokens_est ?? 0}t</div>` +
         `<div>Frames: ${bus.frames_encoded ?? 0} | Claim Audit Catches: ${d.claim_audits_caught_total ?? 0}</div>` +
+      `</div>` +
+      `<div class="pulse-card">` +
+        `<h4><span>Organ 60 Law 39 Active Inquiry</span><span class="pill ORGAN">${escHtml(o60Last.action || 'DIRECT_FLOW')}</span></h4>` +
+        `<div class="axis-mini-row"><span>Intent</span><div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${Math.round((o60Ax.intent || 0) * 100)}%"></div></div><span>${Math.round((o60Ax.intent || 0) * 100)}%</span></div>` +
+        `<div class="axis-mini-row"><span>Grounding</span><div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${Math.round((o60Ax.grounding || 0) * 100)}%"></div></div><span>${Math.round((o60Ax.grounding || 0) * 100)}%</span></div>` +
+        `<div class="axis-mini-row"><span>Framing</span><div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${Math.round((o60Ax.framing || 0) * 100)}%"></div></div><span>${Math.round((o60Ax.framing || 0) * 100)}%</span></div>` +
+        `<div class="axis-mini-row"><span>Integrity</span><div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${Math.round((o60Ax.integrity || 0) * 100)}%"></div></div><span>${Math.round((o60Ax.integrity || 0) * 100)}%</span></div>` +
+        `<div>Inquiries: ${o60.inquiries_triggered ?? 0}/${o60.turns_analyzed ?? 0} | Clause Probes: ${o60.clause_probes_run ?? 0} | Fast Mamba: ${d.last_mamba_ms ?? '--'}ms</div>` +
       `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Law 38 Actuated Sheaf &amp; Organ 59 Branch</span><span class="pill SPEED">T=${l38Last.actuated_temp ?? '--'}</span></h4>` +

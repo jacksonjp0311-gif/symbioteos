@@ -40,6 +40,7 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ60_ActiveInquiry", "status", re.compile(r"\bOrgan[_\s]*60(?:_ActiveInquiry)?\b", re.I)),
     ("Organ59_BranchPredictor", "status", re.compile(r"\bOrgan[_\s]*59(?:_BranchPredictor)?\b", re.I)),
     ("Organ58_VerifiedMissions", "status", re.compile(r"\bOrgan[_\s]*58(?:_VerifiedMissions)?\b", re.I)),
     ("Organ57_TrajectoryForesight", "status", re.compile(r"\bOrgan[_\s]*57(?:_TrajectoryForesight)?\b", re.I)),
@@ -58,18 +59,46 @@ _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
 def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
     """
     Detect if the user explicitly asks to invoke a live read-only status/telemetry
-    organ (e.g. `invoke Organ56_SleepConsolidation` or `use Pegasus_Monitor`) so
-    Law 35 MTI never hijacks or drops that named organ call.
+    organ (e.g. `invoke Organ59_BranchPredictor` or `use Pegasus_Monitor`) so
+    Hop #0 can pre-dispatch it in < 5ms CPU without wasting an MTI roundtrip.
     """
     txt = str(prompt or "").strip()
     if not txt:
         return None
     low = txt.lower()
-    wants_call = any(k in low for k in ("invoke", "call ", "run ", "use ", "cite your live", "report your live", "using organ"))
+    wants_call = any(k in low for k in ("invoke", "call ", "run ", "use ", "fire ", "cite your live", "report your live", "using organ", "check organ"))
     if not wants_call:
         return None
     for name, default_payload, pat in _EXPLICIT_NAMED_ORGANS:
         if pat.search(txt):
+            return name, default_payload
+    return None
+
+
+_SHORT_AFFIRMATIVE_RE = re.compile(
+    r"^\s*(?:yeah|yes|yep|yup|sure|ok|okay|do it|go ahead|run it|fire it|fire that|please do|try it|go for it|pull it)\b",
+    re.I,
+)
+
+
+def detect_followup_offered_organ(prompt: str, prev_assistant_text: str) -> tuple[str, str] | None:
+    """
+    1-turn conversational tool-offer carry-over: when the previous assistant message
+    offered to call a read-only status organ (e.g. 'Want me to fire Organ 59?') and
+    the user replies with a short affirmative ('yeah', 'do it'), return that organ
+    so it executes fresh at Hop #0 instead of reciting stale numbers from history!
+    """
+    txt = str(prompt or "").strip()
+    prev = str(prev_assistant_text or "").strip()
+    if not txt or not prev or len(txt) > 64:
+        return None
+    if not _SHORT_AFFIRMATIVE_RE.search(txt):
+        return None
+    # Require the prior assistant message to actually contain an offer/question
+    if "?" not in prev and not any(k in prev.lower() for k in ("want me to", "shall i", "i can call", "i can run", "i can fire", "fresh live readout")):
+        return None
+    for name, default_payload, pat in _EXPLICIT_NAMED_ORGANS:
+        if pat.search(prev):
             return name, default_payload
     return None
 
@@ -129,15 +158,14 @@ def is_computational_prompt(
 ) -> bool:
     """
     Deterministic gate deciding whether a prompt is eligible for Law 35
-    Mid-Thought MTI Organ Interruption. Strictly avoids firing on casual chat.
+    Mid-Thought MTI Organ Interruption. Strictly avoids firing on casual chat
+    or non-computational meta-audit English prose.
     """
     txt = str(prompt or "").strip()
     if not txt or _CASUAL_BLOCK_RE.search(txt):
         return False
     dom = str(prompt_domain or "GENERAL").strip().upper()
-    if dom in ("MATH", "CODE", "GRAPH", "LOGIC", "FINANCE"):
-        return True
-    if organ_eligible and dom not in ("CASUAL", "CREATIVE"):
+    if dom in ("MATH", "MATH_EXACT", "CODE", "CODE_EXEC", "GRAPH", "GRAPH_LOGIC", "LOGIC", "FINANCE"):
         return True
     if _MATH_STRUCTURE_RE.search(txt):
         return True

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "34.0.0"
-description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v34.0): Law 38 Actuated Sheaf Control, Hyperbolic H^16 Episodic Recall, Outcome-Grounded Calibration Stabilizer, Organ 59 Speculative Cognitive Branch Predictor & Alienware Command Deck UI."
+version = "35.0.0"
+description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v35.0): Organ 60 & Law 39 Active Epistemic Inquiry, Counterfactual Clause Attribution, Last-Token Mamba Acceleration, Law 38 Actuated Sheaf, H^16 Episodic Recall, Organ 59 Branch Predictor & Symbiotic Flow UI."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

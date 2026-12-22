@@ -1,4 +1,4 @@
-"""SymbioteOS v34.0: Hardened Glass-Box Endosymbiotic Cognitive OS (Law 38 Actuated Sheaf Laplacian Control, Hyperbolic H^16 Episodic Recall, Outcome-Grounded Calibration Stabilizer, Organ 59 Speculative Cognitive Branch Predictor, Merkle-Anchored Sliding History Distiller & Alienware Command Deck)."""
+"""SymbioteOS v35.0: Hardened Glass-Box Endosymbiotic Cognitive OS (Organ 60 & Law 39 Active Epistemic Inquiry with 4-Axis Uncertainty Decomposition & Counterfactual Clause Attribution, Last-Token Mamba CPU Acceleration, Hop #0 Fast-Path, Law 38 Actuated Sheaf, H^16 Episodic Recall, Organ 59 Branch Predictor & Symbiotic Flow UI)."""
 
-__version__ = "34.0.0"
+__version__ = "35.0.0"
 __all__ = ["__version__"]

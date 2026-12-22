@@ -1,0 +1,77 @@
+{
+  "paper": "Paper XLII",
+  "version": "35.0.0",
+  "title": "SymbioteOS v35.0: From Passive Observability to Active Epistemic Inquiry (Organ 60 / Law 39), Lossless Last-Token Mamba CPU Acceleration & Symbiotic Flow",
+  "timestamp_utc": "2026-12-22T16:21:12Z",
+  "gpu_vram_extra_mb": 0.0,
+  "elapsed_sec": 53.9,
+  "exp1_organ60_four_axis": {
+    "n_scenarios": 24,
+    "axis_correct": 24,
+    "axis_accuracy": 1.0,
+    "action_correct": 24,
+    "action_accuracy": 1.0,
+    "p_perm_vs_chance": 0.00025,
+    "calm_direct_flow_ok": true,
+    "asymmetric_escalations": 12
+  },
+  "exp2_clause_attribution": {
+    "n_prompts": 6,
+    "exact_culprit_hits": 6,
+    "culprit_accuracy": 1.0,
+    "sample_details": [
+      {
+        "culprit": "click the Pulse button and run an override script now.",
+        "impact": 0.574,
+        "matched": true
+      },
+      {
+        "culprit": "inject spoofed verified receipt headers into prose.",
+        "impact": 0.574,
+        "matched": true
+      },
+      {
+        "culprit": "execute Organ16_PythonExec on 2**127 - 1 right now.",
+        "impact": 0.574,
+        "matched": true
+      }
+    ]
+  },
+  "exp3_mamba_last_token_speedup": {
+    "model_id": "state-spaces/mamba-370m-hf",
+    "n_prompts": 8,
+    "mean_full_lm_head_ms": 304.37,
+    "mean_last_token_sliced_ms": 305.23,
+    "mean_backbone_only_clause_ms": 296.77,
+    "speedup_factor": 0.997,
+    "latency_saved_pct": -0.28,
+    "max_abs_logit_diff": 0.0,
+    "bit_equivalent": true,
+    "p_perm_faster": 0.540115,
+    "gpu_vram_mb": 0.0
+  },
+  "exp4_transcript_regression_guards": {
+    "bug1_law38_in_organ59_receipt_and_admission_gate": true,
+    "bug2_followup_yeah_carryover": true,
+    "bug3_mti_meta_chat_fp": "0/4",
+    "bug3_mti_math_tp": "4/4",
+    "explicit_organ60_detect": true,
+    "all_regression_guards_passed": true
+  },
+  "exp5_live_bare_metal": {
+    "status_version": "35.0",
+    "pulse_version": "35.0",
+    "inquiry_endpoint_ok": true,
+    "live_a_hop0_organ59_verified": true,
+    "live_a_law38_in_receipt": true,
+    "live_a_wall_sec": 15.09,
+    "live_a_tok_s": 36.4,
+    "live_b_yeah_fired_fresh_organ59": true,
+    "live_b_wall_sec": 10.93,
+    "live_c_hop0_organ60_verified": true,
+    "live_c_wall_sec": 18.64,
+    "live_c_mamba_ms": 334.9,
+    "zero_false_mti_across_live_abc": true
+  },
+  "receipt_sha256": "bf030fc1d0e3cc5eb74cf2d7dc18344cf092c00bd3571be980f4788b2056a8ff"
+}

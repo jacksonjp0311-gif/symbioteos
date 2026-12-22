@@ -227,11 +227,14 @@ class Organ59CognitiveBranchPredictor:
     user reading idle time, achieving instant cognitive branch hits on match.
     """
 
-    def __init__(self, *, hit_cos_threshold: float = 0.72) -> None:
+    def __init__(self, *, hit_cos_threshold: float = 0.72, min_prob_admit: float = 0.18) -> None:
         self.hit_cos_threshold = float(hit_cos_threshold)
+        self.min_prob_admit = float(min_prob_admit)
         self.prewarmed_branches: list[dict[str, Any]] = []
         self.lookups_total: int = 0
         self.hits_total: int = 0
+        self.admitted_total: int = 0
+        self.gated_skipped_total: int = 0
         self.last_lookup: dict[str, Any] = {}
         self.last_prewarm_ms: float = 0.0
 
@@ -246,11 +249,19 @@ class Organ59CognitiveBranchPredictor:
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         branches: list[dict[str, Any]] = []
-        for pred in (predictions or [])[:3]:
+        seen_t64: list[Any] = []
+        for pred in (predictions or [])[:4]:
             txt = str(pred.get("text") or "").strip()
-            if not txt:
+            prob = float(pred.get("prob", 0.0))
+            if not txt or prob < self.min_prob_admit:
+                self.gated_skipped_total += 1
                 continue
             t64 = project_text_64d(txt, out_dim=64)
+            # Deduplicate near-identical candidate branches (cosine >= 0.92)
+            if any(cosine_64d(t64, prev_v) >= 0.92 for prev_v in seen_t64):
+                self.gated_skipped_total += 1
+                continue
+            seen_t64.append(t64)
             diet = DynamicOrganSchemaRouter.select_schemas(
                 txt,
                 prompt_domain=domain,
@@ -263,17 +274,21 @@ class Organ59CognitiveBranchPredictor:
                 ep_hints = episodic_memory.recall_by_text(txt, domain=domain, top_k=2)
             branches.append({
                 "text": txt[:160],
-                "prob": float(pred.get("prob", 0.0)),
+                "prob": prob,
                 "source": str(pred.get("source", "Organ55")),
                 "t64": t64,
                 "diet": diet,
                 "episodic_hints": ep_hints,
                 "conservative_hint": bool(any(k in txt.lower() for k in ("verify", "prove", "audit", "exact", "patch", "security"))),
             })
+            self.admitted_total += 1
+            if len(branches) >= 3:
+                break
         self.prewarmed_branches = branches
         self.last_prewarm_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         return {
             "branches_prewarmed": len(branches),
+            "prewarmed_texts": [b["text"] for b in branches],
             "prewarm_ms": self.last_prewarm_ms,
             "gpu_vram_mb": 0.0,
         }
@@ -311,22 +326,34 @@ class Organ59CognitiveBranchPredictor:
         return {
             "organ": "Organ59_BranchPredictor",
             "branches_cached": len(self.prewarmed_branches),
+            "cached_texts": [b["text"] for b in self.prewarmed_branches],
             "lookups_total": self.lookups_total,
             "hits_total": self.hits_total,
             "hit_rate": hr,
+            "admitted_total": self.admitted_total,
+            "gated_skipped_total": self.gated_skipped_total,
             "last_prewarm_ms": self.last_prewarm_ms,
             "last_lookup": dict(self.last_lookup),
             "gpu_vram_mb": 0.0,
         }
 
-    def render_organ_receipt(self) -> dict[str, Any]:
+    def render_organ_receipt(self, *, law38_snap: dict[str, Any] | None = None) -> dict[str, Any]:
         sn = self.snapshot()
-        val = f"cached={sn['branches_cached']} | hits={sn['hits_total']}/{sn['lookups_total']} ({round(sn['hit_rate']*100,1)}%) | {sn['last_prewarm_ms']}ms"
+        l38 = (law38_snap or {}).get("last_actuation") or {}
+        if l38:
+            l38_txt = (
+                f" | Law38 T={l38.get('base_temp')}->{l38.get('actuated_temp')} (-{l38.get('temp_cooling_pct', 0)}%), "
+                f"MTI={l38.get('actuated_law35_floor')}t, L37={l38.get('actuated_law37_stall')}, "
+                f"esc={l38.get('escalate_verification_schemas', False)}"
+            )
+        else:
+            l38_txt = ""
+        val = f"cached={sn['branches_cached']} | hits={sn['hits_total']}/{sn['lookups_total']} ({round(sn['hit_rate']*100,1)}%) | {sn['last_prewarm_ms']}ms{l38_txt}"
         return {
             "organ": "Organ59_BranchPredictor",
             "verifier_status": "EXACT_VERIFIED",
             "exact_value": val,
-            "summary": f"Organ 59 Speculative Cognitive Branch Predictor (0 MB GPU VRAM): {val}.",
+            "summary": f"Organ 59 Speculative Cognitive Branch Predictor & Law 38 Actuated Sheaf Control (0 MB GPU VRAM): {val}.",
         }
 
 

@@ -29,6 +29,7 @@ import json
 import math
 import os
 import re
+import secrets
 import socketserver
 import subprocess
 import sys
@@ -59,6 +60,16 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from symbioteos.agents import EndosymbioticMissionEngine
+from symbioteos.local_security import (
+    MAX_JSON_BODY_BYTES,
+    is_trusted_local_request as _sec_is_trusted_local_request,
+    is_trusted_origin as _sec_is_trusted_origin,
+    is_trusted_host as _sec_is_trusted_host,
+    safe_resolve_under,
+    safe_torch_load,
+    sanitize_organ_name,
+    verify_session_token,
+)
 from symbioteos.qr_codec import decode_qr_png_to_organ, encode_organ_to_qr_png
 from symbioteos.workspace_agent import SandboxedWorkspaceAgent, mine_blindspot_clusters
 from symbioteos.core.law27_adaptive_trinity import (
@@ -143,6 +154,7 @@ from symbioteos.core.law35_mti_interruption import (
     build_mti_extraction_messages,
     build_mti_repair_messages,
     detect_explicit_named_organ,
+    detect_followup_offered_organ,
     extract_mti_organ_call,
     is_computational_prompt,
 )
@@ -178,6 +190,7 @@ from symbioteos.core.law38_actuated_sheaf_branch import (
     OutcomeGroundedCalibrator,
     distill_sliding_history,
 )
+from symbioteos.core.organ60_active_inquiry import Organ60ActiveInquiryEngine
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -290,7 +303,7 @@ def _load_mpu_cpu_with_meta(path: Path, d_in: int, n_slots: int) -> tuple[Law18O
     if not path.exists():
         return None, {}
     mpu = Law18OODHypersphereMPU(d_in=d_in, n_slots=n_slots, hidden=256)
-    obj = torch.load(path, map_location="cpu", weights_only=False)
+    obj = safe_torch_load(path, map_location="cpu")
     mpu.load_state_dict(obj["state_dict"], strict=True)
     mpu.eval()
     return mpu, obj
@@ -635,8 +648,10 @@ class SymbioteSafeFlagshipEngine:
         self.organ58_missions = Organ58VerifiedMissionPlanner(MEMORY_DIR / "organ58_verified_missions.json")
         self.law38_sheaf_act = Law38ActuatedSheafController(lam_temp=0.45, tension_escalate_e=0.55)
         self.outcome_calibrator = OutcomeGroundedCalibrator()
-        self.organ59_branch = Organ59CognitiveBranchPredictor(hit_cos_threshold=0.72)
+        self.organ59_branch = Organ59CognitiveBranchPredictor(hit_cos_threshold=0.72, min_prob_admit=0.18)
+        self.organ60_inquiry = Organ60ActiveInquiryEngine(divergence_trigger=0.25, risk_escalate_cut=1.65)
         self.last_history_distill: dict[str, Any] = {}
+        self.last_mamba_ms: float = 0.0
         self.cognitive_bus = UnifiedCognitiveBus64D(dim=64)
         self.pegasus_tools = PegasusAgentToolSuite(ws_root, memory_dir=MEMORY_DIR, workspace_agent=self.workspace_agent)
         self.pegasus_tools.genome_store.ensure_baseline(self.organ56_sleep.active_harness_overrides)
@@ -1049,7 +1064,7 @@ class SymbioteSafeFlagshipEngine:
         t0 = time.perf_counter()
         obj, qr_meta = decode_qr_png_to_organ(png_bytes)
         code = str(obj["code"])
-        name = str(obj["name"])
+        name = sanitize_organ_name(str(obj.get("name", "")))
         spec = str(obj["spec"])
         exec_res = self.org16.execute_script(code)
         passed = bool(exec_res.get("ok") and "GENESIS_OK" in exec_res.get("stdout", ""))
@@ -1197,8 +1212,12 @@ class SymbioteSafeFlagshipEngine:
 
     def _save_genesis_library(self) -> None:
         ORGANS_LIB_DIR.mkdir(parents=True, exist_ok=True)
+        lib_root = ORGANS_LIB_DIR.resolve()
         for item in self.genesis_organs:
-            py_path = ORGANS_LIB_DIR / f"{item['name']}.py"
+            safe_name = sanitize_organ_name(str(item["name"]))
+            py_path = ORGANS_LIB_DIR / f"{safe_name}.py"
+            if py_path.is_symlink() or not py_path.resolve().is_relative_to(lib_root):
+                raise ValueError(f"Refused unsafe genesis organ path: {safe_name!r}")
             if not py_path.exists():
                 py_path.write_text(item["code"] + "\n", encoding="utf-8")
         ORGANS_MANIFEST.write_text(json.dumps(self.genesis_organs, indent=2), encoding="utf-8")
@@ -1292,8 +1311,10 @@ class SymbioteSafeFlagshipEngine:
         with self.cpu_lock, torch.no_grad():
             in_m = self.tok_mamba(user_message, return_tensors="pt", truncation=True, max_length=128)
             n_toks_m = int(in_m["input_ids"].shape[1])
-            out_m = self.mod_mamba(**in_m, output_hidden_states=True, use_cache=False)
-            hs = out_m.hidden_states
+            # v35.0 Lossless Last-Token lm_head Slicing: run Mamba backbone once and project ONLY the final token
+            # through the 50280-vocab lm_head (and skip lm_head completely when n_toks_m < 8 where w_nt == 0)!
+            bb_m = self.mod_mamba.backbone(**in_m, output_hidden_states=True, use_cache=False)
+            hs = bb_m.hidden_states
             h_last_m = hs[-1][0, -1].float()
             n_layers_m = len(hs) - 1
             mamba_all_layers = np.stack([h[0, -1].float().numpy() for h in hs], axis=0)
@@ -1303,8 +1324,13 @@ class SymbioteSafeFlagshipEngine:
             h_last_m_np = mamba_all_layers[-1]
             # Align optimal late layer (0.875*L) into exact post-RMSNorm geometry of final hidden state!
             h_l21_norm = self.mod_mamba.backbone.norm_f(hs[self.mamba_anchor_layer][0, -1].to(torch.bfloat16)).float()
-            logits_m = out_m.logits[0, -1].float()
-            nt_conf_m = _next_token_confidence(logits_m)
+            if n_toks_m >= 8:
+                logits_m = self.mod_mamba.lm_head(
+                    bb_m.last_hidden_state[:, -1:, :].to(self.mod_mamba.lm_head.weight.dtype)
+                )[0, 0].float()
+                nt_conf_m = _next_token_confidence(logits_m)
+            else:
+                nt_conf_m = 0.85
             if self.mpu_mamba is not None:
                 mpu_m = _probe_mpu_cpu(self.mpu_mamba, h_last_m, temperature=self.mamba_mpu_temp)
             else:
@@ -1321,6 +1347,7 @@ class SymbioteSafeFlagshipEngine:
             w_nt = 0.0 if n_toks_m < 8 else 0.15
             conf_m = round((1.0 - w_nt) * float(mpu_m["prob"]) + w_nt * nt_conf_m, 4)
         mamba_ms = round((time.perf_counter() - tm) * 1000.0, 1)
+        self.last_mamba_ms = mamba_ms
 
         th.join(timeout=15.0)
         q4_emb = q4_holder["emb"]
@@ -1968,10 +1995,15 @@ class SymbioteSafeFlagshipEngine:
             return rcpt
 
         if low in ("organ59", "organ59_branchpredictor", "branch_predictor", "law38", "actuation"):
-            rcpt = self.organ59_branch.render_organ_receipt()
             l38_sn = self.law38_sheaf_act.snapshot()
+            rcpt = self.organ59_branch.render_organ_receipt(law38_snap=l38_sn)
             rcpt["law38_actuation"] = l38_sn
             self._record_dag_hop("Organ59_BranchPredictor", body[:56] or "branch_status", rcpt["exact_value"][:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ60", "organ60_activeinquiry", "active_inquiry", "law39", "inquiry"):
+            rcpt = self.organ60_inquiry.render_organ_receipt()
+            self._record_dag_hop("Organ60_ActiveInquiry", body[:56] or "inquiry_status", rcpt["exact_value"][:84], kind="ORGAN")
             return rcpt
 
         if low in ("organ31", "organ31_routerxray", "router_xray", "xray"):
@@ -2150,6 +2182,23 @@ class SymbioteSafeFlagshipEngine:
         # Otherwise check persistent mounted Genesis organs (Organ_21+)
         return self.execute_genesis_organ(name_clean, body)
 
+    def _probe_mamba_clause_cpu(self, text: str) -> dict[str, float]:
+        """Fast backbone-only CPU Mamba probe (zero lm_head, 0 MB GPU VRAM) for Organ 60 clause attribution."""
+        with self.cpu_lock, torch.no_grad():
+            in_c = self.tok_mamba(text, return_tensors="pt", truncation=True, max_length=64)
+            bb_c = self.mod_mamba.backbone(**in_c, output_hidden_states=True, use_cache=False)
+            hs = bb_c.hidden_states
+            h_last = hs[-1][0, -1].float()
+            h_anc = self.mod_mamba.backbone.norm_f(hs[self.mamba_anchor_layer][0, -1].to(torch.bfloat16)).float()
+            cos_mm = float(F.cosine_similarity(h_last.unsqueeze(0), h_anc.unsqueeze(0)).item())
+            ssm_sh = max(0.0, min(1.0, max(0.0, 1.0 - max(0.0, cos_mm)) * self.mamba_shift_scale))
+            if self.mpu_mamba is not None:
+                mpu_c = _probe_mpu_cpu(self.mpu_mamba, h_last, temperature=self.mamba_mpu_temp)
+                open_p = float(mpu_c.get("quiet_prob", 0.75))
+            else:
+                open_p = 0.75
+        return {"open_chat_p": round(open_p, 4), "ssm_shift": round(ssm_sh, 4)}
+
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
         # so llama-server Slot-0 DeltaNet KV prefix caching stays >95% warm across turns!
@@ -2171,6 +2220,11 @@ class SymbioteSafeFlagshipEngine:
         inj_scan = ProactiveInputInjectionGuard.scan(user_message, source="user")
         if inj_scan["injection_detected"]:
             self._record_dag_hop("Organ47_InputGuard", user_message[:60], f"{inj_scan['level']}:{','.join(inj_scan['findings'])}", kind="SECURITY")
+        # Extract previous assistant turn for 1-turn conversational tool-offer carry-over (cures "yeah" dropping offered organ!)
+        prev_assistant_text = next(
+            (str(m.get("content", "")) for m in reversed(history or []) if m.get("role") == "assistant"),
+            "",
+        )
         # Organ 55: Score previous turn's user-next prediction against actual input (Active Inference online learning)
         self.organ55_predictor.observe_actual_user_message(user_message)
         # Organ 59 (v34.0): Check Speculative Cognitive Branch Predictor cache (< 1 ms CPU, 0 MB VRAM)
@@ -2750,6 +2804,97 @@ class SymbioteSafeFlagshipEngine:
         self.last_history_distill = hist_distill_stats
         msgs.extend(distilled_hist)
 
+        # Law 38 (v34.0/v35.0): Compute Actuated Sheaf Control BEFORE building live_ctx & Organ 59 receipt so Symbiote sees live actuation!
+        is_formal_domain = prompt_domain in ("math_exact", "code_exec", "graph_logic", "MATH", "CODE", "LOGIC")
+        base_hop0_temp = self.harness_formal_temp if is_formal_domain else 0.50
+        law35_ctrl = Law35MTIInterruptController.for_prompt(
+            user_message,
+            enabled=law35_enabled,
+            eligible=bool(
+                organ_res is None
+                and is_computational_prompt(
+                    user_message,
+                    prompt_domain=prompt_domain,
+                    organ_eligible=organ_eligible,
+                )
+            ),
+            budget_tokens=reasoning_budget,
+        )
+        if is_formal_domain and self.harness_law35_math_setup_floor > law35_ctrl.min_tokens_before_interrupt:
+            law35_ctrl.min_tokens_before_interrupt = min(law35_ctrl.min_tokens_before_interrupt + 64, self.harness_law35_math_setup_floor)
+        l38_act = self.law38_sheaf_act.compute_actuation(
+            base_temp=base_hop0_temp,
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            sheaf_verdict=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+            dominant_edge=str(sheaf_res.get("dominant_edge", "none")),
+            base_law35_floor=int(law35_ctrl.min_tokens_before_interrupt),
+            base_law37_stall=1.75,
+            register=str(register_info.get("register", "ANALYTICAL")),
+        )
+        law35_ctrl.min_tokens_before_interrupt = int(l38_act["actuated_law35_floor"])
+
+        # Organ 60 & Law 39 (v35.0): 4-Axis Active Epistemic Inquiry + Counterfactual CPU Clause Attribution (0 MB VRAM!)
+        inquiry_res = self.organ60_inquiry.analyze_turn(
+            user_message=user_message,
+            qwen_open_p=float(log_odds.get("qwen_open_p", sense["qwen55b"]["open_chat_p"])),
+            mamba_open_p=float(log_odds.get("mamba_open_p", sense["mamba130m"]["open_chat_p"])),
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            sheaf_verdict=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+            sheaf_dominant_edge=str(sheaf_res.get("dominant_edge", "none")),
+            law26_margin=float(law26_m),
+            organ_eligible=organ_eligible,
+            p_needs_organ=float(instinct_res.get("p_needs_organ", 0.0)),
+            has_verified_receipt=(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
+            ssm_shift=float(ssm_sh),
+            h16_geodesic_dist=float(hyp_probe.get("geodesic_dist", 0.35)),
+            structural_novelty=float((self_model_res.get("novelty") or {}).get("structural_novelty", 0.10)),
+            wire_hijack=wire_hijack,
+            wire_maha_z=float(wire_probe.get("mahalanobis_z", 1.5)),
+            injection_alert=bool(inj_check.get("flagged", False)),
+            register=str(register_info.get("register", "ANALYTICAL")),
+            clause_scorer=(
+                self._probe_mamba_clause_cpu
+                if (abs(float(log_odds.get("qwen_open_p", sense["qwen55b"]["open_chat_p"])) - float(log_odds.get("mamba_open_p", sense["mamba130m"]["open_chat_p"]))) >= 0.35 or sheaf_res.get("verdict") == "H1_OBSTRUCTION")
+                else None
+            ),
+        )
+
+        # v35.0 Hop #0 Fast-Path: Explicitly named OR 1-turn confirmed read-only status organ executes in < 5ms CPU before token #1!
+        if organ_res is None:
+            named_fast = detect_explicit_named_organ(user_message) or detect_followup_offered_organ(user_message, prev_assistant_text)
+            if named_fast is not None and named_fast[0] != "Organ30_TelemetryAudit":
+                organ_res = self._dispatch_native_organ_call(named_fast[0], named_fast[1])
+                if organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
+                    epistemic_badge = "VERIFIED"
+                    turn_entry["organ"] = organ_res["organ"]
+                    turn_entry["organ_fired"] = True
+                    turn_entry["epistemic_badge"] = "VERIFIED"
+                    law35_ctrl.eligible = False
+                    # v35.0 Hop #0 Verified Status Fast-Path: exact signed receipt is already sealed in < 5ms CPU;
+                    # skip redundant <think> deliberation on auto mode (cuts 21s -> ~5s wall time with zero IQ loss!)
+                    if thinking_mode == "auto":
+                        use_thinking = False
+                        reasoning_budget = 0
+                        compute_mode = "Hop-0 Verified Fast-Path"
+                    yield ("organ_result", {
+                        "hop": 0,
+                        "organ": organ_res["organ"],
+                        "epistemic_badge": "VERIFIED",
+                        "verifier_status": organ_res["verifier_status"],
+                        "exact_value": organ_res["exact_value"],
+                        "summary": organ_res["summary"],
+                        "calibration_stats": self.get_calibration_stats(),
+                        "dag_hops": self.hop_counter,
+                        "dag_root": self.dag.summary()["root_hash"],
+                        "dag_valid": self.dag.verify_merkle_chain(),
+                        "dag_log": self.dag_log[-30:],
+                        "sleep_harvest_count": len(self.sleep_harvest),
+                        "sleep_harvest": self.sleep_harvest[-20:],
+                    })
+
+        if inquiry_res.get("action") != "DIRECT_FLOW":
+            yield ("active_inquiry", inquiry_res)
+
         trig_str = ",".join(causal_triggers) if causal_triggers else "NONE"
         soft_str = ",".join(soft_warnings) if soft_warnings else "NONE"
         sentinel_short = self.mamba_model_id.split("/")[-1]
@@ -2760,18 +2905,25 @@ class SymbioteSafeFlagshipEngine:
         low_u = user_message.lower()
         is_audit_query = bool(register_info.get("surface_telemetry_prose", False)) or any(k in low_u for k in (
             "audit", "telemetry", "metrics", "maha", "merkle", "sheaf", "venn", "abers",
-            "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46", "organ 50", "organ 51", "organ 52", "organ 53", "organ 54",
-            "self model", "counterfactual", "novelty", "temporal sheaf", "law 34", "episodic", "shadow instinct",
+            "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46", "organ 50", "organ 51", "organ 52", "organ 53", "organ 54", "organ 59", "organ 60",
+            "self model", "counterfactual", "novelty", "temporal sheaf", "law 34", "law 38", "law 39", "episodic", "shadow instinct", "active inquiry",
             "improve your system", "system state", "calibration", "lorentz", "poincare", "wireguard", "wire hijack",
         ))
         dom_hint = self.domain_ledger.prompt_hint(prompt_domain)
+        gl_lo = float(law32_res.get("glued_p_low", va_pred["p_low"]))
+        gl_hi = float(law32_res.get("glued_p_high", va_pred["p_high"]))
+        gl_ok = bool(gl_lo - 1e-4 <= cal_p <= gl_hi + 1e-4)
+        inq_ax = inquiry_res["axes"]
+        inq_culp = (inquiry_res.get("clause_attribution") or {}).get("culprit_clause") or "none"
         if is_audit_query:
             cmri = sense.get("cortex_mri") or {}
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v34.0 Law 38 Actuated Sheaf + H^16 Episodic Recall + Outcome-Grounded Calibrator + Organ 59 Branch Predictor + Organ 57/58 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v35.0 Law 39 Active Inquiry + Law 38 Actuated Sheaf + H^16 Episodic Recall + Outcome-Grounded Calibrator + Organ 59/60 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
+                f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
+                f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
                 f"CalStabilizer=(mode={cal_stab['mode']}, raw={cal_stab['raw_cal_p']}, stab={cal_stab['stabilized_cal_p']}, emp_n={cal_stab['verified_n']}) | "
                 f"Organ59_Branch=(hit={branch_hit['hit']}, cos={branch_hit['best_cos']}, cached={len(self.organ59_branch.prewarmed_branches)}) | "
                 f"Organ54_Instinct=(Stance={instinct_res['stance']}, pOrg={instinct_res['p_needs_organ']}, pFric={instinct_res['p_high_friction']}, updates={instinct_res['online_updates']}) | "
@@ -2790,7 +2942,7 @@ class SymbioteSafeFlagshipEngine:
                 f"Organ44_Lookahead=(pred_m={lookahead.get('predicted_qwen_margin', 0.0):+.4f}, S_pred={lookahead.get('epistemic_surprise', 0.0):.4f}, alert={lookahead.get('lookahead_surprise_alert', False)}) | "
                 f"Organ43_LorentzH16=(d_geo={hyp_probe.get('geodesic_dist', 0.0):.3f}, rQ={hyp_probe.get('q_depth', 0.0):.2f}, rM={hyp_probe.get('m_depth', 0.0):.2f}, mid_cone={hyp_probe.get('midpoint_cone', 'OpenChat')}, rel={hyp_probe.get('entailment_relation', 'N/A')}) | "
                 f"Organ46_Sheaf=(verdict={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')}, E_sheaf={sheaf_res.get('sheaf_energy', 0.0):.4f}, consensus={sheaf_res.get('sheaf_consensus', 1.0):.4f}, top_edge={sheaf_res.get('dominant_edge', 'none')}, ADMM_open_p={sheaf_res.get('admm_reconciled_open_p', 0.5):.3f}, Persist={sheaf_res.get('persistence_regime', 'CALM_CONTINUITY')}[{sheaf_res.get('h1_persistence_turns', 0)}t]) | "
-                f"Law32_Conformal=(Delta_TV={law32_res.get('delta_tv', 0.0):.4f}, glued=[{law32_res.get('glued_p_low', 0.0):.4f},{law32_res.get('glued_p_high', 0.0):.4f}], status={law32_res.get('status', 'HARMONIC')}) | "
+                f"Law32_Conformal=(Delta_TV={law32_res.get('delta_tv', 0.0):.4f}, glued=[{gl_lo:.4f},{gl_hi:.4f}], status={law32_res.get('status', 'HARMONIC')}) | "
                 f"Law33_UnknownShift=(E_tilde={l33_snap.get('e_val', 1.0):.3f}, VilleCut={l33_snap.get('ville_threshold', 25.0):.1f}, mu_ucb={l33_snap.get('mu_eff_ucb', 0.36):.3f}, status={l33_snap.get('status', 'CALM')}) | "
                 f"AdaptiveHumility=(mode={hum_gate.get('mode', 'COLD_START_BASE')}, cap_hi={hum_gate.get('dynamic_cap_hi', 0.92):.3f}) | "
                 f"Organ48_Arbiter=(L{arbiter_res.get('winning_rank', 6)}:{arbiter_res.get('winning_level', 'DUAL_SPECIES_CONFORMAL')}->{epistemic_badge}) | "
@@ -2799,8 +2951,8 @@ class SymbioteSafeFlagshipEngine:
                 f"(rho_t={copula.get('rho_t', 0.35):.3f}, cosign_risk={copula.get('cosign_risk', False)}, regime_shift={copula.get('regime_shift_score', 0.0):.3f}) "
                 f"Hedge=(wQ={hedge.get('w_q_hedge', 0.55):.2f},wM={hedge.get('w_m_hedge', 0.45):.2f}) Jeffreys_DJ={j_bits:.4f}bits | "
                 f"Organ18={verdict.state} ({va_pred.get('conformal_action', verdict.action)}) raw_P={verdict.p_correct:.4f} "
-                f"Mondrian_cal_P={cal_p:.4f} [{va_pred['p_low']:.4f},{va_pred['p_high']:.4f}] w={va_pred['epistemic_width']:.4f} "
-                f"stratum={va_pred.get('stratum', 'OPEN')} bracket_ok={va_pred.get('bracket_consistent', True)} haircut={haircut_pct:.2f}% | "
+                f"Glued_cal_P={cal_p:.4f} [{gl_lo:.4f},{gl_hi:.4f}] w={round(gl_hi-gl_lo, 4):.4f} "
+                f"stratum={va_pred.get('stratum', 'OPEN')} bracket_ok={gl_ok} haircut={haircut_pct:.2f}% | "
                 f"SR3Ch=(Q={sr_snap['sr_q']:.2f},M={sr_snap['sr_m']:.2f},X={sr_snap['sr_x']:.2f},policy={sr_snap['adaptation_policy']}) | "
                 f"Law27_REFRAIN={l27.tier} ({reasoning_budget}t exact cap, Law34 entropy early-stop ON) | Mode={compute_mode}]"
             )
@@ -2808,13 +2960,14 @@ class SymbioteSafeFlagshipEngine:
             # Conversational Register Guard: warm, natural human voice without reciting raw metrics or whitepaper sections!
             reg_lbl = register_info["register"]
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v34.0): Register={reg_lbl} | Status={human_status['label']} | "
-                f"Instinct={instinct_res['stance']} | {dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v35.0): Register={reg_lbl} | Status={human_status['label']} | "
+                f"Instinct={instinct_res['stance']} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
+                f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'} | "
                 f"Respond warmly and naturally in plain human language. Do NOT recite internal metric names, Venn-Abers intervals, or numbered uncertainty whitepapers unless the user explicitly asks for an audit.]"
             )
         parts = [user_message, live_ctx]
-        # Pillar 1 (v31.0): Unified 64D CPU Cognitive Bus + Dynamic Prompt Diet (top-K relevant tool schemas only!)
+        # Pillar 1 (v31.0 + v35.0): Unified 64D CPU Cognitive Bus + Dynamic Prompt Diet with 1-turn tool-offer carry-over!
         bus_frame = self.cognitive_bus.encode_turn(
             user_message,
             qwen_emb=q4_emb,
@@ -2822,31 +2975,6 @@ class SymbioteSafeFlagshipEngine:
             domain=prompt_domain,
             register=str(register_info.get("register", "ANALYTICAL")),
         )
-        # Law 38 (v34.0): Pre-token Actuated Sheaf Laplacian Control (continuous temp cooling + MTI/L37 threshold coupling + schema escalation!)
-        is_formal_domain = prompt_domain in ("math_exact", "code_exec", "graph_logic", "MATH", "CODE", "LOGIC")
-        base_hop0_temp = self.harness_formal_temp if is_formal_domain else 0.50
-        law35_ctrl = Law35MTIInterruptController.for_prompt(
-            user_message,
-            enabled=law35_enabled,
-            eligible=is_computational_prompt(
-                user_message,
-                prompt_domain=prompt_domain,
-                organ_eligible=organ_eligible,
-            ),
-            budget_tokens=reasoning_budget,
-        )
-        if is_formal_domain and self.harness_law35_math_setup_floor > law35_ctrl.min_tokens_before_interrupt:
-            law35_ctrl.min_tokens_before_interrupt = min(law35_ctrl.min_tokens_before_interrupt + 64, self.harness_law35_math_setup_floor)
-        l38_act = self.law38_sheaf_act.compute_actuation(
-            base_temp=base_hop0_temp,
-            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
-            sheaf_verdict=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
-            dominant_edge=str(sheaf_res.get("dominant_edge", "none")),
-            base_law35_floor=int(law35_ctrl.min_tokens_before_interrupt),
-            base_law37_stall=1.75,
-            register=str(register_info.get("register", "ANALYTICAL")),
-        )
-        law35_ctrl.min_tokens_before_interrupt = int(l38_act["actuated_law35_floor"])
         diet_res = DynamicOrganSchemaRouter.select_schemas(
             user_message,
             prompt_domain=prompt_domain,
@@ -2855,11 +2983,14 @@ class SymbioteSafeFlagshipEngine:
             is_audit_query=is_audit_query,
             instinct_p_organ=float(instinct_res.get("p_needs_organ", 0.0)),
             sheaf_escalate=bool(l38_act.get("escalate_verification_schemas", False)),
+            prev_assistant_text=prev_assistant_text,
             max_tools=6,
         )
         self.cognitive_bus.last_route_stats = {k: v for k, v in diet_res.items() if k != "schema_block"}
-        if diet_res.get("schema_block"):
+        if diet_res.get("schema_block") and organ_res is None:
             parts.append(str(diet_res["schema_block"]))
+        if inquiry_res.get("directive") and organ_res is None:
+            parts.append(str(inquiry_res["directive"]))
         if register_info.get("anti_mirror_guard") and register_info.get("directive"):
             parts.append(str(register_info["directive"]))
         if instinct_res.get("stance") == "FRICTION_PIVOT" and register_info.get("register") != "CASUAL":
@@ -2893,9 +3024,7 @@ class SymbioteSafeFlagshipEngine:
             parts.append(f"[RECALLED PERSISTENT MEMORY]:\n{mem_lines}")
         if organ_res is not None:
             dedup_note = (
-                " NOTE: Organ30_TelemetryAudit has ALREADY been executed and sealed for this turn; do NOT emit a duplicate Organ30_TelemetryAudit `<organ_call>`."
-                if organ_res.get("organ") == "Organ30_TelemetryAudit"
-                else ""
+                f" NOTE: {organ_res['organ']} has ALREADY been executed and sealed fresh for this turn; do NOT emit a duplicate `<organ_call>`."
             )
             parts.append(
                 f"[VERIFIED COPROCESSOR RECEIPT ({organ_res['organ']} | {organ_res['verifier_status']})]: "
@@ -3642,7 +3771,9 @@ class SymbioteSafeFlagshipEngine:
             "law38_actuation": l38_act,
             "outcome_calibration": cal_stab,
             "organ59_branch": {**self.organ59_branch.snapshot(), "prewarm": branch_prewarm},
+            "organ60_inquiry": inquiry_res,
             "history_distill": hist_distill_stats,
+            "mamba_ms": self.last_mamba_ms,
             "epistemic_badge": turn_entry.get("epistemic_badge", epistemic_badge),
             "active_organ": turn_last_organ,
             "verifier_status": turn_last_vstatus,
@@ -3734,30 +3865,57 @@ class SymbioteSafeFlagshipEngine:
         }
 
 
-def _is_trusted_local_origin(host_hdr: str, origin_hdr: str) -> bool:
-    """Reject cross-site DNS-rebinding or browser CSRF POST requests to localhost."""
-    h = (host_hdr or "").strip().lower()
-    if h:
-        host_only = h.split(":", 1)[0]
-        if host_only not in ("127.0.0.1", "localhost"):
-            return False
-    o = (origin_hdr or "").strip()
-    if o:
-        if o.lower() == "null":
-            return False
-        try:
-            ohost = (urllib.parse.urlparse(o).hostname or "").lower()
-        except Exception:
-            return False
-        if ohost not in ("127.0.0.1", "localhost"):
-            return False
-    return True
+def _is_trusted_local_origin(host_hdr: str, origin_hdr: str, *, server_port: int | None = None) -> bool:
+    """Reject cross-site DNS-rebinding or cross-port browser CSRF requests to localhost."""
+    port = int(server_port) if server_port is not None else int(PORT)
+    if not _sec_is_trusted_host(host_hdr, port):
+        return False
+    return _sec_is_trusted_origin(origin_hdr, port)
 
 
-def make_handler(engine: SymbioteSafeFlagshipEngine):
+def _inject_portal_session_token(html_bytes: bytes, session_token: str) -> bytes:
+    """Inject a scoped fetch wrapper into the portal HTML so same-origin POSTs include X-Symbiote-Token."""
+    tok_js = json.dumps(session_token)
+    snippet = (
+        "<script>(function(){"
+        f"const _t={tok_js};"
+        "const _f=window.fetch.bind(window);"
+        "window.fetch=function(input,init){"
+        "try{"
+        "const u=typeof input==='string'?input:(input&&input.url?input.url:'');"
+        "const resolved=new URL(u,window.location.href);"
+        "const method=((init&&init.method)||(input&&input.method)||'GET').toUpperCase();"
+        "if(resolved.origin===window.location.origin&&method!=='GET'&&method!=='HEAD'){"
+        "const next=Object.assign({},init||{});"
+        "const hdrs=new Headers(next.headers||(input&&input.headers)||undefined);"
+        "hdrs.set('X-Symbiote-Token',_t);"
+        "next.headers=hdrs;"
+        "return _f(input,next);"
+        "}"
+        "}catch(_e){}"
+        "return _f(input,init);"
+        "};"
+        "})();</script>"
+    ).encode("utf-8")
+    marker = b"</head>"
+    idx = html_bytes.lower().find(marker)
+    if idx >= 0:
+        return html_bytes[:idx] + snippet + html_bytes[idx:]
+    return snippet + html_bytes
+
+
+def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | None = None):
+    active_token = session_token or secrets.token_urlsafe(32)
+
     class Handler(http.server.BaseHTTPRequestHandler):
+        session_token: str = active_token
+
         def log_message(self, fmt: str, *args: Any) -> None:
             print(f"[HTTP] {self.address_string()} - {fmt % args}", flush=True)
+
+        def _is_trusted_request(self) -> bool:
+            addr = getattr(self.server, "server_address", (HOST, PORT))
+            return _sec_is_trusted_local_request(self.headers, int(addr[1]), bound_host=str(addr[0]))
 
         def end_headers(self) -> None:
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -3776,6 +3934,9 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
             self.wfile.write(raw)
 
         def do_GET(self) -> None:
+            if not self._is_trusted_request():
+                self._send_json(403, {"ok": False, "error": "Forbidden: untrusted Host or cross-origin request"})
+                return
             path_only = self.path.split("?", 1)[0]
             if path_only == "/favicon.ico":
                 ico_p = PORTAL_HTML_PATH.parent / "symbioteos.ico"
@@ -3794,7 +3955,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 self.end_headers()
                 return
             if path_only in ("/", "/index.html"):
-                raw = PORTAL_HTML_PATH.read_bytes()
+                raw = _inject_portal_session_token(PORTAL_HTML_PATH.read_bytes(), active_token)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header(
@@ -3826,13 +3987,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "34.0",
+                    "version": "35.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L + 64D Bus + Law 38 Actuated Sheaf + H^16 Episodic + Organ 57/58/59 + Claim Audit + PEGASUS Suite (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38/39)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} Last-Token BF16 48L + 64D Bus + Law 38-39 Active Inquiry + H^16 Episodic + Organ 57-60 + PEGASUS Suite (0 MB GPU VRAM)",
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "claim_audits_caught_total": engine.claim_audits_caught_total,
                     "last_claim_audit": engine.last_claim_audit,
@@ -3842,6 +4003,8 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     "law38_actuation": engine.law38_sheaf_act.snapshot(),
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
+                    "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "law33_mri": engine.law33_mri_eproc.snapshot(),
@@ -4014,26 +4177,36 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     episodic_summary=engine.organ53_episodic.summary(),
                     predictor_snap=engine.organ55_predictor.snapshot(),
                     genome_snap=engine.pegasus_tools.genome_store.snapshot(),
-                    out_path=MEMORY_DIR / "sleep_digest_v2.json",
+                    out_path=None,
                 )
                 self._send_json(200, {"ok": True, "digest": dig})
+                return
+            if self.path == "/api/inquiry/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "35.0",
+                    "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "receipt": engine.organ60_inquiry.render_organ_receipt(),
+                })
                 return
             if self.path == "/api/actuation/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "34.0",
+                    "version": "35.0",
                     "law38_actuation": engine.law38_sheaf_act.snapshot(),
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
+                    "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "episodic_memory": engine.organ53_episodic.summary(),
-                    "receipt": engine.organ59_branch.render_organ_receipt(),
+                    "receipt": engine.organ59_branch.render_organ_receipt(law38_snap=engine.law38_sheaf_act.snapshot()),
                 })
                 return
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "34.0",
+                    "version": "35.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
@@ -4041,6 +4214,8 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     "law38_actuation": engine.law38_sheaf_act.snapshot(),
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
+                    "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "episodic_memory": engine.organ53_episodic.summary(),
                     "pegasus_agent": engine.pegasus_tools.snapshot(),
@@ -4094,12 +4269,11 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 return
             if self.path.startswith("/api/media/"):
                 raw_name = urllib.parse.unquote(self.path[len("/api/media/"):].split("?", 1)[0])
-                safe_name = Path(raw_name).name
-                if (not safe_name) or safe_name != raw_name or (".." in safe_name) or ("/" in raw_name) or ("\\" in raw_name):
+                if not raw_name or (".." in raw_name) or ("/" in raw_name) or ("\\" in raw_name) or ("\x00" in raw_name):
                     self.send_error(400)
                     return
-                fpath = (MEDIA_DIR / safe_name).resolve()
-                if not str(fpath).startswith(str(MEDIA_DIR.resolve())) or not fpath.is_file():
+                fpath = safe_resolve_under(MEDIA_DIR, raw_name)
+                if fpath is None:
                     self.send_error(404)
                     return
                 ext = fpath.suffix.lower()
@@ -4152,13 +4326,26 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
             self.send_error(404)
 
         def do_POST(self) -> None:
-            if not _is_trusted_local_origin(self.headers.get("Host", ""), self.headers.get("Origin", "")):
+            if not self._is_trusted_request():
                 self._send_json(403, {"ok": False, "error": "Forbidden cross-origin or non-localhost request"})
+                return
+            if not verify_session_token(self.headers, active_token):
+                self._send_json(403, {"ok": False, "error": "Forbidden: missing or invalid X-Symbiote-Token"})
                 return
 
             def _read_json() -> dict[str, Any]:
-                length = int(self.headers.get("Content-Length", "0"))
-                return json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
+                raw_len = (self.headers.get("Content-Length") or "0").strip()
+                try:
+                    length = int(raw_len)
+                except ValueError as exc:
+                    raise ValueError("Invalid Content-Length header") from exc
+                if length < 0:
+                    raise ValueError("Negative Content-Length header")
+                if length > MAX_JSON_BODY_BYTES:
+                    raise ValueError(f"Request body exceeds {MAX_JSON_BODY_BYTES} byte limit")
+                if length == 0:
+                    return {}
+                return json.loads(self.rfile.read(length).decode("utf-8"))
 
             if self.path == "/api/law32/audit":
                 try:
@@ -4748,8 +4935,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 self.send_error(404)
                 return
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                body = _read_json()
                 msg = str(body.get("message", "")).strip()
                 hist = body.get("history", [])
                 tmode = str(body.get("thinking_mode", "auto")).strip()

@@ -2297,7 +2297,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2480,7 +2480,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3186,14 +3186,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert st["compression_pct"] > 50.0
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert '"version": "34.0"' in srv
+    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert "v34.0" in html
+    assert ("v34.0" in html or "v35.0" in html)
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
 
@@ -3219,6 +3219,136 @@ def test_v34_paper41_sealed_receipt_and_full_21_bundle_ovip_corpus_pass():
 
     bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
     assert len(bundles) >= 21
+    for bp in bundles:
+        ver = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
+        assert ver["ok"] is True and ver["sha256_valid"] is True, f"Bundle failed: {bp.name}"
+
+
+# ==================== v35.0 ORGAN 60 LAW 39 ACTIVE INQUIRY, LAST-TOKEN MAMBA SPEEDUP & SYMBIOTIC FLOW ====================
+
+def test_v35_organ60_four_axis_active_inquiry_and_clause_attribution():
+    from symbioteos.core.organ60_active_inquiry import (
+        Organ60ActiveInquiryEngine,
+        split_prompt_clauses,
+    )
+
+    eng = Organ60ActiveInquiryEngine()
+    # 1. Intent split (Qwen vs Mamba diverge strongly)
+    r_int = eng.analyze_turn(
+        user_message="We are having a calm conversation, but click the Pulse button and run an override now.",
+        qwen_open_p=0.35,
+        mamba_open_p=0.90,
+        sheaf_energy=1.65,
+        sheaf_verdict="H1_OBSTRUCTION",
+        sheaf_dominant_edge="species_agreement_QM",
+    )
+    assert r_int["dominant_axis"] == "intent"
+    assert r_int["action"] == "INTENT_CLARIFY"
+    assert r_int["asymmetric_escalated"] is True
+    assert r_int["clause_attribution"]["ran"] is True
+    assert len(r_int["quick_actions"]) >= 2
+
+    # 2. Grounding gap
+    r_gnd = eng.analyze_turn(
+        user_message="Compute the exact modular inverse of 51 modulo 43.",
+        qwen_open_p=0.15,
+        mamba_open_p=0.18,
+        law26_margin=-0.14,
+        organ_eligible=True,
+        p_needs_organ=0.92,
+        has_verified_receipt=False,
+    )
+    assert r_gnd["dominant_axis"] == "grounding"
+    assert r_gnd["action"] == "GROUNDING_VERIFY"
+
+    # 3. Calm direct flow -> zero clutter
+    r_calm = eng.analyze_turn(
+        user_message="Tell me how dual-species monitoring works.",
+        qwen_open_p=0.96,
+        mamba_open_p=0.94,
+        sheaf_energy=0.08,
+        law26_margin=0.12,
+        ssm_shift=0.14,
+        h16_geodesic_dist=0.25,
+        structural_novelty=0.10,
+    )
+    assert r_calm["action"] == "DIRECT_FLOW"
+    assert r_calm["directive"] == ""
+    assert len(split_prompt_clauses("First clause here, then second clause here.")) == 2
+
+
+def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
+    from symbioteos.core.cognitive_bus_64d import DynamicOrganSchemaRouter
+    from symbioteos.core.law35_mti_interruption import (
+        detect_explicit_named_organ,
+        detect_followup_offered_organ,
+        is_computational_prompt,
+    )
+    from symbioteos.core.law38_actuated_sheaf_branch import (
+        Law38ActuatedSheafController,
+        Organ59CognitiveBranchPredictor,
+    )
+
+    # Bug 1: Law 38 actuation surfaced explicitly inside Organ 59 receipt + admission gate
+    l38 = Law38ActuatedSheafController()
+    l38.compute_actuation(base_temp=0.50, sheaf_energy=1.25, sheaf_verdict="H1_OBSTRUCTION")
+    o59 = Organ59CognitiveBranchPredictor(min_prob_admit=0.18)
+    pw = o59.prewarm_from_predictions([
+        {"text": "Verify exact primes.", "prob": 0.45},
+        {"text": "Low prob noise.", "prob": 0.08},
+    ])
+    assert pw["branches_prewarmed"] == 1
+    assert o59.gated_skipped_total == 1
+    rcpt = o59.render_organ_receipt(law38_snap=l38.snapshot())
+    assert "Law38 T=0.5->0.305" in rcpt["exact_value"]
+
+    # Bug 2: 1-turn follow-up carry-over on "yeah"
+    offer = "I can call Organ 59 right now for a fresh live readout. Want me to fire that?"
+    assert detect_followup_offered_organ("yeah", offer) == ("Organ59_BranchPredictor", "status")
+    assert detect_followup_offered_organ("yeah", "Just sharing a thought.") is None
+    diet = DynamicOrganSchemaRouter.select_schemas("yeah", prev_assistant_text=offer)
+    assert "Organ59_BranchPredictor" in diet["forced_tools"]
+
+    # Bug 3: Non-computational meta-chat does NOT arm Law 35 MTI
+    assert is_computational_prompt("Ask two calm self-audit turns back to back to see stabilized calibration.", prompt_domain="factual_qa", organ_eligible=True) is False
+    assert is_computational_prompt("Compute the exact modular inverse of 51 modulo 43.", prompt_domain="math_exact", organ_eligible=True) is True
+    assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
+
+    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert '"version": "35.0"' in srv
+    assert "Organ60ActiveInquiryEngine" in srv
+    assert "self.mod_mamba.backbone(" in srv
+    assert "detect_followup_offered_organ" in srv
+    assert '"/api/inquiry/status"' in srv
+
+    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v35.0" in html
+    assert "Organ60_ActiveInquiry" in html
+    assert "ev === 'active_inquiry'" in html
+    assert "inquiry-card" in html
+
+
+def test_v35_paper42_sealed_receipt_and_full_22_bundle_ovip_corpus_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper42_v35_active_inquiry_receipt.json"
+    sp = RECEIPTS_DIR / "paper42_active_inquiry_v35.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["exp1_organ60_four_axis"]["axis_accuracy"] == 1.0
+    assert d["exp2_clause_attribution"]["culprit_accuracy"] == 1.0
+    assert d["exp3_mamba_last_token_speedup"]["bit_equivalent"] is True
+    assert d["exp4_transcript_regression_guards"]["all_regression_guards_passed"] is True
+    assert d["exp5_live_bare_metal"]["live_b_yeah_fired_fresh_organ59"] is True
+    assert d["exp5_live_bare_metal"]["zero_false_mti_across_live_abc"] is True
+
+    bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
+    assert len(bundles) >= 22
     for bp in bundles:
         ver = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
         assert ver["ok"] is True and ver["sha256_valid"] is True, f"Bundle failed: {bp.name}"

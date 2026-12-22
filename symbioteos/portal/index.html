@@ -501,23 +501,34 @@
   #livingOrganismCanvas { width: 100%; height: 100%; display: block; }
 
   .org-anatomy-chip {
-    position: absolute; left: 24px; bottom: 84px; z-index: 6; pointer-events: none;
+    position: absolute; left: 24px; bottom: 126px; z-index: 6; pointer-events: none;
     padding: 6px 11px; border-radius: 10px; background: rgba(5, 9, 19, 0.82);
     border: 1px solid var(--border); backdrop-filter: blur(10px);
     font-family: var(--mono); font-size: 10.6px; color: var(--text-2); max-width: calc(100% - 48px);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .org-wave-dock {
-    position: relative; z-index: 6; flex-shrink: 0; margin: 0 18px 18px;
-    padding: 7px 12px 8px; border-radius: 12px;
-    background: rgba(4, 8, 17, 0.88); border: 1px solid var(--border); backdrop-filter: blur(14px);
-    display: flex; flex-direction: column; gap: 4px;
+    position: relative; z-index: 6; flex-shrink: 0; margin: 0;
+    padding: 4px 20px 12px;
+    background: linear-gradient(180deg, rgba(3, 6, 14, 0) 0%, rgba(3, 7, 16, 0.72) 34%, rgba(3, 6, 14, 0.94) 100%);
+    display: flex; flex-direction: column; gap: 5px;
   }
-  #bioWaveCanvas { width: 100%; height: 38px; display: block; }
+  .org-wave-dock::before {
+    content: ""; position: absolute; left: 22px; right: 22px; top: 4px; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--bio-border, rgba(0, 245, 196, 0.32)) 35%, var(--bio-a, #00f5c4) 50%, var(--bio-border, rgba(0, 245, 196, 0.32)) 65%, transparent);
+    opacity: 0.45; transition: background 0.45s var(--ease);
+  }
+  #bioWaveCanvas { width: 100%; height: 86px; display: block; }
   .org-vital-row {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-    font-family: var(--mono); font-size: 10.2px; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    padding: 0 2px;
   }
+  .wave-legend {
+    display: inline-flex; align-items: center; gap: 10px; font-size: 9.6px; color: rgba(203, 213, 225, 0.72);
+  }
+  .wave-leg-item { display: inline-flex; align-items: center; gap: 4px; }
+  .wave-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
 
   /* ==================== v25.0 CORTEX X-RAY 3D SCRUBBER & LIVE TOKEN MRI HUD ==================== */
   .xray-scrubber-dock {
@@ -1126,10 +1137,15 @@
           </div>
 
           <div class="org-wave-dock">
-            <canvas id="bioWaveCanvas" width="640" height="76"></canvas>
+            <canvas id="bioWaveCanvas" width="760" height="172"></canvas>
             <div class="org-vital-row">
               <span id="bioVitalLeft">Symbiosis: CONVERGED · Agree 100% · H16 d=0.00</span>
-              <span id="bioVitalRight">Organ 50 Live 48L X-Ray + Token MRI · 0 MB Sentinel VRAM</span>
+              <span class="wave-legend">
+                <span class="wave-leg-item"><span class="wave-dot" style="background:var(--bio-a);box-shadow:0 0 6px var(--bio-a)"></span>Agree</span>
+                <span class="wave-leg-item"><span class="wave-dot" style="background:#f472b6"></span>Entropy</span>
+                <span class="wave-leg-item"><span class="wave-dot" style="background:#fbbf24"></span>Sheaf</span>
+                <span class="wave-leg-item"><span class="wave-dot" style="background:var(--bio-c)"></span>Drift</span>
+              </span>
             </div>
           </div>
         </aside>
@@ -5271,35 +5287,200 @@ function drawBioWaveform(t) {
   if (!c || activeTab !== 'chat') return;
   const stage = document.getElementById('organismStage');
   if (!stage || stage.offsetParent === null) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = c.clientWidth || 640, ch = c.clientHeight || 86;
+  if (cw < 40 || ch < 20) return;
+  if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) {
+    c.width = Math.round(cw * dpr);
+    c.height = Math.round(ch * dpr);
+  }
+
   const ctx = c.getContext('2d');
-  const w = c.width, h = c.height;
-  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cw, ch);
 
-  const cs = getComputedStyle(document.body);
-  const colA = (cs.getPropertyValue('--bio-a') || '#00f5c4').trim();
-  const colC = (cs.getPropertyValue('--bio-c') || '#818cf8').trim();
+  // Sync directly to the Living Organism's 60fps spring-damped biological pigments!
+  const [ra, ga, ba] = bioState.curRgbA.map((v) => Math.round(v));
+  const [rb, gb, bb] = bioState.curRgbB.map((v) => Math.round(v));
+  const [rc, gc, bc] = bioState.curRgbC.map((v) => Math.round(v));
+  const colA = `rgb(${ra}, ${ga}, ${ba})`;
+  const colB = `rgb(${rb}, ${gb}, ${bb})`;
+  const colC = `rgb(${rc}, ${gc}, ${bc})`;
+  const isImmune = bioState.theme === 'immune' || bioState.wireHijack || bioState.sheafVerdict === 'H1_OBSTRUCTION';
 
-  // Subtle baseline grid
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.10)';
-  ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke();
+  // Gentle parallax coupling to the 3D Organism's live yaw so both share one holographic stage
+  const parallax = Math.sin(bioState.yaw) * 14;
+  const vpX = cw * 0.5 + parallax;
+  const yTop = 10;
+  const yBot = ch - 6;
 
-  const drawCurve = (arr, color, phaseMult) => {
-    ctx.beginPath();
-    arr.forEach((v, i) => {
-      const x = (i / Math.max(1, arr.length - 1)) * w;
-      const micro = Math.sin(t * phaseMult + i * 0.45) * (isStreaming ? 3.5 : 1.1);
-      const y = h - 8 - v * (h - 16) + micro;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2.0;
-    ctx.stroke();
+  // Helper: map normalized (u in [0,1], depth d in [0=front..1=back], amp v in [0..1]) -> 3D perspective (x, y)
+  const proj3D = (u, d, v) => {
+    const persp = 1.0 - d * 0.24; // foreshortening toward back horizon
+    const halfSpan = cw * 0.485 * persp;
+    const x = vpX + (u - 0.5) * 2.0 * halfSpan;
+    const floorY = yBot - d * (ch * 0.38);
+    const lift = v * (ch * 0.44) * (1.0 - d * 0.22);
+    return { x, y: floorY - lift, floorY, persp };
   };
-  drawCurve(bioState.waveAgree, colA, 3.2);
-  drawCurve(bioState.waveSheaf, '#fbbf24cc', 2.4);
-  drawCurve(bioState.waveLaw33, colC, 1.8);
-  drawCurve(bioState.waveEntropy, '#f472b6cc', 4.1);
+
+  // 1. Subtle 3D Perspective Holographic Horizon Grid (clean vanishing floor, fades softly at edges)
+  ctx.save();
+  for (let row = 0; row <= 3; row++) {
+    const d = row / 3;
+    const pL = proj3D(0.0, d, 0);
+    const pR = proj3D(1.0, d, 0);
+    const gRow = ctx.createLinearGradient(pL.x, pL.floorY, pR.x, pR.floorY);
+    const al = (0.06 + (1.0 - d) * 0.08).toFixed(3);
+    gRow.addColorStop(0, 'transparent');
+    gRow.addColorStop(0.18, `rgba(${rb}, ${gb}, ${bb}, ${al})`);
+    gRow.addColorStop(0.82, `rgba(${ra}, ${ga}, ${ba}, ${al})`);
+    gRow.addColorStop(1, 'transparent');
+    ctx.strokeStyle = gRow;
+    ctx.lineWidth = row === 0 ? 1.0 : 0.7;
+    ctx.beginPath();
+    ctx.moveTo(pL.x, pL.floorY);
+    ctx.lineTo(pR.x, pR.floorY);
+    ctx.stroke();
+  }
+  for (let col = 0; col <= 8; col++) {
+    const u = col / 8;
+    const pF = proj3D(u, 0.0, 0);
+    const pB = proj3D(u, 1.0, 0);
+    const edgeFade = Math.sin(u * Math.PI);
+    ctx.strokeStyle = `rgba(${rb}, ${gb}, ${bb}, ${(0.03 + edgeFade * 0.07).toFixed(3)})`;
+    ctx.lineWidth = 0.65;
+    ctx.beginPath();
+    ctx.moveTo(pF.x, pF.floorY);
+    ctx.lineTo(pB.x, pB.floorY);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 2. Render 4 Depth-Layered 3D Holographic Wave Ribbons (Back -> Front Painter's Order)
+  const lanes = [
+    {
+      arr: bioState.waveLaw33, depth: 0.96, rgb: [rc, gc, bc], stroke: colC,
+      phase: 1.9, ampBoost: 0.92, fillAlpha: 0.16, lineW: 1.35, leadOrb: false,
+    },
+    {
+      arr: bioState.waveSheaf, depth: 0.64,
+      rgb: isImmune ? [255, 46, 99] : [251, 191, 36],
+      stroke: isImmune ? '#ff2e63' : '#fbbf24',
+      phase: 2.5, ampBoost: 1.02, fillAlpha: 0.20, lineW: 1.55, leadOrb: false,
+    },
+    {
+      arr: bioState.waveEntropy, depth: 0.33, rgb: [244, 114, 182], stroke: '#f472b6',
+      phase: 3.9, ampBoost: 1.05, fillAlpha: 0.22, lineW: 1.65, leadOrb: false,
+    },
+    {
+      arr: bioState.waveAgree, depth: 0.02, rgb: [ra, ga, ba], stroke: colA,
+      phase: 3.1, ampBoost: 1.04, fillAlpha: 0.30, lineW: 2.15, leadOrb: true,
+    },
+  ];
+
+  const breathScale = isStreaming ? 0.065 : (0.022 + (bioState.typingPulse || 0) * 0.045);
+
+  lanes.forEach((lane) => {
+    const arr = lane.arr || [];
+    const n = arr.length;
+    if (n < 2) return;
+
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1);
+      // Smooth traveling bioluminescent wave flow + subtle edge envelope
+      const ripple = Math.sin(t * lane.phase - u * 7.5 + lane.depth * 3.0) * breathScale;
+      const val = Math.max(0.02, Math.min(1.08, arr[i] * lane.ampBoost + ripple));
+      pts.push(proj3D(u, lane.depth, val));
+    }
+
+    // Translucent holographic vertical curtain dropping from 3D crest to its depth rail
+    const first = pts[0], last = pts[n - 1];
+    const [lr, lg, lb] = lane.rgb;
+    const fillG = ctx.createLinearGradient(0, yTop, 0, first.floorY);
+    fillG.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, ${lane.fillAlpha.toFixed(2)})`);
+    fillG.addColorStop(0.68, `rgba(${lr}, ${lg}, ${lb}, ${(lane.fillAlpha * 0.28).toFixed(3)})`);
+    fillG.addColorStop(1, `rgba(${lr}, ${lg}, ${lb}, 0.0)`);
+
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.floorY);
+    ctx.lineTo(first.x, first.y);
+    for (let i = 0; i < n - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+      const my = (pts[i].y + pts[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    ctx.lineTo(last.x, last.y);
+    ctx.lineTo(last.x, last.floorY);
+    ctx.closePath();
+    ctx.fillStyle = fillG;
+    ctx.fill();
+
+    // Subtle vertical holographic support ribs on the front Agree ribbon for extra 3D depth perception
+    if (lane.leadOrb) {
+      ctx.strokeStyle = `rgba(${lr}, ${lg}, ${lb}, 0.14)`;
+      ctx.lineWidth = 0.8;
+      for (let i = 6; i < n - 2; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(pts[i].x, pts[i].y);
+        ctx.lineTo(pts[i].x, pts[i].floorY);
+        ctx.stroke();
+      }
+    }
+
+    // Luminous top crest spline (soft outer bloom + sharp inner core)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    for (let i = 0; i < n - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+      const my = (pts[i].y + pts[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    ctx.lineTo(last.x, last.y);
+
+    const crestG = ctx.createLinearGradient(first.x, 0, last.x, 0);
+    crestG.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, 0.12)`);
+    crestG.addColorStop(0.14, `rgba(${lr}, ${lg}, ${lb}, ${lane.leadOrb ? 0.92 : 0.72})`);
+    crestG.addColorStop(0.86, `rgba(${lr}, ${lg}, ${lb}, ${lane.leadOrb ? 1.0 : 0.82})`);
+    crestG.addColorStop(1, `rgba(255, 255, 255, ${lane.leadOrb ? 0.96 : 0.70})`);
+
+    ctx.shadowColor = `rgba(${lr}, ${lg}, ${lb}, ${lane.leadOrb ? 0.72 : 0.42})`;
+    ctx.shadowBlur = lane.leadOrb ? 10 : 5;
+    ctx.strokeStyle = crestG;
+    ctx.lineWidth = lane.lineW;
+    ctx.stroke();
+    ctx.restore();
+
+    // Live glowing leading-edge plasma telemetry cursor at the rightmost sample
+    const orbR = lane.leadOrb ? (3.2 + Math.sin(t * 5.0) * 0.7) : 2.1;
+    const orbG = ctx.createRadialGradient(last.x, last.y, 0.4, last.x, last.y, orbR * 3.2);
+    orbG.addColorStop(0, '#ffffff');
+    orbG.addColorStop(0.35, `rgba(${lr}, ${lg}, ${lb}, 0.9)`);
+    orbG.addColorStop(1, 'transparent');
+    ctx.fillStyle = orbG;
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, orbR * 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 3. Subtle scanning phase light gliding softly across the front horizon during streaming or typing
+  if (isStreaming || (bioState.typingPulse || 0) > 0.08) {
+    const scanU = (t * 0.55) % 1.0;
+    const spF = proj3D(scanU, 0.0, 0);
+    const spB = proj3D(scanU, 1.0, 0);
+    ctx.strokeStyle = `rgba(${ra}, ${ga}, ${ba}, ${(isStreaming ? 0.34 : 0.22).toFixed(2)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(spF.x, spF.floorY);
+    ctx.lineTo(spB.x, spB.floorY);
+    ctx.stroke();
+  }
+
+  ctx.restore();
 }
 </script>
 </body>

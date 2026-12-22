@@ -415,6 +415,7 @@ class Organ51CymaticsEngine:
             "kind": "image_png",
             "title": f"Organ 51 Cymatics: {st['cymatic_regime']} (m={st['dominant_mode'][0]}, n={st['dominant_mode'][1]}, S={st['nodal_order_parameter']})",
             "filename": fname,
+            "media_url": f"/api/media/{fname}",
             "url": f"/api/media/{fname}",
             "sha256": hashlib.sha256(png_bytes).hexdigest()[:12],
             "elapsed_ms": elapsed_ms,

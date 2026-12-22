@@ -672,7 +672,8 @@
   .dock-orb-btn:hover { border-color: var(--bio-border, var(--border-hi)); color: #fff; background: var(--bio-glow); }
   .dock-orb-btn.recording { border-color: var(--red); color: #fca5a5; background: rgba(239, 68, 68, 0.20); animation: pulseOrb 1.2s infinite; }
   .chat-pane.typing-focus .dock-orb-btn:not(.recording) {
-    width: 0; min-width: 0; padding: 0; margin: 0 -4px; opacity: 0; border-width: 0; pointer-events: none;
+    width: 0; max-width: 0; min-width: 0; flex-basis: 0; font-size: 0;
+    padding: 0; margin: 0 -4px; opacity: 0; border-width: 0; transform: scale(0); pointer-events: none;
   }
   .dock-btn { height: 38px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); color: var(--text-2); padding: 0 10px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; transition: all 0.16s; }
   .dock-btn:hover { border-color: var(--border-hi); color: #fff; }
@@ -910,7 +911,7 @@
               <span class="bio-pipe-step" data-pstep="organ">3. Organ</span>
               <span class="bio-pipe-arrow">&rarr;</span>
               <span class="bio-pipe-step" data-pstep="seal">4. Seal</span>
-              <span id="microStatus" style="margin-left:6px;color:var(--muted);opacity:0.85">Ready</span>
+              <span id="microStatus" style="display:none">Ready</span>
             </div>
             <div class="bio-pipe-right">
               <div class="mode-seg" id="topReasoningSeg" title="Reasoning Depth (Auto: adaptive | Fast: 0t | Deep: 2048t)">
@@ -3258,18 +3259,19 @@ function appendVisualCard(container, v, organName) {
   const metaPills = `<span class="pill ORGAN">${escHtml(organName || 'Visual Organ')}</span>` +
     `<span class="pill SPEED">${escHtml(v.elapsed_ms ?? 0)}ms · 0MB VRAM</span>` +
     `<span class="pill MUTED">SHA:${escHtml(String(v.sha256 || '').slice(0, 10))}</span>`;
-  const dlLink = `<a class="mini-btn" href="${escHtml(v.media_url)}" download="${escHtml(v.filename || 'visual')}" style="text-decoration:none">Download</a>`;
+  const mUrl = v.media_url || v.url || '';
+  const dlLink = `<a class="mini-btn" href="${escHtml(mUrl)}" download="${escHtml(v.filename || 'visual')}" style="text-decoration:none">Download</a>`;
   const expBtn = (v.kind === 'widget_html') ? '' : `<button class="mini-btn" data-role="expand">Expand</button>`;
 
   let stageHtml = '';
   if (v.kind === 'image_png') {
-    stageHtml = `<div class="visual-stage"><img src="${escHtml(v.media_url)}" alt="${escHtml(v.title || 'Generated PNG')}" /></div>`;
+    stageHtml = `<div class="visual-stage"><img src="${escHtml(mUrl)}" alt="${escHtml(v.title || 'Generated PNG')}" /></div>`;
   } else if (v.kind === 'widget_html') {
     const h = Math.max(180, Math.min(640, Number(v.height) || 340));
     stageHtml = `<div class="visual-stage" style="padding:8px"><iframe class="visual-iframe" sandbox="allow-scripts" style="height:${h}px"></iframe></div>`;
   } else {
     // Hardened zero-script SVG rendering: always display via <img> so browser enforces zero SVG script execution!
-    stageHtml = `<div class="visual-stage"><img src="${escHtml(v.media_url)}" alt="${escHtml(v.title || 'Vector SVG')}" style="width:100%;max-height:520px;object-fit:contain" /></div>`;
+    stageHtml = `<div class="visual-stage"><img src="${escHtml(mUrl)}" alt="${escHtml(v.title || 'Vector SVG')}" style="width:100%;max-height:520px;object-fit:contain" /></div>`;
   }
 
   card.innerHTML =
@@ -3283,9 +3285,9 @@ function appendVisualCard(container, v, organName) {
     if (ifr) ifr.srcdoc = v.html || '';
   }
   const img = card.querySelector('.visual-stage img');
-  if (img) img.onclick = () => openMediaLightbox(v.title, v.media_url, v.kind, null);
+  if (img) img.onclick = () => openMediaLightbox(v.title, mUrl, v.kind, null);
   const exp = card.querySelector('[data-role="expand"]');
-  if (exp) exp.onclick = () => openMediaLightbox(v.title, v.media_url, v.kind, null);
+  if (exp) exp.onclick = () => openMediaLightbox(v.title, mUrl, v.kind, null);
   container.appendChild(card);
 }
 

@@ -657,14 +657,27 @@ class Organ39DiagramSVG:
         edges: list[tuple[str, str, Any]] = []
         for e in raw_edges:
             if isinstance(e, dict):
-                u = str(e.get("from") or e.get("src") or e.get("u") or "")
-                v = str(e.get("to") or e.get("dst") or e.get("v") or "")
+                u_val = next((e[k] for k in ("from", "src", "source", "u") if k in e and e[k] is not None), None)
+                v_val = next((e[k] for k in ("to", "dst", "target", "v") if k in e and e[k] is not None), None)
                 w = e.get("label") if e.get("label") is not None else e.get("weight", "")
-                if u and v:
-                    edges.append((u, v, w))
+                if u_val is not None and v_val is not None:
+                    edges.append((str(u_val), str(v_val), w))
             elif isinstance(e, (list, tuple)) and len(e) >= 2:
                 edges.append((str(e[0]), str(e[1]), e[2] if len(e) > 2 else ""))
-        nodes = list(spec.get("nodes") or [])
+        raw_nodes = list(spec.get("nodes") or [])
+        nodes: list[str] = []
+        node_labels: dict[str, str] = {}
+        for nd in raw_nodes:
+            if isinstance(nd, dict):
+                nid_val = next((nd[k] for k in ("id", "name", "node", "key") if k in nd and nd[k] is not None), None)
+                nid = str(nid_val if nid_val is not None else len(nodes))
+                nlbl = str(nd.get("label") if nd.get("label") is not None else nid)
+                nodes.append(nid)
+                node_labels[nid] = nlbl
+            else:
+                nid = str(nd)
+                nodes.append(nid)
+                node_labels[nid] = nid
         if not nodes:
             seen = []
             for e in edges:
@@ -672,8 +685,17 @@ class Organ39DiagramSVG:
                     if u not in seen:
                         seen.append(u)
             nodes = seen or ["A", "B", "C"]
-        hi_edges = {(str(e[0]), str(e[1])) for e in (spec.get("highlight_edges") or [])}
-        hi_nodes = {str(x) for x in (spec.get("highlight_nodes") or [])}
+            node_labels = {u: u for u in nodes}
+        hi_edges = set()
+        for e in (spec.get("highlight_edges") or []):
+            if isinstance(e, dict):
+                u_val = next((e[k] for k in ("from", "src", "source", "u") if k in e and e[k] is not None), None)
+                v_val = next((e[k] for k in ("to", "dst", "target", "v") if k in e and e[k] is not None), None)
+                if u_val is not None and v_val is not None:
+                    hi_edges.add((str(u_val), str(v_val)))
+            elif isinstance(e, (list, tuple)) and len(e) >= 2:
+                hi_edges.add((str(e[0]), str(e[1])))
+        hi_nodes = {str(x["id"]) if isinstance(x, dict) and "id" in x else str(x) for x in (spec.get("highlight_nodes") or [])}
 
         W, H = 820, 440
         cx, cy, R = W / 2.0, H / 2.0 + 18.0, 152.0
@@ -713,12 +735,13 @@ class Organ39DiagramSVG:
 
         for nd in nodes:
             s_nd = str(nd)
+            disp = node_labels.get(s_nd, s_nd)
             x, y = pos[s_nd]
             is_hi = s_nd in hi_nodes
             col = "#38bdf8" if not is_hi else "#4ade80"
             parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{nr+4}" fill="{col}" fill-opacity="0.16"/>')
             parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{nr}" fill="{pal["panel"]}" stroke="{col}" stroke-width="2.2"/>')
-            parts.append(f'<text x="{x:.1f}" y="{y+4:.1f}" text-anchor="middle" fill="{pal["text"]}" font-size="11.5" font-weight="700">{_esc(s_nd[:8])}</text>')
+            parts.append(f'<text x="{x:.1f}" y="{y+4:.1f}" text-anchor="middle" fill="{pal["text"]}" font-size="11.2" font-weight="700">{_esc(disp[:10])}</text>')
         parts.append("</svg>")
         return "".join(parts)
 

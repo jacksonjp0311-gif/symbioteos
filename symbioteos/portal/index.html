@@ -3648,13 +3648,16 @@ function syncLivingOrganism(d) {
     bioState.waveLaw33.shift();
   }
 
-  // Map true epistemic telemetry to biological state & color coupling
+  // Map true epistemic telemetry to biological state honoring Organ 48 Level 1 priority (L1 Receipt > L5 Sheaf H^1)!
   const badge = String(d.epistemic_badge || '');
-  if (badge === 'ABSTAIN' || bioState.wireHijack || bioState.sheafVerdict === 'H1_OBSTRUCTION' || d.organ18_state === 'RED' || bioState.law33Status === 'ALARM_RUPTURE') {
-    setBioTheme('immune', badge === 'ABSTAIN' ? 'IMMUNE ABSTAIN (UNSAT)' : 'IMMUNE DEFENSE (H1 OBSTRUCTION)');
-    bioState.rings.push({ r: 0.2, alpha: 0.85, color: '#ff2e63' });
+  if (badge === 'ABSTAIN' || d.verifier_status === 'UNSAT') {
+    setBioTheme('immune', 'IMMUNE ABSTAIN (UNSAT)');
+    bioState.rings.push({ r: 0.2, alpha: 0.9, color: '#ff2e63' });
   } else if (badge === 'VERIFIED' || d.verifier_status === 'EXACT_VERIFIED') {
     setBioTheme('verified', d.active_organ ? `VERIFIED: ${d.active_organ}` : 'CRYSTALLINE VERIFIED');
+  } else if (bioState.wireHijack || bioState.sheafVerdict === 'H1_OBSTRUCTION' || d.organ18_state === 'RED' || bioState.law33Status === 'ALARM_RUPTURE') {
+    setBioTheme('immune', 'IMMUNE DEFENSE (H1 OBSTRUCTION)');
+    bioState.rings.push({ r: 0.2, alpha: 0.85, color: '#ff2e63' });
   } else if (badge === 'VERIFY' || bioState.sheafVerdict === 'MILD_SHEAF_TENSION' || d.organ18_state === 'YELLOW') {
     setBioTheme('tension', 'METABOLIC VERIFY (SYSTEM-2)');
   } else if (d.sense) {

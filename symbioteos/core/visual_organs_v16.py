@@ -110,7 +110,7 @@ _ALLOWED_SVG_TAGS = {
     "marker", "clippath", "pattern", "use",
 }
 _FORBIDDEN_ATTR_PREFIXES = ("on",)
-_FORBIDDEN_URL_RE = re.compile(r"(?:javascript:|data:text/html|vbscript:|https?://)", flags=re.IGNORECASE)
+_FORBIDDEN_URL_RE = re.compile(r"(?:javascript:|data:|vbscript:|file:|https?://|//)", flags=re.IGNORECASE)
 
 
 def sanitize_svg_markup(svg_text: str) -> tuple[str, list[str]]:
@@ -137,11 +137,14 @@ def sanitize_svg_markup(svg_text: str) -> tuple[str, list[str]]:
         raise ValueError("Root XML element must be <svg>.")
 
     def _clean_elem(el: ET.Element) -> None:
-        # Strip disallowed attributes
+        # Strip disallowed attributes (and restrict href/xlink:href strictly to local #fragment ids)
         for attr in list(el.attrib.keys()):
             alow = attr.split("}", 1)[-1].lower()
-            val = el.attrib[attr]
+            val = el.attrib[attr].strip()
             if any(alow.startswith(p) for p in _FORBIDDEN_ATTR_PREFIXES) or _FORBIDDEN_URL_RE.search(val):
+                stripped.append(f"attr:{alow}")
+                del el.attrib[attr]
+            elif alow == "href" and not val.startswith("#"):
                 stripped.append(f"attr:{alow}")
                 del el.attrib[attr]
         # Strip disallowed child elements recursively
@@ -162,9 +165,10 @@ def sanitize_svg_markup(svg_text: str) -> tuple[str, list[str]]:
 
 
 _FORBIDDEN_WIDGET_PATTERNS = [
-    (re.compile(r"(?:\bwindow\.(?:parent|top)\b|\bparent\s*[.\[]|\btop\.postMessage\b|\bdocument\.cookie\b|\blocalStorage\b|\bsessionStorage\b)", re.I), "parent/storage escape"),
+    (re.compile(r"(?:\bwindow\.(?:parent|top|opener)\b|\bparent\s*[.\[]|\btop\.postMessage\b|\bdocument\.cookie\b|\blocalStorage\b|\bsessionStorage\b)", re.I), "parent/storage escape"),
     (re.compile(r"(?:\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bnavigator\.sendBeacon\b|\bEventSource\b)", re.I), "network exfiltration"),
-    (re.compile(r"<(?:script|img|iframe|link|object|embed)\b[^>]*\b(?:src|href|data)\s*=\s*['\"]?\s*(?:https?:|//|javascript:)", re.I), "external resource URL"),
+    (re.compile(r"<(?:script|img|iframe|link|object|embed|form|base)\b[^>]*\b(?:src|href|data|action)\s*=\s*['\"]?\s*(?:https?:|//|javascript:|/api/)", re.I), "external or api resource URL"),
+    (re.compile(r"<(?:form|base)\b|<meta\b[^>]*http-equiv", re.I), "forbidden form/base/meta redirect tag"),
 ]
 
 

@@ -811,8 +811,9 @@ def test_v17_security_sandbox_blocks_all_15_python_escape_vectors():
 
 def test_v17_security_zero_personal_paths_and_csrf_and_portal_xss_lockdown():
     # 1. Zero personal Windows paths anywhere in tracked repo files
-    needle_win = b"users\\" + b"jacks"
-    needle_posix = b"users/" + b"jacks"
+    _u = bytes([106, 97, 99, 107, 115])
+    needle_win = b"users\\" + _u
+    needle_posix = b"users/" + _u
     files = subprocess.check_output(["git", "ls-files"], cwd=str(REPO_ROOT), text=True).splitlines()
     for rel in files:
         p = REPO_ROOT / rel
@@ -829,11 +830,12 @@ def test_v17_security_zero_personal_paths_and_csrf_and_portal_xss_lockdown():
     assert "onclick=\"openWorkspaceFile(" not in portal_html
     assert "body.innerHTML = svgMarkup;" not in portal_html
 
-    # 3. Localhost Origin/Host CSRF guard rejects cross-origin sites and allows localhost
+    # 3. Localhost Origin/Host CSRF guard rejects cross-origin sites, Origin: null, and allows localhost
     from symbioteos.server import _is_trusted_local_origin
     assert _is_trusted_local_origin("127.0.0.1:8789", "http://127.0.0.1:8789") is True
     assert _is_trusted_local_origin("localhost:8789", "http://localhost:8789") is True
     assert _is_trusted_local_origin("127.0.0.1:8789", "") is True
+    assert _is_trusted_local_origin("127.0.0.1:8789", "null") is False
     assert _is_trusted_local_origin("127.0.0.1:8789", "https://evil.example") is False
     assert _is_trusted_local_origin("evil.example:8789", "") is False
 
@@ -1185,7 +1187,12 @@ def test_v19_paper26_sealed_receipt_and_symproof_replays_pass():
     assert ver["deterministic_replays_passed"] == 2 and ver["deterministic_replays_total"] == 2
 
 
-# ==================== v22.0 LAW 31 CELLULAR SHEAF, CONFORMAL WIREGUARD & SANCTUARY UI TESTS ====================
+# ==================== v22.1 RED-TEAM SANDBOX & XSS HARDENING TESTS ====================
+
+
+
+
+
 
 def test_v22_organ46_cellular_sheaf_laplacian_identity_and_orthogonal_trap():
     sheaf = CellularSheafConsensusEngine(tension_thresh=0.55, obstruction_thresh=1.15)
@@ -1375,7 +1382,12 @@ def test_v20_paper27_sealed_receipt_and_symproof_replays_pass():
     assert ver["deterministic_replays_passed"] == 2 and ver["deterministic_replays_total"] == 2
 
 
-# ==================== v22.0 LAW 31 CELLULAR SHEAF, CONFORMAL WIREGUARD & SANCTUARY UI TESTS ====================
+# ==================== v22.1 RED-TEAM SANDBOX & XSS HARDENING TESTS ====================
+
+
+
+
+
 
 
 
@@ -1439,7 +1451,87 @@ def test_v21_paper28_sealed_receipt_and_symproof_replays_pass():
     assert ver["deterministic_replays_passed"] == 2 and ver["deterministic_replays_total"] == 2
 
 
-# ==================== v22.0 LAW 31 CELLULAR SHEAF, CONFORMAL WIREGUARD & SANCTUARY UI TESTS ====================
+# ==================== v22.1 RED-TEAM SANDBOX & XSS HARDENING TESTS ====================
+
+
+def test_v22_redteam_organ16_stdlib_leaks_and_audithook_disarm_blocked():
+    import sys
+    import tempfile
+    from symbioteos.core.ncpu_coprocessor import (
+        SandboxedPythonExecCoprocessor,
+        _HARDENED_RUNNER,
+        _minimal_sandbox_env,
+    )
+
+    org16 = SandboxedPythonExecCoprocessor(timeout_sec=3.0)
+    escapes = [
+        "import dataclasses\nprint(dataclasses.sys.modules['os'].environ)",
+        "import dataclasses\nb=dataclasses.sys.modules['builtins']\nm=dataclasses.sys.modules['__main__']\nb.setattr(m,'_hook_armed',False)\nprint(dataclasses.sys.modules['os'].getcwd())",
+        "import enum\nprint(enum.bltns.open)",
+        "from enum import bltns\nprint(bltns)",
+        "from dataclasses import sys\nprint(sys)",
+        "import string, random\nf=string.Formatter()\nprint(f.get_field('0._os',[random],{}))",
+        "import fractions\nprint(fractions.sys.modules)",
+        "import fractions\nprint(fractions.operator.attrgetter('__class__')(1))",
+        "import calendar\nprint(calendar.sys.modules)",
+        "import typing\nprint(typing.sys.modules)",
+        "import statistics\nprint(statistics.sys.modules)",
+    ]
+    for code in escapes:
+        r = org16.execute_script(code)
+        assert r["ok"] is False, f"Layer 1-4 failed to block escape: {code} -> {r}"
+        # Also test direct _HARDENED_RUNNER execution bypassing Layer 1 AST completely!
+        proc = subprocess.run(
+            [sys.executable, "-I", "-c", _HARDENED_RUNNER],
+            input=json.dumps({"mode": "script", "code": code}),
+            capture_output=True,
+            text=True,
+            timeout=3.0,
+            cwd=tempfile.gettempdir(),
+            env=_minimal_sandbox_env(),
+        )
+        assert proc.returncode != 0, f"Layer 3/4 runner failed without AST: {code}"
+
+    # Verify minimal child env exposes zero username/userprofile/tokens
+    child_env = _minimal_sandbox_env()
+    for secret_k in ("USERNAME", "USERPROFILE", "HOME", "PATH", "HF_TOKEN", "OPENAI_API_KEY"):
+        assert secret_k not in child_env
+
+
+def test_v22_redteam_organ17_zero_eval_and_foundry_traversal_and_media_csp():
+    import tempfile
+    from symbioteos.core.organ17_sat_csp import ExactConstraintSATCoprocessor
+    from symbioteos.core.organ_foundry_v12 import AdversarialOrganCrucible
+    from symbioteos.core.visual_organs_v16 import sanitize_svg_markup, sanitize_interactive_widget
+
+    # 1. Organ 17 pure-AST boolean evaluator blocks arbitrary Python expressions
+    o17 = ExactConstraintSATCoprocessor()
+    bad = o17.solve_propositional_validity(["A"], ["().__class__.__base__.__subclasses__()"], "A")
+    assert bad["ok"] is False and "Disallowed AST node" in bad["feedback"]
+    good = o17.solve_propositional_validity(["A", "B"], ["A -> B", "A"], "B")
+    assert good["ok"] is True and good["valid"] is True
+
+    # 2. Organ Foundry blocks path traversal names and non-whitelisted imports
+    cr = AdversarialOrganCrucible()
+    trav = cr.promote_to_disk(Path(tempfile.gettempdir()), "../../evil", "spec", "def solve(x): return x\nprint('GENESIS_OK')")
+    assert trav["ok"] is False and trav.get("gate_failed") == "GATE0_NAME"
+    assert cr.static_ast_audit("import nt\ndef solve(x): return x")["ok"] is False
+
+    # 3. SVG sanitizer strips data:image/svg+xml <use> vectors & non-fragment hrefs
+    svg_evil = '<svg xmlns="http://www.w3.org/2000/svg"><use href="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="/></svg>'
+    clean_svg, stripped = sanitize_svg_markup(svg_evil)
+    assert "data:" not in clean_svg.lower() and "attr:href" in stripped
+
+    # 4. Widget sanitizer blocks <form> and server.py enforces CSP sandbox on /api/media/*.html and *.svg
+    try:
+        sanitize_interactive_widget('<form action="/api/workspace/apply_diff" method="POST"></form>')
+        assert False, "Widget sanitizer failed to block <form>"
+    except ValueError:
+        pass
+    srv_src = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert "sandbox allow-scripts; default-src 'none';" in srv_src
+    assert "default-src 'none'; sandbox; style-src 'unsafe-inline';" in srv_src
+
 
 
 

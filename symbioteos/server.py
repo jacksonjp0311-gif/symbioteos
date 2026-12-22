@@ -2870,6 +2870,8 @@ def _is_trusted_local_origin(host_hdr: str, origin_hdr: str) -> bool:
             return False
     o = (origin_hdr or "").strip()
     if o:
+        if o.lower() == "null":
+            return False
         try:
             ohost = (urllib.parse.urlparse(o).hostname or "").lower()
         except Exception:
@@ -2922,6 +2924,12 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 raw = PORTAL_HTML_PATH.read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header(
+                    "Content-Security-Policy",
+                    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                    "img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; "
+                    "base-uri 'none'; form-action 'self';",
+                )
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", str(len(raw)))
                 self.send_header("Connection", "close")
@@ -3103,7 +3111,17 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 self.send_header("Content-Type", ctype)
                 self.send_header("X-Content-Type-Options", "nosniff")
                 if ext == ".html":
-                    self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;")
+                    # Opaque null origin via CSP sandbox prevents same-origin XSS even if opened directly!
+                    self.send_header(
+                        "Content-Security-Policy",
+                        "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
+                        "style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none';",
+                    )
+                elif ext == ".svg":
+                    self.send_header(
+                        "Content-Security-Policy",
+                        "default-src 'none'; sandbox; style-src 'unsafe-inline';",
+                    )
                 self.send_header("Content-Length", str(len(raw)))
                 self.send_header("Connection", "close")
                 self.end_headers()

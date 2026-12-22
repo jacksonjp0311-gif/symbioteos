@@ -1915,11 +1915,11 @@ function syncAllTabs(d) {
     if (d.turn_history.length) {
       document.getElementById('turnTableBody').innerHTML = d.turn_history.slice().reverse().map((t) =>
         `<tr>` +
-          `<td>${t.turn}</td><td>${escHtml(t.ts)}</td>` +
+          `<td>${escHtml(t.turn)}</td><td>${escHtml(t.ts)}</td>` +
           `<td style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(t.prompt)}</td>` +
-          `<td><span class="pill ${t.state}">${t.state} ${t.p_correct}</span></td>` +
-          `<td>${escHtml(t.organ_coverage || 'OPEN')} (${t.q55_margin})</td>` +
-          `<td>${t.eff_mamba_conf ?? t.mamba_conf} / ${t.ssm_shift}</td>` +
+          `<td><span class="pill ${escHtml(t.state)}">${escHtml(t.state)} ${escHtml(t.p_correct)}</span></td>` +
+          `<td>${escHtml(t.organ_coverage || 'OPEN')} (${escHtml(t.q55_margin)})</td>` +
+          `<td>${escHtml(t.eff_mamba_conf ?? t.mamba_conf)} / ${escHtml(t.ssm_shift)}</td>` +
           `<td><span class="pill ${t.cross_state || 'CONVERGED'}">${escHtml(t.cross_state || 'OK')} ${Math.round((t.graded_agree || 0) * 100)}%</span></td>` +
           `<td>${t.tok_s != null ? t.tok_s + ' t/s' : '...'}</td>` +
           `<td>${escHtml(t.sha)}</td>` +
@@ -2331,7 +2331,7 @@ async function runCalibration() {
       `<span class="pill MUTED">SSM_UNSTABLE Filtered: ${d.ssm_unstable_filtered}/${(d.results || []).length}</span>` +
       `<span class="pill SPEED">${d.elapsed_ms} ms total</span>`;
     document.getElementById('calBody').innerHTML = (d.results || []).map((x) =>
-      `<tr><td>${escHtml(x.kind)}</td><td>${escHtml(x.prompt)}</td><td>${escHtml(x.coverage)}</td><td>${x.raw_margin} / ${x.eff_margin}</td><td><span class="pill ${x.cross_state}">${escHtml(x.cross_state)}</span></td><td>${x.ssm_shift}</td><td>${escHtml(x.organ18)}</td><td>${x.sense_ms}ms</td></tr>`
+      `<tr><td>${escHtml(x.kind)}</td><td>${escHtml(x.prompt)}</td><td>${escHtml(x.coverage)}</td><td>${escHtml(x.raw_margin)} / ${escHtml(x.eff_margin)}</td><td><span class="pill ${escHtml(x.cross_state)}">${escHtml(x.cross_state)}</span></td><td>${escHtml(x.ssm_shift)}</td><td>${escHtml(x.organ18)}</td><td>${escHtml(x.sense_ms)}ms</td></tr>`
     ).join('');
   } finally { btn.disabled = false; btn.textContent = 'Run 8-Probe Empirical Calibration'; }
 }
@@ -2481,7 +2481,7 @@ async function launchMission() {
             card.classList.add('st-GATED');
             card.querySelector('[data-r="st"]').textContent = 'RUNNING';
             card.querySelector('[data-r="st"]').className = 'pill SPEED';
-            card.querySelector('[data-r="gate"]').innerHTML = `Gate: <strong style="color:#e2e8f0">${escHtml(p.organ18_state)}</strong> (P=${p.p_correct}) | ${escHtml(p.cross_state)} | shift=${p.ssm_shift} | ${p.sense_ms}ms`;
+            card.querySelector('[data-r="gate"]').innerHTML = `Gate: <strong style="color:#e2e8f0">${escHtml(p.organ18_state)}</strong> (P=${escHtml(p.p_correct)}) | ${escHtml(p.cross_state)} | shift=${escHtml(p.ssm_shift)} | ${escHtml(p.sense_ms)}ms`;
           }
           stEl.textContent = `Executing ${p.step_id} (${p.role}) + Adversarial Critic...`;
         } else if (ev === 'step_done') {

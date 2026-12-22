@@ -17,6 +17,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -48,30 +49,14 @@ class AdversarialOrganCrucible:
 
     @classmethod
     def static_ast_audit(cls, code: str) -> dict[str, Any]:
+        safe, reason = SandboxedPythonExecCoprocessor.audit_ast_safety(code)
+        if not safe:
+            return {"ok": False, "error": reason}
         try:
             tree = ast.parse(code)
         except SyntaxError as exc:
             return {"ok": False, "error": f"SyntaxError: {exc}"}
-
-        has_solve = False
-        for node in ast.walk(tree):
-            if isinstance(node, ast.FunctionDef) and node.name == "solve":
-                has_solve = True
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    root = alias.name.split(".")[0]
-                    if root in cls.FORBIDDEN_IMPORTS:
-                        return {"ok": False, "error": f"Forbidden import: {root}"}
-            elif isinstance(node, ast.ImportFrom):
-                root = (node.module or "").split(".")[0]
-                if root in cls.FORBIDDEN_IMPORTS:
-                    return {"ok": False, "error": f"Forbidden import-from: {root}"}
-            elif isinstance(node, ast.Call):
-                if isinstance(node.func, ast.Name) and node.func.id in cls.FORBIDDEN_CALLS:
-                    return {"ok": False, "error": f"Forbidden builtin call: {node.func.id}"}
-            elif isinstance(node, ast.Attribute):
-                if node.attr.startswith("__") and node.attr.endswith("__"):
-                    return {"ok": False, "error": f"Forbidden dunder attribute: {node.attr}"}
+        has_solve = any(isinstance(node, ast.FunctionDef) and node.name == "solve" for node in ast.walk(tree))
         if not has_solve:
             return {"ok": False, "error": "Missing required entrypoint `def solve(x):`"}
         return {"ok": True, "error": None}
@@ -147,13 +132,18 @@ class AdversarialOrganCrucible:
         fuzz_inputs: list[str] | None = None,
     ) -> dict[str, Any]:
         """Certify via all 4 gates and persist .py + .qr.png + manifest.json entry."""
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", str(name or "")):
+            return {"ok": False, "gate_failed": "GATE0_NAME", "error": f"Invalid organ name (path traversal blocked): {name!r}"}
         cert = self.certify_and_compile_qr(name, spec, code, fuzz_inputs=fuzz_inputs)
         if not cert.get("ok"):
             return cert
         png_bytes = cert.pop("png_bytes")
-        organs_dir.mkdir(parents=True, exist_ok=True)
-        py_path = organs_dir / f"{name}.py"
-        qr_path = organs_dir / f"{name}.qr.png"
+        root_dir = organs_dir.resolve()
+        root_dir.mkdir(parents=True, exist_ok=True)
+        py_path = (root_dir / f"{name}.py").resolve()
+        qr_path = (root_dir / f"{name}.qr.png").resolve()
+        py_path.relative_to(root_dir)
+        qr_path.relative_to(root_dir)
         py_path.write_text(code.rstrip() + "\n", encoding="utf-8")
         qr_path.write_bytes(png_bytes)
 

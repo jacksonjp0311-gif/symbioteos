@@ -16,7 +16,9 @@ cross-platform fallback on macOS/Linux):
 """
 from __future__ import annotations
 
+import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -28,6 +30,8 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
+
+from symbioteos.local_security import is_pid_alive, silent_subprocess_kwargs
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PORTAL_DIR = Path(__file__).resolve().parent / "portal"
@@ -156,12 +160,22 @@ def generate_icon(out_path: Path = ICON_PATH) -> Path:
 # 2. SILENT SERVER BOOT + STANDALONE APP WINDOW LAUNCHER
 # =============================================================================
 
-def _server_is_up(port: int = 8789, timeout: float = 0.8) -> bool:
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=timeout) as r:
-            return r.status == 200
-    except Exception:
-        return False
+def _data_dir() -> Path:
+    d = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _server_is_up(port: int = 8789, timeout: float = 0.6) -> bool:
+    """Return True if the HTTP server is already bound and answering /api/boot or /api/status."""
+    for ep in ("/api/boot", "/api/status"):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{ep}", timeout=timeout) as r:
+                if r.status == 200:
+                    return True
+        except Exception:
+            continue
+    return False
 
 
 def _find_app_browser() -> Optional[Path]:
@@ -181,39 +195,50 @@ def _find_app_browser() -> Optional[Path]:
 def _open_app_window(url: str) -> None:
     browser = _find_app_browser()
     if browser is not None:
-        profile_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "SymbioteOS" / "app_profile"
+        profile_dir = _data_dir() / "app_profile"
         profile_dir.mkdir(parents=True, exist_ok=True)
         cmd = [
             str(browser),
             f"--app={url}",
             f"--user-data-dir={profile_dir}",
-            "--window-size=1360,880",
+            "--window-size=1440,900",
             "--no-first-run",
             "--no-default-browser-check",
         ]
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        subprocess.Popen(cmd, creationflags=flags, close_fds=True)
+        subprocess.Popen(cmd, close_fds=True, **silent_subprocess_kwargs(new_process_group=True))
     else:
         webbrowser.open(url)
 
 
-def _start_server_silently(port: int = 8789, mamba_model: str = "state-spaces/mamba-370m-hf") -> None:
-    data_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    lock_file = data_dir / "boot.lock"
-
-    # Singleton Exclusive-GPU guard: skip spawning if another boot started within the last 25 seconds
-    if lock_file.exists():
-        try:
-            age = time.time() - lock_file.stat().st_mtime
-            if age < 25.0:
-                return
-        except Exception:
-            pass
+def _read_live_lock_pid(lock_file: Path) -> int | None:
+    if not lock_file.exists():
+        return None
     try:
-        lock_file.write_text(str(os.getpid()), encoding="utf-8")
+        raw = lock_file.read_text(encoding="utf-8", errors="replace").strip()
+        if raw.startswith("{"):
+            obj = json.loads(raw)
+            pid = int(obj.get("pid", 0))
+        else:
+            pid = int(raw)
+        if pid > 0 and is_pid_alive(pid):
+            return pid
     except Exception:
         pass
+    try:
+        lock_file.unlink()
+    except Exception:
+        pass
+    return None
+
+
+def _start_server_silently(port: int = 8789, mamba_model: str = "state-spaces/mamba-370m-hf") -> None:
+    data_dir = _data_dir()
+    lock_file = data_dir / "boot.lock"
+
+    # PID-verified Exclusive-GPU singleton guard (never blocks if a prior process crashed!)
+    live_pid = _read_live_lock_pid(lock_file)
+    if live_pid is not None:
+        return
 
     py_exe = Path(sys.executable)
     pyw = py_exe.with_name("pythonw.exe")
@@ -222,45 +247,105 @@ def _start_server_silently(port: int = 8789, mamba_model: str = "state-spaces/ma
     env = os.environ.copy()
     env["PYTHONPATH"] = str(REPO_ROOT)
     env["SYMBIOTE_MAMBA_MODEL"] = mamba_model
+    env["PYTHONUNBUFFERED"] = "1"
 
     log_path = data_dir / "symbioteos.log"
+    # Cap standalone log size at 2 MB so background runs never bloat disk
+    try:
+        if log_path.exists() and log_path.stat().st_size > 2 * 1024 * 1024:
+            log_path.write_text("", encoding="utf-8")
+    except Exception:
+        pass
     log_f = open(log_path, "a", encoding="utf-8")
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-    subprocess.Popen(
+    log_f.write(f"\n=== SymbioteOS v36.2 Silent Boot ({time.strftime('%Y-%m-%d %H:%M:%S')}) port={port} ===\n")
+    log_f.flush()
+    proc = subprocess.Popen(
         [runner, "-m", "symbioteos.cli", "serve", "--port", str(port), "--mamba-model", mamba_model],
         cwd=str(REPO_ROOT),
         env=env,
+        stdin=subprocess.DEVNULL,
         stdout=log_f,
         stderr=subprocess.STDOUT,
-        creationflags=flags,
         close_fds=True,
+        **silent_subprocess_kwargs(new_process_group=True),
     )
+    try:
+        lock_file.write_text(json.dumps({"pid": proc.pid, "port": int(port), "ts": time.time()}), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def stop_desktop_server(port: int = 8789) -> dict[str, str | bool]:
+    """Gracefully shut down a running silent SymbioteOS server via authenticated /api/shutdown or PID."""
+    base = f"http://127.0.0.1:{port}"
+    try:
+        html = urllib.request.urlopen(base + "/", timeout=2.0).read().decode("utf-8", errors="replace")
+        m = re.search(r'const _t="([^"]+)"', html)
+        if m:
+            req = urllib.request.Request(
+                base + "/api/shutdown",
+                data=b"{}",
+                headers={"Content-Type": "application/json", "Origin": base, "X-Symbiote-Token": m.group(1)},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3.0) as r:
+                if r.status == 200:
+                    return {"ok": True, "method": "graceful_http_shutdown"}
+    except Exception:
+        pass
+    lock_file = _data_dir() / "boot.lock"
+    pid = _read_live_lock_pid(lock_file)
+    if pid is None and os.name == "nt":
+        # Fallback: find any process listening on 127.0.0.1:<port> (e.g. older version without /api/shutdown)
+        try:
+            out = subprocess.check_output(
+                ["powershell", "-NoProfile", "-Command",
+                 f"(Get-NetTCPConnection -LocalPort {int(port)} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty OwningProcess)"],
+                text=True,
+                timeout=4,
+                **silent_subprocess_kwargs(),
+            ).strip()
+            if out.isdigit() and int(out) > 0:
+                pid = int(out)
+        except Exception:
+            pass
+    if pid is not None and os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, **silent_subprocess_kwargs())
+        try:
+            lock_file.unlink()
+        except Exception:
+            pass
+        return {"ok": True, "method": f"taskkill_pid_{pid}"}
+    return {"ok": False, "method": "not_running"}
 
 
 def launch_desktop_app(port: int = 8789, mamba_model: str = "state-spaces/mamba-370m-hf") -> int:
     """
-    Native desktop entry point (called silently by the Desktop shortcut):
-      - If SymbioteOS is already running, opens the standalone app window instantly.
-      - Otherwise boots the server silently in the background and opens the instant
-        animated splash screen that auto-transitions into http://127.0.0.1:<port>.
+    Native silent desktop entry point (zero console windows, instant Alienware boot screen):
+      - If SymbioteOS is already listening on 127.0.0.1:<port>, opens the standalone app instantly.
+      - Otherwise spawns the silent server (pythonw.exe + CREATE_NO_WINDOW + SW_HIDE),
+        waits < 1s for instant HTTP bind (/api/boot), and opens http://127.0.0.1:<port>/
+        directly so the live Alienware boot cockpit streams real stage telemetry until ready.
     """
     if not ICON_PATH.exists():
         generate_icon(ICON_PATH)
 
-    live_url = f"http://127.0.0.1:{port}"
+    live_url = f"http://127.0.0.1:{port}/"
     if _server_is_up(port=port):
         _open_app_window(live_url)
         return 0
 
     _start_server_silently(port=port, mamba_model=mamba_model)
+    # Instant HTTP bind typically completes in 1.5s - 4.5s before neural species finish loading!
+    for _ in range(80):
+        if _server_is_up(port=port, timeout=0.25):
+            _open_app_window(live_url)
+            return 0
+        time.sleep(0.10)
+
     if BOOT_HTML_PATH.exists():
-        splash_url = BOOT_HTML_PATH.as_uri() + f"?port={port}"
-        _open_app_window(splash_url)
+        _open_app_window(BOOT_HTML_PATH.as_uri() + f"?port={port}")
     else:
-        for _ in range(60):
-            if _server_is_up(port=port, timeout=0.6):
-                break
-            time.sleep(0.5)
         _open_app_window(live_url)
     return 0
 
@@ -276,6 +361,7 @@ def _resolve_active_desktop() -> Path:
                 ["powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('Desktop')"],
                 text=True,
                 timeout=8,
+                **silent_subprocess_kwargs(),
             ).strip()
             if out and Path(out).is_dir():
                 return Path(out)
@@ -303,11 +389,15 @@ def install_desktop_shortcut(port: int = 8789, name: str = "SymbioteOS") -> dict
             f"$sc.Arguments = '-m symbioteos.cli launch --port {int(port)}'; "
             f"$sc.WorkingDirectory = '{str(REPO_ROOT).replace(chr(39), chr(39)*2)}'; "
             f"$sc.IconLocation = '{str(icon_p).replace(chr(39), chr(39)*2)},0'; "
-            "$sc.Description = 'SymbioteOS v22.0 - Local Glass-Box Cognitive OS'; "
+            "$sc.Description = 'SymbioteOS v36.2 | Silent Scientific Truth Engine & Cognitive OS'; "
             "$sc.WindowStyle = 7; "
             "$sc.Save()"
         )
-        subprocess.check_call(["powershell", "-NoProfile", "-Command", ps_script], timeout=15)
+        subprocess.check_call(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            timeout=15,
+            **silent_subprocess_kwargs(),
+        )
         return {
             "ok": "true",
             "shortcut": str(lnk_path),

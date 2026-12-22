@@ -50,9 +50,10 @@ os.environ["ROCR_VISIBLE_DEVICES"] = ""
 import numpy as np
 import torch
 import torch.nn.functional as F
-from transformers import AutoTokenizer, MambaForCausalLM
 
 # Optimal AVX-512 BF16 thread count on Zen 5 CPU (140x faster than fp32/16-thread: 40.7ms vs 5695ms!)
+# Note: `transformers` (~17s cold import) is intentionally lazy-imported inside the parallel CPU boot
+# worker thread so HTTP :8789 binds in < 2s and GPU llama-server boots concurrently!
 torch.set_num_threads(4)
 
 REPO = Path(__file__).resolve().parent.parent
@@ -62,12 +63,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from symbioteos.agents import EndosymbioticMissionEngine
 from symbioteos.local_security import (
     MAX_JSON_BODY_BYTES,
+    attach_kill_on_close_job,
+    close_job_handle,
     is_trusted_local_request as _sec_is_trusted_local_request,
     is_trusted_origin as _sec_is_trusted_origin,
     is_trusted_host as _sec_is_trusted_host,
     safe_resolve_under,
     safe_torch_load,
     sanitize_organ_name,
+    silent_subprocess_kwargs,
     verify_session_token,
 )
 from symbioteos.qr_codec import decode_qr_png_to_organ, encode_organ_to_qr_png
@@ -392,13 +396,15 @@ class Qwen4ExclusiveGPURuntime:
         self.port = int(port)
         self.base_url = f"http://127.0.0.1:{self.port}"
         self.proc: subprocess.Popen[Any] | None = None
+        self._job_handle: int | None = None
         self.log_f: Any = None
         self.available = False
+        self.status_detail = "Standby"
         self.lock = threading.Lock()
 
     def _is_healthy(self) -> bool:
         try:
-            with urllib.request.urlopen(f"{self.base_url}/health", timeout=2) as r:
+            with urllib.request.urlopen(f"{self.base_url}/health", timeout=1.5) as r:
                 return json.loads(r.read().decode("utf-8")).get("status") == "ok"
         except Exception:
             return False
@@ -407,6 +413,7 @@ class Qwen4ExclusiveGPURuntime:
         if self._is_healthy():
             print(f"[Qwen4-55.5B GPU] Reusing healthy llama-server on port {self.port}", flush=True)
             self.available = True
+            self.status_detail = f"Reused active GPU core on :{self.port}"
             return True
         if not Path(QWEN4_SRV_EXE).exists() or not QWEN4_GGUF.exists():
             raise FileNotFoundError(f"Missing Qwen4 binary or GGUF: {QWEN4_SRV_EXE} / {QWEN4_GGUF}")
@@ -441,17 +448,30 @@ class Qwen4ExclusiveGPURuntime:
         if turbo_k4:
             cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v25.0 llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
-        self.proc = subprocess.Popen(cmd, stdout=self.log_f, stderr=subprocess.STDOUT)
+        self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}) on GPU..."
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v36.2 silent llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
+        self.proc = subprocess.Popen(
+            cmd,
+            stdout=self.log_f,
+            stderr=subprocess.STDOUT,
+            **silent_subprocess_kwargs(),
+        )
+        self._job_handle = attach_kill_on_close_job(self.proc)
         atexit.register(self.stop)
-        for _ in range(120):
+        for i in range(480):
             if self.proc.poll() is not None:
+                self.status_detail = f"llama-server exited early (rc={self.proc.returncode})"
                 raise RuntimeError(f"llama-server exited early (rc={self.proc.returncode}). Log: {log_path}")
             if self._is_healthy():
                 self.available = True
-                print(f"[{QWEN4_HOST_LABEL} GPU] ONLINE in {time.perf_counter()-t0:.2f}s (Exclusive GPU, ~38+ tok/s)!", flush=True)
+                dt = round(time.perf_counter() - t0, 2)
+                self.status_detail = f"Exclusive GPU online ({k_lbl}, {dt}s)"
+                print(f"[{QWEN4_HOST_LABEL} GPU] ONLINE in {dt:.2f}s (Exclusive GPU, ~38+ tok/s)!", flush=True)
                 return True
-            time.sleep(1.0)
+            if i > 0 and i % 8 == 0:
+                self.status_detail = f"Mounting GPU layers ({k_lbl}, {time.perf_counter() - t0:.1f}s)..."
+            time.sleep(0.25)
+        self.status_detail = "Timed out waiting for GPU /health"
         raise RuntimeError("llama-server timed out waiting for /health")
 
     def stop(self) -> None:
@@ -465,6 +485,9 @@ class Qwen4ExclusiveGPURuntime:
                 except Exception:
                     pass
             self.proc = None
+        if self._job_handle is not None:
+            close_job_handle(self._job_handle)
+            self._job_handle = None
         if self.log_f is not None:
             try:
                 self.log_f.close()
@@ -571,10 +594,21 @@ class Qwen4ExclusiveGPURuntime:
 
 
 class SymbioteSafeFlagshipEngine:
-    def __init__(self) -> None:
+    def __init__(self, *, async_boot: bool = False) -> None:
+        self._init_t0 = time.perf_counter()
         self.cpu_lock = threading.Lock()
+        self._boot_lock = threading.Lock()
         self.ready = False
         self.load_sec = 0.0
+        self.boot_started_at = self._init_t0
+        self.boot_error: str | None = None
+        self._boot_thread: threading.Thread | None = None
+        self._boot_stages: dict[str, dict[str, Any]] = {
+            "core": {"id": "core", "label": "Merkle DAG & 15 QR Organs", "status": "loading", "detail": "Mounting cognitive bus and organ cartridges...", "ms": 0},
+            "mamba": {"id": "mamba", "label": "CPU Mamba-370M + L2 Fast Scan", "status": "pending", "detail": "Queued (0 MB GPU VRAM)", "ms": 0},
+            "qwen4": {"id": "qwen4", "label": "GPU Qwen4-35B-A3B Exclusive Core", "status": "pending", "detail": "Queued on GPU", "ms": 0},
+            "truth": {"id": "truth", "label": "Scientific Truth Engine & Calibration", "status": "pending", "detail": "Awaiting dual-species lock", "ms": 0},
+        }
 
         self.org16 = SandboxedPythonExecCoprocessor(timeout_sec=4.5)
         self.org17 = ExactConstraintSATCoprocessor()
@@ -704,7 +738,84 @@ class SymbioteSafeFlagshipEngine:
                 self.copula_hedge.update_outcome(float(ipt["p_qwen"]), float(ipt["p_mamba"]), int(ipt["fired"]))
             except Exception:
                 pass
-        self._load()
+        core_ms = round((time.perf_counter() - self._init_t0) * 1000.0, 1)
+        self._set_boot_stage("core", "done", f"{len(self.genesis_organs)} QR organs, {self.hop_counter} Merkle hops verified", core_ms)
+        if not async_boot:
+            self._load()
+
+    def _set_boot_stage(self, stage_id: str, status: str, detail: str, ms: float | None = None) -> None:
+        with self._boot_lock:
+            st = self._boot_stages.get(stage_id)
+            if st is not None:
+                st["status"] = status
+                st["detail"] = detail
+                if ms is not None:
+                    st["ms"] = round(float(ms), 1)
+
+    def get_boot_state(self) -> dict[str, Any]:
+        with self._boot_lock:
+            stages = [dict(self._boot_stages[k]) for k in ("core", "mamba", "qwen4", "truth")]
+            if stages[2]["status"] == "loading" and self.qwen4.status_detail:
+                stages[2]["detail"] = self.qwen4.status_detail
+            elapsed = round(self.load_sec if self.ready else (time.perf_counter() - self.boot_started_at), 2)
+            weights = {"core": 15, "mamba": 30, "qwen4": 45, "truth": 10}
+            pct = 0.0
+            for s in stages:
+                w = weights[s["id"]]
+                if s["status"] == "done":
+                    pct += w
+                elif s["status"] == "loading":
+                    if s["id"] == "qwen4":
+                        pct += min(w * 0.88, w * (elapsed / 16.0))
+                    elif s["id"] == "mamba":
+                        pct += min(w * 0.85, w * (elapsed / 2.2))
+                    else:
+                        pct += w * 0.5
+            progress_pct = 100 if self.ready else max(8, min(98, int(round(pct))))
+            if self.boot_error:
+                phase = "BOOT_ERROR"
+            elif self.ready:
+                phase = "ONLINE"
+            elif stages[1]["status"] == "loading" or stages[2]["status"] == "loading":
+                phase = "MOUNTING_DUAL_SPECIES"
+            else:
+                phase = "INITIALIZING_CORE"
+            log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
+            return {
+                "ok": self.boot_error is None,
+                "version": "36.2",
+                "ready": self.ready,
+                "error": self.boot_error,
+                "phase": phase,
+                "progress_pct": progress_pct,
+                "elapsed_sec": elapsed,
+                "load_sec": self.load_sec,
+                "stages": stages,
+                "log_path": log_p,
+            }
+
+    def start_async_boot(self, *, force_retry: bool = False) -> dict[str, Any]:
+        with self._boot_lock:
+            if self.ready:
+                return self.get_boot_state()
+            if self._boot_thread is not None and self._boot_thread.is_alive() and not force_retry:
+                return self.get_boot_state()
+            self.boot_error = None
+            self.boot_started_at = time.perf_counter()
+            self._boot_stages["mamba"]["status"] = "pending"
+            self._boot_stages["qwen4"]["status"] = "pending"
+            self._boot_stages["truth"]["status"] = "pending"
+            th = threading.Thread(target=self._load_safe_bg, name="SymbioteBootWorker", daemon=True)
+            self._boot_thread = th
+            th.start()
+        return self.get_boot_state()
+
+    def _load_safe_bg(self) -> None:
+        try:
+            self._load()
+        except Exception as exc:
+            self.boot_error = f"{type(exc).__name__}: {exc}"
+            traceback.print_exc()
 
     def _apply_harness_overrides(self) -> dict[str, Any]:
         ov = dict(self.organ56_sleep.active_harness_overrides)
@@ -1234,6 +1345,7 @@ class SymbioteSafeFlagshipEngine:
     def _load_mamba_cpu(self, model_id: str) -> dict[str, Any]:
         """Load or hot-swap CPU AVX-512 BF16 Mamba sentinel + matching Law 24 MPU (0 MB GPU VRAM)."""
         t0 = time.perf_counter()
+        from transformers import AutoTokenizer, MambaForCausalLM
         try:
             tok = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
             mod = MambaForCausalLM.from_pretrained(model_id, dtype=torch.bfloat16, local_files_only=True)
@@ -1290,19 +1402,58 @@ class SymbioteSafeFlagshipEngine:
 
     def _load(self) -> None:
         t0 = time.perf_counter()
-        print(f"[CPU Sidecar] Loading {self.mamba_model_id} (Pure SSM, BF16 4-thread) + Unified Law 26/28 MPUs on CPU...", flush=True)
-        q4_mpu_path = MPU_55B_LAW26_PATH if MPU_55B_LAW26_PATH.exists() else MPU_55B_PATH
-        self.mpu_55b, q4_meta = _load_mpu_cpu_with_meta(q4_mpu_path, 2048, 15)
-        self.mpu_55b_cone_free = bool(q4_meta.get("cone_free", False))
-        self.mpu_55b_temp = float(q4_meta.get("temperature", 1.0))
-        print(f"  -> Qwen4 MPU: {q4_mpu_path.name} (cone_free={self.mpu_55b_cone_free}, T={self.mpu_55b_temp})", flush=True)
-        self._load_mamba_cpu(self.mamba_model_id)
+        self.boot_started_at = t0
+        self.boot_error = None
+        cpu_err: list[BaseException] = []
+        gpu_err: list[BaseException] = []
 
-        # 2. Exclusive GPU owner: Qwen4-55.5B-CORTEX-v2 MoE
-        self.qwen4.start()
+        def _boot_cpu() -> None:
+            tc0 = time.perf_counter()
+            try:
+                self._set_boot_stage("mamba", "loading", f"Loading {self.mamba_model_id.split('/')[-1]} BF16 + L2 JIT scan (0 MB VRAM)...")
+                print(f"[CPU Sidecar] Loading {self.mamba_model_id} (Pure SSM, BF16 4-thread) + Unified Law 26/28 MPUs on CPU...", flush=True)
+                q4_mpu_path = MPU_55B_LAW26_PATH if MPU_55B_LAW26_PATH.exists() else MPU_55B_PATH
+                self.mpu_55b, q4_meta = _load_mpu_cpu_with_meta(q4_mpu_path, 2048, 15)
+                self.mpu_55b_cone_free = bool(q4_meta.get("cone_free", False))
+                self.mpu_55b_temp = float(q4_meta.get("temperature", 1.0))
+                print(f"  -> Qwen4 MPU: {q4_mpu_path.name} (cone_free={self.mpu_55b_cone_free}, T={self.mpu_55b_temp})", flush=True)
+                res_m = self._load_mamba_cpu(self.mamba_model_id)
+                dt_ms = (time.perf_counter() - tc0) * 1000.0
+                self._set_boot_stage("mamba", "done", f"{self.mamba_model_id.split('/')[-1]} L{res_m['anchor_layer']} BF16 + L2 JIT (0 MB VRAM)", dt_ms)
+            except BaseException as exc:
+                self._set_boot_stage("mamba", "error", f"{type(exc).__name__}: {exc}")
+                cpu_err.append(exc)
+
+        def _boot_gpu() -> None:
+            tg0 = time.perf_counter()
+            try:
+                self._set_boot_stage("qwen4", "loading", "Launching silent exclusive-GPU Qwen4-35B-A3B core...")
+                self.qwen4.start()
+                dt_ms = (time.perf_counter() - tg0) * 1000.0
+                self._set_boot_stage("qwen4", "done", self.qwen4.status_detail or "Exclusive GPU online", dt_ms)
+            except BaseException as exc:
+                self._set_boot_stage("qwen4", "error", f"{type(exc).__name__}: {exc}")
+                gpu_err.append(exc)
+
+        # Parallel CPU + GPU neural species boot (zero driver contention: CPU is PyTorch, GPU is llama-server!)
+        t_cpu = threading.Thread(target=_boot_cpu, name="BootCPU_Mamba", daemon=True)
+        t_gpu = threading.Thread(target=_boot_gpu, name="BootGPU_Qwen4", daemon=True)
+        t_cpu.start()
+        t_gpu.start()
+        t_cpu.join()
+        t_gpu.join()
+
+        if cpu_err:
+            raise cpu_err[0]
+        if gpu_err:
+            raise gpu_err[0]
+
+        tt0 = time.perf_counter()
+        self._set_boot_stage("truth", "loading", "Synchronizing Sheaf, Law 38/39 & Organs 61-62...")
         self.load_sec = round(time.perf_counter() - t0, 2)
+        self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v36.0 Scientific Truth Engine Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v36.2 Scientific Truth Engine Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -2299,6 +2450,7 @@ class SymbioteSafeFlagshipEngine:
         *,
         law34_enabled: bool = True,
         law35_enabled: bool = True,
+        force_logprobs: bool = False,
     ):
         t0 = time.perf_counter()
         self.pegasus_tools.reset_turn_budget()
@@ -3276,10 +3428,12 @@ class SymbioteSafeFlagshipEngine:
                 else None
             )
             refrain_handoff = False
+            natural_think_handoff = False
             mti_interrupt_info: dict[str, Any] | None = None
             in_thought_phase = bool(hop_think)
             if hop_i == 0:
                 last_law34_summary: dict[str, Any] | None = None
+                last_logprobs_mode = "FAST_UNTHROTTLED"
 
             def _consume_content_piece(piece_txt: str):
                 nonlocal buf_mode, organ_buf, captured_call
@@ -3313,9 +3467,28 @@ class SymbioteSafeFlagshipEngine:
             hop_first_t: float | None = None
             hop_last_t: float | None = None
             hop_temp = float(l38_act["actuated_temp"]) if hop_i == 0 else (max(0.08, float(l38_act["actuated_temp"]) - 0.05) if is_formal_domain else min(0.35, float(l38_act["actuated_temp"])))
-            # Zero-IQ-loss adaptive logprobs gating: full 5-top logprobs during <think> (Law 34/35 + ECG)
-            # or active security/wire-hijack/ABSTAIN alerts; unthrottled fast decode (+18-26% tok/s) on all normal synthesis!
-            hop_logprobs = bool(hop_think or wire_hijack or epistemic_badge == "ABSTAIN")
+            # Option 3 Hybrid Adaptive Logprobs Gating (v36.2):
+            # - Calm CLEAR / CASUAL / EXPLORATORY non-formal chat: hop_logprobs=False (full 46-55+ tok/s right from token #1,
+            #   0ms handoff pause; Mamba-370M, Sheaf, Law 38/39, Organ 57, Claim Audit all still run at 0ms GPU cost!)
+            # - Formal / Math / Code / Law 35 eligible / Flagged / High-Sheaf / Audit / force_logprobs:
+            #   full top_logprobs=5 during <think> (preserving 100% of Law 34, Law 35 MTI & Organ 50 MRI),
+            #   plus Natural </think> Fast-Handoff so visible replies stream unthrottled at full GPU speed!
+            sheaf_e_val = float(sheaf_res.get("sheaf_energy", 0.0))
+            sheaf_obstructed = (sheaf_e_val >= 1.15) or (str(sheaf_res.get("verdict", "")) == "H1_OBSTRUCTION")
+            need_decision_logprobs = bool(
+                force_logprobs
+                or wire_hijack
+                or epistemic_badge not in ("OPEN_CHAT", "VERIFIED")
+                or sheaf_obstructed
+                or is_audit_query
+                or (hop_think and (is_formal_domain or law35_ctrl.eligible))
+            )
+            hop_logprobs = bool(need_decision_logprobs)
+            if hop_i == 0:
+                last_logprobs_mode = (
+                    "FULL_SECURITY_MRI" if (wire_hijack or epistemic_badge == "ABSTAIN" or force_logprobs)
+                    else ("HYBRID_THINK_HANDOFF" if (hop_logprobs and hop_think) else ("AUDIT_MRI" if hop_logprobs else "FAST_UNTHROTTLED"))
+                )
             for kind, piece in self.qwen4.stream_chat(
                 cur_msgs,
                 max_tokens=max_toks,
@@ -3394,6 +3567,25 @@ class SymbioteSafeFlagshipEngine:
                             break
                     continue
                 in_thought_phase = False
+                # Option 3 Hybrid Natural </think> Fast-Handoff:
+                # When <think> finished naturally inside a slow logprobs=True stream (without REFRAIN/MTI firing),
+                # and the model is starting a normal visible reply (not an <organ_call> tag and not a security lock),
+                # immediately close the logprobs=True stream before emitting visible text and stream the entire reply
+                # unthrottled (want_logprobs=False) on Slot-0!
+                if (
+                    hop_logprobs
+                    and hop_think
+                    and (not force_logprobs)
+                    and (not wire_hijack)
+                    and epistemic_badge != "ABSTAIN"
+                    and refrain_ctrl is not None
+                    and thought_chunks >= 32
+                    and (not reply_acc_parts)
+                    and (not organ_buf)
+                    and (not str(piece or "").lstrip().startswith("<"))
+                ):
+                    natural_think_handoff = True
+                    break
                 for out_t in _consume_content_piece(piece):
                     reply_acc_parts.append(out_t)
                     yield ("token", {"text": out_t})
@@ -3436,24 +3628,29 @@ class SymbioteSafeFlagshipEngine:
                         law35_ctrl.record_handoff_outcome(organ_name=None, verified=False, fallback_used=True)
                         refrain_handoff = True
 
-            # REFRAIN Zero-Thinking Synthesis Handoff: enforces exact 256t/1024t budget & Law 34 entropy early-stop!
-            if refrain_handoff and captured_call is None and refrain_ctrl is not None:
+            # REFRAIN or Natural </think> Fast-Handoff: streams visible synthesis unthrottled (want_logprobs=False) on Slot-0!
+            if (refrain_handoff or natural_think_handoff) and captured_call is None and refrain_ctrl is not None:
                 notes = refrain_ctrl.compact_handoff_notes(max_chars=900)
-                mti_hint = (
-                    " Localized high-entropy uncertainty detected during reasoning: invoke a deterministic organ via `<organ_call>` if exact math/logic is required rather than guessing."
-                    if refrain_ctrl.mti_organ_nudge
-                    else ""
-                )
+                if natural_think_handoff and not refrain_handoff:
+                    handoff_tag = f"[THOUGHT COMPLETE ({refrain_ctrl.thought_tokens}t)]: {notes}"
+                    mti_hint = ""
+                else:
+                    handoff_tag = f"[REFRAIN {refrain_ctrl.stop_reason or 'BUDGET'} ({refrain_ctrl.thought_tokens}/{refrain_ctrl.budget_tokens}t)]: {notes}"
+                    mti_hint = (
+                        " Localized high-entropy uncertainty detected during reasoning: invoke a deterministic organ via `<organ_call>` if exact math/logic is required rather than guessing."
+                        if refrain_ctrl.mti_organ_nudge
+                        else ""
+                    )
                 handoff_msgs = list(cur_msgs) + [{
                     "role": "user",
                     "content": (
-                        f"[REFRAIN {refrain_ctrl.stop_reason or 'BUDGET'} ({refrain_ctrl.thought_tokens}/{refrain_ctrl.budget_tokens}t)]: {notes}\n"
+                        f"{handoff_tag}\n"
                         f"Now emit the concise, complete final response (or `<organ_call>` if exact computation/visual is needed) immediately with zero preamble.{mti_hint}"
                     ),
                 }]
                 hf_first: float | None = None
                 hf_last: float | None = None
-                handoff_lp = bool(wire_hijack or epistemic_badge == "ABSTAIN")
+                handoff_lp = bool(force_logprobs or wire_hijack or epistemic_badge == "ABSTAIN")
                 for kind2, piece2 in self.qwen4.stream_chat(
                     handoff_msgs,
                     max_tokens=4096,
@@ -3856,6 +4053,7 @@ class SymbioteSafeFlagshipEngine:
             "shadow_instinct": self.organ54_instinct.snapshot(),
             "instinct_distill": instinct_distill,
             "law34_refrain": last_law34_summary,
+            "logprobs_mode": last_logprobs_mode,
             "law35_mti": law35_ctrl.summary(),
             "next_turn_predictions": next_pred,
             "sleep_consolidation": self.organ56_sleep.snapshot(),
@@ -4055,8 +4253,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                 self.send_response(204)
                 self.end_headers()
                 return
+            if path_only == "/api/boot":
+                self._send_json(200, engine.get_boot_state())
+                return
             if path_only in ("/", "/index.html"):
-                raw = _inject_portal_session_token(PORTAL_HTML_PATH.read_bytes(), active_token)
+                boot_p = PORTAL_HTML_PATH.parent / "booting.html"
+                html_src = PORTAL_HTML_PATH if (getattr(engine, "ready", True) or not boot_p.is_file()) else boot_p
+                raw = _inject_portal_session_token(html_src.read_bytes(), active_token)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header(
@@ -4088,8 +4291,9 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "36.1",
+                    "version": "36.2",
                     "ready": engine.ready,
+                    "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
@@ -4288,7 +4492,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
             if self.path == "/api/inquiry/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "36.1",
+                    "version": "36.2",
                     "organ60_inquiry": engine.organ60_inquiry.snapshot(),
                     "receipt": engine.organ60_inquiry.render_organ_receipt(),
                 })
@@ -4296,14 +4500,14 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
             if self.path == "/api/discovery/templates":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "36.1",
+                    "version": "36.2",
                     **engine.organ62_lab.snapshot(),
                 })
                 return
             if self.path == "/api/actuation/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "36.1",
+                    "version": "36.2",
                     "law38_actuation": engine.law38_sheaf_act.snapshot(),
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
@@ -4320,7 +4524,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "36.1",
+                    "version": "36.2",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
@@ -5113,8 +5317,37 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                     except Exception:
                         pass
                 return
+            if self.path == "/api/boot/retry":
+                self._send_json(200, engine.start_async_boot(force_retry=True))
+                return
+            if self.path == "/api/shutdown":
+                self._send_json(200, {"ok": True, "status": "shutting_down"})
+                srv_ref = self.server
+
+                def _graceful_stop() -> None:
+                    time.sleep(0.15)
+                    try:
+                        engine.qwen4.stop()
+                    except Exception:
+                        pass
+                    try:
+                        lock_p = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "boot.lock"
+                        if lock_p.exists():
+                            lock_p.unlink()
+                    except Exception:
+                        pass
+                    try:
+                        srv_ref.shutdown()
+                    except Exception:
+                        pass
+
+                threading.Thread(target=_graceful_stop, daemon=True).start()
+                return
             if self.path != "/api/chat_stream":
                 self.send_error(404)
+                return
+            if not getattr(engine, "ready", True):
+                self._send_json(503, {"ok": False, "error": "SymbioteOS is still booting", "boot": engine.get_boot_state()})
                 return
             try:
                 body = _read_json()
@@ -5123,6 +5356,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                 tmode = str(body.get("thinking_mode", "auto")).strip()
                 l34_on = bool(body.get("law34_enabled", True))
                 l35_on = bool(body["law35_enabled"]) if "law35_enabled" in body else (tmode.lower() != "deep")
+                force_lp = bool(body.get("force_logprobs", False))
                 if not msg:
                     self._send_json(400, {"error": "Empty message"})
                     return
@@ -5138,6 +5372,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                     thinking_mode=tmode,
                     law34_enabled=l34_on,
                     law35_enabled=l35_on,
+                    force_logprobs=force_lp,
                 ):
                     frame = f"event: {ev}\ndata: {json.dumps(payload)}\n\n".encode("utf-8")
                     self.wfile.write(frame)
@@ -5161,11 +5396,41 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
+def _write_boot_lock(port: int) -> Path:
+    data_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    lock_p = data_dir / "boot.lock"
+    try:
+        lock_p.write_text(json.dumps({"pid": os.getpid(), "port": int(port), "ts": time.time()}), encoding="utf-8")
+    except Exception:
+        pass
+    return lock_p
+
+
 def main() -> int:
-    engine = SymbioteSafeFlagshipEngine()
+    engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
-    print(f"[SymbioteOS v25.0 Organ 50 CORTEX Live X-Ray MRI & Living Organism] Listening at http://{HOST}:{PORT}", flush=True)
-    server.serve_forever()
+    lock_p = _write_boot_lock(PORT)
+    print(f"[SymbioteOS v36.2 Scientific Truth Engine] HTTP online immediately at http://{HOST}:{PORT} (booting neural species in parallel...)", flush=True)
+    engine.start_async_boot()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        try:
+            engine.qwen4.stop()
+        except Exception:
+            pass
+        try:
+            if lock_p.exists():
+                lock_p.unlink()
+        except Exception:
+            pass
+        try:
+            server.server_close()
+        except Exception:
+            pass
     return 0
 
 

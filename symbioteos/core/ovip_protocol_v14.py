@@ -154,6 +154,7 @@ class HardwareAutoProfiler:
         gpu_names: list[str] = []
         if sys_name == "Windows":
             try:
+                from symbioteos.local_security import silent_subprocess_kwargs
                 out = subprocess.check_output(
                     [
                         "powershell", "-NoProfile", "-Command",
@@ -163,6 +164,7 @@ class HardwareAutoProfiler:
                     ],
                     timeout=8,
                     text=True,
+                    **silent_subprocess_kwargs(),
                 )
                 parts = out.split("---GPU---")
                 ram_gb = round(int(parts[0].strip()) / (1024 ** 3), 1)

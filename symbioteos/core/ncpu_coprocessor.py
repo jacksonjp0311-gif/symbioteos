@@ -553,6 +553,7 @@ class SandboxedPythonExecCoprocessor:
             return {"ok": False, "result_repr": None, "error": f"AST_BLOCKED: {reason}"}
         payload = json.dumps({"mode": "forward", "code": code, "arg_src": arg_src})
         try:
+            from symbioteos.local_security import silent_subprocess_kwargs
             proc = subprocess.run(
                 [self.python_exe, "-I", "-c", _HARDENED_RUNNER],
                 input=payload,
@@ -562,6 +563,7 @@ class SandboxedPythonExecCoprocessor:
                 cwd=tempfile.gettempdir(),
                 env=_minimal_sandbox_env(),
                 check=False,
+                **silent_subprocess_kwargs(),
             )
             lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
             if not lines:
@@ -589,6 +591,7 @@ class SandboxedPythonExecCoprocessor:
             }
         payload = json.dumps({"mode": "forward", "code": code, "arg_src": candidate_arg_src, "expected_src": expected_output_src})
         try:
+            from symbioteos.local_security import silent_subprocess_kwargs
             proc = subprocess.run(
                 [self.python_exe, "-I", "-c", _HARDENED_RUNNER],
                 input=payload,
@@ -598,6 +601,7 @@ class SandboxedPythonExecCoprocessor:
                 cwd=tempfile.gettempdir(),
                 env=_minimal_sandbox_env(),
                 check=False,
+                **silent_subprocess_kwargs(),
             )
             lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
             if not lines:
@@ -653,6 +657,7 @@ class SandboxedPythonExecCoprocessor:
             return {"ok": False, "stdout": "", "error": f"AST_BLOCKED: {reason}"}
         payload = json.dumps({"mode": "script", "code": script_code})
         try:
+            from symbioteos.local_security import silent_subprocess_kwargs
             proc = subprocess.run(
                 [self.python_exe, "-I", "-c", _HARDENED_RUNNER],
                 input=payload,
@@ -662,6 +667,7 @@ class SandboxedPythonExecCoprocessor:
                 cwd=tempfile.gettempdir(),
                 env=_minimal_sandbox_env(),
                 check=False,
+                **silent_subprocess_kwargs(),
             )
             if proc.returncode == 0:
                 return {"ok": True, "stdout": proc.stdout.strip(), "error": None}
@@ -690,6 +696,7 @@ class SandboxedPythonExecCoprocessor:
             }
         payload = json.dumps({"mode": "script", "code": harness})
         try:
+            from symbioteos.local_security import silent_subprocess_kwargs
             proc = subprocess.run(
                 [self.python_exe, "-I", "-c", _HARDENED_RUNNER],
                 input=payload,
@@ -699,6 +706,7 @@ class SandboxedPythonExecCoprocessor:
                 cwd=tempfile.gettempdir(),
                 env=_minimal_sandbox_env(),
                 check=False,
+                **silent_subprocess_kwargs(),
             )
             if proc.returncode == 0 and "__ORGAN16_TESTS_PASSED__" in proc.stdout:
                 return {"ok": True, "passed": True, "error": None, "feedback": "ALL_TESTS_PASSED"}

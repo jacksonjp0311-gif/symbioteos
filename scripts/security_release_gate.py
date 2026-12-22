@@ -113,6 +113,8 @@ def main() -> int:
             "symbioteos/core/mamba_fast_scan.py",
             "symbioteos/core/organ61_data_bias_auditor.py",
             "symbioteos/core/organ62_discovery_lab.py",
+            "symbioteos/desktop_launcher.py",
+            "symbioteos/portal/booting.html",
             "docs/PAPER_XXXVIII_V31_REFLEXIVE_AGENTIC_SUBSTRATE.md",
             "docs/PAPER_XXXIX_V32_TRAJECTORY_FORESIGHT_ALIENWARE.md",
             "docs/PAPER_XL_V33_AUTONOMOUS_VERIFIED_MISSIONS.md",

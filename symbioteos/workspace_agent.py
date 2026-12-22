@@ -122,7 +122,7 @@ class SandboxedWorkspaceAgent:
         if not p.exists():
             return {"ok": False, "error": f"Test path not found: {target}", "stdout": ""}
         t0 = time.perf_counter()
-        from symbioteos.local_security import scrub_subprocess_env
+        from symbioteos.local_security import scrub_subprocess_env, silent_subprocess_kwargs
 
         env = scrub_subprocess_env(
             os.environ,
@@ -140,6 +140,7 @@ class SandboxedWorkspaceAgent:
                 text=True,
                 timeout=timeout_sec,
                 env=env,
+                **silent_subprocess_kwargs(),
             )
             return {
                 "ok": proc.returncode == 0,

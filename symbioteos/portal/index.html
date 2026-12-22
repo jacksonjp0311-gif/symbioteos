@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v36.1 | Scientific Truth Engine: Fast Mamba L2 Scan, Organ 61 Data Forensics, Organ 62 Discovery Lab &amp; Hardened Claim Verifier</title>
+<title>SymbioteOS v36.2 | Scientific Truth Engine: Silent Parallel Boot, L2 Mamba Scan, Organ 61 &amp; Organ 62</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -1174,7 +1174,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v36.1</span>
+        <span class="brand-ver" id="brandVerBadge">v36.2</span>
       </div>
     </div>
 
@@ -1226,6 +1226,7 @@
       </div>
       <div style="display:flex;gap:6px">
         <button class="ghost-btn" onclick="refreshPulseLens()">Refresh</button>
+        <button class="ghost-btn" onclick="shutdownServerClean()" title="Gracefully stop silent SymbioteOS server &amp; GPU runtime" style="color:#fda4af;border-color:rgba(251,113,133,0.35)">Power Off</button>
         <button class="ghost-btn" onclick="togglePulseLens(false)">Close</button>
       </div>
     </div>
@@ -3987,7 +3988,7 @@ async function sendMessage() {
   try {
     const resp = await fetch('/api/chat_stream', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text, history, thinking_mode: thinkMode }),
+      body: JSON.stringify({ message: text, history, thinking_mode: thinkMode, force_logprobs: (typeof bioState !== 'undefined' && bioState.mode === 'mri') }),
       signal: currentAbort.signal,
     });
     const reader = resp.body.getReader(), decoder = new TextDecoder();
@@ -7228,6 +7229,17 @@ function drawBioWaveform(t) {
   }
 
   ctx.restore();
+}
+
+async function shutdownServerClean() {
+  if (!confirm('Gracefully shut down the silent SymbioteOS server and release GPU memory?')) return;
+  try {
+    await fetch('/api/shutdown', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  } catch (_) {}
+  const body = document.getElementById('pulseHudBody');
+  if (body) {
+    body.innerHTML = '<div class="pulse-card"><h4>SymbioteOS Offline</h4><div>Server shut down cleanly and GPU memory released. Double-click the Desktop icon anytime to reboot silently.</div></div>';
+  }
 }
 
 /* ==================== v36.0 SYMBIOTIC DRAG-AND-DROP DROPZONE + INLINE ORGAN 61/62 TRUTH ENGINE ==================== */

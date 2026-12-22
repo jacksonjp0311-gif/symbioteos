@@ -113,6 +113,13 @@ def cmd_launch(args: argparse.Namespace) -> int:
     return launch_desktop_app(port=int(args.port), mamba_model=args.mamba_model)
 
 
+def cmd_stop(args: argparse.Namespace) -> int:
+    from symbioteos.desktop_launcher import stop_desktop_server
+    res = stop_desktop_server(port=int(args.port))
+    print(json.dumps(res, indent=2))
+    return 0 if res.get("ok") else 1
+
+
 def cmd_install_desktop(args: argparse.Namespace) -> int:
     from symbioteos.desktop_launcher import install_desktop_shortcut
     res = install_desktop_shortcut(port=int(args.port), name=args.name)
@@ -170,6 +177,10 @@ def main(argv: list[str] | None = None) -> int:
     p_lch.add_argument("--port", type=int, default=8789)
     p_lch.add_argument("--mamba-model", default="state-spaces/mamba-370m-hf")
     p_lch.set_defaults(func=cmd_launch)
+
+    p_stop = sub.add_parser("stop", help="Gracefully shut down a running silent SymbioteOS background server")
+    p_stop.add_argument("--port", type=int, default=8789)
+    p_stop.set_defaults(func=cmd_stop)
 
     p_desk = sub.add_parser("install-desktop", help="Generate the SymbioteOS icon and install a silent Desktop app shortcut")
     p_desk.add_argument("--port", type=int, default=8789)

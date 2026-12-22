@@ -777,9 +777,10 @@ def _run_contained_cpu_subprocess(argv: list[str], *, cwd: Path, timeout_sec: fl
             info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
             kernel32.SetInformationJobObject(job_handle, 9, ctypes.byref(info), ctypes.sizeof(info))
 
+        from symbioteos.local_security import silent_subprocess_kwargs
         proc = subprocess.Popen(
             argv, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, env=env, shell=False,
+            text=True, env=env, shell=False, **silent_subprocess_kwargs(),
         )
         if job_handle:
             try:
@@ -1068,9 +1069,11 @@ class PegasusAgentToolSuite:
                 pass
             # Lightweight read-only tasklist check for llama-server (fixed hardcoded args, zero user input!)
             try:
+                from symbioteos.local_security import silent_subprocess_kwargs
                 tl = subprocess.run(
                     ["tasklist", "/FI", "IMAGENAME eq llama-server.exe", "/FO", "CSV", "/NH"],
                     capture_output=True, text=True, timeout=2.0, shell=False,
+                    **silent_subprocess_kwargs(),
                 )
                 for ln in (tl.stdout or "").splitlines():
                     if "llama-server.exe" in ln.lower():

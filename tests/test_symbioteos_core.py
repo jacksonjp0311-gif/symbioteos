@@ -1087,7 +1087,7 @@ def test_v22_desktop_icon_and_silent_launcher_assets(tmp_path: Path):
     assert ICON_PATH.is_file()
     assert BOOT_HTML_PATH.is_file()
     boot_txt = BOOT_HTML_PATH.read_text(encoding="utf-8")
-    assert "SymbioteOS v22.0" in boot_txt and "/favicon.ico" in boot_txt
+    assert "SymbioteOS v" in boot_txt and "/favicon.ico" in boot_txt
 
 
 def test_v22_organ47_proactive_injection_guard_and_multilevel_wireguard():
@@ -2297,7 +2297,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1"))
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2480,7 +2480,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3186,14 +3186,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert st["compression_pct"] > 50.0
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1"))
+    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1"))
+    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2"))
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
 
@@ -3315,14 +3315,14 @@ def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
     assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1"))
+    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2"))
     assert "Organ60ActiveInquiryEngine" in srv
     assert "self.mod_mamba.backbone(" in srv
     assert "detect_followup_offered_organ" in srv
     assert '"/api/inquiry/status"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert any(v in html for v in ("v35.0", "v36.0", "v36.1"))
+    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2"))
     assert "Organ60_ActiveInquiry" in html
     assert "ev === 'active_inquiry'" in html
     assert "inquiry-card" in html
@@ -3452,14 +3452,14 @@ def test_v36_organ62_discovery_lab_and_server_portal_wiring():
     assert 200 <= DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) <= 800
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1"))
+    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2"))
     assert "install_fast_mamba_cpu_scan" in srv
     assert '"/api/audit/dataset"' in srv
     assert '"/api/discovery/run"' in srv
     assert '"/api/discovery/templates"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert ("v36.0" in html or "v36.1" in html)
+    assert any(v in html for v in ("v36.0", "v36.1", "v36.2"))
     assert "Organ61_DataBiasAudit" in html
     assert "Organ62_DiscoveryLab" in html
     assert "initSymbioticDropzone" in html
@@ -3507,6 +3507,45 @@ def test_v36_1_organ62_no_silent_fallback_and_prose_division_table_guards():
     aud_good = ProseClaimVerifier.audit_prose(good)
     assert aud_good["contradiction_count"] == 0
     assert aud_good["claims_checked"] >= 7
+
+
+def test_v36_2_silent_launcher_parallel_boot_and_shutdown_wiring():
+    import os
+    import subprocess
+    from symbioteos.local_security import is_pid_alive, silent_subprocess_kwargs
+    from symbioteos.desktop_launcher import _read_live_lock_pid, stop_desktop_server
+
+    kw = silent_subprocess_kwargs(new_process_group=True)
+    if os.name == "nt":
+        assert "creationflags" in kw and "startupinfo" in kw
+        assert kw["creationflags"] & subprocess.CREATE_NO_WINDOW
+        assert not (kw["creationflags"] & getattr(subprocess, "DETACHED_PROCESS", 0x00000008))
+    assert is_pid_alive(os.getpid()) is True
+    assert is_pid_alive(99999999) is False
+    assert callable(stop_desktop_server) and callable(_read_live_lock_pid)
+
+    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert "silent_subprocess_kwargs" in srv
+    assert "attach_kill_on_close_job" in srv
+    assert 'path_only == "/api/boot"' in srv
+    assert 'self.path == "/api/boot/retry"' in srv
+    assert 'self.path == "/api/shutdown"' in srv
+    assert "BootCPU_Mamba" in srv and "BootGPU_Qwen4" in srv
+    # Ensure transformers is lazy-imported (NOT top-level before line 80)
+    top80 = "\n".join(srv.splitlines()[:80])
+    assert "from transformers import" not in top80
+
+    boot_html = (REPO_ROOT / "symbioteos" / "portal" / "booting.html").read_text(encoding="utf-8")
+    assert "Waking Neural Sanctuary" in boot_html
+    assert "/api/boot" in boot_html
+    assert "bootNucleus" in boot_html
+
+    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "v36.2" in portal_html
+    assert "shutdownServerClean" in portal_html
+    assert "natural_think_handoff" in srv
+    assert "FAST_UNTHROTTLED" in srv and "HYBRID_THINK_HANDOFF" in srv
+    assert "force_logprobs" in srv
 
 
 def test_v36_paper43_sealed_receipt_and_full_23_bundle_ovip_corpus_pass():

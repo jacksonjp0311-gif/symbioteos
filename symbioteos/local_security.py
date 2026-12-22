@@ -17,12 +17,14 @@ Pure stdlib (torch/numpy imported lazily inside safe_torch_load).
 """
 from __future__ import annotations
 
+import ctypes
 import hmac
 import ipaddress
 import os
 import posixpath
 import re
 import socket
+import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -352,3 +354,122 @@ def scrub_subprocess_env(
         for k, v in extra.items():
             clean[k] = str(v)
     return clean
+
+
+# =============================================================================
+# Silent Windows subprocess & orphan-proof Job Object helpers
+# =============================================================================
+
+def silent_subprocess_kwargs(*, new_process_group: bool = False) -> dict[str, Any]:
+    """
+    Return platform-safe kwargs that guarantee ZERO flashing console windows
+    on Windows (CREATE_NO_WINDOW + STARTF_USESHOWWINDOW/SW_HIDE) without
+    combining conflicting DETACHED_PROCESS flags. Returns {} on POSIX.
+    """
+    if os.name != "nt":
+        return {}
+    flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
+    if new_process_group:
+        flags |= int(getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200))
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= int(getattr(subprocess, "STARTF_USESHOWWINDOW", 0x00000001))
+    si.wShowWindow = int(getattr(subprocess, "SW_HIDE", 0))
+    return {"creationflags": flags, "startupinfo": si}
+
+
+def is_pid_alive(pid: int) -> bool:
+    """Return True iff the given OS process ID is currently running."""
+    try:
+        pid = int(pid)
+    except Exception:
+        return False
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            k32 = ctypes.windll.kernel32
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            STILL_ACTIVE = 259
+            h = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if not h:
+                return False
+            try:
+                code = ctypes.c_ulong(0)
+                if k32.GetExitCodeProcess(h, ctypes.byref(code)):
+                    return int(code.value) == STILL_ACTIVE
+                return False
+            finally:
+                k32.CloseHandle(h)
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def attach_kill_on_close_job(proc: subprocess.Popen[Any]) -> int | None:
+    """
+    Bind a Windows child process (e.g. llama-server.exe) to an anonymous Job
+    Object with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE so the child is guaranteed
+    to terminate if the parent server crashes or exits unexpectedly.
+    """
+    if os.name != "nt" or proc is None:
+        return None
+    try:
+        k32 = ctypes.windll.kernel32
+        job = k32.CreateJobObjectW(None, None)
+        if not job:
+            return None
+
+        class _IO_COUNTERS(ctypes.Structure):
+            _fields_ = [
+                ("ReadOperationCount", ctypes.c_uint64),
+                ("WriteOperationCount", ctypes.c_uint64),
+                ("OtherOperationCount", ctypes.c_uint64),
+                ("ReadTransferCount", ctypes.c_uint64),
+                ("WriteTransferCount", ctypes.c_uint64),
+                ("OtherTransferCount", ctypes.c_uint64),
+            ]
+
+        class _BASIC_LIMIT(ctypes.Structure):
+            _fields_ = [
+                ("PerProcessUserTimeLimit", ctypes.c_int64),
+                ("PerJobUserTimeLimit", ctypes.c_int64),
+                ("LimitFlags", ctypes.c_uint32),
+                ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t),
+                ("ActiveProcessLimit", ctypes.c_uint32),
+                ("Affinity", ctypes.c_size_t),
+                ("PriorityClass", ctypes.c_uint32),
+                ("SchedulingClass", ctypes.c_uint32),
+            ]
+
+        class _EXTENDED_LIMIT(ctypes.Structure):
+            _fields_ = [
+                ("BasicLimitInformation", _BASIC_LIMIT),
+                ("IoInfo", _IO_COUNTERS),
+                ("ProcessMemoryLimit", ctypes.c_size_t),
+                ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ]
+
+        info = _EXTENDED_LIMIT()
+        info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
+        if not k32.AssignProcessToJobObject(job, int(proc._handle)):
+            k32.CloseHandle(job)
+            return None
+        return int(job)
+    except Exception:
+        return None
+
+
+def close_job_handle(job_handle: int | None) -> None:
+    if os.name == "nt" and job_handle:
+        try:
+            ctypes.windll.kernel32.CloseHandle(int(job_handle))
+        except Exception:
+            pass

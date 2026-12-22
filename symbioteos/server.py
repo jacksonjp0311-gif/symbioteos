@@ -2873,6 +2873,22 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
 
         def do_GET(self) -> None:
             path_only = self.path.split("?", 1)[0]
+            if path_only == "/favicon.ico":
+                ico_p = PORTAL_HTML_PATH.parent / "symbioteos.ico"
+                if ico_p.is_file():
+                    raw_ico = ico_p.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/x-icon")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(raw_ico)))
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.close_connection = True
+                    self.wfile.write(raw_ico)
+                    return
+                self.send_response(204)
+                self.end_headers()
+                return
             if path_only in ("/", "/index.html"):
                 raw = PORTAL_HTML_PATH.read_bytes()
                 self.send_response(200)
@@ -2897,7 +2913,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "21.0",
+                    "version": "22.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,

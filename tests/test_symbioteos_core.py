@@ -1074,6 +1074,21 @@ def test_v18_paper25_sealed_receipt_and_symproof_replays_pass():
     assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3
 
 
+def test_v22_desktop_icon_and_silent_launcher_assets(tmp_path: Path):
+    from symbioteos.desktop_launcher import BOOT_HTML_PATH, ICON_PATH, generate_icon
+
+    ico_out = generate_icon(tmp_path / "test_symbiote.ico")
+    raw = ico_out.read_bytes()
+    # Valid Windows multi-resolution .ico header (6 embedded PNG images: 256..16 px)
+    assert raw[:6] == b"\x00\x00\x01\x00\x06\x00"
+    assert raw.count(b"\x89PNG\r\n\x1a\n") == 6
+    assert ICON_PATH.is_file()
+    assert BOOT_HTML_PATH.is_file()
+    boot_txt = BOOT_HTML_PATH.read_text(encoding="utf-8")
+    assert "SymbioteOS v22.0" in boot_txt and "/favicon.ico" in boot_txt
+
+
+
 # ==================== v19.0 ORGAN 43 LORENTZIAN HYPERBOLIC MANIFOLD TESTS ====================
 
 def test_v19_organ43_exact_lorentz_manifold_invariants_and_cones():
@@ -1230,6 +1245,21 @@ def test_v22_human_sanctuary_portal_ui_and_paper29_symproof_replays_pass():
     ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
     assert ver["ok"] is True and ver["sha256_valid"] is True
     assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3
+
+
+def test_v22_desktop_icon_and_silent_launcher_assets(tmp_path: Path):
+    from symbioteos.desktop_launcher import BOOT_HTML_PATH, ICON_PATH, generate_icon
+
+    ico_out = generate_icon(tmp_path / "test_symbiote.ico")
+    raw = ico_out.read_bytes()
+    # Valid Windows multi-resolution .ico header (6 embedded PNG images: 256..16 px)
+    assert raw[:6] == b"\x00\x00\x01\x00\x06\x00"
+    assert raw.count(b"\x89PNG\r\n\x1a\n") == 6
+    assert ICON_PATH.is_file()
+    assert BOOT_HTML_PATH.is_file()
+    boot_txt = BOOT_HTML_PATH.read_text(encoding="utf-8")
+    assert "SymbioteOS v22.0" in boot_txt and "/favicon.ico" in boot_txt
+
 
 
 
@@ -1421,6 +1451,21 @@ def test_v22_human_sanctuary_portal_ui_and_paper29_symproof_replays_pass():
     assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3
 
 
+def test_v22_desktop_icon_and_silent_launcher_assets(tmp_path: Path):
+    from symbioteos.desktop_launcher import BOOT_HTML_PATH, ICON_PATH, generate_icon
+
+    ico_out = generate_icon(tmp_path / "test_symbiote.ico")
+    raw = ico_out.read_bytes()
+    # Valid Windows multi-resolution .ico header (6 embedded PNG images: 256..16 px)
+    assert raw[:6] == b"\x00\x00\x01\x00\x06\x00"
+    assert raw.count(b"\x89PNG\r\n\x1a\n") == 6
+    assert ICON_PATH.is_file()
+    assert BOOT_HTML_PATH.is_file()
+    boot_txt = BOOT_HTML_PATH.read_text(encoding="utf-8")
+    assert "SymbioteOS v22.0" in boot_txt and "/favicon.ico" in boot_txt
+
+
+
 
 # ==================== v21.0 ORGAN 45 REFLEXION, CRUCIBLE & HYPERBOLIC HUD TESTS ====================
 
@@ -1576,6 +1621,21 @@ def test_v22_human_sanctuary_portal_ui_and_paper29_symproof_replays_pass():
     ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
     assert ver["ok"] is True and ver["sha256_valid"] is True
     assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3
+
+
+def test_v22_desktop_icon_and_silent_launcher_assets(tmp_path: Path):
+    from symbioteos.desktop_launcher import BOOT_HTML_PATH, ICON_PATH, generate_icon
+
+    ico_out = generate_icon(tmp_path / "test_symbiote.ico")
+    raw = ico_out.read_bytes()
+    # Valid Windows multi-resolution .ico header (6 embedded PNG images: 256..16 px)
+    assert raw[:6] == b"\x00\x00\x01\x00\x06\x00"
+    assert raw.count(b"\x89PNG\r\n\x1a\n") == 6
+    assert ICON_PATH.is_file()
+    assert BOOT_HTML_PATH.is_file()
+    boot_txt = BOOT_HTML_PATH.read_text(encoding="utf-8")
+    assert "SymbioteOS v22.0" in boot_txt and "/favicon.ico" in boot_txt
+
 
 
 

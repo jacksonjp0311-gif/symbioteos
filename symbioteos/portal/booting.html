@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SymbioteOS v22.0</title>
+  <link rel="icon" href="symbioteos.ico" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; background: #050810; color: #eef3fb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      display: grid; place-items: center; overflow: hidden;
+      background-image:
+        radial-gradient(640px 420px at 30% 25%, rgba(56, 189, 248, 0.14), transparent 70%),
+        radial-gradient(520px 380px at 74% 72%, rgba(245, 158, 11, 0.10), transparent 70%);
+    }
+    .card {
+      text-align: center; padding: 36px 42px; border-radius: 22px;
+      background: rgba(10, 15, 27, 0.86); border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.65); max-width: 440px; width: 90vw;
+    }
+    .orb-wrap { position: relative; width: 96px; height: 96px; margin: 0 auto 20px; }
+    .ring {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 2px solid transparent; border-top-color: #38bdf8; border-right-color: #a78bfa;
+      animation: spin 1.6s linear infinite;
+    }
+    .ring.inner {
+      inset: 14px; border-top-color: #f59e0b; border-right-color: transparent; border-bottom-color: #38bdf8;
+      animation: spin 2.4s linear infinite reverse;
+    }
+    .core {
+      position: absolute; inset: 32px; border-radius: 50%;
+      background: radial-gradient(circle, #e0f2fe 0%, #38bdf8 48%, rgba(56, 189, 248, 0.08) 100%);
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.72);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%, 100% { transform: scale(0.92); opacity: 0.85; } 50% { transform: scale(1.06); opacity: 1; } }
+    h1 { margin: 0 0 8px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+    p { margin: 0 0 18px; font-size: 13.5px; color: #8da2c0; line-height: 1.5; }
+    .status {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.11); border: 1px solid rgba(56, 189, 248, 0.24);
+      font-size: 12px; color: #bae6fd; font-family: ui-monospace, Consolas, monospace;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #38bdf8; animation: pulse 1.2s infinite; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="orb-wrap">
+      <div class="ring"></div>
+      <div class="ring inner"></div>
+      <div class="core"></div>
+    </div>
+    <h1>SymbioteOS v22.0</h1>
+    <p>Waking Qwen4 on GPU and Mamba-370M on CPU quietly in the background. Opening your Sanctuary automatically...</p>
+    <div class="status"><span class="dot"></span><span id="msg">Starting local runtime...</span></div>
+  </div>
+  <script>
+    const qs = new URLSearchParams(window.location.search);
+    const port = parseInt(qs.get('port') || '8789', 10) || 8789;
+    const target = `http://127.0.0.1:${port}/`;
+    const msg = document.getElementById('msg');
+    let tries = 0;
+    function poll() {
+      tries += 1;
+      if (tries === 4) msg.textContent = 'Loading Mamba-370M CPU sentinel...';
+      else if (tries === 8) msg.textContent = 'Mounting Qwen4 exclusively on GPU...';
+      else if (tries === 18) msg.textContent = 'Almost ready...';
+      // CORS-free localhost readiness probe via favicon image load
+      const img = new Image();
+      img.onload = () => {
+        msg.textContent = 'Ready. Launching Sanctuary...';
+        window.location.replace(target);
+      };
+      img.onerror = () => {
+        if (tries < 140) setTimeout(poll, 550);
+        else msg.textContent = 'Taking longer than usual. Check %LOCALAPPDATA%\\SymbioteOS\\symbioteos.log';
+      };
+      img.src = `http://127.0.0.1:${port}/favicon.ico?ping=${Date.now()}`;
+    }
+    poll();
+  </script>
+</body>
+</html>

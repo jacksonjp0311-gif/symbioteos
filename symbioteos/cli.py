@@ -108,6 +108,18 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return server.main()
 
 
+def cmd_launch(args: argparse.Namespace) -> int:
+    from symbioteos.desktop_launcher import launch_desktop_app
+    return launch_desktop_app(port=int(args.port), mamba_model=args.mamba_model)
+
+
+def cmd_install_desktop(args: argparse.Namespace) -> int:
+    from symbioteos.desktop_launcher import install_desktop_shortcut
+    res = install_desktop_shortcut(port=int(args.port), name=args.name)
+    print(json.dumps(res, indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="symbioteos", description=f"SymbioteOS v{__version__} Glass-Box Cognitive OS")
     parser.add_argument("--version", action="version", version=f"SymbioteOS {__version__}")
@@ -153,6 +165,16 @@ def main(argv: list[str] | None = None) -> int:
     p_dec = sub.add_parser("qr-decode", help="Decode & cryptographically verify an OBP-QR-1.0 PNG sticker")
     p_dec.add_argument("input_png")
     p_dec.set_defaults(func=cmd_qr_decode)
+
+    p_lch = sub.add_parser("launch", help="Silently boot SymbioteOS if needed and open the standalone desktop app window")
+    p_lch.add_argument("--port", type=int, default=8789)
+    p_lch.add_argument("--mamba-model", default="state-spaces/mamba-370m-hf")
+    p_lch.set_defaults(func=cmd_launch)
+
+    p_desk = sub.add_parser("install-desktop", help="Generate the SymbioteOS icon and install a silent Desktop app shortcut")
+    p_desk.add_argument("--port", type=int, default=8789)
+    p_desk.add_argument("--name", default="SymbioteOS")
+    p_desk.set_defaults(func=cmd_install_desktop)
 
     args = parser.parse_args(argv)
     if not args.cmd:

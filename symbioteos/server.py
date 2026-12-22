@@ -2040,23 +2040,34 @@ class SymbioteSafeFlagshipEngine:
             return res61
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
-            if body.lower() in ("status", "summary", "list", "templates"):
+            if body.lower() in ("", "status", "summary", "list", "templates"):
                 rcpt = self.organ62_lab.render_organ_receipt()
                 self._record_dag_hop("Organ62_DiscoveryLab", "status", rcpt["exact_value"][:84], kind="ORGAN")
                 return rcpt
-            tid = body.strip() or "odd_spoof_gap_scan"
+            raw_b = body.strip()
+            # Strip optional markdown fences around JSON or raw Python code
+            if raw_b.startswith("```"):
+                b_lines = raw_b.splitlines()
+                if b_lines and b_lines[0].lstrip().startswith("```"):
+                    b_lines = b_lines[1:]
+                if b_lines and b_lines[-1].strip() == "```":
+                    b_lines = b_lines[:-1]
+                raw_b = "\n".join(b_lines).strip()
+            tid = raw_b
             c_code = ""
             c_title = ""
             c_hyp = ""
-            if tid.startswith("{"):
+            if raw_b.startswith("{"):
                 try:
-                    obj62 = json.loads(tid)
+                    obj62 = json.loads(raw_b)
                     tid = str(obj62.get("template_id") or "")
                     c_code = str(obj62.get("code") or "")
                     c_title = str(obj62.get("title") or "")
                     c_hyp = str(obj62.get("hypothesis") or "")
                 except Exception:
-                    pass
+                    # Do NOT silently fall back to odd_spoof_gap_scan if JSON was malformed
+                    tid = ""
+                    c_code = ""
             res62 = self.organ62_lab.run_experiment(
                 template_id=tid,
                 custom_code=c_code,
@@ -3625,6 +3636,13 @@ class SymbioteSafeFlagshipEngine:
                     f"a corrected `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` ({rem_hops} hops left); "
                     "otherwise give the clear, concise final answer grounded strictly in the verified result."
                 )
+            elif dyn_res["verifier_status"] == "EXEC_FAIL" and rem_hops > 0:
+                next_hint = (
+                    f"ORGAN EXEC_FAIL RECOVERY ({rem_hops} hops left): The previous call returned NO verified output. "
+                    "Emit ONE clean `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` using pure Python stdlib "
+                    "(math, fractions, decimal, json) to compute the exact answer right now. "
+                    "NEVER fabricate unverified arithmetic tables, prime factorizations, or ratios from weight memory!"
+                )
             else:
                 next_hint = (
                     f"You may emit ONE more `<organ_call>` if another exact step or schema repair is needed ({rem_hops} hops left), "
@@ -4070,7 +4088,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "36.0",
+                    "version": "36.1",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
@@ -4270,7 +4288,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
             if self.path == "/api/inquiry/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "36.0",
+                    "version": "36.1",
                     "organ60_inquiry": engine.organ60_inquiry.snapshot(),
                     "receipt": engine.organ60_inquiry.render_organ_receipt(),
                 })
@@ -4278,14 +4296,14 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
             if self.path == "/api/discovery/templates":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "36.0",
+                    "version": "36.1",
                     **engine.organ62_lab.snapshot(),
                 })
                 return
             if self.path == "/api/actuation/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "36.0",
+                    "version": "36.1",
                     "law38_actuation": engine.law38_sheaf_act.snapshot(),
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
@@ -4302,7 +4320,7 @@ def make_handler(engine: SymbioteSafeFlagshipEngine, *, session_token: str | Non
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "36.0",
+                    "version": "36.1",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),

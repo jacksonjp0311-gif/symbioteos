@@ -460,9 +460,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ62_DiscoveryLab",
         category="DISCOVERY",
-        keywords=("discovery", "experiment", "spoof", "descartes", "collatz", "cramer", "prime gap", "conjecture", "hypothesis", "organ62", "organ 62", "symproof", "falsifiable"),
-        domains=("MATH", "AUDIT", "CODE"),
-        schema_line='  - `<organ_call name="Organ62_DiscoveryLab">odd_spoof_gap_scan</organ_call>` (or `collatz_convergent_resonances`, `prime_gap_cramer_ratio`, or JSON `{"title":"...","hypothesis":"...","code":"..."}`; executes sandboxed CPU discovery + seals OVIP proof + auto chart)',
+        keywords=("discovery", "spoof", "descartes", "collatz", "cramer", "prime gap", "organ62", "organ 62", "symproof"),
+        domains=("AUDIT", "CODE"),
+        schema_line='  - `<organ_call name="Organ62_DiscoveryLab">odd_spoof_gap_scan</organ_call>` (ONLY for presets `odd_spoof_gap_scan`, `collatz_convergent_resonances`, `prime_gap_cramer_ratio`, or raw custom Python discovery code; for general math/verification prefer `Organ16_PythonExec`)',
     ),
 )
 

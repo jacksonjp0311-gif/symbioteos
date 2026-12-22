@@ -242,6 +242,38 @@ _MOD_EQ_RE = re.compile(
     re.I,
 )
 
+def _sigma_exact(n: int) -> int | None:
+    """Exact sum-of-divisors sigma(n) for positive integers up to 10^14 via trial division."""
+    n = int(n)
+    if n < 1 or n > 10**14:
+        return None
+    s = 1
+    d = 2
+    rem = n
+    while d * d <= rem and d <= 10**7:
+        if rem % d == 0:
+            pk = 1
+            while rem % d == 0:
+                rem //= d
+                pk *= d
+            s *= (pk * d - 1) // (d - 1)
+        d += 1 if d == 2 else 2
+    if rem > 1:
+        if rem > 10**7 and not _is_prime_exact(rem):
+            return None
+        s *= (rem + 1)
+    return s
+
+
+_DIV_DECIMAL_RE = re.compile(
+    r"(?<![A-Za-z0-9_\.])(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:\.\.\.)?\s*/\s*"
+    r"(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:\.\.\.)?\s*=\s*"
+    r"(\d{1,3}(?:,\d{3})*\.\d+|\d+\.\d+)(?!\s*(?:%|e[+-]?\d))"
+)
+
+_TABLE_ROW_RE = re.compile(r"^\s*\|(.+)\|\s*$")
+
+
 _EXACT_EQ_RE = re.compile(
     r"(?<![A-Za-z0-9_~≈\.])(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7]\s*\d+(?:,\d{3})*)+)\s*=\s*(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7]\s*\d+(?:,\d{3})*)*)(?![A-Za-z0-9_%/\^\+\-\*]|\.\d)"
 )
@@ -449,6 +481,107 @@ class ProseClaimVerifier:
             checked.append(rec)
             if not ok:
                 contradictions.append(rec)
+
+        # 5. Division / ratio consistency guard (catches e.g. 3,483,648 / 3,337,494 = 0.9992 when true = 1.0438)
+        for m in _DIV_DECIMAL_RE.finditer(txt):
+            if len(checked) >= max_claims:
+                break
+            try:
+                num = float(m.group(1).replace(",", ""))
+                den = float(m.group(2).replace(",", ""))
+                claimed = float(m.group(3).replace(",", ""))
+            except ValueError:
+                continue
+            if den <= 0 or not (math.isfinite(num) and math.isfinite(den) and math.isfinite(claimed)):
+                continue
+            true_ratio = num / den
+            rel_err = abs(true_ratio - claimed) / max(1e-9, abs(true_ratio))
+            wrong_side_of_one = ((true_ratio > 1.005 and claimed < 1.0) or (true_ratio < 0.995 and claimed > 1.0))
+            ok = (not wrong_side_of_one) and (rel_err <= 0.02 or abs(true_ratio - claimed) <= 0.015)
+            key = f"div:{m.group(1)}/{m.group(2)}={m.group(3)}"
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            rec = {
+                "kind": "DIVISION_CONSISTENCY",
+                "claim": m.group(0)[:120],
+                "ok": ok,
+                "detail": (
+                    f"Verified ratio {m.group(1)} / {m.group(2)} ~ {true_ratio:.6g}."
+                    if ok
+                    else f"Claimed {m.group(1)} / {m.group(2)} = {claimed}, but exact quotient is {true_ratio:.6f}."
+                ),
+            }
+            checked.append(rec)
+            if not ok:
+                contradictions.append(rec)
+
+        # 6. Markdown table prime-factorization & sigma(n) consistency guard
+        table_has_sigma = False
+        for line in txt.splitlines():
+            tm = _TABLE_ROW_RE.match(line)
+            if not tm:
+                table_has_sigma = False
+                continue
+            cells = [c.strip() for c in tm.group(1).split("|")]
+            if len(cells) < 2:
+                continue
+            low_cells = [c.lower() for c in cells]
+            if any("sigma" in c for c in low_cells) and any(("factor" in c or c == "n") for c in low_cells):
+                table_has_sigma = True
+                continue
+            if all(re.fullmatch(r"[:\-\s]+", c) for c in cells if c):
+                continue
+            if len(checked) >= max_claims:
+                break
+            n_clean = cells[0].replace(",", "").strip()
+            if not re.fullmatch(r"\d{2,14}", n_clean):
+                continue
+            n_val = int(n_clean)
+            fac_cell = cells[1].strip()
+            if re.search(r"[\*\u00d7\^]", fac_cell) and re.fullmatch(r"[0-9\s\*\u00d7\^]+", fac_cell):
+                fac_prod = _safe_eval_exact_expr(fac_cell)
+                if fac_prod is not None and fac_prod.denominator == 1:
+                    f_key = f"tfac:{n_val}:{fac_cell}"
+                    if f_key not in seen_keys:
+                        seen_keys.add(f_key)
+                        f_ok = (int(fac_prod.numerator) == n_val)
+                        rec_f = {
+                            "kind": "TABLE_FACTORIZATION",
+                            "claim": f"{n_val} = {fac_cell}",
+                            "ok": f_ok,
+                            "detail": (
+                                f"Verified factorization {n_val} = {fac_cell}."
+                                if f_ok
+                                else f"Table claims {n_val} = {fac_cell}, but that product equals {int(fac_prod.numerator):,} (not {n_val:,})."
+                            ),
+                        }
+                        checked.append(rec_f)
+                        if not f_ok:
+                            contradictions.append(rec_f)
+            if table_has_sigma and len(cells) >= 3 and len(checked) < max_claims:
+                sig_clean = cells[2].replace(",", "").strip()
+                if re.fullmatch(r"\d{2,15}", sig_clean):
+                    claimed_sig = int(sig_clean)
+                    true_sig = _sigma_exact(n_val)
+                    if true_sig is not None:
+                        s_key = f"tsig:{n_val}:{claimed_sig}"
+                        if s_key not in seen_keys:
+                            seen_keys.add(s_key)
+                            s_ok = (claimed_sig == true_sig)
+                            rec_s = {
+                                "kind": "TABLE_SIGMA",
+                                "claim": f"sigma({n_val}) = {claimed_sig}",
+                                "ok": s_ok,
+                                "detail": (
+                                    f"Verified sigma({n_val:,}) = {true_sig:,}."
+                                    if s_ok
+                                    else f"Table claims sigma({n_val:,}) = {claimed_sig:,}, but exact sigma({n_val:,}) = {true_sig:,}."
+                                ),
+                            }
+                            checked.append(rec_s)
+                            if not s_ok:
+                                contradictions.append(rec_s)
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         correction_note = ""

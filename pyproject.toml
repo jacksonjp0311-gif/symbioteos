@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "36.0.0"
+version = "36.1.0"
 description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v36.0): Zero-Alloc L2 Mamba-370M CPU Fast Scan, Organ 61 Dataset Bias Forensics & Citation Guard, Organ 62 Autonomous Discovery Lab, Symbiotic Dropzone UI, Organ 60 Law 39 Active Inquiry & Law 38 Actuated Sheaf."
 readme = "README.md"
 license = { text = "MIT" }

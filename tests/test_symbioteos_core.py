@@ -2297,7 +2297,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2480,7 +2480,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3186,14 +3186,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert st["compression_pct"] > 50.0
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert ("v34.0" in html or "v35.0" in html or "v36.0" in html)
+    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1"))
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
 
@@ -3315,14 +3315,14 @@ def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
     assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1"))
     assert "Organ60ActiveInquiryEngine" in srv
     assert "self.mod_mamba.backbone(" in srv
     assert "detect_followup_offered_organ" in srv
     assert '"/api/inquiry/status"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert ("v35.0" in html or "v36.0" in html)
+    assert any(v in html for v in ("v35.0", "v36.0", "v36.1"))
     assert "Organ60_ActiveInquiry" in html
     assert "ev === 'active_inquiry'" in html
     assert "inquiry-card" in html
@@ -3452,18 +3452,61 @@ def test_v36_organ62_discovery_lab_and_server_portal_wiring():
     assert 200 <= DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) <= 800
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert '"version": "36.0"' in srv
+    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1"))
     assert "install_fast_mamba_cpu_scan" in srv
     assert '"/api/audit/dataset"' in srv
     assert '"/api/discovery/run"' in srv
     assert '"/api/discovery/templates"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert "v36.0" in html
+    assert ("v36.0" in html or "v36.1" in html)
     assert "Organ61_DataBiasAudit" in html
     assert "Organ62_DiscoveryLab" in html
     assert "initSymbioticDropzone" in html
     assert "dropFileBtn" in html
+
+
+def test_v36_1_organ62_no_silent_fallback_and_prose_division_table_guards():
+    from symbioteos.core.organ62_discovery_lab import Organ62AutonomousDiscoveryLab
+    from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+
+    # 1. Organ 62 must NEVER silently fall back to odd_spoof_gap_scan on unrecognized payloads
+    lab = Organ62AutonomousDiscoveryLab(timeout_sec=4.0)
+    r_unk = lab.run_experiment(template_id="robin_criterion_not_a_preset")
+    assert r_unk["ok"] is False
+    assert r_unk["verifier_status"] == "EXEC_FAIL"
+    assert "odd_spoof_gap_scan" not in str(r_unk.get("discovery", ""))
+
+    # 2. Organ 62 accepts raw Python code directly as a custom discovery script
+    r_py = lab.run_experiment(template_id="import json\nprint(json.dumps({'sigma_5040': 19344}))")
+    assert r_py["ok"] is True
+    assert r_py["discovery"]["result"]["sigma_5040"] == 19344
+
+    # 3. ProseClaimVerifier catches division, table factorization, and table sigma slips
+    bad = (
+        "| n | Factorization | sigma(n) |\n"
+        "|---|---|---|\n"
+        "| 55,440 | 2^4 * 3^2 * 5 * 7 * 11 | 239,616 |\n"
+        "| 21,621,600 | 2^6 * 3^3 * 5^2 * 7 * 11 * 13 | 107,374,080 |\n"
+        "R(720720) = 3,483,648 / 3,337,494... = **0.9992 < 1**\n"
+    )
+    aud_bad = ProseClaimVerifier.audit_prose(bad)
+    kinds = {c["kind"] for c in aud_bad["contradictions"]}
+    assert aud_bad["contradiction_count"] >= 4
+    assert {"DIVISION_CONSISTENCY", "TABLE_FACTORIZATION", "TABLE_SIGMA"}.issubset(kinds)
+
+    # 4. Zero false positives on exact verified Robin/Lagarias table
+    good = (
+        "| n | Factorization | sigma(n) |\n"
+        "|---|---|---|\n"
+        "| 5,040 | 2^4 * 3^2 * 5 * 7 | 19,344 |\n"
+        "| 55,440 | 2^4 * 3^2 * 5 * 7 * 11 | 232,128 |\n"
+        "| 21,621,600 | 2^5 * 3^3 * 5^2 * 7 * 11 * 13 | 104,993,280 |\n"
+        "R(5040) = 19,344 / 19,237.06 = 1.0056\n"
+    )
+    aud_good = ProseClaimVerifier.audit_prose(good)
+    assert aud_good["contradiction_count"] == 0
+    assert aud_good["claims_checked"] >= 7
 
 
 def test_v36_paper43_sealed_receipt_and_full_23_bundle_ovip_corpus_pass():

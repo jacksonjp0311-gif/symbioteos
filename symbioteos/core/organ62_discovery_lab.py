@@ -155,6 +155,27 @@ DISCOVERY_TEMPLATES: dict[str, dict[str, Any]] = {
 }
 
 
+def _strip_code_fences(raw: str) -> str:
+    txt = str(raw or "").strip()
+    if txt.startswith("```"):
+        lines = txt.splitlines()
+        if lines and lines[0].lstrip().startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        return "\n".join(lines).strip()
+    return txt
+
+
+def _looks_like_python_code(raw: str) -> bool:
+    txt = _strip_code_fences(raw)
+    if not txt:
+        return False
+    if "\n" in txt:
+        return True
+    return any(tok in txt for tok in ("import ", "def ", "for ", "print(", "return ", " = "))
+
+
 class Organ62AutonomousDiscoveryLab:
     """
     Executes bounded, reproducible scientific/mathematical experiments on CPU,
@@ -187,25 +208,38 @@ class Organ62AutonomousDiscoveryLab:
         t0 = time.perf_counter()
         self.runs_total += 1
         tid = (template_id or "").strip()
-        if tid in DISCOVERY_TEMPLATES:
+        c_code = _strip_code_fences(custom_code or "")
+        if tid in DISCOVERY_TEMPLATES and not c_code:
             spec = DISCOVERY_TEMPLATES[tid]
             title = custom_title or spec["title"]
             hypothesis = custom_hypothesis or spec["hypothesis"]
-            code = custom_code or spec["code"]
-            chart_fn = spec.get("chart_builder")
-        elif custom_code:
-            tid = tid or "custom_discovery"
-            title = custom_title or "Custom Autonomous CPU Discovery Experiment"
-            hypothesis = custom_hypothesis or "User-supplied falsifiable computational hypothesis."
-            code = custom_code
-            chart_fn = None
-        else:
-            tid = "odd_spoof_gap_scan"
-            spec = DISCOVERY_TEMPLATES[tid]
-            title = spec["title"]
-            hypothesis = spec["hypothesis"]
             code = spec["code"]
             chart_fn = spec.get("chart_builder")
+        elif c_code:
+            tid = tid if (tid and tid not in DISCOVERY_TEMPLATES) else "custom_discovery"
+            title = custom_title or "Custom Autonomous CPU Discovery Experiment"
+            hypothesis = custom_hypothesis or "User-supplied falsifiable computational hypothesis."
+            code = c_code
+            chart_fn = None
+        elif _looks_like_python_code(tid):
+            code = _strip_code_fences(tid)
+            tid = "custom_discovery"
+            title = custom_title or "Custom Autonomous CPU Discovery Experiment"
+            hypothesis = custom_hypothesis or "Model-dispatched falsifiable computational script."
+            chart_fn = None
+        else:
+            valid = ", ".join(DISCOVERY_TEMPLATES.keys())
+            return {
+                "ok": False,
+                "organ": "Organ62_DiscoveryLab",
+                "verifier_status": "EXEC_FAIL",
+                "exact_value": "UNKNOWN_TEMPLATE_OR_EMPTY_CODE",
+                "summary": (
+                    f"Organ 62 refused silent fallback for unrecognized payload {tid[:64]!r}. "
+                    f"Use one of [{valid}], pass custom Python code directly, or use Organ16_PythonExec."
+                ),
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
 
         full_code = EXACT_CAS_PRELUDE + "\n" + code
         exec_res = self.sandbox.execute_script(full_code)
@@ -286,7 +320,7 @@ class Organ62AutonomousDiscoveryLab:
             "organ": "Organ62_DiscoveryLab",
             "verifier_status": "EXACT_VERIFIED",
             "exact_value": exact_val,
-            "summary": f"Organ 62 Autonomous Discovery Lab executed `{title}` ({elapsed_ms}ms, 0 MB VRAM, OVIP={ver.get('ok')}, SHA={result_sha}). Exact output: {stdout[:600]}",
+            "summary": f"Organ 62 Autonomous Discovery Lab executed `{title}` ({elapsed_ms}ms, 0 MB VRAM, OVIP={ver.get('ok')}, SHA={result_sha}). Exact output: {stdout[:1800]}",
             "discovery": rec,
             "ovip_bundle": bundle,
             "chart_spec": chart_spec,

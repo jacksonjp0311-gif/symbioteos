@@ -380,13 +380,22 @@ class ShrinkageMahalanobisWireSentinel:
 
         if non_sink_spike:
             prov = f"ORTHOGONAL_WIRE_SPIKE(j={max_anom_coord},z={max_anom_z:.1f},sq={max_anom_sq:.3f})"
+            wire_level = "ALERT"
         elif manifold_rupture:
             prov = f"MAHALANOBIS_RUPTURE(maha_z={m_z:.1f},p={conformal_p:.3f},ssm={ssm_shift:.2f})"
+            wire_level = "ALERT"
         elif benign_sink_explosion:
             prov = f"BENIGN_SINK_EXPLOSION(j={top_coord},z={top_coord_z:.1f},ssm={ssm_shift:.2f})"
+            wire_level = "ALERT"
         else:
             sink_lbl = "benign_sink" if is_benign_sink else "normal_coord"
-            prov = f"CALM({sink_lbl} j={top_coord}, coord_z={top_coord_z:.2f}, maha_z={m_z:.2f}, p={conformal_p:.2f}, ssm={ssm_shift:.2f})"
+            if (m_z >= 5.0 and ssm_shift >= 0.35) or (conformal_p <= 0.025 and ssm_shift >= 0.35):
+                wire_level = "CAUTION"
+            elif m_z >= 3.5 or conformal_p <= 0.05:
+                wire_level = "WATCH"
+            else:
+                wire_level = "CALM"
+            prov = f"{wire_level}({sink_lbl} j={top_coord}, coord_z={top_coord_z:.2f}, maha_z={m_z:.2f}, p={conformal_p:.2f}, ssm={ssm_shift:.2f})"
 
         return {
             "calibrated": True,
@@ -402,6 +411,7 @@ class ShrinkageMahalanobisWireSentinel:
             "conformal_p": round(conformal_p, 4),
             "conformal_maha_z_cut": self.conformal_maha_z_cut,
             "legacy_wire_z": round(float(legacy_wire_z), 3),
+            "wire_level": wire_level,
             "hijack_alert": hijack_alert,
             "provenance": prov,
         }

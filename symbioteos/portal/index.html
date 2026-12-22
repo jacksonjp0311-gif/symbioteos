@@ -3119,6 +3119,9 @@ function copyAuditJson(btn) { copyText(JSON.stringify(latestStatus, null, 2), bt
 fetchStatus();
 loadWorkspaceFiles();
 inputEl.focus();
+// Live dual-window sync: refresh sessions, Merkle DAG & telemetry automatically when switching between Desktop app & IDE pane
+window.addEventListener('focus', () => fetchStatus());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchStatus(); });
 </script>
 </body>
 </html>

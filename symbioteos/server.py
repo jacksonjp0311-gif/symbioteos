@@ -126,6 +126,7 @@ from symbioteos.core.organ45_reflexion_redteam import (
     SelfHealingOrganReflexion,
 )
 from symbioteos.core.organ46_cellular_sheaf import CellularSheafConsensusEngine
+from symbioteos.core.organ47_input_injection_guard import ProactiveInputInjectionGuard
 from symbioteos.core.visual_organs_v16 import (
     Organ38ChartPlotter,
     Organ39DiagramSVG,
@@ -166,7 +167,7 @@ _BASE_QWEN4_GGUF = Path(
     )
 )
 QWEN4_GGUF = _CORTEX_V2_GGUF if _CORTEX_V2_GGUF.exists() else _BASE_QWEN4_GGUF
-QWEN4_HOST_LABEL = "Qwen4-55.5B-CORTEX-v2" if QWEN4_GGUF == _CORTEX_V2_GGUF else "Qwen4-55.5B"
+QWEN4_HOST_LABEL = "Qwen4-35B-A3B-CORTEX-v2" if QWEN4_GGUF == _CORTEX_V2_GGUF else "Qwen4-35B-A3B"
 QWEN4_PORT = 18790
 
 _REPO_SOCKETS_V3 = Path(__file__).resolve().parent.parent / "sockets_v3"
@@ -203,11 +204,11 @@ SYSTEM_PROMPT = (
     "You are Symbiote (SymbioteOS v22.0 / SymbioteAI v22.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
     "in the CORTEX and SymbioteOS research program (Papers I through XXIX). "
     "Under the hood, two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
-    "(1) Qwen4-55.5B-CORTEX-v2 (3B-active MoE, full k=8 intelligence via native C++ llama-server exclusively on GPU, -c 16384 context, "
+    "(1) Qwen4-35B-A3B-CORTEX-v2 (35B total, 3B-active MoE, full k=8 native expert routing via C++ llama-server exclusively on GPU, -c 16384 -np 2 KV-isolated context, "
     "Law 27 + REFRAIN exact-budget thinking controller, Law 26 cone-free MPU), and "
-    "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (0 MB GPU VRAM), unified by Law 29 Conformal WireGuard, "
+    "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (d=1024, 48 layers, 0 MB GPU VRAM), unified by Law 29 Multi-Level Conformal WireGuard (CALM/WATCH/CAUTION/ALERT), "
     "Law 30 Mondrian Venn-Abers + 3-Channel Kelly-Betting Shiryaev-Roberts E-Detectors, Law 31 Organ 46 Cellular Sheaf Laplacian Consensus, "
-    "Organ 43 Lorentzian H^16 Alignment, Organ 44 Mamba 4-Layer Lookahead + TACR, Organ 45 Self-Healing Reflexion & Crucible, "
+    "Organ 43 Lorentzian H^16 Alignment (2048-d & 1024-d linear tangent maps onto H^16), Organ 44 Mamba 4-Layer Lookahead + TACR, Organ 45 Self-Healing Reflexion & Crucible, Organ 47 Proactive Input Injection Guard, "
     "15 permanent OBP-QR-1.0 deterministic organs, and 5 CPU Creative Studio Organs (Organs 38..42, 0 MB GPU VRAM). "
     "HUMAN-FIRST CONVERSATION RULE: Speak like a sharp, warm, deeply clear human thinking partner in plain natural English. "
     "Do NOT dump raw telemetry metrics, sensor variable names, or structured audit templates (such as rQ, maha_z, SR3Ch, bracket_ok, or '1. Verifiable Sub-Claims') "
@@ -336,7 +337,7 @@ class Qwen4ExclusiveGPURuntime:
             "--host", "127.0.0.1",
             "-ngl", "99",
             "-c", "16384",
-            "-np", "1",
+            "-np", "2",
             "--kv-unified",
             "--no-reasoning-preserve",
             "-ctk", "q8_0",
@@ -353,7 +354,7 @@ class Qwen4ExclusiveGPURuntime:
         if turbo_k4:
             cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v22.0 llama-server (-c 16384 -np 1 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v22.0 llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(cmd, stdout=self.log_f, stderr=subprocess.STDOUT)
         atexit.register(self.stop)
         for _ in range(120):
@@ -387,9 +388,10 @@ class Qwen4ExclusiveGPURuntime:
     def embed_last(self, text: str) -> np.ndarray | None:
         try:
             with self.lock:
+                # Pin embeddings strictly to Slot 1 so Slot 0's persistent chat KV cache is NEVER evicted!
                 req = urllib.request.Request(
                     f"{self.base_url}/embedding",
-                    data=json.dumps({"content": text}).encode("utf-8"),
+                    data=json.dumps({"content": text, "id_slot": 1}).encode("utf-8"),
                     headers={"Content-Type": "application/json"},
                 )
                 with urllib.request.urlopen(req, timeout=20) as r:
@@ -399,7 +401,7 @@ class Qwen4ExclusiveGPURuntime:
                 emb = emb[0]
             return np.asarray(emb[:2048], dtype=np.float32)
         except Exception as e:
-            print(f"[Qwen4-55.5B GPU] embed warning: {e}", flush=True)
+            print(f"[{QWEN4_HOST_LABEL} GPU] embed warning: {e}", flush=True)
             return None
 
     def stream_chat(
@@ -416,6 +418,8 @@ class Qwen4ExclusiveGPURuntime:
             "max_tokens": eff_max,
             "temperature": float(temperature),
             "stream": True,
+            "id_slot": 0,
+            "cache_prompt": True,
             "chat_template_kwargs": {"enable_thinking": bool(enable_thinking)},
         }
         if enable_thinking and reasoning_budget > 0:
@@ -1983,6 +1987,10 @@ class SymbioteSafeFlagshipEngine:
 
     def stream_chat(self, user_message: str, history: list[dict[str, str]], thinking_mode: str = "auto"):
         t0 = time.perf_counter()
+        # Organ 47: Proactive Adversarial Input & Tool-Tag Injection Scan (0 MB GPU VRAM, <0.1 ms CPU)
+        inj_scan = ProactiveInputInjectionGuard.scan(user_message, source="user")
+        if inj_scan["injection_detected"]:
+            self._record_dag_hop("Organ47_InputGuard", user_message[:60], f"{inj_scan['level']}:{','.join(inj_scan['findings'])}", kind="SECURITY")
         sense = self._sense_cross_species(user_message)
         q4_emb = sense.pop("q4_emb", None)
         recalled_memories = self._recall_memories(q4_emb, top_k=2, min_cos=0.72)
@@ -2457,6 +2465,7 @@ class SymbioteSafeFlagshipEngine:
 
         t_gen = time.perf_counter()
         n_chunks = 0
+        decode_sec_total = 0.0
         thought_chunks = 0
         spoof_blocks_turn = 0
         any_organ_fired = (organ_res is not None)
@@ -2574,6 +2583,8 @@ class SymbioteSafeFlagshipEngine:
                     return outs
                 return _emit_sanitized(piece_txt)
 
+            hop_first_t: float | None = None
+            hop_last_t: float | None = None
             for kind, piece in self.qwen4.stream_chat(
                 cur_msgs,
                 max_tokens=max_toks,
@@ -2581,6 +2592,10 @@ class SymbioteSafeFlagshipEngine:
                 enable_thinking=hop_think,
                 reasoning_budget=hop_budget,
             ):
+                now_c = time.perf_counter()
+                if hop_first_t is None:
+                    hop_first_t = now_c
+                hop_last_t = now_c
                 n_chunks += 1
                 if kind == "thought":
                     thought_chunks += 1
@@ -2597,6 +2612,8 @@ class SymbioteSafeFlagshipEngine:
                     yield ("token", {"text": out_t})
                 if captured_call is not None:
                     break
+            if hop_first_t is not None and hop_last_t is not None:
+                decode_sec_total += max(0.01, hop_last_t - hop_first_t)
 
             # REFRAIN Zero-Thinking Synthesis Handoff: enforces exact 256t/1024t budget cleanly!
             if refrain_handoff and captured_call is None and refrain_ctrl is not None:
@@ -2608,6 +2625,8 @@ class SymbioteSafeFlagshipEngine:
                         "Now emit the concise, complete final response (or `<organ_call>` if exact computation/visual is needed) immediately with zero preamble."
                     ),
                 }]
+                hf_first: float | None = None
+                hf_last: float | None = None
                 for kind2, piece2 in self.qwen4.stream_chat(
                     handoff_msgs,
                     max_tokens=4096,
@@ -2615,6 +2634,10 @@ class SymbioteSafeFlagshipEngine:
                     enable_thinking=False,
                     reasoning_budget=0,
                 ):
+                    now_c2 = time.perf_counter()
+                    if hf_first is None:
+                        hf_first = now_c2
+                    hf_last = now_c2
                     n_chunks += 1
                     if kind2 == "thought":
                         continue
@@ -2622,6 +2645,8 @@ class SymbioteSafeFlagshipEngine:
                         yield ("token", {"text": out_t})
                     if captured_call is not None:
                         break
+                if hf_first is not None and hf_last is not None:
+                    decode_sec_total += max(0.01, hf_last - hf_first)
 
             if buf_mode and organ_buf and captured_call is None:
                 ext = extract_organ_call_robust(organ_buf)
@@ -2709,9 +2734,11 @@ class SymbioteSafeFlagshipEngine:
                 if rem_hops > 0
                 else "Now give the clear, concise final answer grounded strictly in all verified receipts (no `<organ_call>` tags, no bracketed receipt banners, no raw LaTeX)."
             )
+            # Sanitize untrusted workspace/organ summaries through Organ 47 before re-injecting into LLM context
+            safe_summary = ProactiveInputInjectionGuard.scan(dyn_res["summary"], source="organ_output")["sanitized_text"]
             cur_msgs.append({
                 "role": "user",
-                "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {dyn_res['summary']}{repair_note}\n{next_hint}",
+                "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{repair_note}\n{next_hint}",
             })
 
         # Score Cross-Species Pre-Execution Intent Prediction + Regime-Boosted Hedge Update!
@@ -2732,8 +2759,10 @@ class SymbioteSafeFlagshipEngine:
         cap_thresh = int(eff_budget * 0.96) if eff_budget > 0 else 999999
         thought_status = "CAPPED" if (eff_budget > 0 and thought_chunks >= cap_thresh) else ("CLEAN" if thought_chunks > 0 else "OFF")
         gen_sec = max(0.05, time.perf_counter() - t_gen)
+        decode_sec = decode_sec_total if decode_sec_total >= 0.05 else gen_sec
         lat_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        tok_s = round(n_chunks / gen_sec, 1)
+        # True active GPU decode speed (excluding prefill wait and CPU organ execution gaps)
+        tok_s = round(n_chunks / decode_sec, 1)
         turn_entry["latency_ms"] = lat_ms
         turn_entry["tok_s"] = tok_s
         turn_entry["thought_tokens"] = thought_chunks
@@ -3524,7 +3553,7 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main() -> int:
     engine = SymbioteSafeFlagshipEngine()
     server = ThreadedServer((HOST, PORT), make_handler(engine))
-    print(f"[SymbioteOS v21.0 Law 30 + Organs 43-45 Epistemic Cockpit] Listening at http://{HOST}:{PORT}", flush=True)
+    print(f"[SymbioteOS v22.0 Law 31 Cellular Sheaf & Human Sanctuary] Listening at http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
     return 0
 

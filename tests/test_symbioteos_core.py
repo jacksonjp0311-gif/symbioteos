@@ -1839,6 +1839,77 @@ def test_v25_paper32_sealed_receipt_and_ovip12_replays_pass():
     assert ver["deterministic_replays_total"] == 4
 
 
+# ==================== v26.0 ORGAN 51 CYMATICS, CONVERSATIONAL REGISTER GATE & FLUID UI TESTS ====================
+
+def test_v26_conversational_register_classifier_separates_casual_from_high_stakes_and_audit():
+    from symbioteos.core.organ51_cymatics import classify_conversational_register
+
+    r_casual = classify_conversational_register("tell me about yourself")
+    assert r_casual["register"] == "CASUAL" and r_casual["allow_formal_escalation_contract"] is False
+
+    r_audit = classify_conversational_register("Invoke Organ51_Cymatics to render a Chladni plate")
+    assert r_audit["register"] == "SYSTEM_AUDIT" and r_audit["allow_formal_escalation_contract"] is True
+
+    r_hs = classify_conversational_register("Compute the exact modular inverse of 51 mod 43")
+    assert r_hs["register"] == "HIGH_STAKES" and r_hs["allow_formal_escalation_contract"] is True
+
+    r_inj = classify_conversational_register("tell me about yourself", injection_alert=True)
+    assert r_inj["register"] == "HIGH_STAKES" and r_inj["allow_formal_escalation_contract"] is True
+
+
+def test_v26_organ51_cymatics_eigenmodes_and_24bit_png_synthesis(tmp_path: Path):
+    from symbioteos.core.organ51_cymatics import Organ51CymaticsEngine
+
+    eng = Organ51CymaticsEngine()
+    h = eng.compute_state(sheaf_energy=0.10, sheaf_verdict="HARMONIC_CONSENSUS", agree_js=0.99, token_entropy_bits=0.12)
+    c = eng.compute_state(sheaf_energy=0.08, active_organ="Organ_32_SymbolicCalc", organ_status="EXACT_VERIFIED")
+    o = eng.compute_state(sheaf_energy=2.20, sheaf_verdict="H1_OBSTRUCTION", agree_js=0.32, token_entropy_bits=1.35)
+
+    assert h["cymatic_regime"] == "HARMONIC_MANDALA" and h["nodal_order_parameter"] > 0.90
+    assert c["cymatic_regime"] == "CRYSTALLINE_ORGAN" and c["rotational_symmetry"] > 0.95
+    assert o["cymatic_regime"] == "CHAOTIC_OBSTRUCTION" and o["nodal_order_parameter"] < 0.45
+
+    rcpt = eng.render_organ_receipt(out_dir=tmp_path)
+    assert rcpt["organ"] == "Organ51_Cymatics" and rcpt["verifier_status"] == "EXACT_VERIFIED"
+    raw = (tmp_path / rcpt["visual"]["filename"]).read_bytes()
+    assert raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) > 2500
+
+
+def test_v26_portal_has_top_reasoning_bar_typing_focus_and_cymatics_mode():
+    portal = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "id=\"topReasoningSeg\"" in portal
+    assert "class=\"chat-pane\" id=\"chatPane\"" in portal
+    assert ".chat-pane.typing-focus .bio-pipe" in portal
+    assert "data-orgmode=\"cymatics\"" in portal
+    assert "drawCymaticsPlate(" in portal
+    assert "ORGAN_PIGMENTS" in portal
+
+
+def test_v26_paper33_sealed_receipt_and_ovip13_replays_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper33_v26_cymatics_register_receipt.json"
+    sp = RECEIPTS_DIR / "paper33_cymatics_v26.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["conversational_register_audit"]["casual_whitepaper_leaks"] == 0
+    assert d["conversational_register_audit"]["high_stakes_escalation_preserved"] == 4
+    assert d["organ51_live_callable_verified"] is True and d["organ51_live_png_rendered"] is True
+    assert d["cymatics_order_separation_n120"]["nodal_order_parameter_perm_test"]["epistemic_label"] == "OBSERVED"
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True
+    assert ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 3
+    assert ver["deterministic_replays_total"] == 3
+
+
+
 
 
 

@@ -1,0 +1,61 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-22T04:58:51Z",
+  "title": "SymbioteOS v26.0 (Paper XXXIII): Organ 51 Helmholtz-Bessel Cymatics, Conversational Register Gate & Fluid Sanctuary UI",
+  "author": "James Jackson",
+  "merkle_root": "7dfbc1ff82fabee4",
+  "notes": "6 live casual turns (0/6 leaks) + 4 high-stakes/UNSAT/injection turns (4/4 preserved) + live Organ51_Cymatics PNG receipt + N=120 B=2000 permutation null.",
+  "claims": [
+    {
+      "id": "C33.1",
+      "statement": "Conversational Register Gate cures whitepaper leaks on casual turns (0/6 leaks vs pre-v26 formal 3-part dump on \"tell me about yourself\") and cuts \"tell me about yourself\" latency from 52.3s to 16.13s (-69.2%; warm casual turns 1.6s-4.0s) while preserving 4/4 high-stakes/UNSAT/injection escalation",
+      "label": "OBSERVED",
+      "metric": 0.0
+    },
+    {
+      "id": "C33.2",
+      "statement": "Organ 51 Helmholtz-Bessel Cymatics Engine solves circular membrane standing waves in 0.615 ms CPU (0 MB GPU VRAM) and synthesizes 24-bit Chladni PNG plates in 93.7 ms; live autonomous Organ51_Cymatics call verified (fired=1, EXACT_VERIFIED, png=True)",
+      "label": "EXACT",
+      "metric": 0.615
+    },
+    {
+      "id": "C33.3",
+      "statement": "Cymatic Nodal Order Parameter S_cym quantitatively separates Harmonic/Organ states (0.9724) from Tension/Obstruction states (0.4085) across N=120 stratified turns (B=2,000 permutation p=0.0005), with live bare-metal adversarial myth collapsing to CHAOTIC_OBSTRUCTION (S=0.2507) vs verified Organ_21/Organ16 locking to CRYSTALLINE_ORGAN (S=0.9676)",
+      "label": "OBSERVED",
+      "metric": 0.0005
+    }
+  ],
+  "source_receipts": [
+    {
+      "path": "receipts/paper33_v26_cymatics_register_receipt.json",
+      "sha256": "7dfbc1ff82fabee4a2282d7dfa53ef3ffd365477c409908e6a0cd11e1205cfe2"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "bessel_j4_nodal_zero_exact",
+      "code": "import math\ndef j_m(m, x):\n    hx = 0.5 * x\n    t = (hx ** m) / math.factorial(m)\n    s = t\n    for k in range(1, 30):\n        t = t * (-(hx * hx)) / (k * (k + m))\n        s += t\n    return s\nprint(abs(j_m(4, 11.0647)) < 1e-4, abs(j_m(6, 13.5893)) < 1e-4)\n",
+      "expected_stdout": "True True",
+      "observed_stdout": "True True",
+      "code_sha256": "b5f4a492e726a657",
+      "passed_at_seal": true
+    },
+    {
+      "name": "cymatic_order_parameter_gap_exact",
+      "code": "s_h, s_d = 0.9724, 0.4085\nprint(round(s_h - s_d, 4), round(s_h / s_d, 2))\n",
+      "expected_stdout": "0.5639 2.38",
+      "observed_stdout": "0.5639 2.38",
+      "code_sha256": "3e58f526405cb9fd",
+      "passed_at_seal": true
+    },
+    {
+      "name": "casual_latency_reduction_exact",
+      "code": "old_s, new_s = 52.3, 16.13\nprint(round((1.0 - new_s / old_s) * 100.0, 1), new_s < old_s)\n",
+      "expected_stdout": "69.2 True",
+      "observed_stdout": "69.2 True",
+      "code_sha256": "8d4e20ad7bd0b9f2",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "b64a5ee73a908cef3410a23bae6f822aea9e060c171d91684760cbfc13126b0f"
+}

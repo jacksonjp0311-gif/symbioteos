@@ -30,6 +30,7 @@ Runs 100% deterministically on CPU in < 0.15 ms per turn (0 MB GPU VRAM).
 """
 from __future__ import annotations
 
+from collections import deque
 import hashlib
 import json
 import math
@@ -85,6 +86,18 @@ class CellularSheafConsensusEngine:
         pos = eigvals[eigvals > 1e-8]
         self.spectral_gap = round(float(pos[0]) if len(pos) else 0.0, 5)
         self.lambda_max = round(float(eigvals[-1]) if len(eigvals) else 0.0, 5)
+        # v27.0: Exact Sheaf-ADMM / Tikhonov global-section projection operator (I + gamma * L_F)^{-1}
+        self._admm_gamma = 1.5
+        self._admm_proj = np.linalg.inv(np.eye(TOTAL_C0_DIM, dtype=np.float64) + self._admm_gamma * self.laplacian)
+        # v27.0: Temporal Persistent Sheaf Cohomology sliding K=8 turn history
+        self._temporal_x: deque[np.ndarray] = deque(maxlen=8)
+        self._temporal_e: deque[float] = deque(maxlen=8)
+        self.h1_persistence_turns: int = 0
+
+    def reset_temporal_sheaf(self) -> None:
+        self._temporal_x.clear()
+        self._temporal_e.clear()
+        self.h1_persistence_turns = 0
 
     @staticmethod
     def _build_coboundary() -> tuple[np.ndarray, np.ndarray]:
@@ -250,6 +263,33 @@ class CellularSheafConsensusEngine:
         # Normalized sheaf consensus score in [0, 1] (1.0 = exact H^0 harmonic section)
         sheaf_consensus = round(math.exp(-1.8 * total_energy), 4)
 
+        # v27.0 Exact Sheaf-ADMM Global Section Projection & Temporal Persistent Sheaf Cohomology
+        x_admm = self._admm_proj @ x
+        admm_residual = float(np.linalg.norm(x_admm - x))
+        admm_reconciled_open_p = float(np.clip(0.5 * (x_admm[0] + x_admm[3]), 0.0, 1.0))
+
+        prev_x = self._temporal_x[-1] if self._temporal_x else None
+        prev_e = self._temporal_e[-1] if self._temporal_e else total_energy
+        temporal_gluing_energy = (
+            float(np.sum((x - prev_x) ** 2) / float(TOTAL_C0_DIM))
+            if prev_x is not None
+            else 0.0
+        )
+        temporal_velocity = total_energy - prev_e
+        if total_energy >= self.tension_thresh:
+            self.h1_persistence_turns += 1
+        else:
+            self.h1_persistence_turns = 0
+        self._temporal_x.append(x.copy())
+        self._temporal_e.append(total_energy)
+
+        if self.h1_persistence_turns >= 3:
+            persistence_regime = "PERSISTENT_H1_SPIRAL"
+        elif self.h1_persistence_turns >= 1:
+            persistence_regime = "TRANSIENT_WOBBLE"
+        else:
+            persistence_regime = "CALM_CONTINUITY"
+
         payload = {
             "verdict": verdict,
             "human_label": human_label,
@@ -257,6 +297,12 @@ class CellularSheafConsensusEngine:
             "rms_obstruction": round(rms_obstruction, 4),
             "sheaf_consensus": sheaf_consensus,
             "harmonic_shift": round(harmonic_shift, 4),
+            "admm_projection_norm": round(admm_residual, 4),
+            "admm_reconciled_open_p": round(admm_reconciled_open_p, 4),
+            "temporal_gluing_energy": round(temporal_gluing_energy, 5),
+            "temporal_energy_velocity": round(temporal_velocity, 5),
+            "h1_persistence_turns": int(self.h1_persistence_turns),
+            "persistence_regime": persistence_regime,
             "dominant_edge": max_edge_name,
             "dominant_edge_energy": round(max(0.0, max_edge_e), 4),
             "orthogonal_consensus_trap": orthogonal_consensus_trap,

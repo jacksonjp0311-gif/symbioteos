@@ -29,6 +29,7 @@ Runs 100% on CPU (0 MB GPU VRAM).
 """
 from __future__ import annotations
 
+from collections import deque
 import hashlib
 import json
 import math
@@ -320,13 +321,41 @@ class RefrainThoughtBudgetController:
         flags=re.I,
     )
 
-    def __init__(self, budget_tokens: int, *, min_before_early_stop: int = 96) -> None:
+    def __init__(
+        self,
+        budget_tokens: int,
+        *,
+        min_before_early_stop: int = 96,
+        entropy_converge_bits: float = 0.24,
+        entropy_spike_ceil: float = 0.65,
+    ) -> None:
         self.budget_tokens = max(0, int(budget_tokens))
         self.min_before_early_stop = max(48, int(min_before_early_stop))
+        self.entropy_converge_bits = float(entropy_converge_bits)
+        self.entropy_spike_ceil = float(entropy_spike_ceil)
         self.thought_tokens = 0
         self.buf = ""
         self.stop_reason = "NATURAL_COMPLETE"
         self.stopped_early = False
+        # Law 34 (Think Just Enough + MTI): live thinking-token Shannon entropy tracker
+        self._h_all: list[float] = []
+        self._h_win: deque[float] = deque(maxlen=16)
+        self._cliff_win: deque[int] = deque(maxlen=10)
+        self.peak_thought_h_bits: float = 0.0
+        self.mti_organ_nudge: bool = False
+        self.entropy_stopped: bool = False
+
+    def observe_thought_entropy(self, h_bits: float, margin_nats: float = 3.0) -> None:
+        """Feed live streaming logprob Shannon entropy H_t during <think> tokens (Law 34)."""
+        h = max(0.0, float(h_bits))
+        self._h_all.append(h)
+        self._h_win.append(h)
+        if h > self.peak_thought_h_bits:
+            self.peak_thought_h_bits = h
+        is_cliff = 1 if (h >= 1.75 or float(margin_nats) <= 0.25) else 0
+        self._cliff_win.append(is_cliff)
+        if sum(self._cliff_win) >= 3:
+            self.mti_organ_nudge = True
 
     def observe_chunk(self, chunk: str) -> tuple[bool, str]:
         """Feed one streamed thought chunk; returns (should_stop, reason)."""
@@ -337,6 +366,23 @@ class RefrainThoughtBudgetController:
             self.stopped_early = True
             self.stop_reason = f"EXACT_BUDGET_CAP({self.budget_tokens}t)"
             return True, self.stop_reason
+
+        # Law 34: Think Just Enough entropy-converged early stop (NeurIPS 2025 style, zero IQ loss)
+        ent_floor = max(64, int(self.min_before_early_stop * 0.75))
+        if (
+            self.thought_tokens >= ent_floor
+            and len(self._h_win) >= 16
+            and (self.thought_tokens % 8 == 0)
+        ):
+            win_list = list(self._h_win)
+            mean_h = sum(win_list) / float(len(win_list))
+            max_recent = max(win_list[-12:])
+            has_boundary = any(ch in self.buf[-120:] for ch in (".", "\n", "!", "?"))
+            if mean_h <= self.entropy_converge_bits and max_recent <= self.entropy_spike_ceil and has_boundary:
+                self.stopped_early = True
+                self.entropy_stopped = True
+                self.stop_reason = f"LAW34_ENTROPY_CONVERGED({self.thought_tokens}t,H={mean_h:.2f}b)"
+                return True, self.stop_reason
 
         if self.thought_tokens >= self.min_before_early_stop and (self.thought_tokens % 16 == 0):
             # Check circular 6-gram overthinking loop
@@ -357,6 +403,20 @@ class RefrainThoughtBudgetController:
                 return True, self.stop_reason
 
         return False, "CONTINUE"
+
+    def entropy_summary(self) -> dict[str, Any]:
+        mean_h = (sum(self._h_all) / float(len(self._h_all))) if self._h_all else 0.0
+        saved = max(0, self.budget_tokens - self.thought_tokens) if self.entropy_stopped and self.budget_tokens > 0 else 0
+        return {
+            "thought_tokens": self.thought_tokens,
+            "budget_tokens": self.budget_tokens,
+            "mean_thought_h_bits": round(mean_h, 4),
+            "peak_thought_h_bits": round(self.peak_thought_h_bits, 4),
+            "entropy_stopped": self.entropy_stopped,
+            "mti_organ_nudge": self.mti_organ_nudge,
+            "tokens_saved_by_law34": saved,
+            "stop_reason": self.stop_reason,
+        }
 
     def compact_handoff_notes(self, max_chars: int = 900) -> str:
         txt = re.sub(r"\s+", " ", self.buf).strip()

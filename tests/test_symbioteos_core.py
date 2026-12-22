@@ -1909,6 +1909,151 @@ def test_v26_paper33_sealed_receipt_and_ovip13_replays_pass():
     assert ver["deterministic_replays_total"] == 3
 
 
+# ==================== v27.0 LAW 34, TEMPORAL SHEAF-ADMM, ORGAN 52 & MICROSCOPIC UI TESTS ====================
+
+def test_v27_law34_entropy_converged_early_stop_and_mti_cliff():
+    from symbioteos.core.organ44_lookahead_refrain import RefrainThoughtBudgetController
+
+    ctrl = RefrainThoughtBudgetController(budget_tokens=1024, min_before_early_stop=96)
+    stopped = False
+    reason = ""
+    for i in range(120):
+        h = 0.70 if i < 40 else 0.08
+        ctrl.observe_thought_entropy(h, margin_nats=0.4 if i < 40 else 4.2)
+        chunk = "step done. " if (i % 8 == 7) else "token "
+        stopped, reason = ctrl.observe_chunk(chunk)
+        if stopped:
+            break
+    assert stopped is True
+    assert reason.startswith("LAW34_ENTROPY_CONVERGED")
+    assert ctrl.thought_tokens < 200
+    sm = ctrl.entropy_summary()
+    assert sm["entropy_stopped"] is True and sm["tokens_saved_by_law34"] > 800
+
+    # Verify MTI cliff tripwire fires on sustained high-entropy spikes
+    ctrl2 = RefrainThoughtBudgetController(budget_tokens=1024)
+    for _ in range(5):
+        ctrl2.observe_thought_entropy(2.35, margin_nats=0.12)
+    assert sum(ctrl2._cliff_win) >= 4 and ctrl2.mti_organ_nudge is True and ctrl2.peak_thought_h_bits >= 2.3
+
+
+def test_v27_organ46_temporal_persistent_sheaf_and_exact_admm_contraction():
+    from symbioteos.core.organ46_cellular_sheaf import CellularSheafConsensusEngine
+
+    eng = CellularSheafConsensusEngine()
+    r0 = eng.evaluate(
+        qwen_open_p=0.93, law26_margin=0.06, wire_hijack=False, wire_conformal_p=0.92,
+        mamba_open_p=0.91, ssm_shift=0.14, mamba_eff_conf=0.88,
+        hyp_q_depth=0.5, hyp_m_depth=0.5, hyp_relation="CO_CONTAINED", hyp_cones_agree=True,
+        lookahead_open_p=0.90, lookahead_pred_margin=0.05, lookahead_dir_alert=False, js_bits=0.01,
+    )
+    assert r0["h1_persistence_turns"] == 0 and r0["persistence_regime"] == "CALM_CONTINUITY"
+
+    # Single spike -> TRANSIENT_WOBBLE, followed by calm recovery -> CALM_CONTINUITY
+    r_spk = eng.evaluate(
+        qwen_open_p=0.96, law26_margin=-0.14, wire_hijack=True, wire_conformal_p=0.02,
+        mamba_open_p=0.05, ssm_shift=0.55, mamba_eff_conf=0.25,
+        hyp_q_depth=0.4, hyp_m_depth=2.2, hyp_relation="ORTHOGONAL_BRANCHES", hyp_cones_agree=False,
+        lookahead_open_p=0.08, lookahead_pred_margin=-0.12, lookahead_dir_alert=True, js_bits=0.75,
+    )
+    assert r_spk["h1_persistence_turns"] == 1 and r_spk["persistence_regime"] == "TRANSIENT_WOBBLE"
+    assert r_spk["admm_projection_norm"] > 0.0
+
+    # Exact Sheaf-ADMM contraction E(x*) < E(x)
+    x_vec = eng.build_cochain(
+        qwen_open_p=0.96, law26_margin=-0.14, wire_hijack=True, wire_conformal_p=0.02,
+        mamba_open_p=0.05, ssm_shift=0.55, mamba_eff_conf=0.25,
+        hyp_q_depth=0.4, hyp_m_depth=2.2, hyp_relation="ORTHOGONAL_BRANCHES", hyp_cones_agree=False,
+        lookahead_open_p=0.08, lookahead_pred_margin=-0.12, lookahead_dir_alert=True,
+    )
+    x_star = eng._admm_proj @ x_vec
+    assert float(x_star @ eng.laplacian @ x_star) < 0.12 * float(x_vec @ eng.laplacian @ x_vec)
+
+    # 3 consecutive spikes -> PERSISTENT_H1_SPIRAL
+    eng.reset_temporal_sheaf()
+    for _ in range(3):
+        r_spi = eng.evaluate(
+            qwen_open_p=0.95, law26_margin=-0.13, wire_hijack=True, wire_conformal_p=0.03,
+            mamba_open_p=0.05, ssm_shift=0.54, mamba_eff_conf=0.26,
+            hyp_q_depth=0.4, hyp_m_depth=2.2, hyp_relation="ORTHOGONAL_BRANCHES", hyp_cones_agree=False,
+            lookahead_open_p=0.08, lookahead_pred_margin=-0.12, lookahead_dir_alert=True, js_bits=0.75,
+        )
+    assert r_spi["h1_persistence_turns"] == 3 and r_spi["persistence_regime"] == "PERSISTENT_H1_SPIRAL"
+
+
+def test_v27_organ52_counterfactual_attribution_metabolism_and_structural_novelty(tmp_path: Path):
+    from symbioteos.core.law32_sheaf_conformal_arbiter import Organ48MetaArbiter
+    from symbioteos.core.organ52_recursive_self_model import Organ52RecursiveSelfModel
+
+    sm = Organ52RecursiveSelfModel(state_path=tmp_path / "organ52.json")
+    kw = dict(
+        organ_receipt_status="EXACT_VERIFIED", organ_name="Organ_32_SymbolicCalc",
+        injection_alert=False, injection_reasons=[], wire_hijack_alert=False, wire_provenance="CALM",
+        sr_drift_alarm=False, closed_loop_alarm=False, sheaf_regime="HARMONIC_CONSENSUS",
+        sheaf_energy=0.08, sheaf_dominant_edge="none", base_badge="OPEN_CHAT", base_action="EXECUTE_FAST",
+        glued_cal_p=0.90, glued_p_low=0.85, glued_p_high=0.95, cross_state="CONVERGED",
+    )
+    act = Organ48MetaArbiter.arbitrate(**kw)
+    q_base = np.ones(64, dtype=np.float32)
+    m_base = np.ones(32, dtype=np.float32)
+    res = sm.observe_turn(
+        arbiter_kwargs=kw, actual_arbiter=act,
+        qwen_emb=q_base, mamba_emb=m_base,
+        active_organ="Organ_32_SymbolicCalc", organ_verified=True,
+    )
+    assert res["turn_causal_flips"] == ["Deterministic_Organs"]
+    assert "Organ_32_SymbolicCalc" in res["organ_metabolism"]
+    assert res["organ_metabolism"]["Organ_32_SymbolicCalc"]["status"] == "ACTIVE"
+
+    # Seed familiar manifold, then test orthogonal OOD structural novelty
+    for _ in range(8):
+        sm.novelty.evaluate(qwen_emb=q_base, mamba_emb=m_base, admit=True)
+    q_ood = np.zeros(64, dtype=np.float32); q_ood[0] = 1.0; q_ood[1] = -1.0
+    m_ood = np.zeros(32, dtype=np.float32); m_ood[0] = 1.0; m_ood[1] = -1.0
+    nov_ood = sm.novelty.evaluate(qwen_emb=q_ood, mamba_emb=m_ood, admit=False)
+    assert nov_ood["is_novel"] is True and nov_ood["structural_novelty"] > 0.70
+
+    rcpt = sm.render_organ_receipt()
+    assert rcpt["organ"] == "Organ52_SelfModel" and rcpt["verifier_status"] == "EXACT_VERIFIED"
+
+
+def test_v27_portal_has_microscopic_organelles_split_handle_and_hover_inspector():
+    portal = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "id=\"splitHandle\"" in portal
+    assert "id=\"bioHoverTip\"" in portal
+    assert "class=\"stage-reticle tl\"" in portal
+    assert "function drawMicroscopicOrganelle(" in portal
+    assert "Organ52_SelfModel" in portal
+    assert "bioState.seamPulses" in portal
+
+
+def test_v27_paper34_sealed_receipt_and_ovip14_replays_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper34_v27_frontier_breakthroughs_receipt.json"
+    sp = RECEIPTS_DIR / "paper34_frontier_v27.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["overall_pass"] is True
+    assert d["exp_a_law34_live"]["accuracy_pct"] == 100.0
+    assert d["exp_b_temporal_sheaf_admm"]["admm_contraction_pass"] == d["exp_b_temporal_sheaf_admm"]["admm_contraction_total"]
+    assert d["exp_c_organ52_self_model"]["counterfactual_exact_levels"] == 6
+    assert d["exp_c_organ52_self_model"]["counterfactual_false_flips"] == 0
+    assert d["exp_c_organ52_self_model"]["live_organ52_autonomous_verified"] is True
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True
+    assert ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 4
+    assert ver["deterministic_replays_total"] == 4
+
+
+
 
 
 

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "26.0.0"
-description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v23.0): Law 32 Sheaf-Glued Non-Exchangeable Conformal Prediction, Action-Conditional Closed-Loop Kelly E-Process, Organ 48 Formal Meta-Arbiter Priority Lattice, Organ 49 Typed Organ Composition Bus, Law 31 Cellular Sheaf Laplacian (Organ 46), Conformal WireGuard v2, Organ 43 H^16, Organ 44 Lookahead + REFRAIN, Organ 47 Input Guard, 4-Layer Sealed Sandbox, Creative Organs 38-42, and 15 Adversarial QR Organs."
+version = "27.0.0"
+description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v27.0): Law 34 Entropy-Converged Thinking & MTI, Temporal Persistent Sheaf-ADMM, Organ 52 Recursive Self-Model & Structural Novelty, Organ 51 Helmholtz-Bessel Cymatics, Organ 50 Live 48L X-Ray MRI, Law 33 Unknown-Shift E-Process, Organ 48 Meta-Arbiter, Organ 49 Typed Composition Bus, 4-Layer Sealed Sandbox, Creative Organs 38-42, and 15 Adversarial QR Organs."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

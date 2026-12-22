@@ -139,6 +139,7 @@ from symbioteos.core.law33_unknown_shift_conformal_cas import (
 from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus, adapt_live_arg_expr
 from symbioteos.core.organ50_cortex_xray_mri import Organ50CortexXRayMRI, TokenEntropyMRIStream
 from symbioteos.core.organ51_cymatics import Organ51CymaticsEngine, classify_conversational_register
+from symbioteos.core.organ52_recursive_self_model import Organ52RecursiveSelfModel
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -576,11 +577,13 @@ class SymbioteSafeFlagshipEngine:
         self.adaptive_humility = AdaptiveSheafHumilityGate(base_open_cap=0.92, max_harmonic_cap=0.975)
         self.organ50_mri = Organ50CortexXRayMRI(max_qwen_history=32)
         self.organ51_cymatics = Organ51CymaticsEngine()
+        self.organ52_self_model = Organ52RecursiveSelfModel(MEMORY_DIR / "organ52_self_model.json")
         self.domain_ledger = DomainReliabilityLedger(MEMORY_DIR / "domain_reliability.json")
         self.last_sheaf: dict[str, Any] = {}
         self.last_law32: dict[str, Any] = {}
         self.last_law33: dict[str, Any] = {}
         self.last_arbiter: dict[str, Any] = {}
+        self.last_self_model: dict[str, Any] = {}
         self.self_heals_total = 0
         self.refrain_stops_total = 0
 
@@ -1404,6 +1407,7 @@ class SymbioteSafeFlagshipEngine:
             "mamba_ms": mamba_ms,
             "q4_emb_ms": q4_holder["ms"],
             "q4_emb": q4_emb,
+            "mamba_emb": h_last_m_np,
             "qwen55b": mpu_55b,
             "mamba130m": {
                 **mpu_m,
@@ -1842,6 +1846,11 @@ class SymbioteSafeFlagshipEngine:
             self._record_dag_hop("Organ51_Cymatics", body[:56] or "live_chladni_field", rcpt["exact_value"][:84], kind="ORGAN")
             return rcpt
 
+        if low in ("organ52", "organ52_selfmodel", "self_model", "selfmodel", "counterfactual", "novelty"):
+            rcpt = self.organ52_self_model.render_organ_receipt()
+            self._record_dag_hop("Organ52_SelfModel", body[:56] or "live_self_model", rcpt["exact_value"][:84], kind="ORGAN")
+            return rcpt
+
         if low in ("organ31", "organ31_routerxray", "router_xray", "xray"):
             target_repo = body.strip() or "atlas"
             if target_repo.lower() == "atlas":
@@ -2031,6 +2040,7 @@ class SymbioteSafeFlagshipEngine:
             + "  - `<organ_call name=\"Organ31_RouterXRay\">atlas</organ_call>` (20-model MoE Router SVD Atlas & local Qwen4 locked-wire health card)\n"
             + "  - `<organ_call name=\"Organ50_CortexXRay\">scan</organ_call>` (live 48-layer Mamba SVD spectral ellipsoid, Marchenko-Pastur null tightness, Qwen4 thin-shell sinks & token entropy MRI)\n"
             + "  - `<organ_call name=\"Organ51_Cymatics\">resonance</organ_call>` (exact Helmholtz-Bessel Chladni standing-wave cymatics driven by live Sheaf/SVD/Entropy eigenmodes + renders live 24-bit Chladni PNG inline!)\n"
+            + "  - `<organ_call name=\"Organ52_SelfModel\">audit</organ_call>` (leave-one-out counterfactual organ influence tracker, per-organ resting metabolic lifecycle, & Active Inference structural novelty vs epistemic uncertainty quadrant)\n"
             + "  - `<organ_call name=\"Organ38_ChartPlotter\">{\"type\":\"bar\",\"title\":\"Chart\",\"labels\":[\"A\",\"B\"],\"values\":[10,25]}</organ_call>` (types: bar, hbar, grouped_bar, line, spline, multi_line, scatter, pie, radar, heatmap; renders LIVE SVG chart inline in chat!)\n"
             + "  - `<organ_call name=\"Organ39_DiagramSVG\">{\"mode\":\"mindmap\",\"title\":\"Mind Map\",\"center\":\"SymbioteOS\",\"branches\":[{\"label\":\"Law 29\",\"items\":[\"Venn-Abers\",\"E-Process\"]}]}</organ_call>` (modes: mindmap, timeline, architecture, graph, flowchart, se3, scene/raw_svg; renders LIVE sanitized vector diagram inline!)\n"
             + "  - `<organ_call name=\"Organ40_ImageStudio\">{\"preset\":\"cosmic_horizon\",\"title\":\"Cosmic Horizon\",\"palette\":\"hyperion\",\"width\":720,\"height\":450}</organ_call>` (10 presets: cosmic_horizon, aurora_landscape, crystalline_voronoi, strange_attractor, fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula; palettes: plasma, aurora, biolum, solar, hyperion, obsidian, amber; renders LIVE high-res PNG inline!)\n"
@@ -2051,6 +2061,7 @@ class SymbioteSafeFlagshipEngine:
             self._record_dag_hop("Organ47_InputGuard", user_message[:60], f"{inj_scan['level']}:{','.join(inj_scan['findings'])}", kind="SECURITY")
         sense = self._sense_cross_species(user_message)
         q4_emb = sense.pop("q4_emb", None)
+        mamba_emb = sense.pop("mamba_emb", None)
         recalled_memories = self._recall_memories(q4_emb, top_k=2, min_cos=0.72)
         palace_memories = self.memory_palace.recall(q4_emb, top_k=3, min_cos=0.28) if q4_emb is not None else []
 
@@ -2296,7 +2307,7 @@ class SymbioteSafeFlagshipEngine:
             active_organ=organ_res["organ"] if organ_res else None,
             organ_status=organ_res["verifier_status"] if organ_res else None,
         )
-        arbiter_res = Organ48MetaArbiter.arbitrate(
+        arbiter_kwargs = dict(
             organ_receipt_status=organ_res["verifier_status"] if organ_res else None,
             organ_name=organ_res["organ"] if organ_res else None,
             injection_alert=bool(inj_check.get("flagged", False)),
@@ -2315,7 +2326,19 @@ class SymbioteSafeFlagshipEngine:
             glued_p_high=float(law32_res["glued_p_high"]),
             cross_state=sense["cross_state"],
         )
+        arbiter_res = Organ48MetaArbiter.arbitrate(**arbiter_kwargs)
         self.last_arbiter = arbiter_res
+        self_model_res = self.organ52_self_model.observe_turn(
+            arbiter_kwargs=arbiter_kwargs,
+            actual_arbiter=arbiter_res,
+            qwen_emb=q4_emb,
+            mamba_emb=mamba_emb,
+            venn_abers_width=float(va_pred["epistemic_width"]),
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            active_organ=organ_res["organ"] if organ_res else None,
+            organ_verified=bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
+        )
+        self.last_self_model = self_model_res
         epistemic_badge = str(arbiter_res["final_badge"])
         use_thinking = l27.use_thinking
         reasoning_budget = l27.reasoning_budget
@@ -2412,6 +2435,7 @@ class SymbioteSafeFlagshipEngine:
             "adaptive_humility": hum_gate,
             "cortex_mri": sense.get("cortex_mri"),
             "cymatics": cym_pre,
+            "self_model": self_model_res,
             "conversational_register": register_info,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
@@ -2560,7 +2584,8 @@ class SymbioteSafeFlagshipEngine:
         low_u = user_message.lower()
         is_audit_query = bool(register_info.get("surface_telemetry_prose", False)) or any(k in low_u for k in (
             "audit", "telemetry", "metrics", "maha", "merkle", "sheaf", "venn", "abers",
-            "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46", "organ 50", "organ 51",
+            "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46", "organ 50", "organ 51", "organ 52",
+            "self model", "counterfactual", "novelty", "temporal sheaf", "law 34",
             "improve your system", "system state", "calibration", "lorentz", "poincare", "wireguard", "wire hijack",
         ))
         prompt_domain, is_factual_regime = classify_prompt_domain(user_message, organ_eligible=organ_eligible)
@@ -2568,9 +2593,11 @@ class SymbioteSafeFlagshipEngine:
         if is_audit_query:
             cmri = sense.get("cortex_mri") or {}
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
+            nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v26.0 Organ 50 CORTEX 48L X-Ray + Organ 51 Cymatics + Law 33 Supermartingale | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v27.0 Law 34 Entropy-REFRAIN + Temporal Sheaf-ADMM + Organ 52 Recursive Self-Model + Organ 51 Cymatics + Organ 50 48L X-Ray | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
+                f"Organ52_SelfModel=(Quad={nov_sm.get('quadrant', 'FAMILIAR_CERTAIN')}, Nov={nov_sm.get('structural_novelty', 0.0)}, Policy={nov_sm.get('active_inference_policy', 'FAST_CONFIDENT')}, Flips={','.join(self_model_res.get('turn_causal_flips') or []) or 'NONE'}) | "
                 f"Organ51_Cymatics=(Regime={cym_pre['cymatic_regime']}, Mode=({cym_pre['dominant_mode'][0]},{cym_pre['dominant_mode'][1]}), S_cym={cym_pre['nodal_order_parameter']}, Sym={cym_pre['rotational_symmetry']}, f={cym_pre['base_freq_hz']}Hz) | "
                 f"Organ50_MRI=(Mamba48L_PR={m48_sp.get('pr', 0)}, MP_Tight={m48_sp.get('tightness_vs_mp', 1)}x, gamma={m48_sp.get('gamma_decay', 0)}, PeakCurv=L{(cmri.get('mamba_48l') or {}).get('peak_curvature_layer', 0)}) | "
                 f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
@@ -2583,7 +2610,7 @@ class SymbioteSafeFlagshipEngine:
                 f"open_chat_p={log_odds.get('mamba_open_p', sense['mamba130m']['open_chat_p']):.4f} shift={ssm_sh:.4f} | "
                 f"Organ44_Lookahead=(pred_m={lookahead.get('predicted_qwen_margin', 0.0):+.4f}, S_pred={lookahead.get('epistemic_surprise', 0.0):.4f}, alert={lookahead.get('lookahead_surprise_alert', False)}) | "
                 f"Organ43_LorentzH16=(d_geo={hyp_probe.get('geodesic_dist', 0.0):.3f}, rQ={hyp_probe.get('q_depth', 0.0):.2f}, rM={hyp_probe.get('m_depth', 0.0):.2f}, mid_cone={hyp_probe.get('midpoint_cone', 'OpenChat')}, rel={hyp_probe.get('entailment_relation', 'N/A')}) | "
-                f"Organ46_Sheaf=(verdict={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')}, E_sheaf={sheaf_res.get('sheaf_energy', 0.0):.4f}, consensus={sheaf_res.get('sheaf_consensus', 1.0):.4f}, top_edge={sheaf_res.get('dominant_edge', 'none')}) | "
+                f"Organ46_Sheaf=(verdict={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')}, E_sheaf={sheaf_res.get('sheaf_energy', 0.0):.4f}, consensus={sheaf_res.get('sheaf_consensus', 1.0):.4f}, top_edge={sheaf_res.get('dominant_edge', 'none')}, ADMM_open_p={sheaf_res.get('admm_reconciled_open_p', 0.5):.3f}, Persist={sheaf_res.get('persistence_regime', 'CALM_CONTINUITY')}[{sheaf_res.get('h1_persistence_turns', 0)}t]) | "
                 f"Law32_Conformal=(Delta_TV={law32_res.get('delta_tv', 0.0):.4f}, glued=[{law32_res.get('glued_p_low', 0.0):.4f},{law32_res.get('glued_p_high', 0.0):.4f}], status={law32_res.get('status', 'HARMONIC')}) | "
                 f"Law33_UnknownShift=(E_tilde={l33_snap.get('e_val', 1.0):.3f}, VilleCut={l33_snap.get('ville_threshold', 25.0):.1f}, mu_ucb={l33_snap.get('mu_eff_ucb', 0.36):.3f}, status={l33_snap.get('status', 'CALM')}) | "
                 f"AdaptiveHumility=(mode={hum_gate.get('mode', 'COLD_START_BASE')}, cap_hi={hum_gate.get('dynamic_cap_hi', 0.92):.3f}) | "
@@ -2596,13 +2623,13 @@ class SymbioteSafeFlagshipEngine:
                 f"Mondrian_cal_P={cal_p:.4f} [{va_pred['p_low']:.4f},{va_pred['p_high']:.4f}] w={va_pred['epistemic_width']:.4f} "
                 f"stratum={va_pred.get('stratum', 'OPEN')} bracket_ok={va_pred.get('bracket_consistent', True)} haircut={haircut_pct:.2f}% | "
                 f"SR3Ch=(Q={sr_snap['sr_q']:.2f},M={sr_snap['sr_m']:.2f},X={sr_snap['sr_x']:.2f},policy={sr_snap['adaptation_policy']}) | "
-                f"Law27_REFRAIN={l27.tier} ({reasoning_budget}t exact cap) | Mode={compute_mode}]"
+                f"Law27_REFRAIN={l27.tier} ({reasoning_budget}t exact cap, Law34 entropy early-stop ON) | Mode={compute_mode}]"
             )
         else:
             # Conversational Register Guard: warm, natural human voice without reciting raw metrics or whitepaper sections!
             reg_lbl = register_info["register"]
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v26.0): Register={reg_lbl} | Status={human_status['label']} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v27.0): Register={reg_lbl} | Status={human_status['label']} | "
                 f"{dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'} | "
                 f"Respond warmly and naturally in plain human language. Do NOT recite internal metric names, Venn-Abers intervals, or numbered uncertainty whitepapers unless the user explicitly asks for an audit.]"
@@ -2736,6 +2763,9 @@ class SymbioteSafeFlagshipEngine:
 
             refrain_ctrl = RefrainThoughtBudgetController(budget_tokens=hop_budget) if (hop_think and hop_budget > 0) else None
             refrain_handoff = False
+            in_thought_phase = bool(hop_think)
+            if hop_i == 0:
+                last_law34_summary: dict[str, Any] | None = None
 
             def _consume_content_piece(piece_txt: str):
                 nonlocal buf_mode, organ_buf, captured_call
@@ -2779,6 +2809,11 @@ class SymbioteSafeFlagshipEngine:
                 if kind == "logprobs":
                     step_mri = tok_mri.observe_logprobs_chunk(piece)
                     if step_mri is not None:
+                        if refrain_ctrl is not None and in_thought_phase:
+                            refrain_ctrl.observe_thought_entropy(
+                                float(step_mri.get("h_bits", 0.5)),
+                                float(step_mri.get("margin", 1.0)),
+                            )
                         yield ("token_mri", step_mri)
                         if step_mri.get("reflex_fired") and not any_organ_fired:
                             yield ("mri_reflex", {
@@ -2803,21 +2838,29 @@ class SymbioteSafeFlagshipEngine:
                             yield ("thought", {"text": f"\n[REFRAIN {stop_reason} -> fast synthesis handoff]"})
                             break
                     continue
+                in_thought_phase = False
                 for out_t in _consume_content_piece(piece):
                     yield ("token", {"text": out_t})
                 if captured_call is not None:
                     break
+            if refrain_ctrl is not None:
+                last_law34_summary = refrain_ctrl.entropy_summary()
             if hop_first_t is not None and hop_last_t is not None:
                 decode_sec_total += max(0.01, hop_last_t - hop_first_t)
 
-            # REFRAIN Zero-Thinking Synthesis Handoff: enforces exact 256t/1024t budget cleanly!
+            # REFRAIN Zero-Thinking Synthesis Handoff: enforces exact 256t/1024t budget & Law 34 entropy early-stop!
             if refrain_handoff and captured_call is None and refrain_ctrl is not None:
                 notes = refrain_ctrl.compact_handoff_notes(max_chars=900)
+                mti_hint = (
+                    " Localized high-entropy uncertainty detected during reasoning: invoke a deterministic organ via `<organ_call>` if exact math/logic is required rather than guessing."
+                    if refrain_ctrl.mti_organ_nudge
+                    else ""
+                )
                 handoff_msgs = list(cur_msgs) + [{
                     "role": "user",
                     "content": (
-                        f"[REFRAIN BOUNDED REASONING SKETCH ({refrain_ctrl.thought_tokens}t cap reached)]: {notes}\n"
-                        "Now emit the concise, complete final response (or `<organ_call>` if exact computation/visual is needed) immediately with zero preamble."
+                        f"[REFRAIN {refrain_ctrl.stop_reason or 'BUDGET'} ({refrain_ctrl.thought_tokens}/{refrain_ctrl.budget_tokens}t)]: {notes}\n"
+                        f"Now emit the concise, complete final response (or `<organ_call>` if exact computation/visual is needed) immediately with zero preamble.{mti_hint}"
                     ),
                 }]
                 hf_first: float | None = None
@@ -2904,6 +2947,10 @@ class SymbioteSafeFlagshipEngine:
                     organ_eligible=True,
                 )
                 turn_entry["p_correct"] = va_post["calibrated_p"]
+            self.organ52_self_model.record_organ_invocation(
+                dyn_res["organ"],
+                verified=(dyn_res["verifier_status"] == "EXACT_VERIFIED"),
+            )
             yield ("organ_result", {
                 "hop": hop_i + 1,
                 "organ": dyn_res["organ"],
@@ -2915,6 +2962,7 @@ class SymbioteSafeFlagshipEngine:
                 "venn_abers": va_post,
                 "p_correct": va_post["calibrated_p"] if va_post else None,
                 "visual": dyn_res.get("visual"),
+                "self_model": self.organ52_self_model.snapshot(),
                 "calibration_stats": self.get_calibration_stats(),
                 "dag_hops": self.hop_counter,
                 "dag_root": self.dag.summary()["root_hash"],
@@ -3024,6 +3072,9 @@ class SymbioteSafeFlagshipEngine:
             "law33_mri": mri_l33_snap,
             "cortex_mri": self.organ50_mri.last_mri,
             "cymatics": cym_post,
+            "sheaf": sheaf_res,
+            "self_model": self.organ52_self_model.snapshot(),
+            "law34_refrain": last_law34_summary,
             "conversational_register": register_info,
             "domain_reliability": self.domain_ledger.snapshot(),
             "turn_domain": dom_stat,
@@ -3200,17 +3251,18 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "26.0",
+                    "version": "27.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Live Token Logprobs MRI + Organ 51 Cymatics)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Cymatics Resonance + Law 33 + Organs 16..51 (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 34 Entropy-REFRAIN + Live Token MRI)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Temporal Sheaf-ADMM + Cymatics + Organ 52 Self-Model (0 MB GPU VRAM)",
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "law33_mri": engine.law33_mri_eproc.snapshot(),
                     "cortex_mri": engine.organ50_mri.last_mri,
                     "cymatics": engine.organ51_cymatics.last_field or engine.organ51_cymatics.compute_state(),
+                    "self_model": {**(engine.last_self_model or {}), **engine.organ52_self_model.snapshot()},
                     "domain_reliability": engine.domain_ledger.snapshot(),
                     "media_count": len(media_items),
                     "media_files": media_items,
@@ -3312,6 +3364,14 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     "ok": True,
                     "cymatics": cym,
                     "receipt": engine.organ51_cymatics.render_organ_receipt(out_dir=None),
+                })
+                return
+            if self.path == "/api/self_model/summary":
+                sm = {**(engine.last_self_model or {}), **engine.organ52_self_model.snapshot()}
+                self._send_json(200, {
+                    "ok": True,
+                    "self_model": sm,
+                    "receipt": engine.organ52_self_model.render_organ_receipt(),
                 })
                 return
             if self.path == "/api/telemetry/reliability":

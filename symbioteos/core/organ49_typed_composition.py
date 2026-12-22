@@ -375,7 +375,10 @@ class Organ49TypedCompositionBus:
             sid = str(st.get("id") or f"step_{idx + 1}")
             org = str(st["organ"])
             adapted_payload = adapt_organ_payload(org, st.get("payload"), prev_outputs)
-            res = organ_executor(org, adapted_payload)
+            try:
+                res = organ_executor(org, adapted_payload)
+            except Exception as exc:
+                res = {"ok": False, "error": f"UNHANDLED_ORGAN_CRASH: {exc}"}
             if not res.get("ok"):
                 hops.append({
                     "id": sid,

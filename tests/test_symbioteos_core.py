@@ -1734,6 +1734,112 @@ def test_v24_paper31_sealed_receipt_and_symproof_replays_pass():
     assert ver["deterministic_replays_total"] == 4
 
 
+# ==================== v25.0 ORGAN 50 CORTEX LIVE 48L X-RAY, TOKEN ENTROPY MRI & CHAOS ABLATION TESTS ====================
+
+def test_v25_organ50_48layer_svd_vs_marchenko_pastur_null_and_receipt():
+    from symbioteos.core.organ50_cortex_xray_mri import Organ50CortexXRayMRI
+
+    rng = np.random.default_rng(2501)
+    # Structured low-rank 49x1024 trajectory + benign Qwen4 2048-d sink
+    t = np.linspace(0.0, 2.0 * np.pi, 49)[:, None]
+    basis = rng.normal(size=(3, 1024))
+    m_layers = np.cos(t) * basis[0] + 0.45 * np.sin(t) * basis[1] + 0.2 * np.cos(2 * t) * basis[2] + rng.normal(scale=0.02, size=(49, 1024))
+    q_emb = rng.normal(scale=0.05, size=(2048,))
+    q_emb[1031] = 2.5
+
+    o50 = Organ50CortexXRayMRI()
+    mri = o50.scan_turn(mamba_layers=m_layers, qwen_emb=q_emb)
+    sp = mri["mamba_48l"]["spectrum"]
+    assert mri["mamba_48l"]["n_layers"] == 49
+    assert len(sp["traj_3d"]) == 49
+    assert sp["pr"] < 3.0 and sp["mp_null_pr"] > 45.0 and sp["tightness_vs_mp"] > 15.0
+    assert mri["qwen_shell"]["dim"] == 2048 and mri["qwen_shell"]["sink_1031_frac"] > 0.4
+
+    rcpt = o50.render_organ_receipt()
+    assert rcpt["organ"] == "Organ50_CortexXRay" and rcpt["verifier_status"] == "EXACT_VERIFIED"
+
+
+def test_v25_token_entropy_mri_separates_factual_reflex_from_creative_divergence():
+    from symbioteos.core.organ50_cortex_xray_mri import TokenEntropyMRIStream
+
+    # Factual regime: high-entropy burst triggers in-flight reflex and unbounded fork counter
+    tm_f = TokenEntropyMRIStream(is_factual_regime=True)
+    for i in range(45):
+        tm_f.observe_logprobs_chunk({
+            "content": [{
+                "token": f"f{i}",
+                "logprob": -0.70,
+                "top_logprobs": [{"token": "a", "logprob": -0.70}, {"token": "b", "logprob": -0.72}, {"token": "c", "logprob": -2.5}],
+            }]
+        })
+    fin_f = tm_f.finalize()
+    assert fin_f["reflex_triggered"] is True
+    assert fin_f["fork_count"] == 45 and fin_f["fork_rate"] == 1.0
+
+    # Creative regime: same high-entropy burst is tagged CREATIVE_DIVERGENCE without false reflex alarm!
+    tm_c = TokenEntropyMRIStream(is_factual_regime=False)
+    for i in range(12):
+        tm_c.observe_logprobs_chunk({
+            "content": [{
+                "token": f"c{i}",
+                "logprob": -0.70,
+                "top_logprobs": [{"token": "a", "logprob": -0.70}, {"token": "b", "logprob": -0.72}],
+            }]
+        })
+    fin_c = tm_c.finalize()
+    assert fin_c["reflex_triggered"] is False
+    assert fin_c["creative_divergence_detected"] is True
+
+
+def test_v25_ablation_northstar_chaos_suite_and_domain_ledger(tmp_path: Path):
+    from symbioteos.core.ablation_northstar_v25 import (
+        DomainReliabilityLedger,
+        classify_prompt_domain,
+        run_ablation_and_northstar_audit,
+    )
+
+    dom_c, is_fact_c = classify_prompt_domain("Write a surreal poem about a brass compass")
+    dom_m, is_fact_m = classify_prompt_domain("Compute the exact integral of x^3 from 0 to 4")
+    assert dom_c == "open_creative" and is_fact_c is False
+    assert dom_m == "math_exact" and is_fact_m is True
+
+    led = DomainReliabilityLedger(tmp_path / "dom.json")
+    s1 = led.record_turn("math_exact", verified_ok=True, mean_entropy_bits=0.12, fork_rate=0.02)
+    assert s1["verified_ok"] == 1 and s1["posterior_reliability"] > 0.55
+
+    audit = run_ablation_and_northstar_audit(RECEIPTS_DIR)
+    assert audit["graceful_degradation_chaos"]["all_graceful"] is True
+    assert audit["graceful_degradation_chaos"]["n_passed"] == 5
+    assert audit["north_star_scorecard"]["selective_split_fisher_p"] == 0.00229
+    assert audit["north_star_scorecard"]["math500_acc_pct"] == 47.5
+
+
+def test_v25_paper32_sealed_receipt_and_ovip12_replays_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper32_v25_cortex_xray_mri_receipt.json"
+    sp = RECEIPTS_DIR / "paper32_organ50_v25.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["organ50_live_callable_verified"] is True
+    assert d["mamba_48l_summary"]["mean_tightness_vs_mp"] > 20.0
+    assert d["permutation_null_tests"]["token_entropy_factual_vs_open_creative"]["epistemic_label"] == "OBSERVED"
+    assert d["law33_mri_closed_loop_audit"]["ville_satisfied"] is True
+    assert d["ablation_and_chaos_audit"]["graceful_degradation_chaos"]["all_graceful"] is True
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True
+    assert ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 4
+    assert ver["deterministic_replays_total"] == 4
+
+
+
 
 
 

@@ -137,6 +137,12 @@ from symbioteos.core.law33_unknown_shift_conformal_cas import (
     CompositeUnknownShiftEProcess,
 )
 from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus, adapt_live_arg_expr
+from symbioteos.core.organ50_cortex_xray_mri import Organ50CortexXRayMRI, TokenEntropyMRIStream
+from symbioteos.core.ablation_northstar_v25 import (
+    DomainReliabilityLedger,
+    classify_prompt_domain,
+    run_ablation_and_northstar_audit,
+)
 from symbioteos.core.visual_organs_v16 import (
     Organ38ChartPlotter,
     Organ39DiagramSVG,
@@ -211,17 +217,17 @@ SLOT_NAMES_15 = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v24.0 / SymbioteAI v24.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
-    "in the CORTEX and SymbioteOS research program (Papers I through XXXI). "
+    "You are Symbiote (SymbioteOS v25.0 / SymbioteAI v25.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program (Papers I through XXXII). "
     "Under the hood, two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (35B total, 3B-active MoE, full k=8 native expert routing via C++ llama-server exclusively on GPU, -c 16384 -np 2 KV-isolated context, "
-    "Law 27 + REFRAIN exact-budget thinking controller, Law 26 cone-free MPU), and "
+    "live per-token logprob entropy & margin MRI, Law 27 + REFRAIN exact-budget thinking controller, Law 26 cone-free MPU), and "
     "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (d=1024, 48 layers, 0 MB GPU VRAM), unified by Law 29 Multi-Level Conformal WireGuard (CALM/WATCH/CAUTION/ALERT), "
     "Law 30 Mondrian Venn-Abers + 3-Channel Kelly-Betting Shiryaev-Roberts E-Detectors, Law 31 Organ 46 Cellular Sheaf Laplacian Consensus, "
     "Law 32 Sheaf-Glued Non-Exchangeable Conformal Prediction (Delta_TV = 0 for E_sheaf <= 0.55; Delta_TV = min(0.30, 0.28*(sqrt(E_sheaf)-sqrt(0.55))) above; v23 Ville threshold = 20.0 at alpha=0.05), "
     "Law 33 Unknown-Shift 2-Scale Telescopic-Geometric Empirical-Bernstein Supermartingale (exact Ville threshold = 25.0 at alpha=0.05, delta=0.01) + Sheaf-Gated Adaptive Conformal Humility Gate, "
     "Organ 43 Lorentzian H^16 Alignment, Organ 44 Mamba 4-Layer Lookahead + TACR, Organ 45 Self-Healing Reflexion & Crucible, Organ 47 Proactive Input Injection Guard, "
-    "Organ 48 6-Level Meta-Arbiter Priority Lattice, Organ 49 Typed Composition Bus, "
+    "Organ 48 6-Level Meta-Arbiter Priority Lattice, Organ 49 Typed Composition Bus, Organ 50 CORTEX Live 48-Layer Spectral X-Ray & Token-Entropy MRI, "
     "15 permanent OBP-QR-1.0 deterministic organs, and 5 CPU Creative Studio Organs (Organs 38..42, 0 MB GPU VRAM). "
     "HUMAN-FIRST CONVERSATION RULE: Speak like a sharp, warm, deeply clear human thinking partner in plain natural English. "
     "Do NOT dump raw telemetry metrics, sensor variable names, or structured audit templates (such as rQ, maha_z, SR3Ch, bracket_ok, or '1. Verifiable Sub-Claims') "
@@ -367,7 +373,7 @@ class Qwen4ExclusiveGPURuntime:
         if turbo_k4:
             cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v24.0 llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v25.0 llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(cmd, stdout=self.log_f, stderr=subprocess.STDOUT)
         atexit.register(self.stop)
         for _ in range(120):
@@ -431,6 +437,8 @@ class Qwen4ExclusiveGPURuntime:
             "max_tokens": eff_max,
             "temperature": float(temperature),
             "stream": True,
+            "logprobs": True,
+            "top_logprobs": 5,
             "id_slot": 0,
             "cache_prompt": True,
             "chat_template_kwargs": {"enable_thinking": bool(enable_thinking)},
@@ -454,7 +462,11 @@ class Qwen4ExclusiveGPURuntime:
                         break
                     try:
                         chunk = json.loads(payload_str)
-                        delta = chunk["choices"][0].get("delta", {})
+                        ch0 = chunk["choices"][0]
+                        delta = ch0.get("delta", {})
+                        lp = ch0.get("logprobs")
+                        if lp:
+                            yield ("logprobs", lp)
                         r_piece = delta.get("reasoning_content")
                         if r_piece:
                             yield ("thought", r_piece)
@@ -559,7 +571,10 @@ class SymbioteSafeFlagshipEngine:
         self.law32_sheaf_conformal = SheafGluedConformalPredictor(tau_harm=0.55, kappa=0.28, gamma_max=0.30)
         self.closed_loop_eproc = ClosedLoopSelfModulatingEProcess(alpha=0.05, lam_base=1.5, sr_threshold=50.0)
         self.law33_eproc = CompositeUnknownShiftEProcess(alpha=0.05, delta_ucb=0.01)
+        self.law33_mri_eproc = CompositeUnknownShiftEProcess(alpha=0.05, delta_ucb=0.01)
         self.adaptive_humility = AdaptiveSheafHumilityGate(base_open_cap=0.92, max_harmonic_cap=0.975)
+        self.organ50_mri = Organ50CortexXRayMRI(max_qwen_history=32)
+        self.domain_ledger = DomainReliabilityLedger(MEMORY_DIR / "domain_reliability.json")
         self.last_sheaf: dict[str, Any] = {}
         self.last_law32: dict[str, Any] = {}
         self.last_law33: dict[str, Any] = {}
@@ -1174,7 +1189,7 @@ class SymbioteSafeFlagshipEngine:
         self.qwen4.start()
         self.load_sec = round(time.perf_counter() - t0, 2)
         self.ready = True
-        print(f"[SymbioteOS v24.0 Law 33 Unknown-Shift Supermartingale & Human Sanctuary Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v25.0 Organ 50 CORTEX Live X-Ray MRI & Living Organism Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -1197,10 +1212,11 @@ class SymbioteSafeFlagshipEngine:
             hs = out_m.hidden_states
             h_last_m = hs[-1][0, -1].float()
             n_layers_m = len(hs) - 1
-            h_q1_m = hs[max(1, n_layers_m // 4)][0, -1].float().numpy()
-            h_q2_m = hs[max(1, n_layers_m // 2)][0, -1].float().numpy()
-            h_q3_m = hs[max(1, (3 * n_layers_m) // 4)][0, -1].float().numpy()
-            h_last_m_np = h_last_m.numpy()
+            mamba_all_layers = np.stack([h[0, -1].float().numpy() for h in hs], axis=0)
+            h_q1_m = mamba_all_layers[max(1, n_layers_m // 4)]
+            h_q2_m = mamba_all_layers[max(1, n_layers_m // 2)]
+            h_q3_m = mamba_all_layers[max(1, (3 * n_layers_m) // 4)]
+            h_last_m_np = mamba_all_layers[-1]
             # Align optimal late layer (0.875*L) into exact post-RMSNorm geometry of final hidden state!
             h_l21_norm = self.mod_mamba.backbone.norm_f(hs[self.mamba_anchor_layer][0, -1].to(torch.bfloat16)).float()
             logits_m = out_m.logits[0, -1].float()
@@ -1374,6 +1390,13 @@ class SymbioteSafeFlagshipEngine:
         )
         self.last_sheaf = sheaf_res
 
+        # Organ 50 (v25.0): CORTEX Live 48-Layer Spectral X-Ray & Dual-Species Thin-Shell MRI (0 MB GPU VRAM, ~1.2 ms CPU)
+        cortex_mri = self.organ50_mri.scan_turn(
+            mamba_layers=mamba_all_layers,
+            qwen_emb=q4_emb,
+            known_sinks=tuple(int(c) for c in (self.wire_sentinel_l29.benign_sink_coords[:8] or (1031, 1627))),
+        )
+
         return {
             "sense_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             "mamba_ms": mamba_ms,
@@ -1395,6 +1418,7 @@ class SymbioteSafeFlagshipEngine:
             "lookahead": lookahead,
             "tacr": tacr,
             "sheaf": sheaf_res,
+            "cortex_mri": cortex_mri,
             "gate28": gate28,
             "rank_harmonizer": rank_res,
             "wire_probe": wire_probe,
@@ -1806,6 +1830,11 @@ class SymbioteSafeFlagshipEngine:
                 "summary": audit["summary"],
             }
 
+        if low in ("organ50", "organ50_cortexxray", "cortex_xray", "mri", "neural_mri", "xray_mri"):
+            rcpt = self.organ50_mri.render_organ_receipt()
+            self._record_dag_hop("Organ50_CortexXRay", body[:56] or "live_48L_mri", rcpt["exact_value"][:84], kind="ORGAN")
+            return rcpt
+
         if low in ("organ31", "organ31_routerxray", "router_xray", "xray"):
             target_repo = body.strip() or "atlas"
             if target_repo.lower() == "atlas":
@@ -1993,6 +2022,7 @@ class SymbioteSafeFlagshipEngine:
             + "  - `<organ_call name=\"Organ20_SE3Kinematics\">{\"ops\":[[\"move_forward\",4],[\"pitch_up\",0]]}</organ_call>`\n"
             + "  - `<organ_call name=\"Organ30_TelemetryAudit\">audit</organ_call>` (deterministic self-audit of Law 26 triggers, acute jump volatility, & Merkle chain)\n"
             + "  - `<organ_call name=\"Organ31_RouterXRay\">atlas</organ_call>` (20-model MoE Router SVD Atlas & local Qwen4 locked-wire health card)\n"
+            + "  - `<organ_call name=\"Organ50_CortexXRay\">scan</organ_call>` (live 48-layer Mamba SVD spectral ellipsoid, Marchenko-Pastur null tightness, Qwen4 thin-shell sinks & token entropy MRI)\n"
             + "  - `<organ_call name=\"Organ38_ChartPlotter\">{\"type\":\"bar\",\"title\":\"Chart\",\"labels\":[\"A\",\"B\"],\"values\":[10,25]}</organ_call>` (types: bar, hbar, grouped_bar, line, spline, multi_line, scatter, pie, radar, heatmap; renders LIVE SVG chart inline in chat!)\n"
             + "  - `<organ_call name=\"Organ39_DiagramSVG\">{\"mode\":\"mindmap\",\"title\":\"Mind Map\",\"center\":\"SymbioteOS\",\"branches\":[{\"label\":\"Law 29\",\"items\":[\"Venn-Abers\",\"E-Process\"]}]}</organ_call>` (modes: mindmap, timeline, architecture, graph, flowchart, se3, scene/raw_svg; renders LIVE sanitized vector diagram inline!)\n"
             + "  - `<organ_call name=\"Organ40_ImageStudio\">{\"preset\":\"cosmic_horizon\",\"title\":\"Cosmic Horizon\",\"palette\":\"hyperion\",\"width\":720,\"height\":450}</organ_call>` (10 presets: cosmic_horizon, aurora_landscape, crystalline_voronoi, strange_attractor, fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula; palettes: plasma, aurora, biolum, solar, hyperion, obsidian, amber; renders LIVE high-res PNG inline!)\n"
@@ -2339,7 +2369,9 @@ class SymbioteSafeFlagshipEngine:
             "venn_abers": va_pred,
             "e_process": e_snap,
             "law33_unknown_shift": l33_snap,
+            "law33_mri": self.law33_mri_eproc.snapshot(),
             "adaptive_humility": hum_gate,
+            "cortex_mri": sense.get("cortex_mri"),
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
             "lookahead": lookahead,
@@ -2490,9 +2522,15 @@ class SymbioteSafeFlagshipEngine:
             "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46",
             "improve your system", "system state", "calibration", "lorentz", "poincare", "wireguard", "wire hijack",
         ))
+        prompt_domain, is_factual_regime = classify_prompt_domain(user_message, organ_eligible=organ_eligible)
+        dom_hint = self.domain_ledger.prompt_hint(prompt_domain)
         if is_audit_query:
+            cmri = sense.get("cortex_mri") or {}
+            m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v24.0 Law 32/33 Unknown-Shift Supermartingale + Organs 43-49 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v25.0 Organ 50 CORTEX Live 48L X-Ray MRI + Law 33 Supermartingale | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"{dom_hint} | "
+                f"Organ50_MRI=(Mamba48L_PR={m48_sp.get('pr', 0)}, MP_Tight={m48_sp.get('tightness_vs_mp', 1)}x, gamma={m48_sp.get('gamma_decay', 0)}, PeakCurv=L{(cmri.get('mamba_48l') or {}).get('peak_curvature_layer', 0)}) | "
                 f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
                 f"TACR={tacr.get('verdict', 'ROUTE_OPEN_CHAT')}[{tacr.get('p_route_low', 0.0):.2f},{tacr.get('p_route_high', 0.0):.2f}] | "
                 f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c 16384) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
@@ -2521,8 +2559,8 @@ class SymbioteSafeFlagshipEngine:
         else:
             # Calm human-conversation silent guard: keeps full honesty without tempting prose telemetry dumps!
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v24.0): Status={human_status['label']} | "
-                f"Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v25.0): Status={human_status['label']} | "
+                f"{dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'} | "
                 f"Respond in clear, natural, human language without reciting raw internal metric names unless asked.]"
             )
@@ -2569,6 +2607,7 @@ class SymbioteSafeFlagshipEngine:
         thought_chunks = 0
         spoof_blocks_turn = 0
         any_organ_fired = (organ_res is not None)
+        tok_mri = TokenEntropyMRIStream(is_factual_regime=is_factual_regime)
         cur_msgs = list(msgs)
         # Always allow up to 4 chained native <organ_call> hops, even after Hop #0 pre-dispatch (e.g. Organ 30 + Organ 16)!
         max_hops = 4
@@ -2693,6 +2732,18 @@ class SymbioteSafeFlagshipEngine:
                 reasoning_budget=hop_budget,
             ):
                 now_c = time.perf_counter()
+                if kind == "logprobs":
+                    step_mri = tok_mri.observe_logprobs_chunk(piece)
+                    if step_mri is not None:
+                        yield ("token_mri", step_mri)
+                        if step_mri.get("reflex_fired") and not any_organ_fired:
+                            yield ("mri_reflex", {
+                                "domain": prompt_domain,
+                                "token_idx": step_mri.get("idx", 0),
+                                "rolling_h_bits": step_mri.get("rolling_h_bits", 0.0),
+                                "event": tok_mri.reflex_event,
+                            })
+                    continue
                 if hop_first_t is None:
                     hop_first_t = now_c
                 hop_last_t = now_c
@@ -2735,6 +2786,18 @@ class SymbioteSafeFlagshipEngine:
                     reasoning_budget=0,
                 ):
                     now_c2 = time.perf_counter()
+                    if kind2 == "logprobs":
+                        step_mri2 = tok_mri.observe_logprobs_chunk(piece2)
+                        if step_mri2 is not None:
+                            yield ("token_mri", step_mri2)
+                            if step_mri2.get("reflex_fired") and not any_organ_fired:
+                                yield ("mri_reflex", {
+                                    "domain": prompt_domain,
+                                    "token_idx": step_mri2.get("idx", 0),
+                                    "rolling_h_bits": step_mri2.get("rolling_h_bits", 0.0),
+                                    "event": tok_mri.reflex_event,
+                                })
+                        continue
                     if hf_first is None:
                         hf_first = now_c2
                     hf_last = now_c2
@@ -2868,6 +2931,30 @@ class SymbioteSafeFlagshipEngine:
         turn_entry["thought_tokens"] = thought_chunks
         turn_entry["thought_status"] = thought_status
         turn_entry["spoof_blocks"] = spoof_blocks_turn
+        # Closed-Loop Post-Generation Organ 50 Token-Entropy MRI -> Law 33 Unknown-Shift Supermartingale + Longitudinal Domain Ledger!
+        tok_summary = tok_mri.finalize()
+        self.organ50_mri.record_token_summary(tok_summary)
+        mri_l33_snap = self.law33_mri_eproc.observe(
+            float(tok_summary.get("mri_turbulence_risk", 0.0)),
+            action_id=act_id_l33,
+        )
+        dom_ver_ok: bool | None = True if any_organ_fired else None
+        dom_stat = self.domain_ledger.record_turn(
+            prompt_domain,
+            verified_ok=dom_ver_ok,
+            mean_entropy_bits=float(tok_summary.get("mean_entropy_bits", 0.0)),
+            fork_rate=float(tok_summary.get("fork_rate", 0.0)),
+            reflex_triggered=bool(tok_summary.get("reflex_triggered", False)),
+        )
+        if tok_summary.get("reflex_triggered") and not any_organ_fired:
+            self._record_dag_hop(
+                "Organ50_InFlightReflex",
+                f"domain={prompt_domain} tok#{tok_summary.get('reflex_event', {}).get('token_idx', 0)}",
+                f"meanH={tok_summary.get('mean_entropy_bits', 0)}b forks={tok_summary.get('fork_count', 0)}",
+                kind="EPISTEMIC",
+            )
+        turn_entry["token_mri"] = tok_summary
+        turn_entry["domain"] = prompt_domain
         yield ("done", {
             "latency_ms": lat_ms,
             "tok_s": tok_s,
@@ -2877,6 +2964,11 @@ class SymbioteSafeFlagshipEngine:
             "thought_status": thought_status,
             "spoof_blocks_turn": spoof_blocks_turn,
             "spoof_blocks_total": self.spoof_blocks_total,
+            "token_mri_summary": tok_summary,
+            "law33_mri": mri_l33_snap,
+            "cortex_mri": self.organ50_mri.last_mri,
+            "domain_reliability": self.domain_ledger.snapshot(),
+            "turn_domain": dom_stat,
             "intent_stats": self.get_intent_stats(),
             "turn_history": self.turn_history[-30:],
         })
@@ -3050,14 +3142,17 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "24.0",
+                    "version": "25.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 + REFRAIN Exact Budget, Unified Law 26..33)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} + Law 32/33 Unknown-Shift Supermartingale + Adaptive Humility Gate + Organs 16..49 (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Live Token Logprobs MRI + Law 26..33)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Law 33 Unknown-Shift Supermartingale + Organs 16..50 (0 MB GPU VRAM)",
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
+                    "law33_mri": engine.law33_mri_eproc.snapshot(),
+                    "cortex_mri": engine.organ50_mri.last_mri,
+                    "domain_reliability": engine.domain_ledger.snapshot(),
                     "media_count": len(media_items),
                     "media_files": media_items,
                     "mamba_model_id": engine.mamba_model_id,
@@ -3143,6 +3238,14 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 return
             if self.path == "/api/xray/atlas":
                 self._send_json(200, engine.organ31.get_atlas_summary())
+                return
+            if self.path == "/api/xray/mri":
+                self._send_json(200, {
+                    "ok": True,
+                    "cortex_mri": engine.organ50_mri.last_mri,
+                    "law33_mri": engine.law33_mri_eproc.snapshot(),
+                    "receipt": engine.organ50_mri.render_organ_receipt(),
+                })
                 return
             if self.path == "/api/telemetry/reliability":
                 self._send_json(200, CounterfactualReplayAuditor.compute_reliability_report(engine.calibration_log))
@@ -3298,6 +3401,21 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                         "Law33_UnknownShiftAudit",
                         "2000-path unknown & drifting shift Ville audit",
                         f"v23FPR={ra['v23_fixed_scalar_fpr']}/{rb['v23_fixed_scalar_fpr']} vs L33={ra['law33_unknown_shift_fpr']}/{rb['law33_unknown_shift_fpr']} rec={rc['rupture_recall']}",
+                        kind="ORGAN",
+                    )
+                    self._send_json(200, {"ok": True, "audit": audit})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/audit/ablation":
+                try:
+                    audit = run_ablation_and_northstar_audit(REPO / "receipts")
+                    audit["domain_reliability"] = engine.domain_ledger.snapshot()
+                    ch = audit["graceful_degradation_chaos"]
+                    engine._record_dag_hop(
+                        "NorthStar_AblationChaosAudit",
+                        "5-fault chaos suite + 6-layer ablation budget",
+                        f"chaos={ch['n_passed']}/{ch['n_faults']} sha={audit['audit_sha256']}",
                         kind="ORGAN",
                     )
                     self._send_json(200, {"ok": True, "audit": audit})
@@ -3753,7 +3871,7 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main() -> int:
     engine = SymbioteSafeFlagshipEngine()
     server = ThreadedServer((HOST, PORT), make_handler(engine))
-    print(f"[SymbioteOS v24.0 Law 33 Unknown-Shift Supermartingale & Human Sanctuary] Listening at http://{HOST}:{PORT}", flush=True)
+    print(f"[SymbioteOS v25.0 Organ 50 CORTEX Live X-Ray MRI & Living Organism] Listening at http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
     return 0
 

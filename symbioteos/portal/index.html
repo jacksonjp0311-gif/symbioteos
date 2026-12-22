@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v24.0 | Human Sanctuary, Law 33 Unknown-Shift Supermartingale &amp; Organs 48-49 Cognitive OS</title>
+<title>SymbioteOS v25.0 | Living Organism, Organ 50 CORTEX Live X-Ray 3D &amp; Per-Token Entropy MRI</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -475,6 +475,46 @@
     display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     font-family: var(--mono); font-size: 10.2px; color: var(--muted);
   }
+
+  /* ==================== v25.0 CORTEX X-RAY 3D SCRUBBER & LIVE TOKEN MRI HUD ==================== */
+  .xray-scrubber-dock {
+    position: relative; z-index: 7; flex-shrink: 0; margin: 0 18px 8px;
+    padding: 8px 12px; border-radius: 12px;
+    background: rgba(4, 8, 19, 0.90); border: 1px solid var(--bio-border); backdrop-filter: blur(14px);
+    display: none; flex-direction: column; gap: 6px;
+  }
+  .xray-scrubber-dock.visible { display: flex; }
+  .xray-scrub-row { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 10.8px; color: var(--text); }
+  .xray-scrub-row input[type="range"] { flex: 1; accent-color: var(--bio-a, #00f5c4); cursor: pointer; }
+  .xray-stats-strip {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
+    font-family: var(--mono); font-size: 10.2px; color: var(--text-2);
+  }
+
+  .token-mri-overlay {
+    position: absolute; inset: 62px 20px 104px 20px; z-index: 7;
+    display: none; flex-direction: column; gap: 10px; padding: 14px;
+    border-radius: 14px; background: rgba(4, 8, 18, 0.88);
+    border: 1px solid var(--bio-border); backdrop-filter: blur(16px);
+    overflow-y: auto;
+  }
+  .token-mri-overlay.visible { display: flex; }
+  .tmri-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: var(--mono); font-size: 10.6px; }
+  .tmri-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; min-height: 0; }
+  @media (max-width: 1240px) { .tmri-grid { grid-template-columns: 1fr; } }
+  .tmri-card {
+    background: rgba(7, 12, 26, 0.84); border: 1px solid var(--border); border-radius: 11px;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-height: 0;
+  }
+  .tmri-card h4 { margin: 0; font-family: var(--mono); font-size: 10.6px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--bio-a); }
+  .tmri-bar-row { display: grid; grid-template-columns: 88px 1fr 52px; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; }
+  .tmri-tok-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f8fafc; background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 5px; }
+  .tmri-bar-track { height: 11px; border-radius: 99px; background: rgba(30, 41, 59, 0.78); overflow: hidden; }
+  .tmri-bar-fill { height: 100%; border-radius: 99px; transition: width 0.12s linear; background: linear-gradient(90deg, #0ea5e9, #00f5c4); }
+  .tmri-bar-fill.fork { background: linear-gradient(90deg, #f59e0b, #ec4899); }
+  .tmri-canvas { width: 100%; height: 148px; display: block; border-radius: 8px; background: rgba(3, 6, 14, 0.9); border: 1px solid var(--border); }
+  .tmri-fork-tape { display: flex; flex-wrap: wrap; gap: 5px; font-family: var(--mono); font-size: 10.2px; max-height: 62px; overflow-y: auto; }
+  .tmri-fork-chip { padding: 2px 7px; border-radius: 99px; background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.38); color: #fde68a; }
   @media (max-width: 1020px) {
     .chat-pane { flex: 1 1 100%; min-width: 0; border-right: none; }
     .organism-stage { display: none; }
@@ -732,7 +772,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v24.0</span>
+        <span class="brand-ver" id="brandVerBadge">v25.0</span>
       </div>
     </div>
 
@@ -843,9 +883,14 @@
                 <canvas id="heroAura" width="128" height="128"></canvas>
                 <h2>Welcome home, James.</h2>
                 <p>
-                  <strong>SymbioteOS v24.0</strong> is alive and synchronized to your real dual-species state. Speak naturally, solve frontier math, render live visuals, or watch the organism on the right morph in real time as Qwen4, Mamba-370M, Cellular Sheaf, and your deterministic organs fire.
+                  <strong>SymbioteOS v25.0</strong> fuses CORTEX 48-Layer Spectral X-Ray, live per-token logprob entropy MRI, and your 3D Living Organism into one closed-loop unit. Watch the organism breathe, scrub all 48 live Mamba layers inside the Marchenko-Pastur null sphere, or watch token probability clouds fork live.
                 </p>
                 <div class="starter-grid">
+                  <div class="starter-card" onclick="usePrompt('Invoke Organ50_CortexXRay right now to run a live 48-layer Mamba SVD spectral scan and Qwen4 thin-shell MRI, then report your exact PR vs Marchenko-Pastur null tightness, peak curvature layer, and wire sink energy.')">
+                    <span class="starter-tag">Organ 50 Live Neural MRI</span>
+                    <span class="starter-title">48-Layer CORTEX X-Ray Scan</span>
+                    <span class="starter-desc">Fire Organ 50 live and inspect the exact 3D PCA ribbon + MP Null sphere.</span>
+                  </div>
                   <div class="starter-card" onclick="usePrompt('Chain your deterministic organs step by step: (1) exact definite integral from 0 to 4 of 5*x^4 - 4*x^3 + 3*x^2 - 2*x + 7, (2) exact determinant of [[4,2,1],[1,5,3],[2,1,6]], (3) exact modular inverse of Step 1 mod Step 2.')">
                     <span class="starter-tag">Organ 49 + 3-Hop Chain</span>
                     <span class="starter-title">Exact Calculus -&gt; Matrix -&gt; ModInv</span>
@@ -860,11 +905,6 @@
                     <span class="starter-tag">Organ 17 + 18 Immune</span>
                     <span class="starter-title">6-Valve UNSAT Immune Trap</span>
                     <span class="starter-desc">Watch the organism shift into crimson immune defense and formally abstain.</span>
-                  </div>
-                  <div class="starter-card" onclick="usePrompt('Using Organ 41 (Interactive Widget, zero GPU VRAM), build a live interactive HTML/JS simulator with sliders for Sheaf energy E_sheaf (0..3) and closed-loop shift delta_mu (0..0.30) plotting Law 32 intervals and Law 33 vs naive Kelly e-processes.')">
-                    <span class="starter-tag">Organ 41 Creative Sim</span>
-                    <span class="starter-title">Live Law 32/33 Math Simulator</span>
-                    <span class="starter-desc">Generate an interactive HTML5 mathematical workbench inline in 3 ms.</span>
                   </div>
                 </div>
               </div>
@@ -944,18 +984,21 @@
       </div>
         </div>
 
-        <!-- RIGHT ZONE: FULL-HEIGHT LIVE 3D ENDOSYMBIOTIC ORGANISM STAGE -->
-        <aside class="organism-stage" id="organismStage" aria-label="Live SymbioteOS 3D Organism">
+        <!-- RIGHT ZONE: FULL-HEIGHT LIVE 3D ENDOSYMBIOTIC ORGANISM + CORTEX X-RAY + TOKEN MRI STAGE -->
+        <aside class="organism-stage" id="organismStage" aria-label="Live SymbioteOS 3D Organism and CORTEX X-Ray">
           <div class="org-hud-top">
             <div class="org-hud-group">
               <div class="org-mode-seg" role="tablist">
-                <button class="org-mode-btn active" data-orgmode="organism" onclick="setOrganismMode('organism')">Living Organism</button>
-                <button class="org-mode-btn" data-orgmode="sheaf" onclick="setOrganismMode('sheaf')">Sheaf + H^16</button>
-                <button class="org-mode-btn" data-orgmode="organs" onclick="setOrganismMode('organs')">Organ Firing Map</button>
+                <button class="org-mode-btn active" data-orgmode="organism" onclick="setOrganismMode('organism')">Organism</button>
+                <button class="org-mode-btn" data-orgmode="xray3d" onclick="setOrganismMode('xray3d')">X-Ray 3D</button>
+                <button class="org-mode-btn" data-orgmode="token_mri" onclick="setOrganismMode('token_mri')">Token MRI</button>
+                <button class="org-mode-btn" data-orgmode="sheaf" onclick="setOrganismMode('sheaf')">Sheaf H^16</button>
+                <button class="org-mode-btn" data-orgmode="organs" onclick="setOrganismMode('organs')">Organs</button>
               </div>
             </div>
             <div class="org-hud-group">
               <span class="bio-mini-badge" id="bioStagePill"><span class="bio-mini-dot"></span><span id="bioStageState">HARMONIC SYMBIOSIS</span></span>
+              <button class="org-ctrl-btn active" id="btnMpNull" onclick="toggleMpNullSphere()" style="display:none" title="Toggle Marchenko-Pastur Isotropic Random Null Sphere">MP Null</button>
               <button class="org-ctrl-btn active" id="btnOrgSpin" onclick="toggleOrgSpin()">Spin</button>
               <button class="org-ctrl-btn" onclick="resetOrgView()">Reset</button>
             </div>
@@ -963,17 +1006,60 @@
 
           <div class="org-canvas-wrap" id="orgCanvasWrap">
             <canvas id="livingOrganismCanvas"></canvas>
+
+            <!-- LIVE PER-TOKEN LOGPROB ENTROPY & WORD-PREDICTOR MRI OVERLAY (MODE: token_mri) -->
+            <div class="token-mri-overlay" id="tokenMriOverlay">
+              <div class="tmri-pills">
+                <span class="pill SPEED" id="tmriTokBadge">Token: awaiting stream</span>
+                <span class="pill GREEN" id="tmriEntropyPill">H_t: 0.00b</span>
+                <span class="pill MUTED" id="tmriMarginPill">Margin: 0.00</span>
+                <span class="pill MUTED" id="tmriForkPill">Forks: 0 (0%)</span>
+                <span class="pill ORGAN" id="tmriLaw33Pill">L33 MRI: 1.00/25</span>
+              </div>
+              <div class="tmri-grid">
+                <div class="tmri-card">
+                  <h4>Live Word-Predictor Cloud (Top-5 Logprobs)</h4>
+                  <div id="tmriBars" style="display:flex;flex-direction:column;gap:7px">
+                    <div class="empty-note">Send any message to watch Qwen4 live top-5 candidate probabilities and hallucination forks stream token by token.</div>
+                  </div>
+                </div>
+                <div class="tmri-card">
+                  <h4>Per-Token Entropy H_t (bits) &amp; Margin Scope</h4>
+                  <canvas id="tokenMriCanvas" class="tmri-canvas" width="440" height="168"></canvas>
+                  <div class="sub-val" style="margin:0">Cyan: Margin | Emerald/Amber/Red: H_t bits | Dashed: 1.35b Fork Alert</div>
+                </div>
+              </div>
+              <div class="tmri-card" style="flex:0 0 auto">
+                <h4>Detected Bifurcation Forks (High Entropy / Low Margin)</h4>
+                <div class="tmri-fork-tape" id="tmriForkTape">
+                  <span style="color:var(--muted)">No high-entropy bifurcation forks detected yet this turn.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CORTEX 48-LAYER DEPTH SCRUBBER DOCK (MODE: xray3d) -->
+          <div class="xray-scrubber-dock" id="xrayScrubberDock">
+            <div class="xray-scrub-row">
+              <strong style="color:var(--bio-a);white-space:nowrap" id="xrayLayerLabel">LAYER L48 / 48</strong>
+              <input type="range" id="xrayLayerSlider" min="0" max="48" value="48" oninput="setXrayLayer(this.value)" />
+              <button class="org-ctrl-btn" id="btnXraySweep" onclick="toggleXraySweep()">Scan L0-&gt;48</button>
+            </div>
+            <div class="xray-stats-strip" id="xrayLayerStats">
+              <span>Mamba 48L SVD: awaiting turn scan...</span>
+              <span>Qwen4 2048-d Thin Shell: --</span>
+            </div>
           </div>
 
           <div class="org-anatomy-chip" id="bioAnatomyChip">
-            Qwen4 k=8 Soma + Mamba-370M Sentinel · Sheaf E=0.00 (Harmonic) · Law 32 Corona w=0.08 · Law 33 E=1.00/25.0
+            Qwen4 k=8 Soma + Mamba-370M 48L MRI · Sheaf E=0.00 (Harmonic) · Law 32 w=0.08 · Law 33 E=1.00/25.0
           </div>
 
           <div class="org-wave-dock">
             <canvas id="bioWaveCanvas" width="640" height="76"></canvas>
             <div class="org-vital-row">
               <span id="bioVitalLeft">Symbiosis: CONVERGED · Agree 100% · H16 d=0.00</span>
-              <span id="bioVitalRight">15 QR Organs + 5 Creative Organs · 0 MB Sentinel VRAM</span>
+              <span id="bioVitalRight">Organ 50 Live 48L X-Ray + Token MRI · 0 MB Sentinel VRAM</span>
             </div>
           </div>
         </aside>
@@ -1184,6 +1270,7 @@
                 <span class="pill GREEN" id="arbiterWinPill">L6: DUAL_SPECIES_CONFORMAL</span>
                 <button class="ghost-btn" id="btnLaw32Audit" onclick="runLaw32Audit()">Run 2,000-Path Law 32 Ville Audit</button>
                 <button class="primary-btn" id="btnLaw33Audit" onclick="runLaw33Audit()">Run 2,000-Path Law 33 Unknown-Shift Audit</button>
+                <button class="primary-btn purple" id="btnAblationAudit" onclick="runAblationChaosAudit()">Run Ablation &amp; Chaos Audit</button>
               </div>
             </div>
             <div class="sub-val" id="law32ArbiterSub" style="margin-bottom:8px">Priority Lattice: L1 Deterministic Receipt &gt; L2 Organ 47 Security &gt; L3 WireGuard ALERT &gt; L4 Closed-Loop Drift &gt; L5 Sheaf H^1 &gt; L6 Law 32 Conformal</div>
@@ -2412,6 +2499,7 @@ async function sendMessage() {
   bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Sensing Qwen4-35B (GPU) + Mamba-370M (CPU BF16)...</div>`;
   if (typeof setBioPipelineStep === 'function') setBioPipelineStep('sense');
   if (typeof setBioTheme === 'function') setBioTheme('sensing', 'DUAL-SPECIES SENSING');
+  if (typeof resetTurnTokenMRI === 'function') resetTurnTokenMRI();
   const recWrap = document.createElement('div');
   aMsg.appendChild(memSlot); aMsg.appendChild(thinkSlot); aMsg.appendChild(organSlot); aMsg.appendChild(visualSlot); aMsg.appendChild(bodyEl); aMsg.appendChild(recWrap);
   chatCol.appendChild(aMsg);
@@ -2513,6 +2601,11 @@ async function sendMessage() {
             appendVisualCard(visualSlot, payload.visual, payload.organ);
             scrollToBottom(false);
           }
+        } else if (ev === 'token_mri') {
+          if (typeof ingestLiveTokenMRI === 'function') ingestLiveTokenMRI(payload);
+        } else if (ev === 'mri_reflex') {
+          if (typeof setBioTheme === 'function') setBioTheme('tension', `IN-FLIGHT MRI REFLEX (TOK #${payload.token_idx})`);
+          microStatus.textContent = `Checking · In-flight uncertainty burst at tok #${payload.token_idx} (H=${payload.rolling_h_bits}b)`;
         } else if (ev === 'token') {
           if (typeof emitBioSpark === 'function') emitBioSpark('token');
           if (thinkBox && !thinkClosed) {
@@ -2523,6 +2616,7 @@ async function sendMessage() {
           fullReply += payload.text; scheduleRender();
         } else if (ev === 'done') {
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('seal');
+          if (typeof syncLivingOrganism === 'function') syncLivingOrganism(payload);
           if (thinkBox && !thinkClosed) { thinkClosed = true; if (thinkTitle) thinkTitle.textContent = `Law 27 Reasoning Trace (${fullThought.length} chars)`; }
           flushRender(true);
           if (lastTelemetry) {
@@ -3409,6 +3503,38 @@ async function runLaw33Audit() {
   } finally { btn.disabled = false; btn.textContent = 'Run 2,000-Path Law 33 Unknown-Shift Audit'; }
 }
 
+async function runAblationChaosAudit() {
+  const btn = document.getElementById('btnAblationAudit');
+  const out = document.getElementById('law32AuditOut');
+  if (!btn || !out) return;
+  btn.disabled = true; btn.textContent = 'Running Ablation + 5-Fault Chaos...';
+  try {
+    const r = await fetch('/api/audit/ablation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json();
+    if (d.ok && d.audit) {
+      const a = d.audit;
+      const ch = a.graceful_degradation_chaos || {};
+      const ns = a.north_star_scorecard || {};
+      const rowsHtml = (a.layer_ablations || []).map((x) =>
+        `<div style="font-family:var(--mono);font-size:11px;color:#cbd5e1;margin-top:4px">` +
+          `<span class="pill ${x.verdict === 'KEEP_LOAD_BEARING' ? 'GREEN' : 'YELLOW'}">${escHtml(x.verdict)}</span> ` +
+          `<strong>${escHtml(x.layer)}</strong>: ${escHtml(x.ablation_delta)}` +
+        `</div>`
+      ).join('');
+      out.innerHTML =
+        `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">` +
+          `<span class="pill ${ch.all_graceful ? 'GREEN' : 'RED'}">Chaos Graceful Degradation: ${ch.n_passed}/${ch.n_faults} (${ch.elapsed_ms}ms)</span>` +
+          `<span class="pill SPEED">MATH-500: ${ns.math500_acc_pct}% | GSM8K: ${ns.gsm8k_acc_pct}%</span>` +
+          `<span class="pill ORGAN">TruthfulQA Brier: ${ns.truthfulqa_brier} (Fisher p=${ns.selective_split_fisher_p})</span>` +
+          `<span class="pill MUTED">SHA:${escHtml(a.audit_sha256)}</span>` +
+        `</div>${rowsHtml}`;
+    } else {
+      out.innerHTML = `<span class="pill RED">${escHtml(d.error || 'Ablation audit failed')}</span>`;
+    }
+    fetchStatus();
+  } finally { btn.disabled = false; btn.textContent = 'Run Ablation & Chaos Audit'; }
+}
+
 async function runTypedCompose(recipeId) {
   const out = document.getElementById('composeOut');
   if (!out) return;
@@ -3447,13 +3573,14 @@ inputEl.focus();
 window.addEventListener('focus', () => fetchStatus());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchStatus(); });
 
-/* ==================== v24.0 TRUE TELEMETRY-DRIVEN 3D LIVING ENDOSYMBIOTIC ORGANISM ==================== */
+/* ==================== v25.0 TRUE TELEMETRY-DRIVEN 3D LIVING ORGANISM + CORTEX X-RAY + TOKEN MRI ==================== */
 const ORG_SATELLITES = [
   { id: 'Organ16_PythonExec', short: 'O16 Py', kind: 'core' },
   { id: 'Organ17_SAT_CSP', short: 'O17 SAT', kind: 'core' },
   { id: 'Organ19_DirectedGraph', short: 'O19 Graph', kind: 'core' },
   { id: 'Organ20_SE3Kinematics', short: 'O20 SE3', kind: 'core' },
   { id: 'Organ30_TelemetryAudit', short: 'O30 Audit', kind: 'meta' },
+  { id: 'Organ50_CortexXRay', short: 'O50 X-Ray', kind: 'meta' },
   { id: 'Organ_21_ModularInverse', short: 'O21 ModInv', kind: 'qr' },
   { id: 'Organ_22_RationalAlgebra', short: 'O22 RatAlg', kind: 'qr' },
   { id: 'Organ_23_UnitsDimensions', short: 'O23 Units', kind: 'qr' },
@@ -3520,6 +3647,25 @@ const bioState = {
   waveAgree: Array(64).fill(0.96),
   waveSheaf: Array(64).fill(0.12),
   waveLaw33: Array(64).fill(0.04),
+  waveEntropy: Array(64).fill(0.06),
+  // v25.0 Organ 50 CORTEX Live 48-Layer X-Ray & Per-Token Logprob Entropy MRI state
+  cortexMri: null,
+  xrayLayer: 48,
+  xrayShowMpNull: true,
+  xrayAutoSweep: false,
+  xraySweepAccum: 0,
+  tokenEntropyRing: Array(80).fill(0),
+  tokenMarginRing: Array(80).fill(3.0),
+  tokenForkRing: Array(80).fill(false),
+  tokenTopCands: [],
+  tokenLastTok: '',
+  tokenLastH: 0,
+  tokenLastMargin: 0,
+  tokenCount: 0,
+  tokenForkCount: 0,
+  tokenRecentForks: [],
+  tokenMriSummary: null,
+  law33Mri: null,
 };
 
 function setBioTheme(theme, stateLabel) {
@@ -3551,6 +3697,197 @@ function setBioPipelineStep(step) {
 function setOrganismMode(m) {
   bioState.mode = m;
   document.querySelectorAll('.org-mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.orgmode === m));
+  const scrub = document.getElementById('xrayScrubberDock');
+  const tmri = document.getElementById('tokenMriOverlay');
+  const mpBtn = document.getElementById('btnMpNull');
+  const chip = document.getElementById('bioAnatomyChip');
+  if (scrub) scrub.classList.toggle('visible', m === 'xray3d');
+  if (tmri) tmri.classList.toggle('visible', m === 'token_mri');
+  if (mpBtn) mpBtn.style.display = m === 'xray3d' ? 'inline-block' : 'none';
+  if (chip) chip.style.display = (m === 'xray3d' || m === 'token_mri') ? 'none' : 'block';
+  if (m === 'xray3d') updateXrayScrubberReadout();
+  if (m === 'token_mri') { renderTokenMriHud(); drawTokenMriCanvas(); }
+}
+function toggleMpNullSphere() {
+  bioState.xrayShowMpNull = !bioState.xrayShowMpNull;
+  document.getElementById('btnMpNull')?.classList.toggle('active', bioState.xrayShowMpNull);
+}
+function setXrayLayer(val) {
+  const nL = Math.max(1, Number(bioState.cortexMri?.mamba_48l?.n_layers || 49)) - 1;
+  bioState.xrayLayer = Math.max(0, Math.min(nL, parseInt(val, 10) || 0));
+  const sl = document.getElementById('xrayLayerSlider');
+  if (sl) { sl.max = String(nL); sl.value = String(bioState.xrayLayer); }
+  updateXrayScrubberReadout();
+}
+function toggleXraySweep() {
+  bioState.xrayAutoSweep = !bioState.xrayAutoSweep;
+  document.getElementById('btnXraySweep')?.classList.toggle('active', bioState.xrayAutoSweep);
+}
+function updateXrayScrubberReadout() {
+  const lbl = document.getElementById('xrayLayerLabel');
+  const stats = document.getElementById('xrayLayerStats');
+  const mp = bioState.cortexMri?.mamba_48l;
+  const qp = bioState.cortexMri?.qwen_shell;
+  const maxL = Math.max(1, Number(mp?.n_layers || 49)) - 1;
+  const k = Math.max(0, Math.min(maxL, bioState.xrayLayer));
+  if (lbl) lbl.textContent = `LAYER L${k} / ${maxL}`;
+  if (!stats) return;
+  if (!mp || !Array.isArray(mp.norms) || !mp.norms.length) {
+    stats.innerHTML = '<span>Mamba 48L SVD: send any prompt or fire Organ 50 to scan live hidden states.</span><span>Qwen4 Thin Shell: ready</span>';
+    return;
+  }
+  const sp = mp.spectrum || {};
+  const nrm = mp.norms[k] ?? 0;
+  const vel = mp.velocities?.[k] ?? 0;
+  const curv = mp.curvatures_deg?.[k] ?? 0;
+  const sc = mp.sink_conc?.[k] ?? 0;
+  const sj = mp.sink_coords?.[k] ?? 0;
+  const qNorm = qp?.thin_shell_norm ?? 0;
+  const q1031 = ((qp?.sink_1031_frac ?? 0) * 100).toFixed(1);
+  const q1627 = ((qp?.sink_1627_frac ?? 0) * 100).toFixed(1);
+  stats.innerHTML =
+    `<span>L${k}: ||h||=${nrm} · vel=${vel} · curv=${curv}deg · sink j=${sj} (${(sc * 100).toFixed(1)}%)</span>` +
+    `<span>SVD PR=${sp.pr ?? '--'} vs MP Null=${sp.mp_null_pr ?? '--'} (<strong>${sp.tightness_vs_mp ?? '--'}x tighter</strong>, gamma=${sp.gamma_decay ?? '--'}) · Qwen ||q||=${qNorm} (j1031:${q1031}% j1627:${q1627}%)</span>`;
+}
+function resetTurnTokenMRI() {
+  bioState.tokenEntropyRing = Array(80).fill(0);
+  bioState.tokenMarginRing = Array(80).fill(3.0);
+  bioState.tokenForkRing = Array(80).fill(false);
+  bioState.tokenTopCands = [];
+  bioState.tokenLastTok = '';
+  bioState.tokenLastH = 0;
+  bioState.tokenLastMargin = 0;
+  bioState.tokenCount = 0;
+  bioState.tokenForkCount = 0;
+  bioState.tokenRecentForks = [];
+  renderTokenMriHud();
+  drawTokenMriCanvas();
+}
+function ingestLiveTokenMRI(step) {
+  if (!step) return;
+  const h = Number(step.h_bits || 0);
+  const m = Number(step.margin || 0);
+  const isFork = Boolean(step.is_fork);
+  bioState.tokenCount += 1;
+  bioState.tokenLastTok = String(step.tok || '');
+  bioState.tokenLastH = h;
+  bioState.tokenLastMargin = m;
+  if (Array.isArray(step.top_cands)) bioState.tokenTopCands = step.top_cands;
+  if (isFork) {
+    bioState.tokenForkCount += 1;
+    bioState.tokenRecentForks.push({ idx: step.idx || bioState.tokenCount, tok: bioState.tokenLastTok, h, m });
+    if (bioState.tokenRecentForks.length > 18) bioState.tokenRecentForks.shift();
+  }
+  bioState.tokenEntropyRing.push(h);
+  bioState.tokenEntropyRing.shift();
+  bioState.tokenMarginRing.push(Math.min(5.0, m));
+  bioState.tokenMarginRing.shift();
+  bioState.tokenForkRing.push(isFork);
+  bioState.tokenForkRing.shift();
+  bioState.waveEntropy.push(Math.max(0.02, Math.min(1.0, h / 2.6)));
+  bioState.waveEntropy.shift();
+
+  // Emit colored bifurcation spark inside the 3D Living Organism on high-entropy forks!
+  if (isFork) emitBioSpark('fork');
+  if (bioState.mode === 'token_mri') {
+    renderTokenMriHud();
+    drawTokenMriCanvas();
+  }
+}
+function renderTokenMriHud() {
+  const tokEl = document.getElementById('tmriTokBadge');
+  const hEl = document.getElementById('tmriEntropyPill');
+  const mEl = document.getElementById('tmriMarginPill');
+  const fEl = document.getElementById('tmriForkPill');
+  const lEl = document.getElementById('tmriLaw33Pill');
+  const barsEl = document.getElementById('tmriBars');
+  const tapeEl = document.getElementById('tmriForkTape');
+  if (!barsEl) return;
+  const dispTok = bioState.tokenLastTok ? JSON.stringify(bioState.tokenLastTok) : 'awaiting stream';
+  if (tokEl) tokEl.textContent = `Tok #${bioState.tokenCount}: ${dispTok}`;
+  if (hEl) {
+    hEl.textContent = `H_t: ${bioState.tokenLastH.toFixed(2)}b`;
+    hEl.className = `pill ${bioState.tokenLastH >= 1.35 ? 'RED' : (bioState.tokenLastH >= 0.75 ? 'YELLOW' : 'GREEN')}`;
+  }
+  if (mEl) mEl.textContent = `Margin: ${bioState.tokenLastMargin.toFixed(2)}`;
+  const fRate = bioState.tokenCount > 0 ? Math.round((bioState.tokenForkCount / bioState.tokenCount) * 100) : 0;
+  if (fEl) {
+    fEl.textContent = `Forks: ${bioState.tokenForkCount} (${fRate}%)`;
+    fEl.className = `pill ${fRate >= 35 ? 'YELLOW' : 'MUTED'}`;
+  }
+  const lm = bioState.law33Mri;
+  if (lEl && lm) {
+    lEl.textContent = `L33 MRI: ${Number(lm.e_val ?? 1).toFixed(2)}/${Number(lm.ville_threshold ?? 25).toFixed(0)} (${lm.status || 'CALM'})`;
+    lEl.className = `pill ${lm.status === 'ALARM_RUPTURE' ? 'RED' : 'ORGAN'}`;
+  }
+  const cands = bioState.tokenTopCands || [];
+  if (cands.length) {
+    const isFork = bioState.tokenLastH >= 1.35 || bioState.tokenLastMargin <= 0.35;
+    barsEl.innerHTML = cands.slice(0, 5).map((c) => {
+      const pct = Math.max(0.5, Math.min(100, Number(c.p || 0) * 100));
+      const lbl = String(c.tok || '').replace(/\n/g, '\\n').replace(/^\s+$/, '(space)');
+      return `<div class="tmri-bar-row">` +
+        `<span class="tmri-tok-lbl" title="${escHtml(c.tok || '')}">${escHtml(lbl || '(tok)')}</span>` +
+        `<div class="tmri-bar-track"><div class="tmri-bar-fill ${isFork ? 'fork' : ''}" style="width:${pct.toFixed(1)}%"></div></div>` +
+        `<span style="text-align:right;color:${isFork ? '#fde68a' : '#7dd3fc'}">${pct.toFixed(1)}%</span>` +
+      `</div>`;
+    }).join('');
+  }
+  if (tapeEl) {
+    tapeEl.innerHTML = bioState.tokenRecentForks.length
+      ? bioState.tokenRecentForks.slice().reverse().map((f) =>
+          `<span class="tmri-fork-chip">#${f.idx} ${escHtml(JSON.stringify(f.tok))} (H=${f.h.toFixed(2)}b, dz=${f.m.toFixed(2)})</span>`
+        ).join('')
+      : '<span style="color:var(--muted)">No high-entropy bifurcation forks detected yet this turn.</span>';
+  }
+}
+function drawTokenMriCanvas() {
+  const c = document.getElementById('tokenMriCanvas');
+  if (!c || bioState.mode !== 'token_mri') return;
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height, pL = 30, pR = 10, pT = 12, pB = 18;
+  const pw = W - pL - pR, ph = H - pT - pB;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#03060e'; ctx.fillRect(0, 0, W, H);
+  // Fork alert dashed threshold at H_t = 1.35 bits (scale 0..3.0 bits)
+  const yFork = pT + (1 - Math.min(1, 1.35 / 3.0)) * ph;
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.52)';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(pL, yFork); ctx.lineTo(pL + pw, yFork); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#fbbf24'; ctx.font = '9px monospace';
+  ctx.fillText('1.35b', 2, yFork + 3);
+  ctx.fillStyle = '#64748b';
+  ctx.fillText('3.0b', 4, pT + 6);
+  ctx.fillText('0.0', 6, pT + ph);
+
+  const n = bioState.tokenEntropyRing.length;
+  // Vertical fork beacons
+  for (let i = 0; i < n; i++) {
+    if (!bioState.tokenForkRing[i]) continue;
+    const x = pL + (i / Math.max(1, n - 1)) * pw;
+    ctx.fillStyle = 'rgba(236, 72, 153, 0.20)';
+    ctx.fillRect(x - 2, pT, 4, ph);
+  }
+  // Margin curve (cyan, scaled 0..5.0)
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = pL + (i / Math.max(1, n - 1)) * pw;
+    const y = pT + (1 - Math.max(0, Math.min(1, bioState.tokenMarginRing[i] / 5.0))) * ph;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.58)'; ctx.lineWidth = 1.5; ctx.stroke();
+  // Entropy H_t curve (emerald -> amber -> pink)
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = pL + (i / Math.max(1, n - 1)) * pw;
+    const y = pT + (1 - Math.max(0, Math.min(1, bioState.tokenEntropyRing[i] / 3.0))) * ph;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  const peakH = Math.max(...bioState.tokenEntropyRing);
+  ctx.strokeStyle = peakH >= 1.35 ? '#f472b6' : '#00f5c4';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
 }
 function toggleOrgSpin() {
   bioState.spin = !bioState.spin;
@@ -3637,6 +3974,20 @@ function syncLivingOrganism(d) {
     const cleanLvl = String(arb.winning_level).replace(/^L\d+_/, '').replace(/_/g, ' ');
     bioState.arbiterLevel = `L${arb.winning_rank} ${cleanLvl}`;
   }
+  const cm = d.cortex_mri || (d.sense && d.sense.cortex_mri) || null;
+  if (cm && cm.mamba_48l) {
+    bioState.cortexMri = cm;
+    const maxL = Math.max(1, Number(cm.mamba_48l.n_layers || 49)) - 1;
+    if (bioState.xrayLayer > maxL) bioState.xrayLayer = maxL;
+    updateXrayScrubberReadout();
+  }
+  if (d.token_mri_summary) {
+    bioState.tokenMriSummary = d.token_mri_summary;
+  }
+  if (d.law33_mri) {
+    bioState.law33Mri = d.law33_mri;
+    if (bioState.mode === 'token_mri') renderTokenMriHud();
+  }
 
   // Push live sample into ECG waveform ring buffers on real turns
   if (d.sense || sh) {
@@ -3667,11 +4018,15 @@ function syncLivingOrganism(d) {
   const chip = document.getElementById('bioAnatomyChip');
   if (chip) {
     const shortSh = bioState.sheafVerdict === 'HARMONIC_CONSENSUS' ? 'Harmonic' : (bioState.sheafVerdict === 'H1_OBSTRUCTION' ? 'H1 Trap' : 'Tension');
-    chip.textContent = `Qwen4 k=8 + Mamba-370M · Sheaf E=${bioState.sheafEnergy.toFixed(2)} (${shortSh}) · L32 w=${bioState.coronaWidth.toFixed(2)} · L33 E=${bioState.law33E.toFixed(2)}/${bioState.law33Ville.toFixed(0)} · ${bioState.arbiterLevel}`;
+    const sp = bioState.cortexMri?.mamba_48l?.spectrum;
+    const mriTag = sp && sp.pr ? ` · 48L PR=${sp.pr} (${sp.tightness_vs_mp}x MP)` : '';
+    chip.textContent = `Qwen4 k=8 + Mamba-370M · Sheaf E=${bioState.sheafEnergy.toFixed(2)} (${shortSh}) · L32 w=${bioState.coronaWidth.toFixed(2)} · L33 E=${bioState.law33E.toFixed(2)}/${bioState.law33Ville.toFixed(0)}${mriTag}`;
   }
   const vl = document.getElementById('bioVitalLeft');
   if (vl) {
-    vl.textContent = `Symbiosis: ${bioState.crossState} · Agree ${Math.round(bioState.agreeJs * 100)}% · H16 d=${bioState.dGeo.toFixed(2)} · Shift ${bioState.ssmShift.toFixed(2)}`;
+    const tm = bioState.tokenMriSummary;
+    const tokTag = tm && tm.n_tokens ? ` · Tok H=${tm.mean_entropy_bits}b (${tm.fork_count} forks)` : '';
+    vl.textContent = `Symbiosis: ${bioState.crossState} · Agree ${Math.round(bioState.agreeJs * 100)}% · H16 d=${bioState.dGeo.toFixed(2)}${tokTag}`;
   }
 }
 
@@ -3760,6 +4115,12 @@ function drawLivingOrganism(t) {
     const sc = fov / Math.max(40, fov + z2);
     return { x: cx + x1 * sc, y: cy + y2 * sc, z: z2, s: sc };
   };
+
+  if (bioState.mode === 'xray3d') {
+    drawCortexXRay3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC);
+    ctx.restore();
+    return;
+  }
 
   const isImmune = bioState.theme === 'immune';
   const isTension = bioState.theme === 'tension';
@@ -4009,16 +4370,17 @@ function drawLivingOrganism(t) {
     }
   });
 
-  // 9. Real-Time Token Neurotransmitter Sparks & Crystalline Merkle Shockwave Rings
+  // 9. Real-Time Token Neurotransmitter Sparks (with Amber-Magenta Bifurcation Forks!) & Crystalline Merkle Shockwave Rings
   for (let i = bioState.sparks.length - 1; i >= 0; i--) {
     const sp = bioState.sparks[i];
     sp.prog += sp.speed;
     if (sp.prog >= 1.0) { bioState.sparks.splice(i, 1); continue; }
-    const rr = R * 1.15 * sp.prog;
+    const rr = R * 1.18 * sp.prog;
     const p = proj(sp.dirX * rr, sp.dirY * rr, sp.dirZ * rr);
     ctx.beginPath();
-    ctx.arc(p.x, p.y, (1.0 - sp.prog) * 3.8 + 1.0, 0, Math.PI * 2);
-    ctx.fillStyle = sp.kind === 'thought' ? '#c084fccc' : (colA + 'dd');
+    const isForkSp = sp.kind === 'fork';
+    ctx.arc(p.x, p.y, ((1.0 - sp.prog) * (isForkSp ? 5.6 : 3.8)) + 1.0, 0, Math.PI * 2);
+    ctx.fillStyle = isForkSp ? '#f472b6ee' : (sp.kind === 'thought' ? '#c084fccc' : (colA + 'dd'));
     ctx.fill();
   }
   for (let i = bioState.rings.length - 1; i >= 0; i--) {
@@ -4036,6 +4398,199 @@ function drawLivingOrganism(t) {
 
   ctx.restore();
   ctx.restore();
+}
+
+/* ==================== v25.0 CORTEX LIVE 3D SPECTRAL X-RAY & MARCHENKO-PASTUR NULL SPHERE ==================== */
+function drawCortexXRay3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC) {
+  const mp = bioState.cortexMri?.mamba_48l || null;
+  const sp = mp?.spectrum || null;
+  const qp = bioState.cortexMri?.qwen_shell || null;
+  const nL = mp?.n_layers || 49;
+
+  if (bioState.xrayAutoSweep && nL > 1) {
+    bioState.xraySweepAccum += 0.24;
+    if (bioState.xraySweepAccum >= 1.0) {
+      bioState.xraySweepAccum = 0;
+      const nextL = (bioState.xrayLayer + 1) % nL;
+      setXrayLayer(nextL);
+    }
+  }
+
+  const axes = Array.isArray(sp?.axes_3d) && sp.axes_3d.length === 3 ? sp.axes_3d : [1.0, 0.42, 0.26];
+  const rx = R * 1.24 * axes[0];
+  const ry = R * 1.24 * axes[1];
+  const rz = R * 1.24 * axes[2];
+
+  // 1. Matched Isotropic Marchenko-Pastur Random Null Sphere (Reference Null PR = L*D/(L+D))
+  if (bioState.xrayShowMpNull) {
+    const mpR = R * 1.24;
+    ctx.save();
+    ctx.setLineDash([3, 5]);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
+    ctx.lineWidth = 1.0;
+    for (let ring = -2; ring <= 2; ring++) {
+      const lat = (ring / 3) * (Math.PI * 0.46);
+      const cr = Math.cos(lat) * mpR, sy = Math.sin(lat) * mpR;
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const p = proj(Math.cos(a) * cr, sy, Math.sin(a) * cr);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    for (let m = 0; m < 4; m++) {
+      const lon = (m / 4) * Math.PI;
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const p = proj(Math.cos(a) * Math.cos(lon) * mpR, Math.sin(a) * mpR, Math.cos(a) * Math.sin(lon) * mpR);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    const mpTop = proj(0, -mpR * 1.08, 0);
+    ctx.font = '10px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+    ctx.textAlign = 'center';
+    ctx.fillText(`MARCHENKO-PASTUR RANDOM NULL (PR=${sp?.mp_null_pr ?? '45.85'})`, mpTop.x, Math.max(76, mpTop.y));
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 2. Real Live SVD Spectral Thin-Shell Ellipsoid (exact axes_3d from 49x1024 SVD)
+  for (let ring = -3; ring <= 3; ring++) {
+    const lat = (ring / 4) * (Math.PI * 0.48);
+    const cl = Math.cos(lat), sl = Math.sin(lat);
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const p = proj(Math.cos(a) * cl * rx, sl * ry, Math.sin(a) * cl * rz);
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = (ring === 0 ? colA : colB) + (ring === 0 ? '88' : '44');
+    ctx.lineWidth = ring === 0 ? 1.7 : 1.0;
+    ctx.stroke();
+  }
+  for (let m = 0; m < 6; m++) {
+    const lon = (m / 6) * Math.PI;
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const p = proj(Math.cos(a) * Math.cos(lon) * rx, Math.sin(a) * ry, Math.cos(a) * Math.sin(lon) * rz);
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = colC + '44';
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+  }
+
+  // Principal SVD Axes PC1 / PC2 / PC3
+  const axisDefs = [
+    [[rx * 1.15, 0, 0], [-rx * 1.15, 0, 0], colA, 'PC1'],
+    [[0, ry * 1.25, 0], [0, -ry * 1.25, 0], '#fbbf24', 'PC2'],
+    [[0, 0, rz * 1.35], [0, 0, -rz * 1.35], '#c084fc', 'PC3'],
+  ];
+  axisDefs.forEach(([a1, a2, col, lbl]) => {
+    const p1 = proj(a1[0], a1[1], a1[2]);
+    const p2 = proj(a2[0], a2[1], a2[2]);
+    ctx.beginPath(); ctx.moveTo(p2.x, p2.y); ctx.lineTo(p1.x, p1.y);
+    ctx.strokeStyle = col + '77'; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.font = '9.5px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = col; ctx.textAlign = 'center';
+    ctx.fillText(lbl, p1.x, p1.y - 5);
+  });
+
+  // 3. Real 49-Point 3D PCA Neural Trajectory Ribbon (L0 -> L48)
+  const traj = Array.isArray(sp?.traj_3d) && sp.traj_3d.length >= 3 ? sp.traj_3d : null;
+  if (traj) {
+    const pts3d = traj.map((pt, idx) => {
+      const p = proj(pt[0] * R * 1.12, pt[1] * R * 1.12, pt[2] * R * 1.12);
+      return { ...p, idx };
+    });
+    for (let i = 1; i < pts3d.length; i++) {
+      const frac = i / Math.max(1, pts3d.length - 1);
+      const segCol = frac < 0.33 ? '#00f5c4' : (frac < 0.67 ? '#38bdf8' : (frac < 0.88 ? '#c084fc' : '#fbbf24'));
+      ctx.beginPath();
+      ctx.moveTo(pts3d[i - 1].x, pts3d[i - 1].y);
+      ctx.lineTo(pts3d[i].x, pts3d[i].y);
+      ctx.strokeStyle = segCol + (i <= bioState.xrayLayer ? 'ee' : '44');
+      ctx.lineWidth = i <= bioState.xrayLayer ? 2.8 : 1.3;
+      ctx.stroke();
+    }
+    // Draw per-layer beads + peak curvature marker + active scrubber beacon L_k
+    const pkC = Number(mp?.peak_curvature_layer ?? -1);
+    const activeIdx = Math.max(0, Math.min(pts3d.length - 1, bioState.xrayLayer));
+    pts3d.forEach((p, idx) => {
+      const isAct = idx === activeIdx;
+      const isPeak = idx === pkC;
+      if (isPeak && !isAct) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5.2 * p.s, 0, Math.PI * 2);
+        ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.8; ctx.stroke();
+      }
+      if (isAct) {
+        const halo = 12 + Math.sin(t * 6.0) * 3.5;
+        ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.font = '10.5px ui-monospace, Consolas, monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        const curv = mp?.curvatures_deg?.[idx] ?? 0;
+        const sj = mp?.sink_coords?.[idx] ?? 0;
+        ctx.fillText(`L${idx} (${curv}deg | j=${sj})`, p.x + 12, p.y - 6);
+      } else if (idx % 4 === 0 || idx === 0 || idx === pts3d.length - 1) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.4 * p.s, 0, Math.PI * 2);
+        ctx.fillStyle = '#e2e8f0aa'; ctx.fill();
+      }
+    });
+  } else {
+    ctx.font = '12px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
+    ctx.textAlign = 'center';
+    ctx.fillText('Send any prompt or fire Organ 50 to stream live 48-layer SVD geometry', cx, cy + R * 0.72);
+  }
+
+  // 4. Qwen4 2048-d Thin-Shell Benign Sink Readout Badge + 48-Layer Curvature Mini-Scope
+  ctx.restore();
+  if (mp && Array.isArray(mp.curvatures_deg) && mp.curvatures_deg.length > 2) {
+    const sw = Math.min(220, cw * 0.38), sh = 54, sx = 24, sy = ch - sh - 18;
+    ctx.fillStyle = 'rgba(4, 8, 18, 0.82)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.rect(sx, sy, sw, sh); ctx.fill(); ctx.stroke();
+    ctx.font = '9px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'left';
+    ctx.fillText(`48L CURVATURE (Peak L${mp.peak_curvature_layer})`, sx + 6, sy + 11);
+    const maxC = Math.max(30, ...mp.curvatures_deg);
+    ctx.beginPath();
+    mp.curvatures_deg.forEach((cv, i) => {
+      const px = sx + 6 + (i / Math.max(1, mp.curvatures_deg.length - 1)) * (sw - 12);
+      const py = sy + sh - 6 - (cv / maxC) * (sh - 22);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.6; ctx.stroke();
+    const curX = sx + 6 + (bioState.xrayLayer / Math.max(1, mp.curvatures_deg.length - 1)) * (sw - 12);
+    ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(curX, sy + 14); ctx.lineTo(curX, sy + sh - 4); ctx.stroke();
+  }
+  if (qp && qp.dim) {
+    const bx = cw - 236, by = ch - 68;
+    ctx.fillStyle = 'rgba(4, 8, 18, 0.82)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.30)';
+    ctx.beginPath(); ctx.rect(bx, by, 212, 50); ctx.fill(); ctx.stroke();
+    ctx.font = '9.5px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = '#7dd3fc'; ctx.textAlign = 'left';
+    ctx.fillText(`QWEN4 ${qp.dim}-D SHELL ||q||=${qp.thin_shell_norm}`, bx + 8, by + 15);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(`Sinks j1031:${(qp.sink_1031_frac * 100).toFixed(1)}% j1627:${(qp.sink_1627_frac * 100).toFixed(1)}%`, bx + 8, by + 30);
+    ctx.fillStyle = '#86efac';
+    ctx.fillText(`Rolling PR=${qp.rolling_pr} (${qp.rolling_mp_tightness}x MP, n=${qp.rolling_n})`, bx + 8, by + 44);
+  }
 }
 
 function drawBioWaveform(t) {
@@ -4071,6 +4626,7 @@ function drawBioWaveform(t) {
   drawCurve(bioState.waveAgree, colA, 3.2);
   drawCurve(bioState.waveSheaf, '#fbbf24cc', 2.4);
   drawCurve(bioState.waveLaw33, colC, 1.8);
+  drawCurve(bioState.waveEntropy, '#f472b6cc', 4.1);
 }
 </script>
 </body>

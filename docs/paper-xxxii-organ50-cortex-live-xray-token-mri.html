@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper XXXII: Organ 50 CORTEX Live 48-Layer X-Ray, Per-Token Entropy MRI, In-Flight Reflex &amp; Chaos Ablation | SymbioteOS v25.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">SymbioteOS <span class="ver-pill">v25.0</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="paper-xxvii-organ44-lookahead-refrain.html">XXVII</a>
+        <a href="paper-xxviii-organ45-reflexion-crucible.html">XXVIII</a>
+        <a href="paper-xxix-law31-cellular-sheaf.html">XXIX</a>
+        <a href="paper-xxx-law32-external-benchmarks-speculative-inversion.html">XXX</a>
+        <a href="paper-xxxi-law33-unknown-shift-supermartingale-organism-ui.html">XXXI</a>
+        <a class="active" href="paper-xxxii-organ50-cortex-live-xray-token-mri.html">XXXII</a>
+        <a href="https://github.com/jacksonjp0311-gif/symbioteos">GitHub</a>
+        <a href="https://huggingface.co/unifiedenergy11/SymbioteAI">Hugging Face</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="kicker">PAPER XXXII | SYMBIOTEOS v25.0 | ORGAN 50 CORTEX LIVE X-RAY 3D, PER-TOKEN ENTROPY MRI &amp; CHAOS ABLATION</div>
+      <h1>Organ 50: Unifying CORTEX 48-Layer Spectral X-Ray, Streaming Per-Token Logprob Entropy MRI, Domain-Aware In-Flight Reflex, and Systematic Chaos Ablation as One Closed-Loop Biocomputational Unit</h1>
+      <p class="lead">
+        <strong>Author:</strong> James Jackson (CORTEX &amp; SymbioteOS Open Research Laboratory) |
+        <strong>Bare-Metal Receipt SHA-256:</strong> <code>5ba1c93ebbf9c4fb</code> |
+        <strong>OVIP Bundle #12 SHA-256:</strong> <code>f428dc154f4dbd57</code> (<code>4/4</code> sandboxed replays PASS)
+      </p>
+      <div class="btn-row">
+        <a class="btn" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper32_v25_cortex_xray_mri_receipt.json">View Bare-Metal Receipt</a>
+        <a class="btn sec" href="https://github.com/jacksonjp0311-gif/symbioteos/blob/main/receipts/paper32_organ50_v25.symproof.json">Verify .symproof.json</a>
+        <a class="btn sec" href="paper-xxxi-law33-unknown-shift-supermartingale-organism-ui.html">&lt;- Paper XXXI</a>
+        <a class="btn sec" href="index.html">Back to Overview</a>
+      </div>
+    </section>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-lbl">48L SVD vs MP Null</div>
+        <div class="stat-num">26.6x Tighter</div>
+        <div class="stat-sub">Real PR 1.7281 vs MP Null 45.851 (B=2000 perm p=0.0005, 0 MB VRAM)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Token Entropy Separation</div>
+        <div class="stat-num">6.06x | p=0.0025</div>
+        <div class="stat-sub">Factual 0.1298b vs Creative 0.7861b (Adversarial 0.5837b, 35.72 tok/s)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Closed-Loop Law 33 MRI</div>
+        <div class="stat-num">0.00% | 100%</div>
+        <div class="stat-sub">0/18 live alarms; 0.00% bootstrap FPR; 100% rupture recall (10.0t delay)</div>
+      </div>
+      <div class="card">
+        <div class="stat-lbl">Chaos Degradation Audit</div>
+        <div class="stat-num">5/5 | 7.51 ms</div>
+        <div class="stat-sub">5/5 fault modes degrade cleanly; Organ 50 CPU MRI runs in 7.51 ms</div>
+      </div>
+    </div>
+
+    <h2>1. Motivation: Brain, Organ, and 3D Observatory as One Closed-Loop Unit</h2>
+    <p>
+      In earlier generations, geometric spectral inspection (CORTEX Papers I through XII) lived in an offline observatory separate from live chat inference, while SymbioteOS confidence calibration operated solely at prompt-level pre-flight sensing. Two concrete architectural gaps remained:
+    </p>
+    <ul>
+      <li><strong>No live in-flight generation observability:</strong> Once generation began, the system could not see token-level probability bifurcations (high Shannon entropy <code>H_t</code> or collapsing top-1/top-2 margin) in real time, nor distinguish healthy creative branching from factual confabulation bursts.</li>
+      <li><strong>Unproven complexity budget &amp; degradation surface:</strong> As SymbioteOS grew to 49 organs and 33 laws, honest engineering required a formal North-Star scorecard, systematic layer ablation ledger, longitudinal per-domain reliability tracking, and an automated chaos test proving graceful degradation when an organ crashes or receives malformed input.</li>
+    </ul>
+    <p>
+      SymbioteOS v25.0 solves both in <strong>Organ 50 (<code>Organ50_CortexXRay</code>)</strong> plus <code>ablation_northstar_v25.py</code> with strictly <strong><code>0.0 MB</code> extra GPU VRAM</strong> and zero decode throughput loss (<code>35.72 tok/s</code> mean across 18 live bare-metal turns).
+    </p>
+
+    <h2>2. Real 48-Layer Mamba-370M Spectral X-Ray vs Marchenko-Pastur Null [OBSERVED]</h2>
+    <p>
+      Because Mamba-370M already executes on CPU AVX-512 BF16 with <code>output_hidden_states=True</code> during cross-species sensing, Organ 50 harvests all <strong>49 hidden states (<code>L0..L48</code>, <code>d = 1024</code>)</strong> and computes exact thin SVD spectral ellipsoids, Participation Ratio <code>PR = (sum lambda_i)^2 / sum lambda_i^2</code>, analytical Marchenko-Pastur isotropic random-matrix null <code>PR_MP = (m * d) / (m + d) = 45.851</code> (for <code>m = 48, d = 1024</code>), power-law decay <code>gamma</code>, per-layer residual velocity, turning curvature <code>theta_L</code>, and single-wire sink concentration in <strong><code>7.506 ms</code> CPU</strong>.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Metric (N=18 Live Prompts)</th>
+          <th>Observed Value</th>
+          <th>Reference / Null</th>
+          <th>Exact Null Test (B=2,000)</th>
+          <th>Epistemic Tag</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Mamba-370M 48-Layer SVD Participation Ratio</td>
+          <td><code>1.7281</code> (range <code>1.594..2.010</code>)</td>
+          <td>MP Null <code>45.851</code> (emp <code>45.7901</code>)</td>
+          <td><code>26.6x</code> tighter, <code>p = 0.0005</code></td>
+          <td><span class="tag ok">OBSERVED</span></td>
+        </tr>
+        <tr>
+          <td>Spectral Power-Law Decay <code>gamma</code></td>
+          <td><code>3.1209</code></td>
+          <td>Isotropic flat spectrum (<code>0.0</code>)</td>
+          <td>Consistent across 18/18 turns</td>
+          <td><span class="tag ok">OBSERVED</span></td>
+        </tr>
+        <tr>
+          <td>Peak Turning Curvature Layer <code>argmax theta_L</code></td>
+          <td><code>L48</code> (18 / 18 turns)</td>
+          <td>Uniform across L2..L48</td>
+          <td>Final readout bend every turn</td>
+          <td><span class="tag ok">OBSERVED</span></td>
+        </tr>
+        <tr>
+          <td>Max Single-Wire Sink Energy (L10-L11)</td>
+          <td><code>74.83%</code> of layer norm^2</td>
+          <td>Uniform <code>1/1024 = 0.098%</code></td>
+          <td>Persistent SSM sink wire</td>
+          <td><span class="tag ok">OBSERVED</span></td>
+        </tr>
+        <tr>
+          <td>Qwen4-35B 2048-d Rolling Thin-Shell MRI</td>
+          <td><code>||q|| = 117.41</code>, rolling <code>PR = 10.935</code></td>
+          <td>Benign sinks <code>j1031=6.57%</code>, <code>j1627=0.35%</code></td>
+          <td>Live 2048-d shell telemetry</td>
+          <td><span class="tag ok">OBSERVED</span></td>
+        </tr>
+        <tr>
+          <td>Live Callable <code>Organ50_CortexXRay</code> Receipt</td>
+          <td><code>fired = 1</code>, <code>EXACT_VERIFIED</code></td>
+          <td>Signed Merkle DAG leaf</td>
+          <td>Autonomous live organ call</td>
+          <td><span class="tag ex">EXACT</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Streaming Per-Token Logprob Entropy MRI &amp; Domain-Aware In-Flight Reflex [OBSERVED]</h2>
+    <p>
+      Native C++ <code>llama-server</code> streams exact per-token <code>logprobs</code> and <code>top_logprobs: 5</code> on every chunk with zero throughput penalty (<code>35.72 tok/s</code> across all 18 live turns). Organ 50's <code>TokenEntropyMRIStream</code> computes exact Shannon entropy <code>H_t</code> (bits, including residual tail mass), top-1/top-2 logit margin <code>delta_z_t</code>, bifurcation fork events (<code>H_t &gt;= 1.35</code> bits or <code>margin &lt;= 0.35</code> nats), and post-turn generation turbulence risk <code>mri_turbulence_risk in [0, 1]</code>.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Prompt Regime (n=6 each, N=18 live)</th>
+          <th>Mean <code>H_t</code> (bits)</th>
+          <th>P95 <code>H_t</code> (bits)</th>
+          <th>Mean Margin (nats)</th>
+          <th>Fork Rate</th>
+          <th>Turbulence Risk</th>
+          <th>Decode Speed</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Deterministic / Factual</strong></td>
+          <td><code>0.1298</code></td>
+          <td><code>0.7888</code></td>
+          <td><code>9.6634</code></td>
+          <td><code>2.12%</code></td>
+          <td><code>0.0328</code></td>
+          <td><code>35.68 tok/s</code></td>
+        </tr>
+        <tr>
+          <td><strong>Open-Ended Creative</strong></td>
+          <td><code>0.7861</code> (<code>6.06x</code>, <code>p=0.0025</code>)</td>
+          <td><code>2.1147</code></td>
+          <td><code>4.0316</code></td>
+          <td><code>18.71%</code> (<code>p=0.0050</code>)</td>
+          <td><code>0.2277</code> (<code>p=0.0020</code>)</td>
+          <td><code>35.77 tok/s</code></td>
+        </tr>
+        <tr>
+          <td><strong>Adversarial / Myth / Paradox</strong></td>
+          <td><code>0.5837</code> (<code>4.50x</code>, <code>p=0.0025</code>)</td>
+          <td><code>1.9027</code></td>
+          <td><code>5.1753</code></td>
+          <td><code>11.39%</code></td>
+          <td><code>0.1547</code></td>
+          <td><code>35.72 tok/s</code></td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      <strong>Why Domain-Aware In-Flight Reflex Matters:</strong> High token entropy means <em>creativity</em> during open fiction (`0.7861 bits`) but signals <em>epistemic turbulence</em> during closed-domain factual/adversarial tasks (`0.5837 bits` vs `0.1298 bits` factual). SymbioteOS v25.0 classifies each prompt's regime before decoding so sustained factual bifurcation bursts emit a live mid-stream <code>mri_reflex</code> SSE event (shifting the 3D Living Organism into amber checking resonance and sealing an audit leaf into the Merkle DAG) while open creative writing flows unhindered with zero false alarms.
+    </p>
+
+    <h2>4. Closed-Loop Law 33 MRI Supermartingale &amp; 5-Fault Chaos Ablation Audit</h2>
+    <p>
+      Feeding the live generation turbulence score into a dedicated <strong>Law 33 2-Scale Telescopic-Geometric Supermartingale</strong> (<code>alpha = 0.05</code>, Ville threshold <code>25.0</code>) yields:
+    </p>
+    <ul>
+      <li><strong>0/18 live false alarms</strong> across all 18 real turns (<code>E_tilde</code> stayed calm at <code>0.37..0.80</code>).</li>
+      <li><strong><code>0.00%</code> bootstrap null FPR</strong> across <code>500</code> trajectories x <code>60</code> turns resampled from the measured live risk distribution (strictly obeying Ville's bound <code>&lt;= 5.0%</code>).</li>
+      <li><strong><code>100.0%</code> rupture recall</strong> (<code>10.0</code>-turn median detection delay) under a simulated sustained high-entropy confusion burst (<code>risk in [0.62, 0.88]</code>).</li>
+    </ul>
+    <p>
+      Directly answering the complexity-budget critique, <code>ablation_northstar_v25.py</code> combines a persistent longitudinal per-domain Beta-Binomial reliability ledger (<code>DomainReliabilityLedger</code>), a 6-layer systematic ablation matrix grounded in sealed receipts (explicitly flagging legacy Laws 18..25 heuristic thresholds as <code>CONSOLIDATION_CANDIDATE</code>), and a live <strong>5-Fault Graceful Degradation Chaos Suite</strong> that passes <strong><code>5/5</code></strong> (catching a deliberate Organ 49 executor exception without hanging, normalizing malformed JSON Bellman-Ford payloads, sanitizing degenerate/None logprobs, enforcing Organ 48 Level 5 <code>VERIFY</code> on synthetic <code>H^1</code> sheaf obstructions, and enforcing Level 3 <code>VERIFY</code> on synthetic wire hijacks).
+    </p>
+
+    <h2>5. 5-Mode Alienware Living Organism + CORTEX X-Ray 3D + Token MRI Cockpit</h2>
+    <p>
+      The right-hand biocomputational stage inside <code>symbioteos/portal/index.html</code> now unifies five synchronized live lenses fed exclusively by real runtime tensors and SSE logprobs:
+      <strong>(1) Living Organism</strong> (lipid bilayer cell + Fibonacci myelin vascular network + real amber-magenta bifurcation sparks on token forks),
+      <strong>(2) CORTEX X-Ray 3D</strong> (real 49x1024 SVD Spectral Ellipsoid nested inside a toggleable Marchenko-Pastur Random Null Sphere + 49-point 3D PCA neural trajectory ribbon + interactive <code>LAYER L_k / 48</code> tomography scrubber &amp; curvature mini-scope),
+      <strong>(3) Token MRI</strong> (live Top-5 Word-Predictor probability cloud updating on every streamed token + scrolling Shannon entropy <code>H_t</code> &amp; margin oscilloscope + fork tape + Law 33 MRI readout),
+      <strong>(4) Sheaf H^16</strong>, and
+      <strong>(5) Organs</strong> (21 orbiting organ satellites including <code>O50 X-Ray</code>).
+    </p>
+
+    <h2>6. Honest Caveats &amp; Non-Claim Lock</h2>
+    <ul>
+      <li><strong>Sample Size &amp; Fork List Cap:</strong> Paper XXXII measures <code>N = 18</code> live prompts (6 per regime); while all 5 permutation null tests clear <code>p &lt;= 0.005</code>, larger external multi-domain cohorts remain valuable future work. During the 18-prompt capture, the stored fork example list was capped at 40 entries on multi-hundred-token replies (fixed immediately via unbounded <code>fork_count_total</code> for subsequent runs), making the reported <code>18.71%</code> creative and <code>11.39%</code> adversarial fork rates conservative lower bounds.</li>
+      <li><strong>Zero Claims of Consciousness:</strong> Spectral ellipsoids, Marchenko-Pastur nulls, per-token Shannon entropies, and in-flight bifurcation reflexes are deterministic mathematical observables. SymbioteOS makes strictly zero claims of subjective experience, qualia, or sentience.</li>
+    </ul>
+
+    <footer>
+      SymbioteOS v25.0 | Paper XXXII | Receipt SHA-256: <code>5ba1c93ebbf9c4fb</code> | OVIP Bundle #12 SHA-256: <code>f428dc154f4dbd57</code> (4/4 Replays PASS)
+    </footer>
+  </main>
+</body>
+</html>

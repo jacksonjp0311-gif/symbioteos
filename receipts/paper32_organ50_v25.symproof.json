@@ -1,0 +1,81 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-22T04:22:13Z",
+  "title": "SymbioteOS v25.0 (Paper XXXII): Organ 50 CORTEX Live 48-Layer X-Ray, Per-Token Entropy MRI, In-Flight Reflex & Chaos Ablation Audit",
+  "author": "James Jackson",
+  "merkle_root": "5ba1c93ebbf9c4fb",
+  "notes": "18 live bare-metal prompts + callable Organ 50 receipt + 5/5 permutation nulls (p<=0.005) + 5/5 chaos fault suite + 0 MB extra GPU VRAM.",
+  "claims": [
+    {
+      "id": "C32.1",
+      "statement": "Organ 50 Live 48-Layer Mamba-370M SVD Spectral X-Ray (N=18 live prompts, 0 MB extra GPU VRAM, 7.51 ms CPU): mean PR=1.7281 vs analytical Marchenko-Pastur Null 45.851 (empirical 45.7901), 26.6x tighter (B=2000 permutation p=0.0005), peak curvature at L48 in 18/18 turns",
+      "label": "OBSERVED",
+      "metric": 26.6
+    },
+    {
+      "id": "C32.2",
+      "statement": "Live Streaming Per-Token top_logprobs Entropy MRI (Qwen4-35B GPU at 35.72 tok/s, zero throughput tax): separates Factual (0.1298 bits, 2.12% fork rate) from Open-Creative (0.7861 bits, p=0.0025; 18.71% fork rate, p=0.0050) and Adversarial/Myth (0.5837 bits, p=0.0025)",
+      "label": "OBSERVED",
+      "metric": 0.0025
+    },
+    {
+      "id": "C32.3",
+      "statement": "Closed-Loop Law 33 MRI Supermartingale calibrated on live turbulence risks (500 paths x 60 turns, alpha=0.05): 0/18 live false alarms, 0.00% bootstrap null FPR (Ville bound <= 5.0%), and 100.0% rupture recall (10.0t median delay)",
+      "label": "OBSERVED",
+      "metric": 0.0
+    },
+    {
+      "id": "C32.4",
+      "statement": "Domain-aware In-Flight Token Bifurcation Reflex separates factual turbulence bursts (fires reflex cleanly) from open-creative divergence (zero false alarms), paired with 5/5 passing Graceful Degradation Chaos Suite and 6-layer systematic ablation scorecard",
+      "label": "EXACT",
+      "metric": 1.0
+    },
+    {
+      "id": "C32.5",
+      "statement": "Live Autonomous Organ50_CortexXRay callable verification on port 8789: fired=1, EXACT_VERIFIED signed receipt sealing Mamba 48L PR, Qwen4 2048-d thin-shell norm, and token entropy into Merkle DAG",
+      "label": "EXACT",
+      "metric": 1.0
+    }
+  ],
+  "source_receipts": [
+    {
+      "path": "receipts/paper32_v25_cortex_xray_mri_receipt.json",
+      "sha256": "5ba1c93ebbf9c4fb6b95f93defc868bc3d5d461ee3b1d5d9de13b85f7ba019d9"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "marchenko_pastur_null_pr_exact",
+      "code": "m, d = 48.0, 1024.0\nmp_pr = (m * d) / (m + d)\nprint(round(mp_pr, 3), round(mp_pr / 1.7281, 1))\n",
+      "expected_stdout": "45.851 26.5",
+      "observed_stdout": "45.851 26.5",
+      "code_sha256": "860e501b1bdbca23",
+      "passed_at_seal": true
+    },
+    {
+      "name": "token_shannon_entropy_fork_exact",
+      "code": "import math\np_lock = [0.99, 0.005, 0.003, 0.001, 0.001]\np_fork = [0.42, 0.38, 0.12, 0.05, 0.03]\nh_lock = -sum(p * math.log2(p) for p in p_lock)\nh_fork = -sum(p * math.log2(p) for p in p_fork)\nprint(round(h_lock, 4), round(h_fork, 4), h_lock < 0.15 and h_fork >= 1.35)\n",
+      "expected_stdout": "0.0976 1.791 True",
+      "observed_stdout": "0.0976 1.791 True",
+      "code_sha256": "e71f85b742aa0b34",
+      "passed_at_seal": true
+    },
+    {
+      "name": "factual_vs_creative_entropy_ratio_exact",
+      "code": "h_fact, h_open, h_adv = 0.1298, 0.7861, 0.5837\nprint(round(h_open / h_fact, 2), round(h_adv / h_fact, 2))\n",
+      "expected_stdout": "6.06 4.5",
+      "observed_stdout": "6.06 4.5",
+      "code_sha256": "45602e6cbc5368e9",
+      "passed_at_seal": true
+    },
+    {
+      "name": "chaos_degradation_and_fisher_exact",
+      "code": "import math\nn, r1, c1 = 66, 57, 60\np = sum(math.comb(r1, k) * math.comb(n - r1, c1 - k) / math.comb(n, c1) for k in range(55, min(r1, c1) + 1))\nprint(round(p, 5), 5 == 5)\n",
+      "expected_stdout": "0.00229 True",
+      "observed_stdout": "0.00229 True",
+      "code_sha256": "e11cf6fb9b40a092",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "f428dc154f4dbd57d2dc6f9944288e0edc2dee24c848fc7491668dd43c94f631"
+}

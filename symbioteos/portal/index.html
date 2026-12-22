@@ -1045,21 +1045,32 @@
   .m-step.st-ABSTAIN { border-top-color: var(--red); }
   .m-assim { margin-top: 14px; padding: 15px 18px; border-radius: 13px; background: linear-gradient(135deg, rgba(34, 197, 94, 0.10), rgba(99, 102, 241, 0.12)); border: 1px solid rgba(34, 197, 94, 0.36); }
   .empty-note { font-size: 12.5px; color: var(--muted); padding: 10px 4px; }
-  /* Subtle Bidirectional Typing Nutrient Flow + Post-Run User Next Predictor (v29.0) */
+  /* Subtle Bidirectional Typing Nutrient Flow + Intellect-Absorption Next Predictor (v29.0) */
   #nutrientFlowCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 44; }
   @media (prefers-reduced-motion: reduce) { #nutrientFlowCanvas { display: none; } }
   .dock.nutrient-return { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-2, #38bdf8) 48%, transparent), 0 0 20px color-mix(in srgb, var(--accent-2, #38bdf8) 20%, transparent); }
-  .next-pred-bar { display: none; flex-direction: column; gap: 6px; width: 100%; max-width: 780px; margin: 0 auto 8px; padding: 0 2px; animation: predRise 0.32s var(--ease) both; }
+  .dock.intellect-absorbed { border-color: color-mix(in srgb, var(--accent, #00f5c4) 72%, #fff 14%) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #00f5c4) 62%, transparent), 0 0 28px color-mix(in srgb, var(--accent, #00f5c4) 30%, transparent), inset 0 0 18px color-mix(in srgb, var(--accent-2, #38bdf8) 18%, transparent); transition: box-shadow 0.28s var(--ease), border-color 0.28s var(--ease); }
+  .next-pred-bar { display: none; flex-direction: column; gap: 6px; width: 100%; max-width: 780px; margin: 0 auto 8px; padding: 0 2px; animation: predRise 0.34s var(--ease) both; }
   .next-pred-bar.show { display: flex; }
-  @keyframes predRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes predRise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
   .next-pred-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--muted); padding: 0 4px; letter-spacing: 0.02em; }
-  .next-pred-list { display: flex; flex-wrap: wrap; gap: 6px; }
-  .next-pred-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 6px 11px; border-radius: 999px; background: rgba(11, 18, 34, 0.72); border: 1px solid rgba(148, 163, 184, 0.20); color: #dbe7f5; font-size: 12px; line-height: 1.25; cursor: pointer; text-align: left; backdrop-filter: blur(10px); transition: border-color 0.2s var(--ease), background 0.2s var(--ease), transform 0.2s var(--ease); }
-  .next-pred-chip:hover { border-color: color-mix(in srgb, var(--accent, #38bdf8) 55%, transparent); background: rgba(15, 25, 48, 0.88); transform: translateY(-1px); }
-  .next-pred-tag { font-family: var(--mono); font-size: 10px; color: var(--accent, #38bdf8); opacity: 0.85; white-space: nowrap; }
-  .next-pred-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 440px; }
-  .next-pred-go { font-size: 11px; opacity: 0.65; padding-left: 2px; }
-  .next-pred-chip:hover .next-pred-go { opacity: 1; color: var(--accent, #38bdf8); }
+  .next-pred-list { display: flex; flex-wrap: wrap; gap: 7px; }
+  .next-pred-chip { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 12px; border-radius: 999px; background: rgba(11, 18, 34, 0.76); border: 1px solid rgba(148, 163, 184, 0.22); color: #dbe7f5; font-size: 12px; line-height: 1.25; cursor: pointer; text-align: left; backdrop-filter: blur(12px); transition: border-color 0.22s var(--ease), background 0.22s var(--ease), box-shadow 0.25s var(--ease), transform 0.28s var(--ease), opacity 0.28s var(--ease), filter 0.28s var(--ease); }
+  .next-pred-chip::before { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 20%, color-mix(in srgb, var(--accent, #00f5c4) 22%, transparent) 50%, transparent 80%); transform: translateX(-120%); transition: transform 0.65s var(--ease); pointer-events: none; }
+  .next-pred-chip:hover::before, .next-pred-chip.selected::before { transform: translateX(120%); }
+  .next-pred-chip:hover, .next-pred-chip:focus-visible, .next-pred-chip.selected { outline: none; border-color: color-mix(in srgb, var(--accent, #00f5c4) 72%, #fff 10%); background: rgba(14, 26, 52, 0.92); color: #f8fafc; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #00f5c4) 40%, transparent), 0 0 18px color-mix(in srgb, var(--accent, #00f5c4) 28%, transparent); transform: translateY(-1px); }
+  .next-pred-chip.absorbing { border-color: color-mix(in srgb, var(--accent, #00f5c4) 95%, #fff 30%); background: color-mix(in srgb, var(--accent, #00f5c4) 24%, rgba(10, 20, 42, 0.95)); box-shadow: 0 0 26px color-mix(in srgb, var(--accent, #00f5c4) 55%, transparent), 0 8px 24px color-mix(in srgb, var(--accent-2, #38bdf8) 38%, transparent); transform: translateY(24px) scale(0.84); opacity: 0; filter: blur(2px); pointer-events: none; }
+  .next-pred-chip.dimmed { opacity: 0.28; transform: scale(0.96); pointer-events: none; }
+  .next-pred-tag { font-family: var(--mono); font-size: 10px; color: var(--accent, #38bdf8); opacity: 0.92; white-space: nowrap; flex-shrink: 0; }
+  .next-pred-txt-wrap { position: relative; overflow: hidden; white-space: nowrap; max-width: 340px; flex: 0 1 auto; }
+  .next-pred-txt-wrap.is-overflow { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 16px), transparent 100%); }
+  .next-pred-txt-inner { display: inline-block; white-space: nowrap; will-change: transform; }
+  .next-pred-txt-wrap.is-overflow .next-pred-txt-inner { animation: predMarquee var(--scroll-dur, 9s) ease-in-out 1.1s infinite alternate; }
+  .next-pred-chip:hover .next-pred-txt-wrap.is-overflow .next-pred-txt-inner, .next-pred-chip.selected .next-pred-txt-wrap.is-overflow .next-pred-txt-inner { animation-duration: var(--scroll-dur-fast, 5.5s); }
+  @keyframes predMarquee { 0%, 12% { transform: translateX(0); } 88%, 100% { transform: translateX(var(--scroll-dx, -80px)); } }
+  @media (prefers-reduced-motion: reduce) { .next-pred-txt-wrap.is-overflow .next-pred-txt-inner { animation: none !important; } }
+  .next-pred-go { font-size: 11px; opacity: 0.7; padding-left: 2px; flex-shrink: 0; transition: transform 0.2s var(--ease), opacity 0.2s var(--ease), color 0.2s var(--ease); }
+  .next-pred-chip:hover .next-pred-go, .next-pred-chip.selected .next-pred-go { opacity: 1; color: var(--accent, #00f5c4); transform: translateY(-1px); }
 </style>
 </head>
 <body>
@@ -3115,6 +3126,121 @@ function onSendOrStop() { if (isStreaming) stopStreaming(); else sendMessage(); 
 function usePrompt(txt) { quickPop.classList.remove('open'); createPop?.classList.remove('open'); if (activeTab !== 'chat') switchTab('chat'); inputEl.value = txt; resizeInput(); sendMessage(); }
 function testOrganInChat(prompt) { switchTab('chat'); setTimeout(() => usePrompt(prompt), 80); }
 
+function spawnIntellectAbsorb(chipEl) {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const dock = document.getElementById('chatDock');
+  const org = document.getElementById('livingOrganismCanvas');
+  if (!chipEl || !dock) return;
+  const cr = chipEl.getBoundingClientRect();
+  const dr = dock.getBoundingClientRect();
+  const { c1, c2 } = _themeNutrientColors();
+
+  // 14 luminous intellect filaments sucked straight from the selected chip down into the chat dock
+  for (let i = 0; i < 14; i++) {
+    const frac = (i + 0.5) / 14;
+    const sx = cr.left + 14 + frac * Math.max(24, cr.width - 28);
+    const sy = cr.top + cr.height * 0.5 + (Math.random() - 0.5) * 6;
+    const ex = dr.left + dr.width * (0.28 + frac * 0.44) + (Math.random() - 0.5) * 26;
+    const ey = dr.top + dr.height * 0.5 + (Math.random() - 0.5) * 6;
+    const cx = (sx + ex) * 0.5 + (frac - 0.5) * 44;
+    const cy = (sy + ey) * 0.5 + 16 + Math.random() * 14;
+    if (nutrientParticles.length > 84) nutrientParticles.shift();
+    nutrientParticles.push({
+      dir: 'return',
+      sx, sy, cx, cy, ex, ey,
+      t: -i * 0.022,
+      spd: 0.032 + Math.random() * 0.012,
+      r: 1.9 + Math.random() * 1.4,
+      wobble: (Math.random() - 0.5) * 8,
+      phase: Math.random() * Math.PI * 2,
+      color: i % 2 === 0 ? c1 : c2,
+      alphaMax: 0.62,
+      detached: true,
+      trail: [],
+    });
+  }
+  // 5 resonant host-intellect threads arching from the chip into the 3D Living Organism
+  if (org && org.offsetParent !== null) {
+    const or = org.getBoundingClientRect();
+    for (let j = 0; j < 5; j++) {
+      const sx = cr.left + cr.width * (0.3 + j * 0.12);
+      const sy = cr.top + cr.height * 0.45;
+      const ex = or.left + or.width * 0.5 + (Math.random() - 0.5) * 42;
+      const ey = or.top + or.height * 0.48 + (Math.random() - 0.5) * 42;
+      nutrientParticles.push({
+        dir: 'feed',
+        sx, sy,
+        cx: (sx + ex) * 0.5,
+        cy: Math.min(sy, ey) - 65 - Math.random() * 35,
+        ex, ey,
+        t: -j * 0.04,
+        spd: 0.024 + Math.random() * 0.008,
+        r: 2.0 + Math.random() * 1.2,
+        wobble: (Math.random() - 0.5) * 12,
+        phase: Math.random() * Math.PI * 2,
+        color: j % 2 === 0 ? c1 : c2,
+        alphaMax: 0.54,
+        detached: false,
+        trail: [],
+      });
+    }
+  }
+  window.__nutrientStats.active = nutrientParticles.length;
+  if (!nutrientRafId) nutrientRafId = requestAnimationFrame(_stepNutrientFlow);
+}
+
+let absorbStreamTimer = null;
+let absorbDockTimer = null;
+function absorbPredictionIntoHost(btn, fullText, sendNow) {
+  const list = document.getElementById('nextPredList');
+  const dock = document.getElementById('chatDock');
+  const txt = String(fullText || '');
+  if (!txt) return;
+
+  btn.classList.add('selected', 'absorbing');
+  if (list) {
+    list.querySelectorAll('.next-pred-chip').forEach((el) => {
+      if (el !== btn) el.classList.add('dimmed');
+    });
+  }
+  spawnIntellectAbsorb(btn);
+  if (typeof bioState !== 'undefined') {
+    bioState.nutrientIntake = Math.min(1.0, (bioState.nutrientIntake || 0) + 0.36);
+    bioState.typingPulse = Math.min(1.0, (bioState.typingPulse || 0) + 0.45);
+  }
+  if (dock) {
+    dock.classList.add('intellect-absorbed');
+    clearTimeout(absorbDockTimer);
+    absorbDockTimer = setTimeout(() => dock.classList.remove('intellect-absorbed'), 680);
+  }
+
+  // Stream text smoothly into the chat bar as the energy filaments land
+  clearInterval(absorbStreamTimer);
+  const steps = Math.min(14, Math.max(5, Math.ceil(txt.length / 8)));
+  let stepIdx = 0;
+  setTimeout(() => {
+    absorbStreamTimer = setInterval(() => {
+      stepIdx += 1;
+      const cut = stepIdx >= steps ? txt.length : Math.ceil((stepIdx / steps) * txt.length);
+      inputEl.value = txt.slice(0, cut);
+      inputEl.style.height = 'auto';
+      inputEl.style.height = Math.min(220, Math.max(38, inputEl.scrollHeight)) + 'px';
+      prevComposerLen = inputEl.value.length;
+      updateTypingFocus();
+      if (stepIdx >= steps) {
+        clearInterval(absorbStreamTimer);
+        absorbStreamTimer = null;
+        hideNextPredictions();
+        if (sendNow && !isStreaming) sendMessage();
+        else {
+          inputEl.focus();
+          inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+        }
+      }
+    }, 18);
+  }, 90);
+}
+
 function hideNextPredictions() {
   const bar = document.getElementById('nextPredBar');
   if (bar) bar.classList.remove('show');
@@ -3131,19 +3257,23 @@ function renderNextPredictions(predData) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'next-pred-chip';
-    btn.title = `${p.rationale || 'Predicted from gathered history & live turn analysis'} (click to fill, click arrow to send)`;
+    btn.title = `${p.rationale || 'Predicted from gathered history & live turn analysis'} (click to absorb into bar, arrow to absorb & send)`;
     const pct = Math.round((Number(p.prob || 0)) * 100);
-    btn.innerHTML = `<span class="next-pred-tag">${escHtml(p.source || 'Next')} ${pct}%</span><span class="next-pred-txt">${escHtml(p.text || '')}</span><span class="next-pred-go" data-send="1" title="Send immediately">&#8593;</span>`;
+    btn.innerHTML =
+      `<span class="next-pred-tag">${escHtml(p.source || 'Next')} ${pct}%</span>` +
+      `<span class="next-pred-txt-wrap"><span class="next-pred-txt-inner">${escHtml(p.text || '')}</span></span>` +
+      `<span class="next-pred-go" data-send="1" title="Absorb &amp; send immediately">&#8593;</span>`;
     btn.addEventListener('pointerenter', () => {
-      if (typeof bioState !== 'undefined') bioState.typingPulse = Math.min(1.0, (bioState.typingPulse || 0) + 0.16);
+      btn.classList.add('selected');
+      if (typeof bioState !== 'undefined') bioState.typingPulse = Math.min(1.0, (bioState.typingPulse || 0) + 0.18);
+    });
+    btn.addEventListener('pointerleave', () => {
+      if (!btn.classList.contains('absorbing')) btn.classList.remove('selected');
     });
     btn.addEventListener('click', (ev) => {
+      if (btn.classList.contains('absorbing')) return;
       const sendNow = Boolean(ev.target?.dataset?.send === '1' || ev.shiftKey);
-      inputEl.value = String(p.text || '');
-      resizeInput();
-      hideNextPredictions();
-      if (sendNow && !isStreaming) sendMessage();
-      else inputEl.focus();
+      absorbPredictionIntoHost(btn, String(p.text || ''), sendNow);
     });
     list.appendChild(btn);
   });
@@ -3155,6 +3285,22 @@ function renderNextPredictions(predData) {
       : `Grounded in reply analysis + ${predData?.transitions_learned || 0} learned transitions`;
   }
   bar.classList.add('show');
+  // Measure overflowing prediction labels on the next paint frame and enable smooth gliding marquee
+  requestAnimationFrame(() => {
+    list.querySelectorAll('.next-pred-txt-wrap').forEach((wrap) => {
+      const inner = wrap.querySelector('.next-pred-txt-inner');
+      if (!inner) return;
+      const ov = inner.scrollWidth - wrap.clientWidth;
+      if (ov > 6) {
+        wrap.classList.add('is-overflow');
+        inner.style.setProperty('--scroll-dx', `-${ov + 18}px`);
+        const slowSec = Math.max(6.2, (ov + 45) / 26);
+        const fastSec = Math.max(3.6, (ov + 45) / 48);
+        inner.style.setProperty('--scroll-dur', `${slowSec.toFixed(2)}s`);
+        inner.style.setProperty('--scroll-dur-fast', `${fastSec.toFixed(2)}s`);
+      }
+    });
+  });
 }
 window.__renderNextPredictions = renderNextPredictions;
 

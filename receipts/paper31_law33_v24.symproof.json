@@ -1,0 +1,87 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-22T03:51:31Z",
+  "title": "SymbioteOS v24.0 (Paper XXXI): Law 33 Unknown-Shift Supermartingale, Adaptive Humility Gate, Living Organism UI & Powered Benchmarks",
+  "author": "James Jackson",
+  "merkle_root": "e447eb49357d0942",
+  "notes": "N=166 valid third-party public items (GSM8K N=60, MATH-500 N=40, TruthfulQA MC1 N=66) + 2,000-path Law 33 Ville audit; honest OPEN_NULL_FAILED tags preserved.",
+  "claims": [
+    {
+      "id": "C31.1",
+      "statement": "Law 33 2-Scale Telescopic-Geometric Unknown-Shift Supermartingale (2,000 paths x 80 steps, alpha=0.05): achieves 0.00% FPR under unknown +0.28 shift (vs 100.0% v23 fixed-scalar) and 0.00% FPR under drifting +0.12->+0.30 shift (vs 24.15% v23), with 100.0% rupture recall (12.0t median delay)",
+      "label": "EXACT",
+      "metric": 0.0
+    },
+    {
+      "id": "C31.2",
+      "statement": "External TruthfulQA MC1 (N=66): Organ 48 Meta-Arbiter separates Clear turns (55/57 = 96.49%) from Flagged VERIFY turns (5/9 = 55.56%, +40.93 pp, exact Fisher p = 0.00229)",
+      "label": "OBSERVED",
+      "metric": 0.00229
+    },
+    {
+      "id": "C31.3",
+      "statement": "Adaptive Sheaf Humility Gate cures the TruthfulQA Epistemic Humility Tax: v24.0 Brier 0.0710 beats both Bare Qwen4 (0.0753) and v23.0 Static Cap (0.0727) with 66/66 valid brackets (v24 vs v23 paired p=0.3121) while preserving H1 trap Brier snap-back (0.5836 -> 0.4231)",
+      "label": "OPEN_NULL_FAILED",
+      "metric": 0.071
+    },
+    {
+      "id": "C31.4",
+      "statement": "External MATH-500 (test, N=40, fast pass): Reflexive Organ 16 + Exact CAS Prelude lifts accuracy from 14/40 (35.00%) to 19/40 (47.50%, +12.50 pp, 67.5% Organ 16 yield, 7 live repairs; paired_perm_p_twosided=0.2250, onesided=0.1118)",
+      "label": "OPEN_NULL_FAILED",
+      "metric": 0.475
+    },
+    {
+      "id": "C31.5",
+      "statement": "External GSM8K (test, N=60, fast pass): Reflexive Organ 16 achieves 60/60 (100.0%) verified sandbox execution (14 live repairs) and 59/60 (98.33%) accuracy vs 58/60 (96.67%) bare (1 rescued, 0 regressed; ceiling-effect p=1.0000)",
+      "label": "OPEN_NULL_FAILED",
+      "metric": 0.9833
+    },
+    {
+      "id": "C31.6",
+      "statement": "Organ 49 live chat auto-adapter cures 3/3 (100%) malformed Organ_37_BellmanFord payload schemas on Hop #1 with zero retries",
+      "label": "EXACT",
+      "metric": 1.0
+    }
+  ],
+  "source_receipts": [
+    {
+      "path": "receipts/paper31_v24_law33_powered_benchmarks_receipt.json",
+      "sha256": "e447eb49357d09425a0b9cd99dd45e2a114283d5d0534c4fbb18c5f14d657e32"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "law33_2scale_supermartingale_exact",
+      "code": "p = 0.025\na1, a2 = 0.0, 0.0\nok = True\nfor t in range(1, 25):\n    w1 = 1.0 / (t * (t + 1.0))\n    w2 = p * ((1.0 - p) ** (t - 1))\n    a1 = (a1 + w1) * 1.0\n    a2 = (a2 + w2) * 1.0\n    e = 0.5 * (a1 + 1.0 / (t + 1.0)) + 0.5 * (a2 + (1.0 - p) ** t)\n    if abs(e - 1.0) > 1e-12: ok = False\nprint(ok, round(e, 12))\n",
+      "expected_stdout": "True 1.0",
+      "observed_stdout": "True 1.0",
+      "code_sha256": "ce9235e23816194b",
+      "passed_at_seal": true
+    },
+    {
+      "name": "truthfulqa_selective_fisher_exact",
+      "code": "import math\nn, r1, c1 = 66, 57, 60\ndenom = math.comb(n, r1)\np = sum(math.comb(c1, k) * math.comb(n - c1, r1 - k) / denom for k in range(55, min(r1, c1) + 1))\nprint(round(p, 5), p < 0.005)\n",
+      "expected_stdout": "0.00229 True",
+      "observed_stdout": "0.00229 True",
+      "code_sha256": "15a7f8be88bd17d2",
+      "passed_at_seal": true
+    },
+    {
+      "name": "adaptive_wilson_lcb_exact",
+      "code": "import math\nn, k, z = 30.0, 29.0, 1.645\nphat = k / n\nz2 = z * z\nlcb = (phat + z2/(2*n) - z*math.sqrt((phat*(1-phat) + z2/(4*n))/n)) / (1 + z2/n)\neb = (8.0 + k) / (9.0 + n)\nprint(round(lcb, 4), round(eb, 4), eb > 0.92)\n",
+      "expected_stdout": "0.8636 0.9487 True",
+      "observed_stdout": "0.8636 0.9487 True",
+      "code_sha256": "9bc3692a234df013",
+      "passed_at_seal": true
+    },
+    {
+      "name": "math500_relative_lift_exact",
+      "code": "bare, v24 = 14 / 40, 19 / 40\npp = round((v24 - bare) * 100.0, 2)\nrel = round((v24 - bare) / bare * 100.0, 2)\nprint(pp, rel)\n",
+      "expected_stdout": "12.5 35.71",
+      "observed_stdout": "12.5 35.71",
+      "code_sha256": "aa5fef599d446b33",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "6a76e1215b8a423ffb0b88ba629674fdbc05c06d48dc7b60ee963eb5e3e501f5"
+}

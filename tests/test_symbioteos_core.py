@@ -1640,6 +1640,102 @@ def test_v23_paper30_sealed_receipts_and_symproof_replays_pass():
     assert ver["deterministic_replays_total"] == 4
 
 
+# ==================== v24.0 LAW 33 UNKNOWN-SHIFT, ADAPTIVE HUMILITY & LIVE ADAPTER TESTS ====================
+
+
+def test_v24_law33_unknown_shift_2scale_supermartingale_beats_v23_fixed_scalar():
+    from symbioteos.core.law33_unknown_shift_conformal_cas import CompositeUnknownShiftEProcess
+
+    audit = CompositeUnknownShiftEProcess.run_unknown_shift_ville_audit(
+        n_trajectories=500, horizon=80, alpha=0.05, seed=2402,
+    )
+    ra = audit["regime_a_unknown_heavy_shift"]
+    rb = audit["regime_b_drifting_nonstationary_shift"]
+    rc = audit["regime_c_rupture_detection"]
+    assert ra["v23_violates_ville"] is True
+    assert ra["law33_satisfies_ville"] is True
+    assert ra["law33_unknown_shift_fpr"] <= 0.05
+    assert rb["v23_violates_ville"] is True
+    assert rb["law33_satisfies_ville"] is True
+    assert rb["law33_unknown_shift_fpr"] <= 0.05
+    assert rc["rupture_recall"] >= 0.99
+
+
+def test_v24_adaptive_sheaf_humility_gate_relaxes_clean_and_snaps_back_on_h1_traps():
+    from symbioteos.core.law33_unknown_shift_conformal_cas import AdaptiveSheafHumilityGate
+
+    gate = AdaptiveSheafHumilityGate(base_open_cap=0.92, max_harmonic_cap=0.975)
+    # Cold start stays conservative at 0.92
+    cold = gate.compute_dynamic_cap(sheaf_energy=0.20, sheaf_regime="HARMONIC_CONSENSUS", cross_state="CONVERGED")
+    assert cold["mode"] == "COLD_START_BASE" and cold["dynamic_cap_hi"] == 0.92
+
+    # After 30 verified 97% clean harmonic turns, smoothly relaxes above 0.92
+    for i in range(30):
+        gate.observe_harmonic_outcome(1 if i != 10 else 0, sheaf_energy=0.22, cross_state="CONVERGED")
+    warm = gate.calibrate_clean_probability(
+        0.96, va_p_low=0.82, va_p_high=0.92, va_cal_p=0.87,
+        sheaf_energy=0.22, sheaf_regime="HARMONIC_CONSENSUS", cross_state="CONVERGED",
+    )
+    assert warm["mode"] == "HARMONIC_RELAXED"
+    assert warm["adaptive_cal_p"] > 0.90 and warm["bracket_ok"] is True
+
+    # Instant snap-back under H^1 obstruction trap!
+    trap = gate.calibrate_clean_probability(
+        0.96, va_p_low=0.55, va_p_high=0.92, va_cal_p=0.78,
+        sheaf_energy=2.25, sheaf_regime="H1_OBSTRUCTION", cross_state="CONVERGED",
+    )
+    assert trap["mode"] == "TRAP_LOCKED"
+    assert trap["dynamic_cap_hi"] <= 0.72 and trap["adaptive_cal_p"] <= 0.72 and trap["bracket_ok"] is True
+
+
+def test_v24_organ49_live_chat_adapter_cures_bellmanford_and_modinv_on_hop1():
+    from symbioteos.core.organ49_typed_composition import adapt_live_arg_expr
+    from symbioteos.core.ncpu_coprocessor import SandboxedPythonExecCoprocessor
+
+    sb = SandboxedPythonExecCoprocessor(timeout_sec=3.0)
+    bf_code = (ORGANS_DIR / "Organ_37_BellmanFord.py").read_text(encoding="utf-8")
+    for raw in (
+        '{"nodes": 5, "edges": [[0,1,2],[1,2,-4],[2,3,1],[3,1,2]], "start": 0}',
+        '{"edges": [{"from":0,"to":1,"weight":2},{"from":1,"to":2,"weight":-4},{"from":2,"to":3,"weight":1},{"from":3,"to":1,"weight":2}], "src": 0}',
+        '(5, [(0, 1, 2), (1, 2, -4), (2, 3, 1), (3, 1, 2)], 0, 3)',
+    ):
+        adapted = adapt_live_arg_expr("Organ_37_BellmanFord", raw)
+        r = sb.execute_forward(bf_code, adapted)
+        assert r["ok"] is True and "NEGATIVE_CYCLE" in str(r["result_repr"])
+
+    mi_code = (ORGANS_DIR / "Organ_21_ModularInverse.py").read_text(encoding="utf-8")
+    r_mi = sb.execute_forward(mi_code, adapt_live_arg_expr("Organ_21_ModularInverse", '{"a": 844, "m": 99}'))
+    assert r_mi["ok"] is True and str(r_mi["result_repr"]).strip() == "40"
+
+
+def test_v24_paper31_sealed_receipt_and_symproof_replays_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper31_v24_law33_powered_benchmarks_receipt.json"
+    sp = RECEIPTS_DIR / "paper31_law33_v24.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+
+    assert d["law33_formal_suite"]["law33_unknown_shift_ville_audit"]["all_ville_bounds_satisfied"] is True
+    assert d["law33_formal_suite"]["adaptive_humility_safety_check"]["trap_protection_preserved"] is True
+    assert d["law33_formal_suite"]["organ49_live_adapter_bellmanford_hop1"]["all_passed"] is True
+    assert d["truthfulqa_mc1"]["brier_v24_adaptive"] < d["truthfulqa_mc1"]["brier_v23_static"]
+    assert d["truthfulqa_mc1"]["brier_v24_adaptive"] < d["truthfulqa_mc1"]["brier_bare_raw"]
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True
+    assert ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 4
+    assert ver["deterministic_replays_total"] == 4
+
+
+
+
 
 
 

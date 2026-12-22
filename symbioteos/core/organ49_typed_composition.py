@@ -226,6 +226,72 @@ def adapt_organ_payload(organ_name: str, raw_payload: Any, prev_outputs: dict[st
     return val
 
 
+def adapt_live_arg_expr(organ_name: str, raw_arg: str) -> str:
+    """
+    Organ 49 Live Chat Auto-Adapter (v24.0):
+    Normalizes common LLM-emitted JSON/dict/tuple payload variants for mounted
+    permanent QR organs (especially Organ_37_BellmanFord and Organ_21_ModularInverse)
+    BEFORE sandbox execution so Hop #1 succeeds with zero schema-retry hops!
+    """
+    txt = str(raw_arg or "").strip()
+    if not txt:
+        return txt
+    parsed: Any = None
+    try:
+        parsed = json.loads(txt)
+    except Exception:
+        try:
+            parsed = ast.literal_eval(txt)
+        except Exception:
+            return txt
+
+    if organ_name == "Organ_37_BellmanFord":
+        def _norm_edges(raw_edges: Any) -> list[tuple[int, int, float]]:
+            out_e: list[tuple[int, int, float]] = []
+            if not isinstance(raw_edges, (list, tuple)):
+                return out_e
+            for e in raw_edges:
+                if isinstance(e, (list, tuple)) and len(e) >= 3:
+                    w = float(e[2])
+                    out_e.append((int(e[0]), int(e[1]), int(w) if w.is_integer() else w))
+                elif isinstance(e, dict):
+                    u = e.get("from", e.get("u", e.get("src", e.get("source", 0))))
+                    v = e.get("to", e.get("v", e.get("dst", e.get("target", 0))))
+                    w = float(e.get("weight", e.get("w", e.get("cost", 0))))
+                    out_e.append((int(u), int(v), int(w) if w.is_integer() else w))
+            return out_e
+
+        if isinstance(parsed, dict):
+            edges = _norm_edges(parsed.get("edges", []))
+            src = int(parsed.get("source", parsed.get("src", parsed.get("start", 0))))
+            n_val = parsed.get("n_nodes", parsed.get("n", parsed.get("num_nodes", parsed.get("vertices"))))
+            if n_val is None:
+                nodes_field = parsed.get("nodes")
+                if isinstance(nodes_field, int):
+                    n_val = nodes_field
+                elif isinstance(nodes_field, (list, tuple)):
+                    n_val = len(nodes_field)
+                elif edges:
+                    n_val = max(max(u, v) for u, v, _ in edges) + 1
+                else:
+                    n_val = 1
+            return repr((int(n_val), edges, src))
+        if isinstance(parsed, (list, tuple)) and len(parsed) >= 3:
+            # Handle (n_nodes, edges, source[, target]) cleanly
+            n_val = int(parsed[0]) if isinstance(parsed[0], (int, float)) else (len(parsed[0]) if isinstance(parsed[0], (list, tuple)) else 1)
+            edges = _norm_edges(parsed[1])
+            src = int(parsed[2])
+            return repr((n_val, edges, src))
+
+    if organ_name == "Organ_21_ModularInverse":
+        if isinstance(parsed, dict) and "a" in parsed and "m" in parsed:
+            return repr((int(parsed["a"]), int(parsed["m"])))
+        if isinstance(parsed, (list, tuple)) and len(parsed) == 2:
+            return repr((int(parsed[0]), int(parsed[1])))
+
+    return txt
+
+
 class Organ49TypedCompositionBus:
     """
     Organ 49: Statically Type-Checked Multi-Organ Composition & Execution Bus.

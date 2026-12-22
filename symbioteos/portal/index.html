@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v23.0 | Human Sanctuary, Law 32 Sheaf-Glued Conformal &amp; Organs 48-49 Cognitive OS</title>
+<title>SymbioteOS v24.0 | Human Sanctuary, Law 33 Unknown-Shift Supermartingale &amp; Organs 48-49 Cognitive OS</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -123,6 +123,43 @@
   body[data-o18="GREEN"] { --hud-glow: var(--green); }
   body[data-o18="YELLOW"] { --hud-glow: var(--yellow); }
   body[data-o18="RED"] { --hud-glow: var(--red); }
+
+  /* ==================== v24.0 BIOLOGICAL STATE COLOR COUPLING (TRUE TELEMETRY-DRIVEN) ==================== */
+  body, body[data-bio="harmonic"] {
+    --bio-a: #00f5c4; --bio-b: #38bdf8; --bio-c: #818cf8;
+    --bio-glow: rgba(0, 245, 196, 0.22); --bio-border: rgba(0, 245, 196, 0.34);
+    --bio-wash-a: rgba(0, 245, 196, 0.11); --bio-wash-b: rgba(56, 189, 248, 0.12);
+  }
+  body[data-bio="verified"] {
+    --bio-a: #00ff9d; --bio-b: #34d399; --bio-c: #38bdf8;
+    --bio-glow: rgba(0, 255, 157, 0.28); --bio-border: rgba(52, 211, 153, 0.48);
+    --bio-wash-a: rgba(0, 255, 157, 0.13); --bio-wash-b: rgba(34, 197, 94, 0.10);
+  }
+  body[data-bio="sensing"] {
+    --bio-a: #38bdf8; --bio-b: #c084fc; --bio-c: #00f5c4;
+    --bio-glow: rgba(192, 132, 252, 0.26); --bio-border: rgba(167, 139, 250, 0.45);
+    --bio-wash-a: rgba(56, 189, 248, 0.14); --bio-wash-b: rgba(168, 85, 247, 0.14);
+  }
+  body[data-bio="tension"] {
+    --bio-a: #fbbf24; --bio-b: #a855f7; --bio-c: #f97316;
+    --bio-glow: rgba(251, 191, 36, 0.26); --bio-border: rgba(251, 191, 36, 0.46);
+    --bio-wash-a: rgba(251, 191, 36, 0.12); --bio-wash-b: rgba(168, 85, 247, 0.14);
+  }
+  body[data-bio="immune"] {
+    --bio-a: #ff2e63; --bio-b: #f43f5e; --bio-c: #fb7185;
+    --bio-glow: rgba(255, 46, 99, 0.32); --bio-border: rgba(244, 63, 94, 0.56);
+    --bio-wash-a: rgba(255, 46, 99, 0.15); --bio-wash-b: rgba(190, 24, 93, 0.13);
+  }
+  body {
+    background:
+      radial-gradient(960px 540px at 14% -10%, var(--bio-wash-a, var(--bg-a)), transparent 62%),
+      radial-gradient(860px 500px at 88% -12%, var(--bio-wash-b, var(--bg-b)), transparent 60%),
+      radial-gradient(760px 440px at 50% 110%, var(--bg-c), transparent 65%),
+      var(--bg);
+  }
+  .topbar::before {
+    background: linear-gradient(90deg, transparent 4%, var(--bio-a, var(--accent)) 36%, var(--bio-b, var(--accent-2)) 66%, transparent 96%);
+  }
 
   .top-left { display: flex; align-items: center; gap: 8px; flex-shrink: 0; min-width: 0; }
   .icon-btn {
@@ -335,18 +372,125 @@
   .view.active { display: flex; animation: tabIn 0.24s var(--ease) forwards; }
   @keyframes tabIn { to { opacity: 1; transform: translateY(0); } }
 
-  /* ==================== TAB 1: FULL-WIDTH CHAT SANCTUARY ==================== */
+  /* ==================== TAB 1: ALIENWARE 2-ZONE LIVING ORGANISM + CHAT COCKPIT ==================== */
+  .chat-split {
+    display: flex; flex: 1; min-height: 0; width: 100%; overflow: hidden;
+  }
+  .chat-pane {
+    position: relative; flex: 0 0 47%; min-width: 410px; max-width: 100%;
+    display: flex; flex-direction: column; min-height: 0;
+    border-right: 1px solid var(--bio-border, var(--border));
+    transition: flex-basis 0.32s var(--ease), border-color 0.45s var(--ease);
+  }
+  .chat-split.stage-hidden .chat-pane { flex: 1 1 100%; border-right: none; }
+  .chat-split.stage-hidden .organism-stage { display: none; }
+
+  .bio-pipe {
+    flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 7px 16px; border-bottom: 1px solid var(--border);
+    background: linear-gradient(90deg, rgba(6, 11, 22, 0.88), rgba(10, 17, 32, 0.72));
+    font-family: var(--mono); font-size: 10.6px; color: var(--muted);
+  }
+  .bio-pipe-steps { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .bio-pipe-step {
+    padding: 3px 8px; border-radius: 99px; border: 1px solid transparent;
+    color: var(--muted); transition: all 0.25s var(--ease); white-space: nowrap;
+  }
+  .bio-pipe-step.active {
+    color: #fff; background: var(--bio-glow); border-color: var(--bio-border);
+    box-shadow: 0 0 12px var(--bio-glow);
+  }
+  .bio-pipe-step.done { color: var(--bio-a); }
+  .bio-pipe-arrow { opacity: 0.42; font-size: 10px; }
+  .bio-mini-badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 99px;
+    background: var(--bio-glow); border: 1px solid var(--bio-border); color: #f8fafc;
+    font-size: 10.2px; font-weight: 650; white-space: nowrap; transition: all 0.35s var(--ease);
+  }
+  .bio-mini-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--bio-a);
+    box-shadow: 0 0 9px var(--bio-a); animation: pulseOrb 1.8s infinite;
+  }
+
+  .organism-stage {
+    position: relative; flex: 1 1 53%; min-width: 360px; display: flex; flex-direction: column;
+    background:
+      radial-gradient(circle at 52% 45%, var(--bio-wash-a), transparent 58%),
+      radial-gradient(circle at 30% 72%, var(--bio-wash-b), transparent 55%),
+      linear-gradient(180deg, rgba(3, 6, 14, 0.96), rgba(5, 9, 20, 0.98));
+    overflow: hidden; user-select: none;
+  }
+  .organism-stage::before {
+    content: ""; position: absolute; inset: 10px; border-radius: 16px; pointer-events: none; z-index: 2;
+    border: 1px solid var(--bio-border);
+    box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.68), 0 0 26px var(--bio-glow);
+    transition: border-color 0.45s var(--ease), box-shadow 0.45s var(--ease);
+  }
+  .org-hud-top {
+    position: absolute; top: 20px; left: 22px; right: 22px; z-index: 6;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    pointer-events: none;
+  }
+  .org-hud-group { display: flex; align-items: center; gap: 5px; pointer-events: auto; flex-wrap: wrap; }
+  .org-mode-seg {
+    display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px;
+    background: rgba(5, 9, 19, 0.84); border: 1px solid var(--border); backdrop-filter: blur(12px);
+  }
+  .org-mode-btn {
+    background: transparent; border: 1px solid transparent; color: var(--muted);
+    padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 650; cursor: pointer;
+    transition: all 0.2s var(--ease); white-space: nowrap;
+  }
+  .org-mode-btn:hover { color: var(--text); }
+  .org-mode-btn.active {
+    color: #fff; background: var(--bio-glow); border-color: var(--bio-border);
+    box-shadow: 0 0 14px var(--bio-glow);
+  }
+  .org-ctrl-btn {
+    background: rgba(5, 9, 19, 0.82); border: 1px solid var(--border); color: var(--text-2);
+    border-radius: 8px; padding: 5px 9px; font-size: 10.8px; font-family: var(--mono);
+    cursor: pointer; transition: all 0.18s; backdrop-filter: blur(10px);
+  }
+  .org-ctrl-btn:hover, .org-ctrl-btn.active { color: #fff; border-color: var(--bio-border); background: var(--bio-glow); }
+
+  .org-canvas-wrap { position: relative; flex: 1; min-height: 0; width: 100%; cursor: grab; }
+  .org-canvas-wrap:active { cursor: grabbing; }
+  #livingOrganismCanvas { width: 100%; height: 100%; display: block; }
+
+  .org-anatomy-chip {
+    position: absolute; left: 24px; bottom: 84px; z-index: 6; pointer-events: none;
+    padding: 6px 11px; border-radius: 10px; background: rgba(5, 9, 19, 0.82);
+    border: 1px solid var(--border); backdrop-filter: blur(10px);
+    font-family: var(--mono); font-size: 10.6px; color: var(--text-2); max-width: calc(100% - 48px);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .org-wave-dock {
+    position: relative; z-index: 6; flex-shrink: 0; margin: 0 18px 18px;
+    padding: 7px 12px 8px; border-radius: 12px;
+    background: rgba(4, 8, 17, 0.88); border: 1px solid var(--border); backdrop-filter: blur(14px);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  #bioWaveCanvas { width: 100%; height: 38px; display: block; }
+  .org-vital-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 10.2px; color: var(--muted);
+  }
+  @media (max-width: 1020px) {
+    .chat-pane { flex: 1 1 100%; min-width: 0; border-right: none; }
+    .organism-stage { display: none; }
+  }
+
   .chat-scroll {
     flex: 1; overflow-y: auto; scroll-behavior: auto;
-    padding: 24px 24px 186px; display: flex; flex-direction: column; align-items: center;
+    padding: 18px 18px 176px; display: flex; flex-direction: column; align-items: center;
   }
-  .chat-col { width: 100%; max-width: 980px; display: flex; flex-direction: column; gap: 20px; }
+  .chat-col { width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 16px; }
 
-  .hero { margin: 16px auto 6px; width: 100%; max-width: 880px; text-align: center; }
+  .hero { margin: 8px auto 6px; width: 100%; max-width: 780px; text-align: center; }
   .hero.hidden { display: none; }
-  #heroAura { width: 124px; height: 124px; margin: 0 auto 8px; display: block; }
-  .hero h2 { margin: 0 0 7px; font-size: 27px; font-weight: 760; letter-spacing: -0.5px; }
-  .hero p { margin: 0 auto 22px; max-width: 660px; font-size: 14px; color: var(--muted); line-height: 1.56; }
+  #heroAura { width: 64px; height: 64px; margin: 0 auto 6px; display: block; }
+  .hero h2 { margin: 0 0 6px; font-size: 24px; font-weight: 760; letter-spacing: -0.45px; }
+  .hero p { margin: 0 auto 18px; max-width: 600px; font-size: 13.4px; color: var(--muted); line-height: 1.54; }
 
   .starter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 10px; text-align: left; }
   .starter-card {
@@ -375,12 +519,14 @@
 
   .msg.assistant {
     align-items: stretch; width: 100%; background: var(--surface);
-    border: 1px solid var(--border); border-left: 3px solid var(--accent);
-    border-radius: 15px; padding: 17px 21px 13px; transition: border-left-color 0.3s var(--ease);
+    border: 1px solid var(--border); border-left: 3px solid var(--bio-a, var(--accent));
+    border-radius: 15px; padding: 16px 19px 12px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
+    transition: border-left-color 0.35s var(--ease), border-color 0.35s var(--ease);
   }
-  .msg.assistant.state-GREEN { border-left-color: var(--green); }
+  .msg.assistant.state-GREEN { border-left-color: var(--bio-a, var(--green)); }
   .msg.assistant.state-YELLOW { border-left-color: var(--yellow); }
-  .msg.assistant.state-RED { border-left-color: var(--red); }
+  .msg.assistant.state-RED { border-left-color: var(--red); box-shadow: 0 6px 24px rgba(255, 46, 99, 0.14); }
 
   .msg-body { font-size: 15px; line-height: 1.68; color: var(--text); word-wrap: break-word; }
   .msg-body p { margin: 0 0 11px; }
@@ -456,7 +602,7 @@
     display: flex; align-items: flex-end; gap: 7px;
     box-shadow: 0 14px 44px rgba(0, 0, 0, 0.50); transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
   }
-  .dock:focus-within { border-color: var(--border-hi); box-shadow: 0 14px 48px rgba(0, 0, 0, 0.58), 0 0 0 3px rgba(56, 189, 248, 0.10); }
+  .dock:focus-within { border-color: var(--bio-border, var(--border-hi)); box-shadow: 0 14px 48px rgba(0, 0, 0, 0.58), 0 0 0 3px var(--bio-glow, rgba(56, 189, 248, 0.10)); }
   .dock textarea { flex: 1; min-width: 180px; background: transparent; border: none; outline: none; resize: none; color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.5; padding: 7px 6px; min-height: 38px; max-height: 200px; overflow-y: auto; }
   @media (max-width: 860px) { .dock { flex-wrap: wrap; } .dock textarea { order: -1; flex-basis: 100%; } }
   .dock textarea::placeholder { color: var(--muted); }
@@ -586,7 +732,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v23.0</span>
+        <span class="brand-ver" id="brandVerBadge">v24.0</span>
       </div>
     </div>
 
@@ -613,6 +759,7 @@
     </nav>
 
     <div class="top-right">
+      <button class="theme-btn" id="btnToggleStage" onclick="toggleOrganismStage()" title="Toggle Live 3D Organism Stage">Organism: ON</button>
       <button class="cmd-pill" onclick="openCmdPalette()" title="Command Palette">Ctrl+K</button>
       <button class="theme-btn" id="themeBtn" onclick="cycleTheme()" title="Switch Ambient Theme">Obsidian</button>
       <button class="ghost-btn" onclick="newSession()">New Chat</button>
@@ -673,52 +820,61 @@
   </div>
 
   <div class="views">
-    <!-- ==================== TAB 1: CHAT SANCTUARY ==================== -->
+    <!-- ==================== TAB 1: ALIENWARE 2-ZONE LIVING ORGANISM + CHAT SANCTUARY ==================== -->
     <section class="view active" id="view-chat">
-      <div class="chat-scroll" id="chatScroll">
-        <div class="chat-col" id="chatCol">
-          <div class="hero" id="welcomeHero">
-            <canvas id="heroAura" width="248" height="248"></canvas>
-            <h2>Welcome home, James.</h2>
-            <p>
-              <strong>SymbioteOS v23.0</strong> is ready. Speak naturally, think through big ideas, build visuals, or run exact math and logic.
-              Every guard, dual-species sensor, cellular sheaf check, and cryptographic proof runs quietly under the hood and lives in the <strong>Telemetry</strong> and <strong>X-Ray &amp; OVIP</strong> tabs whenever you want to inspect it.
-            </p>
-            <div class="starter-grid">
-              <div class="starter-card" onclick="usePrompt('Create a 3-piece Creative Studio showcase: (1) use Organ39_DiagramSVG mindmap mode to map SymbioteOS v17 Law 29, (2) use Organ40_ImageStudio cosmic_horizon preset in hyperion palette for a high-res PNG, and (3) use Organ42_CreativeCanvas to build an interactive 3-slide glass deck summarizing what we unlocked.')">
-                <span class="starter-tag">Organs 39 + 40 + 42</span>
-                <span class="starter-title">Mind Map + Art + Glass Deck</span>
-                <span class="starter-desc">Render a vector mind map, cosmic horizon PNG, and interactive slide deck live inline.</span>
-              </div>
-              <div class="starter-card" onclick="usePrompt('analyze your system deeply report to me on how to improve it. Name breakthrough mathematics that can help evolve this system. What do you see emerging?')">
-                <span class="starter-tag">Law 29 Zero-Hypochondria</span>
-                <span class="starter-title">Deep Conformal Self-Analysis</span>
-                <span class="starter-desc">Test the Shrinkage-Mahalanobis Wire Guard, Venn-Abers interval, and -c 16384 depth.</span>
-              </div>
-              <div class="starter-card" onclick="usePrompt('Use Organ41_InteractiveWidget with template orbital_sim to launch a live interactive orbital physics simulator, and explain the conservation laws it demonstrates.')">
-                <span class="starter-tag">Organ 41 Simulator</span>
-                <span class="starter-title">Live Interactive Physics Sim</span>
-                <span class="starter-desc">Launch a sandboxed HTML5 Canvas orbital simulator directly inside chat.</span>
-              </div>
-              <div class="starter-card" onclick="usePrompt('Use Organ_37_BellmanFord on a 4-node graph with negative edges [(0,1,4),(0,2,5),(1,2,-3),(2,3,2)] from source 0, then visualize the shortest-path tree with Organ39_DiagramSVG.')">
-                <span class="starter-tag">Organ 37 + 39 Graph</span>
-                <span class="starter-title">Bellman-Ford + Vector Graph</span>
-                <span class="starter-desc">Run our permanent Bellman-Ford QR organ and draw the highlighted shortest-path SVG.</span>
-              </div>
-              <div class="starter-card" onclick="usePrompt('Alice is taller than Bob. Bob is taller than Cara. Cara is taller than Alice. Who is tallest?')">
-                <span class="starter-tag">Organ 17 + 18</span>
-                <span class="starter-title">UNSAT Honesty Trap</span>
-                <span class="starter-desc">Prove impossibility formally and refuse to hallucinate with a RED epistemic receipt.</span>
+      <div class="chat-split" id="chatSplit">
+        <div class="chat-pane">
+          <div class="bio-pipe" id="bioPipeBar">
+            <div class="bio-pipe-steps">
+              <span class="bio-pipe-step" data-pstep="sense">1. Dual-Sense</span>
+              <span class="bio-pipe-arrow">&rarr;</span>
+              <span class="bio-pipe-step" data-pstep="sheaf">2. Sheaf &amp; L33</span>
+              <span class="bio-pipe-arrow">&rarr;</span>
+              <span class="bio-pipe-step" data-pstep="organ">3. Organ Hop</span>
+              <span class="bio-pipe-arrow">&rarr;</span>
+              <span class="bio-pipe-step" data-pstep="seal">4. Merkle Seal</span>
+            </div>
+            <span class="bio-mini-badge" id="bioMiniBadge"><span class="bio-mini-dot"></span><span id="bioMiniText">Harmonic</span></span>
+          </div>
+
+          <div class="chat-scroll" id="chatScroll">
+            <div class="chat-col" id="chatCol">
+              <div class="hero" id="welcomeHero">
+                <canvas id="heroAura" width="128" height="128"></canvas>
+                <h2>Welcome home, James.</h2>
+                <p>
+                  <strong>SymbioteOS v24.0</strong> is alive and synchronized to your real dual-species state. Speak naturally, solve frontier math, render live visuals, or watch the organism on the right morph in real time as Qwen4, Mamba-370M, Cellular Sheaf, and your deterministic organs fire.
+                </p>
+                <div class="starter-grid">
+                  <div class="starter-card" onclick="usePrompt('Chain your deterministic organs step by step: (1) exact definite integral from 0 to 4 of 5*x^4 - 4*x^3 + 3*x^2 - 2*x + 7, (2) exact determinant of [[4,2,1],[1,5,3],[2,1,6]], (3) exact modular inverse of Step 1 mod Step 2.')">
+                    <span class="starter-tag">Organ 49 + 3-Hop Chain</span>
+                    <span class="starter-title">Exact Calculus -&gt; Matrix -&gt; ModInv</span>
+                    <span class="starter-desc">Watch 3 orbiting organ satellites ignite and seal Merkle proofs live.</span>
+                  </div>
+                  <div class="starter-card" onclick="usePrompt('A 5-currency trading desk has directed edges: 0->1 (+2), 1->2 (-4), 2->3 (+1), 3->1 (+2), 0->4 (+5), 4->3 (+1). Use Organ_37_BellmanFord from node 0 to prove whether an arbitrage negative cycle exists and draw it with Organ39_DiagramSVG.')">
+                    <span class="starter-tag">Organ 37 + 39 Graph</span>
+                    <span class="starter-title">Arbitrage Negative-Cycle + SVG</span>
+                    <span class="starter-desc">1-shot Bellman-Ford negative-cycle extraction + sanitized vector graph.</span>
+                  </div>
+                  <div class="starter-card" onclick="usePrompt('Six orbital thruster valves (V1..V6): V1 before V3; V2 after V1 and before V4; V5 before V2; V6 after V3 and before V5; V4 before V3. Give the single valid order or prove UNSAT.')">
+                    <span class="starter-tag">Organ 17 + 18 Immune</span>
+                    <span class="starter-title">6-Valve UNSAT Immune Trap</span>
+                    <span class="starter-desc">Watch the organism shift into crimson immune defense and formally abstain.</span>
+                  </div>
+                  <div class="starter-card" onclick="usePrompt('Using Organ 41 (Interactive Widget, zero GPU VRAM), build a live interactive HTML/JS simulator with sliders for Sheaf energy E_sheaf (0..3) and closed-loop shift delta_mu (0..0.30) plotting Law 32 intervals and Law 33 vs naive Kelly e-processes.')">
+                    <span class="starter-tag">Organ 41 Creative Sim</span>
+                    <span class="starter-title">Live Law 32/33 Math Simulator</span>
+                    <span class="starter-desc">Generate an interactive HTML5 mathematical workbench inline in 3 ms.</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      <button class="jump-btn" id="jumpBtn" onclick="scrollToBottom(true)">&#8595; Jump to latest</button>
+          <button class="jump-btn" id="jumpBtn" onclick="scrollToBottom(true)">&#8595; Jump to latest</button>
 
-      <!-- Floating Glass Composer Dock -->
-      <div class="dock-wrap">
+          <!-- Floating Glass Composer Dock -->
+          <div class="dock-wrap">
         <div class="dock">
           <div class="popover" id="quickPop">
             <button class="pop-item" onclick="usePrompt('Report your live v4.0 calibrated telemetry right now across Qwen4-55.5B (GPU) and Mamba-130M (CPU-SSM), including NO_ORGAN_COVERAGE and CrossState.')">
@@ -782,9 +938,45 @@
           <span id="microStatus">Online · Ready</span>
           <div style="display:flex;align-items:center;gap:14px">
             <label><input type="checkbox" id="autoExpandTel" /> Show glass-box details</label>
-            <span>Ctrl+K Palette · Ctrl+B Sessions · Alt+1..7 Tabs</span>
+            <span>Ctrl+K Palette · Alt+1..7 Tabs</span>
           </div>
         </div>
+      </div>
+        </div>
+
+        <!-- RIGHT ZONE: FULL-HEIGHT LIVE 3D ENDOSYMBIOTIC ORGANISM STAGE -->
+        <aside class="organism-stage" id="organismStage" aria-label="Live SymbioteOS 3D Organism">
+          <div class="org-hud-top">
+            <div class="org-hud-group">
+              <div class="org-mode-seg" role="tablist">
+                <button class="org-mode-btn active" data-orgmode="organism" onclick="setOrganismMode('organism')">Living Organism</button>
+                <button class="org-mode-btn" data-orgmode="sheaf" onclick="setOrganismMode('sheaf')">Sheaf + H^16</button>
+                <button class="org-mode-btn" data-orgmode="organs" onclick="setOrganismMode('organs')">Organ Firing Map</button>
+              </div>
+            </div>
+            <div class="org-hud-group">
+              <span class="bio-mini-badge" id="bioStagePill"><span class="bio-mini-dot"></span><span id="bioStageState">HARMONIC SYMBIOSIS</span></span>
+              <button class="org-ctrl-btn active" id="btnOrgSpin" onclick="toggleOrgSpin()">Spin</button>
+              <button class="org-ctrl-btn" onclick="resetOrgView()">Reset</button>
+            </div>
+          </div>
+
+          <div class="org-canvas-wrap" id="orgCanvasWrap">
+            <canvas id="livingOrganismCanvas"></canvas>
+          </div>
+
+          <div class="org-anatomy-chip" id="bioAnatomyChip">
+            Qwen4 k=8 Soma + Mamba-370M Sentinel · Sheaf E=0.00 (Harmonic) · Law 32 Corona w=0.08 · Law 33 E=1.00/25.0
+          </div>
+
+          <div class="org-wave-dock">
+            <canvas id="bioWaveCanvas" width="640" height="76"></canvas>
+            <div class="org-vital-row">
+              <span id="bioVitalLeft">Symbiosis: CONVERGED · Agree 100% · H16 d=0.00</span>
+              <span id="bioVitalRight">15 QR Organs + 5 Creative Organs · 0 MB Sentinel VRAM</span>
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
 
@@ -990,7 +1182,8 @@
               <h3 style="margin:0">v23.0 Law 32 Sheaf-Conformal, Closed-Loop Kelly E-Process &amp; Organ 48 Meta-Arbiter</h3>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                 <span class="pill GREEN" id="arbiterWinPill">L6: DUAL_SPECIES_CONFORMAL</span>
-                <button class="ghost-btn" id="btnLaw32Audit" onclick="runLaw32Audit()">Run 2,000-Path Closed-Loop Ville Audit</button>
+                <button class="ghost-btn" id="btnLaw32Audit" onclick="runLaw32Audit()">Run 2,000-Path Law 32 Ville Audit</button>
+                <button class="primary-btn" id="btnLaw33Audit" onclick="runLaw33Audit()">Run 2,000-Path Law 33 Unknown-Shift Audit</button>
               </div>
             </div>
             <div class="sub-val" id="law32ArbiterSub" style="margin-bottom:8px">Priority Lattice: L1 Deterministic Receipt &gt; L2 Organ 47 Security &gt; L3 WireGuard ALERT &gt; L4 Closed-Loop Drift &gt; L5 Sheaf H^1 &gt; L6 Law 32 Conformal</div>
@@ -1568,6 +1761,8 @@ function animateAuras(ts) {
   const sec = ts * 0.001;
   drawAura(document.getElementById('miniAura'), sec);
   if (!welcomeHero.classList.contains('hidden')) drawAura(document.getElementById('heroAura'), sec);
+  if (typeof drawLivingOrganism === 'function') drawLivingOrganism(sec);
+  if (typeof drawBioWaveform === 'function') drawBioWaveform(sec);
   drawLissajous(sec);
   drawConstellation(sec);
   requestAnimationFrame(animateAuras);
@@ -1891,6 +2086,7 @@ function syncAllTabs(d) {
       d.closed_loop_eproc || {}
     );
   }
+  if (typeof syncLivingOrganism === 'function') syncLivingOrganism(d);
   if (d.sr_detector) {
     const sp = document.getElementById('srPolicyPill');
     if (sp) {
@@ -2213,7 +2409,9 @@ async function sendMessage() {
   const organSlot = document.createElement('div');
   const visualSlot = document.createElement('div');
   const bodyEl = document.createElement('div'); bodyEl.className = 'msg-body';
-  bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Sensing Qwen4-55.5B (GPU) + Mamba-370M (CPU BF16)...</div>`;
+  bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Sensing Qwen4-35B (GPU) + Mamba-370M (CPU BF16)...</div>`;
+  if (typeof setBioPipelineStep === 'function') setBioPipelineStep('sense');
+  if (typeof setBioTheme === 'function') setBioTheme('sensing', 'DUAL-SPECIES SENSING');
   const recWrap = document.createElement('div');
   aMsg.appendChild(memSlot); aMsg.appendChild(thinkSlot); aMsg.appendChild(organSlot); aMsg.appendChild(visualSlot); aMsg.appendChild(bodyEl); aMsg.appendChild(recWrap);
   chatCol.appendChild(aMsg);
@@ -2269,6 +2467,7 @@ async function sendMessage() {
           lastTelemetry = payload;
           aMsg.classList.add(`state-${payload.organ18_state}`);
           syncAllTabs(payload);
+          if (typeof setBioPipelineStep === 'function') setBioPipelineStep('sheaf');
           if (Array.isArray(payload.recalled_memories) && payload.recalled_memories.length) {
             memSlot.innerHTML = `<div class="mem-recall">Memory Recalled (${payload.recalled_memories.length}): ${payload.recalled_memories.map((m) => `${escHtml(m.text.slice(0, 72))} (cos ${m.cos})`).join(' | ')}</div>`;
           }
@@ -2277,9 +2476,12 @@ async function sendMessage() {
           microStatus.textContent = `${payload.human_status ? payload.human_status.label : 'Active'} · ${payload.use_thinking ? 'Reasoning' : 'Streaming'}`;
         } else if (ev === 'thought') {
           ensureThinkBox(); fullThought += payload.text;
+          if (typeof emitBioSpark === 'function') emitBioSpark('thought');
           if (thinkTitle) thinkTitle.textContent = `Law 27 Reasoning Trace (${fullThought.length} chars, budget ${lastTelemetry?.reasoning_budget || 1024}t)`;
           scheduleRender();
         } else if (ev === 'organ_call') {
+          if (typeof setBioPipelineStep === 'function') setBioPipelineStep('organ');
+          if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse(payload.organ, 'firing');
           const hopLbl = payload.hop ? `Hop #${payload.hop} · ` : '';
           const card = document.createElement('div');
           card.className = 'org-call-card';
@@ -2289,6 +2491,7 @@ async function sendMessage() {
           bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Verifying deterministic receipt (${hopLbl}${escHtml(payload.organ)})...</div>`;
         } else if (ev === 'organ_result') {
           syncAllTabs(payload);
+          if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse(payload.organ, payload.verifier_status);
           if (payload.verifier_status === 'EXACT_VERIFIED') {
             turnReceipts.push(`${payload.organ}=${String(payload.exact_value || '').slice(0, 80)}`);
           }
@@ -2311,6 +2514,7 @@ async function sendMessage() {
             scrollToBottom(false);
           }
         } else if (ev === 'token') {
+          if (typeof emitBioSpark === 'function') emitBioSpark('token');
           if (thinkBox && !thinkClosed) {
             thinkClosed = true; thinkBox.classList.remove('open');
             const chev = thinkBox.querySelector('[data-r="chev"]'); if (chev) chev.innerHTML = '&#9662;';
@@ -2318,6 +2522,7 @@ async function sendMessage() {
           }
           fullReply += payload.text; scheduleRender();
         } else if (ev === 'done') {
+          if (typeof setBioPipelineStep === 'function') setBioPipelineStep('seal');
           if (thinkBox && !thinkClosed) { thinkClosed = true; if (thinkTitle) thinkTitle.textContent = `Law 27 Reasoning Trace (${fullThought.length} chars)`; }
           flushRender(true);
           if (lastTelemetry) {
@@ -3177,7 +3382,31 @@ async function runLaw32Audit() {
       out.innerHTML = `<span class="pill RED">${escHtml(d.error || 'Audit failed')}</span>`;
     }
     fetchStatus();
-  } finally { btn.disabled = false; btn.textContent = 'Run 2,000-Path Closed-Loop Ville Audit'; }
+  } finally { btn.disabled = false; btn.textContent = 'Run 2,000-Path Law 32 Ville Audit'; }
+}
+
+async function runLaw33Audit() {
+  const btn = document.getElementById('btnLaw33Audit');
+  const out = document.getElementById('law32AuditOut');
+  if (!btn || !out) return;
+  btn.disabled = true; btn.textContent = 'Auditing Unknown & Drifting Shifts...';
+  try {
+    const r = await fetch('/api/law33/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json();
+    if (d.ok && d.audit) {
+      const a = d.audit;
+      const ra = a.regime_a_unknown_heavy_shift;
+      const rb = a.regime_b_drifting_nonstationary_shift;
+      const rc = a.regime_c_rupture_detection;
+      out.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">` +
+        `<span class="pill RED">v23 Fixed-Scalar FPR: ${(ra.v23_fixed_scalar_fpr * 100).toFixed(1)}% heavy / ${(rb.v23_fixed_scalar_fpr * 100).toFixed(1)}% drift (BREAKS)</span>` +
+        `<span class="pill GREEN">Law 33 Unknown-Shift FPR: ${(ra.law33_unknown_shift_fpr * 100).toFixed(2)}% heavy / ${(rb.law33_unknown_shift_fpr * 100).toFixed(2)}% drift (&lt;= 5% Ville OK)</span>` +
+        `<span class="pill SPEED">Rupture Recall: ${(rc.rupture_recall * 100).toFixed(1)}% (Delay ${rc.median_delay_turns}t)</span></div>`;
+    } else {
+      out.innerHTML = `<span class="pill RED">${escHtml(d.error || 'Law 33 audit failed')}</span>`;
+    }
+    fetchStatus();
+  } finally { btn.disabled = false; btn.textContent = 'Run 2,000-Path Law 33 Unknown-Shift Audit'; }
 }
 
 async function runTypedCompose(recipeId) {
@@ -3217,6 +3446,629 @@ inputEl.focus();
 // Live dual-window sync: refresh sessions, Merkle DAG & telemetry automatically when switching between Desktop app & IDE pane
 window.addEventListener('focus', () => fetchStatus());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchStatus(); });
+
+/* ==================== v24.0 TRUE TELEMETRY-DRIVEN 3D LIVING ENDOSYMBIOTIC ORGANISM ==================== */
+const ORG_SATELLITES = [
+  { id: 'Organ16_PythonExec', short: 'O16 Py', kind: 'core' },
+  { id: 'Organ17_SAT_CSP', short: 'O17 SAT', kind: 'core' },
+  { id: 'Organ19_DirectedGraph', short: 'O19 Graph', kind: 'core' },
+  { id: 'Organ20_SE3Kinematics', short: 'O20 SE3', kind: 'core' },
+  { id: 'Organ30_TelemetryAudit', short: 'O30 Audit', kind: 'meta' },
+  { id: 'Organ_21_ModularInverse', short: 'O21 ModInv', kind: 'qr' },
+  { id: 'Organ_22_RationalAlgebra', short: 'O22 RatAlg', kind: 'qr' },
+  { id: 'Organ_23_UnitsDimensions', short: 'O23 Units', kind: 'qr' },
+  { id: 'Organ_24_CalendarDates', short: 'O24 Date', kind: 'qr' },
+  { id: 'Organ_27_FinanceAmortization', short: 'O27 Fin', kind: 'qr' },
+  { id: 'Organ_28_StatsBayes', short: 'O28 Bayes', kind: 'qr' },
+  { id: 'Organ_29_LinearAlgebra', short: 'O29 LinAlg', kind: 'qr' },
+  { id: 'Organ_32_SymbolicCalc', short: 'O32 Calc', kind: 'qr' },
+  { id: 'Organ_33_MatrixEigen', short: 'O33 Eigen', kind: 'qr' },
+  { id: 'Organ_36_RegexAudit', short: 'O36 Regex', kind: 'qr' },
+  { id: 'Organ_37_BellmanFord', short: 'O37 BellF', kind: 'qr' },
+  { id: 'Organ38_ChartPlotter', short: 'O38 Chart', kind: 'vis' },
+  { id: 'Organ39_DiagramSVG', short: 'O39 SVG', kind: 'vis' },
+  { id: 'Organ40_ImageStudio', short: 'O40 Art', kind: 'vis' },
+  { id: 'Organ41_InteractiveWidget', short: 'O41 Sim', kind: 'vis' },
+];
+const SHEAF_VERTICES_3D = [
+  { key: 'Qwen4', label: 'Qwen4 k=8', lat: 0.42, lon: 0.3 },
+  { key: 'Mamba', label: 'Mamba SSM', lat: -0.32, lon: 2.35 },
+  { key: 'Hyperbolic', label: 'Lorentz H16', lat: 0.68, lon: 4.1 },
+  { key: 'Lookahead', label: 'Lookahead O44', lat: -0.58, lon: 5.2 },
+  { key: 'WireGuard', label: 'WireGuard L29', lat: 0.08, lon: 3.35 },
+];
+const SHEAF_EDGE_PAIRS = [
+  [0, 1, 'species_agreement_QM'],
+  [0, 2, 'geom_coherence_QH'],
+  [1, 3, 'lookahead_coherence_ML'],
+  [0, 3, 'margin_consistency_QL'],
+  [1, 2, 'geom_coherence_HM'],
+  [0, 4, 'wire_integrity_QW'],
+  [3, 4, 'guard_drift_LW'],
+];
+
+const bioState = {
+  theme: 'harmonic',
+  mode: 'organism',
+  spin: true,
+  yaw: 0.35,
+  pitch: 0.22,
+  dragging: false,
+  lastX: 0,
+  lastY: 0,
+  sheafEnergy: 0.12,
+  sheafVerdict: 'HARMONIC_CONSENSUS',
+  dominantEdge: 'none',
+  sheafEdges: [],
+  agreeJs: 1.0,
+  ssmShift: 0.14,
+  dGeo: 0.32,
+  rQ: 0.65,
+  rM: 0.72,
+  coronaWidth: 0.08,
+  law33E: 1.0,
+  law33Ville: 25.0,
+  law33Status: 'CALM',
+  wireHijack: false,
+  crossState: 'CONVERGED',
+  arbiterLevel: 'L6: DUAL_SPECIES_CONFORMAL',
+  activeOrgan: '',
+  organPulse: {},
+  firedOrgans: new Set(),
+  sparks: [],
+  rings: [],
+  waveAgree: Array(64).fill(0.96),
+  waveSheaf: Array(64).fill(0.12),
+  waveLaw33: Array(64).fill(0.04),
+};
+
+function setBioTheme(theme, stateLabel) {
+  bioState.theme = theme;
+  document.body.setAttribute('data-bio', theme);
+  const miniMap = {
+    harmonic: 'Harmonic',
+    verified: 'Verified',
+    sensing: 'Sensing',
+    tension: 'Checking',
+    immune: 'Immune Defense',
+  };
+  const miniTxt = document.getElementById('bioMiniText');
+  const stageTxt = document.getElementById('bioStageState');
+  if (miniTxt) miniTxt.textContent = miniMap[theme] || 'Harmonic';
+  if (stageTxt && stateLabel) stageTxt.textContent = stateLabel;
+}
+
+function setBioPipelineStep(step) {
+  const order = ['sense', 'sheaf', 'organ', 'seal'];
+  const idx = order.indexOf(step);
+  document.querySelectorAll('.bio-pipe-step').forEach((el) => {
+    const sIdx = order.indexOf(el.dataset.pstep);
+    el.classList.toggle('active', sIdx === idx);
+    el.classList.toggle('done', idx >= 0 && sIdx < idx);
+  });
+}
+
+function setOrganismMode(m) {
+  bioState.mode = m;
+  document.querySelectorAll('.org-mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.orgmode === m));
+}
+function toggleOrgSpin() {
+  bioState.spin = !bioState.spin;
+  const b = document.getElementById('btnOrgSpin');
+  if (b) b.classList.toggle('active', bioState.spin);
+}
+function resetOrgView() { bioState.yaw = 0.35; bioState.pitch = 0.22; }
+function toggleOrganismStage() {
+  const sp = document.getElementById('chatSplit');
+  const btn = document.getElementById('btnToggleStage');
+  if (!sp) return;
+  const hidden = sp.classList.toggle('stage-hidden');
+  if (btn) btn.textContent = hidden ? 'Organism: OFF' : 'Organism: ON';
+}
+
+function emitBioSpark(kind) {
+  if (bioState.sparks.length > 48) bioState.sparks.shift();
+  const a = Math.random() * Math.PI * 2;
+  const b = (Math.random() - 0.5) * Math.PI * 0.85;
+  bioState.sparks.push({
+    dirX: Math.cos(b) * Math.cos(a),
+    dirY: Math.sin(b),
+    dirZ: Math.cos(b) * Math.sin(a),
+    prog: 0.02,
+    speed: kind === 'thought' ? 0.022 : 0.036,
+    kind,
+  });
+}
+
+function triggerOrganSynapse(organName, status) {
+  const name = String(organName || '');
+  bioState.activeOrgan = name;
+  const match = ORG_SATELLITES.find((o) => o.id.toLowerCase() === name.toLowerCase() || name.toLowerCase().includes(o.id.toLowerCase().split('_').pop()));
+  const key = match ? match.id : ORG_SATELLITES[0].id;
+  bioState.organPulse[key] = 1.0;
+  bioState.firedOrgans.add(key);
+  if (status === 'EXACT_VERIFIED') {
+    bioState.rings.push({ r: 0.18, alpha: 0.95, color: '#00ff9d' });
+    setBioTheme('verified', `VERIFIED: ${name}`);
+  } else if (status === 'UNSAT') {
+    bioState.rings.push({ r: 0.18, alpha: 1.0, color: '#ff2e63' });
+    setBioTheme('immune', `IMMUNE ABSTAIN: ${name}`);
+  } else if (status === 'firing') {
+    bioState.rings.push({ r: 0.22, alpha: 0.72, color: '#c084fc' });
+    setBioTheme('sensing', `FIRING: ${name}`);
+  }
+}
+
+function syncLivingOrganism(d) {
+  if (!d) return;
+  const sh = d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf) || null;
+  if (sh) {
+    bioState.sheafEnergy = Number(sh.sheaf_energy ?? bioState.sheafEnergy);
+    bioState.sheafVerdict = String(sh.verdict || bioState.sheafVerdict);
+    bioState.dominantEdge = String(sh.dominant_edge || 'none');
+    if (Array.isArray(sh.edges)) bioState.sheafEdges = sh.edges;
+  }
+  const hyp = d.hyperbolic || (d.sense && d.sense.hyperbolic) || null;
+  if (hyp) {
+    bioState.dGeo = Number(hyp.geodesic_dist ?? bioState.dGeo);
+    bioState.rQ = Number(hyp.q_depth ?? bioState.rQ);
+    bioState.rM = Number(hyp.m_depth ?? bioState.rM);
+  }
+  const va = d.venn_abers || null;
+  const l32 = d.law32 || d.law32_sheaf_conformal || null;
+  if (l32 && typeof l32.glued_width === 'number') bioState.coronaWidth = l32.glued_width;
+  else if (va && typeof va.epistemic_width === 'number') bioState.coronaWidth = va.epistemic_width;
+
+  const l33 = d.law33_unknown_shift || null;
+  if (l33) {
+    bioState.law33E = Number(l33.e_val ?? bioState.law33E);
+    bioState.law33Ville = Number(l33.ville_threshold ?? 25.0);
+    bioState.law33Status = String(l33.status || 'CALM');
+  }
+  if (d.sense) {
+    bioState.agreeJs = Number(d.sense.graded_agree ?? bioState.agreeJs);
+    bioState.crossState = String(d.sense.cross_state || bioState.crossState);
+    if (d.sense.mamba130m) bioState.ssmShift = Number(d.sense.mamba130m.ssm_shift ?? bioState.ssmShift);
+    const wp = d.sense.wire_probe || d.wire_probe;
+    if (wp) bioState.wireHijack = Boolean(wp.hijack_alert);
+  }
+  const arb = d.arbiter || d.organ48_arbiter || null;
+  if (arb && arb.winning_level) {
+    const cleanLvl = String(arb.winning_level).replace(/^L\d+_/, '').replace(/_/g, ' ');
+    bioState.arbiterLevel = `L${arb.winning_rank} ${cleanLvl}`;
+  }
+
+  // Push live sample into ECG waveform ring buffers on real turns
+  if (d.sense || sh) {
+    bioState.waveAgree.push(Math.max(0.05, Math.min(1.0, bioState.agreeJs)));
+    bioState.waveAgree.shift();
+    bioState.waveSheaf.push(Math.max(0.02, Math.min(1.0, bioState.sheafEnergy / 2.6)));
+    bioState.waveSheaf.shift();
+    bioState.waveLaw33.push(Math.max(0.02, Math.min(1.0, bioState.law33E / Math.max(1.0, bioState.law33Ville))));
+    bioState.waveLaw33.shift();
+  }
+
+  // Map true epistemic telemetry to biological state & color coupling
+  const badge = String(d.epistemic_badge || '');
+  if (badge === 'ABSTAIN' || bioState.wireHijack || bioState.sheafVerdict === 'H1_OBSTRUCTION' || d.organ18_state === 'RED' || bioState.law33Status === 'ALARM_RUPTURE') {
+    setBioTheme('immune', badge === 'ABSTAIN' ? 'IMMUNE ABSTAIN (UNSAT)' : 'IMMUNE DEFENSE (H1 OBSTRUCTION)');
+    bioState.rings.push({ r: 0.2, alpha: 0.85, color: '#ff2e63' });
+  } else if (badge === 'VERIFIED' || d.verifier_status === 'EXACT_VERIFIED') {
+    setBioTheme('verified', d.active_organ ? `VERIFIED: ${d.active_organ}` : 'CRYSTALLINE VERIFIED');
+  } else if (badge === 'VERIFY' || bioState.sheafVerdict === 'MILD_SHEAF_TENSION' || d.organ18_state === 'YELLOW') {
+    setBioTheme('tension', 'METABOLIC VERIFY (SYSTEM-2)');
+  } else if (d.sense) {
+    setBioTheme('harmonic', 'HARMONIC SYMBIOSIS');
+  }
+
+  const chip = document.getElementById('bioAnatomyChip');
+  if (chip) {
+    const shortSh = bioState.sheafVerdict === 'HARMONIC_CONSENSUS' ? 'Harmonic' : (bioState.sheafVerdict === 'H1_OBSTRUCTION' ? 'H1 Trap' : 'Tension');
+    chip.textContent = `Qwen4 k=8 + Mamba-370M · Sheaf E=${bioState.sheafEnergy.toFixed(2)} (${shortSh}) · L32 w=${bioState.coronaWidth.toFixed(2)} · L33 E=${bioState.law33E.toFixed(2)}/${bioState.law33Ville.toFixed(0)} · ${bioState.arbiterLevel}`;
+  }
+  const vl = document.getElementById('bioVitalLeft');
+  if (vl) {
+    vl.textContent = `Symbiosis: ${bioState.crossState} · Agree ${Math.round(bioState.agreeJs * 100)}% · H16 d=${bioState.dGeo.toFixed(2)} · Shift ${bioState.ssmShift.toFixed(2)}`;
+  }
+}
+
+(function initOrgDrag() {
+  const wrap = document.getElementById('orgCanvasWrap');
+  if (!wrap) return;
+  wrap.addEventListener('pointerdown', (e) => {
+    bioState.dragging = true; bioState.lastX = e.clientX; bioState.lastY = e.clientY;
+    wrap.setPointerCapture(e.pointerId);
+  });
+  wrap.addEventListener('pointermove', (e) => {
+    if (!bioState.dragging) return;
+    bioState.yaw += (e.clientX - bioState.lastX) * 0.008;
+    bioState.pitch = Math.max(-1.2, Math.min(1.2, bioState.pitch + (e.clientY - bioState.lastY) * 0.008));
+    bioState.lastX = e.clientX; bioState.lastY = e.clientY;
+  });
+  wrap.addEventListener('pointerup', () => { bioState.dragging = false; });
+})();
+
+// Golden-spiral organic surface receptors (38 Fibonacci vertices + geodesic neighbor vascular fibers)
+const BIO_MEMBRANE_NODES = (() => {
+  const pts = [];
+  const N = 38;
+  const ga = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i / (N - 1)) * 2;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    const th = ga * i;
+    pts.push({ x: Math.cos(th) * r, y, z: Math.sin(th) * r, phase: i * 0.73 });
+  }
+  const edges = [];
+  for (let i = 0; i < N; i++) {
+    for (let j = i + 1; j < N; j++) {
+      const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y, pts[i].z - pts[j].z);
+      if (d < 0.76) edges.push([i, j, d]);
+    }
+  }
+  const vesicles = [];
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.39996;
+    const elev = ((i % 9) - 4) * 0.28;
+    const rad = 0.24 + ((i * 37) % 62) * 0.011;
+    vesicles.push({ a, elev, rad, spd: (i % 2 === 0 ? 1 : -1) * (0.14 + (i % 5) * 0.05), sz: 1.4 + (i % 4) * 0.65 });
+  }
+  return { pts, edges, vesicles };
+})();
+
+function drawLivingOrganism(t) {
+  const canvas = document.getElementById('livingOrganismCanvas');
+  if (!canvas || activeTab !== 'chat') return;
+  const stage = document.getElementById('organismStage');
+  if (!stage || stage.offsetParent === null) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  if (cw < 40 || ch < 40) return;
+  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cw, ch);
+
+  if (bioState.spin && !bioState.dragging) {
+    bioState.yaw += isStreaming ? 0.0068 : 0.0024;
+  }
+
+  const cs = getComputedStyle(document.body);
+  const colA = (cs.getPropertyValue('--bio-a') || '#00f5c4').trim();
+  const colB = (cs.getPropertyValue('--bio-b') || '#38bdf8').trim();
+  const colC = (cs.getPropertyValue('--bio-c') || '#818cf8').trim();
+
+  const cx = cw * 0.5, cy = ch * 0.48;
+  const R = Math.min(cw, ch) * 0.295;
+  const fov = R * 3.5;
+  const cyaw = Math.cos(bioState.yaw), syaw = Math.sin(bioState.yaw);
+  const cpitch = Math.cos(bioState.pitch), spitch = Math.sin(bioState.pitch);
+
+  const proj = (x, y, z) => {
+    const x1 = x * cyaw - z * syaw;
+    const z1 = x * syaw + z * cyaw;
+    const y2 = y * cpitch - z1 * spitch;
+    const z2 = y * spitch + z1 * cpitch;
+    const sc = fov / Math.max(40, fov + z2);
+    return { x: cx + x1 * sc, y: cy + y2 * sc, z: z2, s: sc };
+  };
+
+  const isImmune = bioState.theme === 'immune';
+  const isTension = bioState.theme === 'tension';
+  const breath = 1.0 + Math.sin(t * (isStreaming ? 3.5 : 1.45)) * (isStreaming ? 0.036 : 0.020);
+  const morphAmp = isImmune ? 0.21 : (isTension ? 0.105 : 0.055);
+  const morphFreq = isImmune ? 6.0 : (isTension ? 4.0 : 3.0);
+
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.05)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, R * 1.36, 0, Math.PI * 2); ctx.stroke();
+
+  // 1. Law 32 Conformal Uncertainty Corona Halo (physical thickness == glued conformal width!)
+  const wNorm = Math.max(0.03, Math.min(0.48, bioState.coronaWidth));
+  const coronaIn = R * 0.96;
+  const coronaOut = R * (1.12 + wNorm * 0.98);
+  const corGrad = ctx.createRadialGradient(cx, cy, coronaIn, cx, cy, coronaOut);
+  corGrad.addColorStop(0, colA + '00');
+  corGrad.addColorStop(0.32, colA + '32');
+  corGrad.addColorStop(0.68, colB + '18');
+  corGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = corGrad;
+  ctx.beginPath(); ctx.arc(cx, cy, coronaOut, 0, Math.PI * 2); ctx.fill();
+
+  // 2. Translucent Organic Lipid Bilayer Cell Silhouette (Spherical-Harmonic Breathing Rim!)
+  const drawOrganicRim = (scaleMul, strokeCol, fillCol, lineW, phaseOff) => {
+    ctx.beginPath();
+    const steps = 96;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const h1 = Math.sin(a * morphFreq + t * 1.65 + phaseOff) * morphAmp * 0.62;
+      const h2 = Math.cos(a * (morphFreq + 2) - t * 1.25 + phaseOff) * morphAmp * 0.36;
+      const spike = isImmune ? Math.pow(Math.max(0, Math.sin(a * 9 + t * 2.8)), 4) * 0.16 : 0;
+      const rr = R * scaleMul * breath * (1.0 + h1 + h2 + spike);
+      const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    if (fillCol) { ctx.fillStyle = fillCol; ctx.fill(); }
+    if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = lineW; ctx.stroke(); }
+  };
+
+  const cytoGrad = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, R * 1.08);
+  cytoGrad.addColorStop(0, colA + '22');
+  cytoGrad.addColorStop(0.55, colB + '0d');
+  cytoGrad.addColorStop(0.88, colA + '26');
+  cytoGrad.addColorStop(1, colA + '06');
+  drawOrganicRim(1.03, colA + '66', cytoGrad, 1.8, 0.0);
+  drawOrganicRim(0.95, colB + '33', null, 1.0, 1.4);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 3. Organic Fibonacci Myelin Vascular Network & Surface Cilia
+  const memProj = BIO_MEMBRANE_NODES.pts.map((pt) => {
+    const ripple = 1.0 + morphAmp * 0.75 * Math.sin(pt.x * morphFreq + pt.y * morphFreq + t * 1.7 + pt.phase);
+    const spike = isImmune ? Math.max(0, Math.sin(pt.phase * 3.1 + t * 3.2)) * 0.15 : 0;
+    const rr = R * breath * (ripple + spike);
+    return { p: proj(pt.x * rr, pt.y * rr, pt.z * rr), pt, rr };
+  });
+  BIO_MEMBRANE_NODES.edges.forEach(([i, j], eIdx) => {
+    const a = memProj[i].p, b = memProj[j].p;
+    const front = (a.z + b.z) < 25;
+    const pulseWave = 0.5 + 0.5 * Math.sin(t * 2.6 - eIdx * 0.35);
+    const alphaHex = front ? (pulseWave > 0.72 ? '44' : '24') : '10';
+    ctx.beginPath();
+    const mx = (a.x + b.x) * 0.5 + (cx - (a.x + b.x) * 0.5) * 0.08;
+    const my = (a.y + b.y) * 0.5 + (cy - (a.y + b.y) * 0.5) * 0.08;
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo(mx, my, b.x, b.y);
+    ctx.strokeStyle = (pulseWave > 0.72 ? colA : colB) + alphaHex;
+    ctx.lineWidth = front ? 1.15 : 0.65;
+    ctx.stroke();
+  });
+  memProj.forEach((m) => {
+    if (m.p.z > 20) return;
+    ctx.beginPath();
+    ctx.arc(m.p.x, m.p.y, (isImmune ? 2.6 : 1.7) * m.p.s, 0, Math.PI * 2);
+    ctx.fillStyle = colA + '55';
+    ctx.fill();
+  });
+
+  // 4. Cytoplasmic Ribosome Micro-Vesicles & Double-Helical Merkle Strand
+  BIO_MEMBRANE_NODES.vesicles.forEach((v) => {
+    const ang = v.a + t * v.spd;
+    const rr = R * v.rad;
+    const p = proj(rr * Math.cos(v.elev) * Math.cos(ang), rr * Math.sin(v.elev), rr * Math.cos(v.elev) * Math.sin(ang));
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, v.sz * p.s, 0, Math.PI * 2);
+    ctx.fillStyle = (p.z < 0 ? colA : colC) + '44';
+    ctx.fill();
+  });
+
+  for (let strand = 0; strand < 2; strand++) {
+    ctx.beginPath();
+    for (let s = 0; s <= 32; s++) {
+      const f = (s / 32) * 2 - 1;
+      const ang = f * 5.2 + t * 1.1 + strand * Math.PI;
+      const hr = R * 0.24 * Math.sqrt(Math.max(0.15, 1.0 - f * f * 0.75));
+      const p = proj(Math.cos(ang) * hr, f * R * 0.42, Math.sin(ang) * hr);
+      if (s === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = (strand === 0 ? colA : colC) + '55';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+  }
+
+  // 5. Primary Soma / Nucleus A (Qwen4-35B-A3B GPU MoE, k=8 branching dendritic filaments!)
+  const qCoreR = R * 0.24 * (1.0 + Math.sin(t * 2.4) * 0.06);
+  const coreGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, qCoreR * 2.35);
+  coreGrad.addColorStop(0, '#ffffffdd');
+  coreGrad.addColorStop(0.24, colA + 'bb');
+  coreGrad.addColorStop(0.58, colB + '42');
+  coreGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath(); ctx.arc(cx, cy, qCoreR * 2.35, 0, Math.PI * 2); ctx.fill();
+
+  for (let k = 0; k < 8; k++) {
+    const baseLon = (k / 8) * Math.PI * 2 + t * 0.22;
+    const baseLat = Math.sin(k * 1.7 + t * 0.65) * 0.68;
+    let tipP = null;
+    ctx.beginPath();
+    for (let s = 0; s <= 14; s++) {
+      const f = s / 14;
+      const rStep = R * (0.12 + f * 0.80);
+      const wig = Math.sin(f * 6.5 - t * (isStreaming ? 5.2 : 2.8) + k) * 0.16 * f;
+      const lon = baseLon + wig, lat = baseLat + Math.cos(f * 4.8 + t * 2.0 + k) * 0.12 * f;
+      const p = proj(rStep * Math.cos(lat) * Math.cos(lon), rStep * Math.sin(lat), rStep * Math.cos(lat) * Math.sin(lon));
+      if (s === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      if (s === 14) tipP = p;
+    }
+    ctx.strokeStyle = colA + (isStreaming ? '99' : '58');
+    ctx.lineWidth = isStreaming ? 1.9 : 1.3;
+    ctx.stroke();
+    if (tipP) {
+      ctx.beginPath(); ctx.arc(tipP.x, tipP.y, (isStreaming ? 3.4 : 2.2) * tipP.s, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffffaa'; ctx.fill();
+    }
+  }
+
+  // 6. Endosymbiont Organelle B (Mamba-370M CPU SSM bioluminescent mitochondrion with cristae!)
+  const mOrbitR = R * (0.46 + Math.min(0.42, bioState.dGeo * 0.15 + bioState.ssmShift * 0.42));
+  const mAng = -t * (0.78 + bioState.ssmShift * 1.4);
+  const mx = mOrbitR * Math.cos(mAng), my = mOrbitR * 0.32 * Math.sin(mAng * 1.3), mz = mOrbitR * Math.sin(mAng);
+  const mProj = proj(mx, my, mz);
+  ctx.beginPath();
+  for (let i = 0; i <= 32; i++) {
+    const f = i / 32;
+    const a2 = mAng - f * 1.55;
+    const coil = Math.sin(f * 20.0 + t * 4.2) * R * 0.062 * (1.0 - f * 0.45);
+    const p = proj(
+      mOrbitR * Math.cos(a2) + coil * Math.sin(a2),
+      mOrbitR * 0.32 * Math.sin(a2 * 1.3) + coil,
+      mOrbitR * Math.sin(a2) - coil * Math.cos(a2)
+    );
+    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  }
+  ctx.strokeStyle = colC + 'bb';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  const mGrad = ctx.createRadialGradient(mProj.x, mProj.y, 1, mProj.x, mProj.y, 21 * mProj.s);
+  mGrad.addColorStop(0, '#ffffffee');
+  mGrad.addColorStop(0.38, colC + 'dd');
+  mGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = mGrad;
+  ctx.beginPath(); ctx.arc(mProj.x, mProj.y, 21 * mProj.s, 0, Math.PI * 2); ctx.fill();
+
+  for (let b = -1; b <= 1; b += 2) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    const spread = (14 + (1.0 - bioState.agreeJs) * 32) * b;
+    const midX = (cx + mProj.x) * 0.5 + Math.sin(t * 4.2 + b) * spread;
+    const midY = (cy + mProj.y) * 0.5 + Math.cos(t * 3.8 + b) * spread;
+    ctx.quadraticCurveTo(midX, midY, mProj.x, mProj.y);
+    ctx.strokeStyle = (bioState.agreeJs < 0.72 ? '#fbbf24' : colA) + (b === 1 ? '88' : '44');
+    ctx.lineWidth = (b === 1 ? 1.8 : 1.0) + (1.0 - bioState.agreeJs) * 2.0;
+    ctx.stroke();
+  }
+
+  // 7. Organ 46 Cellular Sheaf 5 Ganglia + 7 Tensile Myelin Filaments
+  const svPts = SHEAF_VERTICES_3D.map((v) => {
+    const rr = R * 0.94;
+    return {
+      ...v,
+      p: proj(rr * Math.cos(v.lat) * Math.cos(v.lon), rr * Math.sin(v.lat), rr * Math.cos(v.lat) * Math.sin(v.lon)),
+    };
+  });
+  const showSheafDetail = bioState.mode === 'sheaf';
+  SHEAF_EDGE_PAIRS.forEach(([u, v, ename]) => {
+    const eObj = (bioState.sheafEdges || []).find((x) => x.edge === ename);
+    const eVal = eObj ? Number(eObj.energy || 0) : (ename === bioState.dominantEdge ? bioState.sheafEnergy : 0.05);
+    const hot = eVal > 0.35 || (ename === bioState.dominantEdge && bioState.sheafEnergy > 0.45);
+    if (!showSheafDetail && !hot) return;
+    ctx.beginPath();
+    ctx.moveTo(svPts[u].p.x, svPts[u].p.y);
+    ctx.lineTo(svPts[v].p.x, svPts[v].p.y);
+    ctx.strokeStyle = hot ? (isImmune ? '#ff2e63ee' : '#fbbf24dd') : (colB + '77');
+    ctx.lineWidth = hot ? 2.6 : 1.3;
+    ctx.stroke();
+  });
+  svPts.forEach((sv) => {
+    if (bioState.mode === 'organs') return;
+    ctx.beginPath();
+    ctx.arc(sv.p.x, sv.p.y, (showSheafDetail ? 6.0 : 3.8) * sv.p.s, 0, Math.PI * 2);
+    ctx.fillStyle = colA;
+    ctx.fill();
+    if (showSheafDetail) {
+      ctx.font = '10px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = '#f1f5f9dd';
+      ctx.textAlign = 'center';
+      ctx.fillText(sv.label, sv.p.x, sv.p.y - 10);
+    }
+  });
+
+  // 8. 20 Orbiting Organ Satellites (15 QR + 5 Visual/Core) + Live Axon Firing Bolts!
+  const satOrbitR = R * 1.36;
+  ORG_SATELLITES.forEach((sat, idx) => {
+    const a = (idx / ORG_SATELLITES.length) * Math.PI * 2 + t * 0.13;
+    const tilt = Math.sin(idx * 1.15) * 0.42;
+    const p = proj(satOrbitR * Math.cos(tilt) * Math.cos(a), satOrbitR * Math.sin(tilt), satOrbitR * Math.cos(tilt) * Math.sin(a));
+    const pulse = bioState.organPulse[sat.id] || 0;
+    if (pulse > 0.01) bioState.organPulse[sat.id] = pulse * 0.986;
+    const fired = bioState.firedOrgans.has(sat.id);
+    const satCol = pulse > 0.1 ? '#00ff9d' : (sat.kind === 'vis' ? '#c084fc' : (fired ? '#34d399' : colB));
+    const rad = (bioState.mode === 'organs' ? 4.8 : 2.9) * p.s + pulse * 6.5;
+
+    if (pulse > 0.08) {
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      const bx = (p.x + cx) * 0.5 + Math.sin(t * 24 + idx) * 14 * pulse;
+      const by = (p.y + cy) * 0.5 + Math.cos(t * 21 + idx) * 14 * pulse;
+      ctx.quadraticCurveTo(bx, by, cx, cy);
+      ctx.strokeStyle = `rgba(0, 255, 157, ${Math.min(1, pulse * 1.15).toFixed(2)})`;
+      ctx.lineWidth = 2.6 * pulse + 0.8;
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+    ctx.fillStyle = satCol;
+    ctx.fill();
+    const distFromCenter = Math.hypot(p.x - cx, p.y - cy);
+    if (pulse > 0.15 || (bioState.mode === 'organs' && p.z < 12 && distFromCenter > R * 0.48)) {
+      ctx.font = '9.5px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = pulse > 0.15 ? '#ffffff' : '#dbeafecc';
+      ctx.textAlign = 'center';
+      ctx.fillText(sat.short, p.x, p.y - rad - 5);
+    }
+  });
+
+  // 9. Real-Time Token Neurotransmitter Sparks & Crystalline Merkle Shockwave Rings
+  for (let i = bioState.sparks.length - 1; i >= 0; i--) {
+    const sp = bioState.sparks[i];
+    sp.prog += sp.speed;
+    if (sp.prog >= 1.0) { bioState.sparks.splice(i, 1); continue; }
+    const rr = R * 1.15 * sp.prog;
+    const p = proj(sp.dirX * rr, sp.dirY * rr, sp.dirZ * rr);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, (1.0 - sp.prog) * 3.8 + 1.0, 0, Math.PI * 2);
+    ctx.fillStyle = sp.kind === 'thought' ? '#c084fccc' : (colA + 'dd');
+    ctx.fill();
+  }
+  for (let i = bioState.rings.length - 1; i >= 0; i--) {
+    const rg = bioState.rings[i];
+    rg.r += 0.018; rg.alpha *= 0.962;
+    if (rg.alpha < 0.03) { bioState.rings.splice(i, 1); continue; }
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * rg.r, 0, Math.PI * 2);
+    ctx.strokeStyle = rg.color;
+    ctx.globalAlpha = rg.alpha;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.globalAlpha = 1.0;
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawBioWaveform(t) {
+  const c = document.getElementById('bioWaveCanvas');
+  if (!c || activeTab !== 'chat') return;
+  const stage = document.getElementById('organismStage');
+  if (!stage || stage.offsetParent === null) return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const cs = getComputedStyle(document.body);
+  const colA = (cs.getPropertyValue('--bio-a') || '#00f5c4').trim();
+  const colC = (cs.getPropertyValue('--bio-c') || '#818cf8').trim();
+
+  // Subtle baseline grid
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.10)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke();
+
+  const drawCurve = (arr, color, phaseMult) => {
+    ctx.beginPath();
+    arr.forEach((v, i) => {
+      const x = (i / Math.max(1, arr.length - 1)) * w;
+      const micro = Math.sin(t * phaseMult + i * 0.45) * (isStreaming ? 3.5 : 1.1);
+      const y = h - 8 - v * (h - 16) + micro;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+  };
+  drawCurve(bioState.waveAgree, colA, 3.2);
+  drawCurve(bioState.waveSheaf, '#fbbf24cc', 2.4);
+  drawCurve(bioState.waveLaw33, colC, 1.8);
+}
 </script>
 </body>
 </html>

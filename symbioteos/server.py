@@ -132,7 +132,11 @@ from symbioteos.core.law32_sheaf_conformal_arbiter import (
     Organ48MetaArbiter,
     SheafGluedConformalPredictor,
 )
-from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus
+from symbioteos.core.law33_unknown_shift_conformal_cas import (
+    AdaptiveSheafHumilityGate,
+    CompositeUnknownShiftEProcess,
+)
+from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus, adapt_live_arg_expr
 from symbioteos.core.visual_organs_v16 import (
     Organ38ChartPlotter,
     Organ39DiagramSVG,
@@ -207,14 +211,17 @@ SLOT_NAMES_15 = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v22.0 / SymbioteAI v22.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
-    "in the CORTEX and SymbioteOS research program (Papers I through XXIX). "
+    "You are Symbiote (SymbioteOS v24.0 / SymbioteAI v24.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "in the CORTEX and SymbioteOS research program (Papers I through XXXI). "
     "Under the hood, two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (35B total, 3B-active MoE, full k=8 native expert routing via C++ llama-server exclusively on GPU, -c 16384 -np 2 KV-isolated context, "
     "Law 27 + REFRAIN exact-budget thinking controller, Law 26 cone-free MPU), and "
     "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (d=1024, 48 layers, 0 MB GPU VRAM), unified by Law 29 Multi-Level Conformal WireGuard (CALM/WATCH/CAUTION/ALERT), "
     "Law 30 Mondrian Venn-Abers + 3-Channel Kelly-Betting Shiryaev-Roberts E-Detectors, Law 31 Organ 46 Cellular Sheaf Laplacian Consensus, "
-    "Organ 43 Lorentzian H^16 Alignment (2048-d & 1024-d linear tangent maps onto H^16), Organ 44 Mamba 4-Layer Lookahead + TACR, Organ 45 Self-Healing Reflexion & Crucible, Organ 47 Proactive Input Injection Guard, "
+    "Law 32 Sheaf-Glued Non-Exchangeable Conformal Prediction (Delta_TV = 0 for E_sheaf <= 0.55; Delta_TV = min(0.30, 0.28*(sqrt(E_sheaf)-sqrt(0.55))) above; v23 Ville threshold = 20.0 at alpha=0.05), "
+    "Law 33 Unknown-Shift 2-Scale Telescopic-Geometric Empirical-Bernstein Supermartingale (exact Ville threshold = 25.0 at alpha=0.05, delta=0.01) + Sheaf-Gated Adaptive Conformal Humility Gate, "
+    "Organ 43 Lorentzian H^16 Alignment, Organ 44 Mamba 4-Layer Lookahead + TACR, Organ 45 Self-Healing Reflexion & Crucible, Organ 47 Proactive Input Injection Guard, "
+    "Organ 48 6-Level Meta-Arbiter Priority Lattice, Organ 49 Typed Composition Bus, "
     "15 permanent OBP-QR-1.0 deterministic organs, and 5 CPU Creative Studio Organs (Organs 38..42, 0 MB GPU VRAM). "
     "HUMAN-FIRST CONVERSATION RULE: Speak like a sharp, warm, deeply clear human thinking partner in plain natural English. "
     "Do NOT dump raw telemetry metrics, sensor variable names, or structured audit templates (such as rQ, maha_z, SR3Ch, bracket_ok, or '1. Verifiable Sub-Claims') "
@@ -360,7 +367,7 @@ class Qwen4ExclusiveGPURuntime:
         if turbo_k4:
             cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v23.0 llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v24.0 llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(cmd, stdout=self.log_f, stderr=subprocess.STDOUT)
         atexit.register(self.stop)
         for _ in range(120):
@@ -551,8 +558,11 @@ class SymbioteSafeFlagshipEngine:
         self.organ46_sheaf = CellularSheafConsensusEngine(tension_thresh=0.55, obstruction_thresh=1.15)
         self.law32_sheaf_conformal = SheafGluedConformalPredictor(tau_harm=0.55, kappa=0.28, gamma_max=0.30)
         self.closed_loop_eproc = ClosedLoopSelfModulatingEProcess(alpha=0.05, lam_base=1.5, sr_threshold=50.0)
+        self.law33_eproc = CompositeUnknownShiftEProcess(alpha=0.05, delta_ucb=0.01)
+        self.adaptive_humility = AdaptiveSheafHumilityGate(base_open_cap=0.92, max_harmonic_cap=0.975)
         self.last_sheaf: dict[str, Any] = {}
         self.last_law32: dict[str, Any] = {}
+        self.last_law33: dict[str, Any] = {}
         self.last_arbiter: dict[str, Any] = {}
         self.self_heals_total = 0
         self.refrain_stops_total = 0
@@ -1164,7 +1174,7 @@ class SymbioteSafeFlagshipEngine:
         self.qwen4.start()
         self.load_sec = round(time.perf_counter() - t0, 2)
         self.ready = True
-        print(f"[SymbioteOS v22.0 Law 31 Cellular Sheaf & Human Sanctuary Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v24.0 Law 33 Unknown-Shift Supermartingale & Human Sanctuary Flagship] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -1664,7 +1674,7 @@ class SymbioteSafeFlagshipEngine:
                 "summary": f"Mounted Genesis organ '{organ_name}' not found.",
                 "exact_value": "NOT_FOUND",
             }
-        raw_arg = arg_expr.strip()
+        raw_arg = adapt_live_arg_expr(target["name"], arg_expr.strip())
         wrapper = (
             f"{target['code']}\n"
             f"_sym_ans = solve({raw_arg})\n"
@@ -2201,10 +2211,31 @@ class SymbioteSafeFlagshipEngine:
             is_unsat_abstain=is_unsat_abstain,
             prompt_chars=len(user_message),
         )
-        # Action-Conditional Closed-Loop Kelly E-Process (preserves Ville Type-I bound under REFRAIN feedback!)
+        # Action-Conditional Closed-Loop Kelly E-Process (Law 32) + Unknown-Shift Composite Supermartingale (Law 33)
         cl_e_snap = self.closed_loop_eproc.step(e_anom, action_t=l27.tier)
+        act_id_l33 = 0 if l27.tier == "TIER_0_FAST" else (1 if l27.tier in ("TIER_1_CAUTION", "TIER_2_VERIFY") else 2)
+        l33_snap = self.law33_eproc.observe(e_anom, action_id=act_id_l33)
+        self.last_law33 = l33_snap
         if cl_e_snap.get("alarm_active"):
             causal_triggers.append(f"CLOSED_LOOP_E_ALARM(E={cl_e_snap['E_ville']:.1f},R={cl_e_snap['R_sr']:.1f})")
+        if l33_snap.get("alarm_active"):
+            causal_triggers.append(f"LAW33_UNKNOWN_SHIFT_ALARM(E={l33_snap['e_val']:.1f},ucb={l33_snap['mu_eff_ucb']:.2f})")
+
+        # Breakthrough 2 (v24.0): Sheaf-Gated Adaptive Conformal Humility Gate (cures clean-domain Humility Tax!)
+        hum_gate = self.adaptive_humility.calibrate_clean_probability(
+            verdict.p_correct,
+            va_p_low=float(law32_res["glued_p_low"]),
+            va_p_high=float(law32_res["glued_p_high"]),
+            va_cal_p=cal_p,
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            sheaf_regime=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+            cross_state=sense["cross_state"],
+            wire_hijack=wire_hijack,
+            has_verified_receipt=(organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"),
+        )
+        cal_p = float(hum_gate["adaptive_cal_p"])
+        va_pred["adaptive_humility_mode"] = hum_gate["mode"]
+        va_pred["adaptive_cap_hi"] = hum_gate["dynamic_cap_hi"]
 
         # Organ 48: Formal 6-Level Priority Lattice Meta-Arbiter (explicit auditable conflict resolution!)
         inj_check = ProactiveInputInjectionGuard.scan(user_message)
@@ -2216,7 +2247,7 @@ class SymbioteSafeFlagshipEngine:
             wire_hijack_alert=wire_hijack,
             wire_provenance=str(wire_probe.get("provenance", "CALM")),
             sr_drift_alarm=bool(sr_snap.get("alarm_active", False)),
-            closed_loop_alarm=bool(cl_e_snap.get("alarm_active", False)),
+            closed_loop_alarm=bool(cl_e_snap.get("alarm_active", False) or l33_snap.get("alarm_active", False)),
             sheaf_regime=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
             sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
             sheaf_dominant_edge=str(sheaf_res.get("dominant_edge", "none")),
@@ -2307,6 +2338,8 @@ class SymbioteSafeFlagshipEngine:
             "hedge": hedge,
             "venn_abers": va_pred,
             "e_process": e_snap,
+            "law33_unknown_shift": l33_snap,
+            "adaptive_humility": hum_gate,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
             "lookahead": lookahead,
@@ -2459,7 +2492,7 @@ class SymbioteSafeFlagshipEngine:
         ))
         if is_audit_query:
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v22.0 Law 31 Cellular Sheaf + Organs 43-46 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v24.0 Law 32/33 Unknown-Shift Supermartingale + Organs 43-49 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
                 f"TACR={tacr.get('verdict', 'ROUTE_OPEN_CHAT')}[{tacr.get('p_route_low', 0.0):.2f},{tacr.get('p_route_high', 0.0):.2f}] | "
                 f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c 16384) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
@@ -2471,6 +2504,10 @@ class SymbioteSafeFlagshipEngine:
                 f"Organ44_Lookahead=(pred_m={lookahead.get('predicted_qwen_margin', 0.0):+.4f}, S_pred={lookahead.get('epistemic_surprise', 0.0):.4f}, alert={lookahead.get('lookahead_surprise_alert', False)}) | "
                 f"Organ43_LorentzH16=(d_geo={hyp_probe.get('geodesic_dist', 0.0):.3f}, rQ={hyp_probe.get('q_depth', 0.0):.2f}, rM={hyp_probe.get('m_depth', 0.0):.2f}, mid_cone={hyp_probe.get('midpoint_cone', 'OpenChat')}, rel={hyp_probe.get('entailment_relation', 'N/A')}) | "
                 f"Organ46_Sheaf=(verdict={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')}, E_sheaf={sheaf_res.get('sheaf_energy', 0.0):.4f}, consensus={sheaf_res.get('sheaf_consensus', 1.0):.4f}, top_edge={sheaf_res.get('dominant_edge', 'none')}) | "
+                f"Law32_Conformal=(Delta_TV={law32_res.get('delta_tv', 0.0):.4f}, glued=[{law32_res.get('glued_p_low', 0.0):.4f},{law32_res.get('glued_p_high', 0.0):.4f}], status={law32_res.get('status', 'HARMONIC')}) | "
+                f"Law33_UnknownShift=(E_tilde={l33_snap.get('e_val', 1.0):.3f}, VilleCut={l33_snap.get('ville_threshold', 25.0):.1f}, mu_ucb={l33_snap.get('mu_eff_ucb', 0.36):.3f}, status={l33_snap.get('status', 'CALM')}) | "
+                f"AdaptiveHumility=(mode={hum_gate.get('mode', 'COLD_START_BASE')}, cap_hi={hum_gate.get('dynamic_cap_hi', 0.92):.3f}) | "
+                f"Organ48_Arbiter=(L{arbiter_res.get('winning_rank', 6)}:{arbiter_res.get('winning_level', 'DUAL_SPECIES_CONFORMAL')}->{epistemic_badge}) | "
                 f"CrossState={sense['cross_state']} agree_js={g_agree:.4f} (JS_bits={js_b:.4f}) "
                 f"w_Q={wq_f:.4f} w_M={wm_f:.4f} fused_open_p={fused_open_p:.4f} copula_open_p={copula.get('decorrelated_open_p', fused_open_p):.4f} "
                 f"(rho_t={copula.get('rho_t', 0.35):.3f}, cosign_risk={copula.get('cosign_risk', False)}, regime_shift={copula.get('regime_shift_score', 0.0):.3f}) "
@@ -2484,7 +2521,7 @@ class SymbioteSafeFlagshipEngine:
         else:
             # Calm human-conversation silent guard: keeps full honesty without tempting prose telemetry dumps!
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v22.0): Status={human_status['label']} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v24.0): Status={human_status['label']} | "
                 f"Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'} | "
                 f"Respond in clear, natural, human language without reciting raw internal metric names unless asked.]"
@@ -2515,9 +2552,14 @@ class SymbioteSafeFlagshipEngine:
             mem_lines = "\n".join(f"- [{m['tag']} cos={m['cos']} sha={m['sha']}]: {m['text']}" for m in recalled_memories)
             parts.append(f"[RECALLED PERSISTENT MEMORY]:\n{mem_lines}")
         if organ_res is not None:
+            dedup_note = (
+                " NOTE: Organ30_TelemetryAudit has ALREADY been executed and sealed for this turn; do NOT emit a duplicate Organ30_TelemetryAudit `<organ_call>`."
+                if organ_res.get("organ") == "Organ30_TelemetryAudit"
+                else ""
+            )
             parts.append(
                 f"[VERIFIED COPROCESSOR RECEIPT ({organ_res['organ']} | {organ_res['verifier_status']})]: "
-                f"{organ_res['summary']}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
+                f"{organ_res['summary']}{dedup_note}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
             )
         msgs.append({"role": "user", "content": "\n\n".join(parts)})
 
@@ -3008,13 +3050,14 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "23.0",
+                    "version": "24.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 + REFRAIN Exact Budget, Unified Law 26/29/30/31/32)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} + Law 32 Sheaf-Conformal + Closed-Loop E-Proc + Organs 16..49 (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 27 + REFRAIN Exact Budget, Unified Law 26..33)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 L{engine.mamba_anchor_layer} + Law 32/33 Unknown-Shift Supermartingale + Adaptive Humility Gate + Organs 16..49 (0 MB GPU VRAM)",
+                    "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "media_count": len(media_items),
                     "media_files": media_items,
                     "mamba_model_id": engine.mamba_model_id,
@@ -3237,6 +3280,24 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                         "Law32_ClosedLoopAudit",
                         "2000-trajectory closed-loop Ville audit",
                         f"naiveFPR={audit['naive_exogenous_null_fpr']} vs clFPR={audit['closed_loop_null_fpr']} recall={audit['rupture_recall']}",
+                        kind="ORGAN",
+                    )
+                    self._send_json(200, {"ok": True, "audit": audit})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/law33/audit":
+                try:
+                    audit = CompositeUnknownShiftEProcess.run_unknown_shift_ville_audit(
+                        n_trajectories=2000, horizon=80, alpha=0.05
+                    )
+                    ra = audit["regime_a_unknown_heavy_shift"]
+                    rb = audit["regime_b_drifting_nonstationary_shift"]
+                    rc = audit["regime_c_rupture_detection"]
+                    engine._record_dag_hop(
+                        "Law33_UnknownShiftAudit",
+                        "2000-path unknown & drifting shift Ville audit",
+                        f"v23FPR={ra['v23_fixed_scalar_fpr']}/{rb['v23_fixed_scalar_fpr']} vs L33={ra['law33_unknown_shift_fpr']}/{rb['law33_unknown_shift_fpr']} rec={rc['rupture_recall']}",
                         kind="ORGAN",
                     )
                     self._send_json(200, {"ok": True, "audit": audit})
@@ -3692,7 +3753,7 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main() -> int:
     engine = SymbioteSafeFlagshipEngine()
     server = ThreadedServer((HOST, PORT), make_handler(engine))
-    print(f"[SymbioteOS v22.0 Law 31 Cellular Sheaf & Human Sanctuary] Listening at http://{HOST}:{PORT}", flush=True)
+    print(f"[SymbioteOS v24.0 Law 33 Unknown-Shift Supermartingale & Human Sanctuary] Listening at http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
     return 0
 

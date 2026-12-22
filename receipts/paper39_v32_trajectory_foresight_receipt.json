@@ -1,0 +1,122 @@
+{
+  "schema": "symbioteos.paper39.v32_trajectory_foresight_receipt.v1",
+  "version": "32.0.0",
+  "created_utc": "2026-12-22T13:57:52Z",
+  "gpu_vram_extra_mb": 0.0,
+  "elapsed_sec": 20.66,
+  "law37_didt_stopping_n40": {
+    "spinning_catch_rate": 1.0,
+    "productive_false_spin_rate": 0.0,
+    "mean_spinning_stop_tokens": 96.0,
+    "wasted_tokens_saved_pct": 73.33,
+    "exact_permutation_p": 0.00025,
+    "epistemic_label": "OBSERVED"
+  },
+  "organ57_drift_risk_n30": {
+    "mean_aligned_fail_risk": 0.2857,
+    "mean_drifting_fail_risk": 0.9151,
+    "risk_separation_ratio": 3.2,
+    "exact_permutation_p": 0.00025,
+    "epistemic_label": "OBSERVED"
+  },
+  "organ49_v2_cross_domain_typing": {
+    "recipes_total": 3,
+    "pegasus_codemap_to_svg_valid": true,
+    "type_edges": [
+      {
+        "from": "cm1",
+        "to": "v2",
+        "types": "TEXT -> GRAPH",
+        "valid": true
+      }
+    ]
+  },
+  "live_bare_metal_v32": {
+    "server_reachable": true,
+    "server_version": "32.0",
+    "organ57_turn": {
+      "organs": [
+        {
+          "organ": "Organ57_TrajectoryForesight",
+          "status": "EXACT_VERIFIED",
+          "exact_value": "CALM | align=1.0 | dI/dt=0.0"
+        }
+      ],
+      "foresight_pulses": [
+        {
+          "hop": 1,
+          "regime": "CONVERGING_LOCK",
+          "alignment": 0.4984
+        }
+      ],
+      "tok_s": 41.9,
+      "law37": {
+        "law": "Law 37 Martingale dI/dt Stopping",
+        "tokens_seen": 0,
+        "last_di_dt": 0.0,
+        "cusum_stall": 0.0,
+        "last_drift_vel": 0.02,
+        "decision": "CONTINUE",
+        "decision_reason": "WARMUP",
+        "decision_token_idx": null,
+        "trace_tail": []
+      },
+      "latency_ms": 8051.2
+    },
+    "pegasus_codemap_turn": {
+      "organs": [
+        {
+          "organ": "Pegasus_CodeMap",
+          "status": "EXACT_VERIFIED",
+          "exact_value": "2 classes, 0 funcs"
+        }
+      ],
+      "foresight_pulses": [
+        {
+          "hop": 1,
+          "regime": "EXPLORING_PRODUCTIVE",
+          "alignment": 0.5499
+        }
+      ],
+      "tok_s": 33.3,
+      "law37": {
+        "law": "Law 37 Martingale dI/dt Stopping",
+        "tokens_seen": 64,
+        "last_di_dt": 0.3169,
+        "cusum_stall": 7.1523,
+        "last_drift_vel": 0.02,
+        "decision": "CONTINUE",
+        "decision_reason": "WARMUP",
+        "decision_token_idx": null,
+        "trace_tail": [
+          -0.5314,
+          -0.4896,
+          -0.5564,
+          -0.7115,
+          -0.7336,
+          -0.8563,
+          -0.6552,
+          -0.658,
+          -0.5341,
+          -0.5418,
+          -0.5791,
+          -0.5905,
+          -0.5242,
+          -0.279,
+          -0.1228,
+          0.0705,
+          0.2198,
+          0.2194,
+          0.2104,
+          0.3353,
+          0.3072,
+          0.4168,
+          0.2891,
+          0.3169
+        ]
+      },
+      "latency_ms": 12487.0
+    }
+  },
+  "receipt_sha256": "d943a80ae43e0c76a38d5cc82ed46ee9bfac2a5e2dbb1f2f11bb260a0ddd5ace"
+}

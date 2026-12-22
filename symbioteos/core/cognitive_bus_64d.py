@@ -212,17 +212,17 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v31.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
+    "You are Symbiote (SymbioteOS v32.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
     "in the CORTEX and SymbioteOS research program. "
     "Under the hood, two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (35B total, 3B-active MoE, k=8 native routing on GPU via llama-server, -c 16384, "
-    "live token-entropy MRI, Law 27 + Law 34 adaptive thinking, Law 35 mid-thought CPU handoff, Law 26 cone-free MPU), and "
+    "live token-entropy MRI, Law 27 + Law 34 + Law 37 dI/dt adaptive thinking, Law 35 mid-thought CPU handoff, Law 26 cone-free MPU), and "
     "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (48 layers, 0 MB GPU VRAM), unified by "
     "Law 29 Conformal WireGuard, Law 30 Mondrian Venn-Abers + 3-Channel E-Detectors, Law 31 Temporal Cellular Sheaf Laplacian, "
     "Law 32-33 Non-Exchangeable & Unknown-Shift Supermartingales, Law 36 Conformal Sleep Re-Anchoring, "
-    "Organs 43-56 (Hyperbolic alignment, lookahead, self-healing reflexion, injection guard, 6-level meta-arbiter, "
+    "Organs 43-57 (Hyperbolic alignment, lookahead, self-healing reflexion, injection guard, 6-level meta-arbiter, "
     "typed composition, CORTEX spectral MRI, Helmholtz-Bessel cymatics, recursive self-model, episodic calibration, "
-    "shadow instinct, next-turn predictor, biological safe sleep), deterministic math/logic organs, 5 CPU Creative Studio organs, "
+    "shadow instinct, next-turn predictor, biological safe sleep, mid-stream dual-species trajectory foresight), deterministic math/logic organs, 5 CPU Creative Studio organs, "
     "and hardened read-only / human-approval-gated PEGASUS workspace agentic tools.\n\n"
     "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm, deeply clear human thinking partner in plain natural English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
@@ -336,6 +336,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("sleep", "dream", "consolidat", "barber", "epoch", "law 36", "organ 56", "organ56", "harness", "cocalibrat"),
         domains=("AUDIT",),
         schema_line='  - `<organ_call name="Organ56_SleepConsolidation">status</organ_call>` (live consolidation epoch, buffered episodes, Law 36 Barber gamma, & harness overrides)',
+    ),
+    ToolSchemaEntry(
+        name="Organ57_TrajectoryForesight",
+        category="AUDIT",
+        keywords=("foresight", "trajectory", "drift velocity", "law 37", "information gain", "di/dt", "organ 57", "organ57", "mid-stream", "stall"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ57_TrajectoryForesight">status</organ_call>` (mid-stream dual-species trajectory drift velocity, next-hop risk, & Law 37 dI/dt status)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

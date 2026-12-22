@@ -2885,3 +2885,76 @@ def test_v31_paper38_sealed_receipt_and_ovip18_replays_pass():
 
 
 
+
+
+# ==================== v32.0 ORGAN 57 FORESIGHT, LAW 37 dI/dt, ORGAN 49 v2 & ALIENWARE STAGE 2 UI ====================
+
+def test_v32_law37_didt_separates_spinning_from_productive_derivation():
+    from symbioteos.core.organ57_trajectory_foresight import Law37InformationGainController
+
+    c_spin = Law37InformationGainController(min_tokens=64, stall_threshold=1.5)
+    caught = False
+    for _ in range(1, 220):
+        res = c_spin.observe_step(1.55, "rechecking same thing again ", drift_vel=0.18)
+        if res["action"] == "SPINNING_HANDOFF":
+            caught = True
+            break
+    assert caught is True and c_spin.decision == "SPINNING_HANDOFF"
+
+    c_prod = Law37InformationGainController(min_tokens=64, stall_threshold=1.5)
+    for step in range(1, 180):
+        h = max(0.35, 1.1 - 0.003 * step)
+        res = c_prod.observe_step(h, f"eq_{step} = alpha_{step} + beta_{step}", drift_vel=0.0)
+        assert res["action"] != "SPINNING_HANDOFF"
+
+
+def test_v32_organ57_checkpoint_organ49_cross_domain_and_alienware_stage2_ui():
+    from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus
+    from symbioteos.core.organ57_trajectory_foresight import Organ57TrajectoryForesight
+
+    o57 = Organ57TrajectoryForesight()
+    c_ok = o57.evaluate_checkpoint(
+        prompt_text="Compute modular inverse of 51 mod 43",
+        partial_trace="51 mod 43 = 8 and modular inverse is 27",
+        hop_index=1, prev_alignment=0.65, mean_entropy_bits=0.18, di_dt=0.25, prior_exec_fail=False,
+    )
+    c_bad = o57.evaluate_checkpoint(
+        prompt_text="Compute modular inverse of 51 mod 43",
+        partial_trace="random unrelated jungle birds rain clouds",
+        hop_index=2, prev_alignment=0.85, mean_entropy_bits=1.80, di_dt=-0.35, prior_exec_fail=True,
+    )
+    assert c_bad["p_next_hop_fail"] > c_ok["p_next_hop_fail"] + 0.30
+    assert c_bad["regime"] == "DRIFT_DIVERGENCE"
+    assert o57.render_organ_receipt()["verifier_status"] == "EXACT_VERIFIED"
+
+    recipes = Organ49TypedCompositionBus.list_recipes()
+    rec = next(r for r in recipes if r["id"] == "pegasus_codemap_to_svg")
+    assert Organ49TypedCompositionBus.validate_pipeline(rec["steps"])["ok"] is True
+
+    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "function spawnOrganTether(" in html
+    assert "diDtPoints" in html
+    assert "Organ57_TrajectoryForesight" in html
+    assert "PEGASUS Agentic" in html
+
+
+def test_v32_paper39_sealed_receipt_and_ovip19_replays_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper39_v32_trajectory_foresight_receipt.json"
+    sp = RECEIPTS_DIR / "paper39_trajectory_foresight_v32.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["law37_didt_stopping_n40"]["spinning_catch_rate"] >= 0.95
+    assert d["law37_didt_stopping_n40"]["productive_false_spin_rate"] == 0.0
+    assert d["organ57_drift_risk_n30"]["risk_separation_ratio"] >= 2.5
+    assert d["organ49_v2_cross_domain_typing"]["pegasus_codemap_to_svg_valid"] is True
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True and ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3

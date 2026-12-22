@@ -164,6 +164,10 @@ from symbioteos.core.pegasus_agent_tools import (
     PegasusAgentToolSuite,
     classify_effort_task_kind,
 )
+from symbioteos.core.organ57_trajectory_foresight import (
+    Law37InformationGainController,
+    Organ57TrajectoryForesight,
+)
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -617,6 +621,7 @@ class SymbioteSafeFlagshipEngine:
         self.organ54_instinct = Organ54ShadowInstinctStudent(MEMORY_DIR / "organ54_shadow_instinct.json")
         self.organ55_predictor = Organ55UserNextPredictor(MEMORY_DIR / "organ55_user_predictor.json")
         self.organ56_sleep = Organ56SleepConsolidationEngine(MEMORY_DIR / "organ56_sleep_consolidation.json")
+        self.organ57_foresight = Organ57TrajectoryForesight()
         self.cognitive_bus = UnifiedCognitiveBus64D(dim=64)
         self.pegasus_tools = PegasusAgentToolSuite(ws_root, memory_dir=MEMORY_DIR, workspace_agent=self.workspace_agent)
         self.pegasus_tools.genome_store.ensure_baseline(self.organ56_sleep.active_harness_overrides)
@@ -1937,6 +1942,11 @@ class SymbioteSafeFlagshipEngine:
                 "sleep_consolidation": sn,
             }
 
+        if low in ("organ57", "organ57_trajectoryforesight", "foresight", "trajectory_foresight", "law37"):
+            rcpt = self.organ57_foresight.render_organ_receipt()
+            self._record_dag_hop("Organ57_TrajectoryForesight", body[:56] or "foresight_status", rcpt["exact_value"][:84], kind="ORGAN")
+            return rcpt
+
         if low in ("organ31", "organ31_routerxray", "router_xray", "xray"):
             target_repo = body.strip() or "atlas"
             if target_repo.lower() == "atlas":
@@ -2834,6 +2844,13 @@ class SymbioteSafeFlagshipEngine:
         # Always allow up to 4 chained native <organ_call> hops, even after Hop #0 pre-dispatch (e.g. Organ 30 + Organ 16)!
         max_hops = 4
         prev_hop_was_mti_python = False
+        law37_ctrl = Law37InformationGainController(
+            min_tokens=max(96, RefrainThoughtBudgetController.adaptive_floor_for_prompt(user_message, base_min=96)),
+            stall_threshold=1.75,
+        )
+        last_thought_h_bits = 0.35
+        prev_o57_align: float | None = None
+        last_o57_ckpt: dict[str, Any] | None = None
 
         for hop_i in range(max_hops + 1):
             can_call_organ = (hop_i < max_hops)
@@ -3024,13 +3041,14 @@ class SymbioteSafeFlagshipEngine:
                     step_mri = tok_mri.observe_logprobs_chunk(piece)
                     if step_mri is not None:
                         if refrain_ctrl is not None and in_thought_phase:
+                            last_thought_h_bits = float(step_mri.get("h_bits", 0.5))
                             refrain_ctrl.observe_thought_entropy(
-                                float(step_mri.get("h_bits", 0.5)),
+                                last_thought_h_bits,
                                 float(step_mri.get("margin", 1.0)),
                             )
                         idx_m = int(step_mri.get("idx", 0))
                         if (idx_m <= 2) or (idx_m % 2 == 0) or float(step_mri.get("h_bits", 0.0)) >= 1.20 or step_mri.get("reflex_fired"):
-                            yield ("token_mri", step_mri)
+                            yield ("token_mri", {**step_mri, "di_dt": law37_ctrl.last_di_dt, "cusum_stall": round(law37_ctrl.cusum_stall, 3)})
                         if in_thought_phase and can_call_organ and (not any_organ_fired):
                             should_mti, mti_info = law35_ctrl.observe_thought_step(
                                 float(step_mri.get("h_bits", 0.5)),
@@ -3063,7 +3081,22 @@ class SymbioteSafeFlagshipEngine:
                 n_chunks += 1
                 if kind == "thought":
                     thought_chunks += 1
+                    l37_step = law37_ctrl.observe_step(last_thought_h_bits, str(piece))
                     yield ("thought", {"text": piece})
+                    if thought_chunks > 0 and (thought_chunks % 128 == 0) and refrain_ctrl is not None:
+                        ckpt_mid = self.organ57_foresight.evaluate_checkpoint(
+                            prompt_text=user_message,
+                            partial_trace=refrain_ctrl.buf,
+                            hop_index=hop_i,
+                            prev_alignment=prev_o57_align,
+                            mean_entropy_bits=float(l37_step["h_cur_mean"]),
+                            di_dt=float(l37_step["di_dt"]),
+                            prior_exec_fail=False,
+                        )
+                        prev_o57_align = float(ckpt_mid["alignment"])
+                        last_o57_ckpt = ckpt_mid
+                        law37_ctrl.observe_drift_velocity(float(ckpt_mid["drift_velocity"]))
+                        yield ("foresight_pulse", ckpt_mid)
                     if refrain_ctrl is not None:
                         should_stop, stop_reason = refrain_ctrl.observe_chunk(piece)
                         if should_stop:
@@ -3322,6 +3355,20 @@ class SymbioteSafeFlagshipEngine:
                     if rem_hops > 0
                     else "Now give the clear, concise final answer grounded strictly in all verified receipts (no `<organ_call>` tags, no bracketed receipt banners, no raw LaTeX)."
                 )
+            # Organ 57 Mid-Stream Dual-Species Trajectory Checkpoint at hop boundary (0 MB GPU VRAM)
+            ckpt_hop = self.organ57_foresight.evaluate_checkpoint(
+                prompt_text=user_message,
+                partial_trace=f"{org_name}: {dyn_res['summary'][:600]}",
+                hop_index=hop_i + 1,
+                prev_alignment=prev_o57_align,
+                mean_entropy_bits=float(last_thought_h_bits),
+                di_dt=float(law37_ctrl.last_di_dt),
+                prior_exec_fail=(dyn_res["verifier_status"] == "EXEC_FAIL"),
+            )
+            prev_o57_align = float(ckpt_hop["alignment"])
+            last_o57_ckpt = ckpt_hop
+            law37_ctrl.observe_drift_velocity(float(ckpt_hop["drift_velocity"]))
+            yield ("foresight_pulse", ckpt_hop)
             # Sanitize untrusted workspace/organ summaries through Organ 47 before re-injecting into LLM context
             safe_summary = ProactiveInputInjectionGuard.scan(dyn_res["summary"], source="organ_output")["sanitized_text"]
             cur_msgs.append({
@@ -3507,6 +3554,8 @@ class SymbioteSafeFlagshipEngine:
             "cognitive_bus": self.cognitive_bus.snapshot(),
             "claim_audit": claim_audit,
             "pegasus_agent": self.pegasus_tools.snapshot(),
+            "organ57_foresight": last_o57_ckpt or self.organ57_foresight.snapshot(),
+            "law37_info_gain": law37_ctrl.summary(),
             "turn_sha": turn_hash,
             "conversational_register": register_info,
             "domain_reliability": self.domain_ledger.snapshot(),
@@ -3687,17 +3736,18 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "31.0",
+                    "version": "32.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35 v2)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L + 64D Bus + Prose Claim Verifier + Organ 56 Sleep + PEGASUS Adaptive Agent Suite (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L + 64D Bus + Organ 57 Foresight + Claim Audit + Organ 56 Sleep + PEGASUS Suite (0 MB GPU VRAM)",
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "claim_audits_caught_total": engine.claim_audits_caught_total,
                     "last_claim_audit": engine.last_claim_audit,
                     "pegasus_agent": engine.pegasus_tools.snapshot(),
+                    "organ57_foresight": engine.organ57_foresight.snapshot(),
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "law33_mri": engine.law33_mri_eproc.snapshot(),
                     "cortex_mri": engine.organ50_mri.last_mri,
@@ -3856,6 +3906,9 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 return
             if self.path == "/api/agent/monitor":
                 self._send_json(200, engine.pegasus_tools.monitor_host())
+                return
+            if self.path == "/api/foresight/status":
+                self._send_json(200, {"ok": True, "foresight": engine.organ57_foresight.snapshot(), "receipt": engine.organ57_foresight.render_organ_receipt()})
                 return
             if self.path == "/api/sessions":
                 self._send_json(200, {"sessions": engine.list_sessions()})

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v31.0 | Reflexive Agentic Substrate, Dynamic Prompt Diet, PEGASUS Tools &amp; 3D Organism</title>
+<title>SymbioteOS v32.0 | Organ 57 Mid-Stream Foresight, Law 37 dI/dt, PEGASUS Tools &amp; Alienware Living Instrument</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -856,10 +856,15 @@
     background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.26);
     font-family: var(--mono); font-size: 11px; color: #86efac;
   }
-  /* Symbiotic Thinking Buffer + Live Entropy ECG + Chronological Inline Tool Spine (v30.0) */
-  .cog-buffer { margin-bottom: 12px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.16); background: linear-gradient(180deg, rgba(10, 17, 34, 0.74), rgba(7, 12, 24, 0.62)); backdrop-filter: blur(12px); overflow: hidden; transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease); }
-  .cog-buffer.live { border-color: color-mix(in srgb, var(--accent, #38bdf8) 42%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--accent, #38bdf8) 12%, transparent); }
-  .cog-buffer.mti-fired { border-color: color-mix(in srgb, #00f5c4 52%, transparent); }
+  /* Alienware Stage 2 Liquid-Glass Neural Waveform Thought Ribbon + Chronological Tool Spine (v32.0) */
+  .cog-buffer { margin-bottom: 12px; border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.18); background: linear-gradient(165deg, rgba(11, 19, 38, 0.80), rgba(5, 10, 22, 0.72)); backdrop-filter: blur(16px); overflow: hidden; transition: border-color 0.28s var(--ease), box-shadow 0.28s var(--ease); position: relative; }
+  .cog-buffer::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: linear-gradient(90deg, transparent, var(--bio-a, #38bdf8), var(--bio-b, #00f5c4), transparent); opacity: 0.42; pointer-events: none; }
+  .cog-buffer.live { border-color: color-mix(in srgb, var(--bio-a, #38bdf8) 54%, transparent); box-shadow: 0 0 28px color-mix(in srgb, var(--bio-a, #38bdf8) 18%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+  .cog-buffer.mti-fired { border-color: color-mix(in srgb, #00f5c4 62%, transparent); box-shadow: 0 0 26px rgba(0, 245, 196, 0.16); }
+  .cog-phases { display: flex; align-items: center; gap: 4px; margin-right: 4px; }
+  .cog-ph { font-family: var(--mono); font-size: 9.2px; padding: 1px 5px; border-radius: 99px; color: rgba(148, 163, 184, 0.55); border: 1px solid transparent; transition: all 0.22s; letter-spacing: 0.3px; }
+  .cog-ph.on { color: var(--bio-a, #38bdf8); border-color: color-mix(in srgb, var(--bio-a, #38bdf8) 42%, transparent); background: color-mix(in srgb, var(--bio-a, #38bdf8) 12%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--bio-a, #38bdf8) 25%, transparent); }
+  .cog-ecg { width: 92px; height: 22px; display: block; border-radius: 6px; background: rgba(3, 7, 16, 0.78); border: 1px solid rgba(148, 163, 184, 0.18); }
   .cog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; cursor: pointer; user-select: none; font-family: var(--mono); font-size: 11.2px; color: #cbd5e1; background: rgba(255, 255, 255, 0.025); transition: background 0.18s; }
   .cog-head:hover { background: rgba(255, 255, 255, 0.05); }
   .cog-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
@@ -1138,7 +1143,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v31.0</span>
+        <span class="brand-ver" id="brandVerBadge">v32.0</span>
       </div>
     </div>
 
@@ -2913,7 +2918,33 @@ function updateTypingFocus() {
 /* ---------- Subtle Bidirectional Typing Nutrient Flow (Composer <-> Living Organism, v29.0) ---------- */
 let prevComposerLen = 0;
 const nutrientParticles = [];
+const synapticTethers = [];
 let nutrientRafId = null;
+
+function spawnOrganTether(targetEl, colorHex) {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const org = document.getElementById('livingOrganismCanvas');
+  if (!org || org.offsetParent === null || !targetEl) return;
+  const or = org.getBoundingClientRect();
+  const tr = targetEl.getBoundingClientRect();
+  if (tr.width < 10 || tr.height < 6) return;
+  const sx = or.left + or.width * 0.5;
+  const sy = or.top + or.height * 0.48;
+  const ex = Math.min(or.left - 18, tr.right - 14);
+  const ey = Math.max(70, Math.min(window.innerHeight - 90, tr.top + Math.min(28, tr.height * 0.5)));
+  synapticTethers.push({
+    sx, sy,
+    cx: (sx + ex) * 0.5,
+    cy: (sy + ey) * 0.5 - 38,
+    ex, ey,
+    life: 1.0,
+    phase: 0.0,
+    color: colorHex || '#00f5c4',
+  });
+  if (synapticTethers.length > 6) synapticTethers.shift();
+  if (!nutrientRafId) nutrientRafId = requestAnimationFrame(_stepNutrientFlow);
+}
+window.__spawnOrganTether = spawnOrganTether;
 let nutrientReturnTimer = null;
 window.__nutrientStats = { fed: 0, returned: 0, active: 0 };
 
@@ -3005,6 +3036,38 @@ function _stepNutrientFlow() {
   const orgCx = orgRect ? (orgRect.left + orgRect.width * 0.5) : (w * 0.72);
   const orgCy = orgRect ? (orgRect.top + orgRect.height * 0.48) : (h * 0.48);
 
+  // Alienware Stage 2 Synaptic Energy Tethers arching from 3D Organism into live Tool Spine
+  for (let ti = synapticTethers.length - 1; ti >= 0; ti--) {
+    const th = synapticTethers[ti];
+    th.life -= 0.016;
+    th.phase += 0.055;
+    if (th.life <= 0) { synapticTethers.splice(ti, 1); continue; }
+    const [tr, tg, tb] = _hexToRgb(th.color);
+    const al = Math.min(1, th.life * 1.4);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(th.sx, th.sy);
+    ctx.quadraticCurveTo(th.cx, th.cy, th.ex, th.ey);
+    ctx.strokeStyle = `rgba(${tr}, ${tg}, ${tb}, ${(al * 0.34).toFixed(3)})`;
+    ctx.lineWidth = 2.0;
+    ctx.shadowColor = `rgba(${tr}, ${tg}, ${tb}, ${(al * 0.85).toFixed(3)})`;
+    ctx.shadowBlur = 12;
+    ctx.stroke();
+    for (let k = 0; k < 2; k++) {
+      const pu = (th.phase + k * 0.5) % 1.0;
+      const pinv = 1 - pu;
+      const px = pinv * pinv * th.sx + 2 * pinv * pu * th.cx + pu * pu * th.ex;
+      const py = pinv * pinv * th.sy + 2 * pinv * pu * th.cy + pu * pu * th.ey;
+      const pg = ctx.createRadialGradient(px, py, 0.5, px, py, 7);
+      pg.addColorStop(0, `rgba(255,255,255,${al.toFixed(2)})`);
+      pg.addColorStop(0.45, `rgba(${tr},${tg},${tb},${(al * 0.9).toFixed(2)})`);
+      pg.addColorStop(1, 'transparent');
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   for (let i = nutrientParticles.length - 1; i >= 0; i--) {
     const p = nutrientParticles[i];
     p.t += p.spd;
@@ -3091,8 +3154,8 @@ function _stepNutrientFlow() {
     ctx.fill();
   }
   ctx.restore();
-  window.__nutrientStats.active = nutrientParticles.length;
-  if (nutrientParticles.length > 0) {
+  window.__nutrientStats.active = nutrientParticles.length + synapticTethers.length;
+  if (nutrientParticles.length > 0 || synapticTethers.length > 0) {
     nutrientRafId = requestAnimationFrame(_stepNutrientFlow);
   } else {
     nutrientRafId = null;
@@ -3703,11 +3766,17 @@ async function sendMessage() {
   let thinkTokenCount = 0;
   let mtiMeta = null;
   const ecgPoints = [];
+  const diDtPoints = [];
   let ecgMtiIdx = -1;
+  let ecgForesightIdx = -1;
   const turnReceipts = [];
   aMsg.classList.add('streaming');
 
   let cogBox = null, cogBody = null, cogTitle = null, cogSpine = null, cogEcg = null, cogChev = null;
+  const setCogPhase = (ph) => {
+    if (!cogBox) return;
+    cogBox.querySelectorAll('.cog-ph').forEach((el) => el.classList.toggle('on', el.dataset.ph === ph));
+  };
   const drawCogEcg = () => {
     if (!cogEcg) return;
     const ctx = cogEcg.getContext('2d');
@@ -3716,11 +3785,31 @@ async function sendMessage() {
     ctx.clearRect(0, 0, w, h);
     if (ecgPoints.length < 2) return;
     const n = ecgPoints.length;
+    const peak = Math.max(...ecgPoints);
+    const strokeCol = ecgMtiIdx >= 0 ? '#22d3ee' : (peak >= 1.45 ? '#fbbf24' : '#00f5c4');
+    const [sr, sg, sb] = _hexToRgb(strokeCol);
+    const fillG = ctx.createLinearGradient(0, 0, 0, h);
+    fillG.addColorStop(0, `rgba(${sr}, ${sg}, ${sb}, 0.32)`);
+    fillG.addColorStop(1, `rgba(${sr}, ${sg}, ${sb}, 0.0)`);
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let i = 0; i < n; i++) {
+      const x = (i / Math.max(1, n - 1)) * w;
+      const y = h - 3 - Math.min(1, ecgPoints[i] / 2.8) * (h - 6);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(w, h); ctx.closePath();
+    ctx.fillStyle = fillG; ctx.fill();
+
     if (ecgMtiIdx >= 0 && ecgMtiIdx < n) {
       const mx = (ecgMtiIdx / Math.max(1, n - 1)) * w;
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.85)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.9)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(mx, 0); ctx.lineTo(mx, h); ctx.stroke();
+    }
+    if (ecgForesightIdx >= 0 && ecgForesightIdx < n) {
+      const fx = (ecgForesightIdx / Math.max(1, n - 1)) * w;
+      ctx.strokeStyle = 'rgba(244, 114, 182, 0.85)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(fx, 0); ctx.lineTo(fx, h); ctx.stroke();
     }
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
@@ -3728,10 +3817,19 @@ async function sendMessage() {
       const y = h - 3 - Math.min(1, ecgPoints[i] / 2.8) * (h - 6);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
-    const peak = Math.max(...ecgPoints);
-    ctx.strokeStyle = ecgMtiIdx >= 0 ? '#22d3ee' : (peak >= 1.45 ? '#fbbf24' : '#00f5c4');
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.strokeStyle = strokeCol; ctx.lineWidth = 2; ctx.stroke();
+
+    if (diDtPoints.length >= 2) {
+      const m = diDtPoints.length;
+      ctx.beginPath();
+      for (let i = 0; i < m; i++) {
+        const x = (i / Math.max(1, m - 1)) * w;
+        const norm = Math.max(0, Math.min(1, 0.5 + diDtPoints[i] * 0.9));
+        const y = h - 3 - norm * (h - 6);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = 'rgba(244, 114, 182, 0.78)'; ctx.lineWidth = 1.3; ctx.stroke();
+    }
   };
   const ensureCogBuffer = (asLive = true) => {
     if (cogBox) {
@@ -3743,8 +3841,12 @@ async function sendMessage() {
     cogBox.className = asLive ? 'cog-buffer live' : 'cog-buffer';
     cogBox.innerHTML =
       `<div class="cog-head">` +
-        `<div class="cog-head-left"><span class="cog-orb"></span><span class="cog-title" data-r="title">Symbiotic Thinking Buffer...</span></div>` +
-        `<div class="cog-head-right"><canvas class="cog-ecg" width="152" height="36" title="Live streaming token entropy ECG (H_t)"></canvas><span class="cog-chev" data-r="chev">&#9652;</span></div>` +
+        `<div class="cog-head-left"><span class="cog-orb"></span><span class="cog-title" data-r="title">Symbiotic Neural Ribbon...</span></div>` +
+        `<div class="cog-head-right">` +
+          `<div class="cog-phases"><span class="cog-ph on" data-ph="think">Think</span><span class="cog-ph" data-ph="organ">Organ</span><span class="cog-ph" data-ph="seal">Seal</span></div>` +
+          `<canvas class="cog-ecg" width="184" height="44" title="Dual-Trace Neural Waveform: H_t entropy (cyan) + Law 37 dI/dt (magenta)"></canvas>` +
+          `<span class="cog-chev" data-r="chev">&#9652;</span>` +
+        `</div>` +
       `</div>` +
       `<div class="cog-stream"></div>` +
       `<div class="cog-spine"></div>`;
@@ -3868,8 +3970,11 @@ async function sendMessage() {
           bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Verifying deterministic receipt (${escHtml(payload.organ)})...</div>`;
         } else if (ev === 'organ_result') {
           ensureCogBuffer(false);
+          setCogPhase('organ');
           syncAllTabs(payload);
           if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse(payload.organ, payload.verifier_status);
+          const tetherCol = String(payload.organ || '').startsWith('Pegasus_') ? '#38bdf8' : (payload.verifier_status === 'EXACT_VERIFIED' ? '#00ff9d' : '#fbbf24');
+          if (typeof spawnOrganTether === 'function') spawnOrganTether(cogBox || aMsg, tetherCol);
           if (payload.verifier_status === 'EXACT_VERIFIED') {
             turnReceipts.push(`${payload.organ}=${String(payload.exact_value || '').slice(0, 80)}`);
             if (cogBox) cogBox.classList.add('verified');
@@ -3945,13 +4050,20 @@ async function sendMessage() {
           if (typeof ingestLiveTokenMRI === 'function') ingestLiveTokenMRI(payload);
           if (typeof payload.h_bits === 'number') {
             ecgPoints.push(payload.h_bits);
-            if (ecgPoints.length > 76) { ecgPoints.shift(); if (ecgMtiIdx > 0) ecgMtiIdx -= 1; }
+            if (typeof payload.di_dt === 'number') diDtPoints.push(payload.di_dt);
+            if (ecgPoints.length > 76) { ecgPoints.shift(); if (ecgMtiIdx > 0) ecgMtiIdx -= 1; if (ecgForesightIdx > 0) ecgForesightIdx -= 1; }
+            if (diDtPoints.length > 76) diDtPoints.shift();
             drawCogEcg();
           }
           const nrOn = document.getElementById('neuralResToggle')?.checked !== false;
           if (nrOn && typeof payload.h_bits === 'number') {
             aMsg.classList.toggle('high-entropy-pulse', payload.h_bits >= 1.35);
           }
+        } else if (ev === 'foresight_pulse') {
+          ecgForesightIdx = Math.max(0, ecgPoints.length - 1);
+          drawCogEcg();
+          if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ57_TrajectoryForesight', payload.regime === 'DRIFT_DIVERGENCE' ? 'UNSAT' : 'firing');
+          if (typeof spawnOrganTether === 'function') spawnOrganTether(cogBox || aMsg, '#f472b6');
         } else if (ev === 'mri_reflex') {
           if (typeof setBioTheme === 'function') setBioTheme('tension', `IN-FLIGHT MRI REFLEX (TOK #${payload.token_idx})`);
           microStatus.textContent = `Checking · In-flight uncertainty burst at tok #${payload.token_idx} (H=${payload.rolling_h_bits}b)`;
@@ -3983,6 +4095,7 @@ async function sendMessage() {
           foldCogBuffer();
           fullReply += payload.text; scheduleRender();
         } else if (ev === 'done') {
+          setCogPhase('seal');
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('seal');
           if (typeof syncLivingOrganism === 'function') syncLivingOrganism(payload);
           foldCogBuffer();
@@ -4976,12 +5089,21 @@ const ORG_SATELLITES = [
   { id: 'Organ39_DiagramSVG', short: 'O39 SVG', kind: 'vis', probe: 'Use Organ39_DiagramSVG (mode: architecture) to diagram SymbioteOS v27 dual-species topology.' },
   { id: 'Organ40_ImageStudio', short: 'O40 Art', kind: 'vis', probe: 'Use Organ40_ImageStudio (preset: neural_nebula, palette: biolum) to render a procedural bioluminescent nebula.' },
   { id: 'Organ41_InteractiveWidget', short: 'O41 Sim', kind: 'vis', probe: 'Use Organ41_InteractiveWidget (template: orbital_sim) to launch an interactive orbital physics widget.' },
+  { id: 'Organ56_SleepConsolidation', short: 'O56 Sleep', kind: 'sleep', probe: 'Invoke Organ56_SleepConsolidation right now to report consolidation epoch, buffered salience episodes, and active harness genome.' },
+  { id: 'Organ57_TrajectoryForesight', short: 'O57 L37', kind: 'foresight', probe: 'Invoke Organ57_TrajectoryForesight right now to report mid-stream dual-species trajectory alignment and Law 37 dI/dt status.' },
+  { id: 'Pegasus_Monitor', short: 'PEG Mon', kind: 'agentic', probe: 'Use Pegasus_Monitor right now to inspect live CPU, RAM, Disk, and llama-server process health.' },
+  { id: 'Pegasus_CodeMap', short: 'PEG Map', kind: 'agentic', probe: 'Use Pegasus_CodeMap on symbioteos/core/organ57_trajectory_foresight.py to map classes and functions.' },
+  { id: 'Pegasus_ReadText', short: 'PEG Read', kind: 'agentic', probe: 'Use Pegasus_ProjectTree on symbioteos/core to list core modules.' },
+  { id: 'Pegasus_ProposePatch', short: 'PEG Patch', kind: 'agentic', probe: 'Explain how Pegasus_ProposePatch enforces SHA-256 pre-image locks and human approval.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
   logic: { a: '#fbbf24', b: '#f97316', c: '#fb7185', label: 'Graph & Logic' },
   vis: { a: '#c084fc', b: '#ec4899', c: '#818cf8', label: 'Creative Studio' },
   xray: { a: '#38bdf8', b: '#00f5c4', c: '#e0f2fe', label: 'Spectral X-Ray' },
+  agentic: { a: '#38bdf8', b: '#818cf8', c: '#e0f2fe', label: 'PEGASUS Agentic' },
+  sleep: { a: '#a855f7', b: '#38bdf8', c: '#e9d5ff', label: 'Safe Sleep' },
+  foresight: { a: '#00f5c4', b: '#f472b6', c: '#99f6e4', label: 'Law 37 Foresight' },
   immune: { a: '#ff2e63', b: '#f43f5e', c: '#fb7185', label: 'Immune Defense' },
 };
 function _hexToRgb(h) {

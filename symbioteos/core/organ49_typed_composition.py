@@ -176,6 +176,31 @@ ORGAN_TYPE_REGISTRY: dict[str, OrganTypeSignature] = {
         "Multi-slide glass presentation deck composer",
         "JSON deck spec {title, slides}",
     ),
+    "Pegasus_CodeMap": OrganTypeSignature(
+        "Pegasus_CodeMap", "TEXT", "TEXT",
+        "Bounded Python AST & JS/TS symbol mapper inside PEGASUS path jail",
+        '{"path": "symbioteos/workspace_agent.py"}',
+    ),
+    "Pegasus_Monitor": OrganTypeSignature(
+        "Pegasus_Monitor", "TEXT", "TEXT",
+        "Read-only host CPU/RAM/Disk/llama-server health probe (0 MB GPU VRAM)",
+        "status",
+    ),
+    "Pegasus_ProjectTree": OrganTypeSignature(
+        "Pegasus_ProjectTree", "TEXT", "TEXT",
+        "Jailed bounded directory tree listing excluding secrets and links",
+        '{"subpath": "symbioteos/core", "max_entries": 80}',
+    ),
+    "Pegasus_SafeCheck": OrganTypeSignature(
+        "Pegasus_SafeCheck", "TEXT", "TEXT",
+        "Allowlisted CPU-only py_compile or Job-Object-contained pytest verifier",
+        '{"mode": "py_compile", "path": "symbioteos/server.py"}',
+    ),
+    "Organ57_TrajectoryForesight": OrganTypeSignature(
+        "Organ57_TrajectoryForesight", "TEXT", "TEXT",
+        "Mid-stream dual-species trajectory alignment and Law 37 dI/dt status",
+        "status",
+    ),
 }
 
 
@@ -465,6 +490,27 @@ class Organ49TypedCompositionBus:
                                 {"from": "N0 (d=0)", "to": "N2 (d=1)", "label": "+5"},
                                 {"from": "N1 (d=4)", "to": "N2 (d=1)", "label": "-3"},
                                 {"from": "N2 (d=1)", "to": "N3 (d=3)", "label": "+2"},
+                            ],
+                        },
+                    },
+                ],
+            },
+            {
+                "id": "pegasus_codemap_to_svg",
+                "title": "PEGASUS CodeMap -> Live Architecture Diagram (2-Hop Cross-Domain)",
+                "steps": [
+                    {"id": "cm1", "organ": "Pegasus_CodeMap", "payload": '{"path": "symbioteos/core/organ57_trajectory_foresight.py"}'},
+                    {
+                        "id": "v2",
+                        "organ": "Organ39_DiagramSVG",
+                        "consumes": ["cm1"],
+                        "payload": {
+                            "mode": "architecture",
+                            "title": "Organ 57 + Law 37 Trajectory Foresight Topology",
+                            "center": "Organ57 + Law37",
+                            "branches": [
+                                {"label": "Mid-Stream Sensing", "items": ["64D Bus Anchor", "Mamba Checkpoint"]},
+                                {"label": "Stopping Law", "items": ["dI/dt Rate", "CUSUM Stall"]},
                             ],
                         },
                     },

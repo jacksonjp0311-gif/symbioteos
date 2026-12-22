@@ -4450,11 +4450,11 @@ function drawCortexXRay3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC) {
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    const mpTop = proj(0, -mpR * 1.08, 0);
+    const mpBot = proj(0, mpR * 1.07, 0);
     ctx.font = '10px ui-monospace, Consolas, monospace';
     ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
     ctx.textAlign = 'center';
-    ctx.fillText(`MARCHENKO-PASTUR RANDOM NULL (PR=${sp?.mp_null_pr ?? '45.85'})`, mpTop.x, Math.max(76, mpTop.y));
+    ctx.fillText(`MARCHENKO-PASTUR RANDOM NULL (PR=${sp?.mp_null_pr ?? '45.85'})`, mpBot.x, Math.min(ch - 78, Math.max(126, mpBot.y)));
     ctx.restore();
   }
 

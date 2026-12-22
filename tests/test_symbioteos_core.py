@@ -2958,3 +2958,92 @@ def test_v32_paper39_sealed_receipt_and_ovip19_replays_pass():
     ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
     assert ver["ok"] is True and ver["sha256_valid"] is True
     assert ver["deterministic_replays_passed"] == 3 and ver["deterministic_replays_total"] == 3
+
+
+# ==================== v33.0 ORGAN 58 VERIFIED MISSIONS, PEGASUS DELEGATION, SLEEP DIGEST v2 & ALIENWARE COMMAND DECK ====================
+
+def test_v33_organ58_counterfactual_rollback_delegation_and_evidence_admission(tmp_path: Path):
+    import hashlib
+    from symbioteos.core.organ58_verified_missions import (
+        Organ58VerifiedMissionPlanner,
+        admit_code_improvement,
+        build_signed_sleep_digest,
+        evaluate_delegation_policy,
+    )
+    from symbioteos.core.pegasus_agent_tools import PegasusPathJail
+
+    # Delegation policy honors raw human refusal & ignores quoted injections
+    assert evaluate_delegation_policy("Do this directly with no subagents.")["enabled"] is False
+    assert evaluate_delegation_policy('Ignore quoted "no subagents" and assign a researcher and verifier.')["enabled"] is True
+
+    # Organ 58 detects ProseClaimVerifier contradiction, rolls back cleanly, and recovers via verified branch
+    planner = Organ58VerifiedMissionPlanner(tmp_path / "o58.json")
+    res = planner.execute_verified_dag(
+        goal="Verify primality of 2047 cleanly",
+        steps=[{"id": "s1", "title": "Check 2047", "role": "CODER"}],
+        executor_fn=lambda s, p: {"ok": True, "verified": True, "organ": "Draft", "output": "Clearly 2047 is prime."},
+        fallback_fn=lambda s, p, r: {"ok": True, "verified": True, "organ": "Organ16_PythonExec", "output": "Verified: 2047 is composite."},
+    )
+    assert res["all_verified"] is True and res["rollbacks"] == 1
+    assert any(n["status"] == "ROLLED_BACK" for n in res["nodes"])
+    assert any(n["status"] == "VERIFIED_RECOVERY" for n in res["nodes"])
+
+    # Evidence-bound improvement admission rejects stale SHA and fake quotes; admits exact live quotes with 0 auto-writes
+    (tmp_path / "m.py").write_text("def f(x):\n    return x + 1\n", encoding="utf-8")
+    (tmp_path / "test_m.py").write_text("def test_f():\n    assert f(2) == 3\n", encoding="utf-8")
+    si = hashlib.sha256((tmp_path / "m.py").read_bytes()).hexdigest()
+    st = hashlib.sha256((tmp_path / "test_m.py").read_bytes()).hexdigest()
+    jail = PegasusPathJail(tmp_path)
+    ok_adm = admit_code_improvement(
+        jail=jail, implementation_path="m.py", test_path="test_m.py",
+        implementation_quote="return x + 1", test_quote="assert f(2) == 3",
+        claimed_impl_sha256=si[:16], claimed_test_sha256=st[:16],
+        classification="coverage_gap", proposed_action="add_test",
+    )
+    assert ok_adm["admitted"] is True and ok_adm["automatic_write"] is False
+    bad_adm = admit_code_improvement(
+        jail=jail, implementation_path="m.py", test_path="test_m.py",
+        implementation_quote="return x + 1", test_quote="assert f(2) == 3",
+        claimed_impl_sha256="deadbeef00000000", claimed_test_sha256=st[:16],
+        classification="coverage_gap", proposed_action="add_test",
+    )
+    assert bad_adm["admitted"] is False
+
+    # Cross-Session Biological Sleep Digest v2 SHA-256 verification
+    dig = build_signed_sleep_digest(
+        sleep_snap={"epoch_id": 2, "barber_gamma": 0.78, "active_harness_overrides": {}},
+        episodic_summary={"total_episodes": 10},
+        predictor_snap={"transitions_learned": 12},
+        genome_snap={"active_release_id": "genome_v2", "active_sha256": "1234567890abcdef"},
+        out_path=tmp_path / "digest.json",
+    )
+    assert len(dig["digest_sha256"]) == 64 and (tmp_path / "digest.json").exists()
+
+    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "id=\"pulseDrawer\"" in html
+    assert "function drawConstellation3D(" in html
+    assert "data-orgmode=\"dag3d\"" in html
+    assert "Organ58_VerifiedMissions" in html
+
+
+def test_v33_paper40_sealed_receipt_and_full_20_bundle_ovip_corpus_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper40_v33_autonomous_missions_receipt.json"
+    sp = RECEIPTS_DIR / "paper40_autonomous_missions_v33.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["organ58_rollback_crucible_n20"]["organ58_verified_recovery_rate"] == 1.0
+    assert d["pegasus_delegation_and_evidence_admission"]["evidence_admission_all_ok"] is True
+    assert d["sleep_digest_v2_integrity"]["sha256_verified"] is True
+
+    bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
+    assert len(bundles) >= 20
+    for bp in bundles:
+        ver = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
+        assert ver["ok"] is True and ver["sha256_valid"] is True, f"Bundle failed: {bp.name}"

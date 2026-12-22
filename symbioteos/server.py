@@ -168,6 +168,10 @@ from symbioteos.core.organ57_trajectory_foresight import (
     Law37InformationGainController,
     Organ57TrajectoryForesight,
 )
+from symbioteos.core.organ58_verified_missions import (
+    Organ58VerifiedMissionPlanner,
+    build_signed_sleep_digest,
+)
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -622,6 +626,7 @@ class SymbioteSafeFlagshipEngine:
         self.organ55_predictor = Organ55UserNextPredictor(MEMORY_DIR / "organ55_user_predictor.json")
         self.organ56_sleep = Organ56SleepConsolidationEngine(MEMORY_DIR / "organ56_sleep_consolidation.json")
         self.organ57_foresight = Organ57TrajectoryForesight()
+        self.organ58_missions = Organ58VerifiedMissionPlanner(MEMORY_DIR / "organ58_verified_missions.json")
         self.cognitive_bus = UnifiedCognitiveBus64D(dim=64)
         self.pegasus_tools = PegasusAgentToolSuite(ws_root, memory_dir=MEMORY_DIR, workspace_agent=self.workspace_agent)
         self.pegasus_tools.genome_store.ensure_baseline(self.organ56_sleep.active_harness_overrides)
@@ -1947,6 +1952,11 @@ class SymbioteSafeFlagshipEngine:
             self._record_dag_hop("Organ57_TrajectoryForesight", body[:56] or "foresight_status", rcpt["exact_value"][:84], kind="ORGAN")
             return rcpt
 
+        if low in ("organ58", "organ58_verifiedmissions", "verified_missions", "constellation", "mission_rollback"):
+            rcpt = self.organ58_missions.render_organ_receipt()
+            self._record_dag_hop("Organ58_VerifiedMissions", body[:56] or "mission_status", rcpt["exact_value"][:84], kind="AGENTIC")
+            return rcpt
+
         if low in ("organ31", "organ31_routerxray", "router_xray", "xray"):
             target_repo = body.strip() or "atlas"
             if target_repo.lower() == "atlas":
@@ -2785,8 +2795,8 @@ class SymbioteSafeFlagshipEngine:
             or sheaf_res.get("verdict") == "H1_OBSTRUCTION"
             or (va_pred.get("conformal_action") == "ABSTAIN_OR_DECOMPOSE" and cal_p < 0.45)
         )
-        # Register Gate (v26.0): NEVER blast casual human greetings/identity chat with a formal 3-part RED Escalation whitepaper!
-        if severe_escalation and organ_res is None and register_info.get("allow_formal_escalation_contract", False):
+        # Register Gate (v26.0 + v33.0): NEVER blast casual human greetings OR block an explicitly named deterministic/PEGASUS organ call with a pre-tool RED Escalation contract!
+        if severe_escalation and organ_res is None and (not diet_res.get("forced_tools")) and register_info.get("allow_formal_escalation_contract", False):
             parts.append(
                 build_red_escalation_contract(
                     p_low=float(va_pred["p_low"]),
@@ -3555,7 +3565,11 @@ class SymbioteSafeFlagshipEngine:
             "claim_audit": claim_audit,
             "pegasus_agent": self.pegasus_tools.snapshot(),
             "organ57_foresight": last_o57_ckpt or self.organ57_foresight.snapshot(),
+            "organ58_missions": self.organ58_missions.snapshot(),
             "law37_info_gain": law37_ctrl.summary(),
+            "epistemic_badge": turn_entry.get("epistemic_badge", epistemic_badge),
+            "active_organ": turn_last_organ,
+            "verifier_status": turn_last_vstatus,
             "turn_sha": turn_hash,
             "conversational_register": register_info,
             "domain_reliability": self.domain_ledger.snapshot(),
@@ -3736,18 +3750,19 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "32.0",
+                    "version": "33.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
                     "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L + 64D Bus + Organ 57 Foresight + Claim Audit + Organ 56 Sleep + PEGASUS Suite (0 MB GPU VRAM)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L + 64D Bus + Organ 57/58 + Claim Audit + Organ 56 Sleep Digest + PEGASUS Adaptive Suite (0 MB GPU VRAM)",
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "claim_audits_caught_total": engine.claim_audits_caught_total,
                     "last_claim_audit": engine.last_claim_audit,
                     "pegasus_agent": engine.pegasus_tools.snapshot(),
                     "organ57_foresight": engine.organ57_foresight.snapshot(),
+                    "organ58_missions": engine.organ58_missions.snapshot(),
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "law33_mri": engine.law33_mri_eproc.snapshot(),
                     "cortex_mri": engine.organ50_mri.last_mri,
@@ -3909,6 +3924,34 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                 return
             if self.path == "/api/foresight/status":
                 self._send_json(200, {"ok": True, "foresight": engine.organ57_foresight.snapshot(), "receipt": engine.organ57_foresight.render_organ_receipt()})
+                return
+            if self.path == "/api/missions/constellation":
+                self._send_json(200, {"ok": True, **engine.organ58_missions.constellation_payload(engine.dag_log)})
+                return
+            if self.path == "/api/sleep/digest":
+                dig = build_signed_sleep_digest(
+                    sleep_snap=engine.organ56_sleep.snapshot(),
+                    episodic_summary=engine.organ53_episodic.summary(),
+                    predictor_snap=engine.organ55_predictor.snapshot(),
+                    genome_snap=engine.pegasus_tools.genome_store.snapshot(),
+                    out_path=MEMORY_DIR / "sleep_digest_v2.json",
+                )
+                self._send_json(200, {"ok": True, "digest": dig})
+                return
+            if self.path == "/api/pulse":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "33.0",
+                    "monitor": engine.pegasus_tools.monitor_host(),
+                    "cognitive_bus": engine.cognitive_bus.snapshot(),
+                    "foresight": engine.organ57_foresight.snapshot(),
+                    "missions": engine.organ58_missions.snapshot(),
+                    "pegasus_agent": engine.pegasus_tools.snapshot(),
+                    "claim_audits_caught_total": engine.claim_audits_caught_total,
+                    "sleep": engine.organ56_sleep.snapshot(),
+                    "dag_hops": engine.hop_counter,
+                    "dag_root": engine.dag.summary()["root_hash"],
+                })
                 return
             if self.path == "/api/sessions":
                 self._send_json(200, {"sessions": engine.list_sessions()})
@@ -4483,6 +4526,13 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                             epoch_id=int(ap["epoch_id"]),
                         )
                         res["genome_release"] = grel
+                        res["sleep_digest"] = build_signed_sleep_digest(
+                            sleep_snap=engine.organ56_sleep.snapshot(),
+                            episodic_summary=engine.organ53_episodic.summary(),
+                            predictor_snap=engine.organ55_predictor.snapshot(),
+                            genome_snap=engine.pegasus_tools.genome_store.snapshot(),
+                            out_path=MEMORY_DIR / "sleep_digest_v2.json",
+                        )
                         engine._record_dag_hop(
                             "Law36_ConsolidationEpoch",
                             f"epoch={ap['epoch_id']} dream={ap['dream_id']} genome={grel['release_id']}",

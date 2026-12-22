@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v32.0 | Organ 57 Mid-Stream Foresight, Law 37 dI/dt, PEGASUS Tools &amp; Alienware Living Instrument</title>
+<title>SymbioteOS v33.0 | Organ 58 Verified Missions, PEGASUS Adaptive Suite &amp; Alienware Symbiote Command Deck</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -865,6 +865,15 @@
   .cog-ph { font-family: var(--mono); font-size: 9.2px; padding: 1px 5px; border-radius: 99px; color: rgba(148, 163, 184, 0.55); border: 1px solid transparent; transition: all 0.22s; letter-spacing: 0.3px; }
   .cog-ph.on { color: var(--bio-a, #38bdf8); border-color: color-mix(in srgb, var(--bio-a, #38bdf8) 42%, transparent); background: color-mix(in srgb, var(--bio-a, #38bdf8) 12%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--bio-a, #38bdf8) 25%, transparent); }
   .cog-ecg { width: 92px; height: 22px; display: block; border-radius: 6px; background: rgba(3, 7, 16, 0.78); border: 1px solid rgba(148, 163, 184, 0.18); }
+  /* Alienware Stage 3: 1-Click Symbiote Pulse Translucent Glass Slide-Over Lens (v33.0) */
+  .pulse-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 15, 0.45); backdrop-filter: blur(4px); z-index: 64; opacity: 0; pointer-events: none; transition: opacity 0.24s var(--ease); }
+  .pulse-backdrop.open { opacity: 1; pointer-events: auto; }
+  .pulse-drawer { position: fixed; top: 14px; right: 14px; bottom: 14px; width: min(410px, calc(100vw - 28px)); z-index: 65; border-radius: 18px; background: linear-gradient(165deg, rgba(8, 15, 31, 0.93), rgba(4, 8, 18, 0.94)); border: 1px solid color-mix(in srgb, var(--bio-a, #00f5c4) 40%, transparent); box-shadow: -12px 0 42px rgba(0, 0, 0, 0.55), 0 0 32px color-mix(in srgb, var(--bio-a, #00f5c4) 14%, transparent); backdrop-filter: blur(22px); padding: 16px; display: flex; flex-direction: column; gap: 11px; overflow-y: auto; transform: translateX(112%); transition: transform 0.28s var(--ease); }
+  .pulse-drawer.open { transform: translateX(0); }
+  .pulse-card { padding: 11px 12px; border-radius: 12px; background: rgba(14, 23, 42, 0.66); border: 1px solid rgba(148, 163, 184, 0.15); display: flex; flex-direction: column; gap: 6px; font-family: var(--mono); font-size: 11px; color: #cbd5e1; }
+  .pulse-card h4 { margin: 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--bio-a, #00f5c4); display: flex; justify-content: space-between; align-items: center; }
+  .pulse-bar-track { width: 100%; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+  .pulse-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--bio-a, #00f5c4), var(--bio-b, #38bdf8)); transition: width 0.35s var(--ease); }
   .cog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; cursor: pointer; user-select: none; font-family: var(--mono); font-size: 11.2px; color: #cbd5e1; background: rgba(255, 255, 255, 0.025); transition: background 0.18s; }
   .cog-head:hover { background: rgba(255, 255, 255, 0.05); }
   .cog-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
@@ -1143,7 +1152,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v32.0</span>
+        <span class="brand-ver" id="brandVerBadge">v33.0</span>
       </div>
     </div>
 
@@ -1170,6 +1179,7 @@
     </nav>
 
     <div class="top-right">
+      <button class="theme-btn" id="btnPulseLens" onclick="togglePulseLens()" title="1-Click Symbiote Pulse Glass Diagnostic HUD (Ctrl+Shift+X)">Pulse</button>
       <button class="theme-btn dream-btn" id="btnDreamDrawer" onclick="openDreamDrawer()" title="Organ 56 Biological Safe Sleep Consolidation &amp; Law 36 Conformal Epoch">Dream<span class="dream-dot" id="dreamReadyDot"></span></button>
       <button class="theme-btn" id="btnToggleStage" onclick="toggleOrganismStage()" title="Toggle Live 3D Organism Stage">Organism: ON</button>
       <button class="cmd-pill" onclick="openCmdPalette()" title="Command Palette">Ctrl+K</button>
@@ -1183,6 +1193,24 @@
 
   <!-- SLIDE-OUT SESSIONS & SEMANTIC MEMORY DRAWER -->
   <div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleDrawer(false)"></div>
+
+  <!-- ALIENWARE STAGE 3: 1-CLICK SYMBIOTE PULSE DIAGNOSTIC GLASS LENS (v33.0, Ctrl+Shift+X) -->
+  <div class="pulse-backdrop" id="pulseBackdrop" onclick="togglePulseLens(false)"></div>
+  <aside class="pulse-drawer" id="pulseDrawer" aria-label="Symbiote Pulse Diagnostic Lens">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--bio-a,#00f5c4);letter-spacing:0.8px;text-transform:uppercase">Alienware Command Lens · 0 MB Extra VRAM</div>
+        <h3 style="margin:2px 0 0;font-size:15px;color:#fff">Symbiote Pulse HUD</h3>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="ghost-btn" onclick="refreshPulseLens()">Refresh</button>
+        <button class="ghost-btn" onclick="togglePulseLens(false)">Close</button>
+      </div>
+    </div>
+    <div id="pulseHudBody" style="display:flex;flex-direction:column;gap:10px">
+      <div class="pulse-card"><h4>Host Telemetry</h4><div>Click Refresh or open Pulse to load live host &amp; organ telemetry...</div></div>
+    </div>
+  </aside>
   <aside class="drawer" id="sessionDrawer">
     <div class="drawer-head">
       <h3>Saved Sessions</h3>
@@ -1397,6 +1425,7 @@
                 <button class="org-mode-btn" data-orgmode="token_mri" onclick="setOrganismMode('token_mri')">Token MRI</button>
                 <button class="org-mode-btn" data-orgmode="sheaf" onclick="setOrganismMode('sheaf')">Sheaf</button>
                 <button class="org-mode-btn" data-orgmode="organs" onclick="setOrganismMode('organs')">Organs</button>
+                <button class="org-mode-btn" data-orgmode="dag3d" onclick="setOrganismMode('dag3d')">DAG 3D</button>
               </div>
             </div>
             <div class="org-hud-group">
@@ -2492,7 +2521,8 @@ function onCmdKey(e) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'x') { e.preventDefault(); togglePulseLens(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleDrawer(); }
   else if (e.altKey && e.key === '1') { e.preventDefault(); switchTab('chat'); }
   else if (e.altKey && e.key === '2') { e.preventDefault(); switchTab('missions'); }
@@ -5095,6 +5125,7 @@ const ORG_SATELLITES = [
   { id: 'Pegasus_CodeMap', short: 'PEG Map', kind: 'agentic', probe: 'Use Pegasus_CodeMap on symbioteos/core/organ57_trajectory_foresight.py to map classes and functions.' },
   { id: 'Pegasus_ReadText', short: 'PEG Read', kind: 'agentic', probe: 'Use Pegasus_ProjectTree on symbioteos/core to list core modules.' },
   { id: 'Pegasus_ProposePatch', short: 'PEG Patch', kind: 'agentic', probe: 'Explain how Pegasus_ProposePatch enforces SHA-256 pre-image locks and human approval.' },
+  { id: 'Organ58_VerifiedMissions', short: 'O58 DAG', kind: 'agentic', probe: 'Invoke Organ58_VerifiedMissions right now to report verified mission nodes and counterfactual rollbacks.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
@@ -5282,6 +5313,75 @@ function setOrganismMode(m) {
   if (m === 'xray3d') updateXrayScrubberReadout();
   if (m === 'cymatics') updateCymaticsReadout();
   if (m === 'token_mri') { renderTokenMriHud(); drawTokenMriCanvas(); }
+  if (m === 'dag3d') fetchConstellation3D();
+}
+let constellationData = { merkle_nodes: [], latest_mission: null, total_verified_nodes: 0, total_rollbacks: 0 };
+async function fetchConstellation3D() {
+  try {
+    const r = await fetch('/api/missions/constellation');
+    const d = await r.json();
+    if (d && d.ok) constellationData = d;
+  } catch (_) {}
+}
+let pulseOpen = false;
+function togglePulseLens(force) {
+  pulseOpen = typeof force === 'boolean' ? force : !pulseOpen;
+  document.getElementById('pulseBackdrop')?.classList.toggle('open', pulseOpen);
+  document.getElementById('pulseDrawer')?.classList.toggle('open', pulseOpen);
+  if (pulseOpen) refreshPulseLens();
+}
+async function refreshPulseLens() {
+  const body = document.getElementById('pulseHudBody');
+  if (!body) return;
+  try {
+    const r = await fetch('/api/pulse');
+    const d = await r.json();
+    if (!d || !d.ok) return;
+    const m = d.monitor || {};
+    const bus = d.cognitive_bus || {};
+    const diet = bus.last_prompt_diet || {};
+    const f57 = d.foresight || {};
+    const m58 = d.missions || {};
+    const peg = d.pegasus_agent || {};
+    const gen = peg.genome || {};
+    const props = (peg.proposals || []).filter((p) => p.status === 'PENDING_HUMAN_APPROVAL');
+    const ramPct = Math.max(0, Math.min(100, Number(m.ram_used_pct || 0)));
+    const diskPct = m.disk_total_gb ? Math.max(0, Math.min(100, (1 - Number(m.disk_free_gb || 0) / Number(m.disk_total_gb || 1)) * 100)) : 0;
+    const propHtml = props.length
+      ? props.map((p) =>
+          `<div class="peg-patch-card" style="padding:8px;border-radius:8px;background:rgba(4,9,20,0.85);border:1px solid rgba(56,189,248,0.3);margin-top:4px">` +
+            `<div style="display:flex;justify-content:space-between;gap:6px"><strong>${escHtml(p.path)}</strong><span class="pill YELLOW peg-patch-status">PENDING</span></div>` +
+            `<div style="color:var(--muted);margin:3px 0">${escHtml(p.expected_outcome || '')} (+${p.lines_added}/-${p.lines_removed})</div>` +
+            `<div style="display:flex;gap:6px;margin-top:5px"><button class="primary-btn" data-act="peg-approve" data-pid="${escHtml(p.proposal_id)}">Approve</button><button class="ghost-btn" data-act="peg-reject" data-pid="${escHtml(p.proposal_id)}">Reject</button></div>` +
+          `</div>`
+        ).join('')
+      : `<div style="color:var(--muted)">No pending patch proposals (zero silent disk writes).</div>`;
+    body.innerHTML =
+      `<div class="pulse-card">` +
+        `<h4><span>Pegasus Host Monitor</span><span class="pill ${m.llama_server_running ? 'GREEN' : 'RED'}">llama ${m.llama_server_running ? 'UP' : 'DOWN'}</span></h4>` +
+        `<div>RAM Free: <strong>${m.ram_free_gb ?? '--'} / ${m.ram_total_gb ?? '--'} GB</strong> (${ramPct.toFixed(0)}% used)</div>` +
+        `<div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${ramPct.toFixed(0)}%"></div></div>` +
+        `<div>Disk Free: <strong>${m.disk_free_gb ?? '--'} / ${m.disk_total_gb ?? '--'} GB</strong> | llama RSS: ${m.llama_server_rss_mb ?? 0} MB | CPU cores: ${m.cpu_cores ?? '--'}</div>` +
+        `<div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${diskPct.toFixed(0)}%"></div></div>` +
+      `</div>` +
+      `<div class="pulse-card">` +
+        `<h4><span>64D Cognitive Bus &amp; Prompt Diet</span><span class="pill SPEED">${bus.avg_encode_us ?? 0} us</span></h4>` +
+        `<div>Static Prompt: <strong>${diet.static_sys_tokens_est ?? 711}t</strong> (-82.7%) | Dynamic: +${diet.dynamic_schema_tokens_est ?? 0}t</div>` +
+        `<div>Frames: ${bus.frames_encoded ?? 0} | Claim Audit Catches: ${d.claim_audits_caught_total ?? 0}</div>` +
+      `</div>` +
+      `<div class="pulse-card">` +
+        `<h4><span>Organ 57 Foresight &amp; Organ 58 DAG</span><span class="pill ORGAN">Merkle #${d.dag_hops ?? 0}</span></h4>` +
+        `<div>Foresight Checkpoints: ${f57.checkpoints_total ?? 0} | Drifts: ${f57.drifts_flagged ?? 0} | Regime: ${escHtml(f57.last_checkpoint?.regime || 'CALM')}</div>` +
+        `<div>Verified Missions: ${m58.missions_completed ?? 0} | Verified Nodes: ${m58.total_verified_nodes ?? 0} | Rollbacks: ${m58.total_rollbacks ?? 0}</div>` +
+      `</div>` +
+      `<div class="pulse-card">` +
+        `<h4><span>PEGASUS Genome &amp; Patch Queue</span><span class="pill GREEN">${escHtml(gen.active_release_id || 'baseline')}</span></h4>` +
+        `<div>Tool Calls: ${peg.tool_calls_total ?? 0} | Jail Blocks: ${peg.jail_blocks_total ?? 0} | SHA: ${escHtml(String(gen.active_sha256 || '').slice(0, 12))}</div>` +
+        propHtml +
+      `</div>`;
+  } catch (e) {
+    body.innerHTML = `<div class="pulse-card">Pulse telemetry error: ${escHtml(e.message || 'offline')}</div>`;
+  }
 }
 function updateCymaticsReadout() {
   const c = bioState.cymatics || {};
@@ -5646,8 +5746,9 @@ function syncLivingOrganism(d) {
   if (badge === 'ABSTAIN' || d.verifier_status === 'UNSAT') {
     setBioTheme('immune', 'IMMUNE ABSTAIN (UNSAT)');
     bioState.rings.push({ r: 0.2, alpha: 0.9, color: '#ff2e63' });
-  } else if (badge === 'VERIFIED' || d.verifier_status === 'EXACT_VERIFIED') {
-    setBioTheme('verified', d.active_organ ? `VERIFIED: ${d.active_organ}` : 'CRYSTALLINE VERIFIED');
+  } else if (badge === 'VERIFIED' || d.verifier_status === 'EXACT_VERIFIED' || (d.active_organ && bioState.overridePigmentDecay > 0.25)) {
+    const orgLbl = d.active_organ || bioState.activeOrgan || '';
+    setBioTheme('verified', orgLbl ? `VERIFIED: ${orgLbl}` : 'CRYSTALLINE VERIFIED');
   } else if (isCleanCasual) {
     setBioTheme('harmonic', 'CONVERSATIONAL FLOW');
   } else if (bioState.wireHijack || bioState.sheafVerdict === 'H1_OBSTRUCTION' || d.organ18_state === 'RED' || bioState.law33Status === 'ALARM_RUPTURE') {
@@ -5893,6 +5994,83 @@ function drawMicroscopicOrganelle(ctx, kind, x, y, rad, t, pig, pulse, cx, cy, i
   ctx.restore();
 }
 
+function drawConstellation3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC) {
+  const mNodes = Array.isArray(constellationData.merkle_nodes) ? constellationData.merkle_nodes : [];
+  const mis = constellationData.latest_mission;
+  const rawList = (mis && Array.isArray(mis.nodes) && mis.nodes.length > 1)
+    ? mis.nodes.map((n, i) => ({
+        id: n.id, label: n.organ || n.title || n.id, kind: n.branch === 'rolled_back' ? 'ROLLBACK' : (n.branch === 'recovery' ? 'RECOVERY' : 'MISSION'),
+        sha: n.sha256 || '', status: n.status, idx: i,
+      }))
+    : (mNodes.length ? mNodes.map((n, i) => ({ ...n, idx: i })) : [
+        { id: 'g0', label: 'Genesis Root', kind: 'ORGAN', sha: 'merkle', status: 'VERIFIED', idx: 0 },
+        { id: 'g1', label: 'Organ57 Foresight', kind: 'ORGAN', sha: 'l37', status: 'VERIFIED', idx: 1 },
+        { id: 'g2', label: 'Pegasus Agentic', kind: 'AGENTIC', sha: 'peg', status: 'VERIFIED', idx: 2 },
+        { id: 'g3', label: 'Organ58 Rollback', kind: 'MISSION', sha: 'o58', status: 'VERIFIED', idx: 3 },
+      ]);
+
+  // Subtle holographic orbital guide rings
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+  ctx.lineWidth = 1;
+  for (const rMul of [0.55, 0.92, 1.25]) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, R * rMul, R * rMul * 0.44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Place nodes along a 3D double-helix Merkle constellation spiral
+  const pts = rawList.map((nd, idx) => {
+    const frac = idx / Math.max(1, rawList.length - 1);
+    const ang = idx * 0.88 + t * 0.18;
+    const isRb = nd.status === 'ROLLED_BACK' || nd.kind === 'ROLLBACK';
+    const rad = R * (isRb ? 1.22 : (0.52 + 0.52 * Math.sin(frac * Math.PI + 0.35)));
+    const x3 = Math.cos(ang) * rad;
+    const z3 = Math.sin(ang) * rad;
+    const y3 = (frac - 0.5) * R * 1.35 + (isRb ? 18 : 0);
+    const p = proj(x3, y3, z3);
+    return { ...nd, ...p, isRb };
+  });
+
+  // Draw glowing hash-chain edges in sequence
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    ctx.beginPath();
+    if (b.isRb) ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = b.isRb ? 'rgba(248, 113, 113, 0.65)' : (b.kind === 'AGENTIC' ? 'rgba(56, 189, 248, 0.55)' : 'rgba(0, 245, 196, 0.48)');
+    ctx.lineWidth = b.isRb ? 1.6 : 1.35;
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Painter-sort and render glowing 3D constellation stars
+  const sorted = [...pts].sort((u, v) => v.z - u.z);
+  sorted.forEach((p) => {
+    const col = p.isRb ? '#f87171' : (p.kind === 'AGENTIC' ? '#38bdf8' : (p.kind === 'RECOVERY' ? '#fbbf24' : colA));
+    const [rr, gg, bb] = _hexToRgb(col);
+    const rad = Math.max(3.2, 6.2 * p.s);
+    const glow = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, rad * 3.4);
+    glow.addColorStop(0, '#ffffff');
+    glow.addColorStop(0.35, `rgba(${rr}, ${gg}, ${bb}, 0.88)`);
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(p.x, p.y, rad * 3.4, 0, Math.PI * 2); ctx.fill();
+    if (p.s > 0.88) {
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = `rgba(226, 232, 240, ${Math.min(0.92, p.s * 0.85).toFixed(2)})`;
+      ctx.fillText(`${String(p.label || '').slice(0, 18)}`, p.x + rad + 5, p.y + 3);
+    }
+  });
+
+  // Minimalist spatial HUD header at bottom-left of canvas
+  ctx.font = '10.5px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+  ctx.fillText(`3D MERKLE & ORGAN 58 CONSTELLATION · ${pts.length} NODES · ROLLBACKS: ${constellationData.total_rollbacks || 0}`, 16, ch - 14);
+  ctx.restore();
+}
+
 // Golden-spiral organic surface receptors (38 Fibonacci vertices + geodesic neighbor vascular fibers)
 const BIO_MEMBRANE_NODES = (() => {
   const pts = [];
@@ -5986,6 +6164,11 @@ function drawLivingOrganism(t) {
   }
   if (bioState.mode === 'cymatics') {
     drawCymaticsPlate(ctx, cw, ch, cx, cy, R, t, bioState.curRgbA, bioState.curRgbB, bioState.curRgbC);
+    ctx.restore();
+    return;
+  }
+  if (bioState.mode === 'dag3d') {
+    drawConstellation3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC);
     ctx.restore();
     return;
   }

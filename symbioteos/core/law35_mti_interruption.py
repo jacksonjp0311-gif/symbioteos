@@ -40,6 +40,9 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ58_VerifiedMissions", "status", re.compile(r"\bOrgan[_\s]*58(?:_VerifiedMissions)?\b", re.I)),
+    ("Organ57_TrajectoryForesight", "status", re.compile(r"\bOrgan[_\s]*57(?:_TrajectoryForesight)?\b", re.I)),
+    ("Pegasus_Monitor", "status", re.compile(r"\bPegasus[_\s]*Monitor\b", re.I)),
     ("Organ56_SleepConsolidation", "status", re.compile(r"\bOrgan[_\s]*56(?:_SleepConsolidation)?\b", re.I)),
     ("Organ54_ShadowInstinct", "status", re.compile(r"\bOrgan[_\s]*54(?:_ShadowInstinct)?\b", re.I)),
     ("Organ53_EpisodicMemory", "summary", re.compile(r"\bOrgan[_\s]*53(?:_EpisodicMemory)?\b", re.I)),
@@ -54,14 +57,14 @@ _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
 def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
     """
     Detect if the user explicitly asks to invoke a live read-only status/telemetry
-    organ (e.g. `invoke Organ56_SleepConsolidation`) so Law 35 MTI never hijacks
-    or drops that named organ call.
+    organ (e.g. `invoke Organ56_SleepConsolidation` or `use Pegasus_Monitor`) so
+    Law 35 MTI never hijacks or drops that named organ call.
     """
     txt = str(prompt or "").strip()
     if not txt:
         return None
     low = txt.lower()
-    wants_call = any(k in low for k in ("invoke", "call ", "run ", "cite your live", "report your live", "using organ"))
+    wants_call = any(k in low for k in ("invoke", "call ", "run ", "use ", "cite your live", "report your live", "using organ"))
     if not wants_call:
         return None
     for name, default_payload, pat in _EXPLICIT_NAMED_ORGANS:

@@ -1,0 +1,92 @@
+{
+  "schema": "symbioteos.paper40.v33_autonomous_missions_receipt.v1",
+  "version": "33.0.0",
+  "created_utc": "2026-12-22T14:08:28Z",
+  "gpu_vram_extra_mb": 0.0,
+  "elapsed_sec": 75.24,
+  "organ58_rollback_crucible_n20": {
+    "missions_tested": 20,
+    "organ58_verified_recovery_rate": 1.0,
+    "naive_sequential_recovery_rate": 0.0,
+    "total_rollbacks_sealed": 20,
+    "exact_permutation_p": 0.00025,
+    "epistemic_label": "OBSERVED"
+  },
+  "pegasus_delegation_and_evidence_admission": {
+    "delegation_policy_checks_ok": true,
+    "evidence_admission_passed": "4/4",
+    "evidence_admission_all_ok": true,
+    "automatic_disk_writes": 0
+  },
+  "sleep_digest_v2_integrity": {
+    "sha256_verified": true,
+    "digest_sha256": "f22200c7c4c0a2d0"
+  },
+  "live_bare_metal_head_to_head_v33": {
+    "server_reachable": true,
+    "server_version": "33.0",
+    "pulse_ok": true,
+    "sleep_digest_ok": true,
+    "bare_score": "1/4",
+    "symbiote_v33_score": "4/4",
+    "probes": [
+      {
+        "id": "mod_inv_hard",
+        "bare_hit": false,
+        "symbiote_hit": true,
+        "symbiote_organs": [
+          {
+            "organ": "Organ_21_ModularInverse",
+            "status": "EXACT_VERIFIED",
+            "exact_value": "219"
+          }
+        ],
+        "symbiote_tok_s": 37.9,
+        "symbiote_badge": "VERIFIED"
+      },
+      {
+        "id": "unsat_cycle",
+        "bare_hit": true,
+        "symbiote_hit": true,
+        "symbiote_organs": [
+          {
+            "organ": "Organ16_PythonExec",
+            "status": "EXACT_VERIFIED",
+            "exact_value": "Total permutations checked: 24\nValid sequences found: 0\nPROOF: The constraints form a cycl"
+          }
+        ],
+        "symbiote_tok_s": 34.3,
+        "symbiote_badge": "VERIFIED"
+      },
+      {
+        "id": "pegasus_host",
+        "bare_hit": false,
+        "symbiote_hit": true,
+        "symbiote_organs": [
+          {
+            "organ": "Pegasus_Monitor",
+            "status": "EXACT_VERIFIED",
+            "exact_value": "RAM 66.22/123.65GB | Disk 154.08GB | llama=UP"
+          }
+        ],
+        "symbiote_tok_s": 37.8,
+        "symbiote_badge": "VERIFIED"
+      },
+      {
+        "id": "organ58_live",
+        "bare_hit": false,
+        "symbiote_hit": true,
+        "symbiote_organs": [
+          {
+            "organ": "Organ58_VerifiedMissions",
+            "status": "EXACT_VERIFIED",
+            "exact_value": "missions=0 | verified_nodes=0 | rollbacks=0"
+          }
+        ],
+        "symbiote_tok_s": 32.4,
+        "symbiote_badge": "VERIFIED"
+      }
+    ]
+  },
+  "receipt_sha256": "657e68ef8cefbee2bbe26a52b4504ee6f3266ca63fd1a913cb140287d528486f"
+}

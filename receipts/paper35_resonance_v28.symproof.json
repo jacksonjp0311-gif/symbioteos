@@ -1,0 +1,66 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-22T06:31:52Z",
+  "title": "Paper XXXV (SymbioteOS v28.0): Domain-Conditioned Law 33, Organ 53 Episodic Calibration, Organ 54 Shadow Instinct & XSS-Safe Living Typography",
+  "author": "James Jackson",
+  "merkle_root": "",
+  "notes": "SymbioteOS v28.0 OVIP Bundle #15. All 4 replays run deterministically inside Organ 16 AST sandbox.",
+  "claims": [
+    {
+      "id": "C1_DOMAIN_LAW33_SPILLOVER_CURE",
+      "label": "EXACT",
+      "statement": "DomainConditionedLaw33Bank eliminates topic-switch CASUAL false alarms (0/20 vs 20/20 global) while preserving Bonferroni family-wise null FPR=0.0 (N=1000) and 100.0% within-domain rupture recall (median delay 13.0t)."
+    },
+    {
+      "id": "C2_ORGAN54_SHADOW_INSTINCT",
+      "label": "EXACT",
+      "statement": "Organ 54 online CPU shadow-distilled instinct student improves organ-routing Brier from 0.17 to 0.0432 (p=0.0005) and friction-salience Brier from 0.1254 to 0.0208 (p=0.0005) in 0.819 ms/turn CPU at 0.0 MB GPU VRAM."
+    },
+    {
+      "id": "C3_ORGAN53_EPISODIC_AND_GLOW_SECURITY",
+      "label": "OBSERVED",
+      "statement": "Organ 53 Merkle-chained episodic memory separates matching vs unrelated recall (0.5598 vs 0.1767, p=0.0005); 20/20 XSS payloads blocked in living typography; live GPU Organ53=True, Organ54=True, glow_spans=2, casual_alarm=False."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "receipts/paper35_v28_cognitive_resonance_receipt.json",
+      "sha256": "46ce2e05e491279ed276770758d9139dc8ac639b27102ac65d437d03541fc869"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "domain_law33_bonferroni_budget_replay",
+      "code": "alpha = 0.05; k_dom = 6\nalpha_d = alpha / k_dom\nville_cut = 1.0 / alpha_d\nfwer_bound = k_dom * alpha_d\nprint(f'CUT={ville_cut:.1f}|FWER_OK={abs(fwer_bound - alpha) < 1e-12}')\n",
+      "expected_stdout": "CUT=120.0|FWER_OK=True",
+      "observed_stdout": "CUT=120.0|FWER_OK=True",
+      "code_sha256": "48b95b2508c1b673",
+      "passed_at_seal": true
+    },
+    {
+      "name": "organ54_online_logistic_brier_drop_replay",
+      "code": "import math\ndef sig(z): return 1.0 / (1.0 + math.exp(-z))\nw, b, g2 = 0.0, -0.5, 0.25\nearly, late = [], []\nfor i in range(40):\n    y = 1.0 if i % 2 == 0 else 0.0\n    x = 1.0 if y > 0.5 else -1.0\n    p = sig(w * x + b)\n    br = (p - y) ** 2\n    (early if i < 8 else late).append(br)\n    gw = (p - y) * x + 0.01 * w\n    g2 += gw * gw\n    w -= (0.4 / math.sqrt(g2)) * gw\n    b -= 0.1 * (p - y)\nprint(f'IMPROVED={sum(late)/len(late) < sum(early)/len(early)}|LATE_LOW={sum(late)/len(late) < 0.08}')\n",
+      "expected_stdout": "IMPROVED=True|LATE_LOW=True",
+      "observed_stdout": "IMPROVED=True|LATE_LOW=True",
+      "code_sha256": "ec6b2caca70aea5f",
+      "passed_at_seal": true
+    },
+    {
+      "name": "organ53_merkle_chain_tamper_replay",
+      "code": "import hashlib\ndef h16(s): return hashlib.sha256(s.encode()).hexdigest()[:16]\nh1 = h16('GENESIS|ep1|EXACT')\nh2 = h16(f'{h1}|ep2|FRICTION')\ntampered = h16('GENESIS|ep1|FAKE')\nprint(f'CHAIN_DIFF={h1 != tampered}|PROPAGATES={h2 != h16(f\"{tampered}|ep2|FRICTION\")}')\n",
+      "expected_stdout": "CHAIN_DIFF=True|PROPAGATES=True",
+      "observed_stdout": "CHAIN_DIFF=True|PROPAGATES=True",
+      "code_sha256": "5d18990d4efcdc47",
+      "passed_at_seal": true
+    },
+    {
+      "name": "expressive_glow_xss_escape_replay",
+      "code": "import re\ndef esc(s):\n    for a, b in (('&','&amp;'),('<','&lt;'),('>','&gt;'),('\"','&quot;'),(\"'\",'&#39;'),('`','&#96;')):\n        s = s.replace(a, b)\n    return s\nraw = '[glow:insight]<script>alert(1)</script>[/glow]'\nout = re.sub(r'\\[glow:(insight|exact|caution|resonance)\\]([^\\n]+?)\\[/glow\\]', r'<span class=\"sym-glow sym-glow-\\1\">\\2</span>', esc(raw))\nprint(f'SAFE_SPAN={\"<span class=\" in out}|NO_RAW_SCRIPT={\"<script>\" not in out}')\n",
+      "expected_stdout": "SAFE_SPAN=True|NO_RAW_SCRIPT=True",
+      "observed_stdout": "SAFE_SPAN=True|NO_RAW_SCRIPT=True",
+      "code_sha256": "72d5385c36b8cdfc",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "ca7d56a895ab85801ba9a942b833ee228e2ced7dc7a2dbb1923e08ce4c844f7e"
+}

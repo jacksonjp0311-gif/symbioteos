@@ -1,0 +1,64 @@
+{
+  "schema": "symbioteos.paper35.v28.cognitive_resonance.v1",
+  "generated_utc": "2026-12-22T06:31:09Z",
+  "version": "28.0.0",
+  "elapsed_sec": 49.05,
+  "hardware_lock": "Exclusive GPU: Qwen4-35B-A3B (llama-server); CPU 0MB VRAM: Mamba-370M + Domain-Law33 + Organ 53 Episodic + Organ 54 Shadow Instinct",
+  "exp_a_domain_law33": {
+    "epistemic_tag": "EXACT",
+    "global_spillover_fp": 20,
+    "domain_bank_spillover_fp": 0,
+    "spillover_trials": 20,
+    "fwer_null_fpr": 0.0,
+    "fwer_null_trials": 1000,
+    "within_domain_rupture_recall": 1.0,
+    "within_domain_rupture_trials": 200,
+    "median_rupture_delay_turns": 13.0
+  },
+  "exp_b_organ54_shadow_instinct": {
+    "epistemic_tag": "EXACT",
+    "n_online_turns": 96,
+    "cpu_ms_per_turn": 0.819,
+    "gpu_vram_mb": 0.0,
+    "organ_brier_cold_vs_mature": {
+      "mean_a": 0.17,
+      "mean_b": 0.0432,
+      "diff": 0.1269,
+      "p_value": 0.0005,
+      "n_perm": 2000,
+      "significant_001": true
+    },
+    "friction_brier_cold_vs_mature": {
+      "mean_a": 0.1254,
+      "mean_b": 0.0208,
+      "diff": 0.1045,
+      "p_value": 0.0005,
+      "n_perm": 2000,
+      "significant_001": true
+    }
+  },
+  "exp_c_episodic_xss_live": {
+    "epistemic_tag": "EXACT_AND_OBSERVED",
+    "episodic_chain_valid": true,
+    "episodic_recall_perm_test": {
+      "mean_a": 0.5598,
+      "mean_b": 0.1767,
+      "diff": 0.3831,
+      "p_value": 0.0005,
+      "n_perm": 2000,
+      "significant_001": true
+    },
+    "glow_xss_blocked": 20,
+    "glow_xss_total": 20,
+    "live_server_version": "28.0",
+    "live_organ53_verified": true,
+    "live_organ54_verified": true,
+    "live_glow_spans_emitted": 2,
+    "live_casual_l33_domain": "CASUAL",
+    "live_casual_l33_alarm": false,
+    "live_episodic_total": 4,
+    "live_instinct_updates": 4
+  },
+  "overall_pass": true,
+  "receipt_sha256": "46ce2e05e491279ed276770758d9139dc8ac639b27102ac65d437d03541fc869"
+}

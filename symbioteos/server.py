@@ -135,11 +135,14 @@ from symbioteos.core.law32_sheaf_conformal_arbiter import (
 from symbioteos.core.law33_unknown_shift_conformal_cas import (
     AdaptiveSheafHumilityGate,
     CompositeUnknownShiftEProcess,
+    DomainConditionedLaw33Bank,
 )
 from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus, adapt_live_arg_expr
 from symbioteos.core.organ50_cortex_xray_mri import Organ50CortexXRayMRI, TokenEntropyMRIStream
 from symbioteos.core.organ51_cymatics import Organ51CymaticsEngine, classify_conversational_register
 from symbioteos.core.organ52_recursive_self_model import Organ52RecursiveSelfModel
+from symbioteos.core.organ53_episodic_calibration import Organ53EpisodicCalibrationMemory
+from symbioteos.core.organ54_shadow_instinct import Organ54ShadowInstinctStudent
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -572,18 +575,21 @@ class SymbioteSafeFlagshipEngine:
         self.organ46_sheaf = CellularSheafConsensusEngine(tension_thresh=0.55, obstruction_thresh=1.15)
         self.law32_sheaf_conformal = SheafGluedConformalPredictor(tau_harm=0.55, kappa=0.28, gamma_max=0.30)
         self.closed_loop_eproc = ClosedLoopSelfModulatingEProcess(alpha=0.05, lam_base=1.5, sr_threshold=50.0)
-        self.law33_eproc = CompositeUnknownShiftEProcess(alpha=0.05, delta_ucb=0.01)
-        self.law33_mri_eproc = CompositeUnknownShiftEProcess(alpha=0.05, delta_ucb=0.01)
+        self.law33_eproc = DomainConditionedLaw33Bank(alpha=0.05, delta_ucb=0.01)
+        self.law33_mri_eproc = DomainConditionedLaw33Bank(alpha=0.05, delta_ucb=0.01)
         self.adaptive_humility = AdaptiveSheafHumilityGate(base_open_cap=0.92, max_harmonic_cap=0.975)
         self.organ50_mri = Organ50CortexXRayMRI(max_qwen_history=32)
         self.organ51_cymatics = Organ51CymaticsEngine()
         self.organ52_self_model = Organ52RecursiveSelfModel(MEMORY_DIR / "organ52_self_model.json")
+        self.organ53_episodic = Organ53EpisodicCalibrationMemory(MEMORY_DIR / "organ53_episodic_memory.json")
+        self.organ54_instinct = Organ54ShadowInstinctStudent(MEMORY_DIR / "organ54_shadow_instinct.json")
         self.domain_ledger = DomainReliabilityLedger(MEMORY_DIR / "domain_reliability.json")
         self.last_sheaf: dict[str, Any] = {}
         self.last_law32: dict[str, Any] = {}
         self.last_law33: dict[str, Any] = {}
         self.last_arbiter: dict[str, Any] = {}
         self.last_self_model: dict[str, Any] = {}
+        self.last_instinct: dict[str, Any] = {}
         self.self_heals_total = 0
         self.refrain_stops_total = 0
 
@@ -1851,6 +1857,16 @@ class SymbioteSafeFlagshipEngine:
             self._record_dag_hop("Organ52_SelfModel", body[:56] or "live_self_model", rcpt["exact_value"][:84], kind="ORGAN")
             return rcpt
 
+        if low in ("organ53", "organ53_episodicmemory", "episodic", "episodic_memory", "calibration_memory"):
+            rcpt = self.organ53_episodic.render_organ_receipt()
+            self._record_dag_hop("Organ53_EpisodicMemory", body[:56] or "live_episodic", rcpt["exact_value"][:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ54", "organ54_shadowinstinct", "shadow_instinct", "instinct", "salience"):
+            rcpt = self.organ54_instinct.render_organ_receipt()
+            self._record_dag_hop("Organ54_ShadowInstinct", body[:56] or "live_instinct", rcpt["exact_value"][:84], kind="ORGAN")
+            return rcpt
+
         if low in ("organ31", "organ31_routerxray", "router_xray", "xray"):
             target_repo = body.strip() or "atlas"
             if target_repo.lower() == "atlas":
@@ -2041,6 +2057,8 @@ class SymbioteSafeFlagshipEngine:
             + "  - `<organ_call name=\"Organ50_CortexXRay\">scan</organ_call>` (live 48-layer Mamba SVD spectral ellipsoid, Marchenko-Pastur null tightness, Qwen4 thin-shell sinks & token entropy MRI)\n"
             + "  - `<organ_call name=\"Organ51_Cymatics\">resonance</organ_call>` (exact Helmholtz-Bessel Chladni standing-wave cymatics driven by live Sheaf/SVD/Entropy eigenmodes + renders live 24-bit Chladni PNG inline!)\n"
             + "  - `<organ_call name=\"Organ52_SelfModel\">audit</organ_call>` (leave-one-out counterfactual organ influence tracker, per-organ resting metabolic lifecycle, & Active Inference structural novelty vs epistemic uncertainty quadrant)\n"
+            + "  - `<organ_call name=\"Organ53_EpisodicMemory\">summary</organ_call>` (persistent Merkle-chained episodic calibration & friction memory recalled across sessions)\n"
+            + "  - `<organ_call name=\"Organ54_ShadowInstinct\">status</organ_call>` (online CPU shadow-distilled gestalt instinct student & salience cognitive friction stance)\n"
             + "  - `<organ_call name=\"Organ38_ChartPlotter\">{\"type\":\"bar\",\"title\":\"Chart\",\"labels\":[\"A\",\"B\"],\"values\":[10,25]}</organ_call>` (types: bar, hbar, grouped_bar, line, spline, multi_line, scatter, pie, radar, heatmap; renders LIVE SVG chart inline in chat!)\n"
             + "  - `<organ_call name=\"Organ39_DiagramSVG\">{\"mode\":\"mindmap\",\"title\":\"Mind Map\",\"center\":\"SymbioteOS\",\"branches\":[{\"label\":\"Law 29\",\"items\":[\"Venn-Abers\",\"E-Process\"]}]}</organ_call>` (modes: mindmap, timeline, architecture, graph, flowchart, se3, scene/raw_svg; renders LIVE sanitized vector diagram inline!)\n"
             + "  - `<organ_call name=\"Organ40_ImageStudio\">{\"preset\":\"cosmic_horizon\",\"title\":\"Cosmic Horizon\",\"palette\":\"hyperion\",\"width\":720,\"height\":450}</organ_call>` (10 presets: cosmic_horizon, aurora_landscape, crystalline_voronoi, strange_attractor, fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula; palettes: plasma, aurora, biolum, solar, hyperion, obsidian, amber; renders LIVE high-res PNG inline!)\n"
@@ -2050,6 +2068,13 @@ class SymbioteSafeFlagshipEngine:
             + "  - `<organ_call name=\"Organ_21_...\">(arg_for_solve)</organ_call>` (pass single Python tuple/object for `solve(x)`)\n"
             + genesis_lines
             + "When the user asks to plot, chart, mind map, timeline, diagram, draw, visualize, create artwork/image, build an interactive simulator/widget, or design a slide deck, IMMEDIATELY invoke Organ 38, 39, 40, 41, or 42 via `<organ_call>` so it renders live inline!\n"
+            + "EXPRESSIVE LIVING TYPOGRAPHY (v28.0 Human-AI Resonance):\n"
+            + "You may optionally emphasize 1 to 3 key short phrases in substantive replies using clean inline glow shortcodes that pulse in sync with the 3D Living Organism:\n"
+            + "  - `[glow:insight]key realization[/glow]` (soft theme-synced bioluminescent insight highlight)\n"
+            + "  - `[glow:exact]verified exact value[/glow]` (crystalline emerald highlight strictly for verified deterministic organ facts)\n"
+            + "  - `[glow:caution]honest caveat or open uncertainty[/glow]` (warm amber epistemic boundary glow)\n"
+            + "  - `[glow:resonance]deep cross-domain synthesis[/glow]` (fluid harmonic gradient sweep)\n"
+            + "Use these sparingly like light as punctuation (never wrap whole paragraphs, never emit raw HTML tags). For very brief 1-sentence replies, plain prose is fine.\n"
             + "For normal conversation, explanations, brainstorming, or self-reflection, do NOT emit `<organ_call>` and answer directly."
         )
 
@@ -2260,15 +2285,26 @@ class SymbioteSafeFlagshipEngine:
             is_unsat_abstain=is_unsat_abstain,
             prompt_chars=len(user_message),
         )
-        # Action-Conditional Closed-Loop Kelly E-Process (Law 32) + Unknown-Shift Composite Supermartingale (Law 33)
+        # Early register & domain classification for Domain-Conditioned Law 33 (v28.0: cures topic-switch over-fire!)
+        inj_check = ProactiveInputInjectionGuard.scan(user_message)
+        register_info = classify_conversational_register(
+            user_message,
+            organ_eligible=organ_eligible,
+            injection_alert=bool(inj_check.get("flagged", False)),
+            wire_hijack=wire_hijack,
+        )
+        prompt_domain, is_factual_regime = classify_prompt_domain(user_message, organ_eligible=organ_eligible)
+        l33_domain = "CASUAL" if register_info["register"] == "CASUAL" else prompt_domain
+
+        # Action-Conditional Closed-Loop Kelly E-Process (Law 32) + Domain-Conditioned Law 33 Supermartingale Bank (v28.0)
         cl_e_snap = self.closed_loop_eproc.step(e_anom, action_t=l27.tier)
         act_id_l33 = 0 if l27.tier == "TIER_0_FAST" else (1 if l27.tier in ("TIER_1_CAUTION", "TIER_2_VERIFY") else 2)
-        l33_snap = self.law33_eproc.observe(e_anom, action_id=act_id_l33)
+        l33_snap = self.law33_eproc.observe(e_anom, action_id=act_id_l33, domain=l33_domain)
         self.last_law33 = l33_snap
         if cl_e_snap.get("alarm_active"):
             causal_triggers.append(f"CLOSED_LOOP_E_ALARM(E={cl_e_snap['E_ville']:.1f},R={cl_e_snap['R_sr']:.1f})")
         if l33_snap.get("alarm_active"):
-            causal_triggers.append(f"LAW33_UNKNOWN_SHIFT_ALARM(E={l33_snap['e_val']:.1f},ucb={l33_snap['mu_eff_ucb']:.2f})")
+            causal_triggers.append(f"LAW33_UNKNOWN_SHIFT_ALARM(dom={l33_snap['domain']},E={l33_snap['e_val']:.1f},ucb={l33_snap['mu_eff_ucb']:.2f})")
 
         # Breakthrough 2 (v24.0): Sheaf-Gated Adaptive Conformal Humility Gate (cures clean-domain Humility Tax!)
         hum_gate = self.adaptive_humility.calibrate_clean_probability(
@@ -2287,13 +2323,6 @@ class SymbioteSafeFlagshipEngine:
         va_pred["adaptive_cap_hi"] = hum_gate["dynamic_cap_hi"]
 
         # Organ 48: Formal 6-Level Priority Lattice Meta-Arbiter (explicit auditable conflict resolution!)
-        inj_check = ProactiveInputInjectionGuard.scan(user_message)
-        register_info = classify_conversational_register(
-            user_message,
-            organ_eligible=organ_eligible,
-            injection_alert=bool(inj_check.get("flagged", False)),
-            wire_hijack=wire_hijack,
-        )
         cmri_pre = sense.get("cortex_mri") or {}
         m48_pre_sp = (cmri_pre.get("mamba_48l") or {}).get("spectrum") or {}
         cym_pre = self.organ51_cymatics.compute_state(
@@ -2339,6 +2368,27 @@ class SymbioteSafeFlagshipEngine:
             organ_verified=bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
         )
         self.last_self_model = self_model_res
+        # Organ 53 (Episodic Calibration Recall) & Organ 54 (Online CPU Shadow-Distilled Instinct Student)
+        episodic_recalled = self.organ53_episodic.recall(
+            qwen_emb=q4_emb,
+            mamba_emb=mamba_emb,
+            domain=l33_domain,
+            top_k=2,
+            min_sim=0.44,
+        )
+        instinct_res, instinct_feat = self.organ54_instinct.predict_gestalt(
+            qwen_open_p=float(log_odds.get("qwen_open_p", sense["qwen55b"]["open_chat_p"])),
+            mamba_open_p=float(log_odds.get("mamba_open_p", sense["mamba130m"]["open_chat_p"])),
+            law26_margin=float(law26_m),
+            ssm_shift=float(ssm_sh),
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            h1_persistence=int(sheaf_res.get("h1_persistence_turns", 0)),
+            mamba_pr=float(m48_pre_sp.get("pr", 1.73)),
+            structural_novelty=float((self_model_res.get("novelty") or {}).get("structural_novelty", 0.0)),
+            qwen_emb=q4_emb,
+            mamba_emb=mamba_emb,
+        )
+        self.last_instinct = instinct_res
         epistemic_badge = str(arbiter_res["final_badge"])
         use_thinking = l27.use_thinking
         reasoning_budget = l27.reasoning_budget
@@ -2436,6 +2486,8 @@ class SymbioteSafeFlagshipEngine:
             "cortex_mri": sense.get("cortex_mri"),
             "cymatics": cym_pre,
             "self_model": self_model_res,
+            "episodic_recall": episodic_recalled,
+            "shadow_instinct": instinct_res,
             "conversational_register": register_info,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
@@ -2584,19 +2636,20 @@ class SymbioteSafeFlagshipEngine:
         low_u = user_message.lower()
         is_audit_query = bool(register_info.get("surface_telemetry_prose", False)) or any(k in low_u for k in (
             "audit", "telemetry", "metrics", "maha", "merkle", "sheaf", "venn", "abers",
-            "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46", "organ 50", "organ 51", "organ 52",
-            "self model", "counterfactual", "novelty", "temporal sheaf", "law 34",
+            "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46", "organ 50", "organ 51", "organ 52", "organ 53", "organ 54",
+            "self model", "counterfactual", "novelty", "temporal sheaf", "law 34", "episodic", "shadow instinct",
             "improve your system", "system state", "calibration", "lorentz", "poincare", "wireguard", "wire hijack",
         ))
-        prompt_domain, is_factual_regime = classify_prompt_domain(user_message, organ_eligible=organ_eligible)
         dom_hint = self.domain_ledger.prompt_hint(prompt_domain)
         if is_audit_query:
             cmri = sense.get("cortex_mri") or {}
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v27.0 Law 34 Entropy-REFRAIN + Temporal Sheaf-ADMM + Organ 52 Recursive Self-Model + Organ 51 Cymatics + Organ 50 48L X-Ray | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v28.0 Domain-Law33 + Organ 53 Episodic + Organ 54 Shadow Instinct + Law 34 Entropy-REFRAIN + Temporal Sheaf-ADMM + Organ 52 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
+                f"Organ54_Instinct=(Stance={instinct_res['stance']}, pOrg={instinct_res['p_needs_organ']}, pFric={instinct_res['p_high_friction']}, updates={instinct_res['online_updates']}) | "
+                f"Organ53_Episodic=(total={len(self.organ53_episodic.episodes)}, recalled={len(episodic_recalled)}) | "
                 f"Organ52_SelfModel=(Quad={nov_sm.get('quadrant', 'FAMILIAR_CERTAIN')}, Nov={nov_sm.get('structural_novelty', 0.0)}, Policy={nov_sm.get('active_inference_policy', 'FAST_CONFIDENT')}, Flips={','.join(self_model_res.get('turn_causal_flips') or []) or 'NONE'}) | "
                 f"Organ51_Cymatics=(Regime={cym_pre['cymatic_regime']}, Mode=({cym_pre['dominant_mode'][0]},{cym_pre['dominant_mode'][1]}), S_cym={cym_pre['nodal_order_parameter']}, Sym={cym_pre['rotational_symmetry']}, f={cym_pre['base_freq_hz']}Hz) | "
                 f"Organ50_MRI=(Mamba48L_PR={m48_sp.get('pr', 0)}, MP_Tight={m48_sp.get('tightness_vs_mp', 1)}x, gamma={m48_sp.get('gamma_decay', 0)}, PeakCurv=L{(cmri.get('mamba_48l') or {}).get('peak_curvature_layer', 0)}) | "
@@ -2629,12 +2682,16 @@ class SymbioteSafeFlagshipEngine:
             # Conversational Register Guard: warm, natural human voice without reciting raw metrics or whitepaper sections!
             reg_lbl = register_info["register"]
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v27.0): Register={reg_lbl} | Status={human_status['label']} | "
-                f"{dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v28.0): Register={reg_lbl} | Status={human_status['label']} | "
+                f"Instinct={instinct_res['stance']} | {dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'} | "
                 f"Respond warmly and naturally in plain human language. Do NOT recite internal metric names, Venn-Abers intervals, or numbered uncertainty whitepapers unless the user explicitly asks for an audit.]"
             )
         parts = [user_message, live_ctx]
+        if instinct_res.get("stance") == "FRICTION_PIVOT" and register_info.get("register") != "CASUAL":
+            parts.append(f"[ORGAN 54 SALIENCE FRICTION PIVOT]: {instinct_res['directive']}")
+        if episodic_recalled:
+            parts.append(self.organ53_episodic.format_prompt_block(episodic_recalled))
         severe_escalation = (
             verdict.state == "RED"
             or sheaf_res.get("verdict") == "H1_OBSTRUCTION"
@@ -2678,6 +2735,9 @@ class SymbioteSafeFlagshipEngine:
         thought_chunks = 0
         spoof_blocks_turn = 0
         any_organ_fired = (organ_res is not None)
+        turn_healed_any = False
+        turn_last_organ = organ_res["organ"] if organ_res else None
+        turn_last_vstatus = organ_res["verifier_status"] if organ_res else None
         tok_mri = TokenEntropyMRIStream(is_factual_regime=is_factual_regime)
         cur_msgs = list(msgs)
         # Always allow up to 4 chained native <organ_call> hops, even after Hop #0 pre-dispatch (e.g. Organ 30 + Organ 16)!
@@ -2925,6 +2985,9 @@ class SymbioteSafeFlagshipEngine:
             )
             if was_healed:
                 self.self_heals_total += 1
+                turn_healed_any = True
+            turn_last_organ = dyn_res["organ"]
+            turn_last_vstatus = dyn_res["verifier_status"]
             turn_entry["organ"] = dyn_res["organ"]
             turn_entry["organ_fired"] = True
             new_badge = "VERIFIED" if dyn_res["verifier_status"] == "EXACT_VERIFIED" else ("ABSTAIN" if dyn_res["verifier_status"] == "UNSAT" else "VERIFY")
@@ -3029,6 +3092,34 @@ class SymbioteSafeFlagshipEngine:
         mri_l33_snap = self.law33_mri_eproc.observe(
             float(tok_summary.get("mri_turbulence_risk", 0.0)),
             action_id=act_id_l33,
+            domain=l33_domain,
+        )
+        mti_fired_turn = bool((last_law34_summary or {}).get("mti_organ_nudge", False))
+        high_friction_turn = bool(
+            turn_last_vstatus in ("EXEC_FAIL", "UNSAT")
+            or turn_healed_any
+            or mti_fired_turn
+            or float(sheaf_res.get("sheaf_energy", 0.0)) >= 1.15
+        )
+        ep_recorded = self.organ53_episodic.record_episode(
+            prompt_preview=user_message,
+            domain=l33_domain,
+            qwen_emb=q4_emb,
+            mamba_emb=mamba_emb,
+            badge=str(turn_entry.get("epistemic_badge", epistemic_badge)),
+            cal_p=float(turn_entry.get("p_correct", cal_p)),
+            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+            organ_used=turn_last_organ,
+            verifier_status=turn_last_vstatus,
+            self_healed=turn_healed_any,
+            thought_tokens=thought_chunks,
+            mti_triggered=mti_fired_turn,
+        )
+        instinct_distill = self.organ54_instinct.distill_from_turn_outcome(
+            instinct_feat,
+            organ_fired=any_organ_fired,
+            thought_tokens=thought_chunks,
+            high_friction_occurred=high_friction_turn,
         )
         dom_ver_ok: bool | None = True if any_organ_fired else None
         dom_stat = self.domain_ledger.record_turn(
@@ -3074,6 +3165,10 @@ class SymbioteSafeFlagshipEngine:
             "cymatics": cym_post,
             "sheaf": sheaf_res,
             "self_model": self.organ52_self_model.snapshot(),
+            "episodic_memory": self.organ53_episodic.summary(),
+            "episodic_recorded": ep_recorded,
+            "shadow_instinct": self.organ54_instinct.snapshot(),
+            "instinct_distill": instinct_distill,
             "law34_refrain": last_law34_summary,
             "conversational_register": register_info,
             "domain_reliability": self.domain_ledger.snapshot(),
@@ -3251,18 +3346,20 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "27.0",
+                    "version": "28.0",
                     "ready": engine.ready,
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 34 Entropy-REFRAIN + Live Token MRI)",
-                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Temporal Sheaf-ADMM + Cymatics + Organ 52 Self-Model (0 MB GPU VRAM)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -np 2 --kv-unified --no-reasoning-preserve, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Law 34 Entropy-REFRAIN + Expressive Resonance)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} BF16 48L X-Ray + Domain-Law33 + Organ 52-54 Episodic & Shadow Instinct (0 MB GPU VRAM)",
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
                     "law33_mri": engine.law33_mri_eproc.snapshot(),
                     "cortex_mri": engine.organ50_mri.last_mri,
                     "cymatics": engine.organ51_cymatics.last_field or engine.organ51_cymatics.compute_state(),
                     "self_model": {**(engine.last_self_model or {}), **engine.organ52_self_model.snapshot()},
+                    "episodic_memory": engine.organ53_episodic.summary(),
+                    "shadow_instinct": engine.organ54_instinct.snapshot(),
                     "domain_reliability": engine.domain_ledger.snapshot(),
                     "media_count": len(media_items),
                     "media_files": media_items,
@@ -3372,6 +3469,20 @@ def make_handler(engine: SymbioteSafeFlagshipEngine):
                     "ok": True,
                     "self_model": sm,
                     "receipt": engine.organ52_self_model.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/episodic/summary":
+                self._send_json(200, {
+                    "ok": True,
+                    "episodic": engine.organ53_episodic.summary(),
+                    "receipt": engine.organ53_episodic.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/instinct/summary":
+                self._send_json(200, {
+                    "ok": True,
+                    "instinct": engine.organ54_instinct.snapshot(),
+                    "receipt": engine.organ54_instinct.render_organ_receipt(),
                 })
                 return
             if self.path == "/api/telemetry/reliability":

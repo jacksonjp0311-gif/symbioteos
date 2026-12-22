@@ -527,6 +527,75 @@ class AdaptiveSheafHumilityGate:
         return out
 
 
+class DomainConditionedLaw33Bank:
+    """
+    SymbioteOS v28.0: Domain-Conditioned Law 33 Unknown-Shift Supermartingale Bank.
+    Maintains an independent CompositeUnknownShiftEProcess per cognitive domain
+    with Bonferroni-adjusted Ville budget (alpha_d = alpha / K) so global family-wise
+    Type-I error stays <= alpha while intentional topic switching (e.g. Math/Audit ->
+    Casual greeting) NEVER leaks stale drift wealth across unrelated domains!
+    """
+
+    DOMAINS = ("CASUAL", "MATH", "CODE", "AUDIT", "CREATIVE", "GENERAL")
+
+    def __init__(self, alpha: float = 0.05, delta_ucb: float = 0.01) -> None:
+        self.alpha = float(alpha)
+        self.delta_ucb = float(delta_ucb)
+        self.alpha_per_domain = self.alpha / float(len(self.DOMAINS))
+        self.banks: dict[str, CompositeUnknownShiftEProcess] = {
+            d: CompositeUnknownShiftEProcess(alpha=self.alpha_per_domain, delta_ucb=self.delta_ucb)
+            for d in self.DOMAINS
+        }
+        self.last_domain: str = "GENERAL"
+        self.last_obs: dict[str, Any] = {}
+        self.topic_switches: int = 0
+
+    @classmethod
+    def normalize_domain(cls, domain: str | None) -> str:
+        raw = str(domain or "GENERAL").strip().upper()
+        if raw in cls.DOMAINS:
+            return raw
+        if any(k in raw for k in ("CASUAL", "CHAT", "OPEN")):
+            return "CASUAL"
+        if any(k in raw for k in ("MATH", "CALC", "QUANT", "FIN", "GRAPH", "LOGIC")):
+            return "MATH"
+        if any(k in raw for k in ("CODE", "PY", "DEBUG", "REGEX", "WORK")):
+            return "CODE"
+        if any(k in raw for k in ("AUDIT", "TELEM", "XRAY", "SYSTEM", "ADV", "SEC")):
+            return "AUDIT"
+        if any(k in raw for k in ("CREAT", "VIS", "ART", "STORY", "POEM")):
+            return "CREATIVE"
+        return "GENERAL"
+
+    def observe(self, score: float, *, action_id: int = 0, domain: str = "GENERAL") -> dict[str, Any]:
+        dom = self.normalize_domain(domain)
+        switched = (self.last_obs != {} and dom != self.last_domain)
+        if switched:
+            self.topic_switches += 1
+        self.last_domain = dom
+        res = self.banks[dom].observe(float(score), action_id=int(action_id))
+        out = {
+            **res,
+            "domain": dom,
+            "topic_switched": switched,
+            "topic_switches_total": self.topic_switches,
+            "bonferroni_k": len(self.DOMAINS),
+        }
+        self.last_obs = out
+        return out
+
+    def snapshot(self) -> dict[str, Any]:
+        active = self.banks[self.last_domain].snapshot()
+        return {
+            **active,
+            "law": "Law 33 v28 Domain-Conditioned Supermartingale Bank",
+            "active_domain": self.last_domain,
+            "topic_switches_total": self.topic_switches,
+            "per_domain_e": {d: round(b.e_val, 3) for d, b in self.banks.items()},
+            "per_domain_alarm": {d: bool(b.e_val >= b.ville_threshold) for d, b in self.banks.items()},
+        }
+
+
 # Exact zero-dependency rational/symbolic helper prelude for Reflexive Organ 16 math solving
 EXACT_CAS_PRELUDE = """
 import math

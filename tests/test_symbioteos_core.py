@@ -2053,6 +2053,140 @@ def test_v27_paper34_sealed_receipt_and_ovip14_replays_pass():
     assert ver["deterministic_replays_total"] == 4
 
 
+# ==================== v28.0 DOMAIN LAW 33, ORGAN 53 EPISODIC, ORGAN 54 INSTINCT & LIVING TYPOGRAPHY TESTS ====================
+
+def test_v28_domain_conditioned_law33_zero_topic_switch_spillover():
+    from symbioteos.core.law33_unknown_shift_conformal_cas import DomainConditionedLaw33Bank
+
+    bank = DomainConditionedLaw33Bank(alpha=0.05, delta_ucb=0.01)
+    for _ in range(18):
+        r_aud = bank.observe(0.92, action_id=1, domain="AUDIT")
+    assert r_aud["alarm_active"] is True
+    r_cas = bank.observe(0.18, action_id=0, domain="CASUAL")
+    assert r_cas["alarm_active"] is False and r_cas["domain"] == "CASUAL" and r_cas["topic_switched"] is True
+    snap = bank.snapshot()
+    assert snap["per_domain_alarm"]["AUDIT"] is True and snap["per_domain_alarm"]["CASUAL"] is False
+
+
+def test_v28_organ53_episodic_calibration_merkle_chain_and_recall(tmp_path: Path):
+    from symbioteos.core.organ53_episodic_calibration import Organ53EpisodicCalibrationMemory
+
+    mem = Organ53EpisodicCalibrationMemory(tmp_path / "ep53.json")
+    rng = np.random.default_rng(5301)
+    q1 = rng.normal(size=256); m1 = rng.normal(size=128)
+    mem.record_episode(
+        prompt_preview="Collatz 2^k - 1 pattern test", domain="MATH",
+        qwen_emb=q1, mamba_emb=m1, badge="VERIFIED", cal_p=0.95, sheaf_energy=0.12,
+        organ_used="Organ16_PythonExec", verifier_status="EXACT_VERIFIED", self_healed=True,
+    )
+    assert mem.verify_chain() is True
+    rec = mem.recall(qwen_emb=q1 + rng.normal(scale=0.05, size=256), mamba_emb=m1 + rng.normal(scale=0.05, size=128), domain="MATH")
+    assert len(rec) == 1 and rec[0]["similarity"] > 0.85 and "self-healed" in rec[0]["lesson"]
+    rcpt = mem.render_organ_receipt()
+    assert rcpt["organ"] == "Organ53_EpisodicMemory" and rcpt["verifier_status"] == "EXACT_VERIFIED"
+    # Tampering one record must break Merkle chain
+    mem.episodes[0]["lesson"] = "TAMPERED"
+    assert mem.verify_chain() is False
+
+
+def test_v28_organ54_online_shadow_instinct_brier_improvement(tmp_path: Path):
+    from symbioteos.core.organ54_shadow_instinct import Organ54ShadowInstinctStudent
+
+    stu = Organ54ShadowInstinctStudent(tmp_path / "inst54.json")
+    early, late = [], []
+    for i in range(44):
+        is_org = (i % 2 == 0)
+        pred, feat = stu.predict_gestalt(
+            qwen_open_p=0.08 if is_org else 0.96,
+            mamba_open_p=0.12 if is_org else 0.94,
+            law26_margin=-0.10 if is_org else 0.08,
+            ssm_shift=0.30 if is_org else 0.14,
+            sheaf_energy=0.20, h1_persistence=0, mamba_pr=1.8, structural_novelty=0.15,
+        )
+        up = stu.distill_from_turn_outcome(feat, organ_fired=is_org, thought_tokens=260 if is_org else 0, high_friction_occurred=False)
+        (early if i < 10 else late).append(up["turn_brier_organ"])
+    assert float(np.mean(late)) < float(np.mean(early))
+    rcpt = stu.render_organ_receipt()
+    assert rcpt["organ"] == "Organ54_ShadowInstinct" and rcpt["verifier_status"] == "EXACT_VERIFIED"
+
+
+def test_v28_portal_has_smart_scroll_8_themes_glow_text_and_expanded_3d_graph():
+    portal = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert "id=\"themePopover\"" in portal
+    for th in ("obsidian", "hyperion", "amber", "biolum", "nebula", "emerald", "crimson", "arctic"):
+        assert f'[data-theme="{th}"]' in portal
+    assert "function applyExpressiveGlows(" in portal
+    assert "function stripGlowShortcodes(" in portal
+    assert "function pulseOrganismFromGlow(" in portal
+    assert "let programmaticScroll = false;" in portal
+    assert ".org-anatomy-chip { display: none !important; }" in portal
+    assert "height: 108px" in portal
+    assert "Organ53_EpisodicMemory" in portal and "Organ54_ShadowInstinct" in portal
+
+
+def test_v28_expressive_glow_xss_redteam_zero_raw_html_escape():
+    import re
+
+    def esc(s: str) -> str:
+        for a, b in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ('"', "&quot;"), ("'", "&#39;"), ("`", "&#96;")):
+            s = s.replace(a, b)
+        return s
+
+    def glow(escaped: str) -> str:
+        out = re.sub(
+            r"\[glow:(insight|exact|caution|resonance)\]([^\n]+?)\[/glow\]",
+            lambda m: f'<span class="sym-glow sym-glow-{m.group(1).lower()}" data-glow="{m.group(1).lower()}">{m.group(2)}</span>',
+            escaped,
+            flags=re.I,
+        )
+        out = re.sub(r"==([^\n=]{2,140}?)==", r'<span class="sym-glow sym-glow-insight" data-glow="insight">\1</span>', out)
+        return out
+
+    vectors = [
+        "[glow:insight]<script>alert(1)</script>[/glow]",
+        "[glow:exact]<img src=x onerror=alert(1)>[/glow]",
+        '[glow:caution]" onmouseover="alert(1)[/glow]',
+        "[glow:resonance]<svg onload=alert(1)>[/glow]",
+        '==<iframe src="javascript:alert(1)"></iframe>==',
+        '[glow:insight" onclick="alert(1)]pwn[/glow]',
+    ]
+    for v in vectors:
+        rendered = glow(esc(v))
+        stripped = re.sub(
+            r'<span class="sym-glow sym-glow-(?:insight|exact|caution|resonance)" data-glow="(?:insight|exact|caution|resonance)">|</span>',
+            "",
+            rendered,
+        )
+        assert "<" not in stripped and ">" not in stripped
+
+
+def test_v28_paper35_sealed_receipt_and_ovip15_replays_pass():
+    import hashlib
+
+    rp = RECEIPTS_DIR / "paper35_v28_cognitive_resonance_receipt.json"
+    sp = RECEIPTS_DIR / "paper35_resonance_v28.symproof.json"
+    assert rp.exists() and sp.exists()
+
+    d = json.loads(rp.read_text(encoding="utf-8"))
+    claimed = d["receipt_sha256"]
+    body = {k: v for k, v in d.items() if k != "receipt_sha256"}
+    comp = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    assert claimed == comp
+    assert d["overall_pass"] is True
+    assert d["exp_a_domain_law33"]["domain_bank_spillover_fp"] == 0
+    assert d["exp_b_organ54_shadow_instinct"]["organ_brier_cold_vs_mature"]["significant_001"] is True
+    assert d["exp_c_episodic_xss_live"]["glow_xss_blocked"] == 20
+    assert d["exp_c_episodic_xss_live"]["live_organ53_verified"] is True
+    assert d["exp_c_episodic_xss_live"]["live_organ54_verified"] is True
+
+    ver = SymProofBundle.verify(json.loads(sp.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver["ok"] is True
+    assert ver["sha256_valid"] is True
+    assert ver["deterministic_replays_passed"] == 4
+    assert ver["deterministic_replays_total"] == 4
+
+
+
 
 
 

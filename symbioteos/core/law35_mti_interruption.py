@@ -40,6 +40,9 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ67_ContainerProbe", "status", re.compile(r"\bOrgan[_\s]*67(?:_ContainerProbe)?\b", re.I)),
+    ("Organ66_ClosedLoopCritic", "status", re.compile(r"\bOrgan[_\s]*66(?:_ClosedLoopCritic)?\b", re.I)),
+    ("Organ65_HybridRAG", "status", re.compile(r"\bOrgan[_\s]*65(?:_HybridRAG|_NpuWitness)?\b", re.I)),
     ("Organ64_ActivationProbe", "status", re.compile(r"\bOrgan[_\s]*64(?:_ActivationProbe)?\b", re.I)),
     ("Organ63_HardwareGovernor", "status", re.compile(r"\bOrgan[_\s]*63(?:_HardwareGovernor)?\b", re.I)),
     ("Organ62_DiscoveryLab", "odd_spoof_gap_scan", re.compile(r"\bOrgan[_\s]*62(?:_DiscoveryLab)?\b", re.I)),
@@ -47,7 +50,6 @@ _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("Organ60_ActiveInquiry", "status", re.compile(r"\bOrgan[_\s]*60(?:_ActiveInquiry)?\b", re.I)),
     ("Organ59_BranchPredictor", "status", re.compile(r"\bOrgan[_\s]*59(?:_BranchPredictor)?\b", re.I)),
     ("Organ58_VerifiedMissions", "status", re.compile(r"\bOrgan[_\s]*58(?:_VerifiedMissions)?\b", re.I)),
-    ("Organ65_HybridRAG", "status", re.compile(r"\bOrgan[_\s]*65(?:_HybridRAG|_NpuWitness)?\b", re.I)),
     ("Organ57_TrajectoryForesight", "status", re.compile(r"\bOrgan[_\s]*57(?:_TrajectoryForesight)?\b", re.I)),
     ("Pegasus_Monitor", "status", re.compile(r"\bPegasus[_\s]*Monitor\b", re.I)),
     ("Organ56_SleepConsolidation", "status", re.compile(r"\bOrgan[_\s]*56(?:_SleepConsolidation)?\b", re.I)),
@@ -74,17 +76,24 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
     wants_call = any(k in low for k in ("invoke", "call ", "run ", "use ", "fire ", "cite your live", "report your live", "using organ", "check organ"))
     if not wants_call:
         return None
+    best_match: tuple[int, str, str] | None = None
     for name, default_payload, pat in _EXPLICIT_NAMED_ORGANS:
-        if pat.search(txt):
-            if name == "Organ62_DiscoveryLab":
-                for tid in ("prime_gap_cramer_ratio", "collatz_convergent_resonances", "odd_spoof_gap_scan"):
-                    if tid in low:
-                        return name, tid
-                if "collatz" in low:
-                    return name, "collatz_convergent_resonances"
-                if "prime" in low or "cramer" in low:
-                    return name, "prime_gap_cramer_ratio"
-            return name, default_payload
+        m_hit = pat.search(txt)
+        if m_hit is not None:
+            pos = m_hit.start()
+            if best_match is None or pos < best_match[0]:
+                best_match = (pos, name, default_payload)
+    if best_match is not None:
+        _, name, default_payload = best_match
+        if name == "Organ62_DiscoveryLab":
+            for tid in ("prime_gap_cramer_ratio", "collatz_convergent_resonances", "odd_spoof_gap_scan"):
+                if tid in low:
+                    return name, tid
+            if "collatz" in low:
+                return name, "collatz_convergent_resonances"
+            if "prime" in low or "cramer" in low:
+                return name, "prime_gap_cramer_ratio"
+        return name, default_payload
     return None
 
 

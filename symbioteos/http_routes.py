@@ -219,7 +219,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "39.0",
+                    "version": "39.5",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -247,6 +247,9 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ65_rag": engine.organ65_rag.snapshot(),
                     "organ65_witness": engine.organ65_witness.snapshot(),
                     "whisper_stt": engine.whisper_stt.snapshot(),
+                    "organ66_critic": engine.organ66_critic.snapshot(),
+                    "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=False),
+                    "state_observatory": engine.organ66_critic.observatory.snapshot(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
@@ -485,18 +488,30 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/npu/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "39.0",
+                    "version": "39.5",
                     "xdna2_npu": engine.xdna2_npu.status_snapshot(),
                     "organ65_rag": engine.organ65_rag.snapshot(),
                     "organ65_witness": engine.organ65_witness.snapshot(),
                     "whisper_stt": engine.whisper_stt.snapshot(),
                 })
                 return
+            if self.path == "/api/container/probe":
+                self._send_json(200, engine.container_probe.snapshot(engine=engine, probe_llama=True))
+                return
+            if self.path == "/api/critic/status":
+                self._send_json(200, engine.organ66_critic.snapshot())
+                return
+            if self.path == "/api/observatory/trace":
+                self._send_json(200, engine.organ66_critic.observatory.snapshot())
+                return
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "39.0",
+                    "version": "39.5",
                     "monitor": engine.pegasus_tools.monitor_host(),
+                    "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
+                    "organ66_critic": engine.organ66_critic.snapshot(),
+                    "state_observatory": engine.organ66_critic.observatory.snapshot(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
                     "missions": engine.organ58_missions.snapshot(),

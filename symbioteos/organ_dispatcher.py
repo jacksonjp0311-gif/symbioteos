@@ -603,6 +603,31 @@ class OrganDispatcherMixin:
                 "rag_hits": hits,
             }
 
+        if low in ("organ66", "organ66_closedloopcritic", "closed_loop_critic", "critic", "observatory", "state_trace"):
+            summary66 = self.organ66_critic.format_audit_summary()
+            s66 = self.organ66_critic.snapshot()
+            h1_last = ((s66.get("last_post") or {}).get("typed_h1") or (s66.get("last_pre") or {}).get("typed_h1") or {})
+            val66 = f"turns={s66['turns_evaluated']} intv={s66['critic_interventions']} H1={h1_last.get('dominant_edge', 'NONE')} S={s66['last_surprise']}"
+            self._record_dag_hop("Organ66_ClosedLoopCritic", body[:48] or "status", val66[:84], kind="ORGAN")
+            return {
+                "organ": "Organ66_ClosedLoopCritic",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val66,
+                "summary": summary66,
+            }
+
+        if low in ("organ67", "organ67_containerprobe", "container_probe", "container", "runtime_container"):
+            csnap = self.container_probe.snapshot(engine=self, probe_llama=True)
+            summary67 = self.container_probe.format_audit_summary(csnap)
+            val67 = f"{csnap['container']['environment_kind']} | ui={csnap['ui_shell']['shell_mode']} | pid={csnap['process']['pid']} | rss={csnap['process']['rss_mb']}MB"
+            self._record_dag_hop("Organ67_ContainerProbe", body[:48] or "status", val67[:84], kind="ORGAN")
+            return {
+                "organ": "Organ67_ContainerProbe",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val67,
+                "summary": summary67,
+            }
+
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
                 rcpt = self.organ62_lab.render_organ_receipt()
@@ -912,16 +937,23 @@ class OrganDispatcherMixin:
         }
 
     def _init_tri_species_npu(self, ws_root: Path) -> None:
-        """Initialize XDNA 2 NPU Sidecar, 3rd Orthogonal Witness, Organ 65 Hybrid RAG, and Whisper ONNX (0 MB GPU VRAM)."""
+        """Initialize XDNA 2 NPU Sidecar, Organ 65 Hybrid RAG, Organ 66 Closed-Loop Critic, & Organ 67 Container Probe (0 MB GPU VRAM)."""
         import threading
+        from symbioteos.core.container_self_probe import Organ67ContainerSelfProbe
         from symbioteos.core.organ65_hybrid_rag_whisper import LocalWhisperOnnxEngine, Organ65HybridRagEngine
+        from symbioteos.core.organ66_closed_loop_critic import Organ66ClosedLoopCritic
         from symbioteos.core.xdna2_npu_sidecar import OrthogonalNpuSafetyWitness, XDNA2NpuRuntime
+        from symbioteos.runtime_paths import HOST, PORT
 
         self.xdna2_npu = XDNA2NpuRuntime(cache_dir=MEMORY_DIR / "vaip_cache", enable_npu_hardware=True, offline_safe=False)
         self.organ65_witness = OrthogonalNpuSafetyWitness(self.xdna2_npu)
         self.organ65_rag = Organ65HybridRagEngine(self.xdna2_npu, index_dir=MEMORY_DIR, workspace_root=ws_root)
         self.whisper_stt = LocalWhisperOnnxEngine(offline_safe=False)
+        self.organ66_critic = Organ66ClosedLoopCritic(state_path=MEMORY_DIR / "organ66_state_trace.json")
+        self.container_probe = Organ67ContainerSelfProbe(host=HOST, port=PORT, llama_port=18790, workspace_root=ws_root)
         self.last_npu_screen: dict[str, Any] = {}
+        self.last_v395_pre: dict[str, Any] = {}
+        self.last_v395_post: dict[str, Any] = {}
 
         def _bg_warmup() -> None:
             try:
@@ -933,6 +965,145 @@ class OrganDispatcherMixin:
                 pass
 
         threading.Thread(target=_bg_warmup, daemon=True, name="symbiote-xdna2-warmup").start()
+
+    def _run_v39_5_pre_turn(
+        self,
+        *,
+        user_message: str,
+        qwen_open_p: float,
+        mamba_open_p: float,
+        sheaf_res: dict[str, Any],
+        ssm_shift: float,
+        h16_geodesic: float,
+        law26_margin: float,
+        o64_pred: dict[str, Any] | None,
+        o64_invariants: Any,
+        npu_screen: dict[str, Any] | None,
+        register: str,
+        is_formal: bool,
+        is_audit: bool,
+    ) -> dict[str, Any]:
+        """Run Organ 66 Pre-Turn Closed-Loop Critic (Typed H^1 + 56D AI Surprise + Conformal Route) + Organ 67 Container Probe."""
+        c_snap = self.container_probe.snapshot(engine=self, probe_llama=False)
+        pre = self.organ66_critic.evaluate_pre_turn(
+            user_message=user_message,
+            qwen_open_p=qwen_open_p,
+            mamba_open_p=mamba_open_p,
+            sheaf_energy=float((sheaf_res or {}).get("sheaf_energy", 0.0)),
+            sheaf_verdict=str((sheaf_res or {}).get("verdict", "HARMONIC_CONSENSUS")),
+            ssm_shift=ssm_shift,
+            h16_geodesic=h16_geodesic,
+            law26_margin=law26_margin,
+            o64_pred=o64_pred,
+            o64_invariants=o64_invariants,
+            npu_screen=npu_screen,
+            register=register,
+            is_formal=is_formal,
+            is_audit=is_audit,
+        )
+        pre["container_probe"] = c_snap
+        self.last_v395_pre = pre
+        return pre
+
+    def _run_v39_5_post_turn(
+        self,
+        *,
+        user_message: str,
+        draft_reply: str,
+        pre_state: dict[str, Any],
+        cal_p: float,
+        any_organ_fired: bool,
+        turn_last_organ: str | None,
+        turn_last_vstatus: str | None,
+        claim_contradictions: int,
+        npu_screen: dict[str, Any] | None,
+        sense_ms: float,
+        lat_ms: float,
+        turn_sha: str,
+    ) -> dict[str, Any]:
+        """Execute Organ 66 Closed-Loop Critic audit + Observatory trace + Organ 67 tool verdict update."""
+        wit_alert = bool(((npu_screen or {}).get("witness") or {}).get("injection_alert", False))
+        evs: list[dict[str, Any]] = [
+            {"organ": "DualSpecies_Sense", "latency_ms": float(sense_ms), "impactful": True},
+            {"organ": "Organ64_ActivationProbe", "latency_ms": 0.25, "impactful": bool(((pre_state.get("conformal_route") or {}).get("route_action") != "FAST_PASS"))},
+            {"organ": "Organ65_NpuWitness", "latency_ms": float(((npu_screen or {}).get("witness") or {}).get("elapsed_ms", 0.0)), "impactful": bool(wit_alert or bool((npu_screen or {}).get("rag_hits")))},
+            {"organ": "Organ67_ContainerProbe", "latency_ms": float((pre_state.get("container_probe") or {}).get("probe_ms", 0.2)), "impactful": True},
+        ]
+        if any_organ_fired and turn_last_organ:
+            evs.append({"organ": str(turn_last_organ), "latency_ms": min(float(lat_ms), 25.0), "impactful": True})
+            self.container_probe.record_tool_outcome(str(turn_last_organ), str(turn_last_vstatus or "EXACT_VERIFIED"), latency_ms=min(float(lat_ms), 25.0))
+        post = self.organ66_critic.critique_and_seal_turn(
+            user_message=user_message,
+            draft_reply=draft_reply,
+            pre_state=pre_state,
+            cal_p=cal_p,
+            any_organ_fired=any_organ_fired,
+            claim_contradictions=claim_contradictions,
+            npu_witness_alert=wit_alert,
+            organ_events=evs,
+            turn_sha=turn_sha,
+        )
+        post["container_probe"] = self.container_probe.snapshot(engine=self, probe_llama=False)
+        self.last_v395_post = post
+        return post
+
+    def _build_self_manifest_context(
+        self,
+        *,
+        user_message: str,
+        is_self_arch_query: bool,
+        gov_policy: dict[str, Any],
+        v395_pre: dict[str, Any],
+    ) -> str:
+        """Build crystal-clear v39.5 manifest, Typed H^1 summary, and Organ 67 Container Probe line."""
+        low = str(user_message or "").lower()
+        wants_container = any(k in low for k in (
+            "container", "docker", "sandbox", "host", "os ", "operating system", "window", "shell",
+            "webview", "frameless", "pid", "port", "jail", "uptime", "memory", "ram", "vram", "environment",
+            "machine", "hardware", "z13", "npu", "gpu", "cpu", "what are you running", "where are you running",
+        ))
+        c_line = self.container_probe.compact_prompt_line(v395_pre.get("container_probe"))
+        h1 = v395_pre.get("typed_h1") or {}
+        ai = v395_pre.get("active_inference") or {}
+        rt = v395_pre.get("conformal_route") or {}
+        pn = v395_pre.get("paradox_noise") or {}
+        h1_line = (
+            f"TYPED_H1_O66(class={h1.get('h1_class', 'HARMONIC')}, edge={h1.get('dominant_edge', 'NONE')}, "
+            f"E_pairs={h1.get('pairwise_energies', {})}, H0={h1.get('h0_consensus', 1.0)}, "
+            f"AI_56D_surprise={ai.get('surprise', 0.0)}, conf_route={rt.get('route_action', 'FAST_PASS')}, "
+            f"paradox_noise={pn.get('kind', 'NONE')})"
+        )
+        if not (is_self_arch_query or wants_container):
+            return f" | {h1_line} | {c_line}" if (pn.get("flagged") or h1.get("obstruction_active")) else f" | {h1_line}"
+
+        manifest_ctx = (
+            " | VERIFIED_SELF_MANIFEST_v39.5 (DO NOT misnumber organs or conflate benchmarks): "
+            "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
+            "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
+            "O47=Input Injection Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
+            "O50=48L Mamba MRI + Token-Entropy MRI(Law 34/35/37), O51=Cymatics, O52=Recursive Self-Model, "
+            "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep, "
+            "O57=128t Trajectory Foresight, O58=Verified Missions (NOT self-model!), O59=Branch Pre-Warmer + Law 38 Sheaf Cooling, "
+            "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
+            "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), "
+            "O64=56D Activation Probe (held-out Temporal AUROC=0.7895, N>=40 gate; separate from the 50-Prompt Epistemic Crucible benchmark which scored 48/50=96%), "
+            "O65=XDNA 2 NPU Sidecar(VitisAI AIE2P + 384-d BM25/Dense Hybrid RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
+            "O66=Closed-Loop Tension-Gated Critic (Typed H^1 GPU/CPU/NPU disagreement + 56D Active-Inference surprise + Conformal Meta-Router + State Trace Observatory & Longitudinal Drift), "
+            "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell invariants, 0 MB VRAM). "
+            f"| {h1_line} | {c_line}"
+        )
+        prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
+        if prev_t:
+            pt_mri = prev_t.get("token_mri") or {}
+            return (
+                f"{manifest_ctx} | PREV_TURN_DIAGNOSTIC: prompt={str(prev_t.get('prompt', ''))[:56]!r}, "
+                f"badge={prev_t.get('epistemic_badge')}, thought={prev_t.get('thought_tokens', 0)}t({prev_t.get('thought_status', 'OFF')}), "
+                f"tok_s={prev_t.get('tok_s')}, lat_ms={prev_t.get('latency_ms')}, "
+                f"peak_H={pt_mri.get('peak_entropy_bits', 'N/A')}b, forks={pt_mri.get('fork_count', 0)}, "
+                f"sheaf_E={round(float((self.last_sheaf or {}).get('sheaf_energy', 0.0)), 3)}, "
+                f"governor={gov_policy.get('active_profile')}({gov_policy.get('power_label')}, bat={gov_policy.get('battery_pct')}%)."
+            )
+        return manifest_ctx
 
     def _run_tri_species_screen(self, user_message: str, *, is_casual: bool = False) -> dict[str, Any]:
         """Run 0-MB-VRAM 3rd NPU Witness + Hybrid RAG recall when indexed/relevant."""

@@ -464,7 +464,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "39.0",
+                "version": "39.5",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -559,7 +559,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v39.0 Tri-Species XDNA 2 NPU & Living Organism v5] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v39.5 Container-Aware Closed-Loop Tri-Species & Living Organism v5.5] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
@@ -1070,6 +1070,16 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             human_status = {"label": "Clear", "tone": "calm", "hint": "Sensors aligned cleanly for open conversation."}
 
         npu_screen = self._run_tri_species_screen(user_message, is_casual=(register_info.get("register") == "CASUAL"))
+        v395_pre = self._run_v39_5_pre_turn(
+            user_message=user_message, qwen_open_p=float(log_odds.get("qwen_open_p", sense["qwen55b"]["open_chat_p"])),
+            mamba_open_p=float(log_odds.get("mamba_open_p", sense["mamba130m"]["open_chat_p"])), sheaf_res=sheaf_res,
+            ssm_shift=float(ssm_sh), h16_geodesic=float(hyp_probe.get("geodesic_dist", 0.35)), law26_margin=float(law26_m),
+            o64_pred=o64_pred, o64_invariants=o64_invariants, npu_screen=npu_screen,
+            register=str(register_info.get("register", "ANALYTICAL")), is_formal=(prompt_domain in ("MATH", "CODE", "LOGIC")), is_audit=is_audit_pre,
+        )
+        cal_p = round(min(cal_p, float(v395_pre.get("cal_p_cap", 1.0))), 4)
+        if (v395_pre.get("paradox_noise") or {}).get("flagged"):
+            soft_warnings.append(f"ORGAN66_{v395_pre['paradox_noise']['kind']}")
         telemetry = {
             "active_organ": organ_res["organ"] if organ_res else f"{QWEN4_HOST_LABEL} + {self.mamba_model_id.split('/')[-1]}",
             "organ_fired": organ_res is not None,
@@ -1116,7 +1126,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             "shadow_instinct": instinct_res,
             "outcome_calibration": cal_stab,
             "organ59_branch_lookup": {k: v for k, v in branch_hit.items() if k != "branch"},
-            "organ63_governor": gov_policy, "organ64_probe": o64_pred, "xdna2_npu": npu_screen,
+            "organ63_governor": gov_policy, "organ64_probe": o64_pred, "xdna2_npu": npu_screen, "organ66_critic": v395_pre, "container_probe": v395_pre.get("container_probe"),
             "conversational_register": register_info,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
@@ -1376,34 +1386,9 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         near_disp = law26_near if sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE" else "NONE_OUTSIDE_SPHERES"
         is_audit_query = is_audit_pre
         is_self_arch_query = is_self_arch_pre or bool(o64_pred.get("pre_arm_self_manifest"))
-        prev_diag_ctx = ""
-        if is_self_arch_query:
-            manifest_ctx = (
-                " | VERIFIED_SELF_MANIFEST_v39.0 (DO NOT misnumber organs or propose features already built): "
-                "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
-                "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian, "
-                "O47=Input Injection Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
-                "O50=48L Mamba MRI + Sub-Turn Token-Entropy MRI(Law 34/35/37), O51=Cymatics, O52=Recursive Self-Model, "
-                "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep, "
-                "O57=128t Mid-Stream Trajectory Foresight, O58=Verified Missions (NOT self-model!), "
-                "O59=Idle Cognitive Branch Pre-Warmer + Law 38 Sheaf-Actuated Temp Cooling, "
-                "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
-                "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), O64=56D Activation Probe(N>=40, AUROC 0.7895; 48/50=96% Crucible), "
-                "O65=XDNA 2 NPU Tri-Species Sidecar(VitisAI AIE2P 4x8 + 384-d BM25/Dense Hybrid RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked)."
-            )
-            prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
-            if prev_t:
-                pt_mri = prev_t.get("token_mri") or {}
-                prev_diag_ctx = (
-                    f"{manifest_ctx} | PREV_TURN_DIAGNOSTIC: prompt={str(prev_t.get('prompt', ''))[:56]!r}, "
-                    f"badge={prev_t.get('epistemic_badge')}, thought={prev_t.get('thought_tokens', 0)}t({prev_t.get('thought_status', 'OFF')}), "
-                    f"tok_s={prev_t.get('tok_s')}, lat_ms={prev_t.get('latency_ms')}, "
-                    f"peak_H={pt_mri.get('peak_entropy_bits', 'N/A')}b, forks={pt_mri.get('fork_count', 0)}, "
-                    f"sheaf_E={round(float((self.last_sheaf or {}).get('sheaf_energy', 0.0)), 3)}, "
-                    f"governor={gov_policy.get('active_profile')}({gov_policy.get('power_label')}, bat={gov_policy.get('battery_pct')}%)."
-                )
-            else:
-                prev_diag_ctx = manifest_ctx
+        prev_diag_ctx = self._build_self_manifest_context(
+            user_message=user_message, is_self_arch_query=is_self_arch_query, gov_policy=gov_policy, v395_pre=v395_pre,
+        )
         dom_hint = self.domain_ledger.prompt_hint(prompt_domain)
         gl_lo = float(law32_res.get("glued_p_low", va_pred["p_low"]))
         gl_hi = float(law32_res.get("glued_p_high", va_pred["p_high"]))
@@ -1415,7 +1400,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v39.0 Tri-Species XDNA 2 NPU + Law 39 Active Inquiry + Law 38 Actuated Sheaf + Organ 59/60/63/64/65 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v39.5 Container-Aware Closed-Loop Tri-Species + Organ 66/67 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
@@ -1455,7 +1440,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             # Conversational Register Guard: warm, natural human voice without reciting raw metrics or whitepaper sections!
             reg_lbl = register_info["register"]
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v39.0): Register={reg_lbl} | Status={human_status['label']} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v39.5): Register={reg_lbl} | Status={human_status['label']} | "
                 f"Instinct={instinct_res['stance']} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
                 f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "
@@ -1487,7 +1472,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             parts.append(
                 "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
                 "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v39.0."
+                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v39.5."
             )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))
@@ -2346,11 +2331,18 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         else:
             branch_prewarm = {"ok": True, "deferred": True, "reason": f"Organ63:{gov_policy.get('active_profile', 'BATTERY_ECO')}", "cached": len(self.organ59_branch.prewarmed_branches)}
         gov_post = self.organ63_governor.observe_turn_performance(
-            tok_s=tok_s,
-            ttft_ms=round((t_gen - t0) * 1000.0, 1),
-            latency_ms=lat_ms,
-            logprobs_mode=last_logprobs_mode,
+            tok_s=tok_s, ttft_ms=round((t_gen - t0) * 1000.0, 1), latency_ms=lat_ms, logprobs_mode=last_logprobs_mode,
         )
+        v395_post = self._run_v39_5_post_turn(
+            user_message=user_message, draft_reply="".join(reply_acc_parts), pre_state=v395_pre,
+            cal_p=float(turn_entry.get("p_correct", cal_p)), any_organ_fired=any_organ_fired,
+            turn_last_organ=turn_last_organ, turn_last_vstatus=turn_last_vstatus,
+            claim_contradictions=int(claim_audit.get("contradiction_count", 0)), npu_screen=npu_screen,
+            sense_ms=float(sense.get("sense_ms", 0.0)), lat_ms=lat_ms, turn_sha=turn_hash,
+        )
+        turn_entry["p_correct"] = float(v395_post.get("adjusted_cal_p", turn_entry.get("p_correct", cal_p)))
+        if v395_post.get("modulation_addendum"):
+            yield ("token", {"text": v395_post["modulation_addendum"]})
         yield ("done", {
             "latency_ms": lat_ms,
             "tok_s": tok_s,
@@ -2389,8 +2381,8 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             "organ61_auditor": self.organ61_auditor.snapshot(),
             "organ62_lab": self.organ62_lab.snapshot(),
             "organ63_governor": gov_post,
-            "organ64_probe": self.organ64_probe.snapshot(),
-            "organ64_update": o64_update,
+            "organ64_probe": self.organ64_probe.snapshot(), "organ64_update": o64_update,
+            "organ66_critic": v395_post, "container_probe": v395_post.get("container_probe"),
             "organ_lifecycle": self.organ_lifecycle.snapshot(),
             "fast_mamba_scan": fast_mamba_scan_status(),
             "history_distill": hist_distill_stats,
@@ -2422,7 +2414,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v39.0 Tri-Species XDNA 2 NPU & Living Organism v5] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v39.5 Container-Aware Closed-Loop Tri-Species & Frameless Alienware OS] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

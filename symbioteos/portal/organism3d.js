@@ -809,6 +809,32 @@ function actuateStagePill(kind) {
     );
     return;
   }
+  if (kind === 'critic') {
+    const ls = (typeof latestStatus !== 'undefined' && latestStatus) ? latestStatus : {};
+    const c66 = bioState.lastCriticSnap || ls.organ66_critic || {};
+    const c67 = bioState.lastContainerSnap || ls.container_probe || {};
+    const lp = c66.last_post || c66.last_pre || c66;
+    const h1 = lp.typed_h1 || {};
+    const ai = lp.active_inference || {};
+    const rt = lp.conformal_route || {};
+    const env = c67.container || {};
+    const ui = c67.ui_shell || {};
+    const pr = c67.process || {};
+    const pairs = h1.pairwise_energies || {};
+    openBioActuator(
+      `Organ 66 Closed-Loop Critic · Organ 67 Container Probe`,
+      `Critic Verdict: ${lp.verdict || (c66.critic_armed ? 'ARMED' : 'CERTIFIED')} | Route: ${rt.route_action || 'FAST_PASS'} (p=${rt.conformal_p_value ?? '--'})\n` +
+      `Typed H^1: ${h1.h1_class || 'HARMONIC'} (edge=${h1.dominant_edge || 'NONE'}) | GPU-CPU=${pairs.GPU_CPU ?? 0} GPU-NPU=${pairs.GPU_NPU ?? 0} CPU-NPU=${pairs.CPU_NPU ?? 0}\n` +
+      `Active-Inference 56D Surprise: ${ai.surprise ?? c66.last_surprise ?? 0} (OOD=${Boolean(ai.ood_surprise_flag)})\n` +
+      `Container (O67): ${env.environment_kind || 'bare_metal_windows_host'} | UI Shell: ${ui.shell_mode || 'webview2_frameless'} | PID=${pr.pid ?? '--'} RSS=${pr.rss_mb ?? '--'} MB`,
+      [
+        { label: 'Probe Container (O67)', onClick: () => { closeBioActuator(); if (typeof usePrompt === 'function') usePrompt('Invoke Organ67_ContainerProbe right now and report my runtime container, UI shell, loopback jail, and tri-species liveness.'); } },
+        { label: 'Audit Critic (O66)', onClick: () => { closeBioActuator(); if (typeof usePrompt === 'function') usePrompt('Invoke Organ66_ClosedLoopCritic right now and report Typed H^1 substrate disagreement, 56D surprise, and longitudinal drift.'); } },
+        { label: 'Open Pulse HUD', onClick: () => { closeBioActuator(); if (typeof togglePulseLens === 'function') togglePulseLens(true); } },
+      ]
+    );
+    return;
+  }
   if (kind === 'npu') {
     const ls = (typeof latestStatus !== 'undefined' && latestStatus) ? latestStatus : {};
     const n = bioState.lastNpuSnap || ls.xdna2_npu || {};
@@ -1680,6 +1706,36 @@ function drawLivingOrganism(t) {
     ctx.strokeStyle = uvMain + (npuAlert ? 'cc' : '78');
     ctx.lineWidth = 1.2 + bioState.npuPulse * 1.4;
     ctx.stroke();
+  }
+
+  // 6c. Organ 66 v39.5 Live Typed H^1 Cross-Substrate Disagreement Beam (GPU <-> CPU <-> NPU)
+  if (Array.isArray(bioState.h1Pair) && bioState.h1Pair.length === 2 && bioState.h1Class && bioState.h1Class !== 'HARMONIC') {
+    const subCoords = { GPU: { x: cx, y: cy }, CPU: { x: mProj.x, y: mProj.y }, NPU: { x: nProj.x, y: nProj.y } };
+    const pA = subCoords[bioState.h1Pair[0]];
+    const pB = subCoords[bioState.h1Pair[1]];
+    if (pA && pB) {
+      const isHaz = bioState.h1Class === 'HAZARDOUS_OBSTRUCTION';
+      const h1Col = isHaz ? '#ff2e63' : '#fbbf24';
+      const mx = (pA.x + pB.x) * 0.5 + Math.sin(t * 7.5) * (isHaz ? 14 : 7);
+      const my = (pA.y + pB.y) * 0.5 - Math.cos(t * 6.5) * (isHaz ? 14 : 7);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pA.x, pA.y);
+      ctx.quadraticCurveTo(mx, my, pB.x, pB.y);
+      ctx.setLineDash(isHaz ? [6, 4] : [4, 5]);
+      ctx.lineDashOffset = -t * 28;
+      ctx.strokeStyle = h1Col;
+      ctx.lineWidth = isHaz ? 2.6 : 1.9;
+      ctx.shadowColor = h1Col;
+      ctx.shadowBlur = isHaz ? 16 : 10;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = 'bold 9.5px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = h1Col;
+      ctx.textAlign = 'center';
+      ctx.fillText(`H1 ${bioState.h1Pair[0]}<>${bioState.h1Pair[1]}`, mx, my - 6);
+      ctx.restore();
+    }
   }
   ctx.restore();
 
@@ -2555,6 +2611,34 @@ if (window.OrganismEventBus) {
     if (Array.isArray(p.bins)) bioState.npuVoiceBins = p.bins;
     bioState.npuPulse = Math.min(1.0, Math.max(bioState.npuPulse || 0.25, 0.55 + bioState.npuVoiceLevel * 0.45));
   });
+  window.OrganismEventBus.on('bio:critic_pulse', (p) => {
+    if (!p || typeof bioState === 'undefined') return;
+    const c66 = p.organ66_critic || p;
+    if (c66) bioState.lastCriticSnap = c66;
+    if (p.container_probe) bioState.lastContainerSnap = p.container_probe;
+    const lp = c66?.last_post || c66?.last_pre || c66 || {};
+    const h1 = lp.typed_h1 || {};
+    const ai = lp.active_inference || {};
+    bioState.h1Class = String(h1.h1_class || 'HARMONIC');
+    bioState.h1Pair = Array.isArray(h1.dominant_pair) ? h1.dominant_pair : [];
+    bioState.h1EdgeLabel = String(h1.dominant_edge || 'NONE');
+    bioState.aiSurprise = Number(ai.surprise ?? c66?.last_surprise ?? 0);
+    bioState.criticVerdict = String(lp.verdict || (c66?.critic_armed ? 'ARMED' : 'CERTIFIED'));
+    if (bioState.criticVerdict === 'MODULATED' || bioState.h1Class === 'HAZARDOUS_OBSTRUCTION') {
+      bioState.rings.push({ r: 0.16, alpha: 0.92, color: '#ff2e63' });
+    } else if (bioState.criticVerdict === 'CONFIDENCE_CLAMPED' || bioState.h1Class === 'MILD_TENSION') {
+      bioState.rings.push({ r: 0.14, alpha: 0.78, color: '#fbbf24' });
+    }
+    const pill = document.getElementById('bioCriticPill');
+    if (pill) {
+      const isAlert = bioState.criticVerdict === 'MODULATED' || bioState.h1Class === 'HAZARDOUS_OBSTRUCTION';
+      const isWatch = !isAlert && (bioState.criticVerdict === 'CONFIDENCE_CLAMPED' || bioState.h1Class !== 'HARMONIC' || bioState.aiSurprise >= 1.5);
+      pill.className = 'critic-pill ' + (isAlert ? 'alert' : (isWatch ? 'watch' : 'calm'));
+      const tag = isAlert ? `O66 ${bioState.h1Pair.join('-') || 'CRITIC'}` : (isWatch ? `O66 S=${bioState.aiSurprise.toFixed(1)}` : `O66 CALM`);
+      pill.textContent = tag;
+      pill.title = `Organ 66 Critic (${bioState.criticVerdict}) | H^1=${bioState.h1Class} (${bioState.h1EdgeLabel}) | 56D Surprise=${bioState.aiSurprise.toFixed(2)}`;
+    }
+  });
   window.OrganismEventBus.on('bio:awaken', () => {
     if (typeof bioState === 'undefined') return;
     bioState.awakenBloom = 0.25;
@@ -2723,7 +2807,8 @@ document.addEventListener('fullscreenchange', () => {
     window.OrganismEventBus.on('bio:npu_pulse', (p) => {
       const npuEl = document.getElementById('siNpuDot');
       if (npuEl) {
-        const ready = p?.xdna2_npu?.vitisai_active !== false;
+        const nx = p?.xdna2_npu || p?.status || {};
+        const ready = Boolean(nx.vitis_ep_registered || nx.dpu_active || nx.npu_detected || nx.vitisai_active !== false);
         npuEl.classList.toggle('on', ready);
         if (ready) pulseDot('siNpuDot', 900);
       }
@@ -2905,6 +2990,12 @@ if (typeof latestStatus !== 'undefined' && latestStatus && window.OrganismEventB
       organ65_witness: latestStatus.organ65_witness,
       whisper_stt: latestStatus.whisper_stt,
       pulse: 0.45,
+    });
+  }
+  if (latestStatus.organ66_critic || latestStatus.container_probe) {
+    window.OrganismEventBus.emit('bio:critic_pulse', {
+      organ66_critic: latestStatus.organ66_critic,
+      container_probe: latestStatus.container_probe,
     });
   }
 }

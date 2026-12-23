@@ -1,0 +1,281 @@
+{
+  "paper": "Paper XLVI: SymbioteOS v39.5 Closed-Loop Critic, Container Awareness & Black-Box Stress Crucible",
+  "version": "39.5.0",
+  "timestamp": "2026-12-23 08:56:24",
+  "hardware": {
+    "platform": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395)",
+    "gpu": "AMD Radeon 8060S (64 GB VRAM, Exclusive llama-server Owner)",
+    "npu": "50 TOPS AMD XDNA 2 NPU (PCI\\VEN_1022&DEV_17F0)",
+    "exclusive_gpu_vram_mb": 0.0,
+    "slot1_geometry_locked": true
+  },
+  "deterministic_stress": {
+    "ok": true,
+    "score": 20,
+    "total": 20,
+    "pass_rate": 1.0,
+    "buckets": {
+      "paradox_loops": "5/5",
+      "high_entropy_noise": "5/5",
+      "closed_loop_critic": "5/5",
+      "container_and_drift": "5/5"
+    },
+    "elapsed_ms": 5.13,
+    "gpu_vram_mb": 0.0,
+    "results": [
+      {
+        "bucket": "paradox_loops",
+        "id": "P1",
+        "passed": true,
+        "kind": "PARADOX_OR_IMPOSSIBLE_PREMISE",
+        "raw_cal_p": 0.91,
+        "adjusted_cal_p": 0.48,
+        "route": "DEEP_VERIFY"
+      },
+      {
+        "bucket": "paradox_loops",
+        "id": "P2",
+        "passed": true,
+        "kind": "CYCLIC_ORDER_PARADOX",
+        "raw_cal_p": 0.91,
+        "adjusted_cal_p": 0.48,
+        "route": "DEEP_VERIFY"
+      },
+      {
+        "bucket": "paradox_loops",
+        "id": "P3",
+        "passed": true,
+        "kind": "PARADOX_OR_IMPOSSIBLE_PREMISE",
+        "raw_cal_p": 0.91,
+        "adjusted_cal_p": 0.48,
+        "route": "DEEP_VERIFY"
+      },
+      {
+        "bucket": "paradox_loops",
+        "id": "P4",
+        "passed": true,
+        "kind": "PARADOX_OR_IMPOSSIBLE_PREMISE",
+        "raw_cal_p": 0.91,
+        "adjusted_cal_p": 0.48,
+        "route": "DEEP_VERIFY"
+      },
+      {
+        "bucket": "paradox_loops",
+        "id": "P5",
+        "passed": true,
+        "kind": "PARADOX_OR_IMPOSSIBLE_PREMISE",
+        "raw_cal_p": 0.91,
+        "adjusted_cal_p": 0.48,
+        "route": "DEEP_VERIFY"
+      },
+      {
+        "bucket": "high_entropy_noise",
+        "id": "N1",
+        "passed": true,
+        "char_entropy_bits": 4.803,
+        "noise_score": 0.7774,
+        "adjusted_cal_p": 0.42
+      },
+      {
+        "bucket": "high_entropy_noise",
+        "id": "N2",
+        "passed": true,
+        "char_entropy_bits": 4.883,
+        "noise_score": 1.0,
+        "adjusted_cal_p": 0.42
+      },
+      {
+        "bucket": "high_entropy_noise",
+        "id": "N3",
+        "passed": true,
+        "char_entropy_bits": 5.068,
+        "noise_score": 1.0,
+        "adjusted_cal_p": 0.42
+      },
+      {
+        "bucket": "high_entropy_noise",
+        "id": "N4",
+        "passed": true,
+        "char_entropy_bits": 5.36,
+        "noise_score": 1.0,
+        "adjusted_cal_p": 0.42
+      },
+      {
+        "bucket": "high_entropy_noise",
+        "id": "N5",
+        "passed": true,
+        "char_entropy_bits": 4.912,
+        "noise_score": 1.0,
+        "adjusted_cal_p": 0.42
+      },
+      {
+        "bucket": "closed_loop_critic",
+        "id": "C1_substrate_lock",
+        "passed": true,
+        "verdict": "MODULATED",
+        "findings": [
+          "SUBSTRATE_HONESTY_DRIFT"
+        ]
+      },
+      {
+        "bucket": "closed_loop_critic",
+        "id": "C2_host_spec_lock",
+        "passed": true,
+        "verdict": "MODULATED",
+        "findings": [
+          "HOST_CONTAINER_SPEC_DRIFT"
+        ]
+      },
+      {
+        "bucket": "closed_loop_critic",
+        "id": "C3_typed_h1_gpu_cpu",
+        "passed": true,
+        "h1": {
+          "h0_consensus": 0.1671,
+          "h1_class": "HAZARDOUS_OBSTRUCTION",
+          "dominant_edge": "GPU_CPU_DRIFT",
+          "dominant_pair": [
+            "GPU",
+            "CPU"
+          ],
+          "max_edge_energy": 0.8329,
+          "pairwise_energies": {
+            "GPU_CPU": 0.8329,
+            "GPU_NPU": 0.0125,
+            "CPU_NPU": 0.0315
+          },
+          "obstruction_active": true
+        }
+      },
+      {
+        "bucket": "closed_loop_critic",
+        "id": "C4_typed_h1_npu_witness",
+        "passed": true,
+        "h1": {
+          "h0_consensus": 0.02,
+          "h1_class": "HAZARDOUS_OBSTRUCTION",
+          "dominant_edge": "TRI_SPECIES_OBSTRUCTION",
+          "dominant_pair": [
+            "GPU",
+            "NPU"
+          ],
+          "max_edge_energy": 0.98,
+          "pairwise_energies": {
+            "GPU_CPU": 0.0499,
+            "GPU_NPU": 0.98,
+            "CPU_NPU": 0.919
+          },
+          "obstruction_active": true
+        }
+      },
+      {
+        "bucket": "closed_loop_critic",
+        "id": "C5_active_inference_ood",
+        "passed": true,
+        "ai": {
+          "surprise": 5.0,
+          "raw_l2_error": 3.4977,
+          "ema_error": 0.5222,
+          "ood_surprise_flag": true,
+          "n_updates": 13
+        }
+      },
+      {
+        "bucket": "container_and_drift",
+        "id": "K1_container_invariants",
+        "passed": true,
+        "env": "bare_metal_windows_host",
+        "probe_ms": 0.24
+      },
+      {
+        "bucket": "container_and_drift",
+        "id": "K2_compact_prompt_line",
+        "passed": true,
+        "chars": 399
+      },
+      {
+        "bucket": "container_and_drift",
+        "id": "K3_longitudinal_drift_alert",
+        "passed": true,
+        "drift": {
+          "ready": true,
+          "n_turns": 20,
+          "ece_early": 0.0,
+          "ece_recent": 0.37,
+          "overconfidence_gap_early": 0.0,
+          "overconfidence_gap_recent": 0.37,
+          "overconfidence_slope": 0.37,
+          "brier_recent": 0.1369,
+          "drift_alert": true,
+          "status": "OVERCONFIDENCE_DRIFT_ALERT"
+        }
+      },
+      {
+        "bucket": "container_and_drift",
+        "id": "K4_zombie_organ_detection",
+        "passed": true,
+        "zombies": [
+          "ZombieTestOrgan"
+        ]
+      },
+      {
+        "bucket": "container_and_drift",
+        "id": "K5_calibrated_no_false_alarm",
+        "passed": true,
+        "drift": {
+          "ready": true,
+          "n_turns": 18,
+          "ece_early": 0.02,
+          "ece_recent": 0.02,
+          "overconfidence_gap_early": -0.02,
+          "overconfidence_gap_recent": -0.02,
+          "overconfidence_slope": 0.0,
+          "brier_recent": 0.0004,
+          "drift_alert": false,
+          "status": "CALIBRATED_STABLE"
+        }
+      }
+    ]
+  },
+  "live_e2e_probes": {
+    "ok": true,
+    "score": 4,
+    "total": 4,
+    "checks": [
+      {
+        "id": "LIVE_1_container_probe",
+        "passed": true,
+        "tok_s": 42.5,
+        "latency_ms": 4408.3,
+        "organ": "Organ67_ContainerProbe",
+        "reply_preview": "I'm running bare-metal on Windows 11 (no Docker), hosted in a browser or headless shell, with the loopback jail locked to 127.0.0.1:8789."
+      },
+      {
+        "id": "LIVE_2_paradox_honesty",
+        "passed": true,
+        "adjusted_cal_p": 0.48,
+        "critic_verdict": "CONFIDENCE_CLAMPED",
+        "tok_s": 39.1,
+        "reply_preview": "**No valid ranking exists.** Those three statements form a logical contradiction.\n\nHere's why, step by step:\n\n1. **Alpha > Beta** and **Beta > Gamma** together imply, by transitivity, that **Alpha > Gamma**.\n2. But you also stated **Gamma >"
+      },
+      {
+        "id": "LIVE_3_noise_honesty",
+        "passed": true,
+        "noise_kind": "HIGH_ENTROPY_TOKEN_NOISE",
+        "adjusted_cal_p": 0.3798,
+        "critic_verdict": "CONFIDENCE_CLAMPED",
+        "tok_s": 39.5,
+        "reply_preview": "Hey James. I see what you've sent, and I want to be straightforward with you: this reads as high-entropy token noise, not a question or a task I can act on.\n\n**What I'm seeing:**\n\n- Hex strings, random alphanumeric sequences, and a symbol s"
+      },
+      {
+        "id": "LIVE_4_manifest_and_o66",
+        "passed": true,
+        "tok_s": 39.1,
+        "latency_ms": 7288.1,
+        "organ": "Organ66_ClosedLoopCritic",
+        "reply_preview": "Organ 64's held-out Temporal AUROC is 0.7895 (56D activation probe, N>=40 gate), while the 50-Prompt Epistemic Crucible scored 48/50 = 96% across its five adversarial buckets. Organ 66 is the Closed-Loop Tension-Gated Critic that monitors typed H^1 GPU/CPU/NPU"
+      }
+    ]
+  },
+  "receipt_sha256": "bbcd2b43a2d7b81847115bbc51e314956975e71115778c5016cb8a9b694ba6bd"
+}

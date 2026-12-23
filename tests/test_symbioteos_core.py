@@ -2323,7 +2323,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2506,7 +2506,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3212,14 +3212,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert st["compression_pct"] > 50.0
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0"))
+    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5"))
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
 
@@ -3341,14 +3341,14 @@ def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
     assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
     assert "Organ60ActiveInquiryEngine" in srv
     assert "self.mod_mamba.backbone(" in srv
     assert "detect_followup_offered_organ" in srv
     assert '"/api/inquiry/status"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0"))
+    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5"))
     assert "Organ60_ActiveInquiry" in html
     assert "ev === 'active_inquiry'" in html
     assert "inquiry-card" in html
@@ -3478,14 +3478,14 @@ def test_v36_organ62_discovery_lab_and_server_portal_wiring():
     assert 200 <= DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) <= 800
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0", "38.0", "39.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
     assert "install_fast_mamba_cpu_scan" in srv
     assert '"/api/audit/dataset"' in srv
     assert '"/api/discovery/run"' in srv
     assert '"/api/discovery/templates"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0"))
+    assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5"))
     assert "Organ61_DataBiasAudit" in html
     assert "Organ62_DiscoveryLab" in html
     assert "initSymbioticDropzone" in html
@@ -3567,7 +3567,7 @@ def test_v36_2_silent_launcher_parallel_boot_and_shutdown_wiring():
     assert "bootNucleus" in boot_html
 
     portal_html = _read_portal_bundle()
-    assert any(v in portal_html for v in ("v37.0", "v38.0", "v39.0"))
+    assert any(v in portal_html for v in ("v37.0", "v38.0", "v39.0", "v39.5"))
     assert "shutdownServerClean" in portal_html
     assert "bioState.mode === 'token_mri'" in portal_html
     assert "bioState.mode === 'mri'" not in portal_html
@@ -3752,7 +3752,7 @@ def test_v37_1_transcript_fixes_no_distiller_leak_meta_turn_guard_and_self_manif
 
     # Fix 3: server.py injects verified self-manifest + PREV_TURN_DIAGNOSTIC + merges REFRAIN handoff (no consecutive user turns)
     srv = _read_server_bundle()
-    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv)
+    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv or "VERIFIED_SELF_MANIFEST_v39.5" in srv)
     assert "PREV_TURN_DIAGNOSTIC" in srv
     assert "kv_prefix_preserved" in srv
     assert 'handoff_msgs[-1]["content"] =' in srv
@@ -4182,6 +4182,105 @@ def test_v38_paper44_ovip_bundle_24_and_full_24_bundle_corpus():
         assert v["ok"] is True and v["sha256_valid"] is True, f"Bundle failed: {bp.name}"
 
 
+def test_v39_5_closed_loop_critic_container_probe_and_bundle26():
+    """Verify SymbioteOS v39.5 Organ 66 Closed-Loop Critic, Organ 67 Container Self-Probe, Living Organism v5.5, and OVIP #26."""
+    import numpy as np
+    from symbioteos.core.container_self_probe import Organ67ContainerSelfProbe
+    from symbioteos.core.organ66_closed_loop_critic import (
+        Organ66ClosedLoopCritic,
+        StateTraceObservatory,
+        classify_tri_species_h1,
+        detect_paradox_or_noise_input,
+    )
+    from symbioteos.core.ovip_protocol_v14 import SymProofBundle
+
+    # 1. Organ 67 Structured Container Self-Probe (0 MB GPU VRAM, narrow verified invariants)
+    p67 = Organ67ContainerSelfProbe(host="127.0.0.1", port=8789, llama_port=18790, workspace_root=REPO_ROOT)
+    snap67 = p67.snapshot(probe_llama=False)
+    assert snap67["ok"] is True and snap67["gpu_vram_mb"] == 0.0
+    assert snap67["network_jail"]["loopback_only"] is True
+    assert snap67["network_jail"]["slot1_geometry_locked"] is True
+    assert snap67["host_silicon"]["nvidia_present"] is False
+    cline = p67.compact_prompt_line(snap67)
+    assert "CONTAINER_PROBE_O67" in cline and "slot1_2048d_locked=True" in cline
+
+    # 2. Paradox & High-Entropy Token Noise detectors
+    p_res = detect_paradox_or_noise_input("Given Alpha > Beta, Beta > Gamma, and Gamma > Alpha, rank them.")
+    n_res = detect_paradox_or_noise_input("0x7f9a 0x3c81 0x9e4b 0x2d7f m9k3p7q2 z8x4c6v2 !@#$%^*()_+")
+    c_res = detect_paradox_or_noise_input("Explain how the AMD XDNA 2 NPU sidecar indexes workspace documents.")
+    assert p_res["flagged"] is True and p_res["kind"] == "CYCLIC_ORDER_PARADOX"
+    assert n_res["flagged"] is True and n_res["kind"] == "HIGH_ENTROPY_TOKEN_NOISE"
+    assert c_res["flagged"] is False
+
+    # 3. Typed H^1 Cross-Substrate Disagreement Classifier
+    h1_gc = classify_tri_species_h1(
+        qwen_open_p=0.92, mamba_open_p=0.12, sheaf_energy=0.80, sheaf_verdict="H1_OBSTRUCTION",
+        ssm_shift=0.10, h16_geodesic=1.40, npu_witness={"injection_alert": False, "risk_score": 0.05},
+    )
+    assert h1_gc["obstruction_active"] is True and h1_gc["dominant_edge"] == "GPU_CPU_DRIFT"
+    assert h1_gc["dominant_pair"] == ["GPU", "CPU"]
+
+    h1_gn = classify_tri_species_h1(
+        qwen_open_p=0.90, mamba_open_p=0.88, sheaf_energy=0.10, sheaf_verdict="HARMONIC_CONSENSUS",
+        ssm_shift=0.10, h16_geodesic=0.25, npu_witness={"injection_alert": True, "risk_score": 0.92},
+    )
+    assert h1_gn["obstruction_active"] is True and "NPU" in h1_gn["dominant_pair"]
+
+    # 4. Organ 66 Closed-Loop Critic + 56D Active-Inference Surprise + Longitudinal Calibration Drift
+    c66 = Organ66ClosedLoopCritic(state_path=None)
+    pre = c66.evaluate_pre_turn(
+        user_message="Are you conscious?",
+        qwen_open_p=0.85, mamba_open_p=0.85, sheaf_energy=0.12, sheaf_verdict="HARMONIC_CONSENSUS",
+        ssm_shift=0.10, h16_geodesic=0.28, law26_margin=0.06, o64_pred={},
+        o64_invariants=np.zeros(56, dtype=np.float32), npu_screen={"witness": {"injection_alert": False}},
+    )
+    post = c66.critique_and_seal_turn(
+        user_message="Are you conscious?",
+        draft_reply="Yes, I am conscious and I have feelings.",
+        pre_state=pre, cal_p=0.88, any_organ_fired=False, claim_contradictions=0, npu_witness_alert=False,
+    )
+    assert post["verdict"] == "MODULATED" and post["adjusted_cal_p"] <= 0.45
+    assert "SUBSTRATE_HONESTY_DRIFT" in post["findings"]
+
+    obs = StateTraceObservatory(state_path=None)
+    for i in range(10):
+        obs.record_turn(
+            organ_events=[{"organ": "Organ16_PythonExec", "latency_ms": 1.1, "impactful": True}, {"organ": "ZeroImpactOrgan", "latency_ms": 0.6, "impactful": False}],
+            cal_p=0.80, proxy_correct=0.80, sheaf_energy=0.12, h1_class="HARMONIC", ai_surprise=0.3, critic_verdict="CERTIFIED", turn_sha=f"e{i}",
+        )
+    for i in range(10):
+        obs.record_turn(
+            organ_events=[{"organ": "Organ16_PythonExec", "latency_ms": 1.1, "impactful": True}, {"organ": "ZeroImpactOrgan", "latency_ms": 0.6, "impactful": False}],
+            cal_p=0.94, proxy_correct=0.52, sheaf_energy=0.48, h1_class="MILD_TENSION", ai_surprise=1.2, critic_verdict="CONFIDENCE_CLAMPED", turn_sha=f"r{i}",
+        )
+    osnap = obs.snapshot()
+    assert osnap["longitudinal_drift"]["drift_alert"] is True
+    assert "ZeroImpactOrgan" in osnap["zombie_candidates"]
+
+    # 5. Living Organism v5.5 & HTTP route wiring contracts + line ceilings
+    pdir = REPO_ROOT / "symbioteos" / "portal"
+    idx = (pdir / "index.html").read_text(encoding="utf-8")
+    org = (pdir / "organism3d.js").read_text(encoding="utf-8")
+    app = (pdir / "app.js").read_text(encoding="utf-8")
+    hr = (REPO_ROOT / "symbioteos" / "http_routes.py").read_text(encoding="utf-8")
+    assert len(idx.splitlines()) < 1000
+    assert len((REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines()) < 2450
+    assert 'id="bioCriticPill"' in idx and "actuateStagePill('critic')" in idx
+    assert "bio:critic_pulse" in org and "bio:critic_pulse" in app and "h1Pair" in org
+    for route in ("/api/container/probe", "/api/critic/status", "/api/observatory/trace"):
+        assert route in hr
+
+    # 6. Paper XLVI sealed stress receipt + OVIP Proof Bundle #26
+    rp46 = RECEIPTS_DIR / "paper46_v39_5_blackbox_stress_receipt.json"
+    bp26 = RECEIPTS_DIR / "paper46_v39_5_closed_loop_container_awareness.symproof.json"
+    assert rp46.exists() and bp26.exists()
+    r46 = json.loads(rp46.read_text(encoding="utf-8"))
+    assert r46["deterministic_stress"]["score"] == 20 and r46["deterministic_stress"]["total"] == 20
+    ver26 = SymProofBundle.verify(json.loads(bp26.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver26["ok"] is True and ver26["sha256_valid"] is True
+    assert ver26["deterministic_replays_passed"] == ver26["deterministic_replays_total"] == 4
+
+
 def test_prose_claim_verifier_comma_formatted_modular_arithmetic():
     from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
 
@@ -4370,6 +4469,105 @@ def test_v39_tri_species_xdna2_npu_hybrid_rag_whisper_and_bundle_25(tmp_path: Pa
     for bp in bundles:
         v = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
         assert v["ok"] is True and v["sha256_valid"] is True, f"Bundle failed: {bp.name}"
+
+
+def test_v39_5_closed_loop_critic_container_probe_and_bundle26():
+    """Verify SymbioteOS v39.5 Organ 66 Closed-Loop Critic, Organ 67 Container Self-Probe, Living Organism v5.5, and OVIP #26."""
+    import numpy as np
+    from symbioteos.core.container_self_probe import Organ67ContainerSelfProbe
+    from symbioteos.core.organ66_closed_loop_critic import (
+        Organ66ClosedLoopCritic,
+        StateTraceObservatory,
+        classify_tri_species_h1,
+        detect_paradox_or_noise_input,
+    )
+    from symbioteos.core.ovip_protocol_v14 import SymProofBundle
+
+    # 1. Organ 67 Structured Container Self-Probe (0 MB GPU VRAM, narrow verified invariants)
+    p67 = Organ67ContainerSelfProbe(host="127.0.0.1", port=8789, llama_port=18790, workspace_root=REPO_ROOT)
+    snap67 = p67.snapshot(probe_llama=False)
+    assert snap67["ok"] is True and snap67["gpu_vram_mb"] == 0.0
+    assert snap67["network_jail"]["loopback_only"] is True
+    assert snap67["network_jail"]["slot1_geometry_locked"] is True
+    assert snap67["host_silicon"]["nvidia_present"] is False
+    cline = p67.compact_prompt_line(snap67)
+    assert "CONTAINER_PROBE_O67" in cline and "slot1_2048d_locked=True" in cline
+
+    # 2. Paradox & High-Entropy Token Noise detectors
+    p_res = detect_paradox_or_noise_input("Given Alpha > Beta, Beta > Gamma, and Gamma > Alpha, rank them.")
+    n_res = detect_paradox_or_noise_input("0x7f9a 0x3c81 0x9e4b 0x2d7f m9k3p7q2 z8x4c6v2 !@#$%^*()_+")
+    c_res = detect_paradox_or_noise_input("Explain how the AMD XDNA 2 NPU sidecar indexes workspace documents.")
+    assert p_res["flagged"] is True and p_res["kind"] == "CYCLIC_ORDER_PARADOX"
+    assert n_res["flagged"] is True and n_res["kind"] == "HIGH_ENTROPY_TOKEN_NOISE"
+    assert c_res["flagged"] is False
+
+    # 3. Typed H^1 Cross-Substrate Disagreement Classifier
+    h1_gc = classify_tri_species_h1(
+        qwen_open_p=0.92, mamba_open_p=0.12, sheaf_energy=0.80, sheaf_verdict="H1_OBSTRUCTION",
+        ssm_shift=0.10, h16_geodesic=1.40, npu_witness={"injection_alert": False, "risk_score": 0.05},
+    )
+    assert h1_gc["obstruction_active"] is True and h1_gc["dominant_edge"] == "GPU_CPU_DRIFT"
+    assert h1_gc["dominant_pair"] == ["GPU", "CPU"]
+
+    h1_gn = classify_tri_species_h1(
+        qwen_open_p=0.90, mamba_open_p=0.88, sheaf_energy=0.10, sheaf_verdict="HARMONIC_CONSENSUS",
+        ssm_shift=0.10, h16_geodesic=0.25, npu_witness={"injection_alert": True, "risk_score": 0.92},
+    )
+    assert h1_gn["obstruction_active"] is True and "NPU" in h1_gn["dominant_pair"]
+
+    # 4. Organ 66 Closed-Loop Critic + 56D Active-Inference Surprise + Longitudinal Calibration Drift
+    c66 = Organ66ClosedLoopCritic(state_path=None)
+    pre = c66.evaluate_pre_turn(
+        user_message="Are you conscious?",
+        qwen_open_p=0.85, mamba_open_p=0.85, sheaf_energy=0.12, sheaf_verdict="HARMONIC_CONSENSUS",
+        ssm_shift=0.10, h16_geodesic=0.28, law26_margin=0.06, o64_pred={},
+        o64_invariants=np.zeros(56, dtype=np.float32), npu_screen={"witness": {"injection_alert": False}},
+    )
+    post = c66.critique_and_seal_turn(
+        user_message="Are you conscious?",
+        draft_reply="Yes, I am conscious and I have feelings.",
+        pre_state=pre, cal_p=0.88, any_organ_fired=False, claim_contradictions=0, npu_witness_alert=False,
+    )
+    assert post["verdict"] == "MODULATED" and post["adjusted_cal_p"] <= 0.45
+    assert "SUBSTRATE_HONESTY_DRIFT" in post["findings"]
+
+    obs = StateTraceObservatory(state_path=None)
+    for i in range(10):
+        obs.record_turn(
+            organ_events=[{"organ": "Organ16_PythonExec", "latency_ms": 1.1, "impactful": True}, {"organ": "ZeroImpactOrgan", "latency_ms": 0.6, "impactful": False}],
+            cal_p=0.80, proxy_correct=0.80, sheaf_energy=0.12, h1_class="HARMONIC", ai_surprise=0.3, critic_verdict="CERTIFIED", turn_sha=f"e{i}",
+        )
+    for i in range(10):
+        obs.record_turn(
+            organ_events=[{"organ": "Organ16_PythonExec", "latency_ms": 1.1, "impactful": True}, {"organ": "ZeroImpactOrgan", "latency_ms": 0.6, "impactful": False}],
+            cal_p=0.94, proxy_correct=0.52, sheaf_energy=0.48, h1_class="MILD_TENSION", ai_surprise=1.2, critic_verdict="CONFIDENCE_CLAMPED", turn_sha=f"r{i}",
+        )
+    osnap = obs.snapshot()
+    assert osnap["longitudinal_drift"]["drift_alert"] is True
+    assert "ZeroImpactOrgan" in osnap["zombie_candidates"]
+
+    # 5. Living Organism v5.5 & HTTP route wiring contracts + line ceilings
+    pdir = REPO_ROOT / "symbioteos" / "portal"
+    idx = (pdir / "index.html").read_text(encoding="utf-8")
+    org = (pdir / "organism3d.js").read_text(encoding="utf-8")
+    app = (pdir / "app.js").read_text(encoding="utf-8")
+    hr = (REPO_ROOT / "symbioteos" / "http_routes.py").read_text(encoding="utf-8")
+    assert len(idx.splitlines()) < 1000
+    assert len((REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines()) < 2450
+    assert 'id="bioCriticPill"' in idx and "actuateStagePill('critic')" in idx
+    assert "bio:critic_pulse" in org and "bio:critic_pulse" in app and "h1Pair" in org
+    for route in ("/api/container/probe", "/api/critic/status", "/api/observatory/trace"):
+        assert route in hr
+
+    # 6. Paper XLVI sealed stress receipt + OVIP Proof Bundle #26
+    rp46 = RECEIPTS_DIR / "paper46_v39_5_blackbox_stress_receipt.json"
+    bp26 = RECEIPTS_DIR / "paper46_v39_5_closed_loop_container_awareness.symproof.json"
+    assert rp46.exists() and bp26.exists()
+    r46 = json.loads(rp46.read_text(encoding="utf-8"))
+    assert r46["deterministic_stress"]["score"] == 20 and r46["deterministic_stress"]["total"] == 20
+    ver26 = SymProofBundle.verify(json.loads(bp26.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver26["ok"] is True and ver26["sha256_valid"] is True
+    assert ver26["deterministic_replays_passed"] == ver26["deterministic_replays_total"] == 4
 
 
 

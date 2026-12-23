@@ -624,6 +624,12 @@ function syncAllTabs(d) {
       pulse: 0.38,
     });
   }
+  if (window.OrganismEventBus && (d.organ66_critic || d.container_probe)) {
+    window.OrganismEventBus.emit('bio:critic_pulse', {
+      organ66_critic: d.organ66_critic,
+      container_probe: d.container_probe,
+    });
+  }
   if (typeof d.dag_hops === 'number') {
     document.getElementById('tabDagCount').textContent = d.dag_hops;
     document.getElementById('memHopsPill').textContent = `${d.dag_hops} hops`;
@@ -2050,6 +2056,7 @@ async function sendMessage() {
             if (payload.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', payload.organ64_probe);
             if (payload.organ63_governor) window.OrganismEventBus.emit('bio:governor_pulse', payload.organ63_governor);
             if (payload.xdna2_npu) window.OrganismEventBus.emit('bio:npu_pulse', { ...payload.xdna2_npu, pulse: 0.85 });
+            if (payload.organ66_critic || payload.container_probe) window.OrganismEventBus.emit('bio:critic_pulse', { organ66_critic: payload.organ66_critic, container_probe: payload.container_probe });
           }
           const o64Reg = payload.organ64_probe?.last_prediction?.risk_regime || payload.organ64_probe?.risk_regime || 'CALM';
           setFluidHud(
@@ -2291,6 +2298,12 @@ async function sendMessage() {
           setCogPhase('seal');
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('seal');
           if (typeof syncLivingOrganism === 'function') syncLivingOrganism(payload);
+          if (window.OrganismEventBus && (payload.organ66_critic || payload.container_probe)) {
+            window.OrganismEventBus.emit('bio:critic_pulse', {
+              organ66_critic: payload.organ66_critic,
+              container_probe: payload.container_probe,
+            });
+          }
           foldCogBuffer();
           if (cogBox && cogTitle) {
             const sec = Math.max(0.1, (Number(payload.latency_ms || 0) / 1000) || ((performance.now() - thinkStartMs) / 1000)).toFixed(1);
@@ -3282,10 +3295,14 @@ async function refreshPulseLens() {
     const rag65 = d.organ65_rag || {};
     const wit65 = d.organ65_witness || {};
     const wh65 = d.whisper_stt || {};
+    const o66 = d.organ66_critic || {};
+    const c67 = d.container_probe || {};
+    const obs = d.state_observatory || o66.observatory || {};
     if (window.OrganismEventBus) {
       if (d.organ63_governor) window.OrganismEventBus.emit('bio:governor_pulse', d.organ63_governor);
       if (d.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', d.organ64_probe);
       if (d.xdna2_npu) window.OrganismEventBus.emit('bio:npu_pulse', { xdna2_npu: npu, organ65_rag: rag65, organ65_witness: wit65, whisper_stt: wh65, pulse: 0.55 });
+      if (d.organ66_critic || d.container_probe) window.OrganismEventBus.emit('bio:critic_pulse', { organ66_critic: o66, container_probe: c67 });
     }
     const o63Pf = o63.last_preflight_ms || {};
     const fm = d.fast_mamba_scan || {};
@@ -3311,7 +3328,30 @@ async function refreshPulseLens() {
     const govModes = ['AUTO', 'AC_TURBO', 'BATTERY_ECO', 'SAFE_GUARD'].map((gm) =>
       `<button type="button" class="ghost-btn" data-govmode="${gm}" style="padding:2px 7px;font-size:10px;${o63.mode_override === gm ? 'border-color:var(--bio-a);color:var(--bio-a)' : ''}">${gm.replace('_', ' ')}</button>`
     ).join('');
+    const c67Env = c67.container || {};
+    const c67Ui = c67.ui_shell || {};
+    const c67Proc = c67.process || {};
+    const c67Jail = c67.network_jail || {};
+    const c67Sub = c67.substrates || {};
+    const o66Lp = o66.last_post || o66.last_pre || {};
+    const o66H1 = o66Lp.typed_h1 || {};
+    const o66Pairs = o66H1.pairwise_energies || {};
+    const o66Drift = obs.longitudinal_drift || {};
+    const topObsHtml = (obs.top_organs || []).slice(0, 5).map((r) =>
+      `<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:#cbd5e1"><span>${escHtml(r.organ)}</span><span>${r.fires}x · ${Math.round((r.utility_rate || 0) * 100)}% util · ${r.avg_ms}ms</span></div>`
+    ).join('') || `<div style="color:var(--muted);font-size:10.5px">Tracing organ activations across turns...</div>`;
     body.innerHTML =
+      `<div class="pulse-card">` +
+        `<h4><span>Organ 67 Container &amp; Runtime Self-Probe</span><span class="pill ${c67Ui.native_frameless_active ? 'GREEN' : 'SPEED'}">${escHtml(c67Ui.shell_mode || 'webview2_frameless')}</span></h4>` +
+        `<div>Env: <strong>${escHtml(c67Env.environment_kind || 'bare_metal_windows_host')}</strong> (Containerized: ${c67Env.is_containerized ? 'YES' : 'NO'}) | PID <strong>${c67Proc.pid ?? '--'}</strong> | RSS <strong>${c67Proc.rss_mb ?? '--'} MB</strong></div>` +
+        `<div>Jail: <strong>${escHtml(c67Jail.bind_host || '127.0.0.1')}:${c67Jail.bind_port ?? 8789}</strong> (CSRF + Slot-1 2048-d Lock) | Substrates: GPU ${c67Sub.gpu_qwen4_alive ? 'UP' : 'DOWN'} · CPU ${c67Sub.cpu_mamba_alive ? 'UP' : 'DOWN'} · NPU ${c67Sub.npu_xdna2_active ? 'UP' : 'STBY'}</div>` +
+      `</div>` +
+      `<div class="pulse-card">` +
+        `<h4><span>Organ 66 Closed-Loop Critic &amp; Dark Matter Observatory</span><span class="pill ${o66H1.obstruction_active ? 'RED' : (o66Drift.drift_alert ? 'YELLOW' : 'GREEN')}">${escHtml(o66Lp.verdict || 'CERTIFIED')}</span></h4>` +
+        `<div>Typed H^1: <strong>${escHtml(o66H1.h1_class || 'HARMONIC')}</strong> (Edge: ${escHtml(o66H1.dominant_edge || 'NONE')}) | GPU-CPU=${o66Pairs.GPU_CPU ?? 0} · GPU-NPU=${o66Pairs.GPU_NPU ?? 0} · CPU-NPU=${o66Pairs.CPU_NPU ?? 0}</div>` +
+        `<div>56D Surprise: <strong>${o66.last_surprise ?? 0}</strong> | Conformal N=${o66.conformal_calibration_n ?? 0} | Interventions: ${o66.critic_interventions ?? 0}/${o66.turns_evaluated ?? 0} | Drift: <strong>${escHtml(o66Drift.status || 'WARMING_UP')}</strong> (${o66Drift.overconfidence_slope ?? 0})</div>` +
+        `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.14)">${topObsHtml}</div>` +
+      `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Organ 63 Z13 Power &amp; Thermal Governor</span><span class="pill ${govPillCls}">${escHtml(o63.active_profile || 'AC_TURBO')}</span></h4>` +
         `<div>Power: <strong>${escHtml(o63.power_label || 'AC POWER')}</strong> (${escHtml(govBatTxt)}) | Plan: <strong>${escHtml(o63.power_plan || '--')}</strong> | Watchdog: <strong>${o63.watchdog_alert ? escHtml((o63.watchdog_reasons || []).join(', ')) : 'CALM'}</strong></div>` +

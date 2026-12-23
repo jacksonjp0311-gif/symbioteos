@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#050810" />
-<title>SymbioteOS v39.0 | Tri-Species XDNA 2 NPU, Organ 65 Hybrid RAG &amp; Living Organism v5</title>
+<title>SymbioteOS v39.5 | Container-Aware Closed-Loop Tri-Species &amp; Living Organism v5.5</title>
 <link rel="icon" href="/favicon.ico" />
   <link rel="stylesheet" href="/static/styles.css">
 </head>
@@ -13,7 +13,7 @@
 <div class="bio-awaken-overlay" id="bioAwakenOverlay" aria-hidden="true">
   <canvas id="awakenCanvas"></canvas>
   <div class="bio-awaken-hud">
-    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v39.0 · ORGANISM AWAKENING</div>
+    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v39.5 · ORGANISM AWAKENING</div>
     <div class="awaken-sub" id="awakenSub">IGNITING GPU QWEN4 · CPU MAMBA · NPU XDNA 2</div>
     <div class="awaken-lanes">
       <span class="awaken-pill gpu" id="awakenGpu">GPU QWEN4</span>
@@ -31,7 +31,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v39.0</span>
+        <span class="brand-ver" id="brandVerBadge">v39.5</span>
       </div>
       <button class="silicon-rail" id="siliconDeckRail" onclick="togglePulseLens()" title="Tri-Species Silicon Link (GPU Qwen4 · CPU Mamba · NPU XDNA 2) · Click for Pulse HUD">
         <span class="si-diode gpu on" id="siGpuDot"><i></i>G</span>
@@ -212,7 +212,7 @@
                 <canvas id="heroAura" width="128" height="128"></canvas>
                 <h2>Welcome home, James.</h2>
                 <p>
-                  <strong>SymbioteOS v39.0</strong> unites all three ROG Flow Z13 compute substrates: <strong>Qwen4-35B GPU</strong>, <strong>Mamba-370M CPU</strong>, and the <strong>50 TOPS AMD XDNA 2 NPU</strong> (<code>VitisAIExecutionProvider</code>, <strong>Organ 65 Hybrid RAG</strong>, <strong>Local Whisper ONNX</strong>, <strong>3rd Orthogonal Safety Witness</strong>, <strong>Organ 64 56D Probe</strong>, and <strong>Organ 31 <code>xray-diff</code></strong>) inside an <strong>Alienware Tri-Species Living Organism v5</strong> sanctuary.
+                  <strong>SymbioteOS v39.5</strong> unites all three ROG Flow Z13 compute substrates: <strong>Qwen4-35B GPU</strong>, <strong>Mamba-370M CPU</strong>, and the <strong>50 TOPS AMD XDNA 2 NPU</strong> (<code>VitisAIExecutionProvider</code>, <strong>Organ 65 Hybrid RAG</strong>, <strong>Organ 66 Closed-Loop Critic &amp; Typed H^1</strong>, <strong>Organ 67 Container Self-Probe</strong>, <strong>Organ 64 56D Probe</strong>, and <strong>Organ 31 <code>xray-diff</code></strong>) inside a <strong>Frameless Alienware Living Organism v5.5</strong> sanctuary.
                 </p>
                 <div class="starter-grid">
                   <div class="starter-card" onclick="usePrompt('Invoke Organ51_Cymatics right now to compute my live Helmholtz-Bessel Chladni standing-wave resonance field and render the 24-bit cymatic plate inline.')">
@@ -345,6 +345,7 @@
               <button type="button" class="gov-metabolism-pill ac" id="bioGovPill" onclick="actuateStagePill('governor')" title="Click to inspect Organ 63 Live Z13 Silicon Metabolism">AC TURBO</button>
               <button type="button" class="npu-uv-pill" id="bioNpuPill" onclick="actuateStagePill('npu')" title="Click to inspect AMD XDNA 2 NPU Tri-Species Sidecar (50 TOPS, 0 MB VRAM)">NPU XDNA2</button>
               <button type="button" class="o64-aura-pill calm" id="bioO64Pill" onclick="actuateStagePill('organ64')" title="Click to inspect Organ 64 56D Activation Probe">O64 CALM</button>
+              <button type="button" class="critic-pill calm" id="bioCriticPill" onclick="actuateStagePill('critic')" title="Click to inspect Organ 66 Closed-Loop Critic, Typed H^1 &amp; Organ 67 Container Probe">O66 CALM</button>
               <button type="button" class="bio-mini-badge bio-stage-btn" id="bioStagePill" onclick="actuateStagePill('sheaf')" title="Click to inspect Cross-Species Sheaf Symbiosis"><span class="bio-mini-dot"></span><span id="bioStageState">HARMONIC SYMBIOSIS</span></button>
               <button class="org-ctrl-btn active" id="btnMpNull" onclick="toggleMpNullSphere()" style="display:none" title="Toggle Marchenko-Pastur Isotropic Random Null Sphere">MP Null</button>
               <button class="org-ctrl-btn active" id="btnOrgSpin" onclick="toggleOrgSpin()">Spin</button>

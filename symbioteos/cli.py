@@ -189,6 +189,14 @@ def cmd_npu_bench(args: argparse.Namespace) -> int:
     return 0 if res.get("aie2p_dpu_kernel_bench", {}).get("parity_ok") else 1
 
 
+def cmd_container_probe(args: argparse.Namespace) -> int:
+    from symbioteos.core.container_self_probe import Organ67ContainerSelfProbe
+
+    probe = Organ67ContainerSelfProbe(host="127.0.0.1", port=int(args.port), workspace_root=REPO_ROOT)
+    print(json.dumps(probe.snapshot(probe_llama=True), indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="symbioteos", description=f"SymbioteOS v{__version__} Glass-Box Cognitive OS")
     parser.add_argument("--version", action="version", version=f"SymbioteOS {__version__}")
@@ -270,6 +278,10 @@ def main(argv: list[str] | None = None) -> int:
     p_nb.add_argument("--iters", type=int, default=30)
     p_nb.add_argument("--output", default=None, help="Optional receipt output path")
     p_nb.set_defaults(func=cmd_npu_bench)
+
+    p_cp = sub.add_parser("container-probe", help="Run Organ 67 Structured Container & Runtime Probe (0 MB GPU VRAM)")
+    p_cp.add_argument("--port", type=int, default=8789)
+    p_cp.set_defaults(func=cmd_container_probe)
 
     args = parser.parse_args(argv)
     if not args.cmd:

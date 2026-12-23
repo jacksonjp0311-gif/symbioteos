@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "39.0.0"
-description = "SymbioteOS v39.0: Tri-Species Silicon (50 TOPS AMD XDNA 2 NPU VitisAI + Organ 65 Hybrid RAG + Local Whisper ONNX + 3rd Orthogonal Safety Witness) & Living Organism v5 Ultraviolet NPU Halo."
+version = "39.5.0"
+description = "SymbioteOS v39.5: Container-Aware Closed-Loop Tri-Species Cognitive OS (Organ 66 Closed-Loop Critic + Typed H^1 + 56D Active-Inference Surprise + Organ 67 Container Self-Probe + 50 TOPS AMD XDNA 2 NPU Organ 65) & Frameless Alienware Living Organism v5.5."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

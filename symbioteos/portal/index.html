@@ -62,15 +62,15 @@
   <!-- ALIENWARE STAGE 3: 1-CLICK SYMBIOTE PULSE DIAGNOSTIC GLASS LENS (v33.0, Ctrl+Shift+X) -->
   <div class="pulse-backdrop" id="pulseBackdrop" onclick="togglePulseLens(false)"></div>
   <aside class="pulse-drawer" id="pulseDrawer" aria-label="Symbiote Pulse Diagnostic Lens">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <div>
-        <div style="font-family:var(--mono);font-size:10px;color:var(--bio-a,#00f5c4);letter-spacing:0.8px;text-transform:uppercase">Alienware Command Lens · 0 MB Extra VRAM</div>
-        <h3 style="margin:2px 0 0;font-size:15px;color:#fff">Symbiote Pulse HUD</h3>
-      </div>
-      <div style="display:flex;gap:6px">
-        <button class="ghost-btn" onclick="refreshPulseLens()">Refresh</button>
-        <button class="ghost-btn" onclick="shutdownServerClean()" title="Gracefully stop silent SymbioteOS server &amp; GPU runtime" style="color:#fda4af;border-color:rgba(251,113,133,0.35)">Power Off</button>
-        <button class="ghost-btn" onclick="togglePulseLens(false)">Close</button>
+    <div class="pulse-head">
+      <div class="pulse-eyebrow">Alienware Command Lens · 0 MB Extra VRAM</div>
+      <div class="pulse-title-row">
+        <h3 style="margin:0;font-size:15.5px;color:#fff">Symbiote Pulse HUD</h3>
+        <div style="display:flex;gap:6px;flex-shrink:0">
+          <button class="ghost-btn" onclick="refreshPulseLens()">Refresh</button>
+          <button class="ghost-btn" onclick="shutdownServerClean()" title="Gracefully stop silent SymbioteOS server &amp; GPU runtime" style="color:#fda4af;border-color:rgba(251,113,133,0.35)">Power Off</button>
+          <button class="ghost-btn" onclick="togglePulseLens(false)">Close</button>
+        </div>
       </div>
     </div>
     <div id="pulseHudBody" style="display:flex;flex-direction:column;gap:10px">
@@ -187,7 +187,7 @@
                 <canvas id="heroAura" width="128" height="128"></canvas>
                 <h2>Welcome home, James.</h2>
                 <p>
-                  <strong>SymbioteOS v38.0</strong> unites <strong>Organ 64 (56D Activation-to-Failure Relational Probe)</strong>, <strong>Organ 63 Z13 Silicon Metabolism Governor</strong>, <strong>Organ 31 Offline Router SVD Diff (`xray-diff`)</strong>, <strong>Dormant-on-Demand Lifecycle Pruning</strong>, <strong>Organ 61/62 Scientific Truth &amp; Discovery Lab</strong>, and a <strong>Bi-Directional Living 3D Organism Nervous System</strong> in one calm glass-box sanctuary.
+                  <strong>SymbioteOS v38.0</strong> unites <strong>Organ 64 (56D Activation-to-Failure Relational Probe)</strong>, <strong>Organ 63 Z13 Silicon Metabolism Governor</strong>, <strong>Organ 31 Offline Router SVD Diff (<code>xray-diff</code>)</strong>, <strong>Dormant-on-Demand Lifecycle Pruning</strong>, <strong>Organ 61/62 Scientific Truth &amp; Discovery Lab</strong>, and an <strong>Alienware Fluid Living 3D Organism Nervous System</strong> in one calm glass-box sanctuary.
                 </p>
                 <div class="starter-grid">
                   <div class="starter-card" onclick="usePrompt('Invoke Organ51_Cymatics right now to compute my live Helmholtz-Bessel Chladni standing-wave resonance field and render the 24-bit cymatic plate inline.')">
@@ -283,10 +283,10 @@
               <div class="popover" id="createPop"></div>
 
               <button class="dock-orb-btn" id="popBtn" onclick="togglePopover(event)" title="Quick Organs, Discovery Lab &amp; Options">+</button>
-              <button class="dock-orb-btn" id="dropFileBtn" onclick="document.getElementById('dropFileInput').click()" title="Audit CSV/JSON Dataset, Verify .symproof.json, or Inspect File">&#128206;</button>
+              <button class="dock-orb-btn" id="dropFileBtn" onclick="document.getElementById('dropFileInput').click()" title="Audit CSV/JSON Dataset, Verify .symproof.json, or Inspect File"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
               <input type="file" id="dropFileInput" accept=".csv,.json,.md,.txt,.py" style="display:none" />
-              <textarea id="input" rows="1" placeholder="Talk with Symbiote, or drop a .csv / .json / .symproof.json to verify..."></textarea>
-              <button class="dock-orb-btn" id="micBtn" onclick="toggleMic()" title="Voice Input">&#127908;</button>
+              <textarea id="input" rows="1" placeholder="Message Symbiote or drop .csv / .json / .symproof.json..."></textarea>
+              <button class="dock-orb-btn" id="micBtn" onclick="toggleMic()" title="Voice Input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>
               <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
             </div>
           </div>
@@ -313,9 +313,9 @@
               </div>
             </div>
             <div class="org-hud-group">
-              <span class="gov-metabolism-pill ac" id="bioGovPill" title="Organ 63 Live Z13 Silicon Metabolism">AC TURBO</span>
-              <span class="o64-aura-pill calm" id="bioO64Pill" title="Organ 64 56D Pre-Turn Activation Probe">O64 CALM</span>
-              <span class="bio-mini-badge" id="bioStagePill"><span class="bio-mini-dot"></span><span id="bioStageState">HARMONIC SYMBIOSIS</span></span>
+              <button type="button" class="gov-metabolism-pill ac" id="bioGovPill" onclick="actuateStagePill('governor')" title="Click to inspect Organ 63 Live Z13 Silicon Metabolism">AC TURBO</button>
+              <button type="button" class="o64-aura-pill calm" id="bioO64Pill" onclick="actuateStagePill('organ64')" title="Click to inspect Organ 64 56D Activation Probe">O64 CALM</button>
+              <button type="button" class="bio-mini-badge bio-stage-btn" id="bioStagePill" onclick="actuateStagePill('sheaf')" title="Click to inspect Cross-Species Sheaf Symbiosis"><span class="bio-mini-dot"></span><span id="bioStageState">HARMONIC SYMBIOSIS</span></button>
               <button class="org-ctrl-btn active" id="btnMpNull" onclick="toggleMpNullSphere()" style="display:none" title="Toggle Marchenko-Pastur Isotropic Random Null Sphere">MP Null</button>
               <button class="org-ctrl-btn active" id="btnOrgSpin" onclick="toggleOrgSpin()">Spin</button>
               <button class="org-ctrl-btn" onclick="resetOrgView()">Reset</button>

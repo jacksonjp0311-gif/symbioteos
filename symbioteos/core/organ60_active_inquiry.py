@@ -308,6 +308,8 @@ class Organ60ActiveInquiryEngine:
             action = "INTENT_CLARIFY"
         elif is_short_meta_turn and not asym_escalated:
             action = "DIRECT_FLOW"
+        elif dom == "framing" and dom_score < 0.56 and not asym_escalated and float(sheaf_energy) < 0.65:
+            action = "DIRECT_FLOW"
         else:
             action = "FRAMING_ANCHOR"
 

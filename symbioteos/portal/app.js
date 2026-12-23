@@ -1161,7 +1161,9 @@ function _stepNutrientFlow() {
 
 function resizeInput(opts) {
   inputEl.style.height = 'auto';
-  inputEl.style.height = Math.min(220, Math.max(38, inputEl.scrollHeight)) + 'px';
+  const targetH = Math.min(220, Math.max(38, inputEl.scrollHeight));
+  inputEl.style.height = targetH + 'px';
+  inputEl.classList.toggle('multiline', targetH > 44);
   updateTypingFocus();
   const curLen = (inputEl.value || '').length;
   const fromSend = Boolean(opts && opts.fromSend);
@@ -1752,6 +1754,31 @@ async function sendMessage() {
   chatCol.appendChild(uMsg);
 
   const aMsg = document.createElement('div'); aMsg.className = 'msg assistant';
+  const fluidRail = document.createElement('div'); fluidRail.className = 'msg-fluid-rail';
+  const fluidHud = document.createElement('div'); fluidHud.className = 'msg-fluid-hud';
+  fluidHud.innerHTML =
+    `<span class="mfh-left"><span class="mfh-dot"></span><span class="mfh-phase" data-fh="phase">SENSE</span><span data-fh="detail">Qwen4 GPU + Mamba CPU</span></span>` +
+    `<span class="mfh-right"><span class="mfh-metric" data-fh="vel">-- tok/s</span><span data-fh="ent">H --</span><span data-fh="o64">O64 --</span></span>`;
+  const fhPhase = fluidHud.querySelector('[data-fh="phase"]');
+  const fhDetail = fluidHud.querySelector('[data-fh="detail"]');
+  const fhVel = fluidHud.querySelector('[data-fh="vel"]');
+  const fhEnt = fluidHud.querySelector('[data-fh="ent"]');
+  const fhO64 = fluidHud.querySelector('[data-fh="o64"]');
+  const setFluidHud = (phase, detail, opts = {}) => {
+    if (fhPhase && phase) fhPhase.textContent = phase;
+    if (fhDetail && detail != null) fhDetail.textContent = detail;
+    if (fhVel && opts.tokS != null) {
+      fhVel.textContent = `${Number(opts.tokS).toFixed(1)} tok/s`;
+      const sp = Math.max(0.75, Math.min(2.6, 52 / Math.max(12, Number(opts.tokS) || 24)));
+      aMsg.style.setProperty('--fluid-speed', `${sp.toFixed(2)}s`);
+    }
+    if (fhEnt && opts.hBits != null) fhEnt.textContent = `H ${Number(opts.hBits).toFixed(2)}b`;
+    if (fhO64 && opts.o64 != null) fhO64.textContent = opts.o64;
+  };
+  let streamTokCount = 0;
+  let streamFirstTokMs = 0;
+  let lastLiveHBits = null;
+  let lastVelEmitMs = 0;
   const memSlot = document.createElement('div');
   const thinkSlot = document.createElement('div');
   const organSlot = document.createElement('div');
@@ -1762,7 +1789,7 @@ async function sendMessage() {
   if (typeof setBioTheme === 'function') setBioTheme('sensing', 'DUAL-SPECIES SENSING');
   if (typeof resetTurnTokenMRI === 'function') resetTurnTokenMRI();
   const recWrap = document.createElement('div');
-  aMsg.appendChild(memSlot); aMsg.appendChild(thinkSlot); aMsg.appendChild(organSlot); aMsg.appendChild(visualSlot); aMsg.appendChild(bodyEl); aMsg.appendChild(recWrap);
+  aMsg.appendChild(fluidRail); aMsg.appendChild(fluidHud); aMsg.appendChild(memSlot); aMsg.appendChild(thinkSlot); aMsg.appendChild(organSlot); aMsg.appendChild(visualSlot); aMsg.appendChild(bodyEl); aMsg.appendChild(recWrap);
   chatCol.appendChild(aMsg);
   userNearBottom = true; scrollToBottom(true);
 
@@ -1942,6 +1969,12 @@ async function sendMessage() {
             if (payload.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', payload.organ64_probe);
             if (payload.organ63_governor) window.OrganismEventBus.emit('bio:governor_pulse', payload.organ63_governor);
           }
+          const o64Reg = payload.organ64_probe?.last_prediction?.risk_regime || payload.organ64_probe?.risk_regime || 'CALM';
+          setFluidHud(
+            payload.use_thinking ? 'THINK' : 'STREAM',
+            `${payload.sheaf?.verdict || 'HARMONIC'} · ${payload.organ63_governor?.active_profile || 'AC_TURBO'}`,
+            { o64: `O64 ${String(o64Reg).replace('VERIFIED_', '').replace('EXPLORATORY_', '')}` }
+          );
           syncAllTabs(payload);
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('sheaf');
           if (Array.isArray(payload.recalled_memories) && payload.recalled_memories.length) {
@@ -1978,6 +2011,7 @@ async function sendMessage() {
             cogSpine.appendChild(node);
           }
           if (cogTitle && !thinkClosed) cogTitle.textContent = `Executing ${payload.organ} on CPU (0 MB VRAM)...`;
+          setFluidHud('ORGAN', `${payload.organ} (CPU 0 MB VRAM)`);
           bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Verifying deterministic receipt (${escHtml(payload.organ)})...</div>`;
         } else if (ev === 'organ_result') {
           ensureCogBuffer(false);
@@ -2091,7 +2125,9 @@ async function sendMessage() {
           }
           const nrOn = document.getElementById('neuralResToggle')?.checked !== false;
           if (nrOn && typeof payload.h_bits === 'number') {
+            lastLiveHBits = payload.h_bits;
             aMsg.classList.toggle('high-entropy-pulse', payload.h_bits >= 1.35);
+            setFluidHud(null, null, { hBits: payload.h_bits });
           }
         } else if (ev === 'active_inquiry') {
           if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ60_ActiveInquiry', 'firing');
@@ -2156,8 +2192,20 @@ async function sendMessage() {
         } else if (ev === 'token') {
           if (typeof emitBioSpark === 'function') emitBioSpark('token');
           foldCogBuffer();
+          streamTokCount += 1;
+          const nowMs = performance.now();
+          if (!streamFirstTokMs) streamFirstTokMs = nowMs;
+          const liveTokS = streamTokCount > 2 ? (streamTokCount / Math.max(0.08, (nowMs - streamFirstTokMs) / 1000)) : 0;
+          if (liveTokS > 0 && nowMs - lastVelEmitMs >= 140) {
+            lastVelEmitMs = nowMs;
+            setFluidHud('STREAM', `${streamTokCount}t live`, { tokS: liveTokS, hBits: lastLiveHBits });
+            if (window.OrganismEventBus) {
+              window.OrganismEventBus.emit('bio:token_velocity', { tok_s: liveTokS, h_bits: lastLiveHBits, tokens: streamTokCount });
+            }
+          }
           fullReply += payload.text; scheduleRender();
         } else if (ev === 'done') {
+          setFluidHud('SEAL', 'Merkle Verified', { tokS: payload.tok_s ?? null });
           setCogPhase('seal');
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('seal');
           if (typeof syncLivingOrganism === 'function') syncLivingOrganism(payload);
@@ -3196,7 +3244,7 @@ async function refreshPulseLens() {
         `<div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${diskPct.toFixed(0)}%"></div></div>` +
       `</div>` +
       `<div class="pulse-card">` +
-        `<h4><span>64D Cognitive Bus &amp; Prompt Diet</span><span class="pill SPEED">${bus.avg_encode_us ?? 0} us</span></h4>` +
+        `<h4><span>64D Cognitive Bus &amp; Prompt Diet</span><span class="pill SPEED">${bus.avg_encode_us ?? 0} &micro;s</span></h4>` +
         `<div>Static Prompt: <strong>${diet.static_sys_tokens_est ?? 711}t</strong> (-82.7%) | Dynamic: +${diet.dynamic_schema_tokens_est ?? 0}t</div>` +
         `<div>Frames: ${bus.frames_encoded ?? 0} | Claim Audit Catches: ${d.claim_audits_caught_total ?? 0}</div>` +
       `</div>` +

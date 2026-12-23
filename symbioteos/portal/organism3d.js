@@ -296,6 +296,9 @@ function setBioPipelineStep(step) {
 
 function setOrganismMode(m) {
   bioState.mode = m;
+  bioState.hoveredKey = null;
+  const hoverTip = document.getElementById('bioHoverTip');
+  if (hoverTip) hoverTip.classList.remove('show');
   document.querySelectorAll('.org-mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.orgmode === m));
   const scrub = document.getElementById('xrayScrubberDock');
   const cymDock = document.getElementById('cymReadoutDock');
@@ -750,13 +753,61 @@ function openBioActuator(title, bodyText, actions) {
     aEl.appendChild(btn);
   });
   card.classList.add('open');
+  const tmri = document.getElementById('tokenMriOverlay');
+  if (tmri) tmri.classList.add('actuator-open');
 }
 function closeBioActuator() {
   const card = document.getElementById('bioActuatorCard');
   if (card) card.classList.remove('open');
+  const tmri = document.getElementById('tokenMriOverlay');
+  if (tmri) tmri.classList.remove('actuator-open');
+}
+function actuateStagePill(kind) {
+  if (kind === 'governor') {
+    const g = bioState.lastGovSnap || {};
+    const pf = g.last_preflight_ms || {};
+    openBioActuator(
+      'Organ 63 · Z13 Silicon Metabolism Governor',
+      `Profile: ${bioState.governorProfile || 'AC_TURBO'} | Power: ${g.power_label || (bioState.onAc ? 'AC POWER' : 'BATTERY')} (${bioState.batteryPct ?? '--'}%)\nHardware: AMD Ryzen AI MAX+ 395 | Radeon 8060S (64 GB VRAM) | 50 TOPS XDNA 2 NPU\nPre-flight Overlap: Mamba ${pf.mamba_ms ?? '--'}ms || Qwen4 Emb ${pf.qwen4_emb_ms ?? '--'}ms (saved ${pf.overlap_saved_ms ?? 0}ms)`,
+      [
+        { label: 'Open Pulse HUD', onClick: () => { closeBioActuator(); if (typeof togglePulseLens === 'function') togglePulseLens(true); } },
+        { label: '3D Organism', onClick: () => { setOrganismMode('organism'); closeBioActuator(); } },
+      ]
+    );
+    return;
+  }
+  if (kind === 'organ64') {
+    const p = bioState.o64Probs || {};
+    const snap = bioState.lastO64Snap || {};
+    const tv = snap.temporal_validation || {};
+    const aurocTxt = tv.auroc != null ? Number(tv.auroc).toFixed(4) : 'collecting';
+    const actTxt = (bioState.o64Actions || []).join(', ') || 'none';
+    openBioActuator(
+      `Organ 64 · 56D Activation Probe (${bioState.o64Mode || 'LIVE_PRE_ARM'})`,
+      `Verified Turns: N=${bioState.o64N ?? 0}/${bioState.o64MinN ?? 40} | Regime: ${bioState.o64Regime || 'VERIFIED_CALM'} | Temporal AUROC: ${aurocTxt}\nHeads: compute=${Number(p.compute_or_logic_slip || 0).toFixed(2)} | cite=${Number(p.citation_or_bias_bluff || 0).toFixed(2)} | self=${Number(p.self_arch_or_identity_drift || 0).toFixed(2)} | overconf=${Number(p.unverified_domain_overconfidence || 0).toFixed(2)}\nPre-Arm Actions: ${actTxt}`,
+      [
+        { label: 'Audit Organ 64 Live', onClick: () => { closeBioActuator(); if (typeof usePrompt === 'function') usePrompt('Invoke Organ64_ActivationProbe right now and report my 56D probe status, temporal AUROC, and pre-arm gate.'); } },
+        { label: 'Open Pulse HUD', onClick: () => { closeBioActuator(); if (typeof togglePulseLens === 'function') togglePulseLens(true); } },
+      ]
+    );
+    return;
+  }
+  if (kind === 'sheaf') {
+    setOrganismMode('sheaf');
+    const edgesTxt = (bioState.sheafEdges || []).slice(0, 5).map((e) => `${e.edge}: E=${Number(e.energy || 0).toFixed(3)}`).join(' | ');
+    openBioActuator(
+      `Cellular Sheaf · ${bioState.sheafVerdict || 'HARMONIC_CONSENSUS'}`,
+      `Total Sheaf Energy: E=${Number(bioState.sheafEnergy || 0).toFixed(4)} | H1 Persistence: ${bioState.h1Persistence || 0}t | Agree: ${Math.round((bioState.agreeJs || 1) * 100)}%\n${edgesTxt || 'Harmonic consensus across all 7 cross-species stalk edges.'}`,
+      [
+        { label: 'Audit Telemetry (O30)', onClick: () => { closeBioActuator(); if (typeof usePrompt === 'function') usePrompt('Invoke Organ30_TelemetryAudit to audit my live sheaf and Merkle consistency.'); } },
+        { label: '3D Organism', onClick: () => { setOrganismMode('organism'); closeBioActuator(); } },
+      ]
+    );
+  }
 }
 window.openBioActuator = openBioActuator;
 window.closeBioActuator = closeBioActuator;
+window.actuateStagePill = actuateStagePill;
 
 function _distToSegment(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1, dy = y2 - y1;
@@ -2095,18 +2146,19 @@ function drawBioWaveform(t) {
   const isImmune = bioState.theme === 'immune' || bioState.wireHijack || bioState.sheafVerdict === 'H1_OBSTRUCTION';
 
   // Gentle parallax coupling to the 3D Organism's live yaw so both share one holographic stage
-  const parallax = Math.sin(bioState.yaw) * 14;
+  const parallax = Math.sin(bioState.yaw) * 10;
   const vpX = cw * 0.5 + parallax;
-  const yTop = 10;
-  const yBot = ch - 6;
+  const yTop = 14;
+  const yBot = ch - 8;
 
   // Helper: map normalized (u in [0,1], depth d in [0=front..1=back], amp v in [0..1]) -> 3D perspective (x, y)
+  // Inset horizontally by 14px so leading-edge plasma glow stays crisply inside the canvas frame!
   const proj3D = (u, d, v) => {
     const persp = 1.0 - d * 0.24; // foreshortening toward back horizon
-    const halfSpan = cw * 0.485 * persp;
+    const halfSpan = Math.max(40, (cw - 28) * 0.485) * persp;
     const x = vpX + (u - 0.5) * 2.0 * halfSpan;
-    const floorY = yBot - d * (ch * 0.36);
-    const lift = v * (ch * 0.50) * (1.0 - d * 0.22);
+    const floorY = yBot - d * (ch * 0.35);
+    const lift = v * (ch * 0.46) * (1.0 - d * 0.22);
     return { x, y: floorY - lift, floorY, persp };
   };
 
@@ -2335,6 +2387,17 @@ if (window.OrganismEventBus) {
   });
   window.OrganismEventBus.on('bio:pipeline', (p) => {
     if (typeof setBioPipelineStep === 'function') setBioPipelineStep(p.step || 0);
+  });
+  window.OrganismEventBus.on('bio:token_velocity', (p) => {
+    if (!p || typeof bioState === 'undefined') return;
+    bioState.fluidTokS = Number(p.tok_s || 0);
+    bioState.fluidEntropy = Number(p.h_bits || 0);
+    bioState.typingPulse = Math.min(1.0, Math.max(bioState.typingPulse || 0, Math.min(0.65, (p.tok_s || 0) / 80)));
+    const vl = document.getElementById('bioVitalLeft');
+    if (vl && p.tok_s > 0) {
+      const hTxt = p.h_bits != null ? ` · H=${Number(p.h_bits).toFixed(2)}b` : '';
+      vl.textContent = `Symbiosis: ${bioState.crossState} · Stream ${Number(p.tok_s).toFixed(1)} tok/s${hTxt} · O64 ${bioState.o64Regime || 'CALM'}`;
+    }
   });
 }
 

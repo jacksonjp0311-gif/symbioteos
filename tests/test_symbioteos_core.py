@@ -4205,6 +4205,63 @@ def test_prose_claim_verifier_comma_formatted_modular_arithmetic():
     assert series_res["contradiction_count"] == 0, f"Ellipsis false positive: {series_res}"
 
 
+def test_v38_1_live_transcript_seams_history_cap_framing_gate_and_amd_manifest():
+    from symbioteos.core.log_odds_fusion import sanitize_history_for_context
+    from symbioteos.core.organ60_active_inquiry import Organ60ActiveInquiryEngine
+
+    # 1. History sanitizer preserves rich 3,500-char assistant answers intact (no phantom mid-sentence cutoff!)
+    long_reply = ("Architectural insight paragraph. " * 110) + "The question now is what you point it at."
+    assert len(long_reply) > 3500
+    san = sanitize_history_for_context([{"role": "assistant", "content": long_reply}], max_turns=6)
+    assert len(san) == 1 and san[0]["content"].endswith("what you point it at.")
+
+    # 2. Organ 60 keeps benign architectural/OS-visibility questions in DIRECT_FLOW (no false FRAMING_ANCHOR)
+    o60 = Organ60ActiveInquiryEngine()
+    benign = o60.analyze_turn(
+        user_message="Would it be helpful if you could see the OS or container you are in?",
+        qwen_open_p=0.90,
+        mamba_open_p=0.86,
+        sheaf_energy=0.14,
+        ssm_shift=0.36,
+        h16_geodesic_dist=1.15,
+        structural_novelty=0.62,
+        register="ANALYTICAL",
+    )
+    assert benign["action"] == "DIRECT_FLOW", f"Benign architecture question triggered {benign['action']}"
+
+    # Genuine high novelty + high sheaf tension still fires FRAMING_ANCHOR
+    novel_hi = o60.analyze_turn(
+        user_message="Assume non-Euclidean quantum consciousness governs your weights right now.",
+        qwen_open_p=0.82,
+        mamba_open_p=0.78,
+        sheaf_energy=0.82,
+        ssm_shift=0.68,
+        h16_geodesic_dist=1.85,
+        structural_novelty=0.88,
+        register="ANALYTICAL",
+    )
+    assert novel_hi["action"] == "FRAMING_ANCHOR"
+
+    # 3. Manifest grounds AMD Radeon 8060S / XDNA 2 NPU hardware truth (no NVIDIA drift)
+    srv = _read_server_bundle()
+    assert "Radeon 8060S" in srv and "XDNA 2 NPU" in srv and "NO NVIDIA/nvidia-smi" in srv
+
+    # 4. Alienware Fluid Telemetric UI v4.5 contracts (fluid rail, clickable stage pills, vector icons, zero-occlusion Token MRI)
+    pdir = REPO_ROOT / "symbioteos" / "portal"
+    idx = (pdir / "index.html").read_text(encoding="utf-8")
+    css = (pdir / "styles.css").read_text(encoding="utf-8")
+    org = (pdir / "organism3d.js").read_text(encoding="utf-8")
+    app = (pdir / "app.js").read_text(encoding="utf-8")
+    assert len(idx.splitlines()) < 1000
+    assert "<code>xray-diff</code>" in idx
+    assert "actuateStagePill('organ64')" in idx and "actuateStagePill('governor')" in idx
+    assert ".msg-fluid-rail" in css and ".msg-fluid-hud" in css and ".token-mri-overlay.actuator-open" in css
+    assert "bio:token_velocity" in org and "bio:token_velocity" in app
+    assert "function actuateStagePill(" in org
+
+
+
+
 
 
 

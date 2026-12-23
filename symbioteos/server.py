@@ -1388,8 +1388,8 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                 "O57=128t Mid-Stream Trajectory Foresight, O58=Verified Missions (NOT self-model!), "
                 "O59=Idle Cognitive Branch Pre-Warmer + Law 38 Sheaf-Actuated Temp Cooling, "
                 "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
-                "O63=Z13 Adaptive Power/Thermal Governor (powrprof+Battery/AC+Watchdog), "
-                "O64=56D Activation-to-Failure Relational Probe (N>=40 pre-arm gate, temporal AUROC)."
+                "O63=Z13 Adaptive Power/Thermal Governor (ROG Flow Z13: AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), "
+                "O64=56D Activation-to-Failure Relational Probe (N>=40 pre-arm, temporal AUROC 0.7895; v38.0 verified: 48/50=96% Epistemic Crucible, 6 dormant-on-demand pruned organs, 24 OVIP bundles)."
             )
             prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
             if prev_t:
@@ -1415,7 +1415,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v35.0 Law 39 Active Inquiry + Law 38 Actuated Sheaf + H^16 Episodic Recall + Outcome-Grounded Calibrator + Organ 59/60 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v38.0 Law 39 Active Inquiry + Law 38 Actuated Sheaf + H^16 Episodic Recall + Outcome-Grounded Calibrator + Organ 59/60/63/64 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "

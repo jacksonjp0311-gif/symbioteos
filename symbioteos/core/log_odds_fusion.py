@@ -92,7 +92,14 @@ def sanitize_history_for_context(history: list[dict[str, str]], max_turns: int =
         c = _LIVE_TELEMETRY_BLOCK_RE.sub("[Prior turn telemetry archived in Merkle DAG]\n", content)
         if role == "assistant":
             c, _ = strip_spoofed_receipt_banners(c)
-        c = c.strip()[:2000]
+        c = c.strip()
+        if len(c) > 6000:
+            cut = c[:6000]
+            best_end = max(cut.rfind("\n\n"), cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+            if best_end >= 4200:
+                c = cut[: best_end + 1].rstrip()
+            else:
+                c = cut.rsplit(" ", 1)[0].rstrip()
         if c:
             if had_tel and "[Prior turn telemetry archived in Merkle DAG]" not in c:
                 c = c + "\n[Prior turn telemetry archived in Merkle DAG]"

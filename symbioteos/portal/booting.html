@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#050810" />
   <title>SymbioteOS v39.0 | Initializing Tri-Species Neural Sanctuary</title>
   <link rel="icon" href="/favicon.ico" />
   <style>
@@ -28,9 +29,9 @@
         radial-gradient(760px 460px at 22% 20%, rgba(0, 245, 196, 0.11), transparent 70%),
         radial-gradient(640px 420px at 78% 76%, rgba(56, 189, 248, 0.12), transparent 70%),
         radial-gradient(480px 360px at 72% 22%, rgba(245, 158, 11, 0.08), transparent 70%);
-      transition: opacity 0.24s ease;
+      transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1), transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), filter 0.36s ease;
     }
-    body.entering { opacity: 0; }
+    body.entering { opacity: 0; transform: scale(1.07); filter: blur(6px); }
     .shell {
       position: relative; width: min(560px, 92vw); padding: 30px 32px 26px;
       border-radius: 22px; background: var(--panel);
@@ -113,8 +114,8 @@
       <canvas id="bootNucleus" width="184" height="184"></canvas>
       <div class="title-block">
         <div class="kicker" id="kickerTxt">SYMBIOTEOS v39.0 · PARALLEL TRI-SPECIES BOOT</div>
-        <h1>Waking Neural Sanctuary</h1>
-        <div class="sub">Exclusive GPU Qwen4-35B and air-gapped CPU Mamba-370M are booting concurrently in silent mode.</div>
+        <h1>Waking Tri-Species Organism</h1>
+        <div class="sub">Exclusive GPU Qwen4-35B, air-gapped CPU Mamba-370M, and 50 TOPS AMD XDNA 2 NPU are coming online concurrently.</div>
       </div>
     </div>
 
@@ -217,6 +218,18 @@
         ctx.beginPath(); ctx.arc(50 * Math.cos(3.1), 50 * Math.sin(3.1), 4, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
 
+        // 3rd orbital Ultraviolet XDNA 2 NPU arc (v39.0)
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(t * spd * 0.78 + 1.2);
+        ctx.strokeStyle = isErr ? '#fb7185' : '#c084fc';
+        ctx.lineWidth = 2.1;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(0, 0, 61, -1.2, 1.45); ctx.stroke();
+        ctx.fillStyle = '#f5d0fe';
+        ctx.beginPath(); ctx.arc(61 * Math.cos(1.45), 61 * Math.sin(1.45), 3.6, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
         // Progress halo ring
         ctx.strokeStyle = isReady ? '#00f5c4' : 'rgba(167, 139, 250, 0.72)';
         ctx.lineWidth = 2.2;
@@ -239,7 +252,7 @@
     })();
 
     function renderBoot(d) {
-      if (d.version) kickerTxt.textContent = `SYMBIOTEOS v${d.version} · PARALLEL DUAL-SPECIES BOOT`;
+      if (d.version) kickerTxt.textContent = `SYMBIOTEOS v${d.version} · PARALLEL TRI-SPECIES AWAKENING`;
       livePct = Number(d.progress_pct || livePct);
       progFill.style.width = `${Math.max(6, Math.min(100, livePct))}%`;
       phaseLabel.textContent = String(d.phase || 'BOOTING').replace(/_/g, ' ');

@@ -3,11 +3,24 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#050810" />
 <title>SymbioteOS v39.0 | Tri-Species XDNA 2 NPU, Organ 65 Hybrid RAG &amp; Living Organism v5</title>
 <link rel="icon" href="/favicon.ico" />
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
+<body class="awaken-active">
+<div class="bio-awaken-overlay" id="bioAwakenOverlay" aria-hidden="true">
+  <canvas id="awakenCanvas"></canvas>
+  <div class="bio-awaken-hud">
+    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v39.0 · ORGANISM AWAKENING</div>
+    <div class="awaken-sub" id="awakenSub">IGNITING GPU QWEN4 · CPU MAMBA · NPU XDNA 2</div>
+    <div class="awaken-lanes">
+      <span class="awaken-pill gpu" id="awakenGpu">GPU QWEN4</span>
+      <span class="awaken-pill cpu" id="awakenCpu">CPU MAMBA</span>
+      <span class="awaken-pill npu" id="awakenNpu">NPU XDNA 2</span>
+    </div>
+  </div>
+</div>
 <canvas id="nutrientFlowCanvas" aria-hidden="true"></canvas>
 <div class="app">
   <!-- TOP GLASS COCKPIT BAR -->
@@ -53,6 +66,7 @@
         <div class="theme-popover" id="themePopover"></div>
       </div>
       <button class="ghost-btn" onclick="newSession()">New Chat</button>
+      <button class="icon-btn fs-btn" id="btnAlienFs" onclick="toggleAlienwareFullscreen()" title="Toggle Edge-to-Edge Alienware Fullscreen (F11)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
     </div>
   </header>
 

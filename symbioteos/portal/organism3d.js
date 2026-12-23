@@ -223,6 +223,8 @@ const bioState = {
   lastRagSnap: null,
   lastWitnessSnap: null,
   lastWhisperSnap: null,
+  awakenBloom: 1.0,
+  awakenSpinBoost: 0.0,
   tokenRecentForks: [],
   tokenMriSummary: null,
   law33Mri: null,
@@ -1331,7 +1333,12 @@ function drawLivingOrganism(t) {
 
   const cx = cw * 0.5 + (bioState.nutrientLeanX || 0) * 6.5;
   const cy = ch * 0.48 + (bioState.nutrientLeanY || 0) * 4.5;
-  const R = Math.min(cw, ch) * 0.295;
+  if (bioState.awakenBloom < 0.999) bioState.awakenBloom += (1.0 - bioState.awakenBloom) * 0.075;
+  if (bioState.awakenSpinBoost > 0.001) {
+    bioState.yaw += bioState.awakenSpinBoost;
+    bioState.awakenSpinBoost *= 0.945;
+  }
+  const R = Math.min(cw, ch) * 0.295 * (0.64 + 0.36 * bioState.awakenBloom);
   const fov = R * 3.5;
   const cyaw = Math.cos(bioState.yaw), syaw = Math.sin(bioState.yaw);
   const cpitch = Math.cos(bioState.pitch), spitch = Math.sin(bioState.pitch);
@@ -2548,7 +2555,193 @@ if (window.OrganismEventBus) {
     if (Array.isArray(p.bins)) bioState.npuVoiceBins = p.bins;
     bioState.npuPulse = Math.min(1.0, Math.max(bioState.npuPulse || 0.25, 0.55 + bioState.npuVoiceLevel * 0.45));
   });
+  window.OrganismEventBus.on('bio:awaken', () => {
+    if (typeof bioState === 'undefined') return;
+    bioState.awakenBloom = 0.25;
+    bioState.awakenSpinBoost = 0.065;
+    bioState.npuPulse = 1.0;
+    bioState.rings.push({ r: 0.08, alpha: 0.96, color: '#00f5c4' });
+    bioState.rings.push({ r: 0.22, alpha: 0.88, color: '#38bdf8' });
+    bioState.rings.push({ r: 0.36, alpha: 0.90, color: '#e879f9' });
+    if (typeof emitBioSpark === 'function') {
+      for (let i = 0; i < 18; i++) emitBioSpark(i % 3 === 0 ? 'organ' : (i % 2 === 0 ? 'token' : 'thought'));
+    }
+  });
 }
+
+/* ---------- v39.0 Integrated Alienware Fullscreen Toggle + Tri-Species Awakening Sequence ---------- */
+function toggleAlienwareFullscreen() {
+  try {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  } catch (_) {}
+}
+window.toggleAlienwareFullscreen = toggleAlienwareFullscreen;
+document.addEventListener('fullscreenchange', () => {
+  const b = document.getElementById('btnAlienFs');
+  if (b) b.classList.toggle('active', Boolean(document.fullscreenElement));
+});
+
+(function runOrganismAwakeningSequence() {
+  const overlay = document.getElementById('bioAwakenOverlay');
+  const cv = document.getElementById('awakenCanvas');
+  try {
+    const isStandaloneApp = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    if ((isStandaloneApp || window.toolbar?.visible === false) && window.screen && window.outerWidth < window.screen.availWidth * 0.92) {
+      window.moveTo(0, 0);
+      window.resizeTo(window.screen.availWidth, window.screen.availHeight);
+    }
+  } catch (_) {}
+
+  if (!overlay || !cv) {
+    document.body.classList.remove('awaken-active');
+    return;
+  }
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    overlay.classList.add('done');
+    document.body.classList.remove('awaken-active');
+    return;
+  }
+
+  const gpuP = document.getElementById('awakenGpu');
+  const cpuP = document.getElementById('awakenCpu');
+  const npuP = document.getElementById('awakenNpu');
+  const subEl = document.getElementById('awakenSub');
+  const t0 = performance.now();
+  const totalMs = 1520;
+  let finished = false;
+  let rafId = 0;
+
+  const finishAwaken = () => {
+    if (finished) return;
+    finished = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    document.body.classList.add('awaken-entering');
+    overlay.classList.add('dissolving');
+    if (window.OrganismEventBus) window.OrganismEventBus.emit('bio:awaken', { ts: Date.now() });
+    setTimeout(() => {
+      overlay.classList.add('done');
+      document.body.classList.remove('awaken-active', 'awaken-entering');
+    }, 620);
+  };
+
+  overlay.addEventListener('click', finishAwaken, { once: true });
+  window.addEventListener('keydown', finishAwaken, { once: true });
+
+  const tendrils = Array.from({ length: 18 }, (_, i) => ({
+    ang: (i / 18) * Math.PI * 2 + (i % 2) * 0.14,
+    phase: i * 0.7,
+    len: 0.65 + (i % 4) * 0.14,
+    col: i % 3 === 0 ? '#00f5c4' : (i % 3 === 1 ? '#38bdf8' : '#c084fc'),
+  }));
+
+  function drawAwakenFrame(now) {
+    if (finished) return;
+    const elapsed = now - t0;
+    const p = Math.max(0, Math.min(1, elapsed / totalMs));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth || 1440;
+    const h = window.innerHeight || 900;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const ctx = cv.getContext('2d');
+    if (!ctx) { finishAwaken(); return; }
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.5;
+    const cy = h * 0.44;
+    const maxR = Math.min(w, h) * 0.25;
+    const easeOut = 1 - Math.pow(1 - Math.min(1, p * 1.25), 3);
+
+    if (p >= 0.18 && gpuP) gpuP.classList.add('lit');
+    if (p >= 0.40 && cpuP) cpuP.classList.add('lit');
+    if (p >= 0.60 && npuP) npuP.classList.add('lit');
+    if (p >= 0.64 && subEl) subEl.textContent = 'TRI-SPECIES RESONANCE LOCKED · ENTERING SANCTUARY';
+
+    const auraR = maxR * (0.28 + easeOut * 1.55);
+    const ag = ctx.createRadialGradient(cx, cy, 2, cx, cy, auraR);
+    ag.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+    ag.addColorStop(0.16, 'rgba(0, 245, 196, 0.42)');
+    ag.addColorStop(0.46, 'rgba(56, 189, 248, 0.20)');
+    ag.addColorStop(0.75, 'rgba(192, 132, 252, 0.12)');
+    ag.addColorStop(1, 'transparent');
+    ctx.fillStyle = ag;
+    ctx.beginPath(); ctx.arc(cx, cy, auraR, 0, Math.PI * 2); ctx.fill();
+
+    tendrils.forEach((td) => {
+      const reach = maxR * td.len * Math.min(1.15, easeOut * 1.25);
+      const a = td.ang + p * 0.42;
+      const midR = reach * 0.52;
+      const bend = Math.sin(p * 6.5 + td.phase) * 26 * easeOut;
+      const mx = cx + Math.cos(a) * midR - Math.sin(a) * bend;
+      const my = cy + Math.sin(a) * midR + Math.cos(a) * bend;
+      const ex = cx + Math.cos(a) * reach;
+      const ey = cy + Math.sin(a) * reach;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.quadraticCurveTo(mx, my, ex, ey);
+      ctx.strokeStyle = td.col + '88';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ex, ey, 2.4 * easeOut, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffffcc';
+      ctx.fill();
+    });
+
+    const rings = [
+      { start: 0.08, rad: maxR * 0.56, col: '#00f5c4', w: 2.2, tiltY: 1.0, rot: p * 1.9 },
+      { start: 0.28, rad: maxR * 0.84, col: '#38bdf8', w: 1.9, tiltY: 0.66, rot: -p * 2.4 },
+      { start: 0.46, rad: maxR * 1.10, col: '#e879f9', w: 1.8, tiltY: 0.52, rot: p * 1.6 + 0.9 },
+    ];
+    rings.forEach((rg) => {
+      const rp = Math.max(0, Math.min(1, (p - rg.start) / 0.45));
+      if (rp <= 0) return;
+      const rEase = 1 - Math.pow(1 - rp, 3);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rg.rot);
+      ctx.scale(1, rg.tiltY);
+      ctx.beginPath();
+      ctx.arc(0, 0, rg.rad * (0.25 + 0.75 * rEase), 0, Math.PI * 2);
+      ctx.strokeStyle = rg.col + 'cc';
+      ctx.lineWidth = rg.w;
+      ctx.shadowColor = rg.col;
+      ctx.shadowBlur = 14;
+      ctx.stroke();
+      const orbX = rg.rad * (0.25 + 0.75 * rEase);
+      ctx.beginPath();
+      ctx.arc(orbX, 0, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+    });
+
+    const coreR = 6 + easeOut * 16 + Math.sin(elapsed * 0.012) * 2.5;
+    const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, coreR * 1.8);
+    cg.addColorStop(0, '#ffffff');
+    cg.addColorStop(0.42, '#00f5c4ee');
+    cg.addColorStop(1, 'transparent');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.arc(cx, cy, coreR * 1.8, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+
+    if (elapsed >= totalMs * 0.76) {
+      finishAwaken();
+      return;
+    }
+    rafId = requestAnimationFrame(drawAwakenFrame);
+  }
+  rafId = requestAnimationFrame(drawAwakenFrame);
+})();
 
 if (typeof window.bootSymbiotePortal === 'function') {
   window.bootSymbiotePortal();

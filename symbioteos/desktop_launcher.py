@@ -192,20 +192,118 @@ def _find_app_browser() -> Optional[Path]:
     return None
 
 
+def _ensure_profile_maximized(profile_dir: Path) -> None:
+    """Reset any saved cramped/minimized window placement in the standalone app profile to maximized."""
+    try:
+        pref_path = profile_dir / "Default" / "Preferences"
+        if not pref_path.is_file():
+            return
+        data = json.loads(pref_path.read_text(encoding="utf-8", errors="replace"))
+        if not isinstance(data, dict):
+            return
+        browser_cfg = data.setdefault("browser", {})
+        if isinstance(browser_cfg, dict):
+            wp = browser_cfg.setdefault("window_placement", {})
+            if isinstance(wp, dict):
+                wp["maximized"] = True
+                wp["left"] = 0
+                wp["top"] = 0
+                pref_path.write_text(json.dumps(data), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _snap_symbiote_window_fullscreen(timeout_s: float = 4.0) -> bool:
+    """On Windows, snap any newly opened SymbioteOS standalone browser window cleanly to maximized full-screen."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        SW_RESTORE = 9
+        SW_MAXIMIZE = 3
+        found_hwnds: list[int] = []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def _enum_cb(hwnd: int, _lparam: int) -> bool:
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            ln = user32.GetWindowTextLengthW(hwnd)
+            if ln <= 0:
+                return True
+            buf = ctypes.create_unicode_buffer(ln + 1)
+            user32.GetWindowTextW(hwnd, buf, ln + 1)
+            title = buf.value or ""
+            if "symbioteos" in title.lower():
+                found_hwnds.append(int(hwnd))
+            return True
+
+        deadline = time.monotonic() + max(0.5, float(timeout_s))
+        dwmapi = getattr(ctypes.windll, "dwmapi", None)
+        while time.monotonic() < deadline:
+            found_hwnds.clear()
+            user32.EnumWindows(_enum_cb, 0)
+            if found_hwnds:
+                for hwnd in found_hwnds:
+                    if user32.IsIconic(hwnd):
+                        user32.ShowWindow(hwnd, SW_RESTORE)
+                    user32.ShowWindow(hwnd, SW_MAXIMIZE)
+                    # Style Win11 DWM caption to Alienware obsidian (#050810) + cyan text if user ever exits fullscreen
+                    if dwmapi is not None:
+                        try:
+                            for attr, val in (
+                                (20, 1),           # DWMWA_USE_IMMERSIVE_DARK_MODE
+                                (34, 0x00403014),  # DWMWA_BORDER_COLOR
+                                (35, 0x00100805),  # DWMWA_CAPTION_COLOR (#050810 BGR)
+                                (36, 0x00C4F500),  # DWMWA_TEXT_COLOR (#00f5c4 BGR)
+                            ):
+                                cval = ctypes.c_int(val)
+                                dwmapi.DwmSetWindowAttribute(
+                                    wintypes.HWND(hwnd),
+                                    wintypes.DWORD(attr),
+                                    ctypes.byref(cval),
+                                    ctypes.sizeof(cval),
+                                )
+                        except Exception:
+                            pass
+                    try:
+                        user32.SetForegroundWindow(hwnd)
+                    except Exception:
+                        pass
+                return True
+            time.sleep(0.12)
+    except Exception:
+        pass
+    return False
+
+
 def _open_app_window(url: str) -> None:
     browser = _find_app_browser()
     if browser is not None:
         profile_dir = _data_dir() / "app_profile"
         profile_dir.mkdir(parents=True, exist_ok=True)
+        _ensure_profile_maximized(profile_dir)
         cmd = [
             str(browser),
             f"--app={url}",
             f"--user-data-dir={profile_dir}",
-            "--window-size=1440,900",
+            "--start-fullscreen",
+            "--start-maximized",
+            "--window-position=0,0",
             "--no-first-run",
             "--no-default-browser-check",
         ]
-        subprocess.Popen(cmd, close_fds=True, **silent_subprocess_kwargs(new_process_group=True))
+        spawn_kw: dict = {"close_fds": True}
+        if os.name == "nt":
+            si = subprocess.STARTUPINFO()
+            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            si.wShowWindow = 3  # SW_SHOWMAXIMIZED
+            spawn_kw["startupinfo"] = si
+            spawn_kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+        subprocess.Popen(cmd, **spawn_kw)
+        _snap_symbiote_window_fullscreen(timeout_s=3.5)
     else:
         webbrowser.open(url)
 

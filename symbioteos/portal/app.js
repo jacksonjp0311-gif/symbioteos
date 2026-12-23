@@ -2020,6 +2020,14 @@ async function sendMessage() {
       body: JSON.stringify({ message: text, history, thinking_mode: thinkMode, force_logprobs: (typeof bioState !== 'undefined' && bioState.mode === 'token_mri') }),
       signal: currentAbort.signal,
     });
+    if (!resp.ok) {
+      let errMsg = `HTTP ${resp.status}`;
+      try { const j = await resp.json(); if (j && j.error) errMsg = j.error; } catch (_) {}
+      aMsg.classList.remove('streaming', 'high-entropy-pulse');
+      bodyEl.innerHTML = `<p style="color:#fcd34d">Server returned ${escHtml(errMsg)}. If SymbioteOS just restarted, press Ctrl+Shift+R to refresh your session cleanly.</p>`;
+      microStatus.textContent = `Session notice (${resp.status})`;
+      return;
+    }
     const reader = resp.body.getReader(), decoder = new TextDecoder();
     let buf = '', streamDone = false;
     while (!streamDone) {

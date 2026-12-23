@@ -303,7 +303,52 @@
     transition: background 0.35s var(--ease), color 0.25s var(--ease);
   }
 
-  .app { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+  .app { display: flex; flex-direction: column; height: 100vh; width: 100vw; transition: opacity 0.62s var(--ease), transform 0.72s var(--ease), filter 0.62s var(--ease); }
+  body.awaken-active .app { opacity: 0.14; transform: scale(0.968); filter: blur(5px); }
+  body.awaken-entering .app { opacity: 1; transform: scale(1); filter: blur(0); }
+
+  /* ==================== v39.0 TRI-SPECIES ORGANISM AWAKENING VEIL ==================== */
+  .bio-awaken-overlay {
+    position: fixed; inset: 0; z-index: 120;
+    background: radial-gradient(circle at 50% 48%, rgba(6, 18, 34, 0.92), #02050c 72%);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 1; transform: scale(1); filter: blur(0);
+    transition: opacity 0.58s var(--ease), transform 0.68s var(--ease), filter 0.58s var(--ease);
+    cursor: pointer; user-select: none;
+  }
+  .bio-awaken-overlay.dissolving {
+    opacity: 0; transform: scale(1.14); filter: blur(10px);
+    pointer-events: none;
+  }
+  .bio-awaken-overlay.done { display: none; }
+  #awakenCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  .bio-awaken-hud {
+    position: relative; z-index: 2; margin-top: min(34vh, 270px);
+    display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center;
+    pointer-events: none; padding: 0 18px;
+  }
+  .awaken-kicker {
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.22em;
+    color: #00f5c4; text-shadow: 0 0 18px rgba(0, 245, 196, 0.55);
+  }
+  .awaken-sub {
+    font-family: var(--mono); font-size: 10.2px; letter-spacing: 0.10em; color: #94a3b8;
+  }
+  .awaken-lanes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 2px; }
+  .awaken-pill {
+    font-family: var(--mono); font-size: 9.6px; font-weight: 700; letter-spacing: 0.08em;
+    padding: 3px 10px; border-radius: 99px; opacity: 0.22; transform: translateY(5px);
+    border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(5, 10, 22, 0.78); color: #cbd5e1;
+    transition: opacity 0.34s var(--ease), transform 0.34s var(--ease), box-shadow 0.34s var(--ease), border-color 0.34s var(--ease), color 0.34s var(--ease);
+  }
+  .awaken-pill.lit { opacity: 1; transform: translateY(0); }
+  .awaken-pill.gpu.lit { border-color: rgba(0, 245, 196, 0.68); color: #5eead4; box-shadow: 0 0 16px rgba(0, 245, 196, 0.35); }
+  .awaken-pill.cpu.lit { border-color: rgba(56, 189, 248, 0.68); color: #bae6fd; box-shadow: 0 0 16px rgba(56, 189, 248, 0.35); }
+  .awaken-pill.npu.lit { border-color: rgba(192, 132, 252, 0.76); color: #f5d0fe; box-shadow: 0 0 18px rgba(192, 132, 252, 0.42); }
+  @media (prefers-reduced-motion: reduce) {
+    .bio-awaken-overlay { display: none !important; }
+    body.awaken-active .app { opacity: 1; transform: none; filter: none; }
+  }
 
   /* ==================== TOP GLASS COCKPIT BAR (v16.0 ZERO-OVERLAP FLEX HUD) ==================== */
   .topbar {
@@ -367,6 +412,8 @@
     display: grid; place-items: center; transition: all 0.18s var(--ease); flex-shrink: 0;
   }
   .icon-btn:hover { color: #fff; border-color: var(--border-hi); background: rgba(56, 189, 248, 0.10); }
+  .icon-btn svg { width: 15px; height: 15px; display: block; }
+  .fs-btn.active { color: var(--bio-a, #00f5c4); border-color: var(--bio-border, rgba(0, 245, 196, 0.55)); background: var(--bio-glow, rgba(0, 245, 196, 0.14)); box-shadow: 0 0 12px var(--bio-glow, rgba(0, 245, 196, 0.22)); }
 
   .brand { display: flex; align-items: center; gap: 9px; min-width: 0; cursor: pointer; }
   #miniAura { width: 28px; height: 28px; flex-shrink: 0; }

@@ -3562,7 +3562,7 @@ def test_v36_2_silent_launcher_parallel_boot_and_shutdown_wiring():
     assert "from transformers import" not in top80
 
     boot_html = (REPO_ROOT / "symbioteos" / "portal" / "booting.html").read_text(encoding="utf-8")
-    assert "Waking Neural Sanctuary" in boot_html
+    assert ("Waking Neural Sanctuary" in boot_html or "Waking Tri-Species Organism" in boot_html)
     assert "/api/boot" in boot_html
     assert "bootNucleus" in boot_html
 
@@ -4330,6 +4330,14 @@ def test_v39_tri_species_xdna2_npu_hybrid_rag_whisper_and_bundle_25(tmp_path: Pa
         assert tok in org, f"Missing Living Organism v5 token in organism3d.js: {tok}"
     for tok in ("bio:npu_pulse", "bio:voice_wave", "/api/voice/transcribe", "btnPulseIndexRag"):
         assert tok in app, f"Missing Living Organism v5 token in app.js: {tok}"
+
+    # 5b. Full-screen borderless snap, DWM obsidian titlebar, & Tri-Species Organism Awakening animation contracts
+    dl = (REPO_ROOT / "symbioteos" / "desktop_launcher.py").read_text(encoding="utf-8")
+    assert "--start-fullscreen" in dl and "--start-maximized" in dl and "DwmSetWindowAttribute" in dl
+    assert "_snap_symbiote_window_fullscreen" in dl and "_ensure_profile_maximized" in dl
+    assert 'name="theme-color" content="#050810"' in idx and 'id="btnAlienFs"' in idx
+    assert 'id="bioAwakenOverlay"' in idx and 'id="awakenCanvas"' in idx
+    assert ".bio-awaken-overlay" in css and "runOrganismAwakeningSequence" in org and "toggleAlienwareFullscreen" in org and "bio:awaken" in org
 
     # 6. Paper XLV sealed NPU bench receipt + OVIP Proof Bundle #25 + full 25-bundle corpus pass
     rp = RECEIPTS_DIR / "paper45_v39_xdna2_npu_bench_receipt.json"

@@ -238,7 +238,7 @@ _PRIME_RE = re.compile(
 )
 
 _MOD_EQ_RE = re.compile(
-    r"(?<![A-Za-z0-9_])(\d+(?:\s*[\*\+\-]\s*\d+){0,3})\s*(?:mod|modulo)\s*(\d{1,9})\s*(?:=|==|\u2261)\s*(-?\d{1,9})\b",
+    r"(?<![A-Za-z0-9_,])(\d+(?:,\d{3})*(?:\s*[\*\+\-\u00d7\u00b7\u22c5]\s*\d+(?:,\d{3})*){0,3})\s*(?:mod|modulo)\s*(\d+(?:,\d{3})*)\s*(?:=|==|\u2261)\s*(-?\d+(?:,\d{3})*)\b",
     re.I,
 )
 
@@ -433,9 +433,9 @@ class ProseClaimVerifier:
             if len(checked) >= max_claims:
                 break
             lhs_val = _safe_eval_exact_expr(m.group(1))
-            mod_m = int(m.group(2))
-            rhs_val = int(m.group(3))
-            if lhs_val is None or lhs_val.denominator != 1 or mod_m <= 1:
+            mod_m = int(m.group(2).replace(",", ""))
+            rhs_val = int(m.group(3).replace(",", ""))
+            if lhs_val is None or lhs_val.denominator != 1 or mod_m <= 1 or mod_m > 10**9:
                 continue
             key = f"mod:{m.group(1)}:{mod_m}:{rhs_val}"
             if key in seen_keys:
@@ -467,6 +467,8 @@ class ProseClaimVerifier:
             clause_pre = re.split(r"[,.;:\n]", ctx_pre)[-1]
             ctx_post = txt[m.end() : min(len(txt), m.end() + 18)].lower()
             clause_post = re.split(r"[,.;:\n]", ctx_post)[0]
+            if "..." in ctx_pre or "\u2026" in ctx_pre:
+                continue
             if any(w in clause_pre for w in ("approx", "about ", "roughly", "~", "\u2248", "mod ")):
                 continue
             if any(w in clause_post for w in ("mod ", "remainder", "rem ", "...")):

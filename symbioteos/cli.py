@@ -48,6 +48,26 @@ def cmd_verify_proof(args: argparse.Namespace) -> int:
     if not p.exists():
         print(f"ERROR: proof bundle not found: {p}")
         return 1
+    if p.is_dir():
+        bundles = sorted(p.glob("*.symproof.json"))
+        if not bundles:
+            print(f"ERROR: no .symproof.json bundles found in {p}")
+            return 1
+        all_ok = True
+        rows = []
+        for bp in bundles:
+            bundle = json.loads(bp.read_text(encoding="utf-8"))
+            res = SymProofBundle.verify(bundle, replay_checks=not args.no_replay)
+            if not res.get("ok"):
+                all_ok = False
+            rows.append({
+                "file": bp.name,
+                "ok": bool(res.get("ok")),
+                "sha256_valid": bool(res.get("sha256_valid")),
+                "replays": f"{res.get('deterministic_replays_passed', 0)}/{res.get('deterministic_replays_total', 0)}",
+            })
+        print(json.dumps({"ok": all_ok, "verified": sum(1 for r in rows if r["ok"]), "total": len(rows), "bundles": rows}, indent=2))
+        return 0 if all_ok else 1
     bundle = json.loads(p.read_text(encoding="utf-8"))
     res = SymProofBundle.verify(bundle, replay_checks=not args.no_replay)
     print(json.dumps(res, indent=2))
@@ -66,6 +86,20 @@ def cmd_xray(args: argparse.Namespace) -> int:
         res = xray.get_atlas_summary()
     else:
         res = xray.xray_remote_hf_repo(args.repo, max_layers=args.layers, n_perm=args.n_perm)
+    print(json.dumps(res, indent=2))
+    return 0 if res.get("ok") else 1
+
+
+def cmd_xray_diff(args: argparse.Namespace) -> int:
+    xray = Organ31RouterXRay(REPO_ROOT / "receipts")
+    out_p = Path(args.output).resolve() if args.output else None
+    res = xray.xray_diff_checkpoints(
+        args.model_a,
+        args.model_b,
+        top_k=int(args.top_k),
+        max_layers=int(args.max_layers) if args.max_layers else None,
+        output_path=out_p,
+    )
     print(json.dumps(res, indent=2))
     return 0 if res.get("ok") else 1
 
@@ -172,6 +206,14 @@ def main(argv: list[str] | None = None) -> int:
     p_xr.add_argument("--layers", type=int, default=3)
     p_xr.add_argument("--n-perm", type=int, default=120)
     p_xr.set_defaults(func=cmd_xray)
+
+    p_xd = sub.add_parser("xray-diff", help="Offline Organ 31 MoE router SVD subspace & principal-angle diff across two checkpoints")
+    p_xd.add_argument("model_a", help="Path to checkpoint A (.gguf, shard, directory, or .npz)")
+    p_xd.add_argument("model_b", help="Path to checkpoint B (.gguf, shard, directory, or .npz)")
+    p_xd.add_argument("--top-k", type=int, default=16, help="SVD subspace rank k for principal angles (default 16)")
+    p_xd.add_argument("--max-layers", type=int, default=0, help="Optional cap on matched layers (0 = all layers)")
+    p_xd.add_argument("--output", default=None, help="Optional path to save sealed JSON receipt")
+    p_xd.set_defaults(func=cmd_xray_diff)
 
     p_lab = sub.add_parser("lab-audit", help="Run opt-in offline Overnight Lab Daemon audit (0 silent mutations)")
     p_lab.add_argument("--output", default=None)

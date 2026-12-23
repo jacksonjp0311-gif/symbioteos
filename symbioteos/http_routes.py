@@ -215,7 +215,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "37.0",
+                    "version": "38.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -237,6 +237,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ61_auditor": engine.organ61_auditor.snapshot(),
                     "organ62_lab": engine.organ62_lab.snapshot(),
                     "organ63_governor": engine.organ63_governor.snapshot(),
+                    "organ64_probe": engine.organ64_probe.snapshot(),
+                    "organ_lifecycle": engine.organ_lifecycle.snapshot(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
@@ -417,7 +419,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/inquiry/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "37.0",
+                    "version": "38.0",
                     "organ60_inquiry": engine.organ60_inquiry.snapshot(),
                     "receipt": engine.organ60_inquiry.render_organ_receipt(),
                 })
@@ -425,14 +427,14 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/discovery/templates":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "37.0",
+                    "version": "38.0",
                     **engine.organ62_lab.snapshot(),
                 })
                 return
             if self.path == "/api/actuation/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "37.0",
+                    "version": "38.0",
                     "law38_actuation": engine.law38_sheaf_act.snapshot(),
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
@@ -440,6 +442,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ61_auditor": engine.organ61_auditor.snapshot(),
                     "organ62_lab": engine.organ62_lab.snapshot(),
                     "organ63_governor": engine.organ63_governor.snapshot(),
+                    "organ64_probe": engine.organ64_probe.snapshot(),
+                    "organ_lifecycle": engine.organ_lifecycle.snapshot(),
                     "fast_mamba_scan": fast_mamba_scan_status(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
@@ -450,15 +454,30 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/governor/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "37.0",
+                    "version": "38.0",
                     "organ63_governor": engine.organ63_governor.snapshot(),
                     "receipt": engine.organ63_governor.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/organ64/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "organ64_probe": engine.organ64_probe.snapshot(),
+                    "temporal_validation": engine.organ64_probe.evaluate_temporal_validation(),
+                    "receipt": engine.organ64_probe.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/lifecycle/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "organ_lifecycle": engine.organ_lifecycle.snapshot(),
+                    "governor": engine.organ63_governor.snapshot(),
                 })
                 return
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "37.0",
+                    "version": "38.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
@@ -470,6 +489,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ61_auditor": engine.organ61_auditor.snapshot(),
                     "organ62_lab": engine.organ62_lab.snapshot(),
                     "organ63_governor": engine.organ63_governor.snapshot(),
+                    "organ64_probe": engine.organ64_probe.snapshot(),
+                    "organ_lifecycle": engine.organ_lifecycle.snapshot(),
                     "fast_mamba_scan": fast_mamba_scan_status(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
@@ -1170,6 +1191,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     res = engine.organ56_sleep.record_human_cocalibration(
                         fb_kind, turn_sha=t_sha, domain=dom, note=note
                     )
+                    res["organ64_feedback"] = engine.organ64_probe.record_human_feedback(t_sha, fb_kind)
                     engine._record_dag_hop(
                         "HumanCoCalibration",
                         f"{fb_kind} ({dom})",
@@ -1256,6 +1278,22 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 body = _read_json()
                 res_g = engine.organ63_governor.set_mode(str(body.get("mode", "AUTO")))
                 self._send_json(200 if res_g.get("ok") else 400, res_g)
+                return
+            if self.path == "/api/lifecycle/prune":
+                res_pr = engine.organ_lifecycle.run_ac_gated_pruning_cycle(
+                    governor_snap=engine.organ63_governor.snapshot(),
+                    crucible_receipt_path=REPO / "receipts" / "paper44_v38_epistemic_crucible_50_receipt.json",
+                    self_model_path=MEMORY_DIR / "organ52_self_model.json",
+                    organ64_path=MEMORY_DIR / "organ64_activation_probe.json",
+                )
+                if res_pr.get("ok") and not res_pr.get("deferred"):
+                    engine._record_dag_hop(
+                        "OrganLifecyclePrune",
+                        f"AC_TURBO pruned={len(res_pr.get('demoted_organs', []))}",
+                        f"SHA:{(res_pr.get('ablation') or {}).get('ablation_sha256', '')}",
+                        kind="SYSTEM",
+                    )
+                self._send_json(200, res_pr)
                 return
             if self.path == "/api/boot/retry":
                 self._send_json(200, engine.start_async_boot(force_retry=True))

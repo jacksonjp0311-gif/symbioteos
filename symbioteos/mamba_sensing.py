@@ -77,9 +77,17 @@ def _probe_mpu_cpu(mpu: Law18OODHypersphereMPU | None, h_last: torch.Tensor, tem
         p_val = float(top_p.item())
         quiet_p = float(probs[0].item())
         h_n = F.normalize(h, dim=-1)
-        c_act = mpu.centroids[1:]
-        tau_act = mpu.radii_tau[1:]
-        sims = (h_n @ c_act.t())[0].clamp(-1.0, 1.0)
+        c_all = mpu.centroids
+        tau_all = mpu.radii_tau
+        sims_all = (h_n @ c_all.t())[0].clamp(-1.0, 1.0)
+        slot_margins_15 = [
+            round(float((tau_all[i] - sims_all[i]).item() if i == 0 else (sims_all[i] - tau_all[i]).item()), 4)
+            for i in range(min(15, int(sims_all.numel())))
+        ]
+        while len(slot_margins_15) < 15:
+            slot_margins_15.append(0.0)
+        sims = sims_all[1:]
+        tau_act = tau_all[1:]
         best_rel = int(sims.argmax().item())
         best_organ_idx = best_rel + 1
         nearest_organ = SLOT_NAMES_15[best_organ_idx] if best_organ_idx < len(SLOT_NAMES_15) else f"Slot{best_organ_idx}"
@@ -102,6 +110,7 @@ def _probe_mpu_cpu(mpu: Law18OODHypersphereMPU | None, h_last: torch.Tensor, tem
             "cos_sim": round(best_cos, 4),
             "cos_margin": cos_margin,
             "nearest_organ": nearest_organ,
+            "slot_margins_15": slot_margins_15,
         }
 
 

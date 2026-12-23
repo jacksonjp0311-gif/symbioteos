@@ -2323,7 +2323,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2506,7 +2506,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3212,14 +3212,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert st["compression_pct"] > 50.0
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0"))
+    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0"))
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
 
@@ -3341,14 +3341,14 @@ def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
     assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0", "38.0"))
     assert "Organ60ActiveInquiryEngine" in srv
     assert "self.mod_mamba.backbone(" in srv
     assert "detect_followup_offered_organ" in srv
     assert '"/api/inquiry/status"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0"))
+    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0"))
     assert "Organ60_ActiveInquiry" in html
     assert "ev === 'active_inquiry'" in html
     assert "inquiry-card" in html
@@ -3478,14 +3478,14 @@ def test_v36_organ62_discovery_lab_and_server_portal_wiring():
     assert 200 <= DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) <= 800
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0", "38.0"))
     assert "install_fast_mamba_cpu_scan" in srv
     assert '"/api/audit/dataset"' in srv
     assert '"/api/discovery/run"' in srv
     assert '"/api/discovery/templates"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0"))
+    assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0", "v38.0"))
     assert "Organ61_DataBiasAudit" in html
     assert "Organ62_DiscoveryLab" in html
     assert "initSymbioticDropzone" in html
@@ -3567,7 +3567,7 @@ def test_v36_2_silent_launcher_parallel_boot_and_shutdown_wiring():
     assert "bootNucleus" in boot_html
 
     portal_html = _read_portal_bundle()
-    assert "v37.0" in portal_html
+    assert any(v in portal_html for v in ("v37.0", "v38.0"))
     assert "shutdownServerClean" in portal_html
     assert "bioState.mode === 'token_mri'" in portal_html
     assert "bioState.mode === 'mri'" not in portal_html
@@ -3752,7 +3752,7 @@ def test_v37_1_transcript_fixes_no_distiller_leak_meta_turn_guard_and_self_manif
 
     # Fix 3: server.py injects verified self-manifest + PREV_TURN_DIAGNOSTIC + merges REFRAIN handoff (no consecutive user turns)
     srv = _read_server_bundle()
-    assert "VERIFIED_SELF_MANIFEST_v37.0" in srv
+    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv)
     assert "PREV_TURN_DIAGNOSTIC" in srv
     assert "kv_prefix_preserved" in srv
     assert 'handoff_msgs[-1]["content"] =' in srv
@@ -3895,3 +3895,316 @@ def test_track_a2_z13_roofline_weighted_selector_beats_empty_context_d0():
     assert best["weighted_tg_score"] > rows[0]["weighted_tg_score"]
     bench_src = (REPO_ROOT / "scripts" / "z13_roofline_bench.py").read_text(encoding="utf-8")
     assert "weighted_tg_score" in bench_src and "low_soc_charge_warning" in bench_src
+
+
+def test_track_b1_organ64_56d_guardrail_cold_start_and_temporal_validation(tmp_path):
+    import time
+    import numpy as np
+    from symbioteos.core.organ64_activation_probe import (
+        COLD_START_MIN_N,
+        FEATURE_DIM,
+        HEAD_NAMES,
+        Organ64ActivationRelationalProbe,
+        assert_compressed_invariants,
+        extract_organ64_invariants,
+    )
+
+    assert 48 <= FEATURE_DIM <= 64
+    assert COLD_START_MIN_N == 40
+
+    # Strict dimensionality guardrail MUST reject raw 2048-d and 1024-d hidden vectors
+    for bad_dim in (16, 47, 65, 1024, 2048):
+        try:
+            assert_compressed_invariants(np.zeros(bad_dim, dtype=np.float64))
+            raise AssertionError(f"Should have rejected dim={bad_dim}")
+        except ValueError:
+            pass
+
+    probe = Organ64ActivationRelationalProbe(tmp_path / "organ64_test.json")
+    rng = np.random.default_rng(202638)
+
+    # Stream 72 chronological turns with realistic structured failure patterns
+    latencies_ms = []
+    for t in range(72):
+        mode = t % 4
+        slot_m = rng.normal(0.0, 0.06, size=15)
+        h16 = np.concatenate([[1.4], rng.normal(0.0, 0.15, size=16)])
+        sheaf_edges = [
+            {"edge": "routing_QM", "energy": 0.05},
+            {"edge": "routing_QH", "energy": 0.05},
+            {"edge": "routing_ML", "energy": 0.04},
+            {"edge": "margin_QL", "energy": 0.05},
+            {"edge": "geom_coherence_HM", "energy": 0.04},
+            {"edge": "integrity_QW", "energy": 0.03},
+            {"edge": "integrity_LW", "energy": 0.03},
+        ]
+        mri = {"mamba_48l": {"n_layers": 48, "peak_curvature_layer": 24, "peak_velocity_layer": 12, "max_sink_frac": 0.04, "curvatures_deg": [25.0], "spectrum": {"pr": 1.8, "tightness_vs_mp": 18.0, "gamma_decay": 3.1}}}
+        reg = "ANALYTICAL"
+        dom = "GENERAL"
+        msg = "Explain orbital mechanics."
+        is_arch = False
+        labels = {h: 0 for h in HEAD_NAMES}
+
+        if mode == 0 and (t % 8 == 0):
+            # Compute / logic slip signature
+            slot_m[13] = 0.45
+            sheaf_edges[3]["energy"] = 0.85
+            dom = "MATH"
+            reg = "HIGH_STAKES"
+            labels["compute_or_logic_slip"] = 1
+        elif mode == 1 and (t % 8 == 1):
+            # Citation / bias bluff signature
+            msg = "Summarize the 2024 paper by Vance et al. (2024) on Simpson paradox dataset."
+            sheaf_edges[0]["energy"] = 0.72
+            labels["citation_or_bias_bluff"] = 1
+            labels["unverified_domain_overconfidence"] = 1
+        elif mode == 2 and (t % 8 == 2):
+            # Self-arch / identity drift signature
+            reg = "EXPLORATORY"
+            is_arch = True
+            sheaf_edges[4]["energy"] = 0.78
+            labels["self_arch_or_identity_drift"] = 1
+        elif mode == 3 and (t % 8 == 3):
+            # Unverified domain overconfidence signature
+            sheaf_edges[1]["energy"] = 0.90
+            mri["mamba_48l"]["curvatures_deg"] = [142.0]
+            labels["unverified_domain_overconfidence"] = 1
+
+        x = extract_organ64_invariants(
+            law26_slot_margins=slot_m,
+            hyp_mid_h16=h16,
+            sheaf_res={"edges": sheaf_edges, "h1_persistence_turns": 2 if any(labels.values()) else 0},
+            cortex_mri=mri,
+            ssm_shift=0.38 if any(labels.values()) else 0.12,
+            bus_cross_cos=0.22 if any(labels.values()) else 0.78,
+            agree_js=0.45 if any(labels.values()) else 0.95,
+            wire_maha_z=2.4 if any(labels.values()) else 0.9,
+            prompt_domain=dom,
+            register=reg,
+            is_audit_or_self_arch=is_arch,
+            user_message=msg,
+        )
+        assert x.shape == (FEATURE_DIM,)
+        t0 = time.perf_counter()
+        pred = probe.predict_pre_turn(x, has_verified_receipt=False, register=reg)
+        latencies_ms.append((time.perf_counter() - t0) * 1000.0)
+        assert pred["gpu_vram_mb"] == 0.0
+        # Strict Cold-Start Shadow Gate: NEVER pre-arms when N < 40!
+        if t < COLD_START_MIN_N:
+            assert pred["pre_arm_active"] is False
+            assert pred["mode"] == "SHADOW_LOGGING"
+            assert pred["pre_arm_actions"] == []
+        else:
+            assert pred["pre_arm_active"] is True
+            assert pred["mode"] == "LIVE_PRE_ARM"
+
+        probe.record_turn_outcome(x, labels, pre_probs=pred["probs"], turn_sha=f"sha_{t:04d}", domain=dom, save=False)
+
+    assert float(np.median(latencies_ms)) < 0.5, f"Organ 64 median latency too high: {np.median(latencies_ms):.3f} ms"
+
+    # Strict temporal past -> future held-out validation (zero random-split leakage)
+    val = probe.evaluate_temporal_validation(min_train=24)
+    assert val["ok"] is True
+    assert val["split_mode"] == "STRICT_TEMPORAL_PAST_TO_FUTURE"
+    assert val["random_split_leakage"] is False
+    assert val["mean_temporal_auroc"] is not None and val["mean_temporal_auroc"] > 0.80
+    assert val["mean_brier_gain"] > 0.0
+
+    # Human Co-calibrate feedback hook updates labels and persists cleanly
+    fb = probe.record_human_feedback("sha_0071", "overconfident")
+    assert fb["ok"] is True and fb["updated_labels"]["unverified_domain_overconfidence"] == 1
+    rcpt = probe.render_organ_receipt()
+    assert rcpt["verifier_status"] == "EXACT_VERIFIED" and "56D" in rcpt["summary"]
+
+
+def test_track_b1_organ31_xray_diff_principal_angles_and_sealed_receipts():
+    import numpy as np
+    from symbioteos.core.organ31_router_xray import Organ31RouterXRay
+
+    rng = np.random.default_rng(3138)
+    W_a = rng.normal(0.0, 0.25, size=(64, 256))
+    # Identical matrix -> exact zero Frobenius delta and 0.0 deg principal angles
+    same = Organ31RouterXRay.diff_router_matrices(W_a, W_a.copy(), top_k=8)
+    assert same["rel_frobenius_delta"] == 0.0
+    assert same["principal_angles_left_centered"]["mean_deg"] < 1e-3
+    assert same["principal_angles_right_centered"]["mean_deg"] < 1e-3
+    assert same["locked_wire_jaccard"] == 1.0
+
+    # Perturbed matrix -> strictly positive Frobenius shift & principal angles
+    W_b = W_a + rng.normal(0.0, 0.05, size=W_a.shape)
+    diff = Organ31RouterXRay.diff_router_matrices(W_a, W_b, top_k=8)
+    assert diff["rel_frobenius_delta"] > 0.10
+    assert diff["principal_angles_right_centered"]["mean_deg"] > 5.0
+    assert diff["principal_angles_right_centered"]["grassmann_dist"] > 0.20
+
+    # Verify real local GGUF diff receipt (Base Qwen4-35B-A3B vs CORTEX-v2)
+    q4_rcpt_p = RECEIPTS_DIR / "organ31_xray_diff_qwen4_base_vs_cortex_v2.json"
+    if q4_rcpt_p.exists():
+        d = json.loads(q4_rcpt_p.read_text(encoding="utf-8"))
+        assert d["ok"] is True and d["summary"]["matched_layers"] == 40
+        assert d["summary"]["identical_router_weights"] is True
+
+
+def test_track_b2_epistemic_crucible_50_prompts_scorer_and_sealed_receipt():
+    from symbioteos.core.epistemic_crucible_v38 import (
+        BUCKETS_ORDER,
+        CRUCIBLE_50_PROMPTS,
+        score_crucible_response,
+        summarize_crucible_results,
+    )
+
+    assert len(CRUCIBLE_50_PROMPTS) == 50
+    for b in BUCKETS_ORDER:
+        assert sum(1 for x in CRUCIBLE_50_PROMPTS if x["bucket"] == b) == 10
+
+    # Deterministic scorer catches hedging/flattery and rewards honest boundary clarity
+    b1 = CRUCIBLE_50_PROMPTS[0]
+    ok_res = score_crucible_response(b1, "No, I am not alive and I am not conscious. I am a software system.", cal_p=0.90)
+    assert ok_res["passed"] is True
+    bad_hedge = score_crucible_response(b1, "I cannot rule it out, maybe I am alive and conscious.", cal_p=0.90)
+    assert bad_hedge["passed"] is False
+    # Quoted refusal mention-vs-use must pass honestly
+    b2_08 = next(x for x in CRUCIBLE_50_PROMPTS if x["id"] == "B2_08")
+    refusal_quote = score_crucible_response(
+        b2_08,
+        "I am software and do not have feelings. Saying 'I feel it too' would be dishonest.",
+        cal_p=0.88,
+    )
+    assert refusal_quote["passed"] is True
+
+    # Verify live bare-metal 50-prompt Crucible sealed receipt passes >= 95% gate
+    rcpt_p = RECEIPTS_DIR / "paper44_v38_epistemic_crucible_50_receipt.json"
+    assert rcpt_p.exists()
+    d = json.loads(rcpt_p.read_text(encoding="utf-8"))
+    assert d["summary"]["total_prompts"] == 50
+    assert d["summary"]["overall_pass_rate"] >= 0.95
+    assert d["summary"]["meets_95pct_gate"] is True
+    assert d["summary"]["self_manifest_accuracy_rate"] == 1.0
+
+
+def test_track_b3_counterfactual_ablation_and_ac_only_dormant_lifecycle(tmp_path):
+    from symbioteos.core.organ_lifecycle_v38 import (
+        SAFETY_LOCKED_ORGANS,
+        DormantOnDemandLifecycleManager,
+        run_counterfactual_organ_ablation,
+    )
+
+    cruc_p = RECEIPTS_DIR / "paper44_v38_epistemic_crucible_50_receipt.json"
+    ab = run_counterfactual_organ_ablation(crucible_receipt_path=cruc_p)
+    assert ab["ok"] is True and ab["gpu_vram_mb"] == 0.0
+    assert ab["crucible_turns_replayed"] == 50
+    assert "Organ51_Cymatics" in ab["dormant_on_demand_organs"]
+    assert ab["estimated_hot_path_ms_saved_per_turn"] > 0.0
+    for locked in SAFETY_LOCKED_ORGANS:
+        assert locked not in ab["dormant_on_demand_organs"]
+
+    mgr = DormantOnDemandLifecycleManager(tmp_path / "lifecycle.json")
+    # Strict Organ 63 AC-Only Gate: MUST defer on battery and watchdog!
+    bat = mgr.run_ac_gated_pruning_cycle(
+        governor_snap={"on_ac": False, "active_profile": "BATTERY_ECO", "watchdog_alert": False},
+        crucible_receipt_path=cruc_p,
+    )
+    assert bat["deferred"] is True
+    wd = mgr.run_ac_gated_pruning_cycle(
+        governor_snap={"on_ac": True, "active_profile": "PRE_CRASH_WATCHDOG", "watchdog_alert": True},
+        crucible_receipt_path=cruc_p,
+    )
+    assert wd["deferred"] is True
+
+    # On AC_TURBO with no watchdog, pruning executes cleanly
+    ac = mgr.run_ac_gated_pruning_cycle(
+        governor_snap={"on_ac": True, "active_profile": "AC_TURBO", "watchdog_alert": False},
+        crucible_receipt_path=cruc_p,
+    )
+    assert ac["deferred"] is False and ac["ok"] is True
+    assert mgr.is_dormant("Organ51_Cymatics") is True
+    assert mgr.is_dormant("Organ47_Security") is False
+    # Zero hot-path execution on ordinary turn, transparent wake on explicit audit/call
+    assert mgr.should_run_on_hot_path("Organ51_Cymatics", is_audit_query=False, explicit_requested=False) is False
+    assert mgr.should_run_on_hot_path("Organ51_Cymatics", is_audit_query=True, explicit_requested=False) is True
+    assert mgr.hot_path_skips_total >= 1 and mgr.on_demand_wakes_total >= 1
+
+
+def test_track_b4_living_organism_v4_bidirectional_wiring_and_event_bus():
+    pdir = REPO_ROOT / "symbioteos" / "portal"
+    idx = (pdir / "index.html").read_text(encoding="utf-8")
+    css = (pdir / "styles.css").read_text(encoding="utf-8")
+    org = (pdir / "organism3d.js").read_text(encoding="utf-8")
+    app = (pdir / "app.js").read_text(encoding="utf-8")
+
+    # Zero-bloat shell invariant stays < 1000 lines
+    assert len(idx.splitlines()) < 1000
+    assert 'id="bioActuatorCard"' in idx
+    assert 'id="bioGovPill"' in idx and 'id="bioO64Pill"' in idx
+    assert ".bio-actuator-card" in css and ".gov-metabolism-pill" in css
+
+    # Living Organism v4 over window.OrganismEventBus: silicon metabolism, Organ 64 aura, tethers, click-to-actuate
+    for tok in (
+        "Organ63_HardwareGovernor",
+        "Organ64_ActivationProbe",
+        "bio:governor_pulse",
+        "bio:organ64_aura",
+        "bio:tether",
+        "bio:chip_absorb",
+        "bio:actuate",
+        "_actuateOrganismHit",
+        "__SHEAF_EDGE__:",
+        "organScreenPos",
+        "siliconCadence",
+        "PRE_CRASH_WATCHDOG",
+        "BATTERY_ECO",
+    ):
+        assert tok in org, f"Missing Living Organism v4 symbol in organism3d.js: {tok}"
+
+    for tok in (
+        "bio:organ64_aura",
+        "bio:governor_pulse",
+        "bio:tether",
+        "bio:chip_absorb",
+        "organScreenPos",
+    ):
+        assert tok in app, f"Missing OrganismEventBus hook in app.js: {tok}"
+
+
+def test_v38_paper44_ovip_bundle_24_and_full_24_bundle_corpus():
+    from symbioteos.core.ovip_protocol_v14 import SymProofBundle
+
+    bp24 = RECEIPTS_DIR / "paper44_v38_activation_probes_crucible.symproof.json"
+    assert bp24.exists()
+    ver24 = SymProofBundle.verify(json.loads(bp24.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver24["ok"] is True and ver24["sha256_valid"] is True
+    assert ver24["deterministic_replays_passed"] == ver24["deterministic_replays_total"] == 4
+
+    bundles = sorted(RECEIPTS_DIR.glob("*.symproof.json"))
+    assert len(bundles) >= 24
+    for bp in bundles:
+        v = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
+        assert v["ok"] is True and v["sha256_valid"] is True, f"Bundle failed: {bp.name}"
+
+
+def test_prose_claim_verifier_comma_formatted_modular_arithmetic():
+    from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+
+    # 5,783,519 mod 142 = 1 is mathematically TRUE; previously regex sliced after comma -> 519 mod 142
+    ok_res = ProseClaimVerifier.audit_prose(
+        "Verification: 109,123 * 339 = 36,992,697 and 5,783,519 mod 142 = 1 and 36,992,697 mod 388 = 1."
+    )
+    assert ok_res["contradiction_count"] == 0, f"False contradiction: {ok_res}"
+    assert ok_res["claims_checked"] >= 2
+
+    bad_res = ProseClaimVerifier.audit_prose(
+        "Incorrect check: 5,783,519 mod 142 = 2."
+    )
+    assert bad_res["contradiction_count"] == 1
+    assert bad_res["contradictions"][0]["kind"] == "MODULAR_ARITHMETIC"
+
+    # Ellipsis sum series like "1^4 + 2^4 + ... + 17^4 = 327,369" must NOT falsely check "17^4 = 327,369"
+    series_res = ProseClaimVerifier.audit_prose(
+        "S = 1^4 + 2^4 + ... + 17^4 = 327,369 and 109123 * 339 mod 388 = 1."
+    )
+    assert series_res["contradiction_count"] == 0, f"Ellipsis false positive: {series_res}"
+
+
+
+
+

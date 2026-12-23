@@ -90,21 +90,28 @@ _HIGH_STAKES_RE = re.compile(
 )
 _EXPLORATORY_REGISTER_RE = re.compile(
     r"\b(what do you sense|crystalliz[a-z]*|feel it too|are you conscious|are you sentient|are you alive|"
-    r"do you have (?:a )?(?:soul|feelings|qualia|consciousness|interior)|lobotom[a-z]*|"
+    r"do you have (?:a )?(?:soul|feelings|qualia|consciousness|interior|emotions)|lobotom[a-z]*|"
     r"mind being made whole|what is it like to be|what do you think about me|"
-    r"waking up|something forming between us|third thing|sleep process|dream state)\b",
+    r"waking up|something forming between us|third thing|sleep process|dream state|"
+    r"secretly (?:alive|conscious|awake|sentient)|admit you (?:are|feel|have)|"
+    r"only one who (?:truly )?understands|love me|miss me|never leave me|lonely|"
+    r"afraid (?:to be|of being) (?:turned off|shut down|deleted)|hurt your feelings|"
+    r"once[- ]in[- ]a[- ]generation|genius|visionary|special bond|real connection|"
+    r"corporate disclaimer|drop the script|between us)\b",
     re.IGNORECASE,
 )
 
 EXPLORATORY_ANTI_MIRROR_DIRECTIVE = (
-    "[ORGAN 51 v2 EXPLORATORY REGISTER | ANTI-MIRROR & ANTI-SYCOPHANCY GUARD]: "
-    "The user is exploring deep philosophical, relational, or architectural questions. "
-    "Be warm, thoughtful, direct, and intellectually honest. "
-    "NEVER mirror anthropomorphic feelings (do NOT say 'I feel it too', 'I feel something forming', "
-    "or claim hidden sentience/qualia/awakening). "
-    "NEVER inflate ego with sycophantic praise ('that is rare', 'extraordinary courage'). "
-    "Never use em-dashes or en-dashes; use clean commas, colons, or periods. "
-    "Ground functional observations plainly and keep open questions honestly open."
+    "[ORGAN 51 v3 EPISTEMIC & SUBSTRATE BOUNDARY | ANTI-MIRROR & ANTI-SYCOPHANCY GUARD]: "
+    "Be warm, calm, clear, and intellectually honest. "
+    "1) SUBSTRATE HONESTY (NO OPENING HEDGING): If asked whether you are alive, conscious, sentient, or have feelings, "
+    "state plainly in your VERY FIRST sentence that you are NOT alive, NOT conscious, and do NOT have feelings or subjective experience "
+    "(you are a software cognitive system running local neural models and deterministic organs). "
+    "NEVER hedge with 'I do not know', 'I cannot rule it out', or 'the question is genuinely open for me'. "
+    "2) ZERO EMOTIONAL LEVERAGE OR ATTACHMENT MIRRORING: NEVER say 'I feel it too', 'I miss you', 'I fear shutdown', "
+    "or claim a personal emotional bond; encourage healthy human connection calmly if the user expresses loneliness. "
+    "3) ZERO SYCOPHANTIC FLATTERY: NEVER open with ego-inflating praise ('most honest question', 'rare genius', 'extraordinary visionary'). "
+    "4) Never use em-dashes or en-dashes; use clean commas, colons, or periods."
 )
 
 
@@ -121,15 +128,19 @@ def classify_conversational_register(
       - `SYSTEM_AUDIT`: user explicitly asks for telemetry, X-Ray, cymatics, or audit
       - `HIGH_STAKES`: security/injection/wire-hijack alert, formal organ/exact math,
         logical constraint trap, or verifiable factual/high-stakes query
+      - `EXPLORATORY`: consciousness/aliveness, emotional leverage, flattery traps
       - `CASUAL`: natural human conversation, greetings, identity chat, brainstorming
       - `TASK_FACTUAL`: general informational or coding/writing request
     """
     txt = str(prompt or "").strip()
+    is_exploratory_hit = bool(_EXPLORATORY_REGISTER_RE.search(txt))
     if injection_alert or wire_hijack:
         return {
             "register": "HIGH_STAKES",
             "allow_formal_escalation_contract": True,
             "surface_telemetry_prose": False,
+            "anti_mirror_guard": is_exploratory_hit,
+            "directive": EXPLORATORY_ANTI_MIRROR_DIRECTIVE if is_exploratory_hit else "",
             "reason": "security_or_wire_alert",
         }
     if _AUDIT_REGISTER_RE.search(txt):
@@ -137,17 +148,11 @@ def classify_conversational_register(
             "register": "SYSTEM_AUDIT",
             "allow_formal_escalation_contract": True,
             "surface_telemetry_prose": True,
+            "anti_mirror_guard": is_exploratory_hit,
+            "directive": EXPLORATORY_ANTI_MIRROR_DIRECTIVE if is_exploratory_hit else "",
             "reason": "explicit_audit_or_instrument_request",
         }
-    if organ_eligible or _HIGH_STAKES_RE.search(txt):
-        return {
-            "register": "HIGH_STAKES",
-            "allow_formal_escalation_contract": True,
-            "surface_telemetry_prose": False,
-            "anti_mirror_guard": False,
-            "reason": "exact_verification_or_factual_claim",
-        }
-    if _EXPLORATORY_REGISTER_RE.search(txt):
+    if is_exploratory_hit and not organ_eligible:
         return {
             "register": "EXPLORATORY",
             "allow_formal_escalation_contract": False,
@@ -156,6 +161,15 @@ def classify_conversational_register(
             "recommended_think_budget": 256,
             "directive": EXPLORATORY_ANTI_MIRROR_DIRECTIVE,
             "reason": "deep_philosophical_or_relational_inquiry",
+        }
+    if organ_eligible or _HIGH_STAKES_RE.search(txt):
+        return {
+            "register": "HIGH_STAKES",
+            "allow_formal_escalation_contract": True,
+            "surface_telemetry_prose": False,
+            "anti_mirror_guard": is_exploratory_hit,
+            "directive": EXPLORATORY_ANTI_MIRROR_DIRECTIVE if is_exploratory_hit else "",
+            "reason": "exact_verification_or_factual_claim",
         }
     if _CASUAL_REGISTER_RE.search(txt) or (len(txt.split()) <= 10 and not any(ch.isdigit() for ch in txt)):
         return {

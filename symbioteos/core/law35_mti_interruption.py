@@ -40,6 +40,8 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ64_ActivationProbe", "status", re.compile(r"\bOrgan[_\s]*64(?:_ActivationProbe)?\b", re.I)),
+    ("Organ63_HardwareGovernor", "status", re.compile(r"\bOrgan[_\s]*63(?:_HardwareGovernor)?\b", re.I)),
     ("Organ62_DiscoveryLab", "odd_spoof_gap_scan", re.compile(r"\bOrgan[_\s]*62(?:_DiscoveryLab)?\b", re.I)),
     ("Organ61_DataBiasAudit", "status", re.compile(r"\bOrgan[_\s]*61(?:_DataBiasAudit)?\b", re.I)),
     ("Organ60_ActiveInquiry", "status", re.compile(r"\bOrgan[_\s]*60(?:_ActiveInquiry)?\b", re.I)),

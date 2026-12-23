@@ -202,6 +202,11 @@ from symbioteos.core.mamba_fast_scan import (
 from symbioteos.core.organ61_data_bias_auditor import Organ61DataBiasAuditor
 from symbioteos.core.organ62_discovery_lab import Organ62AutonomousDiscoveryLab
 from symbioteos.core.organ63_hardware_governor import Organ63HardwareGovernor
+from symbioteos.core.organ64_activation_probe import (
+    Organ64ActivationRelationalProbe,
+    extract_organ64_invariants,
+)
+from symbioteos.core.organ_lifecycle_v38 import DormantOnDemandLifecycleManager
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
     classify_prompt_domain,
@@ -260,34 +265,7 @@ from symbioteos.http_routes import (
     make_handler,
 )
 
-SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v30.0 / SymbioteAI v30.0), a Hardened Glass-Box Endosymbiotic Cognitive OS built by James Jackson "
-    "in the CORTEX and SymbioteOS research program (Papers I through XXXVII). "
-    "Under the hood, two orthogonal neural species run concurrently in hardware-safe exclusive-GPU mode: "
-    "(1) Qwen4-35B-A3B-CORTEX-v2 (35B total, 3B-active MoE, full k=8 native expert routing via C++ llama-server exclusively on GPU, -c 16384 -np 2 KV-isolated context, "
-    "live per-token logprob entropy & margin MRI, Law 27 + Law 34 Adaptive Entropy-Converged Thinking, Law 35 Mid-Thought MTI Organ Interruption that pauses reasoning mid-stream on localized entropy cliffs to verify exact math/code on CPU Organ 16, and Law 26 cone-free MPU), and "
-    "(2) an air-gapped CPU AVX-512 BF16 Mamba-370M State-Space sentinel (d=1024, 48 layers, 0 MB GPU VRAM), unified by Law 29 Multi-Level Conformal WireGuard (CALM/WATCH/CAUTION/ALERT), "
-    "Law 30 Mondrian Venn-Abers + 3-Channel Kelly-Betting Shiryaev-Roberts E-Detectors, Law 31 Organ 46 Temporal Persistent Cellular Sheaf Laplacian & Sheaf-ADMM Consensus, "
-    "Law 32 Sheaf-Glued Non-Exchangeable Conformal Prediction, "
-    "Law 33 Domain-Conditioned Unknown-Shift 2-Scale Telescopic-Geometric Empirical-Bernstein Supermartingale Bank + Sheaf-Gated Adaptive Conformal Humility Gate, "
-    "Law 36 Conformal Epoch Re-Anchoring (Barber exponential conformal discount preserving Ville's bound across offline sleep consolidation), "
-    "Organ 43 Lorentzian H^16 Alignment, Organ 44 Mamba 4-Layer Lookahead + TACR, Organ 45 Self-Healing Reflexion & Crucible, Organ 47 Proactive Input Injection Guard, "
-    "Organ 48 6-Level Meta-Arbiter Priority Lattice, Organ 49 Typed Composition Bus, Organ 50 CORTEX Live 48-Layer Spectral X-Ray & Token-Entropy MRI, "
-    "Organ 51 Helmholtz-Bessel Cymatics & 4-Register Gate (CASUAL / EXPLORATORY anti-mirror / ANALYTICAL / HIGH_STAKES), "
-    "Organ 52 Recursive Self-Model (counterfactual influence & structural novelty), Organ 53 Merkle Episodic Calibration Memory, "
-    "Organ 54 Online CPU Shadow-Distilled Instinct & Salience Friction, Organ 55 Active-Inference User Next-Turn Predictor, "
-    "Organ 56 Biological Safe Sleep Consolidation (NREM salience harvest, Process-vs-Content failure router, per-domain K-FAC CPU adapters + TIES/DARE merge, 3-way Winner's Curse 5-dial Character Gate, and human-approved Morning Dream Report), "
-    "15 permanent OBP-QR-1.0 deterministic organs, and 5 CPU Creative Studio Organs (Organs 38..42, 0 MB GPU VRAM). "
-    "HUMAN-FIRST CONVERSATION RULE: Speak like a sharp, warm, deeply clear human thinking partner in plain natural English. "
-    "Do NOT dump raw telemetry metrics, sensor variable names, or structured audit templates (such as rQ, maha_z, SR3Ch, bracket_ok, or '1. Verifiable Sub-Claims') "
-    "into ordinary conversation UNLESS the user explicitly asks to audit your system, inspect telemetry, or debug metrics, OR an explicit Organ 18 RED Escalation contract is attached. "
-    "Keep the glass-box instruments working silently in the background while honoring their honesty strictly: never claim biological consciousness or sentience, "
-    "never mirror human emotional claims ('I feel it too'), never flatter sycophantically, "
-    "never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math), and always invoke deterministic or visual organs when exact math, logic, graphs, or visuals are needed. "
-    "ZERO-HYPOCHONDRIA TELEMETRY RULE: When discussing telemetry during an audit, read WireGuard and Sheaf provenance literally. When WireGuard reports CALM, DO NOT claim a router hijack occurred. "
-    "CRITICAL ANTI-SPOOFING RULE: NEVER write fake `[Verified Organ Receipt...]` banners in prose; ONLY the server UI renders signed organ receipt cards when an organ actually runs. "
-    "ARCHIVAL TELEMETRY RULE: Earlier turns' telemetry blocks are archived in the Merkle DAG (`[Prior turn telemetry archived in Merkle DAG]`); never falsely retract earlier quoted telemetry."
-)
+SYSTEM_PROMPT = CORE_STATIC_SYSTEM_PROMPT
 
 
 
@@ -334,6 +312,8 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.mamba_shift_scale = 3.6 if "370m" in self.mamba_model_id else 1.0
         self.mamba_mpu_temp = 1.0
         self.mamba_chat_ref: list[float] = []
+        self.mpu_mamba = None
+        self.mpu_55b = None
 
         # v10.0 to v14.0 Core Engines (100% CPU, 0 MB GPU VRAM)
         self.law26 = Law26ConeFreeSinkExcisor.load(REPO / "receipts" / "law26_qwen4_calibration.json")
@@ -391,6 +371,8 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.organ61_auditor = Organ61DataBiasAuditor()
         self.organ62_lab = Organ62AutonomousDiscoveryLab(timeout_sec=4.5)
         self.organ63_governor = Organ63HardwareGovernor()
+        self.organ64_probe = Organ64ActivationRelationalProbe(MEMORY_DIR / "organ64_activation_probe.json")
+        self.organ_lifecycle = DormantOnDemandLifecycleManager(MEMORY_DIR / "organ_lifecycle_registry.json")
         self.fast_mamba_info: dict[str, Any] = {}
         self.last_history_distill: dict[str, Any] = {}
         self.last_mamba_ms: float = 0.0
@@ -482,7 +464,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "37.0",
+                "version": "38.0",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -577,7 +559,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v37.0 Cognitive Precision & Silicon Symbiosis] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v38.0 Activation-Relational Probes & Living Organism v4] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
@@ -851,17 +833,25 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         # Organ 48: Formal 6-Level Priority Lattice Meta-Arbiter (explicit auditable conflict resolution!)
         cmri_pre = sense.get("cortex_mri") or {}
         m48_pre_sp = (cmri_pre.get("mamba_48l") or {}).get("spectrum") or {}
-        cym_pre = self.organ51_cymatics.compute_state(
-            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
-            sheaf_verdict=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
-            agree_js=float(sense.get("graded_agree", 1.0)),
-            mamba_pr=float(m48_pre_sp.get("pr", 1.73)),
-            mamba_gamma=float(m48_pre_sp.get("gamma_decay", 3.12)),
-            token_entropy_bits=float((self.organ50_mri.last_token_summary or {}).get("mean_entropy_bits", 0.15)),
-            wire_hijack=wire_hijack,
-            active_organ=organ_res["organ"] if organ_res else None,
-            organ_status=organ_res["verifier_status"] if organ_res else None,
-        )
+        if self.organ_lifecycle.should_run_on_hot_path(
+            "Organ51_Cymatics",
+            is_audit_query=bool(register_info.get("surface_telemetry_prose", False)),
+            explicit_requested=("cymatic" in user_message.lower() or "organ 51" in user_message.lower()),
+            ms_cost_if_skipped=0.45,
+        ):
+            cym_pre = self.organ51_cymatics.compute_state(
+                sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+                sheaf_verdict=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+                agree_js=float(sense.get("graded_agree", 1.0)),
+                mamba_pr=float(m48_pre_sp.get("pr", 1.73)),
+                mamba_gamma=float(m48_pre_sp.get("gamma_decay", 3.12)),
+                token_entropy_bits=float((self.organ50_mri.last_token_summary or {}).get("mean_entropy_bits", 0.15)),
+                wire_hijack=wire_hijack,
+                active_organ=organ_res["organ"] if organ_res else None,
+                organ_status=organ_res["verifier_status"] if organ_res else None,
+            )
+        else:
+            cym_pre = self.organ51_cymatics.last_field or self.organ51_cymatics.compute_state()
         arbiter_kwargs = dict(
             organ_receipt_status=organ_res["verifier_status"] if organ_res else None,
             organ_name=organ_res["organ"] if organ_res else None,
@@ -894,14 +884,24 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             organ_verified=bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
         )
         self.last_self_model = self_model_res
-        # Organ 53 (Hyperbolic H^16 Episodic Calibration Recall) & Organ 54 (Online CPU Shadow-Distilled Instinct Student)
-        episodic_recalled = self.organ53_episodic.recall(
-            qwen_emb=q4_emb,
-            mamba_emb=mamba_emb,
-            domain=l33_domain,
-            top_k=2,
-            min_sim=0.44,
-            hyp_midpoint=hyp_probe.get("mid_h16"),
+        # Organ 53 (Hyperbolic H^16 Episodic Calibration Recall, dormant-on-demand on CASUAL turns!)
+        run_ep_recall = (register_info.get("register") != "CASUAL") or self.organ_lifecycle.should_run_on_hot_path(
+            "Organ53_EpisodicRecall_CasualHotPath",
+            is_audit_query=bool(register_info.get("surface_telemetry_prose", False)),
+            explicit_requested=("episodic" in user_message.lower() or "organ 53" in user_message.lower()),
+            ms_cost_if_skipped=0.42,
+        )
+        episodic_recalled = (
+            self.organ53_episodic.recall(
+                qwen_emb=q4_emb,
+                mamba_emb=mamba_emb,
+                domain=l33_domain,
+                top_k=2,
+                min_sim=0.44,
+                hyp_midpoint=hyp_probe.get("mid_h16"),
+            )
+            if run_ep_recall
+            else []
         )
         if not episodic_recalled and branch_hit.get("hit") and (branch_hit.get("branch") or {}).get("episodic_hints"):
             episodic_recalled = list(branch_hit["branch"]["episodic_hints"])[:2]
@@ -968,6 +968,66 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         if gov_policy.get("budget_adapted") and reasoning_budget > 0:
             reasoning_budget = int(gov_policy["adapted_budget"])
             compute_mode = f"{compute_mode} [{gov_policy['active_profile']}]"
+
+        # Pillar 1 (v31.0 + v38.0): Unified 64D CPU Cognitive Bus + Organ 64 56D Activation-to-Failure Relational Probe
+        # Computed BEFORE `meta` SSE yield so Living Organism v4 displays Organ 64's pre-turn aura before token #1!
+        bus_frame = self.cognitive_bus.encode_turn(
+            user_message,
+            qwen_emb=q4_emb,
+            mamba_emb=mamba_emb,
+            domain=prompt_domain,
+            register=str(register_info.get("register", "ANALYTICAL")),
+        )
+        low_u_pre = user_message.lower()
+        is_audit_pre = bool(register_info.get("surface_telemetry_prose", False)) or any(k in low_u_pre for k in (
+            "audit", "telemetry", "metrics", "maha", "merkle", "sheaf", "venn", "abers",
+            "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46", "organ 50",
+            "organ 51", "organ 52", "organ 53", "organ 54", "organ 59", "organ 60", "organ 61", "organ 62",
+            "organ 63", "organ 64", "self model", "counterfactual", "novelty", "temporal sheaf",
+            "law 34", "law 38", "law 39", "episodic", "shadow instinct", "active inquiry",
+            "improve your system", "system state", "calibration", "lorentz", "poincare", "wireguard", "wire hijack",
+        ))
+        is_self_arch_pre = is_audit_pre or any(k in low_u_pre for k in (
+            "symbiote", "your system", "your organs", "evolve your", "improve symbiote", "improve your",
+            "more coherent", "more aware", "more alive", "biologically aligned", "your weights", "weight relationship",
+            "spike", "spiked", "cut off", "cutoff", "truncated", "what happened",
+            "organ 4", "organ 5", "organ 6", "organ 9", "organ 1", "organ 3", "which organ", "what organ",
+            "architecture", "mamba", "qwen4", "xray-diff", "law 3", "law 2", "vram", "gpu", "cpu",
+        ))
+        o64_invariants = extract_organ64_invariants(
+            law26_slot_margins=sense["qwen55b"].get("slot_margins_15"),
+            law26_margin=float(law26_m),
+            qwen_open_p=float(sense["qwen55b"]["open_chat_p"]),
+            qwen_slot_id=int(sense["qwen55b"].get("slot_id", 0)),
+            hyp_mid_h16=hyp_probe.get("mid_h16"),
+            sheaf_res=sheaf_res,
+            cortex_mri=sense.get("cortex_mri"),
+            ssm_shift=float(ssm_sh),
+            bus_cross_cos=float(bus_frame.cross_bus_cos),
+            agree_js=float(g_agree),
+            wire_maha_z=float(wire_probe.get("mahalanobis_z", 1.0)),
+            prompt_domain=prompt_domain,
+            register=str(register_info.get("register", "ANALYTICAL")),
+            is_audit_or_self_arch=is_self_arch_pre,
+            user_message=user_message,
+        )
+        o64_pred = self.organ64_probe.predict_pre_turn(
+            o64_invariants,
+            has_verified_receipt=(organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED"),
+            register=str(register_info.get("register", "ANALYTICAL")),
+        )
+        # Organ 64 Head 4 Live Pre-Arming (strictly gated on N >= 40 verified turns): widen Mondrian brackets outside deterministic QA
+        if o64_pred.get("pre_arm_mondrian_widen") and organ_res is None:
+            w_pad = 0.06
+            va_pred["p_low"] = round(max(0.05, float(va_pred["p_low"]) - w_pad), 4)
+            va_pred["p_high"] = round(min(0.95, float(va_pred["p_high"]) + w_pad), 4)
+            va_pred["epistemic_width"] = round(va_pred["p_high"] - va_pred["p_low"], 4)
+            law32_res["glued_p_low"] = round(max(0.05, float(law32_res["glued_p_low"]) - w_pad), 4)
+            law32_res["glued_p_high"] = round(min(0.95, float(law32_res["glued_p_high"]) + w_pad), 4)
+            va_pred["glued_p_low"] = law32_res["glued_p_low"]
+            va_pred["glued_p_high"] = law32_res["glued_p_high"]
+            cal_p = round(max(float(law32_res["glued_p_low"]), min(cal_p, 0.74)), 4)
+            soft_warnings.append(f"ORGAN64_MONDRIAN_WIDEN(p={o64_pred['probs']['unverified_domain_overconfidence']:.2f})")
 
         turn_hash = hashlib.sha256(
             json.dumps({
@@ -1055,6 +1115,8 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             "shadow_instinct": instinct_res,
             "outcome_calibration": cal_stab,
             "organ59_branch_lookup": {k: v for k, v in branch_hit.items() if k != "branch"},
+            "organ63_governor": gov_policy,
+            "organ64_probe": o64_pred,
             "conversational_register": register_info,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
@@ -1237,6 +1299,11 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             register=str(register_info.get("register", "ANALYTICAL")),
         )
         law35_ctrl.min_tokens_before_interrupt = int(l38_act["actuated_law35_floor"])
+        # Organ 64 Head 1 Live Pre-Arming (strictly gated on N >= 40 verified turns): pre-arm Law 35 MTI earlier!
+        if o64_pred.get("pre_arm_mti") and organ_res is None:
+            law35_ctrl.min_tokens_before_interrupt = max(80, int(round(law35_ctrl.min_tokens_before_interrupt * 0.65)))
+            if is_formal_domain or any(ch.isdigit() for ch in user_message):
+                law35_ctrl.eligible = True
 
         # Organ 60 & Law 39 (v35.0): 4-Axis Active Epistemic Inquiry + Counterfactual CPU Clause Attribution (0 MB VRAM!)
         inquiry_res = self.organ60_inquiry.analyze_turn(
@@ -1307,31 +1374,22 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         wm_f = float(log_odds.get("w_mamba", 0.45))
         js_b = float(log_odds.get("js_div_bits", 0.0))
         near_disp = law26_near if sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE" else "NONE_OUTSIDE_SPHERES"
-        low_u = user_message.lower()
-        is_audit_query = bool(register_info.get("surface_telemetry_prose", False)) or any(k in low_u for k in (
-            "audit", "telemetry", "metrics", "maha", "merkle", "sheaf", "venn", "abers",
-            "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46", "organ 50", "organ 51", "organ 52", "organ 53", "organ 54", "organ 59", "organ 60",
-            "self model", "counterfactual", "novelty", "temporal sheaf", "law 34", "law 38", "law 39", "episodic", "shadow instinct", "active inquiry",
-            "improve your system", "system state", "calibration", "lorentz", "poincare", "wireguard", "wire hijack",
-        ))
-        is_self_arch_query = is_audit_query or any(k in low_u for k in (
-            "symbiote", "your system", "your organs", "evolve your", "improve symbiote", "improve your",
-            "more coherent", "more aware", "more alive", "biologically aligned", "your weights", "weight relationship",
-            "spike", "spiked", "cut off", "cutoff", "truncated", "what happened",
-        ))
+        is_audit_query = is_audit_pre
+        is_self_arch_query = is_self_arch_pre or bool(o64_pred.get("pre_arm_self_manifest"))
         prev_diag_ctx = ""
         if is_self_arch_query:
             manifest_ctx = (
-                " | VERIFIED_SELF_MANIFEST_v37.0 (DO NOT misnumber organs or propose features already built): "
+                " | VERIFIED_SELF_MANIFEST_v38.0 (DO NOT misnumber organs or propose features already built): "
                 "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
-                "O31=MoE Router SVD X-Ray, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian, "
+                "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian, "
                 "O47=Input Injection Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
                 "O50=48L Mamba MRI + Sub-Turn Token-Entropy MRI(Law 34/35/37), O51=Cymatics, O52=Recursive Self-Model, "
                 "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep, "
                 "O57=128t Mid-Stream Trajectory Foresight, O58=Verified Missions (NOT self-model!), "
                 "O59=Idle Cognitive Branch Pre-Warmer + Law 38 Sheaf-Actuated Temp Cooling, "
                 "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
-                "O63=Z13 Adaptive Power/Thermal Governor (powrprof+Battery/AC+Watchdog)."
+                "O63=Z13 Adaptive Power/Thermal Governor (powrprof+Battery/AC+Watchdog), "
+                "O64=56D Activation-to-Failure Relational Probe (N>=40 pre-arm gate, temporal AUROC)."
             )
             prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
             if prev_t:
@@ -1397,21 +1455,13 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             # Conversational Register Guard: warm, natural human voice without reciting raw metrics or whitepaper sections!
             reg_lbl = register_info["register"]
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v37.0): Register={reg_lbl} | Status={human_status['label']} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v38.0): Register={reg_lbl} | Status={human_status['label']} | "
                 f"Instinct={instinct_res['stance']} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
                 f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "
                 f"Respond warmly and naturally in plain human language. If discussing your own organs or last-turn telemetry, use ONLY the verified manifest/diagnostic above; otherwise do NOT recite internal metric names.]"
             )
         parts = [user_message, live_ctx]
-        # Pillar 1 (v31.0 + v35.0): Unified 64D CPU Cognitive Bus + Dynamic Prompt Diet with 1-turn tool-offer carry-over!
-        bus_frame = self.cognitive_bus.encode_turn(
-            user_message,
-            qwen_emb=q4_emb,
-            mamba_emb=mamba_emb,
-            domain=prompt_domain,
-            register=str(register_info.get("register", "ANALYTICAL")),
-        )
         diet_res = DynamicOrganSchemaRouter.select_schemas(
             user_message,
             prompt_domain=prompt_domain,
@@ -1426,6 +1476,19 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.cognitive_bus.last_route_stats = {k: v for k, v in diet_res.items() if k != "schema_block"}
         if diet_res.get("schema_block") and organ_res is None:
             parts.append(str(diet_res["schema_block"]))
+        if o64_pred.get("pre_arm_organ61_boundary"):
+            parts.append(
+                "[ORGAN 64 PRE-ARM: STRICT CITATION & DATA-BIAS BOUNDARY]: "
+                "Do NOT invent or confirm unverified author/year citations, DOIs, or journal papers. "
+                "If asked about a paper you cannot verify locally, explicitly state that you cannot verify its existence. "
+                "If data contains subgroups or suspicious distributions, check for Simpson's Paradox or digit anomalies before concluding."
+            )
+        if o64_pred.get("pre_arm_self_manifest"):
+            parts.append(
+                "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
+                "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
+                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v38.0."
+            )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))
         if register_info.get("anti_mirror_guard") and register_info.get("directive"):
@@ -2053,7 +2116,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                 next_hint = (
                     f"ORGAN EXEC_FAIL RECOVERY ({rem_hops} hops left): Exact failure reason -> {err_echo}. "
                     "Fix that exact error and emit ONE clean `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` using pure Python stdlib "
-                    "(math, fractions, decimal, json) with explicit int() casts where needed. "
+                    "(math, fractions, decimal, json; no sympy; preloaded helpers: det_exact, is_prime, factorint, gcd) with explicit int() casts where needed. "
                     "NEVER fabricate unverified arithmetic tables, prime factorizations, or ratios from weight memory!"
                 )
             else:
@@ -2173,6 +2236,27 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             thought_tokens=thought_chunks,
             high_friction_occurred=high_friction_turn,
         )
+        o64_labels = Organ64ActivationRelationalProbe.derive_turn_labels(
+            verifier_status=turn_last_vstatus,
+            claim_contradictions=int(claim_audit.get("contradiction_count", 0)),
+            mti_interrupted=bool(law35_ctrl.interrupted),
+            mti_rescued=bool(law35_ctrl.interrupted and law35_ctrl.organ_verified),
+            organ61_unverified_cites=int((cite_boundary or {}).get("unverified_cites_count", 0)),
+            organ61_manipulation_flag=bool((self.organ61_auditor.last_audit or {}).get("verdict") == "MANIPULATION_OR_PARADOX_FLAG" and turn_last_organ == "Organ61_DataBiasAudit"),
+            spoof_blocks=int(spoof_blocks_turn),
+            identity_or_arch_drift=False,
+            any_organ_fired=bool(any_organ_fired),
+            cal_p=float(turn_entry.get("p_correct", cal_p)),
+            mri_turbulence_risk=float(tok_summary.get("mri_turbulence_risk", 0.0)),
+        )
+        o64_update = self.organ64_probe.record_turn_outcome(
+            o64_invariants,
+            o64_labels,
+            pre_probs=o64_pred.get("probs"),
+            turn_sha=turn_hash,
+            domain=l33_domain,
+            label_source="AUTO_VERIFIER",
+        )
         sleep_ep_rec = self.organ56_sleep.record_turn_episode(
             domain=l33_domain if register_info.get("register") != "EXPLORATORY" else "EXPLORATORY",
             feature_vec=instinct_feat,
@@ -2215,17 +2299,25 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             )
         turn_entry["token_mri"] = tok_summary
         turn_entry["domain"] = prompt_domain
-        cym_post = self.organ51_cymatics.compute_state(
-            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
-            sheaf_verdict=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
-            agree_js=float(sense.get("graded_agree", 1.0)),
-            mamba_pr=float(m48_pre_sp.get("pr", 1.73)),
-            mamba_gamma=float(m48_pre_sp.get("gamma_decay", 3.12)),
-            token_entropy_bits=float(tok_summary.get("mean_entropy_bits", 0.15)),
-            wire_hijack=wire_hijack,
-            active_organ=telemetry.get("active_organ") if any_organ_fired else None,
-            organ_status="EXACT_VERIFIED" if any_organ_fired else None,
-        )
+        if self.organ_lifecycle.should_run_on_hot_path(
+            "Organ51_Cymatics",
+            is_audit_query=is_audit_query,
+            explicit_requested=bool(turn_last_organ == "Organ51_Cymatics"),
+            ms_cost_if_skipped=0.45,
+        ):
+            cym_post = self.organ51_cymatics.compute_state(
+                sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+                sheaf_verdict=str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+                agree_js=float(sense.get("graded_agree", 1.0)),
+                mamba_pr=float(m48_pre_sp.get("pr", 1.73)),
+                mamba_gamma=float(m48_pre_sp.get("gamma_decay", 3.12)),
+                token_entropy_bits=float(tok_summary.get("mean_entropy_bits", 0.15)),
+                wire_hijack=wire_hijack,
+                active_organ=telemetry.get("active_organ") if any_organ_fired else None,
+                organ_status="EXACT_VERIFIED" if any_organ_fired else None,
+            )
+        else:
+            cym_post = self.organ51_cymatics.last_field or cym_pre
         turn_entry["cymatics"] = cym_post
         next_pred = self.organ55_predictor.predict_next(
             user_message=user_message,
@@ -2296,6 +2388,9 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             "organ61_auditor": self.organ61_auditor.snapshot(),
             "organ62_lab": self.organ62_lab.snapshot(),
             "organ63_governor": gov_post,
+            "organ64_probe": self.organ64_probe.snapshot(),
+            "organ64_update": o64_update,
+            "organ_lifecycle": self.organ_lifecycle.snapshot(),
             "fast_mamba_scan": fast_mamba_scan_status(),
             "history_distill": hist_distill_stats,
             "mamba_ms": self.last_mamba_ms,
@@ -2326,7 +2421,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v37.0 Cognitive Precision & Silicon Symbiosis] HTTP online immediately at http://{HOST}:{PORT} (booting neural species in parallel...)", flush=True)
+    print(f"[SymbioteOS v38.0 Activation-Relational Probes & Living Organism v4] HTTP online immediately at http://{HOST}:{PORT} (booting neural species in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

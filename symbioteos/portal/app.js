@@ -910,15 +910,23 @@ const nutrientParticles = [];
 const synapticTethers = [];
 let nutrientRafId = null;
 
-function spawnOrganTether(targetEl, colorHex) {
+function spawnOrganTether(targetEl, colorHex, organKey) {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const org = document.getElementById('livingOrganismCanvas');
   if (!org || org.offsetParent === null || !targetEl) return;
   const or = org.getBoundingClientRect();
   const tr = targetEl.getBoundingClientRect();
   if (tr.width < 10 || tr.height < 6) return;
-  const sx = or.left + or.width * 0.5;
-  const sy = or.top + or.height * 0.48;
+  let sx = or.left + or.width * 0.5;
+  let sy = or.top + or.height * 0.48;
+  if (organKey && typeof bioState !== 'undefined' && bioState.organScreenPos) {
+    const oLow = String(organKey).toLowerCase();
+    const matchKey = Object.keys(bioState.organScreenPos).find((k) => k.toLowerCase() === oLow || oLow.includes(k.toLowerCase().split('_').pop()));
+    if (matchKey && bioState.organScreenPos[matchKey]) {
+      sx = bioState.organScreenPos[matchKey].x;
+      sy = bioState.organScreenPos[matchKey].y;
+    }
+  }
   const ex = Math.min(or.left - 18, tr.right - 14);
   const ey = Math.max(70, Math.min(window.innerHeight - 90, tr.top + Math.min(28, tr.height * 0.5)));
   synapticTethers.push({
@@ -930,7 +938,7 @@ function spawnOrganTether(targetEl, colorHex) {
     phase: 0.0,
     color: colorHex || '#00f5c4',
   });
-  if (synapticTethers.length > 6) synapticTethers.shift();
+  if (synapticTethers.length > 8) synapticTethers.shift();
   if (!nutrientRafId) nutrientRafId = requestAnimationFrame(_stepNutrientFlow);
 }
 window.__spawnOrganTether = spawnOrganTether;
@@ -1603,7 +1611,9 @@ function absorbPredictionIntoHost(btn, fullText, sendNow) {
     });
   }
   spawnIntellectAbsorb(btn);
-  if (typeof bioState !== 'undefined') {
+  if (window.OrganismEventBus) {
+    window.OrganismEventBus.emit('bio:chip_absorb', { text: txt, sendNow: Boolean(sendNow) });
+  } else if (typeof bioState !== 'undefined') {
     bioState.nutrientIntake = Math.min(1.0, (bioState.nutrientIntake || 0) + 0.36);
     bioState.typingPulse = Math.min(1.0, (bioState.typingPulse || 0) + 0.45);
   }
@@ -1709,6 +1719,7 @@ function renderNextPredictions(predData, prewarmTexts) {
       : `Grounded in reply analysis + ${predData?.transitions_learned || 0} learned transitions`;
   }
   bar.classList.add('show');
+  syncDockDeconflict();
   // Measure overflowing prediction labels on the next paint frame and enable smooth gliding marquee
   requestAnimationFrame(() => {
     list.querySelectorAll('.next-pred-txt-wrap').forEach((wrap) => {
@@ -1927,6 +1938,10 @@ async function sendMessage() {
         if (ev === 'meta') {
           lastTelemetry = payload;
           aMsg.classList.add(`state-${payload.organ18_state}`);
+          if (window.OrganismEventBus) {
+            if (payload.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', payload.organ64_probe);
+            if (payload.organ63_governor) window.OrganismEventBus.emit('bio:governor_pulse', payload.organ63_governor);
+          }
           syncAllTabs(payload);
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('sheaf');
           if (Array.isArray(payload.recalled_memories) && payload.recalled_memories.length) {
@@ -1968,9 +1983,13 @@ async function sendMessage() {
           ensureCogBuffer(false);
           setCogPhase('organ');
           syncAllTabs(payload);
-          if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse(payload.organ, payload.verifier_status);
           const tetherCol = String(payload.organ || '').startsWith('Pegasus_') ? '#38bdf8' : (payload.verifier_status === 'EXACT_VERIFIED' ? '#00ff9d' : '#fbbf24');
-          if (typeof spawnOrganTether === 'function') spawnOrganTether(cogBox || aMsg, tetherCol);
+          if (window.OrganismEventBus) {
+            window.OrganismEventBus.emit('bio:tether', { targetEl: cogBox || aMsg, organ: payload.organ, status: payload.verifier_status, color: tetherCol });
+          } else {
+            if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse(payload.organ, payload.verifier_status);
+            if (typeof spawnOrganTether === 'function') spawnOrganTether(cogBox || aMsg, tetherCol, payload.organ);
+          }
           if (payload.verifier_status === 'EXACT_VERIFIED') {
             turnReceipts.push(`${payload.organ}=${String(payload.exact_value || '').slice(0, 80)}`);
             if (cogBox) cogBox.classList.add('verified');
@@ -2058,6 +2077,9 @@ async function sendMessage() {
             cogSpine.appendChild(caNode);
           }
           if (typeof setBioTheme === 'function') setBioTheme('tension', 'SILENT CLAIM AUDIT CORRECTION');
+          if (window.OrganismEventBus) {
+            window.OrganismEventBus.emit('bio:tether', { targetEl: cogBox || aMsg, organ: 'Organ61_DataBiasAudit', status: 'firing', color: '#fbbf24' });
+          }
         } else if (ev === 'token_mri') {
           if (typeof ingestLiveTokenMRI === 'function') ingestLiveTokenMRI(payload);
           if (typeof payload.h_bits === 'number') {
@@ -2123,7 +2145,11 @@ async function sendMessage() {
           }
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('organ');
           if (typeof setBioTheme === 'function') setBioTheme('organ', `LAW 35 MTI INTERRUPT (TOK #${payload.token_idx}, H=${payload.peak_h_bits}b)`);
-          if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ16_PythonExec', 'firing');
+          if (window.OrganismEventBus) {
+            window.OrganismEventBus.emit('bio:tether', { targetEl: cogBox || aMsg, organ: 'Organ16_PythonExec', status: 'firing', color: '#00ff9d' });
+          } else if (typeof triggerOrganSynapse === 'function') {
+            triggerOrganSynapse('Organ16_PythonExec', 'firing');
+          }
           if (typeof emitBioSpark === 'function') emitBioSpark('organ');
           if (cogTitle) cogTitle.textContent = `Law 35 MTI Cliff (tok #${payload.token_idx}, H=${payload.peak_h_bits}b) -> CPU Organ`;
           microStatus.textContent = `Law 35 MTI · Verifying mid-thought on CPU (tok #${payload.token_idx}, H=${payload.peak_h_bits}b)`;
@@ -3120,6 +3146,12 @@ async function refreshPulseLens() {
     const o61 = d.organ61_auditor || {};
     const o62 = d.organ62_lab || {};
     const o63 = d.organ63_governor || {};
+    const o64 = d.organ64_probe || {};
+    const lc = d.organ_lifecycle || {};
+    if (window.OrganismEventBus) {
+      if (d.organ63_governor) window.OrganismEventBus.emit('bio:governor_pulse', d.organ63_governor);
+      if (d.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', d.organ64_probe);
+    }
     const o63Pf = o63.last_preflight_ms || {};
     const fm = d.fast_mamba_scan || {};
     const oc = d.outcome_calibration || {};
@@ -3150,6 +3182,11 @@ async function refreshPulseLens() {
         `<div>Power: <strong>${escHtml(o63.power_label || 'AC POWER')}</strong> (${escHtml(govBatTxt)}) | Plan: <strong>${escHtml(o63.power_plan || '--')}</strong> | Watchdog: <strong>${o63.watchdog_alert ? escHtml((o63.watchdog_reasons || []).join(', ')) : 'CALM'}</strong></div>` +
         `<div>Decode Baseline: AC <strong>${o63.ac_baseline_tok_s ?? '--'}</strong> / DC <strong>${o63.dc_baseline_tok_s ?? '--'}</strong> tok/s | Pre-flight Overlap: Mamba ${o63Pf.mamba_ms ?? '--'}ms || Qwen4 Emb ${o63Pf.qwen4_emb_ms ?? '--'}ms (saved ${o63Pf.overlap_saved_ms ?? 0}ms)</div>` +
         `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;align-items:center"><span style="color:var(--muted)">Mode:</span>${govModes}</div>` +
+      `</div>` +
+      `<div class="pulse-card">` +
+        `<h4><span>Organ 64 Activation Probe &amp; Dormant Lifecycle</span><span class="pill ${o64.pre_arm_unlocked ? 'GREEN' : 'YELLOW'}">${escHtml(o64.mode || 'SHADOW_LOGGING')}</span></h4>` +
+        `<div>56D Probe: <strong>N=${o64.n_verified_turns ?? 0}/${o64.cold_start_min_n ?? 40}</strong> | CPU ${o64.last_elapsed_ms ?? 0}ms | Regime: <strong>${escHtml((o64.last_prediction && o64.last_prediction.risk_regime) || 'VERIFIED_CALM')}</strong> | 0 MB VRAM</div>` +
+        `<div>Dormant-on-Demand: <strong>${lc.dormant_count ?? 0}</strong> pruned (AC-only) | Skips: ${lc.hot_path_skips_total ?? 0} | Wakes: ${lc.on_demand_wakes_total ?? 0} | Saved: ${lc.estimated_ms_saved_total ?? 0}ms</div>` +
       `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Pegasus Host Monitor</span><span class="pill ${m.llama_server_running ? 'GREEN' : 'RED'}">llama ${m.llama_server_running ? 'UP' : 'DOWN'}</span></h4>` +

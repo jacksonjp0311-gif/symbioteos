@@ -359,6 +359,8 @@ class OrganDispatcherMixin:
         name_clean = organ_name.strip()
         low = name_clean.lower()
         body = payload.strip()
+        if hasattr(self, "organ_lifecycle"):
+            self.organ_lifecycle.wake_on_demand(name_clean, reason="native_dispatch")
         if low in ("organ16", "organ16_pythonexec", "python", "organ16_py"):
             script = body
             if "\n" not in script and not script.startswith(("def ", "for ", "if ", "import ", "print(", "from ")):
@@ -544,6 +546,11 @@ class OrganDispatcherMixin:
         if low in ("organ63", "organ63_hardwaregovernor", "governor", "z13_governor", "hardware_governor"):
             rcpt = self.organ63_governor.render_organ_receipt()
             self._record_dag_hop("Organ63_HardwareGovernor", body[:56] or "governor_status", rcpt["exact_value"][:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ64", "organ64_activationprobe", "activation_probe", "relational_probe", "failure_probe"):
+            rcpt = self.organ64_probe.render_organ_receipt()
+            self._record_dag_hop("Organ64_ActivationProbe", body[:56] or "probe_status", rcpt["exact_value"][:84], kind="ORGAN")
             return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):

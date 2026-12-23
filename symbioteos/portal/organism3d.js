@@ -2355,15 +2355,6 @@ function drawCortexXRay3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC) {
   }
 }
 
-function dismissSheafDriftToast() {
-  if (typeof bioState !== 'undefined' && bioState.currentDriftKey) {
-    bioState.dismissedDriftKey = bioState.currentDriftKey;
-  }
-  const toast = document.getElementById('sheafDriftToast');
-  if (toast) toast.classList.remove('show');
-}
-window.dismissSheafDriftToast = dismissSheafDriftToast;
-
 /* Legacy 4-channel BioWave chart archived cleanly to symbioteos/portal/archive/biowave_chart_legacy.js in v42.0. */
 function _hydrateBioWaves(d, sh) {
   const o68 = d?.organ68_observer || bioState.lastMetaSnap || null;
@@ -2379,10 +2370,6 @@ function _hydrateBioWaves(d, sh) {
 }
 
 window.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape') {
-    const toast = document.getElementById('sheafDriftToast');
-    if (toast && toast.classList.contains('show')) dismissSheafDriftToast();
-  }
   if ((ev.key === 'F5') || ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'r')) {
     ev.preventDefault();
     window.location.reload();
@@ -2617,18 +2604,6 @@ if (window.OrganismEventBus) {
       const shortLbl = String(prov.label || 'Training Memory');
       provTxt.textContent = shortLbl.length > 34 ? (shortLbl.slice(0, 32) + '..') : shortLbl;
       provBtn.title = `${prov.detail || shortLbl} · Click for full Organ 68 provenance`;
-    }
-    const toast = document.getElementById('sheafDriftToast');
-    const toastMsg = document.getElementById('sheafDriftMsg');
-    if (toast && toastMsg) {
-      const driftKey = (dr.active && dr.message) ? `${dr.pair || 'DRIFT'}:${p.turns_observed || 0}:${dr.message}` : '';
-      bioState.currentDriftKey = driftKey;
-      if (driftKey && driftKey !== bioState.dismissedDriftKey) {
-        toastMsg.textContent = dr.message;
-        toast.classList.add('show');
-      } else {
-        toast.classList.remove('show');
-      }
     }
   });
   window.OrganismEventBus.on('bio:awaken', () => {

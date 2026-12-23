@@ -368,8 +368,7 @@ def test_v42_archived_stream_chart_visual_buffer_and_organism_synapse() -> None:
     assert (REPO / "docs" / "archived_tech" / "biowave_telemetry_chart_v40.md").is_file()
     assert 'id="bioWaveCanvas"' not in idx
     assert 'id="visBufRail"' in idx
-    assert 'id="sheafDriftToast"' in idx
-    assert "dismissSheafDriftToast()" in idx
+    assert 'id="sheafDriftToast"' not in idx
 
     # Centered enlarged 3D organism + Organ 69 photonic satellite + bio:imagine_sync bridge
     assert "Organ69_Imagine" in org

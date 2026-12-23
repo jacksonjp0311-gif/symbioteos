@@ -4605,7 +4605,7 @@ def test_v40_organ68_meta_observer_rag_floor_ui_map_and_bundle27():
     hr = (REPO_ROOT / "symbioteos" / "http_routes.py").read_text(encoding="utf-8")
     assert len(idx.splitlines()) < 1000
     assert len(srv_src.splitlines()) < 2450
-    for tok in ('id="calDialBadge"', 'id="provBadge"', 'id="bioMetaPill"', 'id="sheafDriftToast"', 'id="ovipBundlesBody"'):
+    for tok in ('id="calDialBadge"', 'id="provBadge"', 'id="bioMetaPill"', 'id="ovipBundlesBody"'):
         assert tok in idx, f"Missing v40 UI anchor: {tok}"
     assert "bio:meta_observer" in org and "bio:meta_observer" in app
     assert "inspectTurnTimeline" in org and 'data-role="why"' in app

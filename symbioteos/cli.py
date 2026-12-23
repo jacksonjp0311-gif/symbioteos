@@ -176,6 +176,19 @@ def cmd_bench(args: argparse.Namespace) -> int:
     ]))
 
 
+def cmd_npu_bench(args: argparse.Namespace) -> int:
+    from symbioteos.core.xdna2_npu_sidecar import run_npu_benchmark
+
+    out_p = Path(args.output) if args.output else (REPO_ROOT / "receipts" / "paper45_v39_xdna2_npu_bench_receipt.json")
+    res = run_npu_benchmark(
+        include_bge_npu=bool(args.include_bge_npu),
+        iters=int(args.iters),
+        save_receipt_path=out_p,
+    )
+    print(json.dumps(res, indent=2))
+    return 0 if res.get("aie2p_dpu_kernel_bench", {}).get("parity_ok") else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="symbioteos", description=f"SymbioteOS v{__version__} Glass-Box Cognitive OS")
     parser.add_argument("--version", action="version", version=f"SymbioteOS {__version__}")
@@ -251,6 +264,12 @@ def main(argv: list[str] | None = None) -> int:
     p_bn.add_argument("--logprobs-only", action="store_true", help="Run non-disruptive top_logprobs=0/2/5 speed micro-benchmark against live llama-server")
     p_bn.add_argument("--output", default=None)
     p_bn.set_defaults(func=cmd_bench)
+
+    p_nb = sub.add_parser("npu-bench", help="Benchmark AMD XDNA 2 NPU VitisAIExecutionProvider vs Zen 5 CPU parity (0 MB VRAM)")
+    p_nb.add_argument("--include-bge-npu", action="store_true", help="Also run full VAIP compile benchmark for bge-small-en-v1.5 (~85s)")
+    p_nb.add_argument("--iters", type=int, default=30)
+    p_nb.add_argument("--output", default=None, help="Optional receipt output path")
+    p_nb.set_defaults(func=cmd_npu_bench)
 
     args = parser.parse_args(argv)
     if not args.cmd:

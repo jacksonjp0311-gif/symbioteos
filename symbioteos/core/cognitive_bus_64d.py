@@ -361,6 +361,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("AUDIT",),
         schema_line='  - `<organ_call name="Organ60_ActiveInquiry">status</organ_call>` (Organ 60 Law 39 Active Epistemic Inquiry 4-axis uncertainty decomposition & counterfactual clause attribution)',
     ),
+    ToolSchemaEntry(
+        name="Organ65_HybridRAG",
+        category="AUDIT",
+        keywords=("rag", "hybrid rag", "npu", "xdna", "xdna2", "vitisai", "workspace search", "local docs", "whisper", "organ 65", "organ65", "third witness", "3rd witness"),
+        domains=("AUDIT", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Organ65_HybridRAG">query or status or index</organ_call>` (XDNA 2 NPU 384-d BM25+Dense Hybrid RAG, 3rd Orthogonal Safety Witness & Local Whisper status)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",

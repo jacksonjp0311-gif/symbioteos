@@ -496,11 +496,74 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-/* ---------- Voice Input (Web Speech API) ---------- */
-function toggleMic() {
+/* ---------- Zero-GPU Local Whisper ONNX Voice Capture + Ultraviolet NPU Halo Waveform (Fallback: Web Speech) ---------- */
+let _whisperRecState = null;
+async function toggleMic() {
   const btn = document.getElementById('micBtn');
+  if (_whisperRecState) {
+    const st = _whisperRecState;
+    _whisperRecState = null;
+    btn.classList.remove('recording');
+    try { st.processor.disconnect(); st.source.disconnect(); st.stream.getTracks().forEach((t) => t.stop()); st.ctx.close(); } catch (_) {}
+    if (st.chunks.length) {
+      microStatus.textContent = 'Transcribing locally via Whisper-tiny INT8 ONNX (0 MB VRAM)...';
+      const total = st.chunks.reduce((acc, c) => acc + c.length, 0);
+      const merged = new Float32Array(total);
+      let off = 0;
+      for (const c of st.chunks) { merged.set(c, off); off += c.length; }
+      const pcm = new Int16Array(merged.length);
+      for (let i = 0; i < merged.length; i++) pcm[i] = Math.max(-32768, Math.min(32767, Math.round(merged[i] * 32767)));
+      const bytes = new Uint8Array(pcm.buffer);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      try {
+        const resp = await fetch('/api/voice/transcribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pcm16_b64: btoa(bin), sample_rate: st.sampleRate }),
+        });
+        const d = await resp.json();
+        if (d && d.ok && d.text) {
+          inputEl.value = (inputEl.value ? (inputEl.value.trim() + ' ') : '') + d.text;
+          resizeInput();
+          if (window.OrganismEventBus) window.OrganismEventBus.emit('bio:voice_wave', { level: 0.72, bins: d.waveform_bins || [] });
+          microStatus.textContent = `Whisper ONNX (${d.elapsed_ms}ms · 0 MB VRAM) ready`;
+        } else {
+          microStatus.textContent = d?.silence ? 'Voice capture silent' : (d?.error || 'Whisper idle');
+        }
+      } catch (e) {
+        microStatus.textContent = `Voice error: ${e.message || 'offline'}`;
+      }
+      inputEl.focus();
+    }
+    return;
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext)) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AC();
+      const source = ctx.createMediaStreamSource(stream);
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      const chunks = [];
+      processor.onaudioprocess = (ev) => {
+        const ch = ev.inputBuffer.getChannelData(0);
+        chunks.push(new Float32Array(ch));
+        let sum = 0;
+        for (let i = 0; i < ch.length; i += 8) sum += ch[i] * ch[i];
+        const rms = Math.min(1.0, Math.sqrt(sum / Math.max(1, ch.length / 8)) * 4.5);
+        if (window.OrganismEventBus) window.OrganismEventBus.emit('bio:voice_wave', { level: rms });
+      };
+      source.connect(processor);
+      processor.connect(ctx.destination);
+      _whisperRecState = { stream, ctx, source, processor, chunks, sampleRate: ctx.sampleRate || 16000 };
+      btn.classList.add('recording');
+      microStatus.textContent = 'Recording local Whisper ONNX (click mic again to transcribe)...';
+      return;
+    } catch (_) {}
+  }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { microStatus.textContent = 'Voice input requires Chrome/Edge SpeechRecognition API'; return; }
+  if (!SR) { microStatus.textContent = 'Voice input requires microphone permission or SpeechRecognition API'; return; }
   if (recognition) { try { recognition.stop(); } catch (_) {} recognition = null; btn.classList.remove('recording'); return; }
   recognition = new SR();
   recognition.lang = 'en-US'; recognition.interimResults = true; recognition.continuous = false;
@@ -509,6 +572,7 @@ function toggleMic() {
   recognition.onresult = (ev) => {
     let txt = ''; for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
     inputEl.value = txt; resizeInput();
+    if (window.OrganismEventBus) window.OrganismEventBus.emit('bio:voice_wave', { level: 0.55 });
   };
   recognition.onend = () => { btn.classList.remove('recording'); recognition = null; inputEl.focus(); };
   recognition.onerror = () => { btn.classList.remove('recording'); recognition = null; };
@@ -551,6 +615,15 @@ function renderOscilloscope(turns) {
 /* ---------- Sync All Tabs ---------- */
 function syncAllTabs(d) {
   latestStatus = { ...latestStatus, ...d };
+  if (window.OrganismEventBus && (d.xdna2_npu || d.organ65_rag || d.organ65_witness)) {
+    window.OrganismEventBus.emit('bio:npu_pulse', {
+      xdna2_npu: d.xdna2_npu,
+      organ65_rag: d.organ65_rag,
+      organ65_witness: d.organ65_witness,
+      whisper_stt: d.whisper_stt,
+      pulse: 0.38,
+    });
+  }
   if (typeof d.dag_hops === 'number') {
     document.getElementById('tabDagCount').textContent = d.dag_hops;
     document.getElementById('memHopsPill').textContent = `${d.dag_hops} hops`;
@@ -1968,6 +2041,7 @@ async function sendMessage() {
           if (window.OrganismEventBus) {
             if (payload.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', payload.organ64_probe);
             if (payload.organ63_governor) window.OrganismEventBus.emit('bio:governor_pulse', payload.organ63_governor);
+            if (payload.xdna2_npu) window.OrganismEventBus.emit('bio:npu_pulse', { ...payload.xdna2_npu, pulse: 0.85 });
           }
           const o64Reg = payload.organ64_probe?.last_prediction?.risk_regime || payload.organ64_probe?.risk_regime || 'CALM';
           setFluidHud(
@@ -3196,9 +3270,14 @@ async function refreshPulseLens() {
     const o63 = d.organ63_governor || {};
     const o64 = d.organ64_probe || {};
     const lc = d.organ_lifecycle || {};
+    const npu = d.xdna2_npu || {};
+    const rag65 = d.organ65_rag || {};
+    const wit65 = d.organ65_witness || {};
+    const wh65 = d.whisper_stt || {};
     if (window.OrganismEventBus) {
       if (d.organ63_governor) window.OrganismEventBus.emit('bio:governor_pulse', d.organ63_governor);
       if (d.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', d.organ64_probe);
+      if (d.xdna2_npu) window.OrganismEventBus.emit('bio:npu_pulse', { xdna2_npu: npu, organ65_rag: rag65, organ65_witness: wit65, whisper_stt: wh65, pulse: 0.55 });
     }
     const o63Pf = o63.last_preflight_ms || {};
     const fm = d.fast_mamba_scan || {};
@@ -3235,6 +3314,12 @@ async function refreshPulseLens() {
         `<h4><span>Organ 64 Activation Probe &amp; Dormant Lifecycle</span><span class="pill ${o64.pre_arm_unlocked ? 'GREEN' : 'YELLOW'}">${escHtml(o64.mode || 'SHADOW_LOGGING')}</span></h4>` +
         `<div>56D Probe: <strong>N=${o64.n_verified_turns ?? 0}/${o64.cold_start_min_n ?? 40}</strong> | CPU ${o64.last_elapsed_ms ?? 0}ms | Regime: <strong>${escHtml((o64.last_prediction && o64.last_prediction.risk_regime) || 'VERIFIED_CALM')}</strong> | 0 MB VRAM</div>` +
         `<div>Dormant-on-Demand: <strong>${lc.dormant_count ?? 0}</strong> pruned (AC-only) | Skips: ${lc.hot_path_skips_total ?? 0} | Wakes: ${lc.on_demand_wakes_total ?? 0} | Saved: ${lc.estimated_ms_saved_total ?? 0}ms</div>` +
+      `</div>` +
+      `<div class="pulse-card">` +
+        `<h4><span>XDNA 2 NPU Tri-Species Sidecar (50 TOPS · O65)</span><span class="pill ${npu.npu_detected ? 'ORGAN' : 'SPEED'}">${escHtml(npu.active_substrate || 'XDNA2_STANDBY')}</span></h4>` +
+        `<div>Device: <strong>${escHtml(npu.npu_device_id || '0x17f0')}</strong> | VitisAI EP: <strong>${npu.vitis_ep_registered ? escHtml(npu.vitis_ep_version || 'ON') : 'CPU FALLBACK'}</strong> | AIE2P DPU: ${npu.dpu_last_ms ?? 0}ms | 0 MB VRAM</div>` +
+        `<div>Organ 65 Hybrid RAG: <strong>${rag65.total_chunks ?? 0} chunks</strong> (${rag65.unique_files ?? 0} files, ${rag65.last_search_ms ?? 0}ms) | 3rd Witness Alerts: <strong>${wit65.injection_alerts ?? 0}</strong> | Whisper ONNX: <strong>${wh65.ready ? 'READY' : 'ON-DEMAND'}</strong></div>` +
+        `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button type="button" class="ghost-btn" id="btnPulseIndexRag" style="padding:2px 8px;font-size:10px">Index Workspace (NPU/ONNX)</button></div>` +
       `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Pegasus Host Monitor</span><span class="pill ${m.llama_server_running ? 'GREEN' : 'RED'}">llama ${m.llama_server_running ? 'UP' : 'DOWN'}</span></h4>` +
@@ -3281,6 +3366,16 @@ async function refreshPulseLens() {
     body.querySelectorAll('[data-govmode]').forEach((btn) => {
       btn.addEventListener('click', () => setGovernorMode(btn.dataset.govmode || 'AUTO'));
     });
+    const idxRagBtn = body.querySelector('#btnPulseIndexRag');
+    if (idxRagBtn) {
+      idxRagBtn.addEventListener('click', async () => {
+        idxRagBtn.textContent = 'Indexing...';
+        try {
+          await fetch('/api/rag/index', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          refreshPulseLens();
+        } catch (_) { idxRagBtn.textContent = 'Index Failed'; }
+      });
+    }
   } catch (e) {
     body.innerHTML = `<div class="pulse-card">Pulse telemetry error: ${escHtml(e.message || 'offline')}</div>`;
   }

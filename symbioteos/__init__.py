@@ -1,4 +1,4 @@
-"""SymbioteOS v38.0: Activation-Relational Probes, Epistemic Boundary Crucible, Dormant-on-Demand Lifecycle Pruning & Living Organism v4 (Organ 64 56D Probe, Organ 31 xray-diff, 50-Prompt Crucible, AC-Only Organ 63 Pruning, Bi-Directional 3D Organism Nervous System)."""
+"""SymbioteOS v39.0: Tri-Species Silicon (50 TOPS AMD XDNA 2 NPU VitisAI, Organ 65 Hybrid RAG, Local Whisper ONNX, 3rd Orthogonal Witness, Organ 64 56D Activation Probe, Organ 31 xray-diff) & Living Organism v5 Ultraviolet NPU Halo."""
 
-__version__ = "38.0.0"
+__version__ = "39.0.0"
 __all__ = ["__version__"]

@@ -215,7 +215,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "38.0",
+                    "version": "39.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -239,6 +239,10 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ63_governor": engine.organ63_governor.snapshot(),
                     "organ64_probe": engine.organ64_probe.snapshot(),
                     "organ_lifecycle": engine.organ_lifecycle.snapshot(),
+                    "xdna2_npu": engine.xdna2_npu.status_snapshot(),
+                    "organ65_rag": engine.organ65_rag.snapshot(),
+                    "organ65_witness": engine.organ65_witness.snapshot(),
+                    "whisper_stt": engine.whisper_stt.snapshot(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
@@ -419,7 +423,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/inquiry/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "38.0",
+                    "version": "39.0",
                     "organ60_inquiry": engine.organ60_inquiry.snapshot(),
                     "receipt": engine.organ60_inquiry.render_organ_receipt(),
                 })
@@ -427,14 +431,14 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/discovery/templates":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "38.0",
+                    "version": "39.0",
                     **engine.organ62_lab.snapshot(),
                 })
                 return
             if self.path == "/api/actuation/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "38.0",
+                    "version": "39.0",
                     "law38_actuation": engine.law38_sheaf_act.snapshot(),
                     "outcome_calibration": engine.outcome_calibrator.last_report,
                     "organ59_branch": engine.organ59_branch.snapshot(),
@@ -454,7 +458,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/governor/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "38.0",
+                    "version": "39.0",
                     "organ63_governor": engine.organ63_governor.snapshot(),
                     "receipt": engine.organ63_governor.render_organ_receipt(),
                 })
@@ -474,10 +478,20 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "governor": engine.organ63_governor.snapshot(),
                 })
                 return
+            if self.path == "/api/npu/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "39.0",
+                    "xdna2_npu": engine.xdna2_npu.status_snapshot(),
+                    "organ65_rag": engine.organ65_rag.snapshot(),
+                    "organ65_witness": engine.organ65_witness.snapshot(),
+                    "whisper_stt": engine.whisper_stt.snapshot(),
+                })
+                return
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "38.0",
+                    "version": "39.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
@@ -491,6 +505,10 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ63_governor": engine.organ63_governor.snapshot(),
                     "organ64_probe": engine.organ64_probe.snapshot(),
                     "organ_lifecycle": engine.organ_lifecycle.snapshot(),
+                    "xdna2_npu": engine.xdna2_npu.status_snapshot(),
+                    "organ65_rag": engine.organ65_rag.snapshot(),
+                    "organ65_witness": engine.organ65_witness.snapshot(),
+                    "whisper_stt": engine.whisper_stt.snapshot(),
                     "fast_mamba_scan": fast_mamba_scan_status(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
@@ -1294,6 +1312,59 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         kind="SYSTEM",
                     )
                 self._send_json(200, res_pr)
+                return
+            if self.path == "/api/rag/index":
+                try:
+                    b = _read_json()
+                    doc_text = str(b.get("text") or "")
+                    doc_path = str(b.get("path") or "dropped_doc.txt")
+                    if doc_text.strip():
+                        wit_doc = engine.organ65_witness.screen_input(doc_text[:4000], source=f"dropped_file:{doc_path}")
+                        res_r = engine.organ65_rag.ingest_document(doc_path, doc_text)
+                        res_r["witness"] = wit_doc
+                    else:
+                        res_r = engine.organ65_rag.index_workspace(
+                            max_files=int(b.get("max_files", 36)),
+                            max_chunks_total=int(b.get("max_chunks_total", 220)),
+                        )
+                    if res_r.get("ok"):
+                        engine._record_dag_hop(
+                            "Organ65_HybridRAG",
+                            doc_path[:56] if doc_text.strip() else "workspace_index",
+                            f"chunks={res_r.get('chunks_indexed', res_r.get('indexed_chunks', 0))} vram=0MB",
+                            kind="MEMORY",
+                        )
+                    self._send_json(200, res_r)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/rag/search":
+                try:
+                    b = _read_json()
+                    q = str(b.get("query") or "").strip()
+                    top_k = int(b.get("top_k", 4))
+                    sr = engine.organ65_rag.search(q, top_k=top_k)
+                    sr["witness"] = engine.organ65_witness.screen_input(q, source="rag_search", rag_hits=sr.get("hits") or [])
+                    self._send_json(200, sr)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/voice/transcribe":
+                try:
+                    from symbioteos.core.organ65_hybrid_rag_whisper import decode_audio_payload_to_16k
+
+                    b = _read_json()
+                    wav_b64 = str(b.get("wav_b64") or "")
+                    pcm_b64 = str(b.get("pcm16_b64") or "")
+                    sr_in = int(b.get("sample_rate", 16000))
+                    audio_16k, wave_bins = decode_audio_payload_to_16k(wav_b64=wav_b64, pcm16_b64=pcm_b64, sample_rate=sr_in)
+                    tr = engine.whisper_stt.transcribe_pcm16k(audio_16k, max_new_tokens=int(b.get("max_new_tokens", 64)))
+                    tr["waveform_bins"] = wave_bins
+                    if tr.get("ok") and tr.get("text"):
+                        tr["witness"] = engine.organ65_witness.screen_input(tr["text"], source="whisper_voice")
+                    self._send_json(200, tr)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
                 return
             if self.path == "/api/boot/retry":
                 self._send_json(200, engine.start_async_boot(force_retry=True))

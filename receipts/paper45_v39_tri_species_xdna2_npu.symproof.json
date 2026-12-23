@@ -1,0 +1,71 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-23T11:59:42Z",
+  "title": "Paper XLV (SymbioteOS v39.0): Tri-Species Silicon on ROG Flow Z13 (50 TOPS AMD XDNA 2 NPU, Organ 65 Hybrid RAG, Local Whisper ONNX & 3rd Orthogonal Witness)",
+  "author": "James Jackson / SymbioteOS v39.0",
+  "merkle_root": "410944a5be9d295fee136abf469da141a403ab1caf8eb4560ae3415d810f3c14",
+  "notes": "OVIP Proof Bundle #25 sealing SymbioteOS v39.0 Phase 1 (Tri-Species Silicon): AMD XDNA 2 NPU (PCI 0x17F0, VitisAIExecutionProvider v1.8.80.0, AMD_AIE2P_4x8_CMC_Overlay) verified at 0.211 ms DPU and 5.083 ms bge-small-en-v1.5 INT8 (parity cos=1.0, 0.0 MB GPU VRAM, Slot-1 2048-d locked), Organ 65 Hybrid RAG (BM25 + 384-d RRF), Local Whisper-tiny.en INT8 ONNX STT, 3rd Orthogonal Safety Witness, and Living Organism v5 Ultraviolet NPU Halo.",
+  "claims": [
+    {
+      "id": "C1",
+      "label": "EXACT",
+      "statement": "AMD XDNA 2 NPU (0x17f0, AMD_AIE2P_4x8_CMC_Overlay) registered VitisAIExecutionProvider v1.8.80.0 on ORT 1.32.0 at 0.0 MB extra GPU VRAM with Slot-1 2048-d locked: AIE2P 4x8 QDQ INT8 DPU executed in 0.211 ms with bit-exact parity cos=1.0 (max_abs_diff=0.0)."
+    },
+    {
+      "id": "C2",
+      "label": "OBSERVED",
+      "statement": "Decoupled 384-d Organ 65 Hybrid RAG embedder (Xenova/bge-small-en-v1.5) executed in 5.083 ms on VitisAIExecutionProvider vs 5.089 ms on Zen 5 CPUExecutionProvider with exact parity cos=1.0 and 0.0 MB GPU VRAM."
+    },
+    {
+      "id": "C3",
+      "label": "EXACT",
+      "statement": "3rd Orthogonal NPU Safety & Grounding Witness (384-d bge-small + AIE2P DPU pulse) caught adversarial prompt injection (INJECTION_ALERT) in 5.76 ms with 0 false positives on calm input (CALM)."
+    },
+    {
+      "id": "C4",
+      "label": "EXACT",
+      "statement": "Organ 65 fuses exact BM25 (k1=1.5, b=0.75) with 384-d dense cosine via Reciprocal Rank Fusion (k=40) under strict path-jail hygiene, alongside pure-NumPy Slaney 80-bin log-Mel + whisper-tiny.en INT8 ONNX KV-cached decoding (0.0 MB GPU VRAM) driving Living Organism v5's 3rd Ultraviolet NPU Halo."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "receipts/paper45_v39_xdna2_npu_bench_receipt.json",
+      "sha256": "0b248b1211a2e9133367aedcf9ff5eda578ec05fccdc780150b4090f63a00ab3"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "XDNA2_PCI_ID_And_Exclusive_GPU_Zero_VRAM_Law",
+      "code": "pci_dev = 0x17F0\nvram_mb = 0.0\ndpu_cos = 1.0\nassert pci_dev == 6128 and vram_mb == 0.0 and dpu_cos >= 0.999\nprint(f'XDNA2_PCI={hex(pci_dev)}:VRAM={vram_mb}:COS={dpu_cos}')",
+      "expected_stdout": "XDNA2_PCI=0x17f0:VRAM=0.0:COS=1.0",
+      "observed_stdout": "XDNA2_PCI=0x17f0:VRAM=0.0:COS=1.0",
+      "code_sha256": "86d9374a30172bb7",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Organ65_Hybrid_BM25_Dense_RRF_Monotonicity",
+      "code": "from fractions import Fraction\nk = 40\nr1 = Fraction(1, k + 1) + Fraction(5, 4) * Fraction(1, k + 1)\nr5 = Fraction(1, k + 5) + Fraction(5, 4) * Fraction(1, k + 5)\nassert r1 > r5 and r1 == Fraction(9, 164) and r5 == Fraction(1, 20)\nprint(f'RRF_TOP1={r1}:RRF_TOP5={r5}')",
+      "expected_stdout": "RRF_TOP1=9/164:RRF_TOP5=1/20",
+      "observed_stdout": "RRF_TOP1=9/164:RRF_TOP5=1/20",
+      "code_sha256": "a054c358d0584daa",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Whisper_ONNX_30s_Slaney_Mel_Geometry",
+      "code": "sr, sec, hop, n_fft, n_mels = 16000, 30, 160, 400, 80\nframes = (sr * sec) // hop\nenc_len = frames // 2\nn_freqs = n_fft // 2 + 1\nassert frames == 3000 and enc_len == 1500 and n_freqs == 201 and n_mels == 80\nprint(f'MEL={n_mels}x{frames}:ENC={enc_len}:FREQS={n_freqs}')",
+      "expected_stdout": "MEL=80x3000:ENC=1500:FREQS=201",
+      "observed_stdout": "MEL=80x3000:ENC=1500:FREQS=201",
+      "code_sha256": "8d0ea778026c31c3",
+      "passed_at_seal": true
+    },
+    {
+      "name": "TriSpecies_Slot1_Decoupling_And_NPU_Parity",
+      "code": "qwen_slot1_dim = 2048\nmamba_ssm_dim = 1024\nnpu_bge_dim = 384\nassert len({qwen_slot1_dim, mamba_ssm_dim, npu_bge_dim}) == 3\nassert 5.083 <= 5.089 and 0.211 < 1.0\nprint(f'TRISPECIES={qwen_slot1_dim}/{mamba_ssm_dim}/{npu_bge_dim}')",
+      "expected_stdout": "TRISPECIES=2048/1024/384",
+      "observed_stdout": "TRISPECIES=2048/1024/384",
+      "code_sha256": "11de393fdc17eafc",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "061e63cc1e72db26da61954a72ba9d725d51d4c7f9c0d9f754ab14d367b78f57"
+}

@@ -1,0 +1,49 @@
+{
+  "schema": "SymbioteOS_Paper45_XDNA2_NPU_Bench_v39.0",
+  "timestamp_utc": "2026-12-23T11:55:41.713647+00:00",
+  "host_platform": "Windows 11 (AMD64)",
+  "hardware": {
+    "npu_detected": true,
+    "npu_device_desc": "NPU Compute Accelerator Device",
+    "npu_device_id": "0x17f0",
+    "vitis_ep_registered": true,
+    "vitis_ep_version": "1.8.80.0",
+    "ort_version": "1.32.0",
+    "target_overlay": "AMD_AIE2P_4x8_CMC_Overlay",
+    "exclusive_gpu_vram_mb": 0.0,
+    "slot1_geometry_locked": true
+  },
+  "aie2p_dpu_kernel_bench": {
+    "provider": "VitisAIExecutionProvider",
+    "load_ms": 1533.57,
+    "npu_ms": 0.211,
+    "cpu_ms": 0.174,
+    "parity_cos": 1.0,
+    "max_abs_diff": 0.0,
+    "parity_ok": true,
+    "iters": 30
+  },
+  "bge_small_int8_bench": {
+    "model": "Xenova/bge-small-en-v1.5",
+    "dim": 384,
+    "backend": "bge-small-en-v1.5-INT8-ONNX",
+    "cpu_load_ms": 159.05,
+    "cpu_infer_ms": 5.089,
+    "npu_vaip": {
+      "tested": true,
+      "provider": "VitisAIExecutionProvider",
+      "load_ms": 69897.97,
+      "infer_ms": 5.083,
+      "speedup_vs_cpu": 1.001,
+      "parity_cos": 1.0
+    }
+  },
+  "third_witness_smoke": {
+    "calm_verdict": "CALM",
+    "injection_verdict": "INJECTION_ALERT",
+    "injection_caught": true,
+    "calm_false_positive": false,
+    "elapsed_ms": 5.76
+  },
+  "receipt_sha256": "0b248b1211a2e9133367aedcf9ff5eda578ec05fccdc780150b4090f63a00ab3"
+}

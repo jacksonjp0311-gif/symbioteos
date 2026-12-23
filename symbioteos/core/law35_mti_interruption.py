@@ -47,6 +47,7 @@ _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("Organ60_ActiveInquiry", "status", re.compile(r"\bOrgan[_\s]*60(?:_ActiveInquiry)?\b", re.I)),
     ("Organ59_BranchPredictor", "status", re.compile(r"\bOrgan[_\s]*59(?:_BranchPredictor)?\b", re.I)),
     ("Organ58_VerifiedMissions", "status", re.compile(r"\bOrgan[_\s]*58(?:_VerifiedMissions)?\b", re.I)),
+    ("Organ65_HybridRAG", "status", re.compile(r"\bOrgan[_\s]*65(?:_HybridRAG|_NpuWitness)?\b", re.I)),
     ("Organ57_TrajectoryForesight", "status", re.compile(r"\bOrgan[_\s]*57(?:_TrajectoryForesight)?\b", re.I)),
     ("Pegasus_Monitor", "status", re.compile(r"\bPegasus[_\s]*Monitor\b", re.I)),
     ("Organ56_SleepConsolidation", "status", re.compile(r"\bOrgan[_\s]*56(?:_SleepConsolidation)?\b", re.I)),

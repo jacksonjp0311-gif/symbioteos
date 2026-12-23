@@ -372,7 +372,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.organ62_lab = Organ62AutonomousDiscoveryLab(timeout_sec=4.5)
         self.organ63_governor = Organ63HardwareGovernor()
         self.organ64_probe = Organ64ActivationRelationalProbe(MEMORY_DIR / "organ64_activation_probe.json")
-        self.organ_lifecycle = DormantOnDemandLifecycleManager(MEMORY_DIR / "organ_lifecycle_registry.json")
+        self.organ_lifecycle = DormantOnDemandLifecycleManager(MEMORY_DIR / "organ_lifecycle_registry.json"); self._init_tri_species_npu(ws_root)
         self.fast_mamba_info: dict[str, Any] = {}
         self.last_history_distill: dict[str, Any] = {}
         self.last_mamba_ms: float = 0.0
@@ -464,7 +464,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "38.0",
+                "version": "39.0",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -559,7 +559,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v38.0 Activation-Relational Probes & Living Organism v4] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v39.0 Tri-Species XDNA 2 NPU & Living Organism v5] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
@@ -1069,6 +1069,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         else:
             human_status = {"label": "Clear", "tone": "calm", "hint": "Sensors aligned cleanly for open conversation."}
 
+        npu_screen = self._run_tri_species_screen(user_message, is_casual=(register_info.get("register") == "CASUAL"))
         telemetry = {
             "active_organ": organ_res["organ"] if organ_res else f"{QWEN4_HOST_LABEL} + {self.mamba_model_id.split('/')[-1]}",
             "organ_fired": organ_res is not None,
@@ -1115,8 +1116,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             "shadow_instinct": instinct_res,
             "outcome_calibration": cal_stab,
             "organ59_branch_lookup": {k: v for k, v in branch_hit.items() if k != "branch"},
-            "organ63_governor": gov_policy,
-            "organ64_probe": o64_pred,
+            "organ63_governor": gov_policy, "organ64_probe": o64_pred, "xdna2_npu": npu_screen,
             "conversational_register": register_info,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
@@ -1379,7 +1379,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         prev_diag_ctx = ""
         if is_self_arch_query:
             manifest_ctx = (
-                " | VERIFIED_SELF_MANIFEST_v38.0 (DO NOT misnumber organs or propose features already built): "
+                " | VERIFIED_SELF_MANIFEST_v39.0 (DO NOT misnumber organs or propose features already built): "
                 "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
                 "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian, "
                 "O47=Input Injection Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1388,8 +1388,8 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                 "O57=128t Mid-Stream Trajectory Foresight, O58=Verified Missions (NOT self-model!), "
                 "O59=Idle Cognitive Branch Pre-Warmer + Law 38 Sheaf-Actuated Temp Cooling, "
                 "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
-                "O63=Z13 Adaptive Power/Thermal Governor (ROG Flow Z13: AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), "
-                "O64=56D Activation-to-Failure Relational Probe (N>=40 pre-arm, temporal AUROC 0.7895; v38.0 verified: 48/50=96% Epistemic Crucible, 6 dormant-on-demand pruned organs, 24 OVIP bundles)."
+                "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), O64=56D Activation Probe(N>=40, AUROC 0.7895; 48/50=96% Crucible), "
+                "O65=XDNA 2 NPU Tri-Species Sidecar(VitisAI AIE2P 4x8 + 384-d BM25/Dense Hybrid RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked)."
             )
             prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
             if prev_t:
@@ -1415,7 +1415,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v38.0 Law 39 Active Inquiry + Law 38 Actuated Sheaf + H^16 Episodic Recall + Outcome-Grounded Calibrator + Organ 59/60/63/64 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v39.0 Tri-Species XDNA 2 NPU + Law 39 Active Inquiry + Law 38 Actuated Sheaf + Organ 59/60/63/64/65 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
@@ -1455,7 +1455,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             # Conversational Register Guard: warm, natural human voice without reciting raw metrics or whitepaper sections!
             reg_lbl = register_info["register"]
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v38.0): Register={reg_lbl} | Status={human_status['label']} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v39.0): Register={reg_lbl} | Status={human_status['label']} | "
                 f"Instinct={instinct_res['stance']} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
                 f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "
@@ -1487,7 +1487,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             parts.append(
                 "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
                 "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v38.0."
+                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v39.0."
             )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))
@@ -1519,6 +1519,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                 for m in palace_memories
             )
             parts.append(f"[TIER-2 CRYPTOGRAPHIC MEMORY PALACE RECALL (Provenance-Locked)]:\n{pm_lines}")
+        if npu_screen.get("rag_prompt_block"): parts.append(str(npu_screen["rag_prompt_block"]))
         if recalled_memories:
             mem_lines = "\n".join(f"- [{m['tag']} cos={m['cos']} sha={m['sha']}]: {m['text']}" for m in recalled_memories)
             parts.append(f"[RECALLED PERSISTENT MEMORY]:\n{mem_lines}")
@@ -2421,7 +2422,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v38.0 Activation-Relational Probes & Living Organism v4] HTTP online immediately at http://{HOST}:{PORT} (booting neural species in parallel...)", flush=True)
+    print(f"[SymbioteOS v39.0 Tri-Species XDNA 2 NPU & Living Organism v5] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

@@ -101,6 +101,7 @@ const ORG_SATELLITES = [
   { id: 'Organ62_DiscoveryLab', short: 'O62 Lab', kind: 'math', probe: 'Invoke Organ62_DiscoveryLab right now on odd_spoof_gap_scan to run a sandboxed CPU discovery experiment and seal an OVIP proof brief.' },
   { id: 'Organ63_HardwareGovernor', short: 'O63 Gov', kind: 'agentic', probe: 'Invoke Organ63_HardwareGovernor right now to report live Z13 AC/DC power, active power plan, RAM/GPU watchdog, and silicon metabolism profile.' },
   { id: 'Organ64_ActivationProbe', short: 'O64 Probe', kind: 'foresight', probe: 'Invoke Organ64_ActivationProbe right now to report 56D activation-to-failure probe probabilities, N>=40 cold-start gate, and temporal AUROC validation.' },
+  { id: 'Organ65_HybridRAG', short: 'O65 NPU', kind: 'sleep', probe: 'Invoke Organ65_HybridRAG right now to report AMD XDNA 2 NPU VitisAI status, local workspace Hybrid RAG index, and 3rd witness alerts.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
@@ -208,6 +209,20 @@ const bioState = {
   tokenLastMargin: 0,
   tokenCount: 0,
   tokenForkCount: 0,
+  // v39.0 Tri-Species 3rd Orbital Ultraviolet XDNA 2 NPU Halo state
+  npuDetected: false,
+  npuSubstrate: 'XDNA2_STANDBY',
+  npuProvider: 'VitisAIExecutionProvider',
+  npuPulse: 0.25,
+  npuVerdict: 'CALM',
+  npuRagChunks: 0,
+  npuRagFiles: 0,
+  npuVoiceLevel: 0.0,
+  npuVoiceBins: Array(24).fill(0),
+  lastNpuSnap: null,
+  lastRagSnap: null,
+  lastWitnessSnap: null,
+  lastWhisperSnap: null,
   tokenRecentForks: [],
   tokenMriSummary: null,
   law33Mri: null,
@@ -792,6 +807,35 @@ function actuateStagePill(kind) {
     );
     return;
   }
+  if (kind === 'npu') {
+    const ls = (typeof latestStatus !== 'undefined' && latestStatus) ? latestStatus : {};
+    const n = bioState.lastNpuSnap || ls.xdna2_npu || {};
+    const r = bioState.lastRagSnap || ls.organ65_rag || {};
+    const w = bioState.lastWitnessSnap || ls.organ65_witness || {};
+    const wh = bioState.lastWhisperSnap || ls.whisper_stt || {};
+    openBioActuator(
+      `AMD XDNA 2 NPU · Tri-Species 3rd Nucleus (${n.active_substrate || bioState.npuSubstrate})`,
+      `Device: ${n.npu_device_desc || 'NPU Compute Accelerator Device'} (${n.npu_device_id || '0x17f0'}) | VitisAI EP: ${n.vitis_ep_registered ? (n.vitis_ep_version || 'ACTIVE') : 'STANDBY'}\nAIE2P DPU: ${n.dpu_provider || 'CPU'} (${n.dpu_last_ms ?? 0}ms) | GPU VRAM: 0.0 MB (Slot-1 Locked)\nOrgan 65 Hybrid RAG: ${r.total_chunks ?? bioState.npuRagChunks} chunks / ${r.unique_files ?? bioState.npuRagFiles} files (${r.bge_provider || 'ONNX'})\n3rd Witness: ${bioState.npuVerdict || 'CALM'} (alerts=${w.injection_alerts ?? 0}) | Local Whisper ONNX: ${wh.ready ? 'READY' : 'ON-DEMAND'}`,
+      [
+        {
+          label: 'Index Workspace on NPU',
+          onClick: async () => {
+            try {
+              const resp = await fetch('/api/rag/index', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+              const d = await resp.json();
+              if (d && d.ok && window.OrganismEventBus) {
+                window.OrganismEventBus.emit('bio:npu_pulse', { rag: { total_chunks: d.chunks_indexed, unique_files: d.files_indexed }, pulse: 1.0, verdict: 'GROUNDED_BY_RAG' });
+              }
+              actuateStagePill('npu');
+            } catch (_) {}
+          },
+        },
+        { label: 'Audit Organ 65 Live', onClick: () => { closeBioActuator(); if (typeof usePrompt === 'function') usePrompt('Invoke Organ65_HybridRAG right now to report AMD XDNA 2 NPU status, local Hybrid RAG index, and 3rd witness alerts.'); } },
+        { label: 'Open Pulse HUD', onClick: () => { closeBioActuator(); if (typeof togglePulseLens === 'function') togglePulseLens(true); } },
+      ]
+    );
+    return;
+  }
   if (kind === 'sheaf') {
     setOrganismMode('sheaf');
     const edgesTxt = (bioState.sheafEdges || []).slice(0, 5).map((e) => `${e.edge}: E=${Number(e.energy || 0).toFixed(3)}`).join(' | ');
@@ -821,6 +865,11 @@ function _actuateOrganismHit(hit) {
   if (!hit) return;
   if (window.OrganismEventBus) {
     window.OrganismEventBus.emit('bio:actuate', { key: hit.key, title: hit.title });
+  }
+  if (hit.key === '__NPU__') {
+    actuateStagePill('npu');
+    bioState.rings.push({ r: 0.16, alpha: 0.94, color: '#e879f9' });
+    return;
   }
   if (hit.key === '__SOMA__') {
     setOrganismMode('token_mri');
@@ -1574,6 +1623,59 @@ function drawLivingOrganism(t) {
     ctx.stroke();
   }
 
+  // 6b. Endosymbiont Organelle C (v39.0 AMD XDNA 2 NPU 3rd Orbital Ultraviolet/Violet Halo & Nucleus, 0 MB VRAM!)
+  bioState.npuPulse = Math.max(0.18, (bioState.npuPulse || 0.2) * 0.988);
+  bioState.npuVoiceLevel = Math.max(0.0, (bioState.npuVoiceLevel || 0) * 0.94);
+  const npuAlert = bioState.npuVerdict === 'INJECTION_ALERT';
+  const npuRagHit = bioState.npuVerdict === 'GROUNDED_BY_RAG';
+  const uvMain = npuAlert ? '#ff2e63' : (npuRagHit ? '#f0abfc' : '#c084fc');
+  const uvEdge = npuAlert ? '#fb7185' : '#a855f7';
+  const npuOrbitR = R * (0.78 + bioState.npuVoiceLevel * 0.08);
+  const npuAng = t * (0.62 + bioState.npuPulse * 0.85) + 1.1;
+  const tilt = 1.08; // ~62 deg polar orbital inclination orthogonal to Mamba's equatorial plane
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i <= 56; i++) {
+    const a = (i / 56) * Math.PI * 2;
+    const waveMod = bioState.npuVoiceLevel > 0.02
+      ? (Math.sin(a * 12.0 + t * 9.0) * R * 0.045 * bioState.npuVoiceLevel)
+      : (Math.sin(a * 6.0 - t * 2.2) * R * 0.012 * bioState.npuPulse);
+    const rr = npuOrbitR + waveMod;
+    const rx = rr * Math.cos(a);
+    const ry = rr * Math.sin(a) * Math.sin(tilt);
+    const rz = rr * Math.sin(a) * Math.cos(tilt);
+    const p = proj(rx, ry, rz);
+    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = uvEdge + (bioState.npuPulse > 0.45 || bioState.npuVoiceLevel > 0.04 ? 'aa' : '48');
+  ctx.lineWidth = 1.25 + bioState.npuPulse * 1.3 + bioState.npuVoiceLevel * 1.8;
+  ctx.stroke();
+
+  const nx = npuOrbitR * Math.cos(npuAng);
+  const ny = npuOrbitR * Math.sin(npuAng) * Math.sin(tilt);
+  const nz = npuOrbitR * Math.sin(npuAng) * Math.cos(tilt);
+  const nProj = proj(nx, ny, nz);
+  const npuRad = (13 + bioState.npuPulse * 8 + bioState.npuVoiceLevel * 9) * nProj.s;
+  const nGrad = ctx.createRadialGradient(nProj.x, nProj.y, 1, nProj.x, nProj.y, npuRad * 1.9);
+  nGrad.addColorStop(0, '#fffffffa');
+  nGrad.addColorStop(0.34, uvMain + 'ee');
+  nGrad.addColorStop(0.72, uvEdge + '55');
+  nGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = nGrad;
+  ctx.beginPath(); ctx.arc(nProj.x, nProj.y, npuRad * 1.9, 0, Math.PI * 2); ctx.fill();
+
+  // Ultraviolet witness filament to Qwen4 Soma when NPU pulses (RAG recall, 3rd witness, or Whisper voice)
+  if (bioState.npuPulse > 0.34 || bioState.npuVoiceLevel > 0.04 || npuAlert) {
+    ctx.beginPath();
+    ctx.moveTo(nProj.x, nProj.y);
+    ctx.quadraticCurveTo((nProj.x + cx) * 0.5 + Math.cos(t * 5) * 16, (nProj.y + cy) * 0.5 - Math.sin(t * 5) * 16, cx, cy);
+    ctx.strokeStyle = uvMain + (npuAlert ? 'cc' : '78');
+    ctx.lineWidth = 1.2 + bioState.npuPulse * 1.4;
+    ctx.stroke();
+  }
+  ctx.restore();
+
   // 7. Organ 46 Cellular Sheaf 5 Ganglia + 7 Tensile Myelin Filaments
   const svPts = SHEAF_VERTICES_3D.map((v) => {
     const rr = R * 0.94;
@@ -1688,6 +1790,13 @@ function drawLivingOrganism(t) {
       meta: `Air-Gapped 0MB VRAM · Shift=${bioState.ssmShift.toFixed(2)} · Agree=${Math.round(bioState.agreeJs * 100)}%`,
       hint: 'Click to inspect Organ 50 48L SVD spectrum & Organ 60 clause attribution',
       x: mProj.x, y: mProj.y, r: Math.max(18, 22 * mProj.s), probe: 'Invoke Organ50_CortexXRay right now to run a live 48-layer Mamba SVD spectral scan.',
+    },
+    {
+      key: '__NPU__',
+      title: `AMD XDNA 2 NPU (${bioState.npuSubstrate || '50 TOPS'})`,
+      meta: `3rd Nucleus · RAG=${bioState.npuRagChunks} chunks · Witness=${bioState.npuVerdict} · 0 MB VRAM`,
+      hint: 'Click to inspect XDNA 2 NPU, Hybrid RAG & Whisper STT',
+      x: nProj.x, y: nProj.y, r: Math.max(18, npuRad * 1.5), probe: 'Invoke Organ65_HybridRAG right now to report AMD XDNA 2 NPU status, local Hybrid RAG index, and 3rd witness alerts.',
     },
   ];
   const cvsRect = canvas.getBoundingClientRect();
@@ -2399,8 +2508,59 @@ if (window.OrganismEventBus) {
       vl.textContent = `Symbiosis: ${bioState.crossState} · Stream ${Number(p.tok_s).toFixed(1)} tok/s${hTxt} · O64 ${bioState.o64Regime || 'CALM'}`;
     }
   });
+  window.OrganismEventBus.on('bio:npu_pulse', (p) => {
+    if (!p || typeof bioState === 'undefined') return;
+    const st = p.status || p.xdna2_npu || null;
+    if (st) {
+      bioState.lastNpuSnap = st;
+      bioState.npuDetected = Boolean(st.npu_detected);
+      bioState.npuSubstrate = String(st.active_substrate || bioState.npuSubstrate);
+      bioState.npuProvider = String(st.dpu_provider || bioState.npuProvider);
+    }
+    if (p.rag || p.organ65_rag || p.rag_summary) {
+      const r = p.rag || p.organ65_rag || p.rag_summary;
+      bioState.lastRagSnap = r;
+      bioState.npuRagChunks = Number(r.total_chunks ?? bioState.npuRagChunks);
+      bioState.npuRagFiles = Number(r.unique_files ?? bioState.npuRagFiles);
+    }
+    if (p.witness || p.organ65_witness) {
+      const w = p.witness || p.organ65_witness;
+      bioState.lastWitnessSnap = w;
+      const lv = w.last_verdict || w;
+      if (lv && lv.verdict) bioState.npuVerdict = String(lv.verdict);
+    }
+    if (p.verdict) bioState.npuVerdict = String(p.verdict);
+    if (p.whisper || p.whisper_stt) bioState.lastWhisperSnap = p.whisper || p.whisper_stt;
+    bioState.npuPulse = Math.min(1.0, Math.max(Number(p.pulse ?? 0.65), bioState.npuPulse || 0.25));
+    const pill = document.getElementById('bioNpuPill');
+    if (pill) {
+      const isAlert = bioState.npuVerdict === 'INJECTION_ALERT';
+      const isRag = bioState.npuVerdict === 'GROUNDED_BY_RAG' || (Array.isArray(p.rag_hits) && p.rag_hits.length > 0);
+      pill.className = 'npu-uv-pill' + (isAlert ? ' alert' : (isRag ? ' rag' : ''));
+      const tag = bioState.npuDetected ? 'XDNA2' : 'ONNX';
+      pill.textContent = isAlert ? `NPU ALERT` : (isRag ? `NPU RAG ${bioState.npuRagChunks}c` : `NPU ${tag}`);
+      pill.title = `AMD XDNA 2 NPU (${bioState.npuSubstrate}) | RAG=${bioState.npuRagChunks} chunks | Witness=${bioState.npuVerdict} | 0 MB VRAM`;
+    }
+  });
+  window.OrganismEventBus.on('bio:voice_wave', (p) => {
+    if (!p || typeof bioState === 'undefined') return;
+    bioState.npuVoiceLevel = Math.min(1.0, Math.max(0.0, Number(p.level ?? 0.5)));
+    if (Array.isArray(p.bins)) bioState.npuVoiceBins = p.bins;
+    bioState.npuPulse = Math.min(1.0, Math.max(bioState.npuPulse || 0.25, 0.55 + bioState.npuVoiceLevel * 0.45));
+  });
 }
 
 if (typeof window.bootSymbiotePortal === 'function') {
   window.bootSymbiotePortal();
+}
+if (typeof latestStatus !== 'undefined' && latestStatus && window.OrganismEventBus) {
+  if (latestStatus.xdna2_npu) {
+    window.OrganismEventBus.emit('bio:npu_pulse', {
+      xdna2_npu: latestStatus.xdna2_npu,
+      organ65_rag: latestStatus.organ65_rag,
+      organ65_witness: latestStatus.organ65_witness,
+      whisper_stt: latestStatus.whisper_stt,
+      pulse: 0.45,
+    });
+  }
 }

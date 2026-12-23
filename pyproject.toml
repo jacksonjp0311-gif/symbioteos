@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "38.0.0"
-description = "SymbioteOS v38.0: Organ 64 56D Activation-to-Failure Relational Probe, Organ 31 Offline Router SVD Diff (xray-diff), 50-Prompt Epistemic Boundary Crucible, AC-Only Dormant-on-Demand Lifecycle Pruning, and Living Organism v4 Bi-Directional Nervous System UI."
+version = "39.0.0"
+description = "SymbioteOS v39.0: Tri-Species Silicon (50 TOPS AMD XDNA 2 NPU VitisAI + Organ 65 Hybrid RAG + Local Whisper ONNX + 3rd Orthogonal Safety Witness) & Living Organism v5 Ultraviolet NPU Halo."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

@@ -554,6 +554,10 @@ class LocalWhisperOnnxEngine:
                 so = ort.SessionOptions()
                 so.log_severity_level = 3
                 so.intra_op_num_threads = 4
+                try:
+                    so.add_session_config_entry("session.intra_op.allow_spinning", "0")
+                except Exception:
+                    pass
                 self._enc_sess = ort.InferenceSession(enc_p, sess_options=so, providers=["CPUExecutionProvider"])
                 self._dec_sess = ort.InferenceSession(dec_p, sess_options=so, providers=["CPUExecutionProvider"])
                 self._tokenizer = Tokenizer.from_file(tok_p)

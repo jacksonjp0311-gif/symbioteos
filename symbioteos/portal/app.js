@@ -801,7 +801,7 @@ function syncAllTabs(d) {
     const sl = document.getElementById('sessList');
     sl.innerHTML = d.sessions.length ? d.sessions.map((s) =>
       `<div class="sess-item ${s.id === activeSessionId ? 'active' : ''}" data-act="load-sess" data-id="${escHtml(s.id)}">` +
-        `<div style="min-width:0;flex:1"><div class="sess-title">${escHtml(s.title)}</div><div class="sess-meta">${s.n_messages} msgs · ${escHtml(s.updated_at)}</div></div>` +
+        `<div style="min-width:0;flex:1"><div class="sess-title">${escHtml(s.title)}</div><div class="sess-meta">${s.n_messages} msgs · ${escHtml(s.updated_at)}${s.has_hot_kv ? ' · Hot KV' : ''}</div></div>` +
         `<button class="sess-del" data-act="del-sess" data-id="${escHtml(s.id)}" title="Delete">&times;</button>` +
       `</div>`
     ).join('') : '<div class="empty-note">Conversations auto-save here across restarts.</div>';
@@ -886,6 +886,11 @@ async function loadSavedSession(id) {
     else { div.className = 'msg assistant'; div.innerHTML = `<div class="msg-body">${renderMarkdown(m.content)}</div>`; }
     chatCol.appendChild(div);
   });
+  if (d.slot_restore && d.slot_restore.ok && microStatus) {
+    const nTok = d.slot_restore.n_restored ?? 0;
+    const ms = d.slot_restore.t_restore_ms ?? d.slot_restore.wall_ms ?? 0;
+    microStatus.textContent = `Session loaded | Hot KV restored (${nTok}t in ${ms} ms)`;
+  }
   toggleDrawer(false); switchTab('chat'); scrollToBottom(true); fetchStatus();
 }
 

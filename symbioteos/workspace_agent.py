@@ -127,9 +127,9 @@ class SandboxedWorkspaceAgent:
         env = scrub_subprocess_env(
             os.environ,
             extra={
-                "HIP_VISIBLE_DEVICES": "",
-                "CUDA_VISIBLE_DEVICES": "",
-                "ROCR_VISIBLE_DEVICES": "",
+                "HIP_VISIBLE_DEVICES": "-1",
+                "CUDA_VISIBLE_DEVICES": "-1",
+                "ROCR_VISIBLE_DEVICES": "-1",
             },
         )
         try:

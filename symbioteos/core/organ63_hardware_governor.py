@@ -57,6 +57,204 @@ class _WinGUID(ctypes.Structure):
     ]
 
 
+class _WinCacheDescriptor(ctypes.Structure):
+    _fields_ = [
+        ("Level", ctypes.c_ubyte),
+        ("Associativity", ctypes.c_ubyte),
+        ("LineSize", ctypes.c_ushort),
+        ("Size", ctypes.c_uint32),
+        ("Type", ctypes.c_int),
+    ]
+
+
+class _WinLogicalProcInfoUnion(ctypes.Union):
+    _fields_ = [
+        ("ProcessorCoreFlags", ctypes.c_ubyte),
+        ("NodeNumber", ctypes.c_uint32),
+        ("Cache", _WinCacheDescriptor),
+        ("Reserved", ctypes.c_uint64 * 2),
+    ]
+
+
+class _WinLogicalProcInfo(ctypes.Structure):
+    _fields_ = [
+        ("ProcessorMask", ctypes.c_size_t),
+        ("Relationship", ctypes.c_int),
+        ("u", _WinLogicalProcInfoUnion),
+    ]
+
+
+_CCD_TOPOLOGY_CACHE: dict[str, Any] | None = None
+_CCD_PIN_LOCK = threading.Lock()
+_LAST_CCD_PINS: dict[str, dict[str, Any]] = {}
+
+
+def _mask_to_cpus(mask: int) -> list[int]:
+    cpus: list[int] = []
+    bit = 0
+    m = int(mask)
+    while m > 0:
+        if m & 1:
+            cpus.append(bit)
+        m >>= 1
+        bit += 1
+    return cpus
+
+
+def detect_ccd_topology(*, force_refresh: bool = False) -> dict[str, Any]:
+    """
+    Dynamically detect multi-CCD (L3 cache complex) physical core topology via Win32
+    GetLogicalProcessorInformation (zero subprocesses, 0.0 MB GPU VRAM).
+    Falls back cleanly with is_dual_ccd=False on single-CCD or non-Windows machines.
+    """
+    global _CCD_TOPOLOGY_CACHE
+    if _CCD_TOPOLOGY_CACHE is not None and not force_refresh:
+        return dict(_CCD_TOPOLOGY_CACHE)
+
+    fallback: dict[str, Any] = {
+        "supported": False,
+        "is_dual_ccd": False,
+        "ccd_count": 1,
+        "ccd0_phys": [],
+        "ccd1_phys": [],
+        "l3_sizes_mb": [],
+        "source": "fallback",
+    }
+    if os.name != "nt":
+        _CCD_TOPOLOGY_CACHE = fallback
+        return dict(fallback)
+
+    try:
+        kernel32 = ctypes.windll.kernel32
+        buf_len = ctypes.c_uint32(0)
+        kernel32.GetLogicalProcessorInformation.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+        kernel32.GetLogicalProcessorInformation.restype = ctypes.c_int
+        kernel32.GetLogicalProcessorInformation(None, ctypes.byref(buf_len))
+        if buf_len.value <= 0:
+            _CCD_TOPOLOGY_CACHE = fallback
+            return dict(fallback)
+
+        entry_sz = ctypes.sizeof(_WinLogicalProcInfo)
+        n_entries = buf_len.value // entry_sz
+        if n_entries <= 0:
+            _CCD_TOPOLOGY_CACHE = fallback
+            return dict(fallback)
+
+        arr_type = _WinLogicalProcInfo * n_entries
+        arr = arr_type()
+        ok = kernel32.GetLogicalProcessorInformation(ctypes.byref(arr), ctypes.byref(buf_len))
+        if not ok:
+            _CCD_TOPOLOGY_CACHE = fallback
+            return dict(fallback)
+
+        actual_n = min(n_entries, buf_len.value // entry_sz)
+        phys_primary: set[int] = set()
+        l3_masks: dict[int, int] = {}
+        for idx in range(actual_n):
+            item = arr[idx]
+            rel = int(item.Relationship)
+            mask = int(item.ProcessorMask)
+            if mask <= 0:
+                continue
+            if rel == 0:  # RelationProcessorCore
+                lsb = mask & -mask
+                phys_primary.add(lsb.bit_length() - 1)
+            elif rel == 2 and int(item.u.Cache.Level) == 3:  # RelationCache L3
+                l3_masks[mask] = int(item.u.Cache.Size)
+
+        ordered_l3 = sorted(l3_masks.items(), key=lambda kv: (kv[0] & -kv[0]).bit_length())
+        ccd_groups: list[list[int]] = []
+        l3_sizes_mb: list[float] = []
+        for mask, sz_bytes in ordered_l3:
+            cpus = _mask_to_cpus(mask)
+            phys = sorted(c for c in cpus if c in phys_primary) if phys_primary else cpus
+            if phys:
+                ccd_groups.append(phys)
+                l3_sizes_mb.append(round(sz_bytes / (1024.0 * 1024.0), 1))
+
+        is_dual = len(ccd_groups) >= 2 and len(ccd_groups[0]) >= 2 and len(ccd_groups[1]) >= 2
+        res = {
+            "supported": True,
+            "is_dual_ccd": is_dual,
+            "ccd_count": len(ccd_groups) if ccd_groups else 1,
+            "ccd0_phys": ccd_groups[0] if len(ccd_groups) >= 1 else [],
+            "ccd1_phys": ccd_groups[1] if len(ccd_groups) >= 2 else [],
+            "l3_sizes_mb": l3_sizes_mb,
+            "source": "win32_GetLogicalProcessorInformation",
+        }
+        _CCD_TOPOLOGY_CACHE = res
+        return dict(res)
+    except Exception:
+        _CCD_TOPOLOGY_CACHE = fallback
+        return dict(fallback)
+
+
+def apply_split_ccd_affinity(
+    role: str,
+    pid: int | None = None,
+    *,
+    topology: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """
+    Pin process to its isolated Zen 5 CCD physical core group to eliminate cross-CCD
+    Infinity Fabric thrashing and Mamba-vs-llama-server CPU contention:
+      - role="mamba_host": pins SymbioteOS Python/Mamba-370M to CCD0 preferred boost physical cores.
+      - role="llama_host": pins child llama-server.exe host/HTTP threads to CCD1 physical cores.
+    Safe no-op if disabled via SYMBIOTE_DISABLE_CCD_PIN=1, single-CCD CPU, or psutil absent.
+    """
+    clean_role = str(role or "").strip().lower()
+    target_pid = int(pid) if pid is not None else os.getpid()
+    if os.environ.get("SYMBIOTE_DISABLE_CCD_PIN", "0") == "1":
+        res = {"applied": False, "role": clean_role, "pid": target_pid, "cpus": [], "reason": "disabled_by_env"}
+        with _CCD_PIN_LOCK:
+            _LAST_CCD_PINS[clean_role] = dict(res)
+        return res
+
+    topo = topology if topology is not None else detect_ccd_topology()
+    if not topo.get("is_dual_ccd"):
+        res = {"applied": False, "role": clean_role, "pid": target_pid, "cpus": [], "reason": "single_ccd_or_unsupported"}
+        with _CCD_PIN_LOCK:
+            _LAST_CCD_PINS[clean_role] = dict(res)
+        return res
+
+    if clean_role == "mamba_host":
+        target_cpus = list(topo.get("ccd0_phys") or [])
+    elif clean_role == "llama_host":
+        target_cpus = list(topo.get("ccd1_phys") or [])
+    else:
+        return {"applied": False, "role": clean_role, "pid": target_pid, "cpus": [], "reason": "unknown_role"}
+
+    if not target_cpus or psutil is None:
+        res = {"applied": False, "role": clean_role, "pid": target_pid, "cpus": [], "reason": "no_cpus_or_psutil"}
+        with _CCD_PIN_LOCK:
+            _LAST_CCD_PINS[clean_role] = dict(res)
+        return res
+
+    try:
+        proc = psutil.Process(target_pid)
+        proc.cpu_affinity(target_cpus)
+        verified = list(proc.cpu_affinity())
+        res = {
+            "applied": True,
+            "role": clean_role,
+            "pid": target_pid,
+            "cpus": verified,
+            "ccd": "CCD0" if clean_role == "mamba_host" else "CCD1",
+            "reason": "ok",
+        }
+    except Exception as exc:
+        res = {
+            "applied": False,
+            "role": clean_role,
+            "pid": target_pid,
+            "cpus": [],
+            "reason": f"error:{type(exc).__name__}",
+        }
+    with _CCD_PIN_LOCK:
+        _LAST_CCD_PINS[clean_role] = dict(res)
+    return res
+
+
 _KNOWN_POWER_SCHEMES: dict[str, str] = {
     "381b4222-f694-41f0-9685-ff5bb260df2e": "Balanced",
     "64a64f24-65b9-4b56-befd-5ec1eaced9b3": "Silent",
@@ -179,6 +377,10 @@ class Organ63HardwareGovernor:
         self.eco_adaptations_total: int = 0
         self.watchdog_alerts_total: int = 0
         self._last_snap: dict[str, Any] = {}
+        self.ccd_topology: dict[str, Any] = detect_ccd_topology()
+
+    def pin_host_process(self, role: str = "mamba_host", pid: int | None = None) -> dict[str, Any]:
+        return apply_split_ccd_affinity(role, pid=pid, topology=self.ccd_topology)
 
     def set_mode(self, mode: str) -> dict[str, Any]:
         clean = str(mode or "AUTO").strip().upper()
@@ -313,6 +515,9 @@ class Organ63HardwareGovernor:
             casual_budget_cap = 1024
             ui_poll_ms = 12000
 
+        with _CCD_PIN_LOCK:
+            ccd_pinning_snap = {k: dict(v) for k, v in _LAST_CCD_PINS.items()}
+
         with self._lock:
             if watchdog_alert:
                 self.watchdog_alerts_total += 1
@@ -345,6 +550,8 @@ class Organ63HardwareGovernor:
                 "turns_observed": self.turns_observed,
                 "eco_adaptations_total": self.eco_adaptations_total,
                 "watchdog_alerts_total": self.watchdog_alerts_total,
+                "ccd_topology": dict(self.ccd_topology),
+                "ccd_pinning": ccd_pinning_snap,
                 "gpu_vram_mb": 0.0,
             }
             self._last_snap = snap

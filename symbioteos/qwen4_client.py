@@ -4,6 +4,7 @@ from __future__ import annotations
 import atexit
 import json
 import os
+import re
 import subprocess
 import tempfile
 import threading
@@ -14,11 +15,55 @@ from typing import Any
 
 import numpy as np
 
+from symbioteos.core.organ63_hardware_governor import apply_split_ccd_affinity
 from symbioteos.local_security import (
     attach_kill_on_close_job,
     close_job_handle,
+    safe_resolve_under,
     silent_subprocess_kwargs,
 )
+
+_SLOT_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
+_VALID_LOAD_MODES = frozenset({"none", "auto", "mmap", "mlock", "mmap+mlock", "dio"})
+
+
+def default_slot_cache_dir() -> Path:
+    """Return dedicated local directory for llama-server --slot-save-path hot KV banks."""
+    env_dir = os.environ.get("SYMBIOTE_SLOT_CACHE_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir).resolve()
+    base = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos")))
+    return (base / "SymbioteOS" / "slot_cache").resolve()
+
+
+def sanitize_slot_filename(name: str) -> str:
+    """Strictly validate a slot cache filename (no separators, traversal, or hidden dots)."""
+    raw = str(name or "").strip()
+    if not raw or "\x00" in raw or "/" in raw or "\\" in raw or ".." in raw:
+        raise ValueError(f"Invalid slot filename: {name!r}")
+    if not _SLOT_FILENAME_RE.match(raw):
+        raise ValueError(f"Unsafe slot filename characters: {name!r}")
+    if not raw.lower().endswith(".bin"):
+        raw = raw + ".bin"
+    return raw
+
+
+def resolve_llama_load_mode(env: dict[str, str] | None = None) -> str:
+    """Resolve --load-mode flag; defaults to 'none' (AC roofline verified) with mmap escape hatch."""
+    src = os.environ if env is None else env
+    if str(src.get("SYMBIOTE_USE_MMAP", "0")).strip() == "1":
+        return "mmap"
+    cand = str(src.get("SYMBIOTE_LOAD_MODE", "none")).strip().lower()
+    return cand if cand in _VALID_LOAD_MODES else "none"
+
+
+def build_llama_child_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """Return child env for native C++ Vulkan llama-server.exe with Python GPU masks cleared."""
+    env = dict(os.environ if base_env is None else base_env)
+    env.pop("HIP_VISIBLE_DEVICES", None)
+    env.pop("CUDA_VISIBLE_DEVICES", None)
+    env.pop("ROCR_VISIBLE_DEVICES", None)
+    return env
 from symbioteos.runtime_paths import (
     QWEN4_GGUF,
     QWEN4_HOST_LABEL,
@@ -39,6 +84,9 @@ class Qwen4ExclusiveGPURuntime:
         self.log_f: Any = None
         self.available = False
         self.status_detail = "Standby"
+        self.ccd_affinity: dict[str, Any] = {}
+        self.slot_cache_dir: Path = default_slot_cache_dir()
+        self.load_mode: str = resolve_llama_load_mode()
         self.lock = threading.Lock()
 
     def _is_healthy(self) -> bool:
@@ -60,6 +108,9 @@ class Qwen4ExclusiveGPURuntime:
         log_path = Path(tempfile.gettempdir()) / f"symbiote_qwen4_safe_{self.port}.log"
         self.log_f = open(log_path, "w", encoding="utf-8")
         turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
+        self.slot_cache_dir = default_slot_cache_dir()
+        self.slot_cache_dir.mkdir(parents=True, exist_ok=True)
+        self.load_mode = resolve_llama_load_mode()
         cmd = [
             QWEN4_SRV_EXE,
             "-m", str(QWEN4_GGUF),
@@ -70,6 +121,8 @@ class Qwen4ExclusiveGPURuntime:
             "-np", "2",
             "--kv-unified",
             "--no-reasoning-preserve",
+            "--load-mode", self.load_mode,
+            "--slot-save-path", str(self.slot_cache_dir),
             "-ctk", "q8_0",
             "-ctv", "q8_0",
             "-b", "2048",
@@ -90,15 +143,20 @@ class Qwen4ExclusiveGPURuntime:
         if spec_type in ("ngram-simple", "ngram-cache", "ngram-mod", "ngram-map-k", "ngram-map-k4v"):
             cmd.extend(["--spec-type", spec_type])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}) on GPU..."
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v40.0 silent llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}, spec={spec_type}) on port {self.port}...", flush=True)
+        self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}, lm={self.load_mode}) on GPU..."
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v41.0 silent llama-server (-c 16384 -np 2 --kv-unified --load-mode {self.load_mode} --slot-save-path, {k_lbl}, spec={spec_type}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(
             cmd,
             stdout=self.log_f,
             stderr=subprocess.STDOUT,
+            env=build_llama_child_env(),
             **silent_subprocess_kwargs(),
         )
         self._job_handle = attach_kill_on_close_job(self.proc)
+        try:
+            self.ccd_affinity = apply_split_ccd_affinity("llama_host", pid=self.proc.pid)
+        except Exception:
+            self.ccd_affinity = {"applied": False, "role": "llama_host", "reason": "exception"}
         atexit.register(self.stop)
         for i in range(480):
             if self.proc.poll() is not None:
@@ -155,6 +213,29 @@ class Qwen4ExclusiveGPURuntime:
         except Exception as e:
             print(f"[{QWEN4_HOST_LABEL} GPU] embed warning: {e}", flush=True)
             return None
+
+    def embed_last_if_idle(self, text: str, *, timeout: float = 12.0) -> np.ndarray | None:
+        """Non-blocking Slot-1 embedding for idle-GPU pre-warm; returns None immediately if busy."""
+        if not self.is_slot0_idle(timeout=0.5):
+            return None
+        if not self.lock.acquire(blocking=False):
+            return None
+        try:
+            req = urllib.request.Request(
+                f"{self.base_url}/embedding",
+                data=json.dumps({"content": text, "id_slot": 1}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=float(timeout)) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            emb = data[0]["embedding"]
+            if isinstance(emb[0], list):
+                emb = emb[0]
+            return np.asarray(emb[:2048], dtype=np.float32)
+        except Exception:
+            return None
+        finally:
+            self.lock.release()
 
     def stream_chat(
         self,
@@ -233,4 +314,84 @@ class Qwen4ExclusiveGPURuntime:
             with urllib.request.urlopen(req, timeout=120) as r:
                 d = json.loads(r.read().decode("utf-8"))
         return (d["choices"][0]["message"].get("content") or "").strip()
+
+    def get_slots(self, timeout: float = 1.5) -> list[dict[str, Any]]:
+        """Query llama-server /slots telemetry (non-locking read)."""
+        try:
+            with urllib.request.urlopen(f"{self.base_url}/slots", timeout=float(timeout)) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def is_slot0_idle(self, timeout: float = 1.0) -> bool:
+        """Fast non-blocking check confirming Slot 0 is idle before background pre-warm."""
+        if self.lock.locked():
+            return False
+        slots = self.get_slots(timeout=timeout)
+        if not slots:
+            return False
+        for s in slots:
+            if int(s.get("id", -1)) == 0:
+                return not bool(s.get("is_processing", False))
+        return not bool(slots[0].get("is_processing", False))
+
+    def save_slot(self, filename: str, *, slot_id: int = 0, timeout: float = 30.0) -> dict[str, Any]:
+        """Persist Slot KV/DeltaNet state to a sanitized file inside slot_cache_dir."""
+        safe_name = sanitize_slot_filename(filename)
+        base = self.slot_cache_dir.resolve()
+        base.mkdir(parents=True, exist_ok=True)
+        cand = (base / safe_name).resolve()
+        if cand.parent != base or not cand.is_relative_to(base):
+            raise ValueError(f"Slot path escapes cache directory: {filename!r}")
+        t0 = time.perf_counter()
+        req = urllib.request.Request(
+            f"{self.base_url}/slots/{int(slot_id)}?action=save",
+            data=json.dumps({"filename": safe_name}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.lock:
+            with urllib.request.urlopen(req, timeout=float(timeout)) as r:
+                res = json.loads(r.read().decode("utf-8"))
+        wall_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        saved_file = safe_resolve_under(base, safe_name)
+        size_bytes = saved_file.stat().st_size if saved_file is not None else 0
+        return {
+            "ok": True,
+            "action": "save",
+            "slot_id": int(slot_id),
+            "filename": safe_name,
+            "n_saved": int(res.get("n_saved", 0)),
+            "t_save_ms": round(float(res.get("timings", {}).get("save_ms", 0.0)), 2),
+            "wall_ms": wall_ms,
+            "size_bytes": int(size_bytes),
+        }
+
+    def restore_slot(self, filename: str, *, slot_id: int = 0, timeout: float = 30.0) -> dict[str, Any]:
+        """Restore Slot KV/DeltaNet state from a sanitized file inside slot_cache_dir."""
+        safe_name = sanitize_slot_filename(filename)
+        resolved = safe_resolve_under(self.slot_cache_dir, safe_name)
+        if resolved is None:
+            return {"ok": False, "action": "restore", "filename": safe_name, "error": "slot_file_not_found"}
+        t0 = time.perf_counter()
+        req = urllib.request.Request(
+            f"{self.base_url}/slots/{int(slot_id)}?action=restore",
+            data=json.dumps({"filename": safe_name}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.lock:
+            with urllib.request.urlopen(req, timeout=float(timeout)) as r:
+                res = json.loads(r.read().decode("utf-8"))
+        wall_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return {
+            "ok": True,
+            "action": "restore",
+            "slot_id": int(slot_id),
+            "filename": safe_name,
+            "n_restored": int(res.get("n_restored", 0)),
+            "t_restore_ms": round(float(res.get("timings", {}).get("restore_ms", 0.0)), 2),
+            "wall_ms": wall_ms,
+        }
 

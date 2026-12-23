@@ -16,9 +16,9 @@ import re
 import sys
 from pathlib import Path
 
-os.environ["HIP_VISIBLE_DEVICES"] = ""
-os.environ["CUDA_VISIBLE_DEVICES"] = ""
-os.environ["ROCR_VISIBLE_DEVICES"] = ""
+os.environ["HIP_VISIBLE_DEVICES"] = "-1"
+os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+os.environ["ROCR_VISIBLE_DEVICES"] = "-1"
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))

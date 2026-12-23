@@ -37,10 +37,10 @@ from typing import Any
 
 import numpy as np
 
-# Enforce Exclusive-GPU Safety Law at import time for any subprocess using this module
+# Enforce Exclusive-GPU Safety Law at import time for any subprocess using this module (Win32 ROCm needs "-1")
 for _gpu_env in ("HIP_VISIBLE_DEVICES", "CUDA_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES"):
-    if _gpu_env not in os.environ:
-        os.environ[_gpu_env] = ""
+    if not os.environ.get(_gpu_env):
+        os.environ[_gpu_env] = "-1"
 
 NPU_PCI_VENDOR = "1022"
 NPU_PCI_DEVICE_HEX = "0x17f0"
@@ -441,7 +441,11 @@ class XDNA2NpuRuntime:
 
                 so = ort.SessionOptions()
                 so.log_severity_level = 3
-                so.intra_op_num_threads = 4
+                so.intra_op_num_threads = 2
+                try:
+                    so.add_session_config_entry("session.intra_op.allow_spinning", "0")
+                except Exception:
+                    pass
                 if use_npu_vaip and self.enable_npu_hardware and self._npu_ep_device is not None:
                     so.add_provider_for_devices(
                         [self._npu_ep_device],

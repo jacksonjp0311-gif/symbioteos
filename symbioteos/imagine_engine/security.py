@@ -90,11 +90,11 @@ def silent_subprocess_kwargs() -> dict[str, Any]:
 
 
 def cpu_only_env(extra: dict[str, str] | None = None) -> dict[str, str]:
-    """Return environment dict preserving 0.0 MB Python GPU VRAM isolation."""
+    """Return environment dict preserving 0.0 MB Python GPU VRAM isolation (Win32 ROCm requires '-1')."""
     env = dict(os.environ)
-    env["HIP_VISIBLE_DEVICES"] = ""
-    env["CUDA_VISIBLE_DEVICES"] = ""
-    env["ROCR_VISIBLE_DEVICES"] = ""
+    env["HIP_VISIBLE_DEVICES"] = "-1"
+    env["CUDA_VISIBLE_DEVICES"] = "-1"
+    env["ROCR_VISIBLE_DEVICES"] = "-1"
     if extra:
         env.update(extra)
     return env
@@ -105,6 +105,7 @@ def vulkan_worker_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env = dict(os.environ)
     # Native C++ ggml-vulkan uses Vulkan ICD directly, not HIP/CUDA/ROCR Python bindings.
     env.pop("HIP_VISIBLE_DEVICES", None)
+    env.pop("CUDA_VISIBLE_DEVICES", None)
     env.pop("ROCR_VISIBLE_DEVICES", None)
     if extra:
         env.update(extra)

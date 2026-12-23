@@ -589,10 +589,10 @@ def _open_native_webview_window(url: str) -> bool:
     if os.name != "nt" or os.environ.get("SYMBIOTE_FORCE_BROWSER_APP") == "1":
         return False
     try:
-        # Exclusive-GPU Safety Law: keep Python launcher strictly at 0.0 MB GPU VRAM
-        os.environ["HIP_VISIBLE_DEVICES"] = ""
-        os.environ["CUDA_VISIBLE_DEVICES"] = ""
-        os.environ["ROCR_VISIBLE_DEVICES"] = ""
+        # Exclusive-GPU Safety Law: keep Python launcher strictly at 0.0 MB GPU VRAM (Win32 ROCm needs "-1")
+        os.environ["HIP_VISIBLE_DEVICES"] = "-1"
+        os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+        os.environ["ROCR_VISIBLE_DEVICES"] = "-1"
 
         import ctypes
         import webview

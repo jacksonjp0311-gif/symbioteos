@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import threading
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -12,7 +15,7 @@ from symbioteos.core.organ18_metacognition import (
     MetacognitiveSignals,
     SelfCapabilityEntry,
 )
-from symbioteos.local_security import sanitize_organ_name
+from symbioteos.local_security import safe_resolve_under, sanitize_organ_name
 from symbioteos.qr_codec import decode_qr_png_to_organ, encode_organ_to_qr_png
 from symbioteos.runtime_paths import (
     CALIBRATION_LOG_PATH,
@@ -25,6 +28,33 @@ from symbioteos.runtime_paths import (
     SEMANTIC_MEM_PATH,
     SESSIONS_PATH,
 )
+
+MAX_HOT_SESSION_SLOTS = 6
+
+
+def _session_slot_filename(session_id: str) -> str:
+    """Deterministic, path-traversal-proof slot cache filename for a session ID."""
+    digest = hashlib.sha256(str(session_id or "default").encode("utf-8")).hexdigest()[:16]
+    return f"sess_{digest}.bin"
+
+
+def _prune_slot_cache(slot_dir: Path, max_files: int = MAX_HOT_SESSION_SLOTS) -> int:
+    """LRU-evict oldest sess_*.bin DeltaNet snapshots beyond max_files to bound disk usage."""
+    if not slot_dir.is_dir():
+        return 0
+    files = sorted(
+        (p for p in slot_dir.glob("sess_*.bin") if p.is_file() and not p.is_symlink()),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    removed = 0
+    for stale in files[max(1, int(max_files)):]:
+        try:
+            stale.unlink()
+            removed += 1
+        except OSError:
+            pass
+    return removed
 
 
 class PersistenceCalibrationMixin:
@@ -275,7 +305,48 @@ class PersistenceCalibrationMixin:
             "dag_log": self.dag_log[-30:],
         }
 
-    def save_session(self, session_id: str, title: str, messages: list[dict[str, Any]]) -> dict[str, Any]:
+    def _session_slot_dir(self) -> Path | None:
+        q4 = getattr(self, "qwen4", None)
+        sdir = getattr(q4, "slot_cache_dir", None) if q4 is not None else None
+        return Path(sdir) if sdir is not None else None
+
+    def _has_hot_session_slot(self, session_id: str) -> bool:
+        sdir = self._session_slot_dir()
+        if sdir is None:
+            return False
+        return safe_resolve_under(sdir, _session_slot_filename(session_id)) is not None
+
+    def _snapshot_session_slot(self, session_id: str) -> dict[str, Any]:
+        """Persist active Qwen4 Slot-0 DeltaNet KV cache for a session if GPU is available and calm."""
+        q4 = getattr(self, "qwen4", None)
+        if q4 is None or not getattr(q4, "available", False) or not hasattr(q4, "save_slot"):
+            return {"ok": False, "skipped": "qwen4_unavailable"}
+        gov = getattr(self, "organ63_governor", None)
+        if gov is not None:
+            snap = gov.snapshot()
+            if snap.get("active_profile") == "PRE_CRASH_WATCHDOG" or snap.get("watchdog_alert"):
+                return {"ok": False, "skipped": "watchdog_alert"}
+        if hasattr(q4, "is_slot0_idle") and not q4.is_slot0_idle(timeout=0.5):
+            return {"ok": False, "skipped": "gpu_busy"}
+        slot_file = _session_slot_filename(session_id)
+        try:
+            res = q4.save_slot(slot_file, slot_id=0)
+            sdir = self._session_slot_dir()
+            if sdir is not None:
+                _prune_slot_cache(sdir, max_files=MAX_HOT_SESSION_SLOTS)
+            return res
+        except Exception as exc:
+            return {"ok": False, "skipped": f"error:{type(exc).__name__}"}
+
+    def save_session(
+        self,
+        session_id: str,
+        title: str,
+        messages: list[dict[str, Any]],
+        *,
+        save_slot_snapshot: bool = True,
+        sync_slot: bool = False,
+    ) -> dict[str, Any]:
         with self.mem_lock:
             now = time.strftime("%Y-%m-%d %H:%M")
             clean_msgs = [
@@ -300,7 +371,24 @@ class PersistenceCalibrationMixin:
                 found["updated_at"] = now
                 found["messages"] = clean_msgs
             self._save_sessions()
-            return {"ok": True, "session": found, "sessions": self.list_sessions()}
+
+        slot_save_res: dict[str, Any] | None = None
+        if save_slot_snapshot and len(clean_msgs) >= 2:
+            if sync_slot:
+                slot_save_res = self._snapshot_session_slot(session_id)
+            else:
+                threading.Thread(
+                    target=self._snapshot_session_slot,
+                    args=(session_id,),
+                    name="SymbioteSlotSave",
+                    daemon=True,
+                ).start()
+                slot_save_res = {"ok": True, "queued": True, "filename": _session_slot_filename(session_id)}
+
+        out: dict[str, Any] = {"ok": True, "session": found, "sessions": self.list_sessions()}
+        if slot_save_res is not None:
+            out["slot_save"] = slot_save_res
+        return out
 
     def list_sessions(self) -> list[dict[str, Any]]:
         out = []
@@ -310,20 +398,47 @@ class PersistenceCalibrationMixin:
                 "title": s.get("title", "Session"),
                 "updated_at": s.get("updated_at", ""),
                 "n_messages": len(s.get("messages", [])),
+                "has_hot_kv": self._has_hot_session_slot(s["id"]),
             })
         return out
 
     def load_session(self, session_id: str) -> dict[str, Any]:
         for s in self.sessions:
             if s.get("id") == session_id:
-                return {"ok": True, "session": s}
+                slot_restore: dict[str, Any] = {"ok": False, "skipped": "no_snapshot"}
+                q4 = getattr(self, "qwen4", None)
+                sdir = self._session_slot_dir()
+                slot_file = _session_slot_filename(session_id)
+                if (
+                    q4 is not None
+                    and sdir is not None
+                    and getattr(q4, "available", False)
+                    and hasattr(q4, "restore_slot")
+                ):
+                    resolved = safe_resolve_under(sdir, slot_file)
+                    if resolved is not None:
+                        try:
+                            slot_restore = q4.restore_slot(slot_file, slot_id=0)
+                            if slot_restore.get("ok"):
+                                os.utime(resolved, None)
+                        except Exception as exc:
+                            slot_restore = {"ok": False, "skipped": f"error:{type(exc).__name__}"}
+                return {"ok": True, "session": s, "slot_restore": slot_restore}
         return {"ok": False, "error": "Session not found"}
 
     def delete_session(self, session_id: str) -> dict[str, Any]:
         with self.mem_lock:
             self.sessions = [s for s in self.sessions if s.get("id") != session_id]
             self._save_sessions()
-            return {"ok": True, "sessions": self.list_sessions()}
+        sdir = self._session_slot_dir()
+        if sdir is not None:
+            resolved = safe_resolve_under(sdir, _session_slot_filename(session_id))
+            if resolved is not None:
+                try:
+                    resolved.unlink()
+                except OSError:
+                    pass
+        return {"ok": True, "sessions": self.list_sessions()}
 
     def add_semantic_memory(self, text: str, tag: str = "pinned") -> dict[str, Any]:
         clean = text.strip()[:600]

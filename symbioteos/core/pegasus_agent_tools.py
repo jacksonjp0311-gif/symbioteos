@@ -744,9 +744,9 @@ def _run_contained_cpu_subprocess(argv: list[str], *, cwd: Path, timeout_sec: fl
     process can outlive timeout or escape GPU-free isolation.
     """
     env = dict(os.environ)
-    env["HIP_VISIBLE_DEVICES"] = ""
-    env["CUDA_VISIBLE_DEVICES"] = ""
-    env["ROCR_VISIBLE_DEVICES"] = ""
+    env["HIP_VISIBLE_DEVICES"] = "-1"
+    env["CUDA_VISIBLE_DEVICES"] = "-1"
+    env["ROCR_VISIBLE_DEVICES"] = "-1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
 
     if os.name != "nt":

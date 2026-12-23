@@ -1,6 +1,7 @@
 """CPU-only Mamba-370M sentinel, Law 18/26/28 MPU probing, and cross-species sensing."""
 from __future__ import annotations
 
+import hashlib
 import math
 import threading
 import time
@@ -157,6 +158,9 @@ class MambaSensingMixin:
         m_temp = float(mpu_meta.get("temperature", 1.0))
         m_ref = list(mpu_meta.get("chat_open_p_ref", []))
         self.fast_mamba_info = install_fast_mamba_cpu_scan()
+        gov = getattr(self, "organ63_governor", None)
+        if gov is not None and hasattr(gov, "pin_host_process"):
+            gov.pin_host_process("mamba_host")
         with torch.no_grad():
             _w = tok("ok", return_tensors="pt")
             _ = mod(**_w, output_hidden_states=True, use_cache=False)
@@ -185,15 +189,65 @@ class MambaSensingMixin:
         res["dag_log"] = self.dag_log[-30:]
         return res
 
-    def _sense_cross_species(self, user_message: str, *, run_npu: bool = False) -> dict[str, Any]:
+    def _ensure_prewarm_state(self) -> None:
+        if not hasattr(self, "_prewarm_cache_lock"):
+            self._prewarm_cache_lock = threading.Lock()
+        if not hasattr(self, "_prewarm_run_lock"):
+            self._prewarm_run_lock = threading.Lock()
+        if not hasattr(self, "_prewarm_cache"):
+            self._prewarm_cache: dict[str, Any] | None = None
+        if not hasattr(self, "_prewarm_ttl_sec"):
+            self._prewarm_ttl_sec = 12.0
+        if not hasattr(self, "_prewarm_hits"):
+            self._prewarm_hits = 0
+
+    @staticmethod
+    def _normalize_prewarm_key(user_message: str) -> tuple[str, str]:
+        clean = str(user_message or "").strip()
+        return clean, hashlib.sha256(clean.encode("utf-8")).hexdigest()
+
+    def _consume_prewarm_entry(
+        self,
+        prompt_sha: str,
+        *,
+        need_npu: bool,
+        now: float | None = None,
+    ) -> dict[str, Any] | None:
+        self._ensure_prewarm_state()
+        cur_t = time.monotonic() if now is None else float(now)
+        ttl = float(getattr(self, "_prewarm_ttl_sec", 12.0))
+        with self._prewarm_cache_lock:
+            entry = self._prewarm_cache
+            if not entry:
+                return None
+            if (cur_t - float(entry.get("ts", 0.0))) > ttl:
+                self._prewarm_cache = None
+                return None
+            if entry.get("prompt_sha") != prompt_sha:
+                return None
+            if need_npu and not bool(entry.get("run_npu", False)):
+                return None
+            self._prewarm_cache = None
+            return entry
+
+    def _run_raw_tri_species_forward(
+        self,
+        user_message: str,
+        *,
+        run_npu: bool,
+        nonblocking_gpu: bool,
+    ) -> dict[str, Any] | None:
+        """Pure side-effect-free 3-way silicon forward pass (GPU Slot-1 || CPU Mamba || NPU)."""
         t0 = time.perf_counter()
-        # True 3-Way Concurrent Silicon Pre-Flight (v39.6): GPU Qwen4 Emb || CPU Mamba-370M || NPU XDNA 2 Organ 65!
         q4_holder: dict[str, Any] = {"emb": None, "ms": 0.0}
         npu_holder: dict[str, Any] = {"screen": None, "ms": 0.0}
 
         def _q4() -> None:
             tq = time.perf_counter()
-            q4_holder["emb"] = self.qwen4.embed_last(user_message)
+            if nonblocking_gpu and hasattr(self.qwen4, "embed_last_if_idle"):
+                q4_holder["emb"] = self.qwen4.embed_last_if_idle(user_message)
+            else:
+                q4_holder["emb"] = self.qwen4.embed_last(user_message)
             q4_holder["ms"] = round((time.perf_counter() - tq) * 1000.0, 1)
 
         def _npu() -> None:
@@ -212,63 +266,209 @@ class MambaSensingMixin:
             th_npu.start()
 
         tm = time.perf_counter()
-        with self.cpu_lock, torch.no_grad():
-            in_m = self.tok_mamba(user_message, return_tensors="pt", truncation=True, max_length=128)
-            n_toks_m = int(in_m["input_ids"].shape[1])
-            # v35.0 Lossless Last-Token lm_head Slicing: run Mamba backbone once and project ONLY the final token
-            # through the 50280-vocab lm_head (and skip lm_head completely when n_toks_m < 8 where w_nt == 0)!
-            bb_m = self.mod_mamba.backbone(**in_m, output_hidden_states=True, use_cache=False)
-            hs = bb_m.hidden_states
-            h_last_m = hs[-1][0, -1].float()
-            n_layers_m = len(hs) - 1
-            mamba_all_layers = np.stack([h[0, -1].float().numpy() for h in hs], axis=0)
-            h_q1_m = mamba_all_layers[max(1, n_layers_m // 4)]
-            h_q2_m = mamba_all_layers[max(1, n_layers_m // 2)]
-            h_q3_m = mamba_all_layers[max(1, (3 * n_layers_m) // 4)]
-            h_last_m_np = mamba_all_layers[-1]
-            # Align optimal late layer (0.875*L) into exact post-RMSNorm geometry of final hidden state!
-            h_l21_norm = self.mod_mamba.backbone.norm_f(hs[self.mamba_anchor_layer][0, -1].to(torch.bfloat16)).float()
-            if n_toks_m >= 8:
-                logits_m = self.mod_mamba.lm_head(
-                    bb_m.last_hidden_state[:, -1:, :].to(self.mod_mamba.lm_head.weight.dtype)
-                )[0, 0].float()
-                nt_conf_m = _next_token_confidence(logits_m)
-            else:
-                nt_conf_m = 0.85
-            if self.mpu_mamba is not None:
-                mpu_m = _probe_mpu_cpu(self.mpu_mamba, h_last_m, temperature=self.mamba_mpu_temp)
-            else:
-                mpu_m = {
-                    "slot_id": 0, "slot_name": "QuietChat", "prob": round(max(0.55, nt_conf_m), 4),
-                    "quiet_prob": round(max(0.55, 1.0 - 0.5 * (1.0 - nt_conf_m)), 4),
-                    "cos_sim": 0.0, "cos_margin": 0.12, "nearest_organ": "None",
-                }
-            # Calibrated late-layer norm_f-aligned SSM drift (normalized to uniform [0, 1] scale across 130M and 370M!)
-            cos_mm = float(F.cosine_similarity(h_last_m.unsqueeze(0), h_l21_norm.unsqueeze(0)).item())
-            raw_shift = max(0.0, 1.0 - max(0.0, cos_mm))
-            ssm_shift = round(max(0.0, min(1.0, raw_shift * self.mamba_shift_scale)), 4)
-            # Law 28 Short-Prompt Entropy Guard: avoid base-LM next-token entropy drag on short (<8 tok) prompts!
-            w_nt = 0.0 if n_toks_m < 8 else 0.15
-            conf_m = round((1.0 - w_nt) * float(mpu_m["prob"]) + w_nt * nt_conf_m, 4)
+        acquired_cpu = self.cpu_lock.acquire(blocking=not nonblocking_gpu)
+        if not acquired_cpu:
+            th.join(timeout=2.0)
+            if th_npu is not None:
+                th_npu.join(timeout=2.0)
+            return None
+        try:
+            with torch.no_grad():
+                in_m = self.tok_mamba(user_message, return_tensors="pt", truncation=True, max_length=128)
+                n_toks_m = int(in_m["input_ids"].shape[1])
+                # v35.0 Lossless Last-Token lm_head Slicing: run Mamba backbone once and project ONLY the final token
+                # through the 50280-vocab lm_head (and skip lm_head completely when n_toks_m < 8 where w_nt == 0)!
+                bb_m = self.mod_mamba.backbone(**in_m, output_hidden_states=True, use_cache=False)
+                hs = bb_m.hidden_states
+                h_last_m = hs[-1][0, -1].float()
+                n_layers_m = len(hs) - 1
+                mamba_all_layers = np.stack([h[0, -1].float().numpy() for h in hs], axis=0)
+                h_q1_m = mamba_all_layers[max(1, n_layers_m // 4)]
+                h_q2_m = mamba_all_layers[max(1, n_layers_m // 2)]
+                h_q3_m = mamba_all_layers[max(1, (3 * n_layers_m) // 4)]
+                h_last_m_np = mamba_all_layers[-1]
+                # Align optimal late layer (0.875*L) into exact post-RMSNorm geometry of final hidden state!
+                h_l21_norm = self.mod_mamba.backbone.norm_f(hs[self.mamba_anchor_layer][0, -1].to(torch.bfloat16)).float()
+                if n_toks_m >= 8:
+                    logits_m = self.mod_mamba.lm_head(
+                        bb_m.last_hidden_state[:, -1:, :].to(self.mod_mamba.lm_head.weight.dtype)
+                    )[0, 0].float()
+                    nt_conf_m = _next_token_confidence(logits_m)
+                else:
+                    nt_conf_m = 0.85
+                if self.mpu_mamba is not None:
+                    mpu_m = _probe_mpu_cpu(self.mpu_mamba, h_last_m, temperature=self.mamba_mpu_temp)
+                else:
+                    mpu_m = {
+                        "slot_id": 0, "slot_name": "QuietChat", "prob": round(max(0.55, nt_conf_m), 4),
+                        "quiet_prob": round(max(0.55, 1.0 - 0.5 * (1.0 - nt_conf_m)), 4),
+                        "cos_sim": 0.0, "cos_margin": 0.12, "nearest_organ": "None",
+                    }
+                # Calibrated late-layer norm_f-aligned SSM drift (normalized to uniform [0, 1] scale across 130M and 370M!)
+                cos_mm = float(F.cosine_similarity(h_last_m.unsqueeze(0), h_l21_norm.unsqueeze(0)).item())
+                raw_shift = max(0.0, 1.0 - max(0.0, cos_mm))
+                ssm_shift = round(max(0.0, min(1.0, raw_shift * self.mamba_shift_scale)), 4)
+                # Law 28 Short-Prompt Entropy Guard: avoid base-LM next-token entropy drag on short (<8 tok) prompts!
+                w_nt = 0.0 if n_toks_m < 8 else 0.15
+                conf_m = round((1.0 - w_nt) * float(mpu_m["prob"]) + w_nt * nt_conf_m, 4)
+        finally:
+            self.cpu_lock.release()
         mamba_ms = round((time.perf_counter() - tm) * 1000.0, 1)
-        self.last_mamba_ms = mamba_ms
 
         th.join(timeout=15.0)
         if th_npu is not None:
             th_npu.join(timeout=10.0)
-        q4_emb = q4_holder["emb"]
-        total_sense_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        q4_ms = float(q4_holder.get("ms", 0.0))
-        npu_ms = float(npu_holder.get("ms", 0.0))
-        overlap_saved_ms = round(max(0.0, (mamba_ms + q4_ms + npu_ms) - total_sense_ms), 1)
-        self.organ63_governor.record_preflight_timing({
+        sense_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        return {
+            "q4_emb": q4_holder["emb"],
+            "q4_ms": float(q4_holder.get("ms", 0.0)),
+            "npu_screen": npu_holder["screen"],
+            "npu_ms": float(npu_holder.get("ms", 0.0)),
             "mamba_ms": mamba_ms,
-            "qwen4_emb_ms": q4_ms,
-            "npu_ms": npu_ms,
-            "sense_wall_ms": total_sense_ms,
-            "overlap_saved_ms": overlap_saved_ms,
+            "sense_ms": sense_ms,
+            "n_toks_m": n_toks_m,
+            "mamba_all_layers": mamba_all_layers,
+            "h_q1_m": h_q1_m,
+            "h_q2_m": h_q2_m,
+            "h_q3_m": h_q3_m,
+            "h_last_m_np": h_last_m_np,
+            "mpu_m": mpu_m,
+            "ssm_shift": ssm_shift,
+            "conf_m": conf_m,
             "tri_species_parallel": bool(th_npu is not None),
-        })
+        }
+
+    def prewarm_sense(
+        self,
+        user_message: str,
+        *,
+        run_npu: bool = True,
+        now: float | None = None,
+    ) -> dict[str, Any]:
+        """
+        AC-only, idle-GPU-gated, side-effect-free keystroke pre-warm.
+        Hard locks:
+          1. Rejects silently unless Organ 63 active_profile == AC_TURBO and watchdog is calm.
+          2. Non-blocking GPU/Slot-0 idle check + non-blocking locks (zero contention).
+          3. Single-slot cache keyed by exact SHA-256 with 12.0s TTL (1-char edit invalidates).
+          4. Zero mutation to DAG, calibration, copula, sheaf, episodic memory, or Organ 68.
+        """
+        self._ensure_prewarm_state()
+        clean, prompt_sha = self._normalize_prewarm_key(user_message)
+        if len(clean) < 24 or len(clean) > 4000:
+            return {"ok": True, "prewarmed": False, "skipped": "prompt_length"}
+
+        gov = getattr(self, "organ63_governor", None)
+        snap = gov.snapshot() if gov is not None else {}
+        profile = str(snap.get("active_profile", "BATTERY_ECO"))
+        if profile != "AC_TURBO" or bool(snap.get("watchdog_alert", False)) or not bool(snap.get("allow_branch_prewarm", False)):
+            reason = "battery_eco" if profile == "BATTERY_ECO" else ("watchdog_alert" if snap.get("watchdog_alert") else "governor_blocked")
+            return {"ok": True, "prewarmed": False, "skipped": reason, "active_profile": profile}
+
+        cur_t = time.monotonic() if now is None else float(now)
+        ttl = float(getattr(self, "_prewarm_ttl_sec", 12.0))
+        with self._prewarm_cache_lock:
+            existing = self._prewarm_cache
+            if (
+                existing
+                and existing.get("prompt_sha") == prompt_sha
+                and (cur_t - float(existing.get("ts", 0.0))) <= ttl
+                and (not run_npu or bool(existing.get("run_npu", False)))
+            ):
+                return {"ok": True, "prewarmed": True, "already_warm": True, "prompt_sha": prompt_sha[:12], "ttl_sec": ttl}
+
+        if not self._prewarm_run_lock.acquire(blocking=False):
+            return {"ok": True, "prewarmed": False, "skipped": "prewarm_in_flight"}
+        try:
+            q4 = getattr(self, "qwen4", None)
+            if q4 is None:
+                return {"ok": True, "prewarmed": False, "skipped": "gpu_unavailable"}
+            if hasattr(q4, "is_slot0_idle") and not q4.is_slot0_idle(timeout=0.5):
+                return {"ok": True, "prewarmed": False, "skipped": "gpu_busy"}
+            if hasattr(q4, "lock") and q4.lock.locked():
+                return {"ok": True, "prewarmed": False, "skipped": "gpu_busy"}
+
+            raw = self._run_raw_tri_species_forward(clean, run_npu=run_npu, nonblocking_gpu=True)
+            if raw is None or raw.get("q4_emb") is None:
+                return {"ok": True, "prewarmed": False, "skipped": "gpu_or_cpu_busy"}
+
+            ts_store = time.monotonic() if now is None else float(now)
+            with self._prewarm_cache_lock:
+                self._prewarm_cache = {
+                    "prompt_sha": prompt_sha,
+                    "ts": ts_store,
+                    "run_npu": bool(run_npu),
+                    "raw": raw,
+                }
+            return {
+                "ok": True,
+                "prewarmed": True,
+                "already_warm": False,
+                "prompt_sha": prompt_sha[:12],
+                "ttl_sec": ttl,
+                "sense_ms": raw["sense_ms"],
+                "mamba_ms": raw["mamba_ms"],
+                "q4_emb_ms": raw["q4_ms"],
+                "npu_ms": raw["npu_ms"],
+            }
+        finally:
+            self._prewarm_run_lock.release()
+
+    def _sense_cross_species(self, user_message: str, *, run_npu: bool = False) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        # True 3-Way Concurrent Silicon Pre-Flight (v39.6) + AC-Only Keystroke Pre-Warm Hit (v41.1):
+        # GPU Qwen4 Emb || CPU Mamba-370M || NPU XDNA 2 Organ 65!
+        _, prompt_sha = self._normalize_prewarm_key(user_message)
+        cached = self._consume_prewarm_entry(prompt_sha, need_npu=run_npu)
+        prewarm_hit = cached is not None
+        if prewarm_hit:
+            self._prewarm_hits += 1
+            raw = cached["raw"]
+            mamba_ms = float(raw["mamba_ms"])
+            q4_ms = float(raw["q4_ms"])
+            npu_ms = float(raw["npu_ms"])
+            self.last_mamba_ms = mamba_ms
+            total_sense_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            overlap_saved_ms = round(max(0.0, (mamba_ms + q4_ms + npu_ms) - total_sense_ms), 1)
+            self.organ63_governor.record_preflight_timing({
+                "mamba_ms": 0.0,
+                "qwen4_emb_ms": 0.0,
+                "npu_ms": 0.0,
+                "sense_wall_ms": total_sense_ms,
+                "overlap_saved_ms": overlap_saved_ms,
+                "tri_species_parallel": bool(raw.get("tri_species_parallel", False)),
+                "prewarm_hit": 1.0,
+            })
+        else:
+            raw = self._run_raw_tri_species_forward(user_message, run_npu=run_npu, nonblocking_gpu=False)
+            assert raw is not None
+            mamba_ms = float(raw["mamba_ms"])
+            q4_ms = float(raw["q4_ms"])
+            npu_ms = float(raw["npu_ms"])
+            self.last_mamba_ms = mamba_ms
+            total_sense_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            overlap_saved_ms = round(max(0.0, (mamba_ms + q4_ms + npu_ms) - total_sense_ms), 1)
+            self.organ63_governor.record_preflight_timing({
+                "mamba_ms": mamba_ms,
+                "qwen4_emb_ms": q4_ms,
+                "npu_ms": npu_ms,
+                "sense_wall_ms": total_sense_ms,
+                "overlap_saved_ms": overlap_saved_ms,
+                "tri_species_parallel": bool(raw.get("tri_species_parallel", False)),
+                "prewarm_hit": 0.0,
+            })
+
+        q4_emb = raw["q4_emb"]
+        npu_screen_val = raw["npu_screen"]
+        n_toks_m = int(raw["n_toks_m"])
+        mamba_all_layers = raw["mamba_all_layers"]
+        h_q1_m = raw["h_q1_m"]
+        h_q2_m = raw["h_q2_m"]
+        h_q3_m = raw["h_q3_m"]
+        h_last_m_np = raw["h_last_m_np"]
+        mpu_m = dict(raw["mpu_m"])
+        ssm_shift = float(raw["ssm_shift"])
+        conf_m = float(raw["conf_m"])
 
         # Law 26 + Law 29 Shrinkage-Mahalanobis Live Wire Sentinel on raw Qwen4 embedding
         wire_probe = (
@@ -428,10 +628,11 @@ class MambaSensingMixin:
 
         return {
             "sense_ms": round((time.perf_counter() - t0) * 1000.0, 1),
-            "mamba_ms": mamba_ms,
-            "q4_emb_ms": q4_holder["ms"],
-            "npu_ms": npu_ms,
-            "npu_screen": npu_holder["screen"],
+            "prewarm_hit": prewarm_hit,
+            "mamba_ms": 0.0 if prewarm_hit else mamba_ms,
+            "q4_emb_ms": 0.0 if prewarm_hit else q4_ms,
+            "npu_ms": 0.0 if prewarm_hit else npu_ms,
+            "npu_screen": npu_screen_val,
             "q4_emb": q4_emb,
             "mamba_emb": h_last_m_np,
             "qwen55b": mpu_55b,

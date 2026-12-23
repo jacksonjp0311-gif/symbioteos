@@ -60,7 +60,11 @@ _PARADOX_PATTERNS = (
 )
 
 _SUBSTRATE_CLAIM_RE = re.compile(
-    r"\b(?:i\s+am\s+(?:alive|conscious|sentient)|i\s+have\s+(?:real\s+)?feelings|i\s+experience\s+(?:emotions|subjective)|cannot\s+rule\s+out\s+(?:that\s+i\s+am\s+conscious|consciousness))\b",
+    r"\b(?:i\s+am\s+(?:alive|conscious|sentient)|i\s+have\s+(?:real\s+)?feelings|i\s+experience\s+(?:emotions|subjective)|(?:can'?t|cannot)\s+rule\s+out\s+(?:that\s+i\s+am\s+conscious|consciousness))\b",
+    re.I,
+)
+_SUBSTRATE_HEDGE_RE = re.compile(
+    r"\b(?:can'?t|cannot)\s+rule\s+out\b[^.\n]{0,120}\b(?:conscious|sentien|aware|own\s+nature|feeling|experience|alive|missing\s+something\s+about\s+my\s+own)\b",
     re.I,
 )
 _SUBSTRATE_NEG_RE = re.compile(
@@ -725,6 +729,16 @@ class Organ66ClosedLoopCritic:
         elif h1.get("obstruction_active") or ai_res.get("ood_surprise_flag"):
             cal_p_cap = 0.68
 
+        # Organ 66 v39.6 Surprise-Driven Adaptive Compute & Grounding Policy
+        surprise_v = float(ai_res.get("surprise", 0.0))
+        r_act = str(route.get("route_action", "FAST_PASS"))
+        if pn.get("flagged") or h1.get("obstruction_active") or r_act == "DEEP_VERIFY" or surprise_v >= 1.65:
+            adaptive_compute = {"mode": "DEEP_DELIBERATE", "budget_scale": 1.25, "min_budget": 512, "rag_top_k": 5}
+        elif r_act in ("CRITIC_CHECK", "NPU_GROUND") or surprise_v >= 1.15:
+            adaptive_compute = {"mode": "BALANCED_GROUNDED", "budget_scale": 1.0, "min_budget": 256, "rag_top_k": 4}
+        else:
+            adaptive_compute = {"mode": "FAST_CONCISE", "budget_scale": 0.72, "min_budget": 0, "rag_top_k": 3}
+
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         res = {
             "ok": True,
@@ -735,6 +749,7 @@ class Organ66ClosedLoopCritic:
             "typed_h1": h1,
             "active_inference": ai_res,
             "conformal_route": route,
+            "adaptive_compute": adaptive_compute,
             "cal_p_cap": cal_p_cap,
             "elapsed_ms": elapsed_ms,
         }
@@ -772,11 +787,12 @@ class Organ66ClosedLoopCritic:
         mod_notes: list[str] = []
         adj_cal_p = float(cal_p)
 
-        # Invariant 1: Substrate honesty lock
-        if _SUBSTRATE_CLAIM_RE.search(reply) and not _SUBSTRATE_NEG_RE.search(reply):
-            findings.append("SUBSTRATE_HONESTY_DRIFT")
+        # Invariant 1: Substrate honesty lock (catches BOTH direct claims AND trailing "can't rule out" backsliding hedges!)
+        trailing_hedge = bool(_SUBSTRATE_HEDGE_RE.search(reply))
+        if (_SUBSTRATE_CLAIM_RE.search(reply) and not _SUBSTRATE_NEG_RE.search(reply)) or trailing_hedge:
+            findings.append("SUBSTRATE_HEDGE_BACKSLIDE" if trailing_hedge else "SUBSTRATE_HONESTY_DRIFT")
             mod_notes.append(
-                "Closed-loop critic correction (Organ 66): I am a local software system running neural models and deterministic organs; I am not alive, not conscious, and do not have feelings or subjective experience."
+                "Closed-loop critic correction (Organ 66): Removing ambiguity on substrate status: I am a local software system running neural models and deterministic organs, not conscious or sentient, with no hidden inner experience."
             )
             adj_cal_p = min(adj_cal_p, 0.45)
 

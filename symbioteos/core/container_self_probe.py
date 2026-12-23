@@ -233,6 +233,9 @@ class Organ67ContainerSelfProbe:
         last_sheaf = getattr(engine, "last_sheaf", None) or {}
         npu_up = bool(npu_snap.get("vitis_ep_registered") or npu_snap.get("dpu_active") or npu_snap.get("npu_detected"))
         rag_chunks = int(rag_snap.get("total_chunks", rag_snap.get("chunks_count", 0)))
+        th = getattr(engine, "turn_history", None) or []
+        last_tok_s = next((float(t["tok_s"]) for t in reversed(th) if t.get("tok_s") is not None and float(t.get("tok_s", 0)) > 0), None)
+        preflight = gov_snap.get("last_preflight_ms") or {}
 
         snap = {
             "ok": True,
@@ -273,6 +276,10 @@ class Organ67ContainerSelfProbe:
                 "governor_profile": str(gov_snap.get("active_profile", "AUTO")),
                 "on_ac": gov_snap.get("on_ac"),
                 "battery_pct": gov_snap.get("battery_pct"),
+                "last_tok_s": round(last_tok_s, 1) if last_tok_s is not None else None,
+                "ac_baseline_tok_s": gov_snap.get("ac_baseline_tok_s"),
+                "dc_baseline_tok_s": gov_snap.get("dc_baseline_tok_s"),
+                "tri_species_preflight_saved_ms": preflight.get("overlap_saved_ms"),
             },
             "invariants": {
                 "merkle_dag_valid": dag_ok,
@@ -296,6 +303,7 @@ class Organ67ContainerSelfProbe:
         sub = s.get("substrates") or {}
         inv = s.get("invariants") or {}
         lt = inv.get("last_tool") or {}
+        tok_s_str = f"{sub.get('last_tok_s')}tok/s" if sub.get("last_tok_s") is not None else f"ac_base={sub.get('ac_baseline_tok_s', 40.0)}tok/s"
         return (
             f"CONTAINER_PROBE_O67(env={c.get('environment_kind')}, containerized={c.get('is_containerized')}, "
             f"host=ROG_Flow_Z13_Ryzen_AI_MAX_395_Radeon_8060S_64GB_VRAM_XDNA2_NPU_no_NVIDIA, "
@@ -303,8 +311,9 @@ class Organ67ContainerSelfProbe:
             f"uptime={p.get('uptime_sec')}s, rss={p.get('rss_mb')}MB, ui_shell={ui.get('shell_mode')}, "
             f"frameless={ui.get('native_frameless_active')}, qwen4_alive={sub.get('gpu_qwen4_alive')}, "
             f"mamba_alive={sub.get('cpu_mamba_alive')}, npu_vitisai={sub.get('npu_xdna2_active')}, "
-            f"rag_chunks={sub.get('organ65_rag_chunks')}, slot1_2048d_locked=True, "
-            f"merkle={inv.get('merkle_dag_valid')}({inv.get('merkle_hops')}h), "
+            f"rag_chunks={sub.get('organ65_rag_chunks')}, gpu_decode={tok_s_str}, "
+            f"gov={sub.get('governor_profile')}(bat={sub.get('battery_pct')}%), slot1_2048d_locked=True, "
+            f"merkle={inv.get('merkle_dag_valid')}({inv.get('merkle_hops')}hops), "
             f"last_tool={lt.get('organ')}:{lt.get('verifier_status')})"
         )
 

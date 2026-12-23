@@ -959,8 +959,8 @@ class OrganDispatcherMixin:
             try:
                 self.xdna2_npu.ensure_aie2p_dpu_kernel()
                 self.xdna2_npu.ensure_bge_embedder(use_npu_vaip=False)
-                if not self.organ65_rag.chunks:
-                    self.organ65_rag.index_workspace(max_files=24, max_chunks_total=140)
+                if len(self.organ65_rag.chunks) < 400:
+                    self.organ65_rag.index_workspace(max_files=140, max_chunks_total=1100, chunks_per_file=16)
             except Exception:
                 pass
 
@@ -1105,16 +1105,39 @@ class OrganDispatcherMixin:
             )
         return manifest_ctx
 
-    def _run_tri_species_screen(self, user_message: str, *, is_casual: bool = False) -> dict[str, Any]:
+    def _apply_organ66_adaptive_compute(
+        self,
+        *,
+        v395_pre: dict[str, Any],
+        thinking_mode: str,
+        reasoning_budget: int,
+        compute_mode: str,
+        is_formal: bool,
+        is_clean_casual: bool,
+    ) -> tuple[int, str]:
+        """Modulate non-formal thinking depth using Organ 66's 56D surprise & conformal route."""
+        ac = (v395_pre or {}).get("adaptive_compute") or {}
+        if thinking_mode != "auto" or is_clean_casual or not ac:
+            return reasoning_budget, compute_mode
+        mode = str(ac.get("mode", "FAST_CONCISE"))
+        if mode == "DEEP_DELIBERATE" and reasoning_budget > 0:
+            new_b = max(int(ac.get("min_budget", 512)), min(2048, int(round(reasoning_budget * float(ac.get("budget_scale", 1.25))))))
+            return new_b, f"{compute_mode} [O66 Deep]"
+        if mode == "FAST_CONCISE" and (not is_formal) and reasoning_budget >= 512:
+            new_b = max(256, int(round(reasoning_budget * float(ac.get("budget_scale", 0.72)))))
+            return new_b, f"{compute_mode} [O66 Concise]"
+        return reasoning_budget, compute_mode
+
+    def _run_tri_species_screen(self, user_message: str, *, is_casual: bool = False, top_k: int = 3) -> dict[str, Any]:
         """Run 0-MB-VRAM 3rd NPU Witness + Hybrid RAG recall when indexed/relevant."""
         try:
             rag_hits: list[dict[str, Any]] = []
             rag_block = ""
             if (not is_casual) and self.organ65_rag.chunks and len(str(user_message or "")) >= 18:
-                sr = self.organ65_rag.search(user_message, top_k=3)
+                sr = self.organ65_rag.search(user_message, top_k=max(3, int(top_k)))
                 cand = [h for h in (sr.get("hits") or []) if float(h.get("dense_cos", 0.0)) >= 0.60 or float(h.get("bm25", 0.0)) >= 2.2]
                 if cand:
-                    rag_hits = cand[:3]
+                    rag_hits = cand[:max(3, int(top_k))]
                     rag_block = self.organ65_rag.format_prompt_block(rag_hits)
             wit = self.organ65_witness.screen_input(
                 user_message,

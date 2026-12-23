@@ -3355,7 +3355,7 @@ async function refreshPulseLens() {
       `<div class="pulse-card">` +
         `<h4><span>Organ 63 Z13 Power &amp; Thermal Governor</span><span class="pill ${govPillCls}">${escHtml(o63.active_profile || 'AC_TURBO')}</span></h4>` +
         `<div>Power: <strong>${escHtml(o63.power_label || 'AC POWER')}</strong> (${escHtml(govBatTxt)}) | Plan: <strong>${escHtml(o63.power_plan || '--')}</strong> | Watchdog: <strong>${o63.watchdog_alert ? escHtml((o63.watchdog_reasons || []).join(', ')) : 'CALM'}</strong></div>` +
-        `<div>Decode Baseline: AC <strong>${o63.ac_baseline_tok_s ?? '--'}</strong> / DC <strong>${o63.dc_baseline_tok_s ?? '--'}</strong> tok/s | Pre-flight Overlap: Mamba ${o63Pf.mamba_ms ?? '--'}ms || Qwen4 Emb ${o63Pf.qwen4_emb_ms ?? '--'}ms (saved ${o63Pf.overlap_saved_ms ?? 0}ms)</div>` +
+        `<div>Decode Baseline: AC <strong>${o63.ac_baseline_tok_s ?? '--'}</strong> / DC <strong>${o63.dc_baseline_tok_s ?? '--'}</strong> tok/s | 3-Way Pre-flight: Mamba ${o63Pf.mamba_ms ?? '--'}ms || Qwen4 ${o63Pf.qwen4_emb_ms ?? '--'}ms || NPU ${o63Pf.npu_ms ?? '--'}ms (saved ${o63Pf.overlap_saved_ms ?? 0}ms)</div>` +
         `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;align-items:center"><span style="color:var(--muted)">Mode:</span>${govModes}</div>` +
       `</div>` +
       `<div class="pulse-card">` +

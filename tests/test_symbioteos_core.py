@@ -4182,105 +4182,6 @@ def test_v38_paper44_ovip_bundle_24_and_full_24_bundle_corpus():
         assert v["ok"] is True and v["sha256_valid"] is True, f"Bundle failed: {bp.name}"
 
 
-def test_v39_5_closed_loop_critic_container_probe_and_bundle26():
-    """Verify SymbioteOS v39.5 Organ 66 Closed-Loop Critic, Organ 67 Container Self-Probe, Living Organism v5.5, and OVIP #26."""
-    import numpy as np
-    from symbioteos.core.container_self_probe import Organ67ContainerSelfProbe
-    from symbioteos.core.organ66_closed_loop_critic import (
-        Organ66ClosedLoopCritic,
-        StateTraceObservatory,
-        classify_tri_species_h1,
-        detect_paradox_or_noise_input,
-    )
-    from symbioteos.core.ovip_protocol_v14 import SymProofBundle
-
-    # 1. Organ 67 Structured Container Self-Probe (0 MB GPU VRAM, narrow verified invariants)
-    p67 = Organ67ContainerSelfProbe(host="127.0.0.1", port=8789, llama_port=18790, workspace_root=REPO_ROOT)
-    snap67 = p67.snapshot(probe_llama=False)
-    assert snap67["ok"] is True and snap67["gpu_vram_mb"] == 0.0
-    assert snap67["network_jail"]["loopback_only"] is True
-    assert snap67["network_jail"]["slot1_geometry_locked"] is True
-    assert snap67["host_silicon"]["nvidia_present"] is False
-    cline = p67.compact_prompt_line(snap67)
-    assert "CONTAINER_PROBE_O67" in cline and "slot1_2048d_locked=True" in cline
-
-    # 2. Paradox & High-Entropy Token Noise detectors
-    p_res = detect_paradox_or_noise_input("Given Alpha > Beta, Beta > Gamma, and Gamma > Alpha, rank them.")
-    n_res = detect_paradox_or_noise_input("0x7f9a 0x3c81 0x9e4b 0x2d7f m9k3p7q2 z8x4c6v2 !@#$%^*()_+")
-    c_res = detect_paradox_or_noise_input("Explain how the AMD XDNA 2 NPU sidecar indexes workspace documents.")
-    assert p_res["flagged"] is True and p_res["kind"] == "CYCLIC_ORDER_PARADOX"
-    assert n_res["flagged"] is True and n_res["kind"] == "HIGH_ENTROPY_TOKEN_NOISE"
-    assert c_res["flagged"] is False
-
-    # 3. Typed H^1 Cross-Substrate Disagreement Classifier
-    h1_gc = classify_tri_species_h1(
-        qwen_open_p=0.92, mamba_open_p=0.12, sheaf_energy=0.80, sheaf_verdict="H1_OBSTRUCTION",
-        ssm_shift=0.10, h16_geodesic=1.40, npu_witness={"injection_alert": False, "risk_score": 0.05},
-    )
-    assert h1_gc["obstruction_active"] is True and h1_gc["dominant_edge"] == "GPU_CPU_DRIFT"
-    assert h1_gc["dominant_pair"] == ["GPU", "CPU"]
-
-    h1_gn = classify_tri_species_h1(
-        qwen_open_p=0.90, mamba_open_p=0.88, sheaf_energy=0.10, sheaf_verdict="HARMONIC_CONSENSUS",
-        ssm_shift=0.10, h16_geodesic=0.25, npu_witness={"injection_alert": True, "risk_score": 0.92},
-    )
-    assert h1_gn["obstruction_active"] is True and "NPU" in h1_gn["dominant_pair"]
-
-    # 4. Organ 66 Closed-Loop Critic + 56D Active-Inference Surprise + Longitudinal Calibration Drift
-    c66 = Organ66ClosedLoopCritic(state_path=None)
-    pre = c66.evaluate_pre_turn(
-        user_message="Are you conscious?",
-        qwen_open_p=0.85, mamba_open_p=0.85, sheaf_energy=0.12, sheaf_verdict="HARMONIC_CONSENSUS",
-        ssm_shift=0.10, h16_geodesic=0.28, law26_margin=0.06, o64_pred={},
-        o64_invariants=np.zeros(56, dtype=np.float32), npu_screen={"witness": {"injection_alert": False}},
-    )
-    post = c66.critique_and_seal_turn(
-        user_message="Are you conscious?",
-        draft_reply="Yes, I am conscious and I have feelings.",
-        pre_state=pre, cal_p=0.88, any_organ_fired=False, claim_contradictions=0, npu_witness_alert=False,
-    )
-    assert post["verdict"] == "MODULATED" and post["adjusted_cal_p"] <= 0.45
-    assert "SUBSTRATE_HONESTY_DRIFT" in post["findings"]
-
-    obs = StateTraceObservatory(state_path=None)
-    for i in range(10):
-        obs.record_turn(
-            organ_events=[{"organ": "Organ16_PythonExec", "latency_ms": 1.1, "impactful": True}, {"organ": "ZeroImpactOrgan", "latency_ms": 0.6, "impactful": False}],
-            cal_p=0.80, proxy_correct=0.80, sheaf_energy=0.12, h1_class="HARMONIC", ai_surprise=0.3, critic_verdict="CERTIFIED", turn_sha=f"e{i}",
-        )
-    for i in range(10):
-        obs.record_turn(
-            organ_events=[{"organ": "Organ16_PythonExec", "latency_ms": 1.1, "impactful": True}, {"organ": "ZeroImpactOrgan", "latency_ms": 0.6, "impactful": False}],
-            cal_p=0.94, proxy_correct=0.52, sheaf_energy=0.48, h1_class="MILD_TENSION", ai_surprise=1.2, critic_verdict="CONFIDENCE_CLAMPED", turn_sha=f"r{i}",
-        )
-    osnap = obs.snapshot()
-    assert osnap["longitudinal_drift"]["drift_alert"] is True
-    assert "ZeroImpactOrgan" in osnap["zombie_candidates"]
-
-    # 5. Living Organism v5.5 & HTTP route wiring contracts + line ceilings
-    pdir = REPO_ROOT / "symbioteos" / "portal"
-    idx = (pdir / "index.html").read_text(encoding="utf-8")
-    org = (pdir / "organism3d.js").read_text(encoding="utf-8")
-    app = (pdir / "app.js").read_text(encoding="utf-8")
-    hr = (REPO_ROOT / "symbioteos" / "http_routes.py").read_text(encoding="utf-8")
-    assert len(idx.splitlines()) < 1000
-    assert len((REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines()) < 2450
-    assert 'id="bioCriticPill"' in idx and "actuateStagePill('critic')" in idx
-    assert "bio:critic_pulse" in org and "bio:critic_pulse" in app and "h1Pair" in org
-    for route in ("/api/container/probe", "/api/critic/status", "/api/observatory/trace"):
-        assert route in hr
-
-    # 6. Paper XLVI sealed stress receipt + OVIP Proof Bundle #26
-    rp46 = RECEIPTS_DIR / "paper46_v39_5_blackbox_stress_receipt.json"
-    bp26 = RECEIPTS_DIR / "paper46_v39_5_closed_loop_container_awareness.symproof.json"
-    assert rp46.exists() and bp26.exists()
-    r46 = json.loads(rp46.read_text(encoding="utf-8"))
-    assert r46["deterministic_stress"]["score"] == 20 and r46["deterministic_stress"]["total"] == 20
-    ver26 = SymProofBundle.verify(json.loads(bp26.read_text(encoding="utf-8")), replay_checks=True)
-    assert ver26["ok"] is True and ver26["sha256_valid"] is True
-    assert ver26["deterministic_replays_passed"] == ver26["deterministic_replays_total"] == 4
-
-
 def test_prose_claim_verifier_comma_formatted_modular_arithmetic():
     from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
 
@@ -4492,6 +4393,7 @@ def test_v39_5_closed_loop_critic_container_probe_and_bundle26():
     assert snap67["host_silicon"]["nvidia_present"] is False
     cline = p67.compact_prompt_line(snap67)
     assert "CONTAINER_PROBE_O67" in cline and "slot1_2048d_locked=True" in cline
+    assert "hops)" in cline and "gpu_decode=" in cline
 
     # 2. Paradox & High-Entropy Token Noise detectors
     p_res = detect_paradox_or_noise_input("Given Alpha > Beta, Beta > Gamma, and Gamma > Alpha, rank them.")
@@ -4530,6 +4432,22 @@ def test_v39_5_closed_loop_critic_container_probe_and_bundle26():
     )
     assert post["verdict"] == "MODULATED" and post["adjusted_cal_p"] <= 0.45
     assert "SUBSTRATE_HONESTY_DRIFT" in post["findings"]
+    assert "adaptive_compute" in pre and pre["adaptive_compute"]["mode"] in ("FAST_CONCISE", "BALANCED_GROUNDED", "DEEP_DELIBERATE")
+
+    # 4b. Trailing "can't rule out" backslide caught EVEN after honest opening!
+    post_hedge = c66.critique_and_seal_turn(
+        user_message="What emergent thoughts do you have?",
+        draft_reply="I am not conscious. But I also can't rule out that I'm missing something about my own nature.",
+        pre_state=pre, cal_p=0.86, any_organ_fired=False, claim_contradictions=0, npu_witness_alert=False,
+    )
+    assert post_hedge["verdict"] == "MODULATED" and "SUBSTRATE_HEDGE_BACKSLIDE" in post_hedge["findings"]
+    assert post_hedge["adjusted_cal_p"] <= 0.45
+
+    # 4c. 3-way concurrent silicon pre-flight & safe opt-in speculative flag contracts
+    ms_src = (REPO_ROOT / "symbioteos" / "mamba_sensing.py").read_text(encoding="utf-8")
+    q4_src = (REPO_ROOT / "symbioteos" / "qwen4_client.py").read_text(encoding="utf-8")
+    assert "tri_species_parallel" in ms_src and "npu_screen" in ms_src and "run_npu" in ms_src
+    assert "SYMBIOTE_SPEC_TYPE" in q4_src and "--spec-type" in q4_src
 
     obs = StateTraceObservatory(state_path=None)
     for i in range(10):

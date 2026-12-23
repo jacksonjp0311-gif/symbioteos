@@ -592,9 +592,10 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.organ55_predictor.observe_actual_user_message(user_message)
         # Organ 59 (v34.0): Check Speculative Cognitive Branch Predictor cache (< 1 ms CPU, 0 MB VRAM)
         branch_hit = self.organ59_branch.lookup(user_message)
-        sense = self._sense_cross_species(user_message)
+        sense = self._sense_cross_species(user_message, run_npu=True)
         q4_emb = sense.pop("q4_emb", None)
         mamba_emb = sense.pop("mamba_emb", None)
+        preflight_npu = sense.pop("npu_screen", None)
         recalled_memories = self._recall_memories(q4_emb, top_k=2, min_cos=0.72)
         palace_memories = self.memory_palace.recall(q4_emb, top_k=3, min_cos=0.28) if q4_emb is not None else []
 
@@ -1069,15 +1070,18 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         else:
             human_status = {"label": "Clear", "tone": "calm", "hint": "Sensors aligned cleanly for open conversation."}
 
-        npu_screen = self._run_tri_species_screen(user_message, is_casual=(register_info.get("register") == "CASUAL"))
+        npu_screen = preflight_npu if isinstance(preflight_npu, dict) else self._run_tri_species_screen(user_message, is_casual=(register_info.get("register") == "CASUAL"))
         v395_pre = self._run_v39_5_pre_turn(
             user_message=user_message, qwen_open_p=float(log_odds.get("qwen_open_p", sense["qwen55b"]["open_chat_p"])),
             mamba_open_p=float(log_odds.get("mamba_open_p", sense["mamba130m"]["open_chat_p"])), sheaf_res=sheaf_res,
             ssm_shift=float(ssm_sh), h16_geodesic=float(hyp_probe.get("geodesic_dist", 0.35)), law26_margin=float(law26_m),
             o64_pred=o64_pred, o64_invariants=o64_invariants, npu_screen=npu_screen,
-            register=str(register_info.get("register", "ANALYTICAL")), is_formal=(prompt_domain in ("MATH", "CODE", "LOGIC")), is_audit=is_audit_pre,
+            register=str(register_info.get("register", "ANALYTICAL")), is_formal=is_formal_domain_pre, is_audit=is_audit_pre,
         )
         cal_p = round(min(cal_p, float(v395_pre.get("cal_p_cap", 1.0))), 4)
+        reasoning_budget, compute_mode = self._apply_organ66_adaptive_compute(
+            v395_pre=v395_pre, thinking_mode=thinking_mode, reasoning_budget=reasoning_budget, compute_mode=compute_mode, is_formal=is_formal_domain_pre, is_clean_casual=is_clean_casual,
+        )
         if (v395_pre.get("paradox_noise") or {}).get("flagged"):
             soft_warnings.append(f"ORGAN66_{v395_pre['paradox_noise']['kind']}")
         telemetry = {

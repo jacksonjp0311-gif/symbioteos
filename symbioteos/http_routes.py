@@ -1343,8 +1343,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         res_r["witness"] = wit_doc
                     else:
                         res_r = engine.organ65_rag.index_workspace(
-                            max_files=int(b.get("max_files", 36)),
-                            max_chunks_total=int(b.get("max_chunks_total", 220)),
+                            max_files=int(b.get("max_files", 140)),
+                            max_chunks_total=int(b.get("max_chunks_total", 1100)),
                         )
                     if res_r.get("ok"):
                         engine._record_dag_hop(

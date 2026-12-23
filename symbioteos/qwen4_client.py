@@ -86,9 +86,12 @@ class Qwen4ExclusiveGPURuntime:
         ]
         if turbo_k4:
             cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
+        spec_type = os.environ.get("SYMBIOTE_SPEC_TYPE", "none").strip().lower()
+        if spec_type in ("ngram-simple", "ngram-cache", "ngram-mod", "ngram-map-k", "ngram-map-k4v"):
+            cmd.extend(["--spec-type", spec_type])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
         self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}) on GPU..."
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v39.0 silent llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v39.5 silent llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}, spec={spec_type}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(
             cmd,
             stdout=self.log_f,

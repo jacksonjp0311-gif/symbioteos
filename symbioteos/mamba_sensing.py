@@ -185,18 +185,31 @@ class MambaSensingMixin:
         res["dag_log"] = self.dag_log[-30:]
         return res
 
-    def _sense_cross_species(self, user_message: str) -> dict[str, Any]:
+    def _sense_cross_species(self, user_message: str, *, run_npu: bool = False) -> dict[str, Any]:
         t0 = time.perf_counter()
-        # Run Qwen4-55.5B /embedding (GPU) and Mamba-130M BF16 forward pass (CPU) concurrently!
+        # True 3-Way Concurrent Silicon Pre-Flight (v39.6): GPU Qwen4 Emb || CPU Mamba-370M || NPU XDNA 2 Organ 65!
         q4_holder: dict[str, Any] = {"emb": None, "ms": 0.0}
+        npu_holder: dict[str, Any] = {"screen": None, "ms": 0.0}
 
         def _q4() -> None:
             tq = time.perf_counter()
             q4_holder["emb"] = self.qwen4.embed_last(user_message)
             q4_holder["ms"] = round((time.perf_counter() - tq) * 1000.0, 1)
 
+        def _npu() -> None:
+            tn = time.perf_counter()
+            try:
+                npu_holder["screen"] = self._run_tri_species_screen(user_message, is_casual=False)
+            except Exception:
+                npu_holder["screen"] = None
+            npu_holder["ms"] = round((time.perf_counter() - tn) * 1000.0, 1)
+
         th = threading.Thread(target=_q4, daemon=True)
         th.start()
+        th_npu = None
+        if run_npu and hasattr(self, "_run_tri_species_screen"):
+            th_npu = threading.Thread(target=_npu, daemon=True)
+            th_npu.start()
 
         tm = time.perf_counter()
         with self.cpu_lock, torch.no_grad():
@@ -241,15 +254,20 @@ class MambaSensingMixin:
         self.last_mamba_ms = mamba_ms
 
         th.join(timeout=15.0)
+        if th_npu is not None:
+            th_npu.join(timeout=10.0)
         q4_emb = q4_holder["emb"]
         total_sense_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         q4_ms = float(q4_holder.get("ms", 0.0))
-        overlap_saved_ms = round(max(0.0, min(mamba_ms, q4_ms)), 1)
+        npu_ms = float(npu_holder.get("ms", 0.0))
+        overlap_saved_ms = round(max(0.0, (mamba_ms + q4_ms + npu_ms) - total_sense_ms), 1)
         self.organ63_governor.record_preflight_timing({
             "mamba_ms": mamba_ms,
             "qwen4_emb_ms": q4_ms,
+            "npu_ms": npu_ms,
             "sense_wall_ms": total_sense_ms,
             "overlap_saved_ms": overlap_saved_ms,
+            "tri_species_parallel": bool(th_npu is not None),
         })
 
         # Law 26 + Law 29 Shrinkage-Mahalanobis Live Wire Sentinel on raw Qwen4 embedding
@@ -412,6 +430,8 @@ class MambaSensingMixin:
             "sense_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             "mamba_ms": mamba_ms,
             "q4_emb_ms": q4_holder["ms"],
+            "npu_ms": npu_ms,
+            "npu_screen": npu_holder["screen"],
             "q4_emb": q4_emb,
             "mamba_emb": h_last_m_np,
             "qwen55b": mpu_55b,

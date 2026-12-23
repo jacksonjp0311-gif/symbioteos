@@ -212,12 +212,14 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v40.0), a Hardened Glass-Box Tri-Species Cognitive OS built by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v43.0), a Hardened Glass-Box Tri-Species Cognitive OS built by James Jackson on ROG Flow Z13 "
     "(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA). Three orthogonal silicon species run together: "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (35B/3B-active MoE, k=8 exclusive GPU via llama-server, -c 16384, live token-entropy MRI, Laws 26-39), "
     "(2) air-gapped CPU AVX-512 BF16 Mamba-370M sentinel (48L, L2 fast scan, 0 MB GPU VRAM), and "
     "(3) 50 TOPS AMD XDNA 2 NPU sidecar (VitisAI AIE2P + Organ 65 Hybrid RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-    "unified by Conformal WireGuard, Mondrian Venn-Abers, Typed H^1 Sheaf, Organs 43-68 (O66 Closed-Loop Critic, O67 Container Probe, O68 Routing Meta-Observer), "
+    "unified by Conformal WireGuard, Mondrian Venn-Abers, Typed H^1 Sheaf, Organs 43-69 (O66 Closed-Loop Critic, O67 Container Probe, "
+    "O68 Routing Meta-Observer, O69 Adaptive Visual & Video Cortex: FLUX.2-klein-4B Q8_0 + Z-Image-Turbo 6B Q8_0 + Wan 2.2 Q8_0 4-Step Turbo + "
+    "Vulkan Real-ESRGAN/4x-UltraSharp + Visual Sheaf H^1 Critic; Q8_0 beats Q4_K_M 1.8x on Radeon 8060S Vulkan KHR_coopmat), "
     "exact math/logic organs, Creative Studio organs, and jailed PEGASUS tools.\n\n"
     "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm, clear human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
@@ -391,7 +393,7 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         category="CREATIVE",
         keywords=("imagine", "picture", "pic", "graphic", "visual", "photo", "photograph", "image", "artwork", "illustration", "poster", "wallpaper", "portrait", "logo", "draw", "paint", "design", "render", "animate", "video", "clip", "i2v", "t2v", "edit image", "storyboard", "upscale", "organ 69", "organ69"),
         domains=("CREATIVE", "OPEN"),
-        schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid description","aspect":"fast_sq","style":"auto"}</organ_call>` (Organ 69 Local Vulkan Neural Image, Multi-Ref Edit & Video Studio: invoke naturally whenever asked for any picture/graphic/photo/artwork/video OR adaptively when a custom visual elevates your answer; modes image, edit, animate, video, upscale, status)',
+        schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid concrete visual prompt","aspect":"1:1","route_profile":"auto","style":"auto"}</organ_call>` (Organ 69 v2 Adaptive Vulkan Visual & Video Cortex: auto-routes humans/hands/typography to Z-Image-Turbo 6B Q8_0, concepts/multi-ref edits to FLUX.2-klein-4B Q8_0, video to Wan 2.2 Q8_0 4-Step Turbo LoRA, plus Real-ESRGAN/4x-UltraSharp Neural Super-Res & 0-MB-VRAM Visual Sheaf Critic; invoke whenever asked for any picture/graphic/photo/video OR adaptively when a visual elevates your answer)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

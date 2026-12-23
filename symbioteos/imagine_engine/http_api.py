@@ -164,9 +164,10 @@ def handle_imagine_post(handler: Any, imagine: ImagineEngine, path: str, body: d
         handler.send_response(200)
         handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
         handler.send_header("Cache-Control", "no-cache")
-        handler.send_header("Connection", "keep-alive")
+        handler.send_header("Connection", "close")
         handler.send_header("X-Accel-Buffering", "no")
         handler.end_headers()
+        handler.close_connection = True
         try:
             for ev in imagine.generate_stream(body):
                 ev_name = str(ev.get("event") or "progress")
@@ -224,8 +225,9 @@ def handle_imagine_post(handler: Any, imagine: ImagineEngine, path: str, body: d
         handler.send_response(200)
         handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
         handler.send_header("Cache-Control", "no-cache")
-        handler.send_header("Connection", "keep-alive")
+        handler.send_header("Connection", "close")
         handler.end_headers()
+        handler.close_connection = True
         try:
             def _on_prog(ev: dict[str, Any]) -> None:
                 _send_sse_line(handler, "progress", ev)
@@ -247,6 +249,8 @@ def handle_imagine_post(handler: Any, imagine: ImagineEngine, path: str, body: d
             meta = imagine.upscale_asset(
                 str(body.get("asset_id") or ""),
                 scale=int(body.get("scale") or 2),
+                engine=str(body.get("engine") or "auto"),
+                upscaler_model=str(body.get("upscaler_model") or "4x-UltraSharp.safetensors"),
                 session_id=str(body.get("session_id") or "default"),
             )
             _send_json(handler, {"ok": True, "asset": meta})

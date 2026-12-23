@@ -124,6 +124,141 @@ MODEL_PACKS: dict[str, ModelPackSpec] = {
             ),
         ),
     ),
+    "z_image_turbo_hero": ModelPackSpec(
+        pack_id="z_image_turbo_hero",
+        title="Z-Image-Turbo 6B Hero (Q8_0)",
+        tagline="Flagship 6B S3-DiT (8-step, reuses Qwen3-4B) for photorealistic humans, accurate hands, and crisp typography.",
+        kind="image_hero",
+        lease_tier="TIER_A_HOT",
+        supports_resident_server=True,
+        supports_t2i=True,
+        supports_edit=False,
+        supports_i2v=False,
+        supports_t2v=False,
+        supports_native_audio=False,
+        vram_est_gb=10.2,
+        default_steps=8,
+        default_cfg=1.0,
+        default_width=1024,
+        default_height=1024,
+        default_frames=1,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="flux",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="z_image_turbo-Q8_0.gguf",
+                url="https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q8_0.gguf",
+                sha256="df1c5baa86d1398c979495a6072dbcee79444fdb884a2445582ba0769c44e9a1",
+                size_mb=6272.7,
+            ),
+            WeightFileSpec(
+                role="llm",
+                filename="Qwen3-4B-Q4_K_M.gguf",
+                url="https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+                sha256="f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
+                size_mb=2381.6,
+            ),
+            WeightFileSpec(
+                role="vae",
+                filename="ae.safetensors",
+                url="https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
+                sha256="afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+                size_mb=319.8,
+            ),
+        ),
+    ),
+    "neural_upscalers_vulkan": ModelPackSpec(
+        pack_id="neural_upscalers_vulkan",
+        title="Neural Super-Res (Real-ESRGAN x4+ & 4x-UltraSharp)",
+        tagline="Zero-pickle .safetensors Vulkan neural 2x/4x detail synthesis + native Hires upscalers (127 MB total).",
+        kind="upscale_neural",
+        lease_tier="TIER_A_HOT",
+        supports_resident_server=False,
+        supports_t2i=False,
+        supports_edit=False,
+        supports_i2v=False,
+        supports_t2v=False,
+        supports_native_audio=False,
+        vram_est_gb=0.9,
+        default_steps=1,
+        default_cfg=1.0,
+        default_width=2048,
+        default_height=2048,
+        default_frames=1,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="auto",
+        files=(
+            WeightFileSpec(
+                role="upscale_photo",
+                filename="upscalers/RealESRGAN_x4plus.safetensors",
+                url="https://huggingface.co/easygoing0114/AI_upscalers/resolve/main/RealESRGAN_x4plus.safetensors",
+                sha256="37f9a931c215f040aa6d50f711f2cb115f713c46df1d0d6469a8bd7bfe9a60bb",
+                size_mb=63.8,
+            ),
+            WeightFileSpec(
+                role="upscale_sharp",
+                filename="upscalers/4x-UltraSharp.safetensors",
+                url="https://huggingface.co/easygoing0114/AI_upscalers/resolve/main/4x-UltraSharp.safetensors",
+                sha256="36a340b5509b699d2c06cb445ddc1d3d39199ac734d889ed6d7915f60e05bcbc",
+                size_mb=63.8,
+            ),
+        ),
+    ),
+    "wan22_ti2v_turbo_q8": ModelPackSpec(
+        pack_id="wan22_ti2v_turbo_q8",
+        title="Wan 2.2 TI2V-5B Turbo Video (Q8_0 + 4-Step LoRA)",
+        tagline="Ultra-fast 4-step distilled Q8_0 KHR_coopmat I2V/T2V video while Qwen4 stays warm in VRAM.",
+        kind="video_fast",
+        lease_tier="TIER_A_LOCK",
+        supports_resident_server=False,
+        supports_t2i=False,
+        supports_edit=False,
+        supports_i2v=True,
+        supports_t2v=True,
+        supports_native_audio=False,
+        vram_est_gb=15.4,
+        default_steps=4,
+        default_cfg=1.0,
+        default_width=832,
+        default_height=480,
+        default_frames=25,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="wan",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="Wan2.2-TI2V-5B-Q8_0.gguf",
+                url="https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF/resolve/main/Wan2.2-TI2V-5B-Q8_0.gguf",
+                sha256="57bece983817ab2f957546683bb670f13be7d99022d45674840cd999a050ea8f",
+                size_mb=5150.0,
+            ),
+            WeightFileSpec(
+                role="t5xxl",
+                filename="umt5-xxl-encoder-Q4_K_M.gguf",
+                url="https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf",
+                sha256="17cf97a5bbbc60a646d6105b832b6f657ce904a8a1ad970e4b59df0c67584a40",
+                size_mb=3485.8,
+            ),
+            WeightFileSpec(
+                role="vae",
+                filename="wan2.2_vae.safetensors",
+                url="https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors",
+                sha256="e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156",
+                size_mb=1344.1,
+            ),
+            WeightFileSpec(
+                role="lora_turbo",
+                filename="loras/Wan22_TI2V_5B_Turbo_lora_rank_64_fp16.safetensors",
+                url="https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/LoRAs/Wan22-Turbo/Wan22_TI2V_5B_Turbo_lora_rank_64_fp16.safetensors",
+                sha256="0ace5244e3d1256f884662c261b017249796cf5b95f05d5ed93cc02a478967b8",
+                size_mb=317.0,
+            ),
+        ),
+    ),
     "flux2_klein_lite": ModelPackSpec(
         pack_id="flux2_klein_lite",
         title="FLUX.2-klein-4B Lite (Q4_K_M)",
@@ -214,10 +349,55 @@ MODEL_PACKS: dict[str, ModelPackSpec] = {
             ),
         ),
     ),
-    "ltx2_cinema_av": ModelPackSpec(
-        pack_id="ltx2_cinema_av",
-        title="LTX-2 19B Cinema Video (Q4_0, Tier-B 64 GB)",
-        tagline="Cinema flagship video diffusion using 64 GB full-VRAM Lease Handoff with first/last frame morphing.",
+    "flux2_klein_9b_pro": ModelPackSpec(
+        pack_id="flux2_klein_9b_pro",
+        title="FLUX.2-klein-9B Pro Edit (Q8_0)",
+        tagline="9B big-brother 4-step studio T2I + ultra-precise multi-reference editing (64 GB Z13 co-resident).",
+        kind="image_edit",
+        lease_tier="TIER_A_HOT",
+        supports_resident_server=True,
+        supports_t2i=True,
+        supports_edit=True,
+        supports_i2v=False,
+        supports_t2v=False,
+        supports_native_audio=False,
+        vram_est_gb=15.8,
+        default_steps=4,
+        default_cfg=1.0,
+        default_width=1024,
+        default_height=1024,
+        default_frames=1,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="flux2",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="flux-2-klein-9b-Q8_0.gguf",
+                url="https://huggingface.co/leejet/FLUX.2-klein-9B-GGUF/resolve/main/flux-2-klein-9b-Q8_0.gguf",
+                sha256="67ca777c7aa2d6a0d63d4a7564f823c63af88e9688643df727e1867789062982",
+                size_mb=9516.0,
+            ),
+            WeightFileSpec(
+                role="llm",
+                filename="Qwen3-8B-Q4_K_M.gguf",
+                url="https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+                sha256="120307ba529eb2439d6c430d94104dabd578497bc7bfe7e322b5d9933b449bd4",
+                size_mb=4794.9,
+            ),
+            WeightFileSpec(
+                role="vae",
+                filename="flux2-vae.safetensors",
+                url="https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+                sha256="d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5",
+                size_mb=320.6,
+            ),
+        ),
+    ),
+    "ltx23_cinema_av": ModelPackSpec(
+        pack_id="ltx23_cinema_av",
+        title="LTX-2.3 22B Distilled Audio+Video (Q4_0, Tier-B 64 GB)",
+        tagline="8-step flagship joint synchronized Audio+Video cinema diffusion with Gemma-3 + Audio/Video VAEs on 64 GB Lease Handoff.",
         kind="video_cinema_av",
         lease_tier="TIER_B_CINEMA",
         supports_resident_server=False,
@@ -226,9 +406,9 @@ MODEL_PACKS: dict[str, ModelPackSpec] = {
         supports_i2v=True,
         supports_t2v=True,
         supports_native_audio=True,
-        vram_est_gb=28.0,
-        default_steps=20,
-        default_cfg=4.0,
+        vram_est_gb=26.5,
+        default_steps=8,
+        default_cfg=1.0,
         default_width=1280,
         default_height=720,
         default_frames=49,
@@ -238,10 +418,38 @@ MODEL_PACKS: dict[str, ModelPackSpec] = {
         files=(
             WeightFileSpec(
                 role="diffusion",
-                filename="ltx-2-19b-dev-Q4_0.gguf",
-                url="https://huggingface.co/unsloth/LTX-2-GGUF/resolve/main/ltx-2-19b-dev-Q4_0.gguf",
-                sha256="21ee52f4c9644624e3324e63aa73aa343074000a04b7fa8ae7ce3210f126f4dc",
-                size_mb=10822.2,
+                filename="ltx-2.3-22b-distilled-1.1-Q4_0.gguf",
+                url="https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/main/distilled-1.1/ltx-2.3-22b-distilled-1.1-Q4_0.gguf",
+                sha256="1e6aa3f8506fa6f0445542fcd9ebfedd5de46bf1e9069462f9d0df928952a25a",
+                size_mb=12127.1,
+            ),
+            WeightFileSpec(
+                role="llm",
+                filename="gemma-3-12b-it-Q4_K_M.gguf",
+                url="https://huggingface.co/unsloth/gemma-3-12b-it-GGUF/resolve/main/gemma-3-12b-it-Q4_K_M.gguf",
+                sha256="15b8fd9d8672cd4240c178c217ca781409291f34e353d2e913b29c7602ceb3ff",
+                size_mb=6962.6,
+            ),
+            WeightFileSpec(
+                role="vae",
+                filename="ltx-2.3-22b-distilled_video_vae.safetensors",
+                url="https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/main/vae/ltx-2.3-22b-distilled_video_vae.safetensors",
+                sha256="e68d6d8f8a42942ac9b862cc315beb3bc30805a8876c7ad63ba5bf7a2b8e168a",
+                size_mb=1385.0,
+            ),
+            WeightFileSpec(
+                role="audio_vae",
+                filename="ltx-2.3-22b-distilled_audio_vae.safetensors",
+                url="https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/main/vae/ltx-2.3-22b-distilled_audio_vae.safetensors",
+                sha256="3cd6a6eb8cb28f5ecc12f1f3126952b2a3d2b0b42ad3270e63cefafafe0d9b57",
+                size_mb=348.0,
+            ),
+            WeightFileSpec(
+                role="connectors",
+                filename="ltx-2.3-22b-distilled_embeddings_connectors.safetensors",
+                url="https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/main/text_encoders/ltx-2.3-22b-distilled_embeddings_connectors.safetensors",
+                sha256="c61cbb396e2a8175d8b2da51f0fdac885a4ccd22c9f64dafa5aa2c455dc8a507",
+                size_mb=2205.0,
             ),
         ),
     ),
@@ -286,8 +494,42 @@ class ModelRegistry:
         self.models_dir = Path(models_dir) if models_dir else (Path(env_models) if env_models else (root / "models" / "imagine"))
         self.bin_dir.mkdir(parents=True, exist_ok=True)
         self.models_dir.mkdir(parents=True, exist_ok=True)
+        (self.models_dir / "upscalers").mkdir(parents=True, exist_ok=True)
+        (self.models_dir / "loras").mkdir(parents=True, exist_ok=True)
         self._dl_lock = threading.Lock()
         self._active_downloads: dict[str, dict[str, Any]] = {}
+
+    @property
+    def upscalers_dir(self) -> Path:
+        return self.models_dir / "upscalers"
+
+    @property
+    def loras_dir(self) -> Path:
+        return self.models_dir / "loras"
+
+    def find_upscaler_model(self, preferred: str = "RealESRGAN_x4plus.safetensors") -> Path | None:
+        cands = [preferred, "RealESRGAN_x4plus.safetensors", "4x-UltraSharp.safetensors"]
+        for name in cands:
+            if not name:
+                continue
+            try:
+                p = validate_safe_weight_path(safe_resolve_under(self.upscalers_dir, Path(name).name))
+                if p.is_file() and p.stat().st_size > 1024 * 1024:
+                    return p
+            except Exception:
+                continue
+        return None
+
+    def find_video_turbo_lora(self) -> Path | None:
+        try:
+            p = validate_safe_weight_path(
+                safe_resolve_under(self.loras_dir, "Wan22_TI2V_5B_Turbo_lora_rank_64_fp16.safetensors")
+            )
+            if p.is_file() and p.stat().st_size > 1024 * 1024:
+                return p
+        except Exception:
+            pass
+        return None
 
     def find_binary(self, exe_name: str) -> Path | None:
         local = self.bin_dir / exe_name
@@ -336,18 +578,23 @@ class ModelRegistry:
 
     def pick_best_pack(self, mode: str) -> str | None:
         m = str(mode or "image").strip().lower()
-        if m in ("image", "t2i", "edit", "img2img", "variation"):
-            for pid in ("flux2_klein_turbo", "flux2_klein_lite"):
+        if m in ("edit", "img2img"):
+            for pid in ("flux2_klein_turbo", "flux2_klein_9b_pro", "flux2_klein_lite"):
+                if self.is_pack_installed(pid):
+                    return pid
+            return None
+        if m in ("image", "t2i", "variation"):
+            for pid in ("flux2_klein_turbo", "z_image_turbo_hero", "flux2_klein_9b_pro", "flux2_klein_lite"):
                 if self.is_pack_installed(pid):
                     return pid
             return None
         if m in ("video", "i2v", "t2v", "animate", "storyboard"):
-            for pid in ("wan22_ti2v_fast", "ltx2_cinema_av"):
+            for pid in ("wan22_ti2v_turbo_q8", "wan22_ti2v_fast", "ltx23_cinema_av"):
                 if self.is_pack_installed(pid):
                     return pid
             return None
         if m in ("cinema", "cinema_av", "audio_video", "flf2v"):
-            for pid in ("ltx2_cinema_av", "wan22_ti2v_fast"):
+            for pid in ("ltx23_cinema_av", "wan22_ti2v_turbo_q8", "wan22_ti2v_fast"):
                 if self.is_pack_installed(pid):
                     return pid
             return None
@@ -356,15 +603,16 @@ class ModelRegistry:
     def scan_local_weights(self) -> dict[str, Any]:
         safe_files: list[dict[str, Any]] = []
         blocked_files: list[str] = []
-        for p in sorted(self.models_dir.glob("*")):
+        for p in sorted(self.models_dir.rglob("*")):
             if not p.is_file():
                 continue
             ext = p.suffix.lower()
+            rel = str(p.relative_to(self.models_dir)).replace("\\", "/")
             if ext in FORBIDDEN_PICKLE_EXTS:
-                blocked_files.append(p.name)
+                blocked_files.append(rel)
             elif ext in ALLOWED_WEIGHT_EXTS:
                 safe_files.append({
-                    "name": p.name,
+                    "name": rel,
                     "ext": ext,
                     "size_mb": round(p.stat().st_size / (1024 * 1024), 1),
                 })

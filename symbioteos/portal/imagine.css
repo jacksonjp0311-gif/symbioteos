@@ -71,6 +71,75 @@
   color: #fde68a;
 }
 
+.im-pill.im-hero {
+  background: rgba(192, 132, 252, 0.16);
+  border-color: rgba(192, 132, 252, 0.5);
+  color: #e9d5ff;
+}
+
+.im-pill.neural {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #bae6fd;
+}
+
+.im-btn.im-hero {
+  border-color: rgba(192, 132, 252, 0.48);
+  background: rgba(88, 28, 135, 0.34);
+  color: #e9d5ff;
+}
+
+.im-btn.im-hero:hover {
+  border-color: rgba(216, 180, 254, 0.8);
+  background: rgba(107, 33, 168, 0.52);
+}
+
+.im-btn.neural {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(12, 74, 110, 0.34);
+  color: #bae6fd;
+}
+
+.im-btn.neural:hover {
+  border-color: rgba(125, 211, 252, 0.8);
+  background: rgba(7, 89, 133, 0.52);
+}
+
+.im-profile-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(4, 9, 20, 0.86);
+  border: 1px solid rgba(0, 245, 196, 0.24);
+}
+
+.im-prof-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--mono);
+  font-size: 9.8px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.im-prof-btn:hover {
+  color: #e2e8f0;
+}
+
+.im-prof-btn.active {
+  background: linear-gradient(135deg, rgba(0, 245, 196, 0.26), rgba(192, 132, 252, 0.26));
+  color: #5eead4;
+  box-shadow: 0 0 10px rgba(0, 245, 196, 0.2);
+}
+
 .im-top-actions {
   display: flex;
   align-items: center;

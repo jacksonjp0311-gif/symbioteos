@@ -376,3 +376,131 @@ def test_v42_archived_stream_chart_visual_buffer_and_organism_synapse() -> None:
     assert "handleChatStreamEvent" in im_js
     assert "refreshBufferRail" in im_js
 
+
+def test_v43_adaptive_visual_router_critic_and_model_packs(tmp_path: Path) -> None:
+    import numpy as np
+    import struct
+    import zlib
+    from symbioteos.imagine_engine.router import analyze_and_route, build_director_system_prompt
+    from symbioteos.imagine_engine.visual_critic import analyze_png_bytes
+
+    # 1. Every SHA-256 pin in MODEL_PACKS is valid 64-hex and strictly zero-pickle (.gguf/.safetensors/.onnx)
+    for pid, spec in MODEL_PACKS.items():
+        assert len(spec.files) >= 1, pid
+        for wf in spec.files:
+            assert len(wf.sha256) == 64 and all(c in "0123456789abcdef" for c in wf.sha256.lower()), wf.filename
+            validate_safe_weight_path(tmp_path / wf.filename)
+
+    full_packs = {
+        "flux2_klein_turbo",
+        "z_image_turbo_hero",
+        "neural_upscalers_vulkan",
+        "wan22_ti2v_turbo_q8",
+        "ltx23_cinema_av",
+    }
+
+    # 2. Adaptive Router: humans / hands / drama -> Z-Image-Turbo 6B Hero
+    r_hum = analyze_and_route(
+        prompt="two people fighting over politics in a tense TV studio",
+        mode="image",
+        installed_packs=full_packs,
+        has_neural_upscaler=True,
+    )
+    assert r_hum.pack_id == "z_image_turbo_hero"
+    assert r_hum.has_human_cues is True
+    assert r_hum.director_focus == "human_drama"
+
+    # 3. Adaptive Router: typography / poster -> Z-Image-Turbo 6B Hero + 4x-UltraSharp
+    r_typ = analyze_and_route(
+        prompt='Neon cyber poster saying "SYMBIOTE OS v43"',
+        mode="image",
+        installed_packs=full_packs,
+        has_neural_upscaler=True,
+    )
+    assert r_typ.pack_id == "z_image_turbo_hero"
+    assert r_typ.has_typography_cues is True
+    assert r_typ.recommended_upscaler == "4x-UltraSharp.safetensors"
+
+    # 4. Adaptive Router: sci-fi abstract concept -> instant 4-step FLUX.2-klein-4B Q8_0
+    r_sci = analyze_and_route(
+        prompt="bioluminescent obsidian crystal nebula floating in deep space",
+        mode="image",
+        installed_packs=full_packs,
+        has_neural_upscaler=True,
+    )
+    assert r_sci.pack_id == "flux2_klein_turbo"
+    assert r_sci.recommended_turbo_2stage is True
+
+    # 5. Adaptive Router: multi-ref edit -> FLUX.2-klein-4B pixel-locked hot server
+    r_ed = analyze_and_route(
+        prompt="Change the sky to crimson sunset while keeping the exact person",
+        mode="edit",
+        installed_packs=full_packs,
+        has_refs=True,
+    )
+    assert r_ed.pack_id == "flux2_klein_turbo"
+    assert r_ed.reason_code == "MULTI_REF_LOCKED_EDIT"
+
+    # 6. Adaptive Router: video -> Wan 2.2 Q8_0 + 4-Step Turbo LoRA; cinema -> LTX-2.3 22B AV
+    r_vid = analyze_and_route(
+        prompt="slow camera orbit around glowing glass cheetah",
+        mode="i2v",
+        installed_packs=full_packs,
+        has_video_turbo_lora=True,
+    )
+    assert r_vid.pack_id == "wan22_ti2v_turbo_q8"
+    assert r_vid.use_video_turbo_lora is True
+    assert r_vid.recommended_steps == 4 and r_vid.recommended_cfg == 1.0
+
+    r_cin = analyze_and_route(
+        prompt="epic storm waves crashing on volcanic cliffs with thunder",
+        mode="cinema",
+        installed_packs=full_packs,
+    )
+    assert r_cin.pack_id == "ltx23_cinema_av"
+
+    # 7. Director prompt rules forbid unsolicited random text and guide human staging
+    sys_hum = build_director_system_prompt(mode="image", focus="human_drama")
+    assert "separated body language" in sys_hum and "\u2014" not in sys_hum
+
+    # 8. 0-MB-VRAM Visual Sheaf H^1 & 2D FFT Conformal Critic
+    def _encode_png(arr: np.ndarray) -> bytes:
+        h, w, _ = arr.shape
+        raw = b"".join(b"\x00" + arr[y].tobytes() for y in range(h))
+        def _ck(tag: bytes, data: bytes) -> bytes:
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+        return b"\x89PNG\r\n\x1a\n" + _ck(b"IHDR", ihdr) + _ck(b"IDAT", zlib.compress(raw)) + _ck(b"IEND", b"")
+
+    blank_png = _encode_png(np.zeros((64, 64, 3), dtype=np.uint8))
+    c_blank = analyze_png_bytes(blank_png, stage="final")
+    assert c_blank["ok"] is True
+    assert c_blank["smell_verdict"] == "COLLAPSED_ABORT"
+    assert c_blank["should_abort"] is True
+
+    # Structured crisp synthetic scene (smooth lighting gradient + crisp geometric shapes)
+    yy, xx = np.mgrid[0:64, 0:64]
+    rich = np.zeros((64, 64, 3), dtype=np.uint8)
+    rich[:, :, 0] = np.clip(xx * 3 + ((xx // 8 + yy // 8) % 2) * 55, 0, 255).astype(np.uint8)
+    rich[:, :, 1] = np.clip(yy * 3 + ((xx // 12) % 2) * 45, 0, 255).astype(np.uint8)
+    rich[:, :, 2] = np.clip(180 - xx * 2 + ((yy // 10) % 2) * 40, 0, 255).astype(np.uint8)
+    c_rich = analyze_png_bytes(
+        _encode_png(rich),
+        historical_scores=[0.42, 0.55, 0.61, 0.70, 0.78],
+        stage="final",
+    )
+    assert c_rich["ok"] is True
+    assert c_rich["should_abort"] is False
+    assert c_rich["quality_score"] >= 0.45
+    assert c_rich["conformal_pct"] is not None
+    assert "sheaf_h1_vis" in c_rich and "fft_hf_ratio" in c_rich
+
+    # 9. Natural poster/typography phrase triggers Hop-0 streaming
+    r_post = Organ69ImagineStudio.detect_natural_imagine_request('Make me a poster saying "SYMBIOTE OS"')
+    assert r_post is not None and r_post["mode"] == "image"
+
+    # 10. Alienware v43 UI hooks present
+    im_js = (REPO / "symbioteos" / "portal" / "imagine.js").read_text(encoding="utf-8")
+    assert "AUTO-ADAPT" in im_js and "HERO 6B" in im_js and "formatCriticPill" in im_js
+    assert "Neural 2x" in im_js and "4x UltraSharp" in im_js
+

@@ -2146,7 +2146,7 @@ def test_v28_portal_has_smart_scroll_8_themes_glow_text_and_expanded_3d_graph():
     assert "function pulseOrganismFromGlow(" in portal
     assert "let programmaticScroll = false;" in portal
     assert ".org-anatomy-chip { display: none !important; }" in portal
-    assert ("height: 108px" in portal or "height: 118px" in portal)
+    assert ("height: 108px" in portal or "height: 118px" in portal or "height: 148px" in portal)
     assert "Organ53_EpisodicMemory" in portal and "Organ54_ShadowInstinct" in portal
 
 
@@ -2323,7 +2323,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0", "43.0"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2506,7 +2506,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0", "43.0"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3212,14 +3212,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert st["compression_pct"] > 50.0
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0", "43.0"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5", "v40.0", "v41.0", "v42.0"))
+    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5", "v40.0", "v41.0", "v42.0", "v43.0"))
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
 
@@ -3341,14 +3341,14 @@ def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
     assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0", "43.0"))
     assert "Organ60ActiveInquiryEngine" in srv
     assert "self.mod_mamba.backbone(" in srv
     assert "detect_followup_offered_organ" in srv
     assert '"/api/inquiry/status"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5", "v40.0", "v41.0", "v42.0"))
+    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5", "v40.0", "v41.0", "v42.0", "v43.0"))
     assert "Organ60_ActiveInquiry" in html
     assert "ev === 'active_inquiry'" in html
     assert "inquiry-card" in html
@@ -3478,14 +3478,14 @@ def test_v36_organ62_discovery_lab_and_server_portal_wiring():
     assert 200 <= DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) <= 800
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0"))
+    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0", "41.0", "42.0", "43.0"))
     assert "install_fast_mamba_cpu_scan" in srv
     assert '"/api/audit/dataset"' in srv
     assert '"/api/discovery/run"' in srv
     assert '"/api/discovery/templates"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5", "v40.0", "v41.0", "v42.0"))
+    assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5", "v40.0", "v41.0", "v42.0", "v43.0"))
     assert "Organ61_DataBiasAudit" in html
     assert "Organ62_DiscoveryLab" in html
     assert "initSymbioticDropzone" in html
@@ -3567,7 +3567,7 @@ def test_v36_2_silent_launcher_parallel_boot_and_shutdown_wiring():
     assert "bootNucleus" in boot_html
 
     portal_html = _read_portal_bundle()
-    assert any(v in portal_html for v in ("v37.0", "v38.0", "v39.0", "v39.5", "v40.0", "v41.0", "v42.0"))
+    assert any(v in portal_html for v in ("v37.0", "v38.0", "v39.0", "v39.5", "v40.0", "v41.0", "v42.0", "v43.0"))
     assert "shutdownServerClean" in portal_html
     assert "bioState.mode === 'token_mri'" in portal_html
     assert "bioState.mode === 'mri'" not in portal_html
@@ -3752,7 +3752,7 @@ def test_v37_1_transcript_fixes_no_distiller_leak_meta_turn_guard_and_self_manif
 
     # Fix 3: server.py injects verified self-manifest + PREV_TURN_DIAGNOSTIC + merges REFRAIN handoff (no consecutive user turns)
     srv = _read_server_bundle()
-    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv or "VERIFIED_SELF_MANIFEST_v39.5" in srv or "VERIFIED_SELF_MANIFEST_v40.0" in srv or "VERIFIED_SELF_MANIFEST_v41.0" in srv or "VERIFIED_SELF_MANIFEST_v42.0" in srv)
+    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv or "VERIFIED_SELF_MANIFEST_v39.5" in srv or "VERIFIED_SELF_MANIFEST_v40.0" in srv or "VERIFIED_SELF_MANIFEST_v41.0" in srv or "VERIFIED_SELF_MANIFEST_v42.0" in srv or "VERIFIED_SELF_MANIFEST_v43.0" in srv)
     assert "PREV_TURN_DIAGNOSTIC" in srv
     assert "kv_prefix_preserved" in srv
     assert 'handoff_msgs[-1]["content"] =' in srv

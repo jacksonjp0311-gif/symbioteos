@@ -2449,28 +2449,34 @@ if (window.OrganismEventBus) {
     if (!p || typeof bioState === 'undefined') return;
     bioState.imagineSync = Object.assign(bioState.imagineSync || {}, p);
     const phase = String(p.phase || '').toUpperCase();
+    const pk = String(p.pack || '').toLowerCase();
+    const isHero = pk.includes('z_image') || pk.includes('klein_9b');
+    const isVid = pk.includes('wan') || pk.includes('ltx');
+    const ringCol = phase === 'UPSCALE' ? '#a855f7' : (isHero ? '#c084fc' : (isVid ? '#fbbf24' : '#00f5c4'));
+    const tetherCol = phase === 'UPSCALE' ? '#38bdf8' : (isHero ? '#c084fc' : (isVid ? '#f59e0b' : '#e879f9'));
+    const speciesTag = isHero ? 'HERO 6B' : (isVid ? 'VIDEO 4-STEP' : 'TURBO 4B');
     const vr = document.getElementById('bioVitalRight');
     if (p.active) {
       if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ69_Imagine', 'ACTIVE');
-      bioState.awakenSpinBoost = Math.max(bioState.awakenSpinBoost || 0, 0.022);
-      bioState.rings.push({ r: 0.14, alpha: 0.88, color: phase === 'UPSCALE' ? '#a855f7' : '#00f5c4' });
+      bioState.awakenSpinBoost = Math.max(bioState.awakenSpinBoost || 0, isHero ? 0.03 : 0.024);
+      bioState.rings.push({ r: 0.14, alpha: 0.9, color: ringCol });
       if (typeof emitBioSpark === 'function') {
-        for (let k = 0; k < 5; k++) emitBioSpark(k % 2 === 0 ? 'organ' : 'token');
+        for (let k = 0; k < 6; k++) emitBioSpark(k % 2 === 0 ? 'organ' : 'token');
       }
       if (p.targetEl && typeof spawnOrganTether === 'function') {
-        spawnOrganTether(p.targetEl, phase === 'UPSCALE' ? '#a855f7' : '#e879f9', 'Organ69_Imagine');
+        spawnOrganTether(p.targetEl, tetherCol, 'Organ69_Imagine');
       }
       if (vr) {
         const stTxt = p.total_steps ? ` ${p.step || 0}/${p.total_steps}` : '';
-        vr.textContent = `Organ 69: ${phase || 'SYNTHESIZING'}${stTxt}`;
+        vr.textContent = `Organ 69 ${speciesTag}: ${phase || 'SYNTHESIZING'}${stTxt}`;
       }
     } else {
       if (phase === 'SEALED') {
         if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ69_Imagine', 'EXACT_VERIFIED');
-        bioState.rings.push({ r: 0.10, alpha: 0.96, color: '#00ff9d' });
+        bioState.rings.push({ r: 0.10, alpha: 0.96, color: isHero ? '#c084fc' : '#00ff9d' });
       }
       if (vr) {
-        vr.textContent = p.detail || 'Organ 69 Visual Cortex: Ready';
+        vr.textContent = p.detail || 'Organ 69 Adaptive Visual Cortex: Ready';
       }
     }
   });

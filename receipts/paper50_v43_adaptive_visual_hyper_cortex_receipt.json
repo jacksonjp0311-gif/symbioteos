@@ -1,0 +1,157 @@
+{
+  "paper": "Paper L (SymbioteOS v43.0): Adaptive Tri-Species Visual & Video Hyper-Cortex (Z-Image-Turbo 6B Hero + FLUX.2-klein-4B Turbo + Wan 2.2 Q8_0 4-Step LoRA + Vulkan Neural ESRGAN + Visual Sheaf H^1 Conformal Critic)",
+  "version": "43.0.0",
+  "created_utc": "2026-12-23T20:22:38Z",
+  "hardware": {
+    "host": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395, Radeon 8060S 64 GB Unified VRAM, 50 TOPS XDNA 2 NPU)",
+    "power_profile": "AC_TURBO (on_ac=true)",
+    "vulkan_api": "1.4.349 (KHR_coopmat native Q8_0 acceleration)",
+    "python_gpu_vram_mb": 0.0
+  },
+  "live_ac_turbo_receipts": {
+    "t1_flux2_klein_4b_turbo_1024": {
+      "route_code": "ADAPTIVE_INSTANT_TURBO",
+      "pack_id": "flux2_klein_turbo",
+      "dims": "1024x1024",
+      "director_ms": 1986.8,
+      "gen_ms": 4263.1,
+      "upscale_ms": 300.1,
+      "total_ms": 6681.9,
+      "previews": 4,
+      "visual_critic": {
+        "ok": true,
+        "stage": "final",
+        "smell_verdict": "CRISP_COHERENT",
+        "smell_flags": [],
+        "should_abort": false,
+        "quality_score": 0.873,
+        "sharpness": 0.72,
+        "sheaf_h1_vis": 0.2045,
+        "sheaf_max_seam": 0.6387,
+        "fft_hf_ratio": 0.0517,
+        "fft_mf_ratio": 0.1337,
+        "lum_std": 0.1872,
+        "lum_mean": 0.4112,
+        "saturation": 0.1661,
+        "conformal_pct": null,
+        "elapsed_ms": 2.52
+      },
+      "file": "img_1798057149_48fe04.png",
+      "sha256": "1450b087066944032d320e7a7e2a24e9fd7cbc7d42b1a79abc1cb514c5b7bdad"
+    },
+    "t2_zimage_6b_hero_humans_hands": {
+      "route_code": "ADAPTIVE_HERO_HUMAN_TYPO",
+      "pack_id": "z_image_turbo_hero",
+      "dims": "768x768",
+      "director_ms": 1929.9,
+      "gen_ms": 18978.0,
+      "total_ms": 27875.0,
+      "previews": 8,
+      "visual_critic": {
+        "ok": true,
+        "stage": "final",
+        "smell_verdict": "CRISP_COHERENT",
+        "smell_flags": [],
+        "should_abort": false,
+        "quality_score": 0.826,
+        "sharpness": 0.63,
+        "sheaf_h1_vis": 0.1736,
+        "sheaf_max_seam": 0.4172,
+        "fft_hf_ratio": 0.0401,
+        "fft_mf_ratio": 0.2032,
+        "lum_std": 0.193,
+        "lum_mean": 0.2957,
+        "saturation": 0.185,
+        "conformal_pct": null,
+        "elapsed_ms": 2.02
+      },
+      "file": "img_1798057156_b10c84.png",
+      "sha256": "f291df7d0cb654b6696a5deed3e016b0714ab65d300364d44e459f3810cf6584"
+    },
+    "t3_zimage_6b_hero_typography": {
+      "route_code": "ADAPTIVE_HERO_HUMAN_TYPO",
+      "pack_id": "z_image_turbo_hero",
+      "dims": "768x768",
+      "director_ms": 1985.9,
+      "gen_ms": 18935.3,
+      "total_ms": 21046.1,
+      "previews": 8,
+      "visual_critic": {
+        "ok": true,
+        "stage": "final",
+        "smell_verdict": "CRISP_COHERENT",
+        "smell_flags": [],
+        "should_abort": false,
+        "quality_score": 0.788,
+        "sharpness": 0.589,
+        "sheaf_h1_vis": 0.1458,
+        "sheaf_max_seam": 0.4834,
+        "fft_hf_ratio": 0.0277,
+        "fft_mf_ratio": 0.2622,
+        "lum_std": 0.1697,
+        "lum_mean": 0.1027,
+        "saturation": 0.0546,
+        "conformal_pct": 20.0,
+        "elapsed_ms": 2.33
+      },
+      "file": "img_1798057184_4059bb.png",
+      "sha256": "af5af50ac28c0efad63972b41338f9a10088f0836490502283c2e420cc67d556"
+    },
+    "t4_vulkan_neural_4x_ultrasharp_2x_supersampled": {
+      "backend": "vulkan_neural_4x-UltraSharp",
+      "dims": "2048x2048",
+      "total_ms": 32483.9,
+      "visual_critic": {
+        "ok": true,
+        "stage": "final",
+        "smell_verdict": "CRISP_COHERENT",
+        "smell_flags": [],
+        "should_abort": false,
+        "quality_score": 0.883,
+        "sharpness": 0.745,
+        "sheaf_h1_vis": 0.2057,
+        "sheaf_max_seam": 0.6425,
+        "fft_hf_ratio": 0.0567,
+        "fft_mf_ratio": 0.1373,
+        "lum_std": 0.1893,
+        "lum_mean": 0.4147,
+        "saturation": 0.172,
+        "conformal_pct": null,
+        "elapsed_ms": 1.93
+      },
+      "file": "up2x_1798057203_4cc1f.png",
+      "sha256": "4fbe3460fc2e12b7a193a473fdef87a616aa010763690692dcf30696ff74c3d4"
+    },
+    "t5_wan22_ti2v_5b_q8_turbo4_video": {
+      "route_code": "WAN22_Q8_TURBO_4STEP",
+      "pack_id": "wan22_ti2v_turbo_q8",
+      "video_turbo_lora": true,
+      "steps": 4,
+      "dims": "640x480",
+      "frames": 21,
+      "gen_ms": 66699.1,
+      "total_ms": 67086.0,
+      "file": "vid_1798057235_e9e9e3.mp4",
+      "sha256": "e0c7b0fe3b37443cb418d1642700d8e8f2d8767bed3eecbb49e2b277cd92d1cf"
+    }
+  },
+  "vulkan_kernel_ablation": {
+    "winner": "--attn-type off,diffusion=flash --conv-direct auto (5.61s sample, 0.97s vae_decode)",
+    "conv_direct_on": "2.04s vae_decode (2.10x slower than auto im2col)",
+    "linear_dit_i8": "8.07s sample (1.44x slower than Q8_0 KHR_coopmat)",
+    "wan22_no_vae_tiling_below_720p_saved_s": 15.3
+  },
+  "architecture_invariants": {
+    "zero_pickle_enforced": true,
+    "installed_packs": [
+      "flux2_klein_turbo",
+      "z_image_turbo_hero",
+      "neural_upscalers_vulkan",
+      "wan22_ti2v_turbo_q8",
+      "flux2_klein_lite",
+      "wan22_ti2v_fast"
+    ],
+    "server_py_lines": 2448,
+    "index_html_lines": 979
+  }
+}

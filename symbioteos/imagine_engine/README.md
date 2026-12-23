@@ -1,14 +1,15 @@
-# Symbiote Imagine (Standalone Local Neural Image, Edit & Video Studio)
+# Symbiote Imagine v2.0 (Standalone Adaptive Local Neural Image, Edit & Video Studio)
 
-Clean-room, zero-pickle, single-binary Vulkan/CUDA/Metal neural image, multi-reference editing, and video synthesis engine built inside SymbioteOS v41.0 and structured from Day 1 for zero-coupling standalone release.
+Clean-room, zero-pickle, single-binary Vulkan/CUDA/Metal adaptive neural image, multi-reference editing, neural super-resolution, and video synthesis engine built inside SymbioteOS v43.0 and structured from Day 1 for zero-coupling standalone release.
 
-## Why It Is Fast and Safe
+## Why It Is Fast, Adaptive, and Safe
 
-- **Warm Resident Vulkan Daemon (`sd-server.exe`):** Keeps `FLUX.2-klein-4B` hot in VRAM with `--eager-load`, `--diffusion-fa`, `--conditioning-cache-size 16`, and `--max-vram` bounds so back-to-back renders run in seconds without disk reloads.
-- **Zero-Pickle Weight Law:** Strictly allows pure tensor formats (`.gguf`, `.safetensors`, `.onnx`) and hard-rejects `.ckpt`, `.pkl`, `.pt`, `.pth`, and `.bin`.
-- **SHA-256 Pinned Supply Chain:** Official `leejet/stable-diffusion.cpp` binaries, portable `ffmpeg`, and curated Hugging Face model packs are verified against pinned SHA-256 digests before activation.
-- **Exclusive-GPU Lease Arbitration:** Serializes Tier A renders behind an optional LLM mutex (keeping local chat models hot), and performs clean Tier B full-VRAM Lease Handoff for heavy Cinema video models (`LTX-2` / `Wan 2.2`).
-- **0.0 MB Python GPU VRAM:** All diffusion runs inside native C++ GGML workers with `shell=False`, `CREATE_NO_WINDOW`, and Windows Job Object cleanup.
+- **Adaptive Visual Cortex Router (`router.py`, < 0.1 ms CPU):** Automatically routes human portraits, multi-person scenes, hands, and exact typography/posters to **`Z-Image-Turbo 6B Hero (Q8_0)`** (8-step S3-DiT), instant concepts and pixel-locked multi-reference edits to **`FLUX.2-klein-4B Turbo (Q8_0)`** (4-step KHR_coopmat), fast video to **`Wan 2.2 TI2V-5B Q8_0 + 4-Step Turbo LoRA`**, and 64 GB Cinema Audio+Video to **`LTX-2.3 22B Distilled 1.1`**.
+- **Warm Resident Async Vulkan Daemon (`sd-server.exe`):** Streams native async `/sdcpp/v1/img_gen` with live step-by-step previews, `--eager-load`, `--attn-type off,diffusion=flash`, `--conditioning-cache-size 32`, `--hires-upscalers-dir`, and `--lora-model-dir`.
+- **Vulkan Neural Super-Resolution:** Native zero-pickle `.safetensors` **`RealESRGAN_x4plus`** and **`4x-UltraSharp`** via `sd-cli.exe -M upscale` with 4x-to-2x supersampling plus instant 0-MB-VRAM AVX-512 Lanczos fallback.
+- **0-MB-VRAM Visual Sheaf H^1 & 2D FFT Conformal Critic (`visual_critic.py`):** Evaluates every progressive preview frame and final render in < 10 ms pure CPU (2D Fourier frequency balance, 4x4 patch Visual Sheaf coboundary energy, collapse/fry smell test, and running Conformal Quality Percentile).
+- **Zero-Pickle Weight Law & SHA-256 Pinning:** Strictly allows `.gguf`, `.safetensors`, and `.onnx`; hard-rejects `.ckpt`, `.pkl`, `.pt`, `.pth`, and `.bin`.
+- **0.0 MB Python GPU VRAM:** All diffusion and neural super-res run inside native C++ GGML workers with `shell=False`, `CREATE_NO_WINDOW`, and Windows Job Object cleanup.
 
 ## Quick Standalone Launch
 

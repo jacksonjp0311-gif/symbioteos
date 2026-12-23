@@ -91,7 +91,7 @@ class StandaloneHostAdapter:
 class ResidentSDServer:
     """Manages a persistent, warm, silent Vulkan `sd-server.exe` daemon for sub-3s generation."""
 
-    def __init__(self, registry: ModelRegistry, *, port: int = 18792, max_vram_gb: int = 18) -> None:
+    def __init__(self, registry: ModelRegistry, *, port: int = 18792, max_vram_gb: int = 22) -> None:
         self.registry = registry
         self.port = int(port)
         self.max_vram_gb = int(max_vram_gb)
@@ -164,6 +164,10 @@ class ResidentSDServer:
             cmd.extend(["--t5xxl", str(files["t5xxl"])])
         if spec.vae_format and spec.vae_format != "auto":
             cmd.extend(["--vae-format", spec.vae_format])
+        if self.registry.upscalers_dir.is_dir():
+            cmd.extend(["--hires-upscalers-dir", str(self.registry.upscalers_dir)])
+        if self.registry.loras_dir.is_dir():
+            cmd.extend(["--lora-model-dir", str(self.registry.loras_dir)])
         return cmd
 
     def ensure_warm(self, pack_id: str, *, timeout_s: float = 90.0) -> bool:
@@ -272,6 +276,7 @@ class ResidentSDServer:
         hires_scale: float = 1.5,
         hires_steps: int = 2,
         hires_strength: float = 0.42,
+        hires_upscaler: str = "Latent (bicubic antialiased)",
         cancel_check: Callable[[], bool] | None = None,
         on_job_id: Callable[[str | None], None] | None = None,
         timeout_s: float = 180.0,
@@ -308,7 +313,7 @@ class ResidentSDServer:
                 "scale": float(hires_scale),
                 "steps": max(1, int(hires_steps)),
                 "denoising_strength": float(hires_strength),
-                "upscaler": "Latent (bicubic antialiased)",
+                "upscaler": str(hires_upscaler or "Latent (bicubic antialiased)"),
             }
 
         t0 = time.perf_counter()

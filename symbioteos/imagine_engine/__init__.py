@@ -15,7 +15,7 @@ Clean-Room Security Guarantees:
 """
 from __future__ import annotations
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 
 from .arbiter import GPUHostAdapter, ImagineGPUArbiter, ResidentSDServer, StandaloneHostAdapter
 from .models import (
@@ -28,10 +28,13 @@ from .models import (
     WeightFileSpec,
 )
 from .pipeline import ImagineEngine
+from .router import AdaptiveRouteDecision, analyze_and_route, build_director_system_prompt
+from .visual_critic import analyze_png_bytes, analyze_png_file, analyze_visual_rgb
 
 __all__ = [
     "__version__",
     "ALLOWED_WEIGHT_EXTS",
+    "AdaptiveRouteDecision",
     "BINARY_MANIFEST",
     "CAMERA_MOTION_PRESETS",
     "GPUHostAdapter",
@@ -43,4 +46,9 @@ __all__ = [
     "ResidentSDServer",
     "StandaloneHostAdapter",
     "WeightFileSpec",
+    "analyze_and_route",
+    "analyze_png_bytes",
+    "analyze_png_file",
+    "analyze_visual_rgb",
+    "build_director_system_prompt",
 ]

@@ -54,6 +54,7 @@
     rootEl: null,
     standalone: false,
     mode: 'image', // image, edit, video, storyboard
+    routeProfile: 'auto', // auto, turbo, hero, hires
     status: null,
     gallery: [],
     cast: [],
@@ -63,12 +64,35 @@
     generating: false,
     progressPct: 0,
     livePreviewUrl: '',
-    phaseText: 'Ready on Radeon 8060S Vulkan',
+    liveCriticText: '',
+    phaseText: 'Ready on Radeon 8060S Vulkan (Adaptive Cortex v2.0)',
     activePipeStage: 'idle', // idle, director, lease, denoise, post, seal
     storyShots: [],
     installingPack: null,
     installNote: '',
   };
+
+  function shortPackTag(packId) {
+    const p = String(packId || '').toLowerCase();
+    if (p.includes('z_image')) return { label: 'Z-IMAGE 6B HERO', cls: 'im-hero' };
+    if (p.includes('klein_9b')) return { label: 'FLUX2 9B PRO', cls: 'im-hero' };
+    if (p.includes('wan22') && p.includes('turbo')) return { label: 'WAN2.2 Q8 4-STEP', cls: 'cinema' };
+    if (p.includes('ltx23') || p.includes('ltx2')) return { label: 'LTX-2.3 AV 22B', cls: 'cinema' };
+    if (p.includes('wan22')) return { label: 'WAN2.2 VIDEO', cls: 'cinema' };
+    if (p.includes('esrgan') || p.includes('ultrasharp')) return { label: 'NEURAL ESRGAN', cls: 'neural' };
+    if (p.includes('flux2')) return { label: 'FLUX2 4B TURBO', cls: 'hot' };
+    return { label: p ? p.toUpperCase().slice(0, 18) : 'VULKAN', cls: '' };
+  }
+
+  function formatCriticPill(vc) {
+    if (!vc || !vc.ok) return '';
+    const q = Number(vc.quality_score || 0).toFixed(2);
+    const h1 = Number(vc.sheaf_h1_vis || 0).toFixed(2);
+    const v = String(vc.smell_verdict || 'OK');
+    const cls = v === 'CRISP_COHERENT' ? 'hot' : (v.includes('ABORT') || v.includes('FRY') ? 'warn' : 'neural');
+    const pct = vc.conformal_pct != null ? ` · P${Math.round(vc.conformal_pct)}` : '';
+    return `<span class="im-pill ${cls}" title="0-MB-VRAM Visual Sheaf H^1 + 2D FFT Conformal Critic (Sharpness ${vc.sharpness}, FFT HF ${vc.fft_hf_ratio})">Q=${q} · H1=${h1}${pct}</span>`;
+  }
 
   function getSessionId() {
     if (typeof window.currentSessionId === 'string' && window.currentSessionId) return window.currentSessionId;
@@ -80,8 +104,9 @@
       '<div class="im-shell" id="imShell">' +
         '<div class="im-topbar">' +
           '<div class="im-brand-row">' +
-            '<span class="im-title">Symbiote Imagine</span>' +
+            '<span class="im-title">Symbiote Imagine v2</span>' +
             '<span class="im-pill" id="imVulkanPill">Vulkan: probing...</span>' +
+            '<span class="im-pill neural" id="imNeuralSrPill">Neural SR: ...</span>' +
             '<span class="im-pill" id="imLeasePill">Lease: IDLE</span>' +
             '<span class="im-pill" id="imPowerPill">Power: AC</span>' +
             '<span class="im-pill" id="imDiskPill">Disk: --</span>' +
@@ -98,10 +123,16 @@
           '<div class="im-main">' +
             '<div class="im-card">' +
               '<div class="im-modes" id="imModeBar">' +
-                '<button class="im-btn sm active" data-act="set-mode" data-mode="image">Image (Turbo)</button>' +
+                '<button class="im-btn sm active" data-act="set-mode" data-mode="image">Image</button>' +
                 '<button class="im-btn sm" data-act="set-mode" data-mode="edit">Edit (Multi-Ref)</button>' +
-                '<button class="im-btn sm" data-act="set-mode" data-mode="video">Video (I2V / T2V)</button>' +
+                '<button class="im-btn sm" data-act="set-mode" data-mode="video">Video (4-Step Turbo)</button>' +
                 '<button class="im-btn sm" data-act="set-mode" data-mode="storyboard">Storyboard Film</button>' +
+                '<div class="im-profile-bar" id="imProfileBar">' +
+                  '<button class="im-prof-btn active" data-act="set-profile" data-prof="auto" title="Adaptive Router: Z-Image 6B for humans/text, FLUX2 4B for instant sci-fi/edits">AUTO-ADAPT</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="turbo" title="Force blazing 4-step FLUX.2-klein-4B Q8_0">TURBO 4B</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="hero" title="Force Z-Image-Turbo 6B Q8_0 (humans, hands, typography)">HERO 6B</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="hires" title="Native Latent Hires Refine polish pass">HIRES</button>' +
+                '</div>' +
                 '<label class="im-btn sm" style="margin-left:auto;cursor:pointer">+ Ref Image<input type="file" id="imRefUpload" accept="image/png,image/jpeg,image/webp" style="display:none" /></label>' +
               '</div>' +
               '<div class="im-prompt-row">' +
@@ -116,9 +147,10 @@
                   '<option value="pan_right">Pan Right</option><option value="aerial_pullback">Drone Pullback</option><option value="handheld_cinema">Handheld</option>' +
                   '<option value="slow_motion">Ultra Slow-Mo</option><option value="static_breathe">Living Still</option>' +
                 '</select></label>' +
-                '<label class="im-check"><input type="checkbox" id="imUseDirector" checked /> Qwen4 Director</label>' +
-                '<label class="im-check"><input type="checkbox" id="imTurbo2Stage" checked /> 2-Stage Turbo (512-&gt;1024)</label>' +
-                '<label class="im-check"><input type="checkbox" id="imHiresRefine" /> Native Hires Polish</label>' +
+                '<label class="im-check"><input type="checkbox" id="imUseDirector" checked /> Fast Director</label>' +
+                '<label class="im-check"><input type="checkbox" id="imTurbo2Stage" checked /> 2-Stage 512-&gt;1024</label>' +
+                '<label class="im-check"><input type="checkbox" id="imNeural2Stage" /> Neural ESRGAN Stage 2</label>' +
+                '<label class="im-check"><input type="checkbox" id="imHiresRefine" /> Latent Hires</label>' +
                 '<label class="im-check"><input type="checkbox" id="imLivePreview" checked /> Live Previews</label>' +
               '</div>' +
               '<div class="im-ref-strip" id="imRefStrip"></div>' +
@@ -247,19 +279,28 @@
       }
       if (meta) {
         const sec = a.total_ms ? `${(Number(a.total_ms) / 1000).toFixed(2)}s` : '--';
-        meta.textContent = `${a.width || '?'}x${a.height || '?'} | ${sec} | ${a.engine_path || a.pack_id || 'vulkan'} | seed=${a.seed ?? '-'} | SHA ${String(a.sha256 || '').slice(0, 12)}`;
+        const pt = shortPackTag(a.pack_id);
+        const brk = (a.gen_ms != null)
+          ? ` (Dir ${(Number(a.director_ms || 0) / 1000).toFixed(1)}s · Diff ${(Number(a.gen_ms || 0) / 1000).toFixed(1)}s${a.upscale_ms ? ' · Up ' + (Number(a.upscale_ms) / 1000).toFixed(1) + 's' : ''})`
+          : '';
+        meta.innerHTML =
+          `<span class="im-pill ${pt.cls}">${esc(pt.label)}</span> ` +
+          `${formatCriticPill(a.visual_critic)} ` +
+          `<span>${esc(a.width || '?')}x${esc(a.height || '?')} | ${esc(sec)}${esc(brk)} | seed=${esc(a.seed ?? '-')}</span>`;
       }
       dock.innerHTML =
         `<div class="im-action-group">` +
-          `<button class="im-btn sm primary" data-act="animate-asset" data-id="${esc(a.id)}">Animate -> Video</button>` +
-          `<button class="im-btn sm" data-act="edit-asset" data-id="${esc(a.id)}">Edit This</button>` +
+          `<button class="im-btn sm primary" data-act="animate-asset" data-id="${esc(a.id)}">Animate 4-Step</button>` +
+          `<button class="im-btn sm" data-act="edit-asset" data-id="${esc(a.id)}">Edit</button>` +
           (isVid && a.last_frame_filename ? `<button class="im-btn sm" data-act="extend-asset" data-id="${esc(a.id)}">Extend Shot</button>` : '') +
-          (!isVid ? `<button class="im-btn sm" data-act="upscale-asset" data-scale="2" data-id="${esc(a.id)}">2x Upscale</button>` : '') +
+          (!isVid ? `<button class="im-btn sm neural" data-act="upscale-asset" data-scale="2" data-engine="neural" data-id="${esc(a.id)}" title="4x-UltraSharp Neural supersampled to crisp 2x">Neural 2x</button>` : '') +
+          (!isVid ? `<button class="im-btn sm neural" data-act="upscale-asset" data-scale="4" data-engine="neural" data-id="${esc(a.id)}" title="Full 4x Neural UltraSharp Vulkan Super-Resolution">Neural 4x</button>` : '') +
+          (!isVid ? `<button class="im-btn sm im-hero" data-act="hero-evolve" data-id="${esc(a.id)}" title="Re-synthesize with Z-Image-Turbo 6B Hero for maximum anatomy & text precision">Hero 6B</button>` : '') +
           `<button class="im-btn sm" data-act="variation-asset" data-id="${esc(a.id)}">Variation</button>` +
-          `<button class="im-btn sm" data-act="pin-cast" data-id="${esc(a.id)}">Pin to Cast</button>` +
+          `<button class="im-btn sm" data-act="pin-cast" data-id="${esc(a.id)}">Pin Cast</button>` +
         `</div>` +
         `<div class="im-action-group">` +
-          (!state.standalone ? `<button class="im-btn sm" data-act="send-to-chat" data-id="${esc(a.id)}">Discuss in Chat</button>` : '') +
+          (!state.standalone ? `<button class="im-btn sm" data-act="send-to-chat" data-id="${esc(a.id)}">Chat</button>` : '') +
           `<a class="im-btn sm" href="${esc(a.url)}" download="${esc(a.filename || 'imagine')}" style="text-decoration:none">Download</a>` +
           `<button class="im-btn sm" data-act="delete-asset" data-id="${esc(a.id)}" style="color:#fda4af">Delete</button>` +
         `</div>`;
@@ -360,6 +401,7 @@
     const sn = state.status;
     if (!sn) return;
     const vk = document.getElementById('imVulkanPill');
+    const nsr = document.getElementById('imNeuralSrPill');
     const ls = document.getElementById('imLeasePill');
     const pw = document.getElementById('imPowerPill');
     const dk = document.getElementById('imDiskPill');
@@ -369,6 +411,12 @@
     if (vk) {
       vk.className = 'im-pill ' + (res.running ? 'hot' : (sn.binaries && sn.binaries.vulkan_ready ? '' : 'warn'));
       vk.textContent = res.running ? `Vulkan HOT (${res.active_pack_id})` : (sn.binaries && sn.binaries.vulkan_ready ? 'Vulkan Ready' : 'Vulkan Missing');
+    }
+    if (nsr) {
+      nsr.className = 'im-pill ' + (sn.neural_upscaler_ready ? 'neural' : '');
+      nsr.textContent = sn.neural_upscaler_ready
+        ? `ESRGAN + ${sn.video_turbo_lora_ready ? '4-Step Vid' : 'Std Vid'}`
+        : 'AVX-512 SR';
     }
     if (ls && sn.arbiter) {
       const l = sn.arbiter.lease_state || 'IDLE';
@@ -456,12 +504,14 @@
     const promptEl = document.getElementById('imPrompt');
     const req = Object.assign({
       mode: state.mode === 'storyboard' ? 'image' : state.mode,
+      route_profile: state.routeProfile || 'auto',
       prompt: promptEl ? promptEl.value.trim() : '',
       aspect: document.getElementById('imAspect')?.value || '1:1',
       style: document.getElementById('imStyle')?.value || 'auto',
       camera_motion: document.getElementById('imCamera')?.value || 'auto',
       use_director: Boolean(document.getElementById('imUseDirector')?.checked),
       turbo_2stage: Boolean(document.getElementById('imTurbo2Stage')?.checked),
+      upscale_engine: document.getElementById('imNeural2Stage')?.checked ? 'neural' : 'fast',
       hires_refine: Boolean(document.getElementById('imHiresRefine')?.checked),
       live_preview: Boolean(document.getElementById('imLivePreview')?.checked),
       pack_id: document.getElementById('imPackSel')?.value || '',
@@ -519,18 +569,23 @@
           const pct = data.total_steps ? Math.round(20 + (Number(data.step || 0) / Number(data.total_steps)) * 66) : 50;
           state.progressPct = pct;
           state.phaseText = `${data.stage || 'Denoising'} step ${data.step}/${data.total_steps} (${data.elapsed_s || 0}s)...`;
-          emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', step: data.step, total_steps: data.total_steps });
+          emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', pack: data.pack_id, step: data.step, total_steps: data.total_steps });
           renderStage();
         } else if (ev === 'preview' && data.preview_b64) {
           state.livePreviewUrl = data.preview_b64;
+          if (data.critic && data.critic.ok) {
+            state.phaseText = `Step ${data.step}/${data.total_steps} (${data.elapsed_s || 0}s) · Visual Critic Q=${data.critic.quality_score} H1=${data.critic.sheaf_h1_vis} (${data.critic.smell_verdict})`;
+          }
           renderStage();
         } else if (ev === 'complete' && data.asset) {
           state.selectedAsset = data.asset;
           state.livePreviewUrl = '';
           state.progressPct = 100;
           state.activePipeStage = 'seal';
-          state.phaseText = `Sealed in ${(Number(data.asset.total_ms || 0) / 1000).toFixed(2)}s (${data.asset.engine_path || 'vulkan'})`;
-          emitBio('bio:imagine_sync', { active: false, phase: 'SEALED', detail: `Organ 69: Sealed ${data.asset.width}x${data.asset.height}` });
+          const vc = data.asset.visual_critic;
+          const qStr = (vc && vc.ok) ? ` · Q=${vc.quality_score} H1=${vc.sheaf_h1_vis}` : '';
+          state.phaseText = `Sealed in ${(Number(data.asset.total_ms || 0) / 1000).toFixed(2)}s (${data.asset.route_label || data.asset.pack_title || 'vulkan'}${qStr})`;
+          emitBio('bio:imagine_sync', { active: false, phase: 'SEALED', pack: data.asset.pack_id, detail: `Organ 69: Sealed ${data.asset.width}x${data.asset.height}${qStr}` });
           refreshBufferRail();
         } else if (ev === 'error') {
           state.phaseText = `Error: ${data.error || 'Generation failed'}`;
@@ -656,6 +711,11 @@
 
       if (act === 'set-mode') {
         setMode(el.dataset.mode || 'image');
+      } else if (act === 'set-profile') {
+        state.routeProfile = el.dataset.prof || 'auto';
+        root.querySelectorAll('#imProfileBar [data-act="set-profile"]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.prof === state.routeProfile);
+        });
       } else if (act === 'run-generate') {
         runGenerate();
       } else if (act === 'refresh-status') {
@@ -729,16 +789,28 @@
       } else if (act === 'variation-asset') {
         const a = state.gallery.find((g) => g.id === aid) || state.selectedAsset;
         if (a) runGenerate({ mode: a.kind === 'video' ? 'video' : 'image', prompt: a.raw_prompt || a.prompt, seed: -1 });
+      } else if (act === 'hero-evolve') {
+        const a = state.gallery.find((g) => g.id === aid) || state.selectedAsset;
+        if (a) {
+          const p = document.getElementById('imPrompt');
+          if (p) p.value = a.raw_prompt || a.prompt || '';
+          runGenerate({ mode: 'image', route_profile: 'hero', prompt: a.raw_prompt || a.prompt || '', aspect: '1:1', turbo_2stage: false, seed: -1 });
+        }
       } else if (act === 'upscale-asset') {
-        state.phaseText = `Running 0-MB-VRAM ${el.dataset.scale || 2}x detail upscale...`;
+        const sc = Number(el.dataset.scale || 2);
+        const eng = el.dataset.engine || 'auto';
+        state.phaseText = `Running ${eng === 'neural' ? 'Vulkan Neural UltraSharp' : '0-MB-VRAM'} ${sc}x super-resolution...`;
         renderStage();
         const r = await fetch('/api/imagine/upscale', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ asset_id: aid, scale: Number(el.dataset.scale || 2), session_id: getSessionId() }),
+          body: JSON.stringify({ asset_id: aid, scale: sc, engine: eng, session_id: getSessionId() }),
         });
         const d = await r.json();
-        if (d.ok && d.asset) { state.selectedAsset = d.asset; state.phaseText = `Upscaled to ${d.asset.width}x${d.asset.height} (0 MB GPU VRAM).`; }
+        if (d.ok && d.asset) {
+          state.selectedAsset = d.asset;
+          state.phaseText = `Upscaled to ${d.asset.width}x${d.asset.height} in ${(Number(d.asset.total_ms || 0) / 1000).toFixed(2)}s (${d.asset.upscaler_used || 'upscaled'}).`;
+        }
         await refreshAll();
       } else if (act === 'pin-cast') {
         await fetch('/api/imagine/cast/pin', {
@@ -969,7 +1041,9 @@
     if (evName === 'imagine_director') {
       if (dirEl && payload.prompt) {
         dirEl.style.display = '';
-        dirEl.textContent = `Director (${payload.director_used || 'Qwen4'}): ${payload.prompt}`;
+        const rtTag = payload.route_label ? `[${payload.route_label}] ` : '';
+        const dMs = payload.director_ms ? ` (${(Number(payload.director_ms) / 1000).toFixed(1)}s)` : '';
+        dirEl.textContent = `${rtTag}Director${dMs}: ${payload.prompt}`;
       }
       if (fillEl) fillEl.style.width = '18%';
       _setBufStages(card, 'denoise');
@@ -985,9 +1059,9 @@
       if (titleEl) {
         titleEl.textContent = payload.detail || `Organ 69 Vulkan · ${ph} ${st}/${tot} (${payload.elapsed_s || 0}s)`;
       }
-      _bufLiveLabel = isPost ? '2X' : `${st}/${tot}`;
+      _bufLiveLabel = isPost ? 'SR' : `${st}/${tot}`;
       renderBufferRailDom();
-      emitBio('bio:imagine_sync', { active: true, phase: isPost ? 'UPSCALE' : 'DENOISING', step: st, total_steps: tot, targetEl: card });
+      emitBio('bio:imagine_sync', { active: true, phase: isPost ? 'UPSCALE' : 'DENOISING', pack: payload.pack_id, step: st, total_steps: tot, targetEl: card });
     } else if (evName === 'imagine_preview' && payload.preview_b64) {
       if (wrapEl) {
         let im = wrapEl.querySelector('img');
@@ -999,12 +1073,14 @@
       }
       const st = Number(payload.step || 0);
       const tot = Number(payload.total_steps || 4);
-      if (titleEl) titleEl.textContent = `Organ 69 Visual Buffer · Materializing step ${st}/${tot} (${payload.elapsed_s || 0}s)`;
+      const vc = payload.critic;
+      const vcStr = (vc && vc.ok) ? ` · Q=${vc.quality_score} H1=${vc.sheaf_h1_vis}` : '';
+      if (titleEl) titleEl.textContent = `Organ 69 Visual Buffer · Step ${st}/${tot} (${payload.elapsed_s || 0}s${vcStr})`;
       if (fillEl && tot > 0) fillEl.style.width = `${Math.min(88, Math.round(22 + (st / tot) * 66))}%`;
       _bufLivePreview = payload.preview_b64;
       _bufLiveLabel = `${st}/${tot}`;
       renderBufferRailDom();
-      emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', step: st, total_steps: tot, targetEl: card });
+      emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', pack: payload.pack_id, step: st, total_steps: tot, targetEl: card });
     } else if (evName === 'imagine_ready' && payload.asset) {
       const a = payload.asset;
       _bufLiveLabel = '';
@@ -1018,7 +1094,9 @@
         poster_url: a.poster_url,
         asset: a,
       }, 'Organ69_Imagine');
-      emitBio('bio:imagine_sync', { active: false, phase: 'SEALED', detail: `Organ 69: Sealed ${a.width}x${a.height}` });
+      const vc = a.visual_critic;
+      const qTxt = (vc && vc.ok) ? ` · Q=${vc.quality_score} H1=${vc.sheaf_h1_vis}` : '';
+      emitBio('bio:imagine_sync', { active: false, phase: 'SEALED', pack: a.pack_id, detail: `Organ 69: Sealed ${a.width}x${a.height}${qTxt}` });
       refreshBufferRail();
     } else if (evName === 'imagine_error') {
       _bufLiveLabel = '';
@@ -1038,14 +1116,17 @@
     const isVid = visual.media_kind === 'video' || asset.kind === 'video';
     const url = visual.url || asset.url || '';
     const sec = asset.total_ms ? `${(Number(asset.total_ms) / 1000).toFixed(2)}s` : '--';
+    const pt = shortPackTag(asset.pack_id);
+    const criticHtml = formatCriticPill(asset.visual_critic);
     const card = document.createElement('div');
     card.className = 'im-chat-card';
     if (asset.id) card.dataset.assetId = asset.id;
     card.innerHTML =
       `<div class="im-chat-head">` +
         `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
-          `<span class="pill ORGAN">${esc(organName || 'Organ69_Imagine')}</span>` +
-          `<span class="pill SPEED">${esc(sec)} · ${esc(asset.engine_path || 'Vulkan')}</span>` +
+          `<span class="im-pill ${pt.cls}">${esc(pt.label)}</span>` +
+          `<span class="pill SPEED">${esc(sec)}</span>` +
+          criticHtml +
           `<span class="pill MUTED">${esc(asset.width || '?')}x${esc(asset.height || '?')} · SHA ${esc(String(asset.sha256 || '').slice(0, 10))}</span>` +
         `</div>` +
         `<a class="mini-btn" href="${esc(url)}" download="${esc(asset.filename || 'imagine')}" style="text-decoration:none">Download</a>` +
@@ -1056,12 +1137,13 @@
           : `<img src="${esc(url)}" alt="${esc(asset.raw_prompt || 'Symbiote Imagine')}" data-cact="expand" />`) +
       `</div>` +
       `<div class="im-chat-bar">` +
-        `<button class="im-btn sm primary" data-cact="animate">Animate -> Video</button>` +
+        `<button class="im-btn sm primary" data-cact="animate">Animate 4-Step</button>` +
         `<button class="im-btn sm" data-cact="edit">Edit in Flow</button>` +
-        (!isVid ? `<button class="im-btn sm" data-cact="upscale">2x Upscale</button>` : '') +
-        (!isVid ? `<button class="im-btn sm" data-cact="hires">Hires Polish</button>` : '') +
+        (!isVid ? `<button class="im-btn sm neural" data-cact="upscale" data-scale="2">Neural 2x</button>` : '') +
+        (!isVid ? `<button class="im-btn sm neural" data-cact="upscale" data-scale="4">4x UltraSharp</button>` : '') +
+        (!isVid ? `<button class="im-btn sm im-hero" data-cact="hero">Hero 6B</button>` : '') +
         `<button class="im-btn sm" data-cact="variation">Variation</button>` +
-        `<button class="im-btn sm" data-cact="studio">Open in Studio</button>` +
+        `<button class="im-btn sm" data-cact="studio">Studio</button>` +
       `</div>`;
 
     card.addEventListener('click', async (ev) => {
@@ -1079,30 +1161,30 @@
         if (inp) { inp.value = 'Edit that image: '; inp.focus(); }
       } else if (cact === 'variation' && typeof window.usePrompt === 'function') {
         window.usePrompt(`Make me another variation picture of ${asset.raw_prompt || asset.prompt || ''}`);
-      } else if (cact === 'hires') {
+      } else if (cact === 'hero') {
         openAssetInStudio(asset, 'image');
-        const hr = document.getElementById('imHiresRefine');
-        if (hr) hr.checked = true;
         const p = document.getElementById('imPrompt');
         if (p) p.value = asset.raw_prompt || asset.prompt || '';
-        runGenerate({ mode: 'image', prompt: asset.raw_prompt || asset.prompt || '', seed: asset.seed, hires_refine: true, turbo_2stage: false, aspect: 'fast_sq' });
+        runGenerate({ mode: 'image', route_profile: 'hero', prompt: asset.raw_prompt || asset.prompt || '', aspect: '1:1', turbo_2stage: false, seed: -1 });
       } else if (cact === 'upscale') {
+        const sc = Number(b.dataset.scale || 2);
+        const origLbl = b.textContent;
         b.disabled = true;
-        b.textContent = 'Upscaling 2x...';
+        b.textContent = `Neural ${sc}x...`;
         try {
           const r = await fetch('/api/imagine/upscale', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ asset_id: asset.id, scale: 2, session_id: getSessionId() }),
+            body: JSON.stringify({ asset_id: asset.id, scale: sc, engine: 'neural', session_id: getSessionId() }),
           });
           const d = await r.json();
           if (d.ok && d.asset) {
-            renderChatCard(container, { kind: 'imagine_media', media_kind: 'image', url: d.asset.url, asset: d.asset }, 'Organ69_Imagine (2x)');
+            renderChatCard(container, { kind: 'imagine_media', media_kind: 'image', url: d.asset.url, asset: d.asset }, `Organ69_Imagine (${sc}x Neural)`);
             refreshBufferRail();
           }
         } finally {
           b.disabled = false;
-          b.textContent = '2x Upscale';
+          b.textContent = origLbl;
         }
       }
     });

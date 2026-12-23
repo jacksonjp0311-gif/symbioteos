@@ -195,7 +195,7 @@ class Organ69ImagineStudio:
 
         # 4. Natural image / picture / graphic / artwork / illustration creation
         m_img = re.match(
-            r"^(?:please\s+|can you\s+|could you\s+|hey\s+|go ahead and\s+)?(?:make|create|generate|draw|paint|render|design|produce|craft|show|give)\s+(?:me\s+)?(?:a|an|some)?\s*(?:[\w-]+\s+){0,3}(?:picture|pic|photo|photograph|image|graphic|artwork|art|illustration|poster|wallpaper|portrait|scene|visual|concept\s+art|logo|icon)\s+(?:of|showing|with|depicting|about|featuring|for)\s+(.+)$",
+            r"^(?:please\s+|can you\s+|could you\s+|hey\s+|go ahead and\s+)?(?:make|create|generate|draw|paint|render|design|produce|craft|show|give)\s+(?:me\s+)?(?:a|an|some)?\s*(?:[\w-]+\s+){0,3}(?:picture|pic|photo|photograph|image|graphic|artwork|art|illustration|poster|wallpaper|portrait|scene|visual|concept\s+art|logo|icon|banner|card)\s+(?:of|showing|with|depicting|about|featuring|for|saying|reading|titled)\s+(.+)$",
             raw,
             re.I | re.S,
         )
@@ -281,16 +281,14 @@ class Organ69ImagineStudio:
 
         req["session_id"] = session_id
         req.setdefault("aspect", self._infer_aspect(str(req.get("prompt") or ""), mode))
-        # Fast 2-stage Turbo flow in Chat when default fast_sq/draft_sq image is requested (512 Q8_0 + 2x AVX-512 -> 1024px in ~6s!)
-        if mode == "image" and req.get("aspect") in ("fast_sq", "draft_sq") and not req.get("hires_refine"):
-            req.setdefault("turbo_2stage", True)
+        req.setdefault("route_profile", "auto")
         req.setdefault("use_director", True)
 
         yield ("imagine_start", {
             "mode": mode,
             "prompt": str(req.get("prompt") or ""),
             "aspect": req.get("aspect"),
-            "turbo_2stage": bool(req.get("turbo_2stage")),
+            "route_profile": req.get("route_profile"),
             "session_id": session_id,
         })
 
@@ -332,20 +330,22 @@ class Organ69ImagineStudio:
             sn = self.imagine.status_snapshot()
             bins = sn["binaries"]
             packs_str = ", ".join(sn["installed_packs"]) or "none installed yet"
+            up_str = ", ".join(sn.get("available_upscalers") or []) or "AVX-512 Lanczos"
             val = (
-                f"Vulkan={'READY' if bins['vulkan_ready'] else 'MISSING'} | "
-                f"FFmpeg={'READY' if bins['video_mux_ready'] else 'MISSING'} | "
-                f"Packs=[{packs_str}] | Lease={sn['arbiter']['lease_state']} | "
-                f"Gallery={sn['gallery_count']} | Free={sn['disk_free_gb']}GB"
+                f"Engine=v{sn.get('engine_version', '2.0.0')} | Vulkan={'READY' if bins['vulkan_ready'] else 'MISSING'} | "
+                f"Packs=[{packs_str}] | NeuralSR=[{up_str}] | VideoTurboLoRA={sn.get('video_turbo_lora_ready')} | "
+                f"Lease={sn['arbiter']['lease_state']} | Free={sn['disk_free_gb']}GB"
             )
             return {
                 "organ": "Organ69_Imagine",
                 "verifier_status": "EXACT_VERIFIED",
                 "exact_value": val,
                 "summary": (
-                    f"Organ 69 Symbiote Imagine Studio status: {val}. "
-                    f"Resident hot Vulkan server: {sn['arbiter']['resident_server']['status_detail']}. "
-                    f"Zero-pickle enforcement active (.gguf/.safetensors only)."
+                    f"Organ 69 Symbiote Imagine v{sn.get('engine_version', '2.0.0')} Adaptive Visual & Video Cortex: {val}. "
+                    f"Adaptive Router automatically selects Z-Image-Turbo 6B Q8_0 (8-step S3-DiT) for humans/hands/typography, "
+                    f"FLUX.2-klein-4B Q8_0 (4-step KHR_coopmat, 1.8x faster than Q4_K_M on Radeon 8060S) for instant concepts & pixel-locked multi-ref edits, "
+                    f"and Wan 2.2 TI2V-5B Q8_0 + 4-Step Turbo LoRA for fast video, with 0-MB-VRAM Visual Sheaf H^1 + 2D FFT Conformal Critic. "
+                    f"Resident hot Vulkan server: {sn['arbiter']['resident_server']['status_detail']}. Zero-pickle enforced."
                 ),
                 "imagine_status": sn,
             }
@@ -387,10 +387,19 @@ class Organ69ImagineStudio:
         kind = str(asset.get("kind") or "image")
         media_kind = "video" if kind == "video" else "image"
         sec = round(float(asset.get("total_ms") or 0.0) / 1000.0, 2)
+        dir_s = round(float(asset.get("director_ms") or 0.0) / 1000.0, 2)
+        gen_s = round(float(asset.get("gen_ms") or 0.0) / 1000.0, 2)
+        up_s = round(float(asset.get("upscale_ms") or 0.0) / 1000.0, 2)
+        vc = asset.get("visual_critic") or {}
+        vc_txt = ""
+        if isinstance(vc, dict) and vc.get("ok"):
+            cp = f" P{vc['conformal_pct']}" if vc.get("conformal_pct") is not None else ""
+            vc_txt = f" | Critic={vc.get('smell_verdict')} Q={vc.get('quality_score')} Sharp={vc.get('sharpness')} H1_vis={vc.get('sheaf_h1_vis')}{cp}"
+        route_lbl = str(asset.get("route_label") or asset.get("pack_title") or "Vulkan")
         val = (
             f"{asset.get('filename')} | {asset.get('width', '?')}x{asset.get('height', '?')} | "
-            f"{sec}s ({asset.get('engine_path', 'vulkan')}) | seed={asset.get('seed')} | "
-            f"sha={str(asset.get('sha256', ''))[:12]}"
+            f"{sec}s (dir={dir_s}s diff={gen_s}s up={up_s}s) | {asset.get('pack_id', 'vulkan')} | "
+            f"seed={asset.get('seed')} | sha={str(asset.get('sha256', ''))[:12]}{vc_txt}"
         )
         return {
             "organ": "Organ69_Imagine",
@@ -398,9 +407,10 @@ class Organ69ImagineStudio:
             "exact_value": val,
             "summary": (
                 f"Organ 69 rendered verified local {media_kind} `{asset.get('filename')}` "
-                f"({asset.get('width')}x{asset.get('height')}, {sec}s, pack={asset.get('pack_title')}, "
-                f"seed={asset.get('seed')}, SHA-256 `{str(asset.get('sha256', ''))[:16]}`). "
-                "The asset is displayed inline above with 1-click Animate, Edit, Upscale, and Studio controls."
+                f"({asset.get('width')}x{asset.get('height')}, {sec}s total: dir {dir_s}s / diff {gen_s}s / up {up_s}s, "
+                f"route={route_lbl}, pack={asset.get('pack_title')}, seed={asset.get('seed')}, "
+                f"SHA-256 `{str(asset.get('sha256', ''))[:16]}`{vc_txt}). "
+                "The asset is displayed inline above with 1-click Animate, Edit, Neural 2x/4x Upscale, Hires Polish, and Studio controls."
             ),
             "imagine_asset": asset,
             "visual": {

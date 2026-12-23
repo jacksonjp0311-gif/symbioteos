@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#050810" />
-<title>SymbioteOS v41.0 | Glass-Box Tri-Species Cognitive OS &amp; Symbiote Imagine Studio</title>
+<title>SymbioteOS v42.0 | Glass-Box Tri-Species Cognitive OS &amp; Symbiote Imagine Studio</title>
 <link rel="icon" href="/favicon.ico" />
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="stylesheet" href="/static/imagine.css">
@@ -14,7 +14,7 @@
 <div class="bio-awaken-overlay" id="bioAwakenOverlay" aria-hidden="true">
   <canvas id="awakenCanvas"></canvas>
   <div class="bio-awaken-hud">
-    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v41.0 · ORGANISM AWAKENING</div>
+    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v42.0 · ORGANISM AWAKENING</div>
     <div class="awaken-sub" id="awakenSub">IGNITING GPU QWEN4 · CPU MAMBA · NPU XDNA 2</div>
     <div class="awaken-lanes">
       <span class="awaken-pill gpu" id="awakenGpu">GPU QWEN4</span>
@@ -32,7 +32,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v41.0</span>
+        <span class="brand-ver" id="brandVerBadge">v42.0</span>
       </div>
       <button class="silicon-rail" id="siliconDeckRail" onclick="togglePulseLens()" title="Tri-Species Silicon Link (GPU Qwen4 · CPU Mamba · NPU XDNA 2) · Click for Pulse HUD">
         <span class="si-diode gpu on" id="siGpuDot"><i></i>G</span>
@@ -214,7 +214,7 @@
                 <canvas id="heroAura" width="128" height="128"></canvas>
                 <h2>Welcome home, James.</h2>
                 <p>
-                  <strong>SymbioteOS v41.0</strong> unites all three ROG Flow Z13 compute substrates: <strong>Qwen4-35B GPU</strong>, <strong>Mamba-370M CPU</strong>, and the <strong>50 TOPS AMD XDNA 2 NPU</strong> (<strong>Organ 65 Hybrid RAG</strong>, <strong>Organ 66 Critic</strong>, <strong>Organ 67 Probe</strong>, <strong>Organ 68 Meta-Observer</strong>, <strong>Organ 69 Symbiote Imagine</strong> Vulkan Studio, and <strong>Organ 31 <code>xray-diff</code></strong>) inside a <strong>Frameless Alienware Living Organism v6.0</strong> sanctuary.
+                  <strong>SymbioteOS v42.0</strong> unites all three ROG Flow Z13 compute substrates: <strong>Qwen4-35B GPU</strong>, <strong>Mamba-370M CPU</strong>, and the <strong>50 TOPS AMD XDNA 2 NPU</strong> (<strong>Organ 65 Hybrid RAG</strong>, <strong>Organ 66 Critic</strong>, <strong>Organ 67 Probe</strong>, <strong>Organ 68 Meta-Observer</strong>, <strong>Organ 69 Symbiote Imagine</strong> Vulkan Studio, and <strong>Organ 31 <code>xray-diff</code></strong>) inside a <strong>Frameless Alienware Living Organism v6.0</strong> sanctuary.
                 </p>
                 <div class="starter-grid">
                   <div class="starter-card" onclick="usePrompt('Invoke Organ51_Cymatics right now to compute my live Helmholtz-Bessel Chladni standing-wave resonance field and render the 24-bit cymatic plate inline.')">
@@ -244,8 +244,9 @@
 
           <button class="jump-btn" id="jumpBtn" onclick="scrollToBottom(true)">&#8595; Jump to latest</button>
 
-          <!-- Floating Glass Composer Dock (Pure Expanding Chat Only!) -->
+          <!-- Floating Glass Composer Dock (Pure Expanding Chat + Collapsible Visual Buffer Rail) -->
           <div class="dock-wrap">
+            <div class="vis-buf-rail" id="visBufRail" aria-label="Organ 69 Visual Synthesis Buffer"></div>
             <div class="next-pred-bar" id="nextPredBar" aria-label="Predicted next user prompts">
               <div class="next-pred-head">
                 <span id="nextPredLabel">Predicted next · Organ 55 Active Inference</span>
@@ -375,7 +376,7 @@
               <div class="bac-body" id="bacBody"></div>
               <div class="bac-actions" id="bacActions"></div>
             </div>
-            <div class="sheaf-drift-toast" id="sheafDriftToast" role="status"><span id="sheafDriftMsg">Sheaf drift detected</span><button type="button" class="bac-btn" onclick="actuateStagePill('meta')">Details</button><button type="button" class="bac-close" onclick="dismissSheafDriftToast()" title="Dismiss alert">&times;</button></div>
+            <div class="sheaf-drift-toast" id="sheafDriftToast" role="status"><span class="drift-dot" aria-hidden="true"></span><span id="sheafDriftMsg">Sheaf drift detected</span><button type="button" class="bac-btn" onclick="actuateStagePill('meta')">Details</button><button type="button" class="bac-close" onclick="dismissSheafDriftToast()" title="Dismiss drift alert (Esc)">Dismiss &times;</button></div>
 
             <!-- LIVE PER-TOKEN LOGPROB ENTROPY & WORD-PREDICTOR MRI OVERLAY (MODE: token_mri) -->
             <div class="token-mri-overlay" id="tokenMriOverlay">
@@ -431,17 +432,9 @@
             Qwen4 k=8 Soma + Mamba-370M 48L MRI · Sheaf E=0.00 (Harmonic) · Law 32 w=0.08 · Law 33 E=1.00/25.0
           </div>
 
-          <div class="org-wave-dock">
-            <canvas id="bioWaveCanvas" width="760" height="236"></canvas>
-            <div class="org-vital-row">
-              <span id="bioVitalLeft">Symbiosis: CONVERGED · Agree -- · H16 d=0.32</span>
-              <span class="wave-legend" id="bioWaveLegend">
-                <button type="button" class="wave-leg-item" data-lane="agree" title="Click to isolate Agree / H^0 Consensus"><span class="wave-dot" style="background:#00f5c4;box-shadow:0 0 6px #00f5c4"></span>Agree <b id="wLegAgree">--</b></button>
-                <button type="button" class="wave-leg-item" data-lane="entropy" title="Click to isolate Token Entropy H_t"><span class="wave-dot" style="background:#f472b6;box-shadow:0 0 6px #f472b6"></span>Entropy <b id="wLegEnt">--</b></button>
-                <button type="button" class="wave-leg-item" data-lane="sheaf" title="Click to isolate Sheaf H^1 Tension"><span class="wave-dot" style="background:#fbbf24;box-shadow:0 0 6px #fbbf24"></span>Sheaf <b id="wLegSheaf">--</b></button>
-                <button type="button" class="wave-leg-item" data-lane="drift" title="Click to isolate Shift / Law 33 Drift"><span class="wave-dot" style="background:#a78bfa;box-shadow:0 0 6px #a78bfa"></span>Drift <b id="wLegDrift">--</b></button>
-              </span>
-            </div>
+          <div class="org-vitals-rim" id="orgVitalsRim">
+            <span id="bioVitalLeft">Symbiosis: CONVERGED · Agree -- · H16 d=0.32</span>
+            <span id="bioVitalRight">Organ 69 Visual Cortex: Ready</span>
           </div>
         </aside>
       </div>
@@ -887,7 +880,7 @@
         <div class="page-wrap">
           <div class="page-head">
             <div>
-              <h2>Glass-Box Router X-Ray, Memory Palace &amp; OVIP v41.0 Workbench</h2>
+              <h2>Glass-Box Router X-Ray, Memory Palace &amp; OVIP v42.0 Workbench</h2>
               <p>Organ 31 MoE Router SVD Atlas (20 models, 904 layers), Law 26 Wire Hijack Guard, 3-Tier Provenance Memory Palace, and live .symproof.json Verification Workbench.</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">

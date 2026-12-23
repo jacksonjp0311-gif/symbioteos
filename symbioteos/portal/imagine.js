@@ -117,8 +117,9 @@
                   '<option value="slow_motion">Ultra Slow-Mo</option><option value="static_breathe">Living Still</option>' +
                 '</select></label>' +
                 '<label class="im-check"><input type="checkbox" id="imUseDirector" checked /> Qwen4 Director</label>' +
-                '<label class="im-check"><input type="checkbox" id="imLivePreview" /> Live Denoise Preview</label>' +
-                '<label class="im-check"><input type="checkbox" id="imAutoUpscale" /> Auto 2x Upscale</label>' +
+                '<label class="im-check"><input type="checkbox" id="imTurbo2Stage" checked /> 2-Stage Turbo (512-&gt;1024)</label>' +
+                '<label class="im-check"><input type="checkbox" id="imHiresRefine" /> Native Hires Polish</label>' +
+                '<label class="im-check"><input type="checkbox" id="imLivePreview" checked /> Live Previews</label>' +
               '</div>' +
               '<div class="im-ref-strip" id="imRefStrip"></div>' +
               '<div id="imStoryboardBox" style="display:none;margin-top:8px">' +
@@ -460,8 +461,9 @@
       style: document.getElementById('imStyle')?.value || 'auto',
       camera_motion: document.getElementById('imCamera')?.value || 'auto',
       use_director: Boolean(document.getElementById('imUseDirector')?.checked),
+      turbo_2stage: Boolean(document.getElementById('imTurbo2Stage')?.checked),
+      hires_refine: Boolean(document.getElementById('imHiresRefine')?.checked),
       live_preview: Boolean(document.getElementById('imLivePreview')?.checked),
-      auto_upscale_2x: Boolean(document.getElementById('imAutoUpscale')?.checked),
       pack_id: document.getElementById('imPackSel')?.value || '',
       steps: document.getElementById('imSteps')?.value ? Number(document.getElementById('imSteps').value) : undefined,
       cfg_scale: document.getElementById('imCfg')?.value ? Number(document.getElementById('imCfg').value) : undefined,
@@ -503,18 +505,21 @@
           if (p === 'DIRECTING') { state.activePipeStage = 'director'; state.progressPct = 12; }
           else if (p === 'DENOISING') { state.activePipeStage = 'denoise'; state.progressPct = 24; }
           else if (p === 'POST_PROCESS' || p === 'NPU_UPSCALE') { state.activePipeStage = 'post'; state.progressPct = 88; }
+          emitBio('bio:imagine_sync', { active: true, phase: p, step: data.step || 0, total_steps: data.total_steps || 4 });
           renderStage();
           renderPipelineGraph();
         } else if (ev === 'lease') {
           state.activePipeStage = 'lease';
           state.phaseText = data.detail || `GPU Lease: ${data.lease_state}`;
+          emitBio('bio:imagine_sync', { active: true, phase: 'LEASE', detail: data.lease_state });
           renderStage();
           renderPipelineGraph();
         } else if (ev === 'progress') {
           state.activePipeStage = 'denoise';
           const pct = data.total_steps ? Math.round(20 + (Number(data.step || 0) / Number(data.total_steps)) * 66) : 50;
           state.progressPct = pct;
-          state.phaseText = `Denoising step ${data.step}/${data.total_steps} (${data.elapsed_s || 0}s)...`;
+          state.phaseText = `${data.stage || 'Denoising'} step ${data.step}/${data.total_steps} (${data.elapsed_s || 0}s)...`;
+          emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', step: data.step, total_steps: data.total_steps });
           renderStage();
         } else if (ev === 'preview' && data.preview_b64) {
           state.livePreviewUrl = data.preview_b64;
@@ -525,10 +530,12 @@
           state.progressPct = 100;
           state.activePipeStage = 'seal';
           state.phaseText = `Sealed in ${(Number(data.asset.total_ms || 0) / 1000).toFixed(2)}s (${data.asset.engine_path || 'vulkan'})`;
-          emitBio('bio:spark', { color: '#00f5c4' });
+          emitBio('bio:imagine_sync', { active: false, phase: 'SEALED', detail: `Organ 69: Sealed ${data.asset.width}x${data.asset.height}` });
+          refreshBufferRail();
         } else if (ev === 'error') {
           state.phaseText = `Error: ${data.error || 'Generation failed'}`;
           state.progressPct = 0;
+          emitBio('bio:imagine_sync', { active: false, phase: 'IDLE', detail: 'Organ 69 Visual Cortex: Ready' });
         }
       });
     } catch (err) {
@@ -827,14 +834,213 @@
     }
   }
 
+  let _bufRailCollapsed = false;
+  let _bufLivePreview = '';
+  let _bufLiveLabel = '';
+
+  function toggleBufferRail(forceOpen) {
+    const rail = document.getElementById('visBufRail');
+    if (!rail) return;
+    _bufRailCollapsed = typeof forceOpen === 'boolean' ? !forceOpen : !_bufRailCollapsed;
+    rail.classList.toggle('collapsed', _bufRailCollapsed);
+    const tb = rail.querySelector('[data-ract="toggle"]');
+    if (tb) tb.textContent = _bufRailCollapsed ? 'Expand' : 'Hide';
+  }
+
+  function renderBufferRailDom() {
+    const rail = document.getElementById('visBufRail');
+    if (!rail) return;
+    const items = (state.gallery || []).slice(0, 8);
+    const hasAny = Boolean(_bufLiveLabel || items.length);
+    rail.classList.toggle('has-items', hasAny);
+    if (!hasAny) {
+      rail.innerHTML = '';
+      return;
+    }
+    rail.classList.toggle('collapsed', _bufRailCollapsed);
+    const liveSlot = _bufLiveLabel
+      ? `<div class="vis-buf-slot live" data-ract="open-studio" title="Active synthesis in progress">` +
+          (_bufLivePreview ? `<img src="${esc(_bufLivePreview)}" alt="Synthesizing" />` : `<div style="height:100%;display:grid;place-items:center;font-family:var(--mono);font-size:9px;color:#e879f9">LIVE</div>`) +
+          `<span class="vis-buf-tag">${esc(_bufLiveLabel)}</span>` +
+        `</div>`
+      : '';
+    const histSlots = items.map((it) => {
+      const thumb = it.poster_url || it.url;
+      const tag = it.kind === 'video' ? 'VID' : (it.kind === 'edit' ? 'EDT' : (it.kind === 'upscale' ? '2X' : 'IMG'));
+      return (
+        `<div class="vis-buf-slot" data-ract="open-asset" data-id="${esc(it.id)}" title="${esc(it.raw_prompt || it.id)} · Click to inspect in Studio">` +
+          `<img src="${esc(thumb)}" alt="${esc(it.id)}" />` +
+          `<span class="vis-buf-tag">${esc(tag)}</span>` +
+        `</div>`
+      );
+    }).join('');
+    rail.innerHTML =
+      `<div class="vis-buf-top">` +
+        `<span>Visual Synthesis Buffer (${items.length}${_bufLiveLabel ? ' + LIVE' : ''}) · Organ 69</span>` +
+        `<div style="display:flex;gap:5px">` +
+          `<button type="button" class="im-btn sm" data-ract="open-studio">Open Studio</button>` +
+          `<button type="button" class="im-btn sm" data-ract="toggle">${_bufRailCollapsed ? 'Expand' : 'Hide'}</button>` +
+        `</div>` +
+      `</div>` +
+      `<div class="vis-buf-strip">${liveSlot}${histSlots}</div>`;
+
+    if (!rail.dataset.bound) {
+      rail.dataset.bound = '1';
+      rail.addEventListener('click', (ev) => {
+        const el = ev.target.closest('[data-ract]');
+        if (!el) return;
+        const ract = el.dataset.ract;
+        if (ract === 'toggle') toggleBufferRail();
+        else if (ract === 'open-studio') openAssetInStudio(state.selectedAsset || state.gallery[0] || null, null);
+        else if (ract === 'open-asset') {
+          const hit = state.gallery.find((g) => g.id === el.dataset.id);
+          if (hit) openAssetInStudio(hit, null);
+        }
+      });
+    }
+  }
+
+  async function refreshBufferRail() {
+    try {
+      const r = await fetch('/api/imagine/gallery', { cache: 'no-store' });
+      if (r.ok) {
+        const d = await r.json();
+        state.gallery = d.items || [];
+        state.cast = d.cast || [];
+      }
+    } catch (_e) {}
+    renderBufferRailDom();
+  }
+
+  function _setBufStages(card, activeStage) {
+    const order = ['director', 'denoise', 'post', 'seal'];
+    const aIdx = order.indexOf(activeStage);
+    card.querySelectorAll('.im-buf-st').forEach((el) => {
+      const i = order.indexOf(el.dataset.bst);
+      el.classList.toggle('active', i === aIdx);
+      el.classList.toggle('done', i >= 0 && i < aIdx);
+    });
+  }
+
+  function handleChatStreamEvent(evName, payload, visualSlot) {
+    if (!visualSlot) return;
+    let card = visualSlot.querySelector('.im-buf-card');
+    if (evName === 'imagine_start') {
+      if (!card) {
+        card = document.createElement('div');
+        card.className = 'im-buf-card';
+        card.innerHTML =
+          `<div class="im-buf-head">` +
+            `<span class="im-buf-title">Organ 69 Visual Synthesis Buffer · Initializing Vulkan...</span>` +
+            `<button type="button" class="im-btn sm danger" data-bact="cancel">Cancel</button>` +
+          `</div>` +
+          `<div class="im-buf-stages">` +
+            `<span class="im-buf-st active" data-bst="director">1. Director</span>` +
+            `<span class="im-buf-st" data-bst="denoise">2. Vulkan Latent</span>` +
+            `<span class="im-buf-st" data-bst="post">3. Upscale/Mux</span>` +
+            `<span class="im-buf-st" data-bst="seal">4. Merkle Seal</span>` +
+          `</div>` +
+          `<div class="im-buf-director" style="display:none"></div>` +
+          `<div class="im-progress-bar"><div class="im-progress-fill" style="width:10%"></div></div>` +
+          `<div class="im-buf-canvas-wrap"><div class="im-buf-scan"></div><div class="im-buf-pulse-note">Connecting Qwen4 Director &lt;-&gt; Radeon 8060S Vulkan Visual Cortex...</div></div>`;
+        card.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('[data-bact="cancel"]');
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Cancelling...';
+            fetch('/api/imagine/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          }
+        });
+        visualSlot.appendChild(card);
+      }
+      _bufLiveLabel = 'INIT';
+      _bufLivePreview = '';
+      renderBufferRailDom();
+      emitBio('bio:imagine_sync', { active: true, phase: 'DIRECTING', step: 0, total_steps: 4, targetEl: card });
+      return;
+    }
+
+    if (!card) return;
+    const titleEl = card.querySelector('.im-buf-title');
+    const dirEl = card.querySelector('.im-buf-director');
+    const fillEl = card.querySelector('.im-progress-fill');
+    const wrapEl = card.querySelector('.im-buf-canvas-wrap');
+
+    if (evName === 'imagine_director') {
+      if (dirEl && payload.prompt) {
+        dirEl.style.display = '';
+        dirEl.textContent = `Director (${payload.director_used || 'Qwen4'}): ${payload.prompt}`;
+      }
+      if (fillEl) fillEl.style.width = '18%';
+      _setBufStages(card, 'denoise');
+      emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', step: 0, total_steps: payload.steps || 4, pack: payload.pack_id, targetEl: card });
+    } else if (evName === 'imagine_step') {
+      const ph = String(payload.phase || payload.stage || 'DENOISING').toUpperCase();
+      const st = Number(payload.step || 0);
+      const tot = Number(payload.total_steps || 4);
+      const isPost = ph.includes('UPSCALE') || ph.includes('POST') || ph.includes('VAE');
+      _setBufStages(card, isPost ? 'post' : 'denoise');
+      const pct = isPost ? 90 : (tot > 0 ? Math.min(86, Math.round(20 + (st / tot) * 66)) : 40);
+      if (fillEl) fillEl.style.width = `${pct}%`;
+      if (titleEl) {
+        titleEl.textContent = payload.detail || `Organ 69 Vulkan · ${ph} ${st}/${tot} (${payload.elapsed_s || 0}s)`;
+      }
+      _bufLiveLabel = isPost ? '2X' : `${st}/${tot}`;
+      renderBufferRailDom();
+      emitBio('bio:imagine_sync', { active: true, phase: isPost ? 'UPSCALE' : 'DENOISING', step: st, total_steps: tot, targetEl: card });
+    } else if (evName === 'imagine_preview' && payload.preview_b64) {
+      if (wrapEl) {
+        let im = wrapEl.querySelector('img');
+        if (!im) {
+          wrapEl.innerHTML = '<div class="im-buf-scan"></div><img alt="Live denoising preview" />';
+          im = wrapEl.querySelector('img');
+        }
+        if (im) im.src = payload.preview_b64;
+      }
+      const st = Number(payload.step || 0);
+      const tot = Number(payload.total_steps || 4);
+      if (titleEl) titleEl.textContent = `Organ 69 Visual Buffer · Materializing step ${st}/${tot} (${payload.elapsed_s || 0}s)`;
+      if (fillEl && tot > 0) fillEl.style.width = `${Math.min(88, Math.round(22 + (st / tot) * 66))}%`;
+      _bufLivePreview = payload.preview_b64;
+      _bufLiveLabel = `${st}/${tot}`;
+      renderBufferRailDom();
+      emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', step: st, total_steps: tot, targetEl: card });
+    } else if (evName === 'imagine_ready' && payload.asset) {
+      const a = payload.asset;
+      _bufLiveLabel = '';
+      _bufLivePreview = '';
+      card.remove();
+      visualSlot.dataset.renderedImagineId = a.id;
+      renderChatCard(visualSlot, {
+        kind: 'imagine_media',
+        media_kind: a.kind === 'video' ? 'video' : 'image',
+        url: a.url,
+        poster_url: a.poster_url,
+        asset: a,
+      }, 'Organ69_Imagine');
+      emitBio('bio:imagine_sync', { active: false, phase: 'SEALED', detail: `Organ 69: Sealed ${a.width}x${a.height}` });
+      refreshBufferRail();
+    } else if (evName === 'imagine_error') {
+      _bufLiveLabel = '';
+      _bufLivePreview = '';
+      if (titleEl) titleEl.textContent = `Organ 69 Notice: ${payload.error || 'Synthesis stopped'}`;
+      const scan = card.querySelector('.im-buf-scan');
+      if (scan) scan.remove();
+      emitBio('bio:imagine_sync', { active: false, phase: 'IDLE', detail: 'Organ 69 Visual Cortex: Ready' });
+      renderBufferRailDom();
+    }
+  }
+
   function renderChatCard(container, visual, organName) {
     if (!container || !visual) return;
     const asset = visual.asset || {};
+    if (asset.id && container.querySelector(`.im-chat-card[data-asset-id="${asset.id}"]`)) return;
     const isVid = visual.media_kind === 'video' || asset.kind === 'video';
     const url = visual.url || asset.url || '';
     const sec = asset.total_ms ? `${(Number(asset.total_ms) / 1000).toFixed(2)}s` : '--';
     const card = document.createElement('div');
     card.className = 'im-chat-card';
+    if (asset.id) card.dataset.assetId = asset.id;
     card.innerHTML =
       `<div class="im-chat-head">` +
         `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
@@ -853,6 +1059,7 @@
         `<button class="im-btn sm primary" data-cact="animate">Animate -> Video</button>` +
         `<button class="im-btn sm" data-cact="edit">Edit in Flow</button>` +
         (!isVid ? `<button class="im-btn sm" data-cact="upscale">2x Upscale</button>` : '') +
+        (!isVid ? `<button class="im-btn sm" data-cact="hires">Hires Polish</button>` : '') +
         `<button class="im-btn sm" data-cact="variation">Variation</button>` +
         `<button class="im-btn sm" data-cact="studio">Open in Studio</button>` +
       `</div>`;
@@ -868,10 +1075,17 @@
       } else if (cact === 'animate') {
         openAssetInStudio(asset, 'video');
       } else if (cact === 'edit') {
-        const inp = document.getElementById('chatInput');
-        if (inp) { inp.value = '/edit '; inp.focus(); }
+        const inp = document.getElementById('input') || document.getElementById('chatInput');
+        if (inp) { inp.value = 'Edit that image: '; inp.focus(); }
       } else if (cact === 'variation' && typeof window.usePrompt === 'function') {
-        window.usePrompt(`/imagine ${asset.raw_prompt || asset.prompt || ''}`);
+        window.usePrompt(`Make me another variation picture of ${asset.raw_prompt || asset.prompt || ''}`);
+      } else if (cact === 'hires') {
+        openAssetInStudio(asset, 'image');
+        const hr = document.getElementById('imHiresRefine');
+        if (hr) hr.checked = true;
+        const p = document.getElementById('imPrompt');
+        if (p) p.value = asset.raw_prompt || asset.prompt || '';
+        runGenerate({ mode: 'image', prompt: asset.raw_prompt || asset.prompt || '', seed: asset.seed, hires_refine: true, turbo_2stage: false, aspect: 'fast_sq' });
       } else if (cact === 'upscale') {
         b.disabled = true;
         b.textContent = 'Upscaling 2x...';
@@ -884,6 +1098,7 @@
           const d = await r.json();
           if (d.ok && d.asset) {
             renderChatCard(container, { kind: 'imagine_media', media_kind: 'image', url: d.asset.url, asset: d.asset }, 'Organ69_Imagine (2x)');
+            refreshBufferRail();
           }
         } finally {
           b.disabled = false;
@@ -899,5 +1114,14 @@
     refresh: refreshAll,
     openAssetInStudio,
     renderChatCard,
+    handleChatStreamEvent,
+    refreshBufferRail,
+    toggleBufferRail,
   };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { setTimeout(refreshBufferRail, 1200); });
+  } else {
+    setTimeout(refreshBufferRail, 1200);
+  }
 })();

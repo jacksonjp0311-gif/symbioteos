@@ -80,7 +80,15 @@ class OrganDispatcherMixin:
         has_img_anchor = bool(getattr(self, "_imagine_studio_inst", None) and self._imagine_studio_inst.imagine.get_session_anchor(sid))
         nat_img = Organ69ImagineStudio.detect_natural_imagine_request(stripped, has_session_image=has_img_anchor)
         if nat_img is not None:
-            return self.imagine_studio.execute_chat_organ(json.dumps(nat_img), session_id=sid)
+            if str(nat_img.get("mode", "")).lower() in ("status", "upscale"):
+                return self.imagine_studio.execute_chat_organ(json.dumps(nat_img), session_id=sid)
+            return {
+                "organ": "Organ69_Imagine",
+                "verifier_status": "STREAMING",
+                "streaming_req": nat_img,
+                "exact_value": "Streaming live into Organ 69 Visual Synthesis Buffer...",
+                "summary": "",
+            }
         low = text.lower()
         if any(k in low for k in (
             "organ 30", "organ30", "audit your own live telemetry", "audit your telemetry",
@@ -998,6 +1006,8 @@ class OrganDispatcherMixin:
                 self.xdna2_npu.ensure_bge_embedder(use_npu_vaip=False)
                 if len(self.organ65_rag.chunks) < 400:
                     self.organ65_rag.index_workspace(max_files=140, max_chunks_total=1100, chunks_per_file=16)
+                # v42.0: On AC_TURBO only, silently pre-warm hot Vulkan sd-server for zero-cold-start Turn-1 visuals!
+                self.imagine_studio.imagine.arbiter.background_prewarm_if_ac()
             except Exception:
                 pass
 
@@ -1162,7 +1172,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v41.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v42.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "

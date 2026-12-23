@@ -267,6 +267,63 @@ class Organ69ImagineStudio:
             return {"mode": m.group(1).lower(), "prompt": m.group(2).strip()}
         return {"mode": "image", "prompt": txt}
 
+    def stream_chat_organ(self, req_or_body: dict[str, Any] | str, *, session_id: str = "default"):
+        """
+        Stream live Visual Synthesis Buffer SSE events directly inside a Chat turn:
+          imagine_start -> imagine_director -> imagine_step -> imagine_preview -> imagine_ready
+        and finish by yielding ('__final__', organ_receipt) so server.py stays lean and non-blocking.
+        """
+        req = dict(req_or_body) if isinstance(req_or_body, dict) else self.parse_organ_payload(req_or_body)
+        mode = str(req.get("mode", "image")).strip().lower()
+        if mode in ("status", "upscale"):
+            yield ("__final__", self.execute_chat_organ(json.dumps(req), session_id=session_id))
+            return
+
+        req["session_id"] = session_id
+        req.setdefault("aspect", self._infer_aspect(str(req.get("prompt") or ""), mode))
+        # Fast 2-stage Turbo flow in Chat when default fast_sq/draft_sq image is requested (512 Q8_0 + 2x AVX-512 -> 1024px in ~6s!)
+        if mode == "image" and req.get("aspect") in ("fast_sq", "draft_sq") and not req.get("hires_refine"):
+            req.setdefault("turbo_2stage", True)
+        req.setdefault("use_director", True)
+
+        yield ("imagine_start", {
+            "mode": mode,
+            "prompt": str(req.get("prompt") or ""),
+            "aspect": req.get("aspect"),
+            "turbo_2stage": bool(req.get("turbo_2stage")),
+            "session_id": session_id,
+        })
+
+        final_asset = None
+        last_err = None
+        for ev in self.imagine.generate_stream(req):
+            ek = ev.get("event")
+            if ek == "director":
+                yield ("imagine_director", ev)
+            elif ek in ("phase", "lease", "progress"):
+                yield ("imagine_step", ev)
+            elif ek == "preview":
+                yield ("imagine_preview", ev)
+            elif ek == "complete":
+                final_asset = ev.get("asset")
+                if final_asset:
+                    yield ("imagine_ready", {"asset": final_asset})
+            elif ek == "error":
+                last_err = ev
+                yield ("imagine_error", ev)
+
+        if final_asset is not None:
+            yield ("__final__", self._asset_to_organ_receipt(final_asset))
+        else:
+            err = str((last_err or {}).get("error") or "Generation failed.")
+            yield ("__final__", {
+                "organ": "Organ69_Imagine",
+                "verifier_status": "EXEC_FAIL",
+                "exact_value": err[:160],
+                "summary": f"Organ 69 Imagine notice: {err}",
+                "imagine_error": last_err,
+            })
+
     def execute_chat_organ(self, raw_body: str, *, session_id: str = "default") -> dict[str, Any]:
         """Execute Organ69_Imagine inline inside a live SymbioteOS chat turn."""
         req = self.parse_organ_payload(raw_body)

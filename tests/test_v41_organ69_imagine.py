@@ -23,9 +23,9 @@ from typing import Any
 
 import pytest
 
-os.environ["HIP_VISIBLE_DEVICES"] = ""
-os.environ["CUDA_VISIBLE_DEVICES"] = ""
-os.environ["ROCR_VISIBLE_DEVICES"] = ""
+os.environ["HIP_VISIBLE_DEVICES"] = "-1"
+os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+os.environ["ROCR_VISIBLE_DEVICES"] = "-1"
 
 from symbioteos.core.cognitive_bus_64d import DynamicOrganSchemaRouter
 from symbioteos.core.law35_mti_interruption import detect_explicit_named_organ
@@ -356,3 +356,24 @@ def test_organ69_chat_routing_and_monolith_ceilings() -> None:
     # Hard SymbioteOS monolith ceilings remain respected
     assert len((REPO / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines()) < 2450
     assert len((REPO / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8").splitlines()) < 1000
+
+
+def test_v42_archived_stream_chart_visual_buffer_and_organism_synapse() -> None:
+    idx = (REPO / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    org = (REPO / "symbioteos" / "portal" / "organism3d.js").read_text(encoding="utf-8")
+    im_js = (REPO / "symbioteos" / "portal" / "imagine.js").read_text(encoding="utf-8")
+
+    # Legacy stream chart cleanly archived and detached from live Chat DOM
+    assert (REPO / "symbioteos" / "portal" / "archive" / "biowave_chart_legacy.js").is_file()
+    assert (REPO / "docs" / "archived_tech" / "biowave_telemetry_chart_v40.md").is_file()
+    assert 'id="bioWaveCanvas"' not in idx
+    assert 'id="visBufRail"' in idx
+    assert 'id="sheafDriftToast"' in idx
+    assert "dismissSheafDriftToast()" in idx
+
+    # Centered enlarged 3D organism + Organ 69 photonic satellite + bio:imagine_sync bridge
+    assert "Organ69_Imagine" in org
+    assert "bio:imagine_sync" in org
+    assert "handleChatStreamEvent" in im_js
+    assert "refreshBufferRail" in im_js
+

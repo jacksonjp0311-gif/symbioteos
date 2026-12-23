@@ -154,7 +154,7 @@ class ResidentSDServer:
             "--vae", str(files["vae"]),
             "--attn-type", "off,diffusion=flash",
             "--eager-load",
-            "--conditioning-cache-size", "16",
+            "--conditioning-cache-size", "32",
             "--max-vram", str(self.max_vram_gb),
             "--weight-residency-ttl", "900",
         ]
@@ -230,6 +230,168 @@ class ResidentSDServer:
     def stop(self) -> None:
         with self._lock:
             self._stop_unlocked()
+
+    def _api_json(self, method: str, path: str, body: dict[str, Any] | None = None, *, timeout_s: float = 90.0) -> dict[str, Any]:
+        headers = {
+            "X-Api-Key": self._api_key,
+            "Authorization": f"Bearer {self._api_key}",
+        }
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(f"{self.base_url}{path}", data=data, headers=headers, method=method)
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+    def cancel_job(self, job_id: str) -> bool:
+        if not job_id or not self.is_running():
+            return False
+        try:
+            self._api_json("POST", f"/sdcpp/v1/jobs/{job_id}/cancel", {}, timeout_s=5.0)
+            return True
+        except Exception:
+            return False
+
+    def stream_async_img_gen(
+        self,
+        *,
+        prompt: str,
+        negative_prompt: str,
+        width: int,
+        height: int,
+        steps: int,
+        cfg_scale: float,
+        seed: int,
+        sampler: str = "euler",
+        ref_images_b64: list[str] | None = None,
+        init_image_b64: str | None = None,
+        strength: float = 0.65,
+        preview_mode: str = "proj",
+        hires_enabled: bool = False,
+        hires_scale: float = 1.5,
+        hires_steps: int = 2,
+        hires_strength: float = 0.42,
+        cancel_check: Callable[[], bool] | None = None,
+        on_job_id: Callable[[str | None], None] | None = None,
+        timeout_s: float = 180.0,
+    ):
+        """
+        Execute native async `POST /sdcpp/v1/img_gen` on the hot Vulkan `sd-server.exe`,
+        yielding real-time progress + progressive latent preview frames + final PNG bytes,
+        supporting hot multi-reference editing (`ref_images`) and native latent hires fix
+        with zero cold weight reload.
+        """
+        payload: dict[str, Any] = {
+            "prompt": prompt,
+            "negative_prompt": negative_prompt if float(cfg_scale) > 1.01 else "",
+            "width": int(width),
+            "height": int(height),
+            "seed": int(seed),
+            "output_format": "png",
+            "preview": preview_mode if preview_mode in ("none", "proj", "tae", "vae") else "proj",
+            "preview_interval": 1,
+            "sample_params": {
+                "sample_steps": int(steps),
+                "sample_method": sampler or "euler",
+                "guidance": {"txt_cfg": float(cfg_scale)},
+            },
+        }
+        if ref_images_b64:
+            payload["ref_images"] = list(ref_images_b64[:4])
+        elif init_image_b64:
+            payload["init_image"] = init_image_b64
+            payload["strength"] = float(strength)
+        if hires_enabled:
+            payload["hires"] = {
+                "enabled": True,
+                "scale": float(hires_scale),
+                "steps": max(1, int(hires_steps)),
+                "denoising_strength": float(hires_strength),
+                "upscaler": "Latent (bicubic antialiased)",
+            }
+
+        t0 = time.perf_counter()
+        job = self._api_json("POST", "/sdcpp/v1/img_gen", payload, timeout_s=30.0)
+        job_id = str(job.get("id") or "")
+        if not job_id:
+            raise RuntimeError(f"sd-server async job did not return an id: {job}")
+        if on_job_id:
+            on_job_id(job_id)
+
+        last_step_key = (-1, -1, "")
+        last_prev_key = (-1, -1)
+        deadline = t0 + float(timeout_s)
+        try:
+            while time.perf_counter() < deadline:
+                if cancel_check and cancel_check():
+                    self.cancel_job(job_id)
+                    yield {"event": "cancelled", "job_id": job_id}
+                    return
+                pj = self._api_json("GET", f"/sdcpp/v1/jobs/{job_id}", timeout_s=15.0)
+                status = str(pj.get("status") or "")
+                prog = pj.get("progress") or {}
+                stage = str(prog.get("stage") or status or "sampling")
+                comp = int(prog.get("completed") or 0)
+                tot = int(prog.get("total") or steps)
+                p_pass = int(prog.get("pass") or 1)
+                elapsed_s = round(time.perf_counter() - t0, 2)
+
+                step_key = (p_pass, comp, stage)
+                if step_key != last_step_key and status == "generating":
+                    last_step_key = step_key
+                    yield {
+                        "event": "progress",
+                        "stage": stage,
+                        "pass": p_pass,
+                        "step": comp,
+                        "total_steps": tot if stage == "sampling" else int(steps),
+                        "elapsed_s": elapsed_s,
+                    }
+
+                pv = pj.get("preview")
+                if isinstance(pv, dict) and pv.get("b64_json"):
+                    pv_pass = int(pv.get("pass") or p_pass)
+                    pv_step = int(pv.get("step") or comp)
+                    pv_tot = int(pv.get("total_steps") or steps)
+                    if (pv_pass, pv_step) != last_prev_key:
+                        last_prev_key = (pv_pass, pv_step)
+                        raw_b64 = str(pv["b64_json"]).split(",", 1)[-1]
+                        yield {
+                            "event": "preview",
+                            "pass": pv_pass,
+                            "step": pv_step,
+                            "total_steps": pv_tot,
+                            "preview_b64": "data:image/png;base64," + raw_b64,
+                            "elapsed_s": elapsed_s,
+                        }
+
+                if status == "completed":
+                    res = pj.get("result") or {}
+                    imgs = res.get("images") or []
+                    if not imgs:
+                        raise RuntimeError("sd-server async job completed without images.")
+                    im0 = imgs[0]
+                    raw_b64 = im0.get("b64_json", "") if isinstance(im0, dict) else str(im0)
+                    raw_b64 = raw_b64.split(",", 1)[-1]
+                    self.last_used_ts = time.time()
+                    yield {
+                        "event": "png_bytes",
+                        "png_bytes": base64.b64decode(raw_b64),
+                        "gen_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                    }
+                    return
+                if status in ("failed", "cancelled"):
+                    if status == "cancelled":
+                        yield {"event": "cancelled", "job_id": job_id}
+                        return
+                    raise RuntimeError(f"sd-server async job failed: {pj.get('error') or 'unknown error'}")
+                time.sleep(0.22)
+            self.cancel_job(job_id)
+            raise TimeoutError(f"sd-server async job {job_id} timed out after {timeout_s}s")
+        finally:
+            if on_job_id:
+                on_job_id(None)
 
     def generate_image_hot(
         self,
@@ -341,6 +503,7 @@ class ImagineGPUArbiter:
         self.host_llm_suspended_by_us: bool = False
         self._active_proc: subprocess.Popen[Any] | None = None
         self._active_job: int | None = None
+        self._active_async_job_id: str | None = None
         self._cancel_event = threading.Event()
         self._op_lock = threading.Lock()
 
@@ -374,9 +537,40 @@ class ImagineGPUArbiter:
         self._active_proc = proc
         self._active_job = job
 
+    def register_active_async_job(self, job_id: str | None) -> None:
+        self._active_async_job_id = job_id
+
+    def background_prewarm_if_ac(self) -> bool:
+        """Silently warm hot Vulkan sd-server in background on AC_TURBO only (never drains battery)."""
+        gov = self.host.get_power_profile()
+        if str(gov.get("profile", "")) != "AC_TURBO" or gov.get("watchdog_tripped"):
+            return False
+        pack_id = self.registry.pick_best_pack("image")
+        if not pack_id or not self.registry.binaries_status().get("vulkan_ready"):
+            return False
+
+        def _warm() -> None:
+            try:
+                if self.resident.is_running():
+                    return
+                self.acquire_tier_a(need_resident_stopped=False)
+                try:
+                    self.resident.ensure_warm(pack_id)
+                finally:
+                    self.release_tier_a()
+            except Exception:
+                pass
+
+        threading.Thread(target=_warm, daemon=True, name="symbiote-imagine-prewarm").start()
+        return True
+
     def cancel_active(self) -> bool:
         self._cancel_event.set()
         killed = False
+        if self._active_async_job_id:
+            if self.resident.cancel_job(self._active_async_job_id):
+                killed = True
+            self._active_async_job_id = None
         proc = self._active_proc
         if proc is not None and proc.poll() is None:
             try:

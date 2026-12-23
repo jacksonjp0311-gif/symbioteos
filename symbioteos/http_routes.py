@@ -220,7 +220,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "41.0",
+                    "version": "42.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -490,7 +490,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/npu/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "41.0",
+                    "version": "42.0",
                     "xdna2_npu": engine.xdna2_npu.status_snapshot(),
                     "organ65_rag": engine.organ65_rag.snapshot(),
                     "organ65_witness": engine.organ65_witness.snapshot(),
@@ -537,7 +537,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "41.0",
+                    "version": "42.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
@@ -1508,6 +1508,19 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         pass
 
                 threading.Thread(target=_graceful_stop, daemon=True).start()
+                return
+            if self.path == "/api/prewarm":
+                if not getattr(engine, "ready", True):
+                    self._send_json(200, {"ok": True, "prewarmed": False, "skipped": "booting"})
+                    return
+                try:
+                    body = _read_json()
+                    msg = str(body.get("message", "")).strip()
+                    run_npu = bool(body.get("run_npu", True))
+                    res_pw = engine.prewarm_sense(msg, run_npu=run_npu)
+                    self._send_json(200, res_pw)
+                except Exception as e:
+                    self._send_json(200, {"ok": False, "prewarmed": False, "skipped": f"error:{type(e).__name__}"})
                 return
             if self.path != "/api/chat_stream":
                 self.send_error(404)

@@ -570,15 +570,16 @@ class ImagineEngine:
         def _emit_lease(ev: dict[str, Any]) -> None:
             ev_queue.put({"event": "lease", **ev})
 
-        # Decide fast hot resident server vs sd-cli worker
-        can_use_hot = (
-            use_hot_server
-            and spec.supports_resident_server
-            and not is_vid
-            and not ref_paths
-            and init_path is None
-            and not want_live_preview
-        )
+        # Decide hot resident async `/sdcpp/v1/img_gen` (handles T2I + Multi-Ref Edits + Live Previews + Native Hires!)
+        # vs `sd-cli.exe` worker (used for video `-M vid_gen` or non-resident packs).
+        can_use_hot = bool(use_hot_server and spec.supports_resident_server and not is_vid)
+        hires_enabled = bool(req.get("hires_refine", False))
+        turbo_2stage = bool(req.get("turbo_2stage", False)) and not is_vid and not hires_enabled
+        if turbo_2stage and width > 512 and height > 512:
+            # Stage 1 renders blazing-fast 512px Q8_0 on KHR_coopmat (~5.5s battery / ~3.5s AC),
+            # then Stage 2 sharpens 2x to 1024px on CPU AVX-512 (0 MB GPU VRAM, ~0.6s)!
+            width, height = 512, 512
+            auto_upscale_2x = True
 
         try:
             if spec.lease_tier == "TIER_B_CINEMA":
@@ -592,14 +593,17 @@ class ImagineEngine:
                 yield {
                     "event": "phase",
                     "phase": "DENOISING",
-                    "engine": "sd-server_hot_vulkan",
-                    "detail": f"Hot Vulkan resident render ({spec.title}, {steps} steps)...",
+                    "engine": "sd-server_async_hot",
+                    "detail": f"Hot Vulkan async render ({spec.title}, {width}x{height}, {steps} steps)...",
                     "step": 0,
                     "total_steps": steps,
                 }
                 self.arbiter.resident.ensure_warm(pack_id)
-                t_gen = time.perf_counter()
-                png_bytes = self.arbiter.resident.generate_image_hot(
+                ref_b64s = [base64.b64encode(p.read_bytes()).decode("ascii") for p in ref_paths[:4]] if ref_paths else None
+                init_b64 = base64.b64encode(init_path.read_bytes()).decode("ascii") if (init_path is not None and not ref_b64s) else None
+                png_bytes: bytes | None = None
+                gen_ms = 0.0
+                for aev in self.arbiter.resident.stream_async_img_gen(
                     prompt=final_prompt,
                     negative_prompt=neg_prompt,
                     width=width,
@@ -608,11 +612,34 @@ class ImagineEngine:
                     cfg_scale=cfg_scale,
                     seed=seed,
                     sampler=sampler,
-                )
-                gen_ms = round((time.perf_counter() - t_gen) * 1000.0, 1)
+                    ref_images_b64=ref_b64s,
+                    init_image_b64=init_b64,
+                    preview_mode="proj",
+                    hires_enabled=hires_enabled,
+                    hires_scale=float(req.get("hires_scale") or 1.5),
+                    hires_steps=int(req.get("hires_steps") or 2),
+                    hires_strength=float(req.get("hires_strength") or 0.42),
+                    cancel_check=self.arbiter.is_cancelled,
+                    on_job_id=self.arbiter.register_active_async_job,
+                ):
+                    ak = aev.get("event")
+                    if ak == "cancelled":
+                        yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                        return
+                    if ak in ("progress", "preview"):
+                        yield aev
+                    elif ak == "png_bytes":
+                        png_bytes = aev["png_bytes"]
+                        gen_ms = float(aev["gen_ms"])
+                if not png_bytes:
+                    yield {"event": "error", "error": "Hot Vulkan async job returned empty image data."}
+                    return
                 out_name = f"{asset_id}.png"
                 out_path = safe_resolve_under(self.media_dir, out_name)
                 out_path.write_bytes(png_bytes)
+                rw, rh = self._read_png_dims(out_path)
+                if rw > 0 and rh > 0:
+                    width, height = rw, rh
                 final_file = {"filename": out_name, "path": out_path, "poster_filename": None, "last_frame_filename": None}
             else:
                 # CLI worker path: supports multi-reference editing (-r), live step previews, and video (-M vid_gen)
@@ -770,7 +797,9 @@ class ImagineEngine:
             "pack_id": pack_id,
             "pack_title": spec.title,
             "lease_tier": spec.lease_tier,
-            "engine_path": "sd-server_hot" if can_use_hot else "sd-cli_vulkan",
+            "engine_path": "sd-server_async_hot" if can_use_hot else "sd-cli_vulkan",
+            "hires_refined": hires_enabled,
+            "turbo_2stage": turbo_2stage,
             "width": width,
             "height": height,
             "steps": steps,

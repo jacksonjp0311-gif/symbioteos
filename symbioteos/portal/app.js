@@ -279,7 +279,6 @@ function animateAuras(ts) {
   drawAura(document.getElementById('miniAura'), sec);
   if (!welcomeHero.classList.contains('hidden')) drawAura(document.getElementById('heroAura'), sec);
   if (typeof drawLivingOrganism === 'function') drawLivingOrganism(sec);
-  if (typeof drawBioWaveform === 'function') drawBioWaveform(sec);
   drawLissajous(sec);
   drawConstellation(sec);
   requestAnimationFrame(animateAuras);
@@ -1308,6 +1307,34 @@ inputEl.addEventListener('paste', (e) => {
   } catch (_) {}
 });
 inputEl.addEventListener('input', resizeInput);
+let _prewarmTimer = null;
+let _lastPrewarmMsg = '';
+function cancelKeystrokePrewarm() {
+  if (_prewarmTimer) { clearTimeout(_prewarmTimer); _prewarmTimer = null; }
+}
+function scheduleKeystrokePrewarm() {
+  cancelKeystrokePrewarm();
+  if (isStreaming) return;
+  const txt = (inputEl.value || '').trim();
+  if (txt.length < 24 || txt.length > 4000 || txt === _lastPrewarmMsg) return;
+  const o63 = (latestStatus && latestStatus.organ63_governor) || {};
+  if (o63.active_profile !== 'AC_TURBO' || o63.watchdog_alert) return;
+  _prewarmTimer = setTimeout(() => {
+    _prewarmTimer = null;
+    if (isStreaming) return;
+    const cur = (inputEl.value || '').trim();
+    if (cur.length < 24 || cur.length > 4000 || cur === _lastPrewarmMsg) return;
+    const curGov = (latestStatus && latestStatus.organ63_governor) || {};
+    if (curGov.active_profile !== 'AC_TURBO' || curGov.watchdog_alert) return;
+    _lastPrewarmMsg = cur;
+    fetch('/api/prewarm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: cur, run_npu: true }),
+    }).catch(() => {});
+  }, 650);
+}
+inputEl.addEventListener('input', scheduleKeystrokePrewarm);
 inputEl.addEventListener('blur', () => { if (!(inputEl.value || '').trim()) updateTypingFocus(); });
 inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!isStreaming) sendMessage(); } });
 function togglePopover(ev) { ev.stopPropagation(); createPop?.classList.remove('open'); quickPop.classList.toggle('open'); }
@@ -1840,6 +1867,8 @@ window.__renderNextPredictions = renderNextPredictions;
 async function sendMessage() {
   const text = inputEl.value.trim();
   if (!text || isStreaming) return;
+  cancelKeystrokePrewarm();
+  _lastPrewarmMsg = '';
   hideNextPredictions();
   quickPop.classList.remove('open');
   welcomeHero.classList.add('hidden');
@@ -2089,6 +2118,15 @@ async function sendMessage() {
           renderReceipt(recWrap, payload, null, null, () => stripGlowShortcodes(fullReply));
           bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(payload.use_thinking ? 'Thinking carefully...' : 'Responding...')}</div>`;
           microStatus.textContent = `${payload.human_status ? payload.human_status.label : 'Active'} · ${payload.use_thinking ? 'Reasoning' : 'Streaming'}`;
+        } else if (ev === 'imagine_start' || ev === 'imagine_director' || ev === 'imagine_step' || ev === 'imagine_preview' || ev === 'imagine_ready' || ev === 'imagine_error') {
+          if (window.SymbioteImagine && typeof window.SymbioteImagine.handleChatStreamEvent === 'function') {
+            window.SymbioteImagine.handleChatStreamEvent(ev, payload, visualSlot);
+          }
+          if (ev === 'imagine_start') {
+            setFluidHud('ORGAN', 'Organ69_Imagine (Vulkan Visual Buffer)');
+            bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Synthesizing live in Organ 69 Visual Buffer...</div>`;
+          }
+          scrollToBottom(false);
         } else if (ev === 'thought') {
           ensureCogBuffer(true);
           fullThought += payload.text;

@@ -102,11 +102,13 @@ const ORG_SATELLITES = [
   { id: 'Organ63_HardwareGovernor', short: 'O63 Gov', kind: 'agentic', probe: 'Invoke Organ63_HardwareGovernor right now to report live Z13 AC/DC power, active power plan, RAM/GPU watchdog, and silicon metabolism profile.' },
   { id: 'Organ64_ActivationProbe', short: 'O64 Probe', kind: 'foresight', probe: 'Invoke Organ64_ActivationProbe right now to report 56D activation-to-failure probe probabilities, N>=40 cold-start gate, and temporal AUROC validation.' },
   { id: 'Organ65_HybridRAG', short: 'O65 NPU', kind: 'sleep', probe: 'Invoke Organ65_HybridRAG right now to report AMD XDNA 2 NPU VitisAI status, local workspace Hybrid RAG index, and 3rd witness alerts.' },
+  { id: 'Organ69_Imagine', short: 'O69 Vis', kind: 'imagine', probe: 'Invoke Organ69_Imagine right now to report live Vulkan Visual Cortex status, resident hot speed pack, and buffered creations.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
   logic: { a: '#fbbf24', b: '#f97316', c: '#fb7185', label: 'Graph & Logic' },
   vis: { a: '#c084fc', b: '#ec4899', c: '#818cf8', label: 'Creative Studio' },
+  imagine: { a: '#00f5c4', b: '#e879f9', c: '#38bdf8', label: 'Organ 69 Visual Cortex' },
   xray: { a: '#38bdf8', b: '#00f5c4', c: '#e0f2fe', label: 'Spectral X-Ray' },
   agentic: { a: '#38bdf8', b: '#818cf8', c: '#e0f2fe', label: 'PEGASUS Agentic' },
   sleep: { a: '#a855f7', b: '#38bdf8', c: '#e9d5ff', label: 'Safe Sleep' },
@@ -856,6 +858,19 @@ function actuateStagePill(kind) {
     );
     return;
   }
+  if (kind === 'imagine') {
+    const im = bioState.imagineSync || {};
+    const phaseTxt = im.active ? `${im.phase || 'SYNTHESIZING'} (${im.step || 0}/${im.total_steps || 4})` : 'STANDBY (HOT READY)';
+    openBioActuator(
+      'Organ 69 · Visual Cortex & Synthesis Buffer',
+      `State: ${phaseTxt}\nEngine: ${im.engine || 'Vulkan sd-server async'} | Pack: ${im.pack || 'FLUX.2-klein'}\nMode: Direct Chat-in-Flow Buffer + Synaptic 3D Tethers | 0.0 MB Python VRAM`,
+      [
+        { label: 'Open Imagine Studio', onClick: () => { closeBioActuator(); if (typeof switchTab === 'function') switchTab('imagine'); } },
+        { label: 'Toggle Visual Buffer', onClick: () => { closeBioActuator(); if (window.SymbioteImagine && window.SymbioteImagine.toggleBufferRail) window.SymbioteImagine.toggleBufferRail(); } },
+      ]
+    );
+    return;
+  }
   if (kind === 'meta') {
     inspectTurnTimeline(null);
     return;
@@ -1409,13 +1424,13 @@ function drawLivingOrganism(t) {
   const colC = _rgbToHex(bioState.curRgbC[0], bioState.curRgbC[1], bioState.curRgbC[2]);
 
   const cx = cw * 0.5 + (bioState.nutrientLeanX || 0) * 6.5;
-  const cy = ch * 0.48 + (bioState.nutrientLeanY || 0) * 4.5;
+  const cy = ch * 0.49 + (bioState.nutrientLeanY || 0) * 4.5;
   if (bioState.awakenBloom < 0.999) bioState.awakenBloom += (1.0 - bioState.awakenBloom) * 0.075;
   if (bioState.awakenSpinBoost > 0.001) {
     bioState.yaw += bioState.awakenSpinBoost;
     bioState.awakenSpinBoost *= 0.945;
   }
-  const R = Math.min(cw, ch) * 0.295 * (0.64 + 0.36 * bioState.awakenBloom);
+  const R = Math.min(cw, ch) * 0.348 * (0.64 + 0.36 * bioState.awakenBloom);
   const fov = R * 3.5;
   const cyaw = Math.cos(bioState.yaw), syaw = Math.sin(bioState.yaw);
   const cpitch = Math.cos(bioState.pitch), spitch = Math.sin(bioState.pitch);
@@ -2349,450 +2364,30 @@ function dismissSheafDriftToast() {
 }
 window.dismissSheafDriftToast = dismissSheafDriftToast;
 
-function _syncWaveLegendValues() {
-  const sbuf = (isStreaming && Array.isArray(bioState.waveStreamBuf) && bioState.waveStreamBuf.length) ? bioState.waveStreamBuf : null;
-  const last = sbuf ? sbuf[sbuf.length - 1] : (bioState.waveHistory.length ? bioState.waveHistory[bioState.waveHistory.length - 1] : null);
-  const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
-  if (!last) {
-    setTxt('wLegAgree', `${Math.round((bioState.agreeJs || 1) * 100)}%`);
-    setTxt('wLegEnt', `${Number(bioState.tokenLastH || 0).toFixed(2)}b`);
-    setTxt('wLegSheaf', `${Number(bioState.sheafEnergy || 0).toFixed(2)}`);
-    setTxt('wLegDrift', `${Number(bioState.ssmShift || 0).toFixed(2)}`);
-    return;
-  }
-  setTxt('wLegAgree', `${Math.round(last.agree * 100)}%`);
-  setTxt('wLegEnt', `${Number(last.rawEntropy || 0).toFixed(2)}b`);
-  setTxt('wLegSheaf', `${Number(last.rawSheaf || 0).toFixed(2)}`);
-  setTxt('wLegDrift', `${Number(last.rawDrift || 0).toFixed(2)}`);
-}
-
+/* Legacy 4-channel BioWave chart archived cleanly to symbioteos/portal/archive/biowave_chart_legacy.js in v42.0. */
 function _hydrateBioWaves(d, sh) {
-  const clamp01 = (v) => Math.max(0.0, Math.min(1.0, Number.isFinite(v) ? v : 0.0));
-  const th = Array.isArray(d?.turn_history) ? d.turn_history : (Array.isArray(latestStatus?.turn_history) ? latestStatus.turn_history : []);
-  const o68 = d?.organ68_observer || bioState.lastMetaSnap || latestStatus?.organ68_observer || null;
+  const o68 = d?.organ68_observer || bioState.lastMetaSnap || null;
   const epTraj = Array.isArray(o68?.e_pair_trajectory) ? o68.e_pair_trajectory : [];
-
-  // Map turn_history by short sha so legacy e_pair_trajectory points pick up exact graded_agree / entropy / ssm_shift
-  const thBySha = new Map();
-  th.forEach((row) => { if (row && row.sha) thBySha.set(String(row.sha).slice(0, 12), row); });
-
-  // 1. Live turn Sense pre-flight (meta event, before done seals organ68): reset live stream ring & show active turn
-  if (d?.sense && !d?.organ68_observer) {
-    const shE = Number(sh?.sheaf_energy ?? bioState.sheafEnergy ?? 0);
-    const drRaw = Number(d?.sense?.mamba130m?.ssm_shift ?? bioState.ssmShift ?? 0.12);
-    bioState.waveLiveTurn = {
-      agree: clamp01(Number(d.sense.graded_agree ?? bioState.agreeJs ?? 0.92)),
-      sheaf: clamp01(shE / 2.2),
-      drift: clamp01(drRaw),
-      rawSheaf: shE,
-      rawDrift: drRaw,
-    };
-    bioState.waveStreamBuf = [{
-      label: 'T+0',
-      agree: bioState.waveLiveTurn.agree,
-      entropy: 0.12,
-      sheaf: bioState.waveLiveTurn.sheaf,
-      drift: bioState.waveLiveTurn.drift,
-      rawEntropy: 0.30,
-      rawSheaf: shE,
-      rawDrift: drRaw,
-    }];
-    _syncWaveLegendValues();
-    return;
-  }
-
-  // 2. Seal completed turn OR hydrate from persistent Organ 68 trajectory (signature-tracked: NEVER freezes!)
   if (epTraj.length > 0) {
-    const tail = epTraj[epTraj.length - 1];
-    const sig = `ep:${epTraj.length}:${tail?.t ?? 0}:${tail?.sha ?? ''}:${tail?.sheaf_e ?? ''}:${th.length}`;
-    if (sig !== bioState.lastWaveSig) {
-      bioState.lastWaveSig = sig;
-      bioState.waveLiveTurn = null;
-      bioState.waveHistory = epTraj.slice(-28).map((p, idx) => {
-        const tm = p.sha ? thBySha.get(String(p.sha).slice(0, 12)) : null;
-        const maxEp = Math.max(Number(p.gpu_cpu || 0), Number(p.cpu_npu || 0), Number(p.gpu_npu || 0));
-        const agr = clamp01(Number(p.agree ?? tm?.graded_agree ?? p.h0 ?? 0.90));
-        const shRaw = Number(p.sheaf_e != null ? p.sheaf_e : maxEp);
-        const shNorm = p.sheaf_e != null ? clamp01(shRaw / 2.2) : clamp01(shRaw);
-        const drRaw = Number(p.ssm_shift ?? tm?.ssm_shift ?? Math.abs(Number(p.gap || 0)));
-        const drNorm = clamp01(drRaw);
-        const entRaw = Number(
-          p.entropy_bits != null
-            ? p.entropy_bits
-            : (tm?.token_mri?.mean_entropy_bits != null
-                ? tm.token_mri.mean_entropy_bits
-                : Math.min(1.6, 0.14 + maxEp * 0.55 + Math.abs(Number(p.gap || 0)) * 0.65))
-        );
-        return {
-          label: p.ts ? `T#${p.t ?? (idx + 1)} ${p.ts}` : `Turn #${p.t ?? (idx + 1)}`,
-          agree: agr,
-          entropy: clamp01(entRaw / 2.5),
-          sheaf: shNorm,
-          drift: drNorm,
-          rawEntropy: entRaw,
-          rawSheaf: shRaw,
-          rawDrift: drRaw,
-        };
-      });
-      const lastEp = epTraj[epTraj.length - 1];
-      const lastPt = bioState.waveHistory[bioState.waveHistory.length - 1];
-      if (lastPt) bioState.agreeJs = lastPt.agree;
-      if (lastEp) {
-        const vStr = String(lastEp.verdict || '');
-        if (vStr === 'H1_OBSTRUCTION') bioState.crossState = 'DIVERGED';
-        else if (vStr === 'MILD_SHEAF_TENSION') bioState.crossState = 'TENSION';
-        else if (vStr === 'HARMONIC_CONSENSUS') bioState.crossState = 'CONVERGED';
-      }
-    }
-  } else if (th.length > 0) {
-    const tail = th[th.length - 1];
-    const sig = `th:${th.length}:${tail?.turn ?? 0}:${tail?.sha ?? ''}`;
-    if (sig !== bioState.lastWaveSig) {
-      bioState.lastWaveSig = sig;
-      bioState.waveLiveTurn = null;
-      bioState.waveHistory = th.slice(-28).map((row, idx) => {
-        const agr = clamp01(Number(row.graded_agree ?? row.p_correct ?? 0.92));
-        const entRaw = Number(row.token_mri?.mean_entropy_bits ?? 0.25);
-        const shRaw = row.state === 'RED' ? 1.4 : (row.state === 'YELLOW' ? 0.65 : 0.18);
-        const drRaw = Number(row.ssm_shift ?? 0.12);
-        return {
-          label: row.ts ? `T#${row.turn ?? (idx + 1)} ${row.ts}` : `Turn #${row.turn ?? (idx + 1)}`,
-          agree: agr,
-          entropy: clamp01(entRaw / 2.5),
-          sheaf: clamp01(shRaw / 2.2),
-          drift: clamp01(drRaw),
-          rawEntropy: entRaw,
-          rawSheaf: shRaw,
-          rawDrift: drRaw,
-        };
-      });
-    }
+    const lastEp = epTraj[epTraj.length - 1];
+    if (lastEp && lastEp.agree != null) bioState.agreeJs = Math.max(0, Math.min(1, Number(lastEp.agree)));
+    const vStr = String(lastEp?.verdict || '');
+    if (vStr === 'H1_OBSTRUCTION') bioState.crossState = 'DIVERGED';
+    else if (vStr === 'MILD_SHEAF_TENSION') bioState.crossState = 'TENSION';
+    else if (vStr === 'HARMONIC_CONSENSUS') bioState.crossState = 'CONVERGED';
   }
-  bioState.waveAgree = bioState.waveHistory.map((p) => p.agree);
-  bioState.waveEntropy = bioState.waveHistory.map((p) => p.entropy);
-  bioState.waveSheaf = bioState.waveHistory.map((p) => p.sheaf);
-  bioState.waveLaw33 = bioState.waveHistory.map((p) => p.drift);
-  _syncWaveLegendValues();
 }
 
 window.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') {
+    const toast = document.getElementById('sheafDriftToast');
+    if (toast && toast.classList.contains('show')) dismissSheafDriftToast();
+  }
   if ((ev.key === 'F5') || ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'r')) {
     ev.preventDefault();
     window.location.reload();
   }
 });
-
-(function _initBioWaveInteractions() {
-  const cv = document.getElementById('bioWaveCanvas');
-  if (cv && !cv.dataset.waveBound) {
-    cv.dataset.waveBound = '1';
-    cv.addEventListener('mousemove', (ev) => {
-      const r = cv.getBoundingClientRect();
-      const padL = 32, padR = 46;
-      const plotW = Math.max(20, r.width - padL - padR);
-      const u = (ev.clientX - r.left - padL) / plotW;
-      const activeArr = (isStreaming && Array.isArray(bioState.waveStreamBuf) && bioState.waveStreamBuf.length >= 2) ? bioState.waveStreamBuf : bioState.waveHistory;
-      const n = activeArr.length;
-      if (n > 0 && u >= -0.04 && u <= 1.04) {
-        bioState.waveHoverIdx = Math.max(0, Math.min(n - 1, Math.round(u * Math.max(1, n - 1))));
-      } else {
-        bioState.waveHoverIdx = -1;
-      }
-    });
-    cv.addEventListener('mouseleave', () => { bioState.waveHoverIdx = -1; });
-  }
-  const leg = document.getElementById('bioWaveLegend');
-  if (leg && !leg.dataset.legBound) {
-    leg.dataset.legBound = '1';
-    leg.querySelectorAll('[data-lane]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const lane = btn.dataset.lane || null;
-        bioState.waveSoloLane = (bioState.waveSoloLane === lane) ? null : lane;
-        leg.querySelectorAll('[data-lane]').forEach((b) => {
-          b.classList.toggle('active', bioState.waveSoloLane === b.dataset.lane);
-          b.classList.toggle('dim', Boolean(bioState.waveSoloLane && bioState.waveSoloLane !== b.dataset.lane));
-        });
-      });
-    });
-  }
-})();
-
-function drawBioWaveform(t) {
-  const c = document.getElementById('bioWaveCanvas');
-  if (!c || activeTab !== 'chat') return;
-  const stage = document.getElementById('organismStage');
-  if (!stage || stage.offsetParent === null) return;
-
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const cw = c.clientWidth || 640, ch = c.clientHeight || 118;
-  if (cw < 40 || ch < 20) return;
-  if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) {
-    c.width = Math.round(cw * dpr);
-    c.height = Math.round(ch * dpr);
-  }
-
-  const ctx = c.getContext('2d');
-  ctx.save();
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, cw, ch);
-
-  const padL = 32, padR = 46, padT = 14, padB = 14;
-  const plotW = Math.max(40, cw - padL - padR);
-  const plotH = Math.max(24, ch - padT - padB);
-  const xAt = (i, n) => padL + (n <= 1 ? plotW : (i / (n - 1)) * plotW);
-  const yAt = (v) => padT + (1.0 - Math.max(0.0, Math.min(1.0, v))) * plotH;
-
-  // 1. Crisp Instrument Reference Grid & Y-Axis Scale (100%, 50%, 0%)
-  ctx.save();
-  ctx.font = '8.5px ui-monospace, Consolas, monospace';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  [
-    { v: 1.0, lbl: '100%' },
-    { v: 0.5, lbl: '50%' },
-    { v: 0.0, lbl: '0%' },
-  ].forEach((g) => {
-    const gy = yAt(g.v);
-    ctx.strokeStyle = g.v === 0.0 ? 'rgba(148, 163, 184, 0.22)' : 'rgba(148, 163, 184, 0.11)';
-    ctx.lineWidth = g.v === 0.0 ? 1.0 : 0.75;
-    if (g.v === 0.5) ctx.setLineDash([3, 4]); else ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.moveTo(padL, gy);
-    ctx.lineTo(cw - padR, gy);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.62)';
-    ctx.fillText(g.lbl, padL - 5, gy);
-  });
-  ctx.setLineDash([]);
-  // Subtle vertical time-division ticks
-  for (let k = 1; k < 6; k++) {
-    const gx = padL + (k / 6) * plotW;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    ctx.moveTo(gx, padT);
-    ctx.lineTo(gx, padT + plotH);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  const liveMode = Boolean(isStreaming);
-  const streamBuf = Array.isArray(bioState.waveStreamBuf) ? bioState.waveStreamBuf : [];
-  const useLiveStreamAxis = liveMode && streamBuf.length >= 2;
-  const liveEntCur = bioState.waveLiveEnt.length ? bioState.waveLiveEnt[bioState.waveLiveEnt.length - 1] : (bioState.waveHistory.length ? bioState.waveHistory[bioState.waveHistory.length - 1].entropy : 0.12);
-  const hist = useLiveStreamAxis
-    ? streamBuf
-    : (bioState.waveLiveTurn
-        ? [...bioState.waveHistory, {
-            label: 'LIVE TURN',
-            agree: bioState.waveLiveTurn.agree,
-            entropy: liveEntCur,
-            sheaf: bioState.waveLiveTurn.sheaf,
-            drift: bioState.waveLiveTurn.drift,
-            rawEntropy: liveEntCur * 2.5,
-            rawSheaf: bioState.waveLiveTurn.rawSheaf,
-            rawDrift: bioState.waveLiveTurn.rawDrift,
-          }]
-        : bioState.waveHistory);
-  const n = hist.length;
-  if (n === 0) {
-    ctx.font = '10px ui-monospace, Consolas, monospace';
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('Awaiting live tri-species turn telemetry...', padL + plotW * 0.5, padT + plotH * 0.5);
-    ctx.restore();
-    return;
-  }
-
-  // Fixed high-contrast semantic colors (unified X-axis across all 4 channels in both live stream & history modes!)
-  const lanes = [
-    { key: 'drift',   label: 'DRF', color: '#a78bfa', rgb: [167, 139, 250], vals: hist.map((p) => p.drift),   fmt: (p) => Number(p.rawDrift || 0).toFixed(2) },
-    { key: 'sheaf',   label: 'SHF', color: '#fbbf24', rgb: [251, 191, 36],  vals: hist.map((p) => p.sheaf),   fmt: (p) => Number(p.rawSheaf || 0).toFixed(2) },
-    { key: 'entropy', label: 'ENT', color: '#f472b6', rgb: [244, 114, 182], vals: hist.map((p) => p.entropy), fmt: (p) => `${Number(p.rawEntropy || 0).toFixed(2)}b` },
-    { key: 'agree',   label: 'AGR', color: '#00f5c4', rgb: [0, 245, 196],   vals: hist.map((p) => p.agree),   fmt: (p) => `${Math.round(p.agree * 100)}%` },
-  ];
-
-  ctx.save();
-  ctx.font = '8.5px ui-monospace, Consolas, monospace';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = useLiveStreamAxis ? '#00f5c4' : 'rgba(148, 163, 184, 0.62)';
-  const liveTokTxt = bioState.fluidTokS > 0 ? `${Number(bioState.fluidTokS).toFixed(1)} tok/s · ` : '';
-  ctx.fillText(useLiveStreamAxis ? `LIVE STREAM · ${liveTokTxt}${n} samples` : `TELEMETRY · ${n} TURNS`, padL + 4, 3);
-  ctx.restore();
-
-  const solo = bioState.waveSoloLane;
-  const rightBadges = [];
-
-  lanes.forEach((lane) => {
-    const isDim = Boolean(solo && solo !== lane.key);
-    const isSolo = Boolean(solo && solo === lane.key);
-    const arr = lane.liveOverride || lane.vals;
-    const m = arr.length;
-    if (m === 0) return;
-
-    const pts = [];
-    if (m === 1) {
-      pts.push({ x: padL, y: yAt(arr[0]) });
-      pts.push({ x: padL + plotW, y: yAt(arr[0]) });
-    } else {
-      for (let i = 0; i < m; i++) {
-        pts.push({ x: xAt(i, m), y: yAt(arr[i]) });
-      }
-    }
-
-    const [lr, lg, lb] = lane.rgb;
-    const baseY = padT + plotH;
-
-    // Clamped area gradient strictly inside plot box
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(padL, padT - 2, plotW + 1, plotH + 4);
-    ctx.clip();
-
-    const fillAlpha = isDim ? 0.015 : (isSolo ? 0.22 : (lane.key === 'agree' ? 0.11 : 0.06));
-    const fillG = ctx.createLinearGradient(0, padT, 0, baseY);
-    fillG.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, ${fillAlpha})`);
-    fillG.addColorStop(1, `rgba(${lr}, ${lg}, ${lb}, 0.0)`);
-
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, baseY);
-    ctx.lineTo(pts[0].x, pts[0].y);
-    for (let i = 0; i < pts.length - 1; i++) {
-      const cxm = (pts[i].x + pts[i + 1].x) * 0.5;
-      ctx.bezierCurveTo(cxm, pts[i].y, cxm, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y);
-    }
-    ctx.lineTo(pts[pts.length - 1].x, baseY);
-    ctx.closePath();
-    ctx.fillStyle = fillG;
-    ctx.fill();
-
-    // Crisp non-overshooting horizontal-tangent cubic curve
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 0; i < pts.length - 1; i++) {
-      const cxm = (pts[i].x + pts[i + 1].x) * 0.5;
-      ctx.bezierCurveTo(cxm, pts[i].y, cxm, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y);
-    }
-    ctx.strokeStyle = isDim ? `rgba(${lr}, ${lg}, ${lb}, 0.20)` : lane.color;
-    ctx.lineWidth = isSolo ? 2.3 : (lane.key === 'agree' ? 1.9 : 1.55);
-    ctx.shadowColor = isDim ? 'transparent' : `rgba(${lr}, ${lg}, ${lb}, 0.45)`;
-    ctx.shadowBlur = isSolo ? 9 : (isDim ? 0 : 4);
-    ctx.stroke();
-    ctx.restore();
-
-    // Right-edge terminal point (safely inside canvas frame, zero clipping!)
-    const lastPt = pts[pts.length - 1];
-    if (!isDim) {
-      const rDot = (lane.key === 'agree' || isSolo) ? (2.8 + Math.sin(t * 4.2) * 0.45) : 2.2;
-      ctx.save();
-      ctx.fillStyle = lane.color;
-      ctx.shadowColor = `rgba(${lr}, ${lg}, ${lb}, 0.85)`;
-      ctx.shadowBlur = 7;
-      ctx.beginPath();
-      ctx.arc(lastPt.x, lastPt.y, rDot, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(lastPt.x, lastPt.y, Math.max(1.0, rDot * 0.42), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      const lastRow = hist[hist.length - 1];
-      rightBadges.push({
-        y: lastPt.y,
-        color: lane.color,
-        text: lane.liveOverride ? `${(lane.liveOverride[lane.liveOverride.length - 1] * 2.6).toFixed(1)}b` : lane.fmt(lastRow),
-      });
-    }
-  });
-
-  // 2. Deconflicted Right-Edge Live Numeric Labels (zero vertical overlap!)
-  rightBadges.sort((a, b) => a.y - b.y);
-  const minGap = 11.5;
-  for (let i = 1; i < rightBadges.length; i++) {
-    if (rightBadges[i].y - rightBadges[i - 1].y < minGap) {
-      rightBadges[i].y = rightBadges[i - 1].y + minGap;
-    }
-  }
-  for (let i = rightBadges.length - 1; i >= 0; i--) {
-    const maxY = ch - 7;
-    if (rightBadges[i].y > maxY) rightBadges[i].y = maxY;
-    if (i > 0 && rightBadges[i].y - rightBadges[i - 1].y < minGap) {
-      rightBadges[i - 1].y = Math.max(8, rightBadges[i].y - minGap);
-    }
-  }
-  ctx.save();
-  ctx.font = '8.8px ui-monospace, Consolas, monospace';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  rightBadges.forEach((b) => {
-    ctx.fillStyle = b.color;
-    ctx.fillText(b.text, cw - padR + 6, b.y);
-  });
-  ctx.restore();
-
-  // 3. Streaming Sweep Scanner Bar (subtle live indicator when generating)
-  if (isStreaming) {
-    const sx = padL + ((t * 0.45) % 1.0) * plotW;
-    const sg = ctx.createLinearGradient(sx - 18, 0, sx + 2, 0);
-    sg.addColorStop(0, 'rgba(0, 245, 196, 0)');
-    sg.addColorStop(1, 'rgba(0, 245, 196, 0.24)');
-    ctx.fillStyle = sg;
-    ctx.fillRect(Math.max(padL, sx - 18), padT, Math.min(20, sx - padL + 2), plotH);
-  }
-
-  // 4. Interactive Hover Crosshair & Turn Inspector Callout
-  const hi = bioState.waveHoverIdx;
-  if (hi >= 0 && hi < n) {
-    const hx = xAt(hi, n);
-    const row = hist[hi];
-    ctx.save();
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 3]);
-    ctx.beginPath();
-    ctx.moveTo(hx, padT);
-    ctx.lineTo(hx, padT + plotH);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Highlight dots at hovered turn
-    lanes.forEach((lane) => {
-      if (solo && solo !== lane.key) return;
-      const py = yAt(lane.vals[hi]);
-      ctx.fillStyle = lane.color;
-      ctx.beginPath();
-      ctx.arc(hx, py, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#050810';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    });
-
-    // Floating glass HUD pill inside plot box
-    const tip = `${row.label} · Agr ${Math.round(row.agree * 100)}% · Ent ${Number(row.rawEntropy || 0).toFixed(2)}b · Shf ${Number(row.rawSheaf || 0).toFixed(2)} · Drf ${Number(row.rawDrift || 0).toFixed(2)}`;
-    ctx.font = '9px ui-monospace, Consolas, monospace';
-    const tw = ctx.measureText(tip).width + 12;
-    const tx = Math.max(padL + 2, Math.min(cw - padR - tw - 2, hx - tw * 0.5));
-    const ty = padT + 2;
-    ctx.fillStyle = 'rgba(5, 10, 22, 0.92)';
-    ctx.strokeStyle = 'rgba(0, 245, 196, 0.45)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(tx, ty, tw, 16, 4) : ctx.rect(tx, ty, tw, 16);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#e2e8f0';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tip, tx + 6, ty + 8.5);
-    ctx.restore();
-  }
-
-  ctx.restore();
-}
 
 
 /* ---------- OrganismEventBus Default Bridges + Portal Boot Trigger ---------- */
@@ -2863,35 +2458,42 @@ if (window.OrganismEventBus) {
   window.OrganismEventBus.on('bio:pipeline', (p) => {
     if (typeof setBioPipelineStep === 'function') setBioPipelineStep(p.step || 0);
   });
+  window.OrganismEventBus.on('bio:imagine_sync', (p) => {
+    if (!p || typeof bioState === 'undefined') return;
+    bioState.imagineSync = Object.assign(bioState.imagineSync || {}, p);
+    const phase = String(p.phase || '').toUpperCase();
+    const vr = document.getElementById('bioVitalRight');
+    if (p.active) {
+      if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ69_Imagine', 'ACTIVE');
+      bioState.awakenSpinBoost = Math.max(bioState.awakenSpinBoost || 0, 0.022);
+      bioState.rings.push({ r: 0.14, alpha: 0.88, color: phase === 'UPSCALE' ? '#a855f7' : '#00f5c4' });
+      if (typeof emitBioSpark === 'function') {
+        for (let k = 0; k < 5; k++) emitBioSpark(k % 2 === 0 ? 'organ' : 'token');
+      }
+      if (p.targetEl && typeof spawnOrganTether === 'function') {
+        spawnOrganTether(p.targetEl, phase === 'UPSCALE' ? '#a855f7' : '#e879f9', 'Organ69_Imagine');
+      }
+      if (vr) {
+        const stTxt = p.total_steps ? ` ${p.step || 0}/${p.total_steps}` : '';
+        vr.textContent = `Organ 69: ${phase || 'SYNTHESIZING'}${stTxt}`;
+      }
+    } else {
+      if (phase === 'SEALED') {
+        if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ69_Imagine', 'EXACT_VERIFIED');
+        bioState.rings.push({ r: 0.10, alpha: 0.96, color: '#00ff9d' });
+      }
+      if (vr) {
+        vr.textContent = p.detail || 'Organ 69 Visual Cortex: Ready';
+      }
+    }
+  });
   window.OrganismEventBus.on('bio:token_velocity', (p) => {
     if (!p || typeof bioState === 'undefined') return;
     const tokS = Number(p.tok_s || 0);
     const hBits = p.h_bits != null ? Number(p.h_bits) : null;
-    const tokN = Number(p.tokens || 0);
     bioState.fluidTokS = tokS;
     bioState.fluidEntropy = hBits != null ? hBits : (bioState.fluidEntropy || 0);
     bioState.typingPulse = Math.min(1.0, Math.max(bioState.typingPulse || 0, Math.min(0.65, tokS / 80)));
-    // Feed unified 4-channel live streaming oscilloscope buffer on every token chunk (works in Fast, Auto, and Deep!)
-    if (!Array.isArray(bioState.waveStreamBuf)) bioState.waveStreamBuf = [];
-    const baseAgree = Number(bioState.waveLiveTurn?.agree ?? bioState.agreeJs ?? 0.92);
-    const rawShf = Number(bioState.waveLiveTurn?.rawSheaf ?? bioState.sheafEnergy ?? 0.18);
-    const rawDrf = Number(bioState.waveLiveTurn?.rawDrift ?? bioState.ssmShift ?? 0.14);
-    const entRaw = (hBits != null && hBits > 0)
-      ? hBits
-      : Math.max(0.05, Math.min(2.2, 0.22 + (tokS > 0 ? Math.min(0.55, 18 / Math.max(12, tokS)) : 0.12) + Math.sin(tokN * 0.35) * 0.08));
-    const clamp01 = (v) => Math.max(0.0, Math.min(1.0, Number.isFinite(v) ? v : 0.0));
-    bioState.waveStreamBuf.push({
-      label: `tok #${tokN}`,
-      agree: clamp01(baseAgree - (entRaw > 1.4 ? 0.06 : 0.0)),
-      entropy: clamp01(entRaw / 2.5),
-      sheaf: clamp01(rawShf / 2.2),
-      drift: clamp01(rawDrf),
-      rawEntropy: entRaw,
-      rawSheaf: rawShf,
-      rawDrift: rawDrf,
-    });
-    if (bioState.waveStreamBuf.length > 56) bioState.waveStreamBuf.shift();
-    if (typeof _syncWaveLegendValues === 'function') _syncWaveLegendValues();
     const vl = document.getElementById('bioVitalLeft');
     if (vl && tokS > 0) {
       const hTxt = hBits != null ? ` · H=${hBits.toFixed(2)}b` : '';

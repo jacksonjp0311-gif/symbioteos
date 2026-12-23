@@ -43,9 +43,10 @@ from pathlib import Path
 from typing import Any
 
 # HARD SAFETY LOCK: Python/PyTorch NEVER touches GPU while llama-server owns Qwen4-55.5B!
-os.environ["HIP_VISIBLE_DEVICES"] = ""
-os.environ["CUDA_VISIBLE_DEVICES"] = ""
-os.environ["ROCR_VISIBLE_DEVICES"] = ""
+# Win32 ROCm requires "-1" (an empty string deletes the env var on Windows).
+os.environ["HIP_VISIBLE_DEVICES"] = "-1"
+os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+os.environ["ROCR_VISIBLE_DEVICES"] = "-1"
 
 import numpy as np
 import torch
@@ -464,7 +465,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "41.0",
+                "version": "42.0",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -559,7 +560,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v41.0 Glass-Box Tri-Species & Symbiote Imagine Studio] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v42.0 Glass-Box Tri-Species & Symbiote Imagine Studio] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
@@ -1234,6 +1235,10 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         telemetry["turn_history"] = self.turn_history[-40:]
         yield ("meta", telemetry)
 
+        if organ_res is not None and organ_res.get("verifier_status") == "STREAMING":
+            for _ev_k, _ev_p in self.imagine_studio.stream_chat_organ(organ_res["streaming_req"], session_id=str(getattr(self, "_active_session_id", "default"))):
+                if _ev_k == "__final__": organ_res = _ev_p; epistemic_badge = "VERIFIED" if organ_res.get("verifier_status") == "EXACT_VERIFIED" else epistemic_badge
+                else: yield (_ev_k, _ev_p)
         if organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED":
             yield ("organ_result", {
                 "hop": 0,
@@ -1408,7 +1413,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v41.0 Glass-Box Tri-Species + Organ 66/67/68/69 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v42.0 Glass-Box Tri-Species + Organ 66/67/68/69 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
@@ -1476,7 +1481,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             parts.append(
                 "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
                 "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v41.0."
+                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v42.0."
             )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))
@@ -2416,7 +2421,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v41.0 Glass-Box Tri-Species & Symbiote Imagine Studio] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v42.0 Glass-Box Tri-Species & Symbiote Imagine Studio] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

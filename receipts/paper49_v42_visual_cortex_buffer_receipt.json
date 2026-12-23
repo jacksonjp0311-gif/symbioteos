@@ -1,0 +1,61 @@
+{
+  "paper": "Paper XLIX (SymbioteOS v42.0): Interconnected Visual Cortex, Real-Time Visual Synthesis Buffer, Hot Async Vulkan /sdcpp/v1/img_gen Engine & Centered Enlarged 3D Organism Sanctuary",
+  "version": "42.0.0",
+  "created_utc": "2026-12-23T19:44:53Z",
+  "hardware": {
+    "host": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395, Radeon 8060S 64 GB Unified VRAM, 50 TOPS XDNA 2 NPU)",
+    "vulkan_api": "1.4.349 (KHR_coopmat native Q8_0 acceleration)",
+    "python_gpu_vram_mb": 0.0
+  },
+  "empirical_findings": {
+    "q8_vs_q4_coopmat_discovery": {
+      "q8_512_hot_s": 5.52,
+      "q4_512_hot_s": 9.91,
+      "q8_speedup_factor": 1.8
+    },
+    "turbo_2stage_hot_1024": {
+      "wall_s": 11.09,
+      "previews": 4,
+      "dims": "1024x1024",
+      "file": "img_1798055008_2aaea5.png",
+      "sha256": "22f2ef225de05b9368b50d0db50ccf8b9087e84490d72473f350598befa1f987"
+    },
+    "hot_async_multiref_edit": {
+      "wall_s": 18.05,
+      "previews": 4,
+      "dims": "512x512",
+      "file": "img_1798055020_bdf62c.png",
+      "sha256": "8baea58904a5ba041af8f2474f274657c1415b1e398bc9c8ecdc24bd628c0f2a"
+    },
+    "native_latent_hires": {
+      "wall_s": 22.02,
+      "previews": 6,
+      "dims": "768x768",
+      "file": "img_1798055038_53fae1.png",
+      "sha256": "d74fbdf24140bdcbf700787f1a359cfd3f9e880a30542a188b305ab60ee65d85"
+    },
+    "boot_q8_s": 7.34
+  },
+  "architecture_upgrades": {
+    "legacy_biowave_chart_archived": [
+      "symbioteos/portal/archive/biowave_chart_legacy.js",
+      "docs/archived_tech/biowave_telemetry_chart_v40.md"
+    ],
+    "organism_centered_enlarged": {
+      "cy_ratio": 0.49,
+      "radius_ratio": 0.348
+    },
+    "drift_toast_underneath_dismissible": true,
+    "visual_synthesis_buffer_sse_events": [
+      "imagine_start",
+      "imagine_director",
+      "imagine_step",
+      "imagine_preview",
+      "imagine_ready",
+      "imagine_error"
+    ],
+    "organism_event_bus_bridge": "bio:imagine_sync",
+    "monolith_server_py_lines": 2448,
+    "monolith_index_html_lines": 980
+  }
+}

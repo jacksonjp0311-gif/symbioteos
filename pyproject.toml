@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "41.0.0"
-description = "SymbioteOS v41.0: Glass-Box Tri-Species Cognitive OS + Organ 69 Symbiote Imagine Studio (Standalone-First Vulkan FLUX.2 / Wan 2.2 / LTX-2 Local Neural Image, Edit & Video Studio + Chat-in-Flow) & Frameless Alienware Living Organism v6.0."
+version = "42.0.0"
+description = "SymbioteOS v42.0: Interconnected Visual Cortex, Real-Time Visual Synthesis Buffer, Hot Async Vulkan Imagine Engine (FLUX.2 / Wan 2.2 / LTX-2), Centered Enlarged 3D Living Organism & OVIP Proof Workbench."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

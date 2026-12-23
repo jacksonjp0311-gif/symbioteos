@@ -135,6 +135,111 @@ class Organ69ImagineStudio:
         return self.imagine.status_snapshot()
 
     @staticmethod
+    def detect_natural_imagine_request(text: str, *, has_session_image: bool = False) -> dict[str, Any] | None:
+        """
+        Detect both slash-in-flow commands (`/imagine`, `/edit`, `/animate`, `/video`, `/upscale`)
+        AND natural conversational visual requests ('make me a picture of...', 'create a graphic of...',
+        'animate that', 'turn the sky to sunset') while never hijacking conceptual questions.
+        """
+        raw = str(text or "").strip()
+        if not raw or len(raw) > 900:
+            return None
+
+        # 1. Explicit slash commands
+        m_slash = re.match(r"^/(imagine|edit|animate|video|upscale)\b(?:\s+(.*))?$", raw, re.I | re.S)
+        if m_slash:
+            cmd_k = m_slash.group(1).lower()
+            rest = (m_slash.group(2) or "").strip()
+            mode_map = {"imagine": "image", "edit": "edit", "animate": "animate", "video": "video", "upscale": "upscale"}
+            if not rest:
+                return {"mode": "status" if cmd_k == "imagine" else mode_map[cmd_k]}
+            return {"mode": mode_map[cmd_k], "prompt": rest, "aspect": Organ69ImagineStudio._infer_aspect(rest, mode_map[cmd_k])}
+
+        low = raw.lower()
+        # Never hijack questions ABOUT image generation, math proofs, code debugging, or organ status audits
+        if re.match(r"^(?:what|why|how|when|where|who|explain|describe|compare|does|is|are|do|tell me about)\b", low):
+            if not re.match(r"^(?:can|could|would)\s+you\b", low):
+                return None
+        if re.search(r"\b(?:organ\s*6[0-8]|organ\s*5\d|organ\s*3[0189]|pythonexec|symproof|pytest|merkle|container)\b", low):
+            return None
+
+        # 2. Natural video / animation requests
+        m_anim = re.match(
+            r"^(?:please\s+|can you\s+|could you\s+|now\s+)?(?:animate|bring\s+(?:this|that|it)\s+to\s+life|turn\s+(?:this|that|it|the\s+(?:last\s+)?(?:image|picture|photo|graphic))\s+into\s+a\s+video)\b(.*)$",
+            raw,
+            re.I | re.S,
+        )
+        if m_anim:
+            tail = (m_anim.group(1) or "").strip(" :,-.")
+            prompt_v = tail or "Smooth cinematic camera motion bringing the scene to life"
+            return {"mode": "animate", "prompt": prompt_v, "aspect": Organ69ImagineStudio._infer_aspect(raw, "video")}
+
+        m_vid = re.match(
+            r"^(?:please\s+|can you\s+|could you\s+|hey\s+)?(?:make|create|generate|render|produce|build)\s+(?:me\s+)?(?:a|an)?\s*(?:[\w-]+\s+){0,2}(?:video|movie\s+clip|clip|animation)\s+(?:of|showing|with|depicting|about|featuring)\s+(.+)$",
+            raw,
+            re.I | re.S,
+        )
+        if m_vid:
+            pv = m_vid.group(1).strip()
+            return {"mode": "video", "prompt": pv, "aspect": Organ69ImagineStudio._infer_aspect(raw, "video")}
+
+        # 3. Natural follow-up image edit (when the session already has an image anchor)
+        if has_session_image:
+            m_edit = re.match(
+                r"^(?:please\s+|can you\s+|could you\s+|now\s+)?(?:edit\s+(?:that|this|the|my)?\s*(?:image|picture|photo|graphic)?|change\s+the\s+(?:image|picture|photo|sky|lighting|background|colors?)|make\s+(?:that|this|the)\s+(?:image|picture|photo|graphic|sky|background))\b(.*)$",
+                raw,
+                re.I | re.S,
+            )
+            if m_edit:
+                return {"mode": "edit", "prompt": raw, "aspect": Organ69ImagineStudio._infer_aspect(raw, "edit")}
+
+        # 4. Natural image / picture / graphic / artwork / illustration creation
+        m_img = re.match(
+            r"^(?:please\s+|can you\s+|could you\s+|hey\s+|go ahead and\s+)?(?:make|create|generate|draw|paint|render|design|produce|craft|show|give)\s+(?:me\s+)?(?:a|an|some)?\s*(?:[\w-]+\s+){0,3}(?:picture|pic|photo|photograph|image|graphic|artwork|art|illustration|poster|wallpaper|portrait|scene|visual|concept\s+art|logo|icon)\s+(?:of|showing|with|depicting|about|featuring|for)\s+(.+)$",
+            raw,
+            re.I | re.S,
+        )
+        if m_img:
+            pi = m_img.group(1).strip()
+            # Keep numeric data charts/bar plots routed to Organ38_ChartPlotter
+            if re.search(r"\b(?:bar chart|line chart|pie chart|scatter plot|histogram|heatmap|flowchart|architecture diagram)\b", low):
+                return None
+            return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+
+        m_draw = re.match(
+            r"^(?:please\s+|can you\s+|could you\s+)?(?:draw|paint|illustrate|visualize|imagine)\s+(?:me\s+)?(?:a|an|the)\s+(.+)$",
+            raw,
+            re.I | re.S,
+        )
+        if m_draw and not re.search(r"\b(?:diagram|flowchart|graph|chart|circuit|equation|matrix)\b", low):
+            pi = m_draw.group(1).strip()
+            return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+
+        return None
+
+    @staticmethod
+    def _infer_aspect(text: str, mode: str) -> str:
+        low = str(text or "").lower()
+        if mode in ("video", "i2v", "t2v", "animate", "cinema"):
+            if any(k in low for k in ("vertical", "portrait", "9:16", "phone", "tiktok", "reel")):
+                return "9:16"
+            if any(k in low for k in ("square", "1:1")):
+                return "1:1"
+            return "16:9"
+        if any(k in low for k in ("wide", "widescreen", "landscape", "16:9", "banner", "wallpaper", "desktop")):
+            return "16:9"
+        if any(k in low for k in ("ultrawide", "21:9", "cinemascope")):
+            return "21:9"
+        if any(k in low for k in ("vertical", "portrait", "9:16", "phone")):
+            return "9:16"
+        if any(k in low for k in ("draft", "quick", "512", "fast preview")):
+            return "draft_sq"
+        if any(k in low for k in ("1024", "high res", "high-res", "hd", "4k", "print")):
+            return "1:1"
+        # Fast crisp 768x768 default in Chat-in-Flow (~10s hot on Radeon 8060S, 1-click 2x upscale to 1536px!)
+        return "fast_sq"
+
+    @staticmethod
     def parse_organ_payload(raw_body: str) -> dict[str, Any]:
         """Parse plain English, shorthand prefix ('edit:', 'animate:', 'video:'), or JSON organ call."""
         txt = str(raw_body or "").strip()
@@ -205,6 +310,7 @@ class Organ69ImagineStudio:
             return self._asset_to_organ_receipt(meta)
 
         req["session_id"] = session_id
+        req.setdefault("aspect", self._infer_aspect(str(req.get("prompt") or ""), mode))
         # Avoid blocking Qwen4 on Director call inside an active Qwen4 tool turn if caller did not disable it
         req.setdefault("use_director", False)
         res = self.imagine.generate_sync(req)

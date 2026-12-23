@@ -389,9 +389,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ69_Imagine",
         category="CREATIVE",
-        keywords=("imagine", "generate image", "generate an image", "create image", "create an image", "photoreal", "photo of", "picture of", "animate", "video", "i2v", "t2v", "edit image", "edit the image", "storyboard", "upscale", "organ 69", "organ69"),
+        keywords=("imagine", "picture", "pic", "graphic", "visual", "photo", "photograph", "image", "artwork", "illustration", "poster", "wallpaper", "portrait", "logo", "draw", "paint", "design", "render", "animate", "video", "clip", "i2v", "t2v", "edit image", "storyboard", "upscale", "organ 69", "organ69"),
         domains=("CREATIVE", "OPEN"),
-        schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid description","aspect":"16:9","style":"photoreal"}</organ_call>` (Organ 69 Local Vulkan Neural Image, Multi-Ref Edit & Video Studio: modes image, edit, animate, video, upscale, status; edit/animate auto-bind the latest session image)',
+        schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid description","aspect":"fast_sq","style":"auto"}</organ_call>` (Organ 69 Local Vulkan Neural Image, Multi-Ref Edit & Video Studio: invoke naturally whenever asked for any picture/graphic/photo/artwork/video OR adaptively when a custom visual elevates your answer; modes image, edit, animate, video, upscale, status)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
@@ -411,9 +411,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ40_ImageStudio",
         category="CREATIVE",
-        keywords=("image", "art", "artwork", "picture", "render", "fractal", "nebula", "aurora", "voronoi", "png", "illustration"),
+        keywords=("fractal", "mandelbrot", "julia", "voronoi", "strange attractor", "lissajous", "procedural math art", "organ40"),
         domains=("CREATIVE",),
-        schema_line='  - `<organ_call name="Organ40_ImageStudio">{"preset":"cosmic_horizon","title":"Title","palette":"hyperion","width":720,"height":450}</organ_call>` (cosmic_horizon, aurora_landscape, crystalline_voronoi, strange_attractor, fractal_julia, fractal_mandelbrot, surface_3d, lissajous_plasma, wave_interference, neural_nebula)',
+        schema_line='  - `<organ_call name="Organ40_ImageStudio">{"preset":"cosmic_horizon","title":"Title","palette":"hyperion","width":720,"height":450}</organ_call>` (procedural CPU math fractals only; use Organ69_Imagine for all real neural pictures, graphics, photos, artwork, and videos)',
     ),
     ToolSchemaEntry(
         name="Organ41_InteractiveWidget",

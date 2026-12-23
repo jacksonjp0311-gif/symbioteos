@@ -2340,8 +2340,18 @@ function drawCortexXRay3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC) {
   }
 }
 
+function dismissSheafDriftToast() {
+  if (typeof bioState !== 'undefined' && bioState.currentDriftKey) {
+    bioState.dismissedDriftKey = bioState.currentDriftKey;
+  }
+  const toast = document.getElementById('sheafDriftToast');
+  if (toast) toast.classList.remove('show');
+}
+window.dismissSheafDriftToast = dismissSheafDriftToast;
+
 function _syncWaveLegendValues() {
-  const last = bioState.waveHistory.length ? bioState.waveHistory[bioState.waveHistory.length - 1] : null;
+  const sbuf = (isStreaming && Array.isArray(bioState.waveStreamBuf) && bioState.waveStreamBuf.length) ? bioState.waveStreamBuf : null;
+  const last = sbuf ? sbuf[sbuf.length - 1] : (bioState.waveHistory.length ? bioState.waveHistory[bioState.waveHistory.length - 1] : null);
   const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
   if (!last) {
     setTxt('wLegAgree', `${Math.round((bioState.agreeJs || 1) * 100)}%`);
@@ -2350,11 +2360,8 @@ function _syncWaveLegendValues() {
     setTxt('wLegDrift', `${Number(bioState.ssmShift || 0).toFixed(2)}`);
     return;
   }
-  const entB = isStreaming && bioState.waveLiveEnt.length
-    ? bioState.waveLiveEnt[bioState.waveLiveEnt.length - 1] * 2.6
-    : last.rawEntropy;
   setTxt('wLegAgree', `${Math.round(last.agree * 100)}%`);
-  setTxt('wLegEnt', `${Number(entB || 0).toFixed(2)}b`);
+  setTxt('wLegEnt', `${Number(last.rawEntropy || 0).toFixed(2)}b`);
   setTxt('wLegSheaf', `${Number(last.rawSheaf || 0).toFixed(2)}`);
   setTxt('wLegDrift', `${Number(last.rawDrift || 0).toFixed(2)}`);
 }
@@ -2369,7 +2376,7 @@ function _hydrateBioWaves(d, sh) {
   const thBySha = new Map();
   th.forEach((row) => { if (row && row.sha) thBySha.set(String(row.sha).slice(0, 12), row); });
 
-  // 1. Live turn Sense pre-flight (meta event, before done seals organ68): update live preview without duplicating history!
+  // 1. Live turn Sense pre-flight (meta event, before done seals organ68): reset live stream ring & show active turn
   if (d?.sense && !d?.organ68_observer) {
     const shE = Number(sh?.sheaf_energy ?? bioState.sheafEnergy ?? 0);
     const drRaw = Number(d?.sense?.mamba130m?.ssm_shift ?? bioState.ssmShift ?? 0.12);
@@ -2380,14 +2387,24 @@ function _hydrateBioWaves(d, sh) {
       rawSheaf: shE,
       rawDrift: drRaw,
     };
+    bioState.waveStreamBuf = [{
+      label: 'T+0',
+      agree: bioState.waveLiveTurn.agree,
+      entropy: 0.12,
+      sheaf: bioState.waveLiveTurn.sheaf,
+      drift: bioState.waveLiveTurn.drift,
+      rawEntropy: 0.30,
+      rawSheaf: shE,
+      rawDrift: drRaw,
+    }];
     _syncWaveLegendValues();
     return;
   }
 
-  // 2. Seal completed turn OR hydrate from persistent Organ 68 trajectory (signature-tracked: NEVER freezes at 16!)
+  // 2. Seal completed turn OR hydrate from persistent Organ 68 trajectory (signature-tracked: NEVER freezes!)
   if (epTraj.length > 0) {
     const tail = epTraj[epTraj.length - 1];
-    const sig = `ep:${epTraj.length}:${tail?.t ?? 0}:${tail?.sha ?? ''}:${th.length}`;
+    const sig = `ep:${epTraj.length}:${tail?.t ?? 0}:${tail?.sha ?? ''}:${tail?.sheaf_e ?? ''}:${th.length}`;
     if (sig !== bioState.lastWaveSig) {
       bioState.lastWaveSig = sig;
       bioState.waveLiveTurn = null;
@@ -2474,7 +2491,8 @@ window.addEventListener('keydown', (ev) => {
       const padL = 32, padR = 46;
       const plotW = Math.max(20, r.width - padL - padR);
       const u = (ev.clientX - r.left - padL) / plotW;
-      const n = bioState.waveHistory.length;
+      const activeArr = (isStreaming && Array.isArray(bioState.waveStreamBuf) && bioState.waveStreamBuf.length >= 2) ? bioState.waveStreamBuf : bioState.waveHistory;
+      const n = activeArr.length;
       if (n > 0 && u >= -0.04 && u <= 1.04) {
         bioState.waveHoverIdx = Math.max(0, Math.min(n - 1, Math.round(u * Math.max(1, n - 1))));
       } else {
@@ -2558,19 +2576,24 @@ function drawBioWaveform(t) {
   }
   ctx.restore();
 
+  const liveMode = Boolean(isStreaming);
+  const streamBuf = Array.isArray(bioState.waveStreamBuf) ? bioState.waveStreamBuf : [];
+  const useLiveStreamAxis = liveMode && streamBuf.length >= 2;
   const liveEntCur = bioState.waveLiveEnt.length ? bioState.waveLiveEnt[bioState.waveLiveEnt.length - 1] : (bioState.waveHistory.length ? bioState.waveHistory[bioState.waveHistory.length - 1].entropy : 0.12);
-  const hist = bioState.waveLiveTurn
-    ? [...bioState.waveHistory, {
-        label: 'LIVE TURN',
-        agree: bioState.waveLiveTurn.agree,
-        entropy: liveEntCur,
-        sheaf: bioState.waveLiveTurn.sheaf,
-        drift: bioState.waveLiveTurn.drift,
-        rawEntropy: liveEntCur * 2.5,
-        rawSheaf: bioState.waveLiveTurn.rawSheaf,
-        rawDrift: bioState.waveLiveTurn.rawDrift,
-      }]
-    : bioState.waveHistory;
+  const hist = useLiveStreamAxis
+    ? streamBuf
+    : (bioState.waveLiveTurn
+        ? [...bioState.waveHistory, {
+            label: 'LIVE TURN',
+            agree: bioState.waveLiveTurn.agree,
+            entropy: liveEntCur,
+            sheaf: bioState.waveLiveTurn.sheaf,
+            drift: bioState.waveLiveTurn.drift,
+            rawEntropy: liveEntCur * 2.5,
+            rawSheaf: bioState.waveLiveTurn.rawSheaf,
+            rawDrift: bioState.waveLiveTurn.rawDrift,
+          }]
+        : bioState.waveHistory);
   const n = hist.length;
   if (n === 0) {
     ctx.font = '10px ui-monospace, Consolas, monospace';
@@ -2582,31 +2605,21 @@ function drawBioWaveform(t) {
     return;
   }
 
-  // Fixed high-contrast semantic colors (never collapse into one yellow/red blur!)
+  // Fixed high-contrast semantic colors (unified X-axis across all 4 channels in both live stream & history modes!)
   const lanes = [
     { key: 'drift',   label: 'DRF', color: '#a78bfa', rgb: [167, 139, 250], vals: hist.map((p) => p.drift),   fmt: (p) => Number(p.rawDrift || 0).toFixed(2) },
     { key: 'sheaf',   label: 'SHF', color: '#fbbf24', rgb: [251, 191, 36],  vals: hist.map((p) => p.sheaf),   fmt: (p) => Number(p.rawSheaf || 0).toFixed(2) },
-    { key: 'entropy', label: 'ENT', color: '#f472b6', rgb: [244, 114, 182], vals: hist.map((p) => p.entropy), fmt: (p) => `${Number(p.rawEntropy || 0).toFixed(1)}b` },
+    { key: 'entropy', label: 'ENT', color: '#f472b6', rgb: [244, 114, 182], vals: hist.map((p) => p.entropy), fmt: (p) => `${Number(p.rawEntropy || 0).toFixed(2)}b` },
     { key: 'agree',   label: 'AGR', color: '#00f5c4', rgb: [0, 245, 196],   vals: hist.map((p) => p.agree),   fmt: (p) => `${Math.round(p.agree * 100)}%` },
   ];
 
-  // If streaming live tokens, append live token cadence/entropy samples smoothly and show LIVE mode pill
-  const liveMode = Boolean(isStreaming);
-  if (liveMode && bioState.waveLiveEnt.length < 4 && bioState.fluidTokS > 0) {
-    const cadH = Math.max(0.06, Math.min(0.85, 0.14 + Math.sin(t * 6.5) * 0.04 + (bioState.fluidEntropy || 0) / 2.5));
-    bioState.waveLiveEnt.push(cadH);
-    if (bioState.waveLiveEnt.length > 48) bioState.waveLiveEnt.shift();
-  }
-  if (liveMode && bioState.waveLiveEnt.length >= 2) {
-    const entLane = lanes.find((l) => l.key === 'entropy');
-    if (entLane) entLane.liveOverride = bioState.waveLiveEnt;
-  }
   ctx.save();
   ctx.font = '8.5px ui-monospace, Consolas, monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = liveMode ? '#00f5c4' : 'rgba(148, 163, 184, 0.58)';
-  ctx.fillText(liveMode ? `LIVE STREAM · ${bioState.waveLiveEnt.length}t` : `TELEMETRY · ${n} TURNS`, padL + 4, 3);
+  ctx.fillStyle = useLiveStreamAxis ? '#00f5c4' : 'rgba(148, 163, 184, 0.62)';
+  const liveTokTxt = bioState.fluidTokS > 0 ? `${Number(bioState.fluidTokS).toFixed(1)} tok/s · ` : '';
+  ctx.fillText(useLiveStreamAxis ? `LIVE STREAM · ${liveTokTxt}${n} samples` : `TELEMETRY · ${n} TURNS`, padL + 4, 3);
   ctx.restore();
 
   const solo = bioState.waveSoloLane;
@@ -2852,13 +2865,37 @@ if (window.OrganismEventBus) {
   });
   window.OrganismEventBus.on('bio:token_velocity', (p) => {
     if (!p || typeof bioState === 'undefined') return;
-    bioState.fluidTokS = Number(p.tok_s || 0);
-    bioState.fluidEntropy = Number(p.h_bits || 0);
-    bioState.typingPulse = Math.min(1.0, Math.max(bioState.typingPulse || 0, Math.min(0.65, (p.tok_s || 0) / 80)));
+    const tokS = Number(p.tok_s || 0);
+    const hBits = p.h_bits != null ? Number(p.h_bits) : null;
+    const tokN = Number(p.tokens || 0);
+    bioState.fluidTokS = tokS;
+    bioState.fluidEntropy = hBits != null ? hBits : (bioState.fluidEntropy || 0);
+    bioState.typingPulse = Math.min(1.0, Math.max(bioState.typingPulse || 0, Math.min(0.65, tokS / 80)));
+    // Feed unified 4-channel live streaming oscilloscope buffer on every token chunk (works in Fast, Auto, and Deep!)
+    if (!Array.isArray(bioState.waveStreamBuf)) bioState.waveStreamBuf = [];
+    const baseAgree = Number(bioState.waveLiveTurn?.agree ?? bioState.agreeJs ?? 0.92);
+    const rawShf = Number(bioState.waveLiveTurn?.rawSheaf ?? bioState.sheafEnergy ?? 0.18);
+    const rawDrf = Number(bioState.waveLiveTurn?.rawDrift ?? bioState.ssmShift ?? 0.14);
+    const entRaw = (hBits != null && hBits > 0)
+      ? hBits
+      : Math.max(0.05, Math.min(2.2, 0.22 + (tokS > 0 ? Math.min(0.55, 18 / Math.max(12, tokS)) : 0.12) + Math.sin(tokN * 0.35) * 0.08));
+    const clamp01 = (v) => Math.max(0.0, Math.min(1.0, Number.isFinite(v) ? v : 0.0));
+    bioState.waveStreamBuf.push({
+      label: `tok #${tokN}`,
+      agree: clamp01(baseAgree - (entRaw > 1.4 ? 0.06 : 0.0)),
+      entropy: clamp01(entRaw / 2.5),
+      sheaf: clamp01(rawShf / 2.2),
+      drift: clamp01(rawDrf),
+      rawEntropy: entRaw,
+      rawSheaf: rawShf,
+      rawDrift: rawDrf,
+    });
+    if (bioState.waveStreamBuf.length > 56) bioState.waveStreamBuf.shift();
+    if (typeof _syncWaveLegendValues === 'function') _syncWaveLegendValues();
     const vl = document.getElementById('bioVitalLeft');
-    if (vl && p.tok_s > 0) {
-      const hTxt = p.h_bits != null ? ` · H=${Number(p.h_bits).toFixed(2)}b` : '';
-      vl.textContent = `Symbiosis: ${bioState.crossState} · Stream ${Number(p.tok_s).toFixed(1)} tok/s${hTxt} · O64 ${bioState.o64Regime || 'CALM'}`;
+    if (vl && tokS > 0) {
+      const hTxt = hBits != null ? ` · H=${hBits.toFixed(2)}b` : '';
+      vl.textContent = `Symbiosis: ${bioState.crossState} · Stream ${tokS.toFixed(1)} tok/s${hTxt} · O64 ${bioState.o64Regime || 'CALM'}`;
     }
   });
   window.OrganismEventBus.on('bio:npu_pulse', (p) => {
@@ -2982,7 +3019,9 @@ if (window.OrganismEventBus) {
     const toast = document.getElementById('sheafDriftToast');
     const toastMsg = document.getElementById('sheafDriftMsg');
     if (toast && toastMsg) {
-      if (dr.active && dr.message) {
+      const driftKey = (dr.active && dr.message) ? `${dr.pair || 'DRIFT'}:${p.turns_observed || 0}:${dr.message}` : '';
+      bioState.currentDriftKey = driftKey;
+      if (driftKey && driftKey !== bioState.dismissedDriftKey) {
         toastMsg.textContent = dr.message;
         toast.classList.add('show');
       } else {

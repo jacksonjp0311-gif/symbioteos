@@ -76,14 +76,11 @@ class OrganDispatcherMixin:
         (`/imagine`, `/edit`, `/animate`, `/video`, `/upscale`).
         """
         stripped = str(text or "").strip()
-        m_img = re.match(r"^/(imagine|edit|animate|video|upscale)\b(?:\s+(.*))?$", stripped, re.I | re.S)
-        if m_img:
-            cmd_k = m_img.group(1).lower()
-            rest = (m_img.group(2) or "").strip()
-            mode_map = {"imagine": "image", "edit": "edit", "animate": "animate", "video": "video", "upscale": "upscale"}
-            payload = {"mode": mode_map[cmd_k], "prompt": rest} if rest else {"mode": "status" if cmd_k == "imagine" else mode_map[cmd_k]}
-            sid = str(getattr(self, "_active_session_id", "default") or "default")
-            return self.imagine_studio.execute_chat_organ(json.dumps(payload), session_id=sid)
+        sid = str(getattr(self, "_active_session_id", "default") or "default")
+        has_img_anchor = bool(getattr(self, "_imagine_studio_inst", None) and self._imagine_studio_inst.imagine.get_session_anchor(sid))
+        nat_img = Organ69ImagineStudio.detect_natural_imagine_request(stripped, has_session_image=has_img_anchor)
+        if nat_img is not None:
+            return self.imagine_studio.execute_chat_organ(json.dumps(nat_img), session_id=sid)
         low = text.lower()
         if any(k in low for k in (
             "organ 30", "organ30", "audit your own live telemetry", "audit your telemetry",

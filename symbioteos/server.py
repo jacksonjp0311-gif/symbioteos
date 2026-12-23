@@ -614,7 +614,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         law26_near = str(sense["qwen55b"].get("law26_nearest_organ", raw_near))
         slot_bias = float(sense["qwen55b"].get("slot_throttle_bias", 0.0))
         wire_probe = sense.get("wire_probe") or {}
-        wire_hijack = bool(wire_probe.get("hijack_alert", False))
+        wire_hijack = bool(wire_probe.get("hijack_alert", False)) and not (organ_res and organ_res.get("organ") == "Organ69_Imagine")
         log_odds = sense.get("log_odds") or {}
         j_bits = float(log_odds.get("jeffreys_div_bits", 0.0))
         fused_open_p = float(log_odds.get("fused_open_p", sense["qwen55b"]["open_chat_p"]))
@@ -1242,6 +1242,8 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                 "verifier_status": organ_res["verifier_status"],
                 "exact_value": organ_res["exact_value"],
                 "summary": organ_res["summary"],
+                "visual": organ_res.get("visual"),
+                "imagine_asset": organ_res.get("imagine_asset"),
                 "calibration_stats": self.get_calibration_stats(),
                 "dag_hops": self.hop_counter,
                 "dag_root": self.dag.summary()["root_hash"],
@@ -1369,6 +1371,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                         "verifier_status": organ_res["verifier_status"],
                         "exact_value": organ_res["exact_value"],
                         "summary": organ_res["summary"],
+                        "visual": organ_res.get("visual"),
                         "calibration_stats": self.get_calibration_stats(),
                         "dag_hops": self.hop_counter,
                         "dag_root": self.dag.summary()["root_hash"],

@@ -329,6 +329,19 @@ def test_organ69_chat_routing_and_monolith_ceilings() -> None:
     assert Organ69ImagineStudio.parse_organ_payload("edit: make it rain") == {"mode": "edit", "prompt": "make it rain"}
     assert Organ69ImagineStudio.parse_organ_payload("animate: slow dolly in") == {"mode": "animate", "prompt": "slow dolly in"}
 
+    # Natural conversational visual detection (zero slash commands required!)
+    r_pic = Organ69ImagineStudio.detect_natural_imagine_request("Make me a picture of a glowing glass owl on a neon rooftop")
+    assert r_pic is not None and r_pic["mode"] == "image" and "glass owl" in r_pic["prompt"]
+    r_gfx = Organ69ImagineStudio.detect_natural_imagine_request("Can you create a wide graphic of a tri-species quantum core?")
+    assert r_gfx is not None and r_gfx["mode"] == "image" and r_gfx["aspect"] == "16:9"
+    r_vid = Organ69ImagineStudio.detect_natural_imagine_request("Animate that with a slow dolly-in")
+    assert r_vid is not None and r_vid["mode"] == "animate"
+    r_ed = Organ69ImagineStudio.detect_natural_imagine_request("Edit that image to golden sunset", has_session_image=True)
+    assert r_ed is not None and r_ed["mode"] == "edit"
+    # Never hijack conceptual questions or data charts
+    assert Organ69ImagineStudio.detect_natural_imagine_request("How does diffusion image generation work?") is None
+    assert Organ69ImagineStudio.detect_natural_imagine_request("Make a bar chart of quarterly sales") is None
+
     det = detect_explicit_named_organ("Invoke Organ69_Imagine right now to check status")
     assert det is not None and det[0] == "Organ69_Imagine"
 

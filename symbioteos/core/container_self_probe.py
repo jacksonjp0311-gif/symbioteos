@@ -267,6 +267,8 @@ class Organ67ContainerSelfProbe:
                     "symbioteos/portal/styles.css",
                     "symbioteos/portal/organism3d.js",
                     "symbioteos/portal/app.js",
+                    "symbioteos/portal/imagine.css",
+                    "symbioteos/portal/imagine.js",
                 ],
                 "organ16_ast_cap_kb": 256,
                 "slot1_geometry_locked": True,
@@ -323,7 +325,7 @@ class Organ67ContainerSelfProbe:
             f"rag_chunks={sub.get('organ65_rag_chunks')}, gpu_decode={tok_s_str}{pf_part}, "
             f"gov={sub.get('governor_profile')}(bat={sub.get('battery_pct')}%), slot1_2048d_locked=True, "
             f"merkle={inv.get('merkle_dag_valid')}({inv.get('merkle_hops')}hops), "
-            f"portal_ui_files=symbioteos/portal/{{index.html,styles.css,organism3d.js,app.js}}, "
+            f"portal_ui_files=symbioteos/portal/{{index.html,styles.css,organism3d.js,app.js,imagine.css,imagine.js}}, "
             f"last_tool={lt.get('organ')}:{lt.get('verifier_status')})"
         )
 

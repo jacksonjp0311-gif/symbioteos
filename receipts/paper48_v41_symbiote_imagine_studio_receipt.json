@@ -1,0 +1,74 @@
+{
+  "paper": "Paper XLVIII (SymbioteOS v41.0): Organ 69 Symbiote Imagine Studio (Standalone-First Clean-Room Vulkan Image, Multi-Ref Edit & Video Engine + Chat-in-Flow)",
+  "version": "41.0.0",
+  "created_utc": "2026-12-23T18:56:23Z",
+  "hardware": {
+    "host": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395, Radeon 8060S 64 GB Unified VRAM, 50 TOPS XDNA 2 NPU)",
+    "vulkan_api": "1.4.349 (AMD proprietary driver 26.10.32.01, KHR_coopmat)",
+    "python_gpu_vram_mb": 0.0
+  },
+  "pinned_binaries": {
+    "sd_vulkan_zip": {
+      "release": "leejet/stable-diffusion.cpp master-1292-3375dd8",
+      "sha256": "86280449883b490f11d5667e407e1555ba79f6ea86022885d10b987cb026dd00"
+    },
+    "ffmpeg_win64_zip": {
+      "release": "BtbN/FFmpeg-Builds n8.1-latest-win64-gpl-8.1",
+      "sha256": "88098baedb067818b36f73490d9489b9c6dd6f532b28e3087b08127f87d8488b"
+    }
+  },
+  "live_vulkan_benchmarks": {
+    "flux2_klein_hot_512_warm_s": 5.52,
+    "flux2_klein_boot_plus_768": {
+      "wall_s": 79.18,
+      "gen_ms": 18963.2,
+      "total_ms": 25326.1,
+      "file": "img_1798051687_48b33f.png",
+      "sha256": "8511f4f33415733fe6c5f0510724aa79ef276993122fefcd02e1df766c7b0932"
+    },
+    "flux2_klein_hot_1024": {
+      "gen_ms": 17785.7,
+      "total_ms": 17798.3,
+      "file": "img_1798051712_82df80.png",
+      "sha256": "51c33318b1cf56bdf7bb488c6f6b86bc892e546c69d748c761b283537d546cd0",
+      "server_boot_s": 6.35
+    },
+    "flux2_klein_multiref_edit_with_4_live_previews": {
+      "gen_ms": 34284.1,
+      "total_ms": 34429.8,
+      "previews_streamed": 4,
+      "file": "img_1798051730_fab1e5.png",
+      "sha256": "dfceda38472ccc42e887e249ffe1972b2a5c16131d85d1db0d973a6125756071"
+    },
+    "avx512_ffmpeg_2x_upscale_2048": {
+      "width": 2048,
+      "height": 2048,
+      "total_ms": 1576.7,
+      "file": "up2x_1798051765_1ab68.png",
+      "sha256": "466125d286d02ea370dc95bcd5f4a6e4d60c06176dc3af21d8e405b3a139f54c"
+    },
+    "wan22_ti2v_5b_i2v_mp4": {
+      "wall_s": 112.94,
+      "filename": "vid_1798051975_08998b.mp4",
+      "width": 640,
+      "height": 480,
+      "frames": 21,
+      "fps": 24,
+      "bytes": 185737,
+      "sha256": "9bf34eb8661e609f7ced1b8b250b0d28506cd2ea0ccfa1af576cbc91c93a921a",
+      "poster_extracted": true,
+      "last_frame_extracted": true
+    }
+  },
+  "security_invariants": {
+    "clean_room_zero_third_party_ui_plugins": true,
+    "zero_pickle_formats_enforced": [
+      ".gguf",
+      ".safetensors",
+      ".onnx"
+    ],
+    "standalone_zero_server_coupling": true,
+    "monolith_server_py_lines": 2440,
+    "monolith_index_html_lines": 987
+  }
+}

@@ -413,6 +413,7 @@ function switchTab(name) {
   document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   if (name === 'chat') setTimeout(() => inputEl.focus(), 60);
+  else if (name === 'imagine') { if (window.SymbioteImagine) window.SymbioteImagine.mount('view-imagine'); }
   else if (name === 'workspace') { fetchStatus(); loadWorkspaceFiles(); }
   else if (name === 'xray') { fetchStatus(); loadXrayTab(); }
   else fetchStatus();
@@ -431,6 +432,7 @@ function setThinkMode(m) {
 function getCmdActions() {
   const acts = [
     { label: 'Switch to Chat Sanctuary', tag: 'Alt+1', run: () => switchTab('chat') },
+    { label: 'Open Symbiote Imagine Neural Studio (Organ 69)', tag: 'Imagine', run: () => switchTab('imagine') },
     { label: 'Open Endosymbiotic Missions', tag: 'Alt+2', run: () => switchTab('missions') },
     { label: 'Open Sandboxed Workspace Diff Studio', tag: 'Alt+3', run: () => switchTab('workspace') },
     { label: 'Open Live Telemetry & Lissajous Scope', tag: 'Alt+4', run: () => switchTab('telemetry') },
@@ -3027,7 +3029,11 @@ function openMediaLightbox(title, url, kind, svgMarkup) {
   const dl = document.getElementById('lbDownload');
   dl.href = url || '#';
   dl.download = (url || 'visual').split('/').pop();
-  body.innerHTML = `<img src="${escHtml(url)}" alt="${escHtml(title || 'Visual')}" />`;
+  if (kind === 'video' || /\.(mp4|webm)(\?|$)/i.test(String(url || ''))) {
+    body.innerHTML = `<video src="${escHtml(url)}" controls autoplay loop playsinline style="max-width:100%;max-height:78vh"></video>`;
+  } else {
+    body.innerHTML = `<img src="${escHtml(url)}" alt="${escHtml(title || 'Visual')}" />`;
+  }
   lb.classList.add('open');
 }
 function closeMediaLightbox() {
@@ -3036,6 +3042,10 @@ function closeMediaLightbox() {
 
 function appendVisualCard(container, v, organName) {
   if (!container || !v) return;
+  if (v.kind === 'imagine_media' && window.SymbioteImagine && typeof window.SymbioteImagine.renderChatCard === 'function') {
+    window.SymbioteImagine.renderChatCard(container, v, organName);
+    return;
+  }
   const card = document.createElement('div');
   card.className = 'visual-card';
   const metaPills = `<span class="pill ORGAN">${escHtml(organName || 'Visual Organ')}</span>` +

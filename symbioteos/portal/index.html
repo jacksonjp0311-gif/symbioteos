@@ -4,16 +4,17 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#050810" />
-<title>SymbioteOS v40.0 | Glass-Box Tri-Species Cognitive OS &amp; Living Organism v6.0</title>
+<title>SymbioteOS v41.0 | Glass-Box Tri-Species Cognitive OS &amp; Symbiote Imagine Studio</title>
 <link rel="icon" href="/favicon.ico" />
   <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/imagine.css">
 </head>
 <body class="awaken-active">
 <script>if(location.search.indexOf('shell=native')>=0||window.pywebview)document.body.classList.add('sym-native-shell');</script>
 <div class="bio-awaken-overlay" id="bioAwakenOverlay" aria-hidden="true">
   <canvas id="awakenCanvas"></canvas>
   <div class="bio-awaken-hud">
-    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v40.0 · ORGANISM AWAKENING</div>
+    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v41.0 · ORGANISM AWAKENING</div>
     <div class="awaken-sub" id="awakenSub">IGNITING GPU QWEN4 · CPU MAMBA · NPU XDNA 2</div>
     <div class="awaken-lanes">
       <span class="awaken-pill gpu" id="awakenGpu">GPU QWEN4</span>
@@ -31,7 +32,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v40.0</span>
+        <span class="brand-ver" id="brandVerBadge">v41.0</span>
       </div>
       <button class="silicon-rail" id="siliconDeckRail" onclick="togglePulseLens()" title="Tri-Species Silicon Link (GPU Qwen4 · CPU Mamba · NPU XDNA 2) · Click for Pulse HUD">
         <span class="si-diode gpu on" id="siGpuDot"><i></i>G</span>
@@ -42,6 +43,7 @@
 
     <nav class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="chat" onclick="switchTab('chat')">Chat</button>
+      <button class="tab-btn" data-tab="imagine" onclick="switchTab('imagine')" title="Organ 69 Local Vulkan Image, Edit &amp; Video Studio">Imagine</button>
       <button class="tab-btn" data-tab="missions" onclick="switchTab('missions')">
         Missions <span class="tab-count" id="tabMisCount">0</span>
       </button>
@@ -212,7 +214,7 @@
                 <canvas id="heroAura" width="128" height="128"></canvas>
                 <h2>Welcome home, James.</h2>
                 <p>
-                  <strong>SymbioteOS v40.0</strong> unites all three ROG Flow Z13 compute substrates: <strong>Qwen4-35B GPU</strong>, <strong>Mamba-370M CPU</strong>, and the <strong>50 TOPS AMD XDNA 2 NPU</strong> (<code>VitisAIExecutionProvider</code>, <strong>Organ 65 Hybrid RAG</strong>, <strong>Organ 66 Closed-Loop Critic</strong>, <strong>Organ 67 Container Self-Probe</strong>, <strong>Organ 68 Routing Meta-Observer</strong>, <strong>Organ 64 56D Probe</strong>, and <strong>Organ 31 <code>xray-diff</code></strong>) inside a <strong>Frameless Alienware Living Organism v6.0</strong> sanctuary.
+                  <strong>SymbioteOS v41.0</strong> unites all three ROG Flow Z13 compute substrates: <strong>Qwen4-35B GPU</strong>, <strong>Mamba-370M CPU</strong>, and the <strong>50 TOPS AMD XDNA 2 NPU</strong> (<strong>Organ 65 Hybrid RAG</strong>, <strong>Organ 66 Critic</strong>, <strong>Organ 67 Probe</strong>, <strong>Organ 68 Meta-Observer</strong>, <strong>Organ 69 Symbiote Imagine</strong> Vulkan Studio, and <strong>Organ 31 <code>xray-diff</code></strong>) inside a <strong>Frameless Alienware Living Organism v6.0</strong> sanctuary.
                 </p>
                 <div class="starter-grid">
                   <div class="starter-card" onclick="usePrompt('Invoke Organ51_Cymatics right now to compute my live Helmholtz-Bessel Chladni standing-wave resonance field and render the 24-bit cymatic plate inline.')">
@@ -885,7 +887,7 @@
         <div class="page-wrap">
           <div class="page-head">
             <div>
-              <h2>Glass-Box Router X-Ray, Memory Palace &amp; OVIP v40.0 Workbench</h2>
+              <h2>Glass-Box Router X-Ray, Memory Palace &amp; OVIP v41.0 Workbench</h2>
               <p>Organ 31 MoE Router SVD Atlas (20 models, 904 layers), Law 26 Wire Hijack Guard, 3-Tier Provenance Memory Palace, and live .symproof.json Verification Workbench.</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -974,10 +976,12 @@
         </div>
       </div>
     </section>
+    <section class="view" id="view-imagine"></section>
   </div>
 </div>
 
 <script src="/static/app.js"></script>
 <script src="/static/organism3d.js"></script>
+<script src="/static/imagine.js"></script>
 </body>
 </html>

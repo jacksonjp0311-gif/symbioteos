@@ -33,6 +33,7 @@ from symbioteos.core.ovip_protocol_v14 import (
     SymProofBundle,
 )
 from symbioteos.core.visual_organs_v16 import Organ38ChartPlotter
+from symbioteos.imagine_engine.http_api import handle_imagine_get, handle_imagine_post
 from symbioteos.local_security import (
     MAX_JSON_BODY_BYTES,
     is_trusted_host as _sec_is_trusted_host,
@@ -219,7 +220,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "40.0",
+                    "version": "41.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -489,7 +490,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/npu/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "40.0",
+                    "version": "41.0",
                     "xdna2_npu": engine.xdna2_npu.status_snapshot(),
                     "organ65_rag": engine.organ65_rag.snapshot(),
                     "organ65_witness": engine.organ65_witness.snapshot(),
@@ -508,6 +509,9 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/meta/observer":
                 self._send_json(200, engine.organ68_observer.snapshot())
                 return
+            if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):
+                if handle_imagine_get(self, engine.imagine_studio.imagine, self.path):
+                    return
             if self.path == "/api/ovip/bundles":
                 rdir = REPO / "receipts"
                 items = []
@@ -533,7 +537,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "40.0",
+                    "version": "41.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
@@ -690,6 +694,22 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 if length == 0:
                     return {}
                 return json.loads(self.rfile.read(length).decode("utf-8"))
+
+            if self.path.startswith("/api/imagine/"):
+                try:
+                    if self.path.split("?", 1)[0] == "/api/imagine/upload_ref":
+                        raw_len = int((self.headers.get("Content-Length") or "0").strip() or "0")
+                        if raw_len < 0 or raw_len > 28 * 1024 * 1024:
+                            self._send_json(413, {"ok": False, "error": "Reference upload exceeds 28 MB limit"})
+                            return
+                        img_body = json.loads(self.rfile.read(raw_len).decode("utf-8") or "{}") if raw_len > 0 else {}
+                    else:
+                        img_body = _read_json()
+                except Exception as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if handle_imagine_post(self, engine.imagine_studio.imagine, self.path, img_body):
+                    return
 
             if self.path == "/api/law32/audit":
                 try:

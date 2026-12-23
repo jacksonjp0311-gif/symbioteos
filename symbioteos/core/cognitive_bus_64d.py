@@ -386,6 +386,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("AUDIT",),
         schema_line='  - `<organ_call name="Organ68_RoutingMetaObserver">status</organ_call>` (Organ 68 Routing Meta-Observer & Decision Timeline: fired/suppressed organ rationale, E-pair drift trajectory, Law 38 hysteresis & adaptive routing weights, 0 MB VRAM)',
     ),
+    ToolSchemaEntry(
+        name="Organ69_Imagine",
+        category="CREATIVE",
+        keywords=("imagine", "generate image", "generate an image", "create image", "create an image", "photoreal", "photo of", "picture of", "animate", "video", "i2v", "t2v", "edit image", "edit the image", "storyboard", "upscale", "organ 69", "organ69"),
+        domains=("CREATIVE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid description","aspect":"16:9","style":"photoreal"}</organ_call>` (Organ 69 Local Vulkan Neural Image, Multi-Ref Edit & Video Studio: modes image, edit, animate, video, upscale, status; edit/animate auto-bind the latest session image)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",

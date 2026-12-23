@@ -22,6 +22,7 @@ from symbioteos.core.visual_organs_v16 import (
     Organ41InteractiveWidget,
     Organ42CreativeCanvas,
 )
+from symbioteos.core.organ69_imagine_studio import Organ69ImagineStudio
 from symbioteos.runtime_paths import (
     MEDIA_DIR,
     MEMORY_DIR,
@@ -31,6 +32,14 @@ from symbioteos.runtime_paths import (
 
 class OrganDispatcherMixin:
     """Mixin handling native organ dispatch, Organ 16 CAS, DAG hops, and live Organ Genesis."""
+
+    @property
+    def imagine_studio(self) -> Organ69ImagineStudio:
+        inst = getattr(self, "_imagine_studio_inst", None)
+        if inst is None:
+            inst = Organ69ImagineStudio(self)
+            self._imagine_studio_inst = inst
+        return inst
 
     def _record_dag_hop(self, organ: str, query_preview: str, result_str: str, kind: str = "ORGAN") -> str:
         self.hop_counter += 1
@@ -62,10 +71,19 @@ class OrganDispatcherMixin:
 
     def _try_organ30_pre_dispatch(self, text: str) -> dict[str, Any] | None:
         """
-        Zero-latency deterministic pre-dispatch for explicit Organ 30 Telemetry Audit
-        or Organ 31 Router SVD Atlas requests, eliminating an entire ~20s LLM round-trip
-        while preserving 100% full model intelligence.
+        Zero-latency deterministic pre-dispatch for explicit Organ 30 Telemetry Audit,
+        Organ 31 Router SVD Atlas, or slash-in-flow Organ 69 Imagine commands
+        (`/imagine`, `/edit`, `/animate`, `/video`, `/upscale`).
         """
+        stripped = str(text or "").strip()
+        m_img = re.match(r"^/(imagine|edit|animate|video|upscale)\b(?:\s+(.*))?$", stripped, re.I | re.S)
+        if m_img:
+            cmd_k = m_img.group(1).lower()
+            rest = (m_img.group(2) or "").strip()
+            mode_map = {"imagine": "image", "edit": "edit", "animate": "animate", "video": "video", "upscale": "upscale"}
+            payload = {"mode": mode_map[cmd_k], "prompt": rest} if rest else {"mode": "status" if cmd_k == "imagine" else mode_map[cmd_k]}
+            sid = str(getattr(self, "_active_session_id", "default") or "default")
+            return self.imagine_studio.execute_chat_organ(json.dumps(payload), session_id=sid)
         low = text.lower()
         if any(k in low for k in (
             "organ 30", "organ30", "audit your own live telemetry", "audit your telemetry",
@@ -644,6 +662,10 @@ class OrganDispatcherMixin:
                 "organ68_observer": s68,
             }
 
+        if low in ("organ69", "organ69_imagine", "imagine", "symbiote_imagine", "imagine_studio", "neural_image", "neural_video"):
+            sid = str(getattr(self, "_active_session_id", "default") or "default")
+            return self.imagine_studio.execute_chat_organ(body, session_id=sid)
+
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
                 rcpt = self.organ62_lab.render_organ_receipt()
@@ -1143,7 +1165,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v40.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v41.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1153,10 +1175,11 @@ class OrganDispatcherMixin:
             "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
             "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), "
             "O64=56D Activation Probe (held-out Temporal AUROC=0.7895, N>=40 gate; separate from the 50-Prompt Epistemic Crucible benchmark which scored 48/50=96%), "
-            "O65=XDNA 2 NPU Sidecar(VitisAI AIE2P + 384-d BM25/Dense Hybrid RAG with 0.71 ambient floor + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
+            "O65=XDNA 2 NPU Sidecar(VitisAI AIE2P + 384-d BM25/Dense Hybrid RAG with 0.72 intent-gated ambient floor + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
             "O66=Closed-Loop Tension-Gated Critic (Typed H^1 GPU/CPU/NPU disagreement + 56D Active-Inference surprise + Conformal Meta-Router + State Trace Observatory & Longitudinal Drift), "
             "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell/portal-files invariants, 0 MB VRAM), "
-            "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, rolling E-pair drift trajectory, Law 38 hysteresis [0.46,0.50], Calibration Dial & Provenance, 0 MB VRAM). "
+            "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, rolling E-pair drift trajectory, Law 38 hysteresis [0.46,0.50], Calibration Dial & Provenance, 0 MB VRAM), "
+            "O69=Symbiote Imagine Studio (standalone-first clean-room local Vulkan FLUX.2-klein / Wan 2.2 / LTX-2 Image, Multi-Ref Edit & Video Studio + Chat-in-Flow /imagine, /edit, /animate, zero-pickle .gguf/.safetensors, Tier A hot resident / Tier B 64GB Cinema lease). "
             f"| {h1_line} | {c_line}"
         )
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None

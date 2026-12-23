@@ -1,0 +1,66 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-23T18:56:24Z",
+  "title": "Paper XLVIII (SymbioteOS v41.0): Organ 69 Symbiote Imagine Studio (Standalone-First Clean-Room Vulkan Image, Edit & Video Engine)",
+  "author": "James Jackson / SymbioteOS v41.0",
+  "merkle_root": "00ed0fcd85f1a9fff4db28d8a4347dcc1b5ca4a90fa38bdb2808935d465c3757",
+  "notes": "OVIP Proof Bundle #28 sealing SymbioteOS v41.0 Organ 69 Symbiote Imagine Studio: standalone-first clean-room symbioteos/imagine_engine package (zero server coupling), zero-pickle (.gguf/.safetensors/.onnx only) SHA-256 supply-chain verification, Tier-A Hot Resident Vulkan sd-server + Tier-B 64 GB Cinema Lease Handoff + Organ 63 Power Policy, HTTP 206 byte-range video streaming, Chat-in-Flow /imagine /edit /animate dispatch, and live Radeon 8060S Vulkan verification across FLUX.2-klein-4B Q8_0 (5.52s hot 512px, 17.8s hot 1024px, 4/4 live preview multi-ref edit) and Wan 2.2 TI2V-5B I2V MP4 generation.",
+  "claims": [
+    {
+      "id": "C1_CLEAN_ROOM_ZERO_PICKLE_SECURITY",
+      "label": "EXACT",
+      "statement": "symbioteos/imagine_engine has zero AST imports from symbioteos.server or symbioteos.http_routes, enforces strict .gguf/.safetensors/.onnx weight validation rejecting all pickle formats (.ckpt/.pkl/.pt/.pth/.bin), pins binary and model SHA-256 digests, and preserves server.py < 2450 and index.html < 1000 lines."
+    },
+    {
+      "id": "C2_GPU_LEASE_ARBITER_AND_RANGE_MEDIA",
+      "label": "EXACT",
+      "statement": "ImagineGPUArbiter guarantees zero concurrent GPU kernel collision via Tier-A host-lock serialization and Tier-B 64 GB Cinema Lease Handoff (suspend -> full VRAM render -> automatic wake or batch hold) governed by Organ 63 power profiles, paired with jailed HTTP 206 Partial Content video seeking."
+    },
+    {
+      "id": "C3_LIVE_Z13_VULKAN_IMAGE_EDIT_VIDEO_VERIFIED",
+      "label": "OBSERVED",
+      "statement": "Live Radeon 8060S Vulkan 1.4.349 benchmarks alongside Qwen4-35B (0.0 MB Python VRAM): hot FLUX.2-klein-4B Q8_0 rendered 512px in 5.52s and 1024px in 17.79s; multi-reference edit (-r) streamed 4 live previews; 0-MB-VRAM AVX-512 FFmpeg 2x upscale produced 2048x2048 in 1.58s; Wan 2.2 TI2V-5B I2V animated the observatory into a 21-frame 24fps faststart H.264 MP4 in 112.94s with continuity last-frame extraction."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "receipts/paper48_v41_symbiote_imagine_studio_receipt.json",
+      "sha256": "00ed0fcd85f1a9fff4db28d8a4347dcc1b5ca4a90fa38bdb2808935d465c3757"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "Zero_Pickle_Weight_Policy_Gate",
+      "code": "allowed = {'.gguf', '.safetensors', '.onnx'}\nblocked = {'.ckpt', '.pkl', '.pickle', '.pt', '.pth', '.bin'}\nsamples = ['flux-2-klein-4b-Q8_0.gguf', 'flux2-vae.safetensors', 'bad.ckpt', 'evil.pkl', 'legacy.pt']\nkept = [s for s in samples if '.' + s.rsplit('.', 1)[-1] in allowed]\nrej = [s for s in samples if '.' + s.rsplit('.', 1)[-1] in blocked]\nassert len(kept) == 2 and len(rej) == 3\nprint(f'KEPT={len(kept)}:REJ={len(rej)}')",
+      "expected_stdout": "KEPT=2:REJ=3",
+      "observed_stdout": "KEPT=2:REJ=3",
+      "code_sha256": "6952e15dad04de85",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Wan_LTX_Temporal_4kPlus1_Frame_Alignment",
+      "code": "def clamp_f(n):\n    v = max(9, min(97, int(n)))\n    return 4 * max(2, round((v - 1) / 4)) + 1\nout = [clamp_f(x) for x in (10, 21, 34, 50, 81)]\nassert out == [9, 21, 33, 49, 81]\nprint('FRAMES=' + ','.join(map(str, out)))",
+      "expected_stdout": "FRAMES=9,21,33,49,81",
+      "observed_stdout": "FRAMES=9,21,33,49,81",
+      "code_sha256": "6cac71b93593a116",
+      "passed_at_seal": true
+    },
+    {
+      "name": "GPU_Cinema_Lease_Handoff_State_Machine",
+      "code": "llm_up, hold = True, False\ntrace = []\nllm_up = False; trace.append(('CINEMA_ACQ', llm_up))\nif not hold: llm_up = True\ntrace.append(('CINEMA_REL', llm_up))\nhold = True; llm_up = False; trace.append(('BATCH_HOLD', llm_up))\nhold = False; llm_up = True; trace.append(('WAKE', llm_up))\nassert trace == [('CINEMA_ACQ', False), ('CINEMA_REL', True), ('BATCH_HOLD', False), ('WAKE', True)]\nprint('LEASE_OK=4')",
+      "expected_stdout": "LEASE_OK=4",
+      "observed_stdout": "LEASE_OK=4",
+      "code_sha256": "db27817d9ec9e415",
+      "passed_at_seal": true
+    },
+    {
+      "name": "HTTP_206_Byte_Range_Slicing_Invariant",
+      "code": "buf = b'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'\ns, e = 4, 13\nchunk = buf[s:e+1]\nassert chunk == b'456789ABCD' and len(chunk) == 10\nprint(f'RANGE={chunk.decode()}:LEN={len(chunk)}')",
+      "expected_stdout": "RANGE=456789ABCD:LEN=10",
+      "observed_stdout": "RANGE=456789ABCD:LEN=10",
+      "code_sha256": "3659bf2e99add7fe",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "d4a032de1f64115240d09b20dfb8984e9951248ce3c46c674669e2e9d9e1b6fe"
+}

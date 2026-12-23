@@ -1,0 +1,345 @@
+"""
+SymbioteOS v41.0 Test Suite: Organ 69 Symbiote Imagine Studio & Standalone imagine_engine
+=========================================================================================
+CPU-only (0.0 MB GPU VRAM) tests verifying:
+  1. Zero-pickle weight security (.gguf/.safetensors/.onnx allowed; .ckpt/.pkl/.pt blocked).
+  2. Strict path jailing (safe_resolve_under rejects traversal & null bytes).
+  3. Standalone-first architecture (symbioteos/imagine_engine has ZERO imports from symbioteos.server).
+  4. ImagineGPUArbiter state machine: Tier A lock serialization, Tier B 64 GB Cinema Lease Handoff
+     (suspend -> render -> auto-wake + keep_cinema_warm batch hold), and Organ 63 battery/watchdog gating.
+  5. CLI command construction for T2I, multi-reference editing (-r), I2V/FLF2V (-M vid_gen, --end-img),
+     EasyCache speedup, and live projection previews (--preview proj).
+  6. HTTP 206 Partial Content byte-range media streaming & provenance receipt verification.
+  7. Organ 69 Chat-in-Flow payload parser, slash pre-dispatch, 0-MB-VRAM 2x upscale, and monolith ceilings.
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+os.environ["HIP_VISIBLE_DEVICES"] = ""
+os.environ["CUDA_VISIBLE_DEVICES"] = ""
+os.environ["ROCR_VISIBLE_DEVICES"] = ""
+
+from symbioteos.core.cognitive_bus_64d import DynamicOrganSchemaRouter
+from symbioteos.core.law35_mti_interruption import detect_explicit_named_organ
+from symbioteos.core.organ69_imagine_studio import Organ69ImagineStudio
+from symbioteos.imagine_engine.arbiter import ImagineGPUArbiter
+from symbioteos.imagine_engine.http_api import serve_range_media
+from symbioteos.imagine_engine.models import MODEL_PACKS, ModelRegistry
+from symbioteos.imagine_engine.pipeline import ImagineEngine, _clamp_video_frames
+from symbioteos.imagine_engine.security import (
+    is_safe_filename,
+    safe_resolve_under,
+    sha256_file,
+    validate_safe_weight_path,
+)
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+class _FakeHostAdapter:
+    def __init__(self, *, profile: str = "AC_TURBO", battery_pct: int | None = None, watchdog: bool = False) -> None:
+        self.locked = False
+        self.llm_running = True
+        self.suspend_calls = 0
+        self.resume_calls = 0
+        self.profile = profile
+        self.battery_pct = battery_pct
+        self.watchdog = watchdog
+        self.provenance_events: list[tuple[str, str, str]] = []
+
+    def acquire_gpu_lock(self, timeout: float = 180.0) -> bool:
+        self.locked = True
+        return True
+
+    def release_gpu_lock(self) -> None:
+        self.locked = False
+
+    def is_host_llm_running(self) -> bool:
+        return self.llm_running
+
+    def suspend_host_llm(self) -> bool:
+        self.suspend_calls += 1
+        self.llm_running = False
+        return True
+
+    def resume_host_llm(self) -> bool:
+        self.resume_calls += 1
+        self.llm_running = True
+        return True
+
+    def get_power_profile(self) -> dict[str, Any]:
+        return {
+            "profile": self.profile,
+            "on_ac": self.profile == "AC_TURBO",
+            "battery_pct": self.battery_pct,
+            "ram_pct": 95.0 if self.watchdog else 42.0,
+            "watchdog_tripped": self.watchdog,
+        }
+
+    def complete_director_prompt(self, system_prompt: str, user_prompt: str, max_tokens: int = 380) -> str | None:
+        return "cinematic biomechanical glass observatory on a glacial ridge, emerald rim light, 35mm lens"
+
+    def record_provenance(self, kind: str, title: str, detail: str) -> dict[str, Any]:
+        self.provenance_events.append((kind, title, detail))
+        return {"recorded": True}
+
+
+def test_standalone_engine_has_zero_symbiote_server_coupling() -> None:
+    import ast
+
+    eng_dir = REPO / "symbioteos" / "imagine_engine"
+    py_files = list(eng_dir.glob("*.py"))
+    assert len(py_files) >= 6
+    for pf in py_files:
+        txt = pf.read_text(encoding="utf-8")
+        assert "\u2014" not in txt and "\u2013" not in txt, f"AI dash found in {pf.name}"
+        tree = ast.parse(txt)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert not alias.name.startswith("symbioteos.server"), f"{pf.name} imports {alias.name}"
+                    assert not alias.name.startswith("symbioteos.http_routes"), f"{pf.name} imports {alias.name}"
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                assert not mod.startswith("symbioteos.server"), f"{pf.name} imports from {mod}"
+                assert not mod.startswith("symbioteos.http_routes"), f"{pf.name} imports from {mod}"
+
+
+def test_zero_pickle_security_and_path_jailing(tmp_path: Path) -> None:
+    assert validate_safe_weight_path(tmp_path / "flux-2-klein.gguf").suffix == ".gguf"
+    assert validate_safe_weight_path(tmp_path / "flux2-vae.safetensors").suffix == ".safetensors"
+    assert validate_safe_weight_path(tmp_path / "realesrgan.onnx").suffix == ".onnx"
+
+    for bad in ("evil.ckpt", "payload.pkl", "trojan.pt", "legacy.pth", "raw.bin"):
+        with pytest.raises(ValueError, match="Security rejection"):
+            validate_safe_weight_path(tmp_path / bad)
+
+    assert is_safe_filename("img_12345.png")
+    assert not is_safe_filename("../escape.png")
+    assert not is_safe_filename("sub/file.png")
+    with pytest.raises(ValueError):
+        safe_resolve_under(tmp_path, "../../Windows/System32/cmd.exe")
+
+    # Local weight audit flags forbidden pickle files without loading them
+    (tmp_path / "safe_model.gguf").write_bytes(b"GGUF" + b"\x00" * 32)
+    (tmp_path / "danger.ckpt").write_bytes(b"pickle")
+    reg = ModelRegistry(bin_dir=tmp_path / "bin", models_dir=tmp_path)
+    audit = reg.scan_local_weights()
+    assert any(f["name"] == "safe_model.gguf" for f in audit["safe_files"])
+    assert "danger.ckpt" in audit["blocked_pickle_files"]
+
+
+def test_gpu_arbiter_tier_a_tier_b_and_organ63_power_governor(tmp_path: Path) -> None:
+    reg = ModelRegistry(bin_dir=tmp_path / "bin", models_dir=tmp_path / "models")
+    host = _FakeHostAdapter(profile="AC_TURBO")
+    arb = ImagineGPUArbiter(reg, host=host)
+
+    # Tier A serializes behind host lock while keeping LLM alive
+    arb.acquire_tier_a()
+    assert host.locked is True
+    assert host.llm_running is True
+    assert arb.lease_state == "TIER_A_HOT"
+    arb.release_tier_a()
+    assert host.locked is False
+    assert arb.lease_state == "IDLE"
+
+    # Tier B Cinema Lease suspends LLM cleanly and restores it automatically
+    arb.acquire_tier_b_cinema()
+    assert host.suspend_calls == 1
+    assert host.llm_running is False
+    assert arb.host_llm_suspended_by_us is True
+    arb.release_tier_b_cinema()
+    assert host.resume_calls == 1
+    assert host.llm_running is True
+    assert arb.lease_state == "IDLE"
+
+    # Keep Cinema Warm Batch Hold keeps 64 GB free until explicit wake
+    arb.keep_cinema_warm = True
+    arb.acquire_tier_b_cinema()
+    arb.release_tier_b_cinema()
+    assert arb.lease_state == "CINEMA_WARM_HOLD"
+    assert host.llm_running is False
+    arb.wake_host_llm()
+    assert host.llm_running is True
+    assert arb.lease_state == "IDLE"
+
+    # Organ 63 BATTERY_ECO requires confirmation for Tier B Cinema, allows Tier A
+    host_batt = _FakeHostAdapter(profile="BATTERY_ECO", battery_pct=38)
+    arb_batt = ImagineGPUArbiter(reg, host=host_batt)
+    p_a = arb_batt.check_power_policy(lease_tier="TIER_A_HOT")
+    assert p_a["allowed"] is True
+    p_b = arb_batt.check_power_policy(lease_tier="TIER_B_CINEMA", force_on_battery=False)
+    assert p_b["allowed"] is False and p_b["requires_confirm"] is True
+    p_b_ok = arb_batt.check_power_policy(lease_tier="TIER_B_CINEMA", force_on_battery=True)
+    assert p_b_ok["allowed"] is True
+
+    # Organ 63 PRE_CRASH_WATCHDOG blocks all renders safely
+    host_wd = _FakeHostAdapter(profile="PRE_CRASH_WATCHDOG", watchdog=True)
+    arb_wd = ImagineGPUArbiter(reg, host=host_wd)
+    assert arb_wd.check_power_policy(lease_tier="TIER_A_HOT")["allowed"] is False
+
+
+def test_cli_command_builders_and_video_frame_clamping(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    mod_dir = tmp_path / "models"
+    bin_dir.mkdir()
+    mod_dir.mkdir()
+    (bin_dir / "sd-cli.exe").write_bytes(b"MZ")
+    (bin_dir / "sd-server.exe").write_bytes(b"MZ")
+
+    # Stub installed pack files (> 1 MB check)
+    for pid in ("flux2_klein_turbo", "wan22_ti2v_fast"):
+        for wf in MODEL_PACKS[pid].files:
+            p = mod_dir / wf.filename
+            with open(p, "wb") as fh:
+                fh.seek(1024 * 1024 + 8)
+                fh.write(b"\x00")
+
+    eng = ImagineEngine(media_dir=tmp_path / "media", bin_dir=bin_dir, models_dir=mod_dir, host=_FakeHostAdapter())
+    ref_img = tmp_path / "ref.png"
+    end_img = tmp_path / "end.png"
+    ref_img.write_bytes(b"PNG")
+    end_img.write_bytes(b"PNG")
+
+    cmd_edit = eng.build_sd_cli_cmd(
+        pack_id="flux2_klein_turbo",
+        mode="edit",
+        prompt="turn jacket emerald",
+        negative_prompt="",
+        output_path=tmp_path / "out.png",
+        width=1024,
+        height=1024,
+        steps=4,
+        cfg_scale=1.0,
+        seed=42,
+        sampler="euler",
+        ref_images=[ref_img],
+        preview_path=tmp_path / "prev.png",
+    )
+    assert "-M" in cmd_edit and "img_gen" in cmd_edit
+    assert "-r" in cmd_edit and str(ref_img) in cmd_edit
+    assert "--preview" in cmd_edit and "proj" in cmd_edit
+    assert "--vae-format" in cmd_edit and "flux2" in cmd_edit
+
+    cmd_vid = eng.build_sd_cli_cmd(
+        pack_id="wan22_ti2v_fast",
+        mode="i2v",
+        prompt="slow dolly in",
+        negative_prompt="blurry",
+        output_path=tmp_path / "out.webm",
+        width=832,
+        height=480,
+        steps=20,
+        cfg_scale=5.0,
+        seed=99,
+        sampler="euler",
+        init_img=ref_img,
+        end_img=end_img,
+        video_frames=34,
+        fps=24,
+        use_easycache=True,
+    )
+    assert "vid_gen" in cmd_vid
+    assert "--video-frames" in cmd_vid and "33" in cmd_vid  # 4k+1 temporal alignment
+    assert "-i" in cmd_vid and "--end-img" in cmd_vid
+    assert "--cache-mode" in cmd_vid and "easycache" in cmd_vid
+    assert _clamp_video_frames(34) == 33
+    assert _clamp_video_frames(50) == 49
+
+
+def _write_tiny_png(path: Path, width: int = 64, height: int = 48) -> None:
+    import struct
+    import zlib
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    raw_rows = b"".join(b"\x00" + (b"\x0a\xdc\xb4" * width) for _ in range(height))
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw_rows)) + _chunk(b"IEND", b"")
+    path.write_bytes(png)
+
+
+def test_http_206_range_streaming_and_0mb_upscale(tmp_path: Path) -> None:
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    mp4 = media_dir / "clip_test.mp4"
+    mp4.write_bytes(b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+
+    class _FakeHandler:
+        def __init__(self, range_hdr: str) -> None:
+            self.headers = {"Range": range_hdr}
+            self.status = 0
+            self.resp_headers: dict[str, str] = {}
+            self.wfile = io.BytesIO()
+
+        def send_response(self, code: int) -> None:
+            self.status = code
+
+        def send_header(self, k: str, v: str) -> None:
+            self.resp_headers[k] = v
+
+        def end_headers(self) -> None:
+            pass
+
+    h = _FakeHandler("bytes=4-13")
+    serve_range_media(h, media_dir, "clip_test.mp4")
+    assert h.status == 206
+    assert h.resp_headers["Content-Range"] == "bytes 4-13/36"
+    assert h.wfile.getvalue() == b"456789ABCD"
+
+    # Reject traversal cleanly
+    h_bad = _FakeHandler("")
+    serve_range_media(h_bad, media_dir, "../secret.mp4")
+    assert h_bad.status == 400
+
+    # Test 0-MB-VRAM 2x upscale (uses pinned ffmpeg.exe in %LOCALAPPDATA%\SymbioteOS\bin\imagine) + provenance + cast pin
+    eng = ImagineEngine(media_dir=media_dir, models_dir=tmp_path / "m", host=_FakeHostAdapter())
+    src_img = media_dir / "img_seed1.png"
+    _write_tiny_png(src_img, 64, 48)
+    eng._record_asset({
+        "id": "img_seed1",
+        "kind": "image",
+        "filename": "img_seed1.png",
+        "url": "/api/media/imagine/img_seed1.png",
+        "prompt": "emerald test",
+        "width": 64,
+        "height": 48,
+        "seed": 7,
+        "sha256": sha256_file(src_img),
+    })
+    if eng.registry.find_binary("ffmpeg.exe"):
+        up = eng.upscale_asset("img_seed1", scale=2)
+        assert up["width"] == 128 and up["height"] == 96
+        assert (media_dir / up["filename"]).is_file()
+    pin = eng.pin_cast_asset("img_seed1", label="Hero Subject")
+    assert pin["id"] == "img_seed1" and len(eng.cast_slots) == 1
+
+
+def test_organ69_chat_routing_and_monolith_ceilings() -> None:
+    assert Organ69ImagineStudio.parse_organ_payload("status")["mode"] == "status"
+    assert Organ69ImagineStudio.parse_organ_payload("edit: make it rain") == {"mode": "edit", "prompt": "make it rain"}
+    assert Organ69ImagineStudio.parse_organ_payload("animate: slow dolly in") == {"mode": "animate", "prompt": "slow dolly in"}
+
+    det = detect_explicit_named_organ("Invoke Organ69_Imagine right now to check status")
+    assert det is not None and det[0] == "Organ69_Imagine"
+
+    sel = DynamicOrganSchemaRouter.select_schemas(
+        "Generate an image of a cyberpunk aurora and animate it into a video clip",
+        prompt_domain="CREATIVE",
+        register="OPEN",
+    )
+    selected_names = sel.get("selected_names") or sel.get("selected_tools") or sel.get("selected") or []
+    assert "Organ69_Imagine" in selected_names or "Organ69_Imagine" in str(sel.get("schema_block", ""))
+
+    # Hard SymbioteOS monolith ceilings remain respected
+    assert len((REPO / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines()) < 2450
+    assert len((REPO / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8").splitlines()) < 1000

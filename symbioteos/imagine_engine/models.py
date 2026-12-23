@@ -1,0 +1,558 @@
+"""Curated SHA-256-pinned model packs, binary manifests, and zero-pickle local registry."""
+from __future__ import annotations
+
+import dataclasses
+import os
+import shutil
+import threading
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any, Callable
+
+from .security import (
+    ALLOWED_WEIGHT_EXTS,
+    FORBIDDEN_PICKLE_EXTS,
+    safe_resolve_under,
+    sha256_file,
+    validate_safe_weight_path,
+)
+
+
+@dataclasses.dataclass(frozen=True)
+class WeightFileSpec:
+    role: str  # diffusion, llm, t5xxl, vae, audio_vae, connectors, upscale
+    filename: str
+    url: str
+    sha256: str
+    size_mb: float
+
+
+@dataclasses.dataclass(frozen=True)
+class ModelPackSpec:
+    pack_id: str
+    title: str
+    tagline: str
+    kind: str  # image_edit, video_fast, video_cinema_av, upscale_npu
+    lease_tier: str  # TIER_A_HOT, TIER_A_LOCK, TIER_B_CINEMA, NPU_PARALLEL
+    supports_resident_server: bool
+    supports_t2i: bool
+    supports_edit: bool
+    supports_i2v: bool
+    supports_t2v: bool
+    supports_native_audio: bool
+    vram_est_gb: float
+    default_steps: int
+    default_cfg: float
+    default_width: int
+    default_height: int
+    default_frames: int
+    default_fps: int
+    default_sampler: str
+    vae_format: str
+    files: tuple[WeightFileSpec, ...]
+
+    @property
+    def total_disk_mb(self) -> float:
+        return round(sum(f.size_mb for f in self.files), 1)
+
+
+# Official SHA-256-pinned native Windows Vulkan compute binaries (verified 2026-12-23)
+BINARY_MANIFEST: dict[str, dict[str, Any]] = {
+    "sd_vulkan": {
+        "title": "stable-diffusion.cpp Vulkan x64 (master-1292-3375dd8)",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1292-3375dd8/sd-master-3375dd8-bin-win-vulkan-x64.zip",
+        "sha256": "86280449883b490f11d5667e407e1555ba79f6ea86022885d10b987cb026dd00",
+        "size_mb": 31.3,
+        "binaries": ("sd-server.exe", "sd-cli.exe"),
+    },
+    "ffmpeg_win64": {
+        "title": "FFmpeg 8.1 Portable Win64 GPL",
+        "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-8.1.zip",
+        "sha256": "88098baedb067818b36f73490d9489b9c6dd6f532b28e3087b08127f87d8488b",
+        "size_mb": 187.9,
+        "binaries": ("ffmpeg.exe", "ffprobe.exe"),
+    },
+}
+
+
+# Curated zero-pickle (.gguf / .safetensors ONLY) model packs with verified Hugging Face LFS SHA-256 digests
+MODEL_PACKS: dict[str, ModelPackSpec] = {
+    "flux2_klein_turbo": ModelPackSpec(
+        pack_id="flux2_klein_turbo",
+        title="FLUX.2-klein-4B Turbo (Q8_0)",
+        tagline="2 to 4 second hot-resident 4-step T2I + native multi-reference image editing alongside Qwen4.",
+        kind="image_edit",
+        lease_tier="TIER_A_HOT",
+        supports_resident_server=True,
+        supports_t2i=True,
+        supports_edit=True,
+        supports_i2v=False,
+        supports_t2v=False,
+        supports_native_audio=False,
+        vram_est_gb=7.6,
+        default_steps=4,
+        default_cfg=1.0,
+        default_width=1024,
+        default_height=1024,
+        default_frames=1,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="flux2",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="flux-2-klein-4b-Q8_0.gguf",
+                url="https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q8_0.gguf",
+                sha256="0bba6951258ec8f92d51114a8fa13e66828297bfff58a738f52729b3ef66fa28",
+                size_mb=4101.4,
+            ),
+            WeightFileSpec(
+                role="llm",
+                filename="Qwen3-4B-Q4_K_M.gguf",
+                url="https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+                sha256="f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
+                size_mb=2381.6,
+            ),
+            WeightFileSpec(
+                role="vae",
+                filename="flux2-vae.safetensors",
+                url="https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+                sha256="d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5",
+                size_mb=320.6,
+            ),
+        ),
+    ),
+    "flux2_klein_lite": ModelPackSpec(
+        pack_id="flux2_klein_lite",
+        title="FLUX.2-klein-4B Lite (Q4_K_M)",
+        tagline="Ultra-compact 5.2 GB disk / 5.8 GB VRAM pack for fast laptops and tight storage.",
+        kind="image_edit",
+        lease_tier="TIER_A_HOT",
+        supports_resident_server=True,
+        supports_t2i=True,
+        supports_edit=True,
+        supports_i2v=False,
+        supports_t2v=False,
+        supports_native_audio=False,
+        vram_est_gb=5.8,
+        default_steps=4,
+        default_cfg=1.0,
+        default_width=1024,
+        default_height=1024,
+        default_frames=1,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="flux2",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="flux-2-klein-4b-Q4_K_M.gguf",
+                url="https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf",
+                sha256="0b25d143c8469b342bc5af3bce92b783bf6b0636d285f7b2f75e38af63af9a15",
+                size_mb=2483.7,
+            ),
+            WeightFileSpec(
+                role="llm",
+                filename="Qwen3-4B-Q4_K_M.gguf",
+                url="https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+                sha256="f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
+                size_mb=2381.6,
+            ),
+            WeightFileSpec(
+                role="vae",
+                filename="flux2-vae.safetensors",
+                url="https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+                sha256="d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5",
+                size_mb=320.6,
+            ),
+        ),
+    ),
+    "wan22_ti2v_fast": ModelPackSpec(
+        pack_id="wan22_ti2v_fast",
+        title="Wan 2.2 TI2V-5B Fast Video (Q4_K_M)",
+        tagline="1-click Image-to-Video & Text-to-Video (24fps) running Co-Resident while Qwen4 stays warm.",
+        kind="video_fast",
+        lease_tier="TIER_A_LOCK",
+        supports_resident_server=False,
+        supports_t2i=False,
+        supports_edit=False,
+        supports_i2v=True,
+        supports_t2v=True,
+        supports_native_audio=False,
+        vram_est_gb=13.5,
+        default_steps=20,
+        default_cfg=5.0,
+        default_width=832,
+        default_height=480,
+        default_frames=33,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="wan",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="Wan2.2-TI2V-5B-Q4_K_M.gguf",
+                url="https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF/resolve/main/Wan2.2-TI2V-5B-Q4_K_M.gguf",
+                sha256="95b19697b7f98e65b0a543640e9ca7b4dfec32e2a6e3731e8e10708be52655e2",
+                size_mb=3274.1,
+            ),
+            WeightFileSpec(
+                role="t5xxl",
+                filename="umt5-xxl-encoder-Q4_K_M.gguf",
+                url="https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf",
+                sha256="17cf97a5bbbc60a646d6105b832b6f657ce904a8a1ad970e4b59df0c67584a40",
+                size_mb=3485.8,
+            ),
+            WeightFileSpec(
+                role="vae",
+                filename="wan2.2_vae.safetensors",
+                url="https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors",
+                sha256="e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156",
+                size_mb=1344.1,
+            ),
+        ),
+    ),
+    "ltx2_cinema_av": ModelPackSpec(
+        pack_id="ltx2_cinema_av",
+        title="LTX-2 19B Cinema Video (Q4_0, Tier-B 64 GB)",
+        tagline="Cinema flagship video diffusion using 64 GB full-VRAM Lease Handoff with first/last frame morphing.",
+        kind="video_cinema_av",
+        lease_tier="TIER_B_CINEMA",
+        supports_resident_server=False,
+        supports_t2i=False,
+        supports_edit=False,
+        supports_i2v=True,
+        supports_t2v=True,
+        supports_native_audio=True,
+        vram_est_gb=28.0,
+        default_steps=20,
+        default_cfg=4.0,
+        default_width=1280,
+        default_height=720,
+        default_frames=49,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="auto",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="ltx-2-19b-dev-Q4_0.gguf",
+                url="https://huggingface.co/unsloth/LTX-2-GGUF/resolve/main/ltx-2-19b-dev-Q4_0.gguf",
+                sha256="21ee52f4c9644624e3324e63aa73aa343074000a04b7fa8ae7ce3210f126f4dc",
+                size_mb=10822.2,
+            ),
+        ),
+    ),
+}
+
+
+CAMERA_MOTION_PRESETS: dict[str, dict[str, str]] = {
+    "auto": {"label": "Auto Director", "directive": "natural cinematic camera movement with physically consistent lighting and subtle depth of field"},
+    "dolly_in": {"label": "Dolly In", "directive": "smooth cinematic slow dolly-in forward toward the subject, shallow depth of field, crisp optical parallax"},
+    "orbit_left": {"label": "Orbit Left", "directive": "fluid 35mm cinema camera orbiting slowly counter-clockwise around the subject, steady horizon, volumetric light sweep"},
+    "pan_right": {"label": "Pan Right", "directive": "smooth horizontal camera pan sweeping steadily to the right across the scene, crisp motion continuity"},
+    "aerial_pullback": {"label": "Drone Pullback", "directive": "sweeping aerial drone pullback ascending smoothly upward and backward to reveal the vast environment"},
+    "handheld_cinema": {"label": "Handheld Live", "directive": "subtle organic handheld documentary camera motion, realistic micro-breathing, natural bokeh shift"},
+    "slow_motion": {"label": "Ultra Slow-Mo", "directive": "dramatic high-frame-rate slow motion capture, floating atmospheric particles, fluid micro-physics"},
+    "static_breathe": {"label": "Living Still", "directive": "locked tripod camera frame while lighting, wind, reflections, clouds, and fine textures animate smoothly"},
+}
+
+
+def default_data_root() -> Path:
+    """Resolve user-local data root strictly outside git repositories."""
+    env_dir = os.environ.get("SYMBIOTE_IMAGINE_HOME", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    local_app = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_app:
+        return Path(local_app) / "SymbioteOS"
+    return Path.home() / ".symbiote_imagine"
+
+
+class ModelRegistry:
+    """Manages verified binary discovery, SHA-256-pinned downloads, and zero-pickle weight auditing."""
+
+    def __init__(
+        self,
+        *,
+        bin_dir: Path | None = None,
+        models_dir: Path | None = None,
+    ) -> None:
+        root = default_data_root()
+        self.bin_dir = Path(bin_dir) if bin_dir else (root / "bin" / "imagine")
+        env_models = os.environ.get("SYMBIOTE_IMAGINE_MODELS_DIR", "").strip()
+        self.models_dir = Path(models_dir) if models_dir else (Path(env_models) if env_models else (root / "models" / "imagine"))
+        self.bin_dir.mkdir(parents=True, exist_ok=True)
+        self.models_dir.mkdir(parents=True, exist_ok=True)
+        self._dl_lock = threading.Lock()
+        self._active_downloads: dict[str, dict[str, Any]] = {}
+
+    def find_binary(self, exe_name: str) -> Path | None:
+        local = self.bin_dir / exe_name
+        if local.is_file():
+            return local
+        if os.name != "nt" and exe_name.endswith(".exe"):
+            alt = self.bin_dir / exe_name[:-4]
+            if alt.is_file():
+                return alt
+        found = shutil.which(exe_name) or (shutil.which(exe_name[:-4]) if exe_name.endswith(".exe") else None)
+        return Path(found) if found else None
+
+    def binaries_status(self) -> dict[str, Any]:
+        sd_server = self.find_binary("sd-server.exe")
+        sd_cli = self.find_binary("sd-cli.exe")
+        ffmpeg = self.find_binary("ffmpeg.exe")
+        ffprobe = self.find_binary("ffprobe.exe")
+        return {
+            "bin_dir": str(self.bin_dir),
+            "sd_server": str(sd_server) if sd_server else None,
+            "sd_cli": str(sd_cli) if sd_cli else None,
+            "ffmpeg": str(ffmpeg) if ffmpeg else None,
+            "ffprobe": str(ffprobe) if ffprobe else None,
+            "vulkan_ready": bool(sd_server and sd_cli),
+            "video_mux_ready": bool(ffmpeg),
+        }
+
+    def weight_path(self, filename: str) -> Path:
+        p = safe_resolve_under(self.models_dir, filename)
+        return validate_safe_weight_path(p)
+
+    def resolve_pack_files(self, pack_id: str) -> dict[str, Path] | None:
+        spec = MODEL_PACKS.get(pack_id)
+        if not spec:
+            return None
+        resolved: dict[str, Path] = {}
+        for wf in spec.files:
+            p = self.weight_path(wf.filename)
+            if not p.is_file() or p.stat().st_size < 1024 * 1024:
+                return None
+            resolved[wf.role] = p
+        return resolved
+
+    def is_pack_installed(self, pack_id: str) -> bool:
+        return self.resolve_pack_files(pack_id) is not None
+
+    def pick_best_pack(self, mode: str) -> str | None:
+        m = str(mode or "image").strip().lower()
+        if m in ("image", "t2i", "edit", "img2img", "variation"):
+            for pid in ("flux2_klein_turbo", "flux2_klein_lite"):
+                if self.is_pack_installed(pid):
+                    return pid
+            return None
+        if m in ("video", "i2v", "t2v", "animate", "storyboard"):
+            for pid in ("wan22_ti2v_fast", "ltx2_cinema_av"):
+                if self.is_pack_installed(pid):
+                    return pid
+            return None
+        if m in ("cinema", "cinema_av", "audio_video", "flf2v"):
+            for pid in ("ltx2_cinema_av", "wan22_ti2v_fast"):
+                if self.is_pack_installed(pid):
+                    return pid
+            return None
+        return None
+
+    def scan_local_weights(self) -> dict[str, Any]:
+        safe_files: list[dict[str, Any]] = []
+        blocked_files: list[str] = []
+        for p in sorted(self.models_dir.glob("*")):
+            if not p.is_file():
+                continue
+            ext = p.suffix.lower()
+            if ext in FORBIDDEN_PICKLE_EXTS:
+                blocked_files.append(p.name)
+            elif ext in ALLOWED_WEIGHT_EXTS:
+                safe_files.append({
+                    "name": p.name,
+                    "ext": ext,
+                    "size_mb": round(p.stat().st_size / (1024 * 1024), 1),
+                })
+        return {"safe_files": safe_files, "blocked_pickle_files": blocked_files}
+
+    def disk_free_gb(self) -> float:
+        try:
+            usage = shutil.disk_usage(self.models_dir)
+            return round(usage.free / (1024 ** 3), 1)
+        except Exception:
+            return 0.0
+
+    def list_packs(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for pid, spec in MODEL_PACKS.items():
+            file_rows = []
+            installed_count = 0
+            for wf in spec.files:
+                p = self.weight_path(wf.filename)
+                exists = p.is_file() and p.stat().st_size >= 1024 * 1024
+                if exists:
+                    installed_count += 1
+                file_rows.append({
+                    "role": wf.role,
+                    "filename": wf.filename,
+                    "size_mb": wf.size_mb,
+                    "sha256_prefix": wf.sha256[:12],
+                    "installed": exists,
+                })
+            dl = self._active_downloads.get(pid)
+            out.append({
+                "pack_id": pid,
+                "title": spec.title,
+                "tagline": spec.tagline,
+                "kind": spec.kind,
+                "lease_tier": spec.lease_tier,
+                "supports_resident_server": spec.supports_resident_server,
+                "supports_t2i": spec.supports_t2i,
+                "supports_edit": spec.supports_edit,
+                "supports_i2v": spec.supports_i2v,
+                "supports_t2v": spec.supports_t2v,
+                "supports_native_audio": spec.supports_native_audio,
+                "vram_est_gb": spec.vram_est_gb,
+                "total_disk_mb": spec.total_disk_mb,
+                "installed": installed_count == len(spec.files),
+                "installed_files": installed_count,
+                "total_files": len(spec.files),
+                "files": file_rows,
+                "download": dl,
+            })
+        return out
+
+    def download_verified_file(
+        self,
+        url: str,
+        dest: Path,
+        expected_sha256: str,
+        *,
+        on_progress: Callable[[dict[str, Any]], None] | None = None,
+    ) -> dict[str, Any]:
+        """Download a file to .part, verify exact SHA-256 before atomic promotion."""
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.is_file():
+            cur_sha = sha256_file(dest)
+            if cur_sha == expected_sha256.lower():
+                if on_progress:
+                    on_progress({"file": dest.name, "status": "verified_cached", "pct": 100.0})
+                return {"ok": True, "cached": True, "path": str(dest), "sha256": cur_sha}
+
+        part = dest.with_suffix(dest.suffix + ".part")
+        req = urllib.request.Request(url, headers={"User-Agent": "SymbioteImagine/1.0"})
+        t0 = time.perf_counter()
+        downloaded = 0
+        total = 0
+        h = __import__("hashlib").sha256()
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            total = int(resp.headers.get("Content-Length") or 0)
+            last_emit = 0.0
+            with open(part, "wb") as fh:
+                while True:
+                    chunk = resp.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    h.update(chunk)
+                    downloaded += len(chunk)
+                    now = time.perf_counter()
+                    if on_progress and (now - last_emit >= 0.4 or downloaded == total):
+                        last_emit = now
+                        pct = round((downloaded / total) * 100.0, 1) if total > 0 else 0.0
+                        mb_s = round((downloaded / (1024 * 1024)) / max(0.05, now - t0), 1)
+                        on_progress({
+                            "file": dest.name,
+                            "status": "downloading",
+                            "downloaded_mb": round(downloaded / (1024 * 1024), 1),
+                            "total_mb": round(total / (1024 * 1024), 1),
+                            "pct": pct,
+                            "mb_s": mb_s,
+                        })
+
+        actual_sha = h.hexdigest().lower()
+        if actual_sha != expected_sha256.lower():
+            try:
+                part.unlink(missing_ok=True)
+            except Exception:
+                pass
+            raise ValueError(
+                f"SHA-256 verification failed for {dest.name}: expected {expected_sha256[:16]}..., got {actual_sha[:16]}..."
+            )
+        if dest.exists():
+            dest.unlink()
+        part.replace(dest)
+        if on_progress:
+            on_progress({"file": dest.name, "status": "verified", "pct": 100.0, "sha256": actual_sha[:16]})
+        return {
+            "ok": True,
+            "cached": False,
+            "path": str(dest),
+            "sha256": actual_sha,
+            "elapsed_s": round(time.perf_counter() - t0, 2),
+        }
+
+    def install_pack(
+        self,
+        pack_id: str,
+        *,
+        on_progress: Callable[[dict[str, Any]], None] | None = None,
+    ) -> dict[str, Any]:
+        spec = MODEL_PACKS.get(pack_id)
+        if not spec:
+            raise ValueError(f"Unknown model pack: {pack_id}")
+        with self._dl_lock:
+            if pack_id in self._active_downloads and self._active_downloads[pack_id].get("status") == "running":
+                return {"ok": False, "error": f"Pack '{pack_id}' is already downloading."}
+            self._active_downloads[pack_id] = {"status": "running", "pack_id": pack_id, "pct": 0.0, "file": ""}
+        results: list[dict[str, Any]] = []
+        try:
+            for idx, wf in enumerate(spec.files):
+                dest = self.weight_path(wf.filename)
+
+                def _cb(ev: dict[str, Any], _i: int = idx, _n: int = len(spec.files)) -> None:
+                    overall = round(((_i + (float(ev.get("pct", 0.0)) / 100.0)) / max(1, _n)) * 100.0, 1)
+                    st = dict(ev)
+                    st["pack_id"] = pack_id
+                    st["file_index"] = _i + 1
+                    st["file_count"] = _n
+                    st["overall_pct"] = overall
+                    self._active_downloads[pack_id] = {"status": "running", **st}
+                    if on_progress:
+                        on_progress(st)
+
+                r = self.download_verified_file(wf.url, dest, wf.sha256, on_progress=_cb)
+                results.append(r)
+            self._active_downloads[pack_id] = {"status": "done", "pack_id": pack_id, "overall_pct": 100.0}
+            return {"ok": True, "pack_id": pack_id, "files": results}
+        except Exception as exc:
+            self._active_downloads[pack_id] = {"status": "error", "pack_id": pack_id, "error": str(exc)}
+            raise
+
+    def install_binary_bundle(
+        self,
+        bundle_id: str,
+        *,
+        on_progress: Callable[[dict[str, Any]], None] | None = None,
+    ) -> dict[str, Any]:
+        spec = BINARY_MANIFEST.get(bundle_id)
+        if not spec:
+            raise ValueError(f"Unknown binary bundle: {bundle_id}")
+        zip_dest = self.bin_dir / f"{bundle_id}.zip"
+        dl = self.download_verified_file(spec["url"], zip_dest, spec["sha256"], on_progress=on_progress)
+        with zipfile.ZipFile(zip_dest, "r") as zf:
+            if bundle_id == "sd_vulkan":
+                for member in zf.namelist():
+                    if member.endswith("/") or ".." in member or member.startswith("/"):
+                        continue
+                    target = safe_resolve_under(self.bin_dir, Path(member).name)
+                    with zf.open(member) as src, open(target, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+            else:
+                wanted = set(spec["binaries"])
+                for member in zf.namelist():
+                    bn = Path(member).name
+                    if bn in wanted:
+                        target = safe_resolve_under(self.bin_dir, bn)
+                        with zf.open(member) as src, open(target, "wb") as dst:
+                            shutil.copyfileobj(src, dst)
+        try:
+            zip_dest.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return {"ok": True, "bundle_id": bundle_id, "sha256": dl["sha256"], "binaries": self.binaries_status()}

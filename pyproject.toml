@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "40.0.0"
-description = "SymbioteOS v40.0: Glass-Box Tri-Species Cognitive OS (Organ 68 Routing Meta-Observer & Decision Timeline, Organ 67 Container Self-Probe, Organ 66 Closed-Loop Critic, 50 TOPS AMD XDNA 2 NPU Organ 65, OVIP Proof Workbench) & Frameless Alienware Living Organism v6.0."
+version = "41.0.0"
+description = "SymbioteOS v41.0: Glass-Box Tri-Species Cognitive OS + Organ 69 Symbiote Imagine Studio (Standalone-First Vulkan FLUX.2 / Wan 2.2 / LTX-2 Local Neural Image, Edit & Video Studio + Chat-in-Flow) & Frameless Alienware Living Organism v6.0."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -39,9 +39,10 @@ dev = [
 
 [project.scripts]
 symbioteos = "symbioteos.cli:main"
+symbiote-imagine = "symbioteos.imagine_engine.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["symbioteos*"]
 
 [tool.setuptools.package-data]
-"symbioteos" = ["portal/*.html"]
+"symbioteos" = ["portal/*.html", "portal/*.css", "portal/*.js"]

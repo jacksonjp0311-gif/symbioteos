@@ -430,14 +430,14 @@
           </div>
 
           <div class="org-wave-dock">
-            <canvas id="bioWaveCanvas" width="760" height="216"></canvas>
+            <canvas id="bioWaveCanvas" width="760" height="236"></canvas>
             <div class="org-vital-row">
-              <span id="bioVitalLeft">Symbiosis: CONVERGED · Agree 100% · H16 d=0.00</span>
-              <span class="wave-legend">
-                <span class="wave-leg-item"><span class="wave-dot" style="background:var(--bio-a);box-shadow:0 0 6px var(--bio-a)"></span>Agree</span>
-                <span class="wave-leg-item"><span class="wave-dot" style="background:#f472b6"></span>Entropy</span>
-                <span class="wave-leg-item"><span class="wave-dot" style="background:#fbbf24"></span>Sheaf</span>
-                <span class="wave-leg-item"><span class="wave-dot" style="background:var(--bio-c)"></span>Drift</span>
+              <span id="bioVitalLeft">Symbiosis: CONVERGED · Agree -- · H16 d=0.32</span>
+              <span class="wave-legend" id="bioWaveLegend">
+                <button type="button" class="wave-leg-item" data-lane="agree" title="Click to isolate Agree / H^0 Consensus"><span class="wave-dot" style="background:#00f5c4;box-shadow:0 0 6px #00f5c4"></span>Agree <b id="wLegAgree">--</b></button>
+                <button type="button" class="wave-leg-item" data-lane="entropy" title="Click to isolate Token Entropy H_t"><span class="wave-dot" style="background:#f472b6;box-shadow:0 0 6px #f472b6"></span>Entropy <b id="wLegEnt">--</b></button>
+                <button type="button" class="wave-leg-item" data-lane="sheaf" title="Click to isolate Sheaf H^1 Tension"><span class="wave-dot" style="background:#fbbf24;box-shadow:0 0 6px #fbbf24"></span>Sheaf <b id="wLegSheaf">--</b></button>
+                <button type="button" class="wave-leg-item" data-lane="drift" title="Click to isolate Shift / Law 33 Drift"><span class="wave-dot" style="background:#a78bfa;box-shadow:0 0 6px #a78bfa"></span>Drift <b id="wLegDrift">--</b></button>
               </span>
             </div>
           </div>

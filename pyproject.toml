@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "36.2.0"
-description = "Hardened Glass-Box Endosymbiotic Cognitive OS (v36.0): Zero-Alloc L2 Mamba-370M CPU Fast Scan, Organ 61 Dataset Bias Forensics & Citation Guard, Organ 62 Autonomous Discovery Lab, Symbiotic Dropzone UI, Organ 60 Law 39 Active Inquiry & Law 38 Actuated Sheaf."
+version = "37.0.0"
+description = "SymbioteOS v37.0 (Cognitive Precision & Silicon Symbiosis): Hardened Organ 16 CAS, ProseClaimVerifier v2, Organ 63 Z13 Adaptive Power/Thermal Governor, z13-bench Roofline Auto-Tuner, L2 Mamba-370M CPU Fast Scan, Organ 61 Forensics & Organ 62 Discovery Lab."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

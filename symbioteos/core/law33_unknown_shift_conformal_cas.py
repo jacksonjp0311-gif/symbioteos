@@ -650,8 +650,27 @@ import itertools
 def _frac(x):
     return x if isinstance(x, Fraction) else Fraction(str(x))
 
+def _to_int_exact(x):
+    if isinstance(x, Fraction):
+        if x.denominator == 1:
+            return int(x.numerator)
+        raise ValueError(f"Expected exact integer, got Fraction {x}")
+    return int(x)
+
+def gcd_exact(*args):
+    return math.gcd(*(_to_int_exact(a) for a in args))
+
+def lcm_exact(*args):
+    return math.lcm(*(_to_int_exact(a) for a in args))
+
+def comb_exact(n, k):
+    return math.comb(_to_int_exact(n), _to_int_exact(k))
+
+def perm_exact(n, k=None):
+    return math.perm(_to_int_exact(n)) if k is None else math.perm(_to_int_exact(n), _to_int_exact(k))
+
 def modinv(a, m):
-    return pow(int(a), -1, int(m))
+    return pow(_to_int_exact(a), -1, _to_int_exact(m))
 
 def poly_eval(coeffs, x):
     acc = Fraction(0)
@@ -669,7 +688,7 @@ def det_exact(M):
         while piv < n and A[piv][i] == 0:
             piv += 1
         if piv == n:
-            return Fraction(0)
+            return 0
         if piv != i:
             A[i], A[piv] = A[piv], A[i]
             det = -det
@@ -678,10 +697,10 @@ def det_exact(M):
             fac = A[j][i] / A[i][i]
             for k in range(i, n):
                 A[j][k] -= fac * A[i][k]
-    return det
+    return int(det.numerator) if det.denominator == 1 else det
 
 def is_prime(n):
-    n = int(n)
+    n = _to_int_exact(n)
     if n < 2:
         return False
     if n in (2, 3):
@@ -698,7 +717,7 @@ def is_prime(n):
 isprime = is_prime
 
 def factorint(n):
-    n = int(n)
+    n = _to_int_exact(n)
     out = {}
     if n < 0:
         out[-1] = 1

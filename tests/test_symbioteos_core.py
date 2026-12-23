@@ -2297,7 +2297,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2"))
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2480,7 +2480,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3186,14 +3186,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert st["compression_pct"] > 50.0
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2"))
+    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2"))
+    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0"))
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
 
@@ -3315,14 +3315,14 @@ def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
     assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2"))
+    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0"))
     assert "Organ60ActiveInquiryEngine" in srv
     assert "self.mod_mamba.backbone(" in srv
     assert "detect_followup_offered_organ" in srv
     assert '"/api/inquiry/status"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2"))
+    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0"))
     assert "Organ60_ActiveInquiry" in html
     assert "ev === 'active_inquiry'" in html
     assert "inquiry-card" in html
@@ -3452,14 +3452,14 @@ def test_v36_organ62_discovery_lab_and_server_portal_wiring():
     assert 200 <= DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) <= 800
 
     srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2"))
+    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0"))
     assert "install_fast_mamba_cpu_scan" in srv
     assert '"/api/audit/dataset"' in srv
     assert '"/api/discovery/run"' in srv
     assert '"/api/discovery/templates"' in srv
 
     html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert any(v in html for v in ("v36.0", "v36.1", "v36.2"))
+    assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0"))
     assert "Organ61_DataBiasAudit" in html
     assert "Organ62_DiscoveryLab" in html
     assert "initSymbioticDropzone" in html
@@ -3541,11 +3541,195 @@ def test_v36_2_silent_launcher_parallel_boot_and_shutdown_wiring():
     assert "bootNucleus" in boot_html
 
     portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
-    assert "v36.2" in portal_html
+    assert "v37.0" in portal_html
     assert "shutdownServerClean" in portal_html
+    assert "bioState.mode === 'token_mri'" in portal_html
+    assert "bioState.mode === 'mri'" not in portal_html
     assert "natural_think_handoff" in srv
     assert "FAST_UNTHROTTLED" in srv and "HYBRID_THINK_HANDOFF" in srv
     assert "force_logprobs" in srv
+
+
+def test_v37_det_exact_int_coercion_and_test1_chain_executes_cleanly():
+    from symbioteos.core.law33_unknown_shift_conformal_cas import EXACT_CAS_PRELUDE
+    from symbioteos.core.ncpu_coprocessor import SandboxedPythonExecCoprocessor
+
+    org16 = SandboxedPythonExecCoprocessor(timeout_sec=5.0)
+    script = EXACT_CAS_PRELUDE + """
+S = sum(k**4 for k in range(1, 18))
+M = [[5, 2, 1, 3], [2, 7, 0, 1], [1, 3, 6, 2], [4, 1, 2, 9]]
+D = det_exact(M)
+assert isinstance(D, int) and not isinstance(D, bool)
+g = math.gcd(S, abs(D))
+inv = modinv(S // g, abs(D) // g)
+assert lcm_exact(Fraction(6, 1), Fraction(10, 1)) == 30
+assert comb_exact(Fraction(6, 1), Fraction(2, 1)) == 15
+assert perm_exact(Fraction(5, 1), Fraction(2, 1)) == 20
+D_frac = det_exact([[Fraction(1, 2), 0], [0, 1]])
+assert isinstance(D_frac, Fraction) and D_frac == Fraction(1, 2)
+print(f"S={S} D={D} g={g} inv={inv} rem={(S//g)*inv % (abs(D)//g)} fac={factorint(S+abs(D))}")
+"""
+    res = org16.execute_script(script)
+    assert res["ok"] is True, f"Organ 16 failed: {res}"
+    out = res["stdout"]
+    assert "S=327369 D=1164 g=3 inv=339 rem=1" in out
+    assert "{3: 1, 41: 1, 2671: 1}" in out
+
+    # Hard 256 KB child stdout cap prevents runaway print loops from spiking host RAM!
+    flood = org16.execute_script("print('A' * 350000)")
+    assert flood["ok"] is True
+    assert len(flood["stdout"]) <= 265000
+    assert "[ORGAN16_STDOUT_CAP:" in flood["stdout"]
+
+
+def test_v37_prose_claim_verifier_percent_ratios_and_list_mean_guard():
+    from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+
+    good_simpson = (
+        "Treatment A: Mild 81/90 = 9/10 = 90.00%, Severe 6/30 = 1/5 = 20.00%, Overall 87/120 = 29/40 = 72.50%.\n"
+        "Treatment B: Mild 28/30 = 14/15 = 93.33%, Severe 36/90 = 2/5 = 40.00%, Overall 64/120 = 8/15 = 53.33%."
+    )
+    a_good = ProseClaimVerifier.audit_prose(good_simpson)
+    assert a_good["ok"] is True and a_good["contradiction_count"] == 0, f"False positive on percentages: {a_good}"
+    assert a_good["verified_count"] >= 6
+
+    bad_pct = "Treatment A mild rate is 9/10 = 85.00%."
+    a_bad_pct = ProseClaimVerifier.audit_prose(bad_pct)
+    assert a_bad_pct["ok"] is False and a_bad_pct["contradiction_count"] == 1
+
+    # Strict % anchoring: trailing % later in sentence must NOT misclassify a decimal ratio as a %!
+    later_pct = "Claimed 9/10 = 0.85, which is 5% off."
+    a_later = ProseClaimVerifier.audit_prose(later_pct)
+    assert a_later["ok"] is False and a_later["contradiction_count"] == 1
+    assert "exact quotient is 0.900000" in a_later["contradictions"][0]["detail"]
+
+    dice_ctx = "A = [2, 2, 4, 4, 9, 9]\nB = [1, 1, 6, 6, 8, 8]\nC = [3, 3, 5, 5, 7, 7]"
+    bad_mean = "B's mean is highest (21/3 vs 20/3 for A and C)."
+    a_bad_mean = ProseClaimVerifier.audit_prose(bad_mean, context_text=dice_ctx)
+    assert a_bad_mean["ok"] is False and a_bad_mean["contradiction_count"] >= 1
+    assert any(c["kind"] == "LIST_MEAN_CONSISTENCY" for c in a_bad_mean["contradictions"])
+
+    good_mean = "A's mean is 5, and the mean of B is 5. The combined sum across both dice is 10."
+    a_good_mean = ProseClaimVerifier.audit_prose(good_mean, context_text=dice_ctx)
+    assert a_good_mean["ok"] is True and a_good_mean["contradiction_count"] == 0
+
+    # Middle-dot multiplication & LaTeX {,} thousands separators must pass with zero false positives!
+    latex_ok = "17\u00b718\u00b735\u00b7917/30 = 327,369 and 327369 + 1164 = 328{,}533."
+    a_ltx = ProseClaimVerifier.audit_prose(latex_ok)
+    assert a_ltx["ok"] is True and a_ltx["contradiction_count"] == 0, f"Middle-dot/LaTeX FP: {a_ltx}"
+
+
+def test_v37_organ63_hardware_governor_profiles_and_watchdog():
+    from symbioteos.core.organ63_hardware_governor import Organ63HardwareGovernor, read_active_power_plan
+
+    gov = Organ63HardwareGovernor(ram_watchdog_pct=92.0, toks_collapse_ratio=0.45)
+    ac_pol = gov.adapt_turn_policy(
+        base_budget=1024, is_formal_domain=False, thinking_mode="auto",
+        power_override={"on_ac": True, "battery_pct": 100, "charging": False},
+        ram_pct_override=40.0,
+    )
+    assert ac_pol["active_profile"] == "AC_TURBO" and ac_pol["adapted_budget"] == 1024 and ac_pol["allow_branch_prewarm"] is True
+
+    dc_casual = gov.adapt_turn_policy(
+        base_budget=1024, is_formal_domain=False, thinking_mode="auto",
+        power_override={"on_ac": False, "battery_pct": 65, "charging": False},
+        ram_pct_override=40.0,
+    )
+    assert dc_casual["active_profile"] == "BATTERY_ECO" and dc_casual["adapted_budget"] == 512 and dc_casual["allow_branch_prewarm"] is False
+
+    # Formal math NEVER loses reasoning budget on battery!
+    dc_formal = gov.adapt_turn_policy(
+        base_budget=1024, is_formal_domain=True, thinking_mode="auto",
+        power_override={"on_ac": False, "battery_pct": 65, "charging": False},
+        ram_pct_override=40.0,
+    )
+    assert dc_formal["active_profile"] == "BATTERY_ECO" and dc_formal["adapted_budget"] == 1024 and dc_formal["budget_adapted"] is False
+
+    # Zero-subprocess powrprof.dll active power plan probe
+    plan = read_active_power_plan()
+    assert isinstance(plan, str) and len(plan) > 0 and plan != "Unknown"
+
+    # Watchdog triggers on RAM >= 92%
+    wd_ram = gov.sample(power_override={"on_ac": True, "battery_pct": 100, "charging": False}, ram_pct_override=94.5)
+    assert wd_ram["active_profile"] == "PRE_CRASH_WATCHDOG" and wd_ram["watchdog_alert"] is True
+
+    # Per-regime isolation: slow FULL_SECURITY_MRI turns MUST NOT trigger false collapse vs AC FAST baseline!
+    for _ in range(3):
+        gov.observe_turn_performance(tok_s=48.0, logprobs_mode="FAST_UNTHROTTLED", on_ac=True)
+    gov.observe_turn_performance(tok_s=20.0, logprobs_mode="FULL_SECURITY_MRI", on_ac=True)
+    gov.observe_turn_performance(tok_s=19.0, logprobs_mode="FULL_SECURITY_MRI", on_ac=True)
+    calm_mri = gov.sample(power_override={"on_ac": True, "battery_pct": 100, "charging": False}, ram_pct_override=35.0)
+    assert calm_mri["watchdog_alert"] is False, f"False watchdog alarm across logprobs regimes: {calm_mri}"
+
+    # Same-regime collapse (FAST 48 -> 14 -> 12) DOES trigger watchdog!
+    gov.observe_turn_performance(tok_s=14.0, logprobs_mode="FAST_UNTHROTTLED", on_ac=True)
+    gov.observe_turn_performance(tok_s=12.0, logprobs_mode="FAST_UNTHROTTLED", on_ac=True)
+    wd_tok = gov.sample(power_override={"on_ac": True, "battery_pct": 100, "charging": False}, ram_pct_override=35.0)
+    assert wd_tok["active_profile"] == "PRE_CRASH_WATCHDOG" and wd_tok["watchdog_alert"] is True
+    assert gov.set_mode("BATTERY_ECO")["ok"] is True
+    assert gov.set_mode("AUTO")["ok"] is True
+    rcpt = gov.render_organ_receipt()
+    assert rcpt["verifier_status"] == "EXACT_VERIFIED" and rcpt["organ"] == "Organ63_HardwareGovernor"
+
+
+def test_v37_wiring_stdout_cap_law39_autoresolve_and_z13_bench(tmp_path):
+    import importlib.util
+
+    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert "[TRUNCATED:" in srv
+    assert "Organ63_HardwareGovernor" in srv
+    assert "/api/governor/status" in srv and "/api/governor/mode" in srv
+    assert "context_text=user_message" in srv
+
+    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert 'ic.dataset.action' in portal_html
+    assert '.inquiry-card[data-action="GROUNDING_VERIFY"]' in portal_html
+    assert "setGovernorMode" in portal_html
+    assert "pillPreview" in portal_html
+
+    bench_path = REPO_ROOT / "scripts" / "z13_roofline_bench.py"
+    assert bench_path.exists()
+    spec = importlib.util.spec_from_file_location("z13_roofline_bench", bench_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    rcpt = mod.build_signed_receipt({"schema": "test", "ok": True}, tmp_path / "r.json")
+    assert len(rcpt["receipt_sha256"]) == 64 and (tmp_path / "r.json").exists()
+
+
+def test_v37_1_transcript_fixes_no_distiller_leak_meta_turn_guard_and_self_manifest():
+    from symbioteos.core.law38_actuated_sheaf_branch import distill_sliding_history
+    from symbioteos.core.organ60_active_inquiry import Organ60ActiveInquiryEngine
+
+    # Fix 1: distill_sliding_history NEVER emits "[Distilled prior assistant]:" tag that Qwen4 can echo!
+    hist = []
+    for i in range(8):
+        hist.append({"role": "user", "content": f"Question {i}: " + ("long analytical discussion " * 18)})
+        hist.append({"role": "assistant", "content": f"Answer {i}: " + ("detailed architecture trace " * 18) + "\nFinal result: 42"})
+    dist, st = distill_sliding_history(hist, keep_recent_pairs=3, max_old_chars=220)
+    assert st["compression_pct"] > 50.0
+    assert all("[Distilled prior" not in m["content"] for m in dist)
+
+    # Fix 2: Organ 60 short meta-turns ("you got cut off", "why did your system just spike") stay DIRECT_FLOW!
+    o60 = Organ60ActiveInquiryEngine()
+    for meta_msg in ("you got cut off", "why did your system just spike on the end of that output", "continue"):
+        r = o60.analyze_turn(
+            user_message=meta_msg,
+            qwen_open_p=0.85,
+            mamba_open_p=0.82,
+            sheaf_energy=0.15,
+            ssm_shift=0.55,
+            h16_geodesic_dist=0.95,
+            structural_novelty=0.85,
+            register="ANALYTICAL",
+        )
+        assert r["action"] == "DIRECT_FLOW", f"Short meta turn falsely triggered {r['action']}: {meta_msg}"
+
+    # Fix 3: server.py injects verified self-manifest + PREV_TURN_DIAGNOSTIC + merges REFRAIN handoff (no consecutive user turns)
+    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert "VERIFIED_SELF_MANIFEST_v37.0" in srv
+    assert "PREV_TURN_DIAGNOSTIC" in srv
+    assert "kv_prefix_preserved" in srv
+    assert 'handoff_msgs[-1]["content"] =' in srv
 
 
 def test_v36_paper43_sealed_receipt_and_full_23_bundle_ovip_corpus_pass():

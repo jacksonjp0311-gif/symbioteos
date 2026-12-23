@@ -127,6 +127,21 @@ def cmd_install_desktop(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_bench(args: argparse.Namespace) -> int:
+    import sys
+    scripts_dir = str(REPO_ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import z13_roofline_bench
+    return int(z13_roofline_bench.run_cli([
+        "--mode", str(args.mode),
+        "--port", str(args.port),
+        *(["--stop-live"] if args.stop_live else []),
+        *(["--logprobs-only"] if args.logprobs_only else []),
+        *(["--output", str(args.output)] if args.output else []),
+    ]))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="symbioteos", description=f"SymbioteOS v{__version__} Glass-Box Cognitive OS")
     parser.add_argument("--version", action="version", version=f"SymbioteOS {__version__}")
@@ -186,6 +201,14 @@ def main(argv: list[str] | None = None) -> int:
     p_desk.add_argument("--port", type=int, default=8789)
     p_desk.add_argument("--name", default="SymbioteOS")
     p_desk.set_defaults(func=cmd_install_desktop)
+
+    p_bn = sub.add_parser("bench", help="Run Exclusive-GPU-safe z13-bench Strix Halo roofline & logprobs profiler")
+    p_bn.add_argument("--mode", choices=("quick", "full"), default="quick")
+    p_bn.add_argument("--port", type=int, default=8789)
+    p_bn.add_argument("--stop-live", action="store_true", help="Gracefully stop live SymbioteOS server before running llama-bench")
+    p_bn.add_argument("--logprobs-only", action="store_true", help="Run non-disruptive top_logprobs=0/2/5 speed micro-benchmark against live llama-server")
+    p_bn.add_argument("--output", default=None)
+    p_bn.set_defaults(func=cmd_bench)
 
     args = parser.parse_args(argv)
     if not args.cmd:

@@ -165,7 +165,7 @@ def _safe_eval_exact_expr(expr: str) -> Fraction | None:
     # Reject decimals/floats (prone to intentional rounding in prose) or variable names
     if "." in s or re.search(r"[A-Za-z_]", s):
         return None
-    s = s.replace(",", "").replace("^", "**").replace("\u00d7", "*").replace("\u2212", "-")
+    s = s.replace("{,}", "").replace(",", "").replace("^", "**").replace("\u00d7", "*").replace("\u00b7", "*").replace("\u22c5", "*").replace("\u2212", "-")
     if not re.fullmatch(r"[0-9\s\+\-\*/\(\)]+", s):
         return None
     try:
@@ -268,14 +268,32 @@ def _sigma_exact(n: int) -> int | None:
 _DIV_DECIMAL_RE = re.compile(
     r"(?<![A-Za-z0-9_\.])(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:\.\.\.)?\s*/\s*"
     r"(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:\.\.\.)?\s*=\s*"
-    r"(\d{1,3}(?:,\d{3})*\.\d+|\d+\.\d+)(?!\s*(?:%|e[+-]?\d))"
+    r"(\d{1,3}(?:,\d{3})*\.\d+|\d+\.\d+|\d{1,3}(?:,\d{3})*(?=\s*(?:%|percent\b)))(?![\d\.])"
+    r"(\s*%|\s*percent\b)?(?!\s*e[+-]?\d)",
+    re.I,
+)
+
+_LIST_DEF_RE = re.compile(
+    r"\b([A-Za-z][A-Za-z0-9_]{0,12})\s*=\s*\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?){1,31})\s*\]"
+)
+
+_LIST_MEAN_HIGHEST_RE = re.compile(
+    r"\b([A-Za-z][A-Za-z0-9_]{0,12})(?:'s)?\s+(?:mean|average)\s+is\s+(?:the\s+)?(highest|largest|greatest|lowest|smallest)\b",
+    re.I,
+)
+
+_LIST_MEAN_VAL_RE = re.compile(
+    r"(?:\b([A-Za-z][A-Za-z0-9_]{0,12})(?:'s)?\s+(?:mean|average)\s+(?:is|=|equals)\s*(?:highest\s*\(|lowest\s*\()?"
+    r"|\b(?:mean|average)\s+of\s+([A-Za-z][A-Za-z0-9_]{0,12})\s+(?:is|=|equals)\s*)"
+    r"(-?\d+(?:\.\d+)?(?:\s*/\s*\d+)?)",
+    re.I,
 )
 
 _TABLE_ROW_RE = re.compile(r"^\s*\|(.+)\|\s*$")
 
 
 _EXACT_EQ_RE = re.compile(
-    r"(?<![A-Za-z0-9_~≈\.])(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7]\s*\d+(?:,\d{3})*)+)\s*=\s*(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7]\s*\d+(?:,\d{3})*)*)(?![A-Za-z0-9_%/\^\+\-\*]|\.\d)"
+    r"(?<![A-Za-z0-9_~≈\.\u00b7\u22c5])(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7\u00b7\u22c5]\s*\d+(?:,\d{3})*)+)\s*=\s*(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7\u00b7\u22c5]\s*\d+(?:,\d{3})*)*)(?![A-Za-z0-9_%/\^\+\-\*\u00b7\u22c5,\{]|\.\d)"
 )
 
 
@@ -287,11 +305,12 @@ class ProseClaimVerifier:
     """
 
     @classmethod
-    def audit_prose(cls, prose_text: str, *, max_claims: int = 24) -> dict[str, Any]:
+    def audit_prose(cls, prose_text: str, *, context_text: str = "", max_claims: int = 24) -> dict[str, Any]:
         t0 = time.perf_counter()
         raw = str(prose_text or "")
         # Strip inline glow tags and markdown bold/code formatting WITHOUT touching multiplication `*`!
         txt = re.sub(r"\[glow:[a-z]+\]|\[/glow\]", "", raw, flags=re.I)
+        txt = txt.replace("{,}", ",")
         txt = re.sub(r"\*\*|__|`|(?<!\w)\*(?=[A-Za-z])|(?<=[A-Za-z])\*(?!\w)", "", txt)
         # Exclude fenced code blocks (may contain intentional examples or partial snippets)
         txt = re.sub(r"```[\s\S]*?```", " ", txt)
@@ -482,7 +501,7 @@ class ProseClaimVerifier:
             if not ok:
                 contradictions.append(rec)
 
-        # 5. Division / ratio consistency guard (catches e.g. 3,483,648 / 3,337,494 = 0.9992 when true = 1.0438)
+        # 5. Division / ratio & percentage consistency guard (handles both decimal ratios and % rates cleanly!)
         for m in _DIV_DECIMAL_RE.finditer(txt):
             if len(checked) >= max_claims:
                 break
@@ -494,27 +513,121 @@ class ProseClaimVerifier:
                 continue
             if den <= 0 or not (math.isfinite(num) and math.isfinite(den) and math.isfinite(claimed)):
                 continue
+            is_pct = bool(m.group(4))
             true_ratio = num / den
-            rel_err = abs(true_ratio - claimed) / max(1e-9, abs(true_ratio))
-            wrong_side_of_one = ((true_ratio > 1.005 and claimed < 1.0) or (true_ratio < 0.995 and claimed > 1.0))
-            ok = (not wrong_side_of_one) and (rel_err <= 0.02 or abs(true_ratio - claimed) <= 0.015)
-            key = f"div:{m.group(1)}/{m.group(2)}={m.group(3)}"
-            if key in seen_keys:
-                continue
-            seen_keys.add(key)
-            rec = {
-                "kind": "DIVISION_CONSISTENCY",
-                "claim": m.group(0)[:120],
-                "ok": ok,
-                "detail": (
-                    f"Verified ratio {m.group(1)} / {m.group(2)} ~ {true_ratio:.6g}."
-                    if ok
-                    else f"Claimed {m.group(1)} / {m.group(2)} = {claimed}, but exact quotient is {true_ratio:.6f}."
-                ),
-            }
+            if is_pct:
+                expected_pct = true_ratio * 100.0
+                ok = abs(expected_pct - claimed) <= max(0.15, abs(expected_pct) * 0.005)
+                key = f"divpct:{m.group(1)}/{m.group(2)}={m.group(3)}%"
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                rec = {
+                    "kind": "DIVISION_CONSISTENCY",
+                    "claim": m.group(0)[:120],
+                    "ok": ok,
+                    "detail": (
+                        f"Verified percentage {m.group(1)} / {m.group(2)} = {expected_pct:.2f}%."
+                        if ok
+                        else f"Claimed {m.group(1)} / {m.group(2)} = {claimed:g}%, but exact percentage is {expected_pct:.2f}%."
+                    ),
+                }
+            else:
+                rel_err = abs(true_ratio - claimed) / max(1e-9, abs(true_ratio))
+                wrong_side_of_one = ((true_ratio > 1.005 and claimed < 1.0) or (true_ratio < 0.995 and claimed > 1.0))
+                ok = (not wrong_side_of_one) and (rel_err <= 0.02 or abs(true_ratio - claimed) <= 0.015)
+                key = f"div:{m.group(1)}/{m.group(2)}={m.group(3)}"
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                rec = {
+                    "kind": "DIVISION_CONSISTENCY",
+                    "claim": m.group(0)[:120],
+                    "ok": ok,
+                    "detail": (
+                        f"Verified ratio {m.group(1)} / {m.group(2)} ~ {true_ratio:.6g}."
+                        if ok
+                        else f"Claimed {m.group(1)} / {m.group(2)} = {claimed}, but exact quotient is {true_ratio:.6f}."
+                    ),
+                }
             checked.append(rec)
             if not ok:
                 contradictions.append(rec)
+
+        # 5b. Explicit list mean / comparative mean guard (catches prose slips like "B's mean is highest (21/3)" when all means equal 5.0!)
+        defined_lists: dict[str, list[Fraction]] = {}
+        scan_src = f"{context_text}\n{txt}" if context_text else txt
+        for lm in _LIST_DEF_RE.finditer(scan_src):
+            lname = lm.group(1)
+            raw_items = [s.strip() for s in lm.group(2).split(",") if s.strip()]
+            try:
+                vals = [Fraction(s) for s in raw_items]
+            except Exception:
+                continue
+            if len(vals) >= 2:
+                defined_lists[lname] = vals
+        if defined_lists:
+            exact_means = {k: (sum(vs, Fraction(0)) / len(vs)) for k, vs in defined_lists.items()}
+            for vm in _LIST_MEAN_VAL_RE.finditer(txt):
+                if len(checked) >= max_claims:
+                    break
+                lname = vm.group(1) or vm.group(2)
+                if not lname or lname not in exact_means:
+                    continue
+                val_str = vm.group(3).replace(" ", "")
+                try:
+                    claimed_m = Fraction(val_str)
+                except Exception:
+                    continue
+                true_m = exact_means[lname]
+                ok = abs(float(true_m) - float(claimed_m)) <= 0.015
+                key = f"lmean:{lname}:{val_str}"
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                rec = {
+                    "kind": "LIST_MEAN_CONSISTENCY",
+                    "claim": vm.group(0)[:120],
+                    "ok": ok,
+                    "detail": (
+                        f"Verified exact mean of {lname} = {true_m} ({float(true_m):.4g})."
+                        if ok
+                        else f"Claimed mean of {lname} is {val_str} ({float(claimed_m):.4g}), but exact mean of {lname} is {true_m} ({float(true_m):.4g})."
+                    ),
+                }
+                checked.append(rec)
+                if not ok:
+                    contradictions.append(rec)
+            if len(exact_means) >= 2:
+                for hm in _LIST_MEAN_HIGHEST_RE.finditer(txt):
+                    if len(checked) >= max_claims:
+                        break
+                    lname = hm.group(1)
+                    superl = hm.group(2).lower()
+                    if lname not in exact_means:
+                        continue
+                    my_m = exact_means[lname]
+                    others = {k: v for k, v in exact_means.items() if k != lname}
+                    want_high = superl in ("highest", "largest", "greatest")
+                    ok = all(my_m > ov for ov in others.values()) if want_high else all(my_m < ov for ov in others.values())
+                    key = f"lmean_cmp:{lname}:{superl}"
+                    if key in seen_keys:
+                        continue
+                    seen_keys.add(key)
+                    all_summary = ", ".join(f"{k}={v}" for k, v in exact_means.items())
+                    rec = {
+                        "kind": "LIST_MEAN_CONSISTENCY",
+                        "claim": hm.group(0)[:120],
+                        "ok": ok,
+                        "detail": (
+                            f"Verified {lname}'s mean is strictly {superl} ({all_summary})."
+                            if ok
+                            else f"Claimed {lname}'s mean is {superl}, but exact means are: {all_summary}."
+                        ),
+                    }
+                    checked.append(rec)
+                    if not ok:
+                        contradictions.append(rec)
 
         # 6. Markdown table prime-factorization & sigma(n) consistency guard
         table_has_sigma = False

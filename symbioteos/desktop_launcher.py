@@ -257,7 +257,7 @@ def _start_server_silently(port: int = 8789, mamba_model: str = "state-spaces/ma
     except Exception:
         pass
     log_f = open(log_path, "a", encoding="utf-8")
-    log_f.write(f"\n=== SymbioteOS v36.2 Silent Boot ({time.strftime('%Y-%m-%d %H:%M:%S')}) port={port} ===\n")
+    log_f.write(f"\n=== SymbioteOS v37.0 Silent Boot ({time.strftime('%Y-%m-%d %H:%M:%S')}) port={port} ===\n")
     log_f.flush()
     proc = subprocess.Popen(
         [runner, "-m", "symbioteos.cli", "serve", "--port", str(port), "--mamba-model", mamba_model],
@@ -389,7 +389,7 @@ def install_desktop_shortcut(port: int = 8789, name: str = "SymbioteOS") -> dict
             f"$sc.Arguments = '-m symbioteos.cli launch --port {int(port)}'; "
             f"$sc.WorkingDirectory = '{str(REPO_ROOT).replace(chr(39), chr(39)*2)}'; "
             f"$sc.IconLocation = '{str(icon_p).replace(chr(39), chr(39)*2)},0'; "
-            "$sc.Description = 'SymbioteOS v36.2 | Silent Scientific Truth Engine & Cognitive OS'; "
+            "$sc.Description = 'SymbioteOS v37.0 | Silent Cognitive Precision & Silicon Symbiosis OS'; "
             "$sc.WindowStyle = 7; "
             "$sc.Save()"
         )

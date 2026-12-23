@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SymbioteOS v36.2 | Scientific Truth Engine: Silent Parallel Boot, L2 Mamba Scan, Organ 61 &amp; Organ 62</title>
+<title>SymbioteOS v37.0 | Cognitive Precision &amp; Silicon Symbiosis: Organ 63 Z13 Governor, Hardened CAS, L2 Mamba Scan &amp; Truth Engine</title>
 <link rel="icon" href="/favicon.ico" />
 <style>
   :root, [data-theme="obsidian"] {
@@ -1174,7 +1174,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v36.2</span>
+        <span class="brand-ver" id="brandVerBadge">v37.0</span>
       </div>
     </div>
 
@@ -3988,7 +3988,7 @@ async function sendMessage() {
   try {
     const resp = await fetch('/api/chat_stream', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text, history, thinking_mode: thinkMode, force_logprobs: (typeof bioState !== 'undefined' && bioState.mode === 'mri') }),
+      body: JSON.stringify({ message: text, history, thinking_mode: thinkMode, force_logprobs: (typeof bioState !== 'undefined' && bioState.mode === 'token_mri') }),
       signal: currentAbort.signal,
     });
     const reader = resp.body.getReader(), decoder = new TextDecoder();
@@ -4056,6 +4056,19 @@ async function sendMessage() {
           if (payload.verifier_status === 'EXACT_VERIFIED') {
             turnReceipts.push(`${payload.organ}=${String(payload.exact_value || '').slice(0, 80)}`);
             if (cogBox) cogBox.classList.add('verified');
+            // v37.0: Auto-resolve any stale Law 39 GROUNDING_VERIFY banner once exact CPU verification succeeds!
+            if (visualSlot) {
+              visualSlot.querySelectorAll('.inquiry-card[data-action="GROUNDING_VERIFY"]').forEach((ic) => {
+                ic.style.opacity = '0.72';
+                ic.style.borderColor = 'rgba(0, 255, 157, 0.32)';
+                const badge = ic.querySelector('.inquiry-head .pill');
+                if (badge) { badge.className = 'pill GREEN'; badge.textContent = 'VERIFIED'; }
+                const actRow = ic.querySelector('.inquiry-actions');
+                if (actRow) actRow.remove();
+                const msgDiv = ic.querySelector('.inquiry-msg');
+                if (msgDiv) msgDiv.textContent = `Resolved by ${payload.organ} exact CPU verification receipt.`;
+              });
+            }
           }
           if (lastTelemetry) {
             lastTelemetry.active_organ = payload.organ;
@@ -4072,15 +4085,18 @@ async function sendMessage() {
             let node = cogSpine.querySelector(`.spine-node[data-hop="${payload.hop || 1}"]`);
             if (!node) { node = document.createElement('div'); cogSpine.appendChild(node); }
             const origPayload = node.dataset.payload || '';
+            const rawExact = String(payload.exact_value || '');
+            const pillPreview = rawExact.length > 360 ? (rawExact.slice(0, 360) + ' ... [click to expand]') : rawExact;
+            const detailPreview = rawExact.length > 3200 ? (rawExact.slice(0, 2400) + '\n... [display capped] ...\n' + rawExact.slice(-600)) : rawExact;
             node.className = `spine-node ${nCls}`;
             node.innerHTML =
               `<div class="spine-pill" title="Click to inspect verified organ code &amp; Merkle receipt">` +
                 `<span>Hop #${payload.hop || 1} · <strong>${escHtml(payload.organ)}</strong></span>` +
-                `<span class="spine-val">${escHtml(String(payload.exact_value || ''))}</span>` +
+                `<span class="spine-val">${escHtml(pillPreview)}</span>` +
                 `<span class="pill ${stCls}">${escHtml(payload.verifier_status)}</span>` +
               `</div>` +
               `<div class="spine-detail">` +
-                `<div><strong>Exact Result:</strong> <code style="color:#86efac">${escHtml(payload.exact_value)}</code></div>` +
+                `<div><strong>Exact Result:</strong> <code style="color:#86efac;white-space:pre-wrap;word-break:break-word">${escHtml(detailPreview)}</code></div>` +
                 (origPayload ? `<div style="margin-top:4px"><strong>Input:</strong> <code style="color:#c4b5fd">${escHtml(origPayload.slice(0, 320))}</code></div>` : '') +
                 `<div style="color:var(--muted);margin-top:4px">Merkle Root: ${escHtml(String(payload.dag_root || '').slice(0, 16))} | Hops: ${payload.dag_hops}</div>` +
               `</div>`;
@@ -4142,6 +4158,7 @@ async function sendMessage() {
           if (payload && payload.action && payload.action !== 'DIRECT_FLOW' && Array.isArray(payload.quick_actions) && payload.quick_actions.length) {
             const ic = document.createElement('div');
             ic.className = 'inquiry-card';
+            ic.dataset.action = String(payload.action || '');
             const btnsHtml = payload.quick_actions.map((qa, qi) =>
               `<button type="button" class="inquiry-btn" data-qidx="${qi}">${escHtml(qa.label)}</button>`
             ).join('');
@@ -4150,7 +4167,7 @@ async function sendMessage() {
                 `<span>Law 39 Active Inquiry · ${escHtml(payload.dominant_label || payload.dominant_axis || 'Inquiry')}</span>` +
                 `<span class="pill SPEED">${escHtml(payload.action)}</span>` +
               `</div>` +
-              `<div>${escHtml(payload.human_summary || '')}</div>` +
+              `<div class="inquiry-msg">${escHtml(payload.human_summary || '')}</div>` +
               `<div class="inquiry-actions">${btnsHtml}</div>`;
             ic.querySelectorAll('.inquiry-btn').forEach((bEl) => {
               bEl.addEventListener('click', () => {
@@ -5426,6 +5443,8 @@ async function refreshPulseLens() {
     const o60Ax = o60Last.axes || { intent: 0, grounding: 0, framing: 0, integrity: 0 };
     const o61 = d.organ61_auditor || {};
     const o62 = d.organ62_lab || {};
+    const o63 = d.organ63_governor || {};
+    const o63Pf = o63.last_preflight_ms || {};
     const fm = d.fast_mamba_scan || {};
     const oc = d.outcome_calibration || {};
     const hd = d.history_distill || {};
@@ -5444,7 +5463,18 @@ async function refreshPulseLens() {
           `</div>`
         ).join('')
       : `<div style="color:var(--muted)">No pending patch proposals (zero silent disk writes).</div>`;
+    const govPillCls = o63.watchdog_alert ? 'RED' : (o63.active_profile === 'BATTERY_ECO' ? 'YELLOW' : 'GREEN');
+    const govBatTxt = o63.battery_pct != null ? `${o63.battery_pct}%` : 'AC';
+    const govModes = ['AUTO', 'AC_TURBO', 'BATTERY_ECO', 'SAFE_GUARD'].map((gm) =>
+      `<button type="button" class="ghost-btn" data-govmode="${gm}" style="padding:2px 7px;font-size:10px;${o63.mode_override === gm ? 'border-color:var(--bio-a);color:var(--bio-a)' : ''}">${gm.replace('_', ' ')}</button>`
+    ).join('');
     body.innerHTML =
+      `<div class="pulse-card">` +
+        `<h4><span>Organ 63 Z13 Power &amp; Thermal Governor</span><span class="pill ${govPillCls}">${escHtml(o63.active_profile || 'AC_TURBO')}</span></h4>` +
+        `<div>Power: <strong>${escHtml(o63.power_label || 'AC POWER')}</strong> (${escHtml(govBatTxt)}) | Plan: <strong>${escHtml(o63.power_plan || '--')}</strong> | Watchdog: <strong>${o63.watchdog_alert ? escHtml((o63.watchdog_reasons || []).join(', ')) : 'CALM'}</strong></div>` +
+        `<div>Decode Baseline: AC <strong>${o63.ac_baseline_tok_s ?? '--'}</strong> / DC <strong>${o63.dc_baseline_tok_s ?? '--'}</strong> tok/s | Pre-flight Overlap: Mamba ${o63Pf.mamba_ms ?? '--'}ms || Qwen4 Emb ${o63Pf.qwen4_emb_ms ?? '--'}ms (saved ${o63Pf.overlap_saved_ms ?? 0}ms)</div>` +
+        `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;align-items:center"><span style="color:var(--muted)">Mode:</span>${govModes}</div>` +
+      `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Pegasus Host Monitor</span><span class="pill ${m.llama_server_running ? 'GREEN' : 'RED'}">llama ${m.llama_server_running ? 'UP' : 'DOWN'}</span></h4>` +
         `<div>RAM Free: <strong>${m.ram_free_gb ?? '--'} / ${m.ram_total_gb ?? '--'} GB</strong> (${ramPct.toFixed(0)}% used)</div>` +
@@ -5487,6 +5517,9 @@ async function refreshPulseLens() {
         `<div>Tool Calls: ${peg.tool_calls_total ?? 0} | Jail Blocks: ${peg.jail_blocks_total ?? 0} | SHA: ${escHtml(String(gen.active_sha256 || '').slice(0, 12))}</div>` +
         propHtml +
       `</div>`;
+    body.querySelectorAll('[data-govmode]').forEach((btn) => {
+      btn.addEventListener('click', () => setGovernorMode(btn.dataset.govmode || 'AUTO'));
+    });
   } catch (e) {
     body.innerHTML = `<div class="pulse-card">Pulse telemetry error: ${escHtml(e.message || 'offline')}</div>`;
   }
@@ -7229,6 +7262,17 @@ function drawBioWaveform(t) {
   }
 
   ctx.restore();
+}
+
+async function setGovernorMode(mode) {
+  try {
+    await fetch('/api/governor/mode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode }),
+    });
+    refreshPulseLens();
+  } catch (_) {}
 }
 
 async function shutdownServerClean() {

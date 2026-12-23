@@ -441,6 +441,35 @@ def _run_sandbox():
             if root_m not in _allowed_mod_keys and mod_name not in _internal_mod_keys:
                 raise PermissionError(f"Organ 16 kernel audit hook blocked import '{mod_name}'")
 
+    if mode == "script":
+        class _BoundedStdout:
+            def __init__(self, real_out, max_bytes=262144):
+                self._out = real_out
+                self._rem = int(max_bytes)
+                self._cut = False
+            def write(self, s):
+                if not isinstance(s, str):
+                    s = str(s)
+                if self._rem <= 0:
+                    if not self._cut:
+                        self._cut = True
+                        self._out.write("\n[ORGAN16_STDOUT_CAP: exceeded 256 KB limit; remaining output suppressed]\n")
+                    return len(s)
+                enc_len = len(s.encode("utf-8", errors="replace"))
+                if enc_len <= self._rem:
+                    self._rem -= enc_len
+                    self._out.write(s)
+                    return len(s)
+                chunk = s[:max(0, self._rem)]
+                self._rem = 0
+                self._cut = True
+                self._out.write(chunk)
+                self._out.write("\n[ORGAN16_STDOUT_CAP: exceeded 256 KB limit; remaining output suppressed]\n")
+                return len(s)
+            def flush(self):
+                self._out.flush()
+        sys.stdout = _BoundedStdout(sys.stdout, 262144)
+
     # Scrub __main__ globals before arming hook & executing untrusted code
     _g = globals()
     for _gk in list(_g.keys()):

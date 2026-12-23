@@ -392,16 +392,16 @@ def distill_sliding_history(
             out.append({"role": role, "content": content})
             new_old_chars += len(content)
             continue
-        # Extract first crisp sentence + any verified numeric/organ conclusion line
+        # Emit clean plain summary WITHOUT any bracketed prefix tag (prevents Qwen4 echoing "[Distilled prior assistant]:"!)
         lines = [ln.strip() for ln in content.splitlines() if ln.strip() and not ln.strip().startswith("```")]
-        first = lines[0][:120] if lines else content[:120]
+        first = lines[0][:140] if lines else content[:140]
         tail_key = ""
         for ln in reversed(lines[1:]):
             if any(k in ln.lower() for k in ("final", "verified", "result", "answer", "total", "bottom line", "=")):
-                tail_key = ln[:90]
+                tail_key = ln[:75]
                 break
-        compact = f"[Distilled prior {role}]: {first}" + (f" | {tail_key}" if tail_key else "")
-        compact = compact[:max_old_chars]
+        compact = first + (f" | {tail_key}" if tail_key else "")
+        compact = compact[:max_old_chars].rstrip()
         out.append({"role": role, "content": compact})
         new_old_chars += len(compact)
 

@@ -284,6 +284,18 @@ class Organ60ActiveInquiryEngine:
 
         # Decide active inquiry posture (Law 39)
         reg_u = str(register or "ANALYTICAL").upper()
+        words_u = re.findall(r"[A-Za-z0-9']+", str(user_message or ""))
+        is_short_meta_turn = (
+            len(words_u) <= 5
+            or (
+                len(words_u) <= 14
+                and bool(re.search(
+                    r"\b(cut\s*off|cutoff|truncated|spike|spiked|continue|keep\s+going|go\s+on|finish\s+that|what\s+happened|try\s+again|say\s+that\s+again)\b",
+                    str(user_message or ""),
+                    re.I,
+                ))
+            )
+        )
         if decomp["axes"]["integrity"] >= 0.65:
             action = "INTEGRITY_LOCK"
         elif reg_u == "CASUAL" and not asym_escalated and dom_score < 0.65:
@@ -294,6 +306,8 @@ class Organ60ActiveInquiryEngine:
             action = "GROUNDING_VERIFY"
         elif dom == "intent":
             action = "INTENT_CLARIFY"
+        elif is_short_meta_turn and not asym_escalated:
+            action = "DIRECT_FLOW"
         else:
             action = "FRAMING_ANCHOR"
 

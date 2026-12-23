@@ -1,4 +1,4 @@
-"""SymbioteOS v36.0: Hardened Glass-Box Endosymbiotic Cognitive OS (The Scientific Truth Engine: Zero-Alloc L2-Resident TorchScript Mamba-370M CPU Fast Scan, Organ 61 Deterministic Dataset Bias & Unverified-Citation Auditor, Organ 62 Autonomous Discovery Lab with Portable OVIP Briefs, Drag-and-Drop Symbiotic Dropzone UI, Organ 60 Law 39 Active Inquiry, Law 38 Actuated Sheaf, H^16 Episodic Recall & Organ 59 Branch Predictor)."""
+"""SymbioteOS v37.0: Cognitive Precision & Silicon Symbiosis (Hardened Organ 16 CAS & Bounded Stdout, ProseClaimVerifier v2 with % & List-Mean Audit, Law 39 Auto-Resolution, Organ 63 Z13 Adaptive Power/Thermal Governor, z13-bench Roofline Profiler, L2-Resident Mamba-370M CPU Fast Scan, Organ 61 Data Forensics & Organ 62 Discovery Lab)."""
 
-__version__ = "36.2.0"
+__version__ = "37.0.0"
 __all__ = ["__version__"]

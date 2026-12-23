@@ -1,0 +1,75 @@
+{
+  "schema": "symbioteos.z13_roofline.v1",
+  "timestamp_utc": "2026-12-23T08:43:32Z",
+  "mode": "logprobs_microbench",
+  "hardware_snapshot": {
+    "organ": "Organ63_HardwareGovernor",
+    "mode_override": "AUTO",
+    "active_profile": "BATTERY_ECO",
+    "on_ac": false,
+    "power_label": "BATTERY DC",
+    "battery_pct": 66,
+    "charging": false,
+    "power_plan": "Turbo",
+    "power_plan_source": "win32_powrprof_ctypes",
+    "ram_used_pct": 51.7,
+    "ram_free_gb": 30.73,
+    "ram_total_gb": 63.65,
+    "cpu_pct": 0.0,
+    "ac_baseline_tok_s": null,
+    "dc_baseline_tok_s": null,
+    "regime_baselines_tok_s": {
+      "ac_fast": null,
+      "ac_mri": null,
+      "dc_fast": null,
+      "dc_mri": null
+    },
+    "last_tok_s": null,
+    "low_toks_streak": 0,
+    "watchdog_alert": false,
+    "watchdog_reasons": [],
+    "allow_sleep_consolidation": false,
+    "allow_branch_prewarm": false,
+    "casual_budget_cap": 512,
+    "ui_poll_ms": 25000,
+    "last_preflight_ms": {},
+    "turns_observed": 0,
+    "eco_adaptations_total": 0,
+    "watchdog_alerts_total": 0,
+    "gpu_vram_mb": 0.0
+  },
+  "logprobs_microbench": {
+    "ok": true,
+    "llama_port": 18790,
+    "runs": [
+      {
+        "top_logprobs": 0,
+        "tokens": 96,
+        "logprob_frames": 0,
+        "ttft_ms": 400.0,
+        "decode_tok_s": 42.77,
+        "ms_per_tok": 23.38,
+        "delta_ms_per_tok_vs_off": 0.0
+      },
+      {
+        "top_logprobs": 2,
+        "tokens": 96,
+        "logprob_frames": 96,
+        "ttft_ms": 356.7,
+        "decode_tok_s": 40.9,
+        "ms_per_tok": 24.45,
+        "delta_ms_per_tok_vs_off": 1.07
+      },
+      {
+        "top_logprobs": 5,
+        "tokens": 96,
+        "logprob_frames": 96,
+        "ttft_ms": 403.7,
+        "decode_tok_s": 39.78,
+        "ms_per_tok": 25.14,
+        "delta_ms_per_tok_vs_off": 1.76
+      }
+    ]
+  },
+  "receipt_sha256": "be822b5a4336626adc311c2668f3816b71fbb0d36fb83957cb943a8ee83d5d38"
+}

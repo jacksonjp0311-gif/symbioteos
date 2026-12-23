@@ -1,0 +1,2069 @@
+/* SymbioteOS Living Organism 3D, Cymatics, CORTEX X-Ray 3D, Token MRI & 60fps OrganismEventBus (organism3d.js) */
+(function initOrganismEventBus() {
+  const MAX_QUEUE = 128;
+  const _queue = [];
+  const _listeners = new Map();
+  const _stats = { emitted: 0, drained: 0, dropped: 0, lastTopic: null, lastTs: 0 };
+
+  function emit(topic, payload) {
+    if (!topic) return false;
+    _stats.emitted += 1;
+    _stats.lastTopic = String(topic);
+    _stats.lastTs = Date.now();
+    if (_queue.length >= MAX_QUEUE) {
+      _queue.shift();
+      _stats.dropped += 1;
+    }
+    _queue.push({ topic: String(topic), payload: payload || {}, ts: _stats.lastTs });
+    return true;
+  }
+
+  function on(topic, handler) {
+    if (!topic || typeof handler !== 'function') return () => {};
+    const key = String(topic);
+    if (!_listeners.has(key)) _listeners.set(key, new Set());
+    _listeners.get(key).add(handler);
+    return () => off(key, handler);
+  }
+
+  function off(topic, handler) {
+    const set = _listeners.get(String(topic));
+    if (set) set.delete(handler);
+  }
+
+  function drainFrame(maxPerFrame) {
+    const limit = Math.max(1, Number(maxPerFrame) || 24);
+    let processed = 0;
+    while (_queue.length > 0 && processed < limit) {
+      const ev = _queue.shift();
+      processed += 1;
+      _stats.drained += 1;
+      const direct = _listeners.get(ev.topic);
+      if (direct) {
+        direct.forEach((fn) => {
+          try { fn(ev.payload, ev); } catch (_) {}
+        });
+      }
+      const wild = _listeners.get('*');
+      if (wild) {
+        wild.forEach((fn) => {
+          try { fn(ev.payload, ev); } catch (_) {}
+        });
+      }
+    }
+    return processed;
+  }
+
+  function getStats() {
+    return Object.assign({}, _stats, { queued: _queue.length, topics: Array.from(_listeners.keys()) });
+  }
+
+  window.OrganismEventBus = { emit, on, off, drainFrame, getStats };
+})();
+
+/* ==================== v27.0 MICROSCOPIC LIVING ORGANELLES + TEMPORAL SHEAF + ORGAN 52 SELF-MODEL + CYMATICS ==================== */
+const ORG_SATELLITES = [
+  { id: 'Organ16_PythonExec', short: 'O16 Py', kind: 'math', probe: 'Use Organ16_PythonExec to compute 2**64 - 1 and verify exact prime factors.' },
+  { id: 'Organ17_SAT_CSP', short: 'O17 SAT', kind: 'logic', probe: 'Alice is taller than Bob. Bob is taller than Cara. Cara is taller than Alice. Who is tallest?' },
+  { id: 'Organ19_DirectedGraph', short: 'O19 Graph', kind: 'logic', probe: 'Use Organ19_DirectedGraph on edges A->B(4), A->C(2), C->B(1), B->D(5) from A to D.' },
+  { id: 'Organ20_SE3Kinematics', short: 'O20 SE3', kind: 'logic', probe: 'Use Organ20_SE3Kinematics to move_forward 5, yaw_left 90, move_forward 3 and report exact pose.' },
+  { id: 'Organ30_TelemetryAudit', short: 'O30 Audit', kind: 'xray', probe: 'Invoke Organ30_TelemetryAudit to audit my live telemetry consistency and Merkle chain.' },
+  { id: 'Organ50_CortexXRay', short: 'O50 X-Ray', kind: 'xray', probe: 'Invoke Organ50_CortexXRay right now to run a live 48-layer Mamba SVD spectral scan and Qwen4 thin-shell MRI.' },
+  { id: 'Organ51_Cymatics', short: 'O51 Cym', kind: 'xray', probe: 'Invoke Organ51_Cymatics right now to compute my live Helmholtz-Bessel Chladni standing-wave plate.' },
+  { id: 'Organ52_SelfModel', short: 'O52 Self', kind: 'xray', probe: 'Invoke Organ52_SelfModel right now to report exact leave-one-out counterfactual flips, organ metabolism, and structural novelty quadrant.' },
+  { id: 'Organ53_EpisodicMemory', short: 'O53 Epis', kind: 'xray', probe: 'Invoke Organ53_EpisodicMemory right now to report my persistent Merkle-chained episodic calibration history.' },
+  { id: 'Organ54_ShadowInstinct', short: 'O54 Inst', kind: 'logic', probe: 'Invoke Organ54_ShadowInstinct right now to report my live online CPU shadow-distilled instinct stance and Brier learning progress.' },
+  { id: 'Organ_21_ModularInverse', short: 'O21 ModInv', kind: 'math', probe: 'Use Organ_21_ModularInverse to compute the exact modular inverse of 51 modulo 43.' },
+  { id: 'Organ_22_RationalAlgebra', short: 'O22 RatAlg', kind: 'math', probe: 'Use Organ_22_RationalAlgebra to simplify (7/12 + 5/18) * (9/13) exactly.' },
+  { id: 'Organ_23_UnitsDimensions', short: 'O23 Units', kind: 'math', probe: 'Use Organ_23_UnitsDimensions to convert 299792.458 km/s to m/s exactly.' },
+  { id: 'Organ_24_CalendarDates', short: 'O24 Date', kind: 'math', probe: 'Use Organ_24_CalendarDates to compute exact days between 2026-01-01 and 2026-12-31.' },
+  { id: 'Organ_27_FinanceAmortization', short: 'O27 Fin', kind: 'math', probe: 'Use Organ_27_FinanceAmortization for a $42,500 loan at 6.4% APR over 60 months.' },
+  { id: 'Organ_28_StatsBayes', short: 'O28 Bayes', kind: 'math', probe: 'Use Organ_28_StatsBayes to compute posterior probability for prior=0.05, sensitivity=0.98, false_positive=0.03.' },
+  { id: 'Organ_29_LinearAlgebra', short: 'O29 LinAlg', kind: 'math', probe: 'Use Organ_29_LinearAlgebra to solve the exact linear system [[3,1],[1,4]] x = [9,14].' },
+  { id: 'Organ_32_SymbolicCalc', short: 'O32 Calc', kind: 'math', probe: 'Use Organ_32_SymbolicCalc to compute the exact definite integral of 5*x^4 - 4*x^3 + 3*x^2 from 0 to 4.' },
+  { id: 'Organ_33_MatrixEigen', short: 'O33 Eigen', kind: 'math', probe: 'Use Organ_33_MatrixEigen to compute the exact determinant and trace of [[4,2,1],[1,5,3],[2,1,6]].' },
+  { id: 'Organ_36_RegexAudit', short: 'O36 Regex', kind: 'logic', probe: 'Use Organ_36_RegexAudit to audit the regex (a+)+$ for catastrophic backtracking.' },
+  { id: 'Organ_37_BellmanFord', short: 'O37 BellF', kind: 'logic', probe: 'Use Organ_37_BellmanFord to detect negative arbitrage cycles on 0->1(2), 1->2(-4), 2->1(1).' },
+  { id: 'Organ38_ChartPlotter', short: 'O38 Chart', kind: 'vis', probe: 'Use Organ38_ChartPlotter (type: hbar) to chart SymbioteOS v27 key benchmarks.' },
+  { id: 'Organ39_DiagramSVG', short: 'O39 SVG', kind: 'vis', probe: 'Use Organ39_DiagramSVG (mode: architecture) to diagram SymbioteOS v27 dual-species topology.' },
+  { id: 'Organ40_ImageStudio', short: 'O40 Art', kind: 'vis', probe: 'Use Organ40_ImageStudio (preset: neural_nebula, palette: biolum) to render a procedural bioluminescent nebula.' },
+  { id: 'Organ41_InteractiveWidget', short: 'O41 Sim', kind: 'vis', probe: 'Use Organ41_InteractiveWidget (template: orbital_sim) to launch an interactive orbital physics widget.' },
+  { id: 'Organ56_SleepConsolidation', short: 'O56 Sleep', kind: 'sleep', probe: 'Invoke Organ56_SleepConsolidation right now to report consolidation epoch, buffered salience episodes, and active harness genome.' },
+  { id: 'Organ57_TrajectoryForesight', short: 'O57 L37', kind: 'foresight', probe: 'Invoke Organ57_TrajectoryForesight right now to report mid-stream dual-species trajectory alignment and Law 37 dI/dt status.' },
+  { id: 'Pegasus_Monitor', short: 'PEG Mon', kind: 'agentic', probe: 'Use Pegasus_Monitor right now to inspect live CPU, RAM, Disk, and llama-server process health.' },
+  { id: 'Pegasus_CodeMap', short: 'PEG Map', kind: 'agentic', probe: 'Use Pegasus_CodeMap on symbioteos/core/organ57_trajectory_foresight.py to map classes and functions.' },
+  { id: 'Pegasus_ReadText', short: 'PEG Read', kind: 'agentic', probe: 'Use Pegasus_ProjectTree on symbioteos/core to list core modules.' },
+  { id: 'Pegasus_ProposePatch', short: 'PEG Patch', kind: 'agentic', probe: 'Explain how Pegasus_ProposePatch enforces SHA-256 pre-image locks and human approval.' },
+  { id: 'Organ58_VerifiedMissions', short: 'O58 DAG', kind: 'agentic', probe: 'Invoke Organ58_VerifiedMissions right now to report verified mission nodes and counterfactual rollbacks.' },
+  { id: 'Organ59_BranchPredictor', short: 'O59 Brch', kind: 'foresight', probe: 'Invoke Organ59_BranchPredictor right now to report speculative branch hit rate, pre-warmed schemas, and Law 38 actuated temperature.' },
+  { id: 'Organ60_ActiveInquiry', short: 'O60 Inq', kind: 'xray', probe: 'Invoke Organ60_ActiveInquiry right now to report my 4-axis uncertainty decomposition, asymmetric risk, and Law 39 active inquiry posture.' },
+  { id: 'Organ61_DataBiasAudit', short: 'O61 Bias', kind: 'logic', probe: 'Invoke Organ61_DataBiasAudit right now to report deterministic dataset bias, Benford Law, Simpson Paradox, and unverified citation boundary audits.' },
+  { id: 'Organ62_DiscoveryLab', short: 'O62 Lab', kind: 'math', probe: 'Invoke Organ62_DiscoveryLab right now on odd_spoof_gap_scan to run a sandboxed CPU discovery experiment and seal an OVIP proof brief.' },
+];
+const ORGAN_PIGMENTS = {
+  math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
+  logic: { a: '#fbbf24', b: '#f97316', c: '#fb7185', label: 'Graph & Logic' },
+  vis: { a: '#c084fc', b: '#ec4899', c: '#818cf8', label: 'Creative Studio' },
+  xray: { a: '#38bdf8', b: '#00f5c4', c: '#e0f2fe', label: 'Spectral X-Ray' },
+  agentic: { a: '#38bdf8', b: '#818cf8', c: '#e0f2fe', label: 'PEGASUS Agentic' },
+  sleep: { a: '#a855f7', b: '#38bdf8', c: '#e9d5ff', label: 'Safe Sleep' },
+  foresight: { a: '#00f5c4', b: '#f472b6', c: '#99f6e4', label: 'Law 37 Foresight' },
+  immune: { a: '#ff2e63', b: '#f43f5e', c: '#fb7185', label: 'Immune Defense' },
+};
+function _hexToRgb(h) {
+  const s = String(h || '#00f5c4').replace('#', '');
+  const n = parseInt(s.length === 3 ? s.split('').map((c) => c + c).join('') : s.slice(0, 6), 16) || 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function _rgbToHex(r, g, b) {
+  const cl = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return '#' + cl(r) + cl(g) + cl(b);
+}
+function _besselJ(m, x) {
+  const hx = 0.5 * x, hx2 = -hx * hx;
+  let fact = 1; for (let i = 2; i <= m; i++) fact *= i;
+  let term = Math.pow(hx, m) / fact, sum = term;
+  for (let k = 1; k < 22; k++) {
+    term = term * hx2 / (k * (k + m));
+    sum += term;
+    if (Math.abs(term) < 1e-8) break;
+  }
+  return sum;
+}
+const BESSEL_ZEROS = {
+  '0,1': 2.4048, '0,2': 5.5201, '0,3': 8.6537,
+  '1,1': 3.8317, '1,2': 7.0156, '1,3': 10.1735,
+  '2,1': 5.1356, '2,2': 8.4172, '2,3': 11.6198,
+  '3,1': 6.3802, '3,2': 9.7610, '3,3': 13.0152,
+  '4,1': 7.5883, '4,2': 11.0647, '4,3': 14.3725,
+  '5,1': 8.7715, '5,2': 12.3386, '5,3': 15.7002,
+  '6,1': 9.9361, '6,2': 13.5893, '6,3': 17.0038,
+  '7,1': 11.0864, '7,2': 14.8213, '7,3': 18.2876,
+};
+const SHEAF_VERTICES_3D = [
+  { key: 'Qwen4', label: 'Qwen4 k=8', lat: 0.42, lon: 0.3 },
+  { key: 'Mamba', label: 'Mamba SSM', lat: -0.32, lon: 2.35 },
+  { key: 'Hyperbolic', label: 'Lorentz H16', lat: 0.68, lon: 4.1 },
+  { key: 'Lookahead', label: 'Lookahead O44', lat: -0.58, lon: 5.2 },
+  { key: 'WireGuard', label: 'WireGuard L29', lat: 0.08, lon: 3.35 },
+];
+const SHEAF_EDGE_PAIRS = [
+  [0, 1, 'species_agreement_QM'],
+  [0, 2, 'geom_coherence_QH'],
+  [1, 3, 'lookahead_coherence_ML'],
+  [0, 3, 'margin_consistency_QL'],
+  [1, 2, 'geom_coherence_HM'],
+  [0, 4, 'wire_integrity_QW'],
+  [3, 4, 'guard_drift_LW'],
+];
+
+const bioState = {
+  theme: 'harmonic',
+  mode: 'organism',
+  spin: true,
+  yaw: 0.35,
+  pitch: 0.22,
+  dragging: false,
+  lastX: 0,
+  lastY: 0,
+  sheafEnergy: 0.12,
+  sheafVerdict: 'HARMONIC_CONSENSUS',
+  dominantEdge: 'none',
+  sheafEdges: [],
+  agreeJs: 1.0,
+  ssmShift: 0.14,
+  dGeo: 0.32,
+  rQ: 0.65,
+  rM: 0.72,
+  coronaWidth: 0.08,
+  law33E: 1.0,
+  law33Ville: 25.0,
+  law33Status: 'CALM',
+  wireHijack: false,
+  crossState: 'CONVERGED',
+  arbiterLevel: 'L6: DUAL_SPECIES_CONFORMAL',
+  activeOrgan: '',
+  organPulse: {},
+  firedOrgans: new Set(),
+  sparks: [],
+  rings: [],
+  waveAgree: Array(64).fill(0.96),
+  waveSheaf: Array(64).fill(0.12),
+  waveLaw33: Array(64).fill(0.04),
+  waveEntropy: Array(64).fill(0.06),
+  // v25.0 Organ 50 CORTEX Live 48-Layer X-Ray & Per-Token Logprob Entropy MRI state
+  cortexMri: null,
+  xrayLayer: 48,
+  xrayShowMpNull: true,
+  xrayAutoSweep: false,
+  xraySweepAccum: 0,
+  tokenEntropyRing: Array(80).fill(0),
+  tokenMarginRing: Array(80).fill(3.0),
+  tokenForkRing: Array(80).fill(false),
+  tokenTopCands: [],
+  tokenLastTok: '',
+  tokenLastH: 0,
+  tokenLastMargin: 0,
+  tokenCount: 0,
+  tokenForkCount: 0,
+  tokenRecentForks: [],
+  tokenMriSummary: null,
+  law33Mri: null,
+  // v26.0 & v27.0 Ultra-smooth pigment, metabolic organelle scaling, Temporal Sheaf, Organ 52 Novelty & Interactive Inspector
+  curRgbA: [0, 245, 196],
+  curRgbB: [56, 189, 248],
+  curRgbC: [129, 140, 248],
+  overridePigment: null,
+  overridePigmentDecay: 0,
+  organScale: {},
+  organMetabolism: {},
+  h1Persistence: 0,
+  persistenceRegime: 'CALM_CONTINUITY',
+  structuralNovelty: 0.0,
+  noveltyQuadrant: 'FAMILIAR_CERTAIN',
+  seamPulses: [],
+  lastHitTargets: [],
+  hoverKey: null,
+  pointerDownX: 0,
+  pointerDownY: 0,
+  typingPulse: 0,
+  nutrientIntake: 0,
+  nutrientWithdraw: 0,
+  nutrientLeanX: 0,
+  nutrientLeanY: 0,
+  intakeBlush: [],
+  cymatics: {
+    cymatic_regime: 'HARMONIC_MANDALA',
+    dominant_mode: [4, 2],
+    modes: [{ m: 4, n: 2, amp: 0.96, phase: 0.0 }, { m: 4, n: 1, amp: 0.18, phase: 0.0 }],
+    nodal_order_parameter: 0.978,
+    rotational_symmetry: 0.996,
+    mode_purity: 0.964,
+    beat_dissonance: 0.036,
+    base_freq_hz: 240.9,
+  },
+};
+
+function setBioTheme(theme, stateLabel) {
+  bioState.theme = theme;
+  document.body.setAttribute('data-bio', theme);
+  const miniMap = {
+    harmonic: 'Harmonic',
+    verified: 'Verified',
+    sensing: 'Sensing',
+    tension: 'Checking',
+    immune: 'Immune Defense',
+  };
+  const miniTxt = document.getElementById('bioMiniText');
+  const stageTxt = document.getElementById('bioStageState');
+  if (miniTxt) miniTxt.textContent = miniMap[theme] || 'Harmonic';
+  if (stageTxt && stateLabel) stageTxt.textContent = stateLabel;
+}
+
+function setBioPipelineStep(step) {
+  const order = ['sense', 'sheaf', 'organ', 'seal'];
+  const idx = order.indexOf(step);
+  document.querySelectorAll('.bio-pipe-step').forEach((el) => {
+    const sIdx = order.indexOf(el.dataset.pstep);
+    el.classList.toggle('active', sIdx === idx);
+    el.classList.toggle('done', idx >= 0 && sIdx < idx);
+  });
+}
+
+function setOrganismMode(m) {
+  bioState.mode = m;
+  document.querySelectorAll('.org-mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.orgmode === m));
+  const scrub = document.getElementById('xrayScrubberDock');
+  const cymDock = document.getElementById('cymReadoutDock');
+  const tmri = document.getElementById('tokenMriOverlay');
+  const mpBtn = document.getElementById('btnMpNull');
+  const chip = document.getElementById('bioAnatomyChip');
+  if (scrub) scrub.classList.toggle('visible', m === 'xray3d');
+  if (cymDock) cymDock.classList.toggle('visible', m === 'cymatics');
+  if (tmri) tmri.classList.toggle('visible', m === 'token_mri');
+  if (mpBtn) mpBtn.style.display = m === 'xray3d' ? 'inline-block' : 'none';
+  if (chip) chip.style.display = 'none';
+  if (m === 'xray3d') updateXrayScrubberReadout();
+  if (m === 'cymatics') updateCymaticsReadout();
+  if (m === 'token_mri') { renderTokenMriHud(); drawTokenMriCanvas(); }
+  if (m === 'dag3d') fetchConstellation3D();
+}
+let constellationData = { merkle_nodes: [], latest_mission: null, total_verified_nodes: 0, total_rollbacks: 0 };
+async function fetchConstellation3D() {
+  try {
+    const r = await fetch('/api/missions/constellation');
+    const d = await r.json();
+    if (d && d.ok) constellationData = d;
+  } catch (_) {}
+}
+
+function updateCymaticsReadout() {
+  const c = bioState.cymatics || {};
+  const rLbl = document.getElementById('cymRegimeLbl');
+  const mLbl = document.getElementById('cymMetricsLbl');
+  const dm = Array.isArray(c.dominant_mode) ? c.dominant_mode : [4, 2];
+  if (rLbl) rLbl.innerHTML = `<strong style="color:var(--bio-a)">${escHtml(String(c.cymatic_regime || 'HARMONIC_MANDALA').replace(/_/g, ' '))}</strong> · Mode (${dm[0]}, ${dm[1]}) · ${Number(c.base_freq_hz || 240.9).toFixed(1)} Hz`;
+  if (mLbl) mLbl.textContent = `Order S_cym=${Number(c.nodal_order_parameter ?? 0.98).toFixed(3)} · Symmetry=${Number(c.rotational_symmetry ?? 1).toFixed(3)} · Purity=${Number(c.mode_purity ?? 0.96).toFixed(3)} · Beat=${Number(c.beat_dissonance ?? 0.04).toFixed(3)}`;
+}
+function toggleMpNullSphere() {
+  bioState.xrayShowMpNull = !bioState.xrayShowMpNull;
+  document.getElementById('btnMpNull')?.classList.toggle('active', bioState.xrayShowMpNull);
+}
+function setXrayLayer(val) {
+  const nL = Math.max(1, Number(bioState.cortexMri?.mamba_48l?.n_layers || 49)) - 1;
+  bioState.xrayLayer = Math.max(0, Math.min(nL, parseInt(val, 10) || 0));
+  const sl = document.getElementById('xrayLayerSlider');
+  if (sl) { sl.max = String(nL); sl.value = String(bioState.xrayLayer); }
+  updateXrayScrubberReadout();
+}
+function toggleXraySweep() {
+  bioState.xrayAutoSweep = !bioState.xrayAutoSweep;
+  document.getElementById('btnXraySweep')?.classList.toggle('active', bioState.xrayAutoSweep);
+}
+function updateXrayScrubberReadout() {
+  const lbl = document.getElementById('xrayLayerLabel');
+  const stats = document.getElementById('xrayLayerStats');
+  const mp = bioState.cortexMri?.mamba_48l;
+  const qp = bioState.cortexMri?.qwen_shell;
+  const maxL = Math.max(1, Number(mp?.n_layers || 49)) - 1;
+  const k = Math.max(0, Math.min(maxL, bioState.xrayLayer));
+  if (lbl) lbl.textContent = `LAYER L${k} / ${maxL}`;
+  if (!stats) return;
+  if (!mp || !Array.isArray(mp.norms) || !mp.norms.length) {
+    stats.innerHTML = '<span>Mamba 48L SVD: send any prompt or fire Organ 50 to scan live hidden states.</span><span>Qwen4 Thin Shell: ready</span>';
+    return;
+  }
+  const sp = mp.spectrum || {};
+  const nrm = mp.norms[k] ?? 0;
+  const vel = mp.velocities?.[k] ?? 0;
+  const curv = mp.curvatures_deg?.[k] ?? 0;
+  const sc = mp.sink_conc?.[k] ?? 0;
+  const sj = mp.sink_coords?.[k] ?? 0;
+  const qNorm = qp?.thin_shell_norm ?? 0;
+  const q1031 = ((qp?.sink_1031_frac ?? 0) * 100).toFixed(1);
+  const q1627 = ((qp?.sink_1627_frac ?? 0) * 100).toFixed(1);
+  stats.innerHTML =
+    `<span>L${k}: ||h||=${nrm} · vel=${vel} · curv=${curv}deg · sink j=${sj} (${(sc * 100).toFixed(1)}%)</span>` +
+    `<span>SVD PR=${sp.pr ?? '--'} vs MP Null=${sp.mp_null_pr ?? '--'} (<strong>${sp.tightness_vs_mp ?? '--'}x tighter</strong>, gamma=${sp.gamma_decay ?? '--'}) · Qwen ||q||=${qNorm} (j1031:${q1031}% j1627:${q1627}%)</span>`;
+}
+function resetTurnTokenMRI() {
+  bioState.tokenEntropyRing = Array(80).fill(0);
+  bioState.tokenMarginRing = Array(80).fill(3.0);
+  bioState.tokenForkRing = Array(80).fill(false);
+  bioState.tokenTopCands = [];
+  bioState.tokenLastTok = '';
+  bioState.tokenLastH = 0;
+  bioState.tokenLastMargin = 0;
+  bioState.tokenCount = 0;
+  bioState.tokenForkCount = 0;
+  bioState.tokenRecentForks = [];
+  renderTokenMriHud();
+  drawTokenMriCanvas();
+}
+function ingestLiveTokenMRI(step) {
+  if (!step) return;
+  const h = Number(step.h_bits || 0);
+  const m = Number(step.margin || 0);
+  const isFork = Boolean(step.is_fork);
+  bioState.tokenCount += 1;
+  bioState.tokenLastTok = String(step.tok || '');
+  bioState.tokenLastH = h;
+  bioState.tokenLastMargin = m;
+  if (Array.isArray(step.top_cands)) bioState.tokenTopCands = step.top_cands;
+  if (isFork) {
+    bioState.tokenForkCount += 1;
+    bioState.tokenRecentForks.push({ idx: step.idx || bioState.tokenCount, tok: bioState.tokenLastTok, h, m });
+    if (bioState.tokenRecentForks.length > 18) bioState.tokenRecentForks.shift();
+  }
+  bioState.tokenEntropyRing.push(h);
+  bioState.tokenEntropyRing.shift();
+  bioState.tokenMarginRing.push(Math.min(5.0, m));
+  bioState.tokenMarginRing.shift();
+  bioState.tokenForkRing.push(isFork);
+  bioState.tokenForkRing.shift();
+  bioState.waveEntropy.push(Math.max(0.02, Math.min(1.0, h / 2.6)));
+  bioState.waveEntropy.shift();
+
+  // Emit colored bifurcation spark inside the 3D Living Organism on high-entropy forks!
+  if (isFork) emitBioSpark('fork');
+  if (bioState.mode === 'token_mri') {
+    renderTokenMriHud();
+    drawTokenMriCanvas();
+  }
+}
+function renderTokenMriHud() {
+  const tokEl = document.getElementById('tmriTokBadge');
+  const hEl = document.getElementById('tmriEntropyPill');
+  const mEl = document.getElementById('tmriMarginPill');
+  const fEl = document.getElementById('tmriForkPill');
+  const lEl = document.getElementById('tmriLaw33Pill');
+  const barsEl = document.getElementById('tmriBars');
+  const tapeEl = document.getElementById('tmriForkTape');
+  if (!barsEl) return;
+  const dispTok = bioState.tokenLastTok ? JSON.stringify(bioState.tokenLastTok) : 'awaiting stream';
+  if (tokEl) tokEl.textContent = `Tok #${bioState.tokenCount}: ${dispTok}`;
+  if (hEl) {
+    hEl.textContent = `H_t: ${bioState.tokenLastH.toFixed(2)}b`;
+    hEl.className = `pill ${bioState.tokenLastH >= 1.35 ? 'RED' : (bioState.tokenLastH >= 0.75 ? 'YELLOW' : 'GREEN')}`;
+  }
+  if (mEl) mEl.textContent = `Margin: ${bioState.tokenLastMargin.toFixed(2)}`;
+  const fRate = bioState.tokenCount > 0 ? Math.round((bioState.tokenForkCount / bioState.tokenCount) * 100) : 0;
+  if (fEl) {
+    fEl.textContent = `Forks: ${bioState.tokenForkCount} (${fRate}%)`;
+    fEl.className = `pill ${fRate >= 35 ? 'YELLOW' : 'MUTED'}`;
+  }
+  const lm = bioState.law33Mri;
+  if (lEl && lm) {
+    lEl.textContent = `L33 MRI: ${Number(lm.e_val ?? 1).toFixed(2)}/${Number(lm.ville_threshold ?? 25).toFixed(0)} (${lm.status || 'CALM'})`;
+    lEl.className = `pill ${lm.status === 'ALARM_RUPTURE' ? 'RED' : 'ORGAN'}`;
+  }
+  const cands = bioState.tokenTopCands || [];
+  if (cands.length) {
+    const isFork = bioState.tokenLastH >= 1.35 || bioState.tokenLastMargin <= 0.35;
+    barsEl.innerHTML = cands.slice(0, 5).map((c) => {
+      const pct = Math.max(0.5, Math.min(100, Number(c.p || 0) * 100));
+      const lbl = String(c.tok || '').replace(/\n/g, '\\n').replace(/^\s+$/, '(space)');
+      return `<div class="tmri-bar-row">` +
+        `<span class="tmri-tok-lbl" title="${escHtml(c.tok || '')}">${escHtml(lbl || '(tok)')}</span>` +
+        `<div class="tmri-bar-track"><div class="tmri-bar-fill ${isFork ? 'fork' : ''}" style="width:${pct.toFixed(1)}%"></div></div>` +
+        `<span style="text-align:right;color:${isFork ? '#fde68a' : '#7dd3fc'}">${pct.toFixed(1)}%</span>` +
+      `</div>`;
+    }).join('');
+  }
+  if (tapeEl) {
+    tapeEl.innerHTML = bioState.tokenRecentForks.length
+      ? bioState.tokenRecentForks.slice().reverse().map((f) =>
+          `<span class="tmri-fork-chip">#${f.idx} ${escHtml(JSON.stringify(f.tok))} (H=${f.h.toFixed(2)}b, dz=${f.m.toFixed(2)})</span>`
+        ).join('')
+      : '<span style="color:var(--muted)">No high-entropy bifurcation forks detected yet this turn.</span>';
+  }
+}
+function drawTokenMriCanvas() {
+  const c = document.getElementById('tokenMriCanvas');
+  if (!c || bioState.mode !== 'token_mri') return;
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height, pL = 30, pR = 10, pT = 12, pB = 18;
+  const pw = W - pL - pR, ph = H - pT - pB;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#03060e'; ctx.fillRect(0, 0, W, H);
+  // Fork alert dashed threshold at H_t = 1.35 bits (scale 0..3.0 bits)
+  const yFork = pT + (1 - Math.min(1, 1.35 / 3.0)) * ph;
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.52)';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(pL, yFork); ctx.lineTo(pL + pw, yFork); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#fbbf24'; ctx.font = '9px monospace';
+  ctx.fillText('1.35b', 2, yFork + 3);
+  ctx.fillStyle = '#64748b';
+  ctx.fillText('3.0b', 4, pT + 6);
+  ctx.fillText('0.0', 6, pT + ph);
+
+  const n = bioState.tokenEntropyRing.length;
+  // Vertical fork beacons
+  for (let i = 0; i < n; i++) {
+    if (!bioState.tokenForkRing[i]) continue;
+    const x = pL + (i / Math.max(1, n - 1)) * pw;
+    ctx.fillStyle = 'rgba(236, 72, 153, 0.20)';
+    ctx.fillRect(x - 2, pT, 4, ph);
+  }
+  // Margin curve (cyan, scaled 0..5.0)
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = pL + (i / Math.max(1, n - 1)) * pw;
+    const y = pT + (1 - Math.max(0, Math.min(1, bioState.tokenMarginRing[i] / 5.0))) * ph;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.58)'; ctx.lineWidth = 1.5; ctx.stroke();
+  // Entropy H_t curve (emerald -> amber -> pink)
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = pL + (i / Math.max(1, n - 1)) * pw;
+    const y = pT + (1 - Math.max(0, Math.min(1, bioState.tokenEntropyRing[i] / 3.0))) * ph;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  const peakH = Math.max(...bioState.tokenEntropyRing);
+  ctx.strokeStyle = peakH >= 1.35 ? '#f472b6' : '#00f5c4';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+}
+function toggleOrgSpin() {
+  bioState.spin = !bioState.spin;
+  const b = document.getElementById('btnOrgSpin');
+  if (b) b.classList.toggle('active', bioState.spin);
+}
+function resetOrgView() { bioState.yaw = 0.35; bioState.pitch = 0.22; }
+function toggleOrganismStage() {
+  const sp = document.getElementById('chatSplit');
+  const btn = document.getElementById('btnToggleStage');
+  if (!sp) return;
+  const hidden = sp.classList.toggle('stage-hidden');
+  if (btn) btn.textContent = hidden ? 'Organism: OFF' : 'Organism: ON';
+}
+
+function emitBioSpark(kind) {
+  if (bioState.sparks.length > 48) bioState.sparks.shift();
+  const a = Math.random() * Math.PI * 2;
+  const b = (Math.random() - 0.5) * Math.PI * 0.85;
+  bioState.sparks.push({
+    dirX: Math.cos(b) * Math.cos(a),
+    dirY: Math.sin(b),
+    dirZ: Math.cos(b) * Math.sin(a),
+    prog: 0.02,
+    speed: kind === 'thought' ? 0.022 : 0.036,
+    kind,
+  });
+}
+
+function pulseOrganismFromGlow(kind) {
+  const glowColors = {
+    insight: '#00f5c4',
+    exact: '#34d399',
+    caution: '#fbbf24',
+    resonance: '#c084fc',
+  };
+  const col = glowColors[kind] || '#00f5c4';
+  bioState.rings.push({ r: 0.14, alpha: 0.88, color: col });
+  bioState.typingPulse = Math.min(1.0, (bioState.typingPulse || 0) + 0.45);
+  emitBioSpark(kind === 'resonance' ? 'fork' : 'token');
+}
+chatCol.addEventListener('pointerover', (e) => {
+  const gEl = e.target.closest?.('.sym-glow');
+  if (gEl && !gEl._pulsed) {
+    gEl._pulsed = true;
+    pulseOrganismFromGlow(gEl.dataset.glow || 'insight');
+    setTimeout(() => { gEl._pulsed = false; }, 900);
+  }
+});
+
+function triggerOrganSynapse(organName, status) {
+  const name = String(organName || '');
+  bioState.activeOrgan = name;
+  const match = ORG_SATELLITES.find((o) => o.id.toLowerCase() === name.toLowerCase() || name.toLowerCase().includes(o.id.toLowerCase().split('_').pop()));
+  const sat = match || ORG_SATELLITES[0];
+  const key = sat.id;
+  bioState.organPulse[key] = 1.0;
+  bioState.organScale[key] = Math.max(bioState.organScale[key] || 1.0, 3.6);
+  bioState.firedOrgans.add(key);
+
+  // Correlate the ENTIRE organism's biological pigment directly to how this organ is being used!
+  const pig = status === 'UNSAT' ? ORGAN_PIGMENTS.immune : (ORGAN_PIGMENTS[sat.kind] || ORGAN_PIGMENTS.math);
+  bioState.overridePigment = pig;
+  bioState.overridePigmentDecay = 1.0;
+  document.body.style.setProperty('--bio-a', pig.a);
+  document.body.style.setProperty('--bio-b', pig.b);
+  document.body.style.setProperty('--bio-c', pig.c);
+  const [ra, ga, ba] = _hexToRgb(pig.a);
+  document.body.style.setProperty('--bio-glow', `rgba(${ra}, ${ga}, ${ba}, 0.28)`);
+  document.body.style.setProperty('--bio-border', `rgba(${ra}, ${ga}, ${ba}, 0.52)`);
+
+  if (status === 'EXACT_VERIFIED') {
+    bioState.rings.push({ r: 0.16, alpha: 0.95, color: pig.a });
+    bioState.rings.push({ r: 0.30, alpha: 0.65, color: pig.b });
+    setBioTheme('verified', `${pig.label.toUpperCase()}: ${sat.short}`);
+  } else if (status === 'UNSAT') {
+    bioState.rings.push({ r: 0.16, alpha: 1.0, color: '#ff2e63' });
+    setBioTheme('immune', `IMMUNE ABSTAIN: ${sat.short}`);
+  } else if (status === 'firing') {
+    bioState.rings.push({ r: 0.20, alpha: 0.85, color: pig.a });
+    setBioTheme('sensing', `ACTIVE (${pig.label.toUpperCase()}): ${sat.short}`);
+  }
+}
+
+function syncLivingOrganism(d) {
+  if (!d) return;
+  if (d.organ63_governor && window.OrganismEventBus) {
+    window.OrganismEventBus.emit('bio:governor_pulse', d.organ63_governor);
+  }
+  const sh = d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf) || null;
+  if (sh) {
+    bioState.sheafEnergy = Number(sh.sheaf_energy ?? bioState.sheafEnergy);
+    bioState.sheafVerdict = String(sh.verdict || bioState.sheafVerdict);
+    bioState.dominantEdge = String(sh.dominant_edge || 'none');
+    bioState.h1Persistence = Number(sh.h1_persistence_turns ?? bioState.h1Persistence);
+    bioState.persistenceRegime = String(sh.persistence_regime || bioState.persistenceRegime);
+    if (Array.isArray(sh.edges)) bioState.sheafEdges = sh.edges;
+  }
+  const sm = d.self_model || null;
+  if (sm) {
+    if (sm.organ_metabolism && typeof sm.organ_metabolism === 'object') {
+      bioState.organMetabolism = sm.organ_metabolism;
+    }
+    const nv = sm.novelty || sm.last_novelty || null;
+    if (nv && typeof nv.structural_novelty === 'number') {
+      bioState.structuralNovelty = Number(nv.structural_novelty);
+      bioState.noveltyQuadrant = String(nv.quadrant || bioState.noveltyQuadrant);
+    }
+  }
+  const hyp = d.hyperbolic || (d.sense && d.sense.hyperbolic) || null;
+  if (hyp) {
+    bioState.dGeo = Number(hyp.geodesic_dist ?? bioState.dGeo);
+    bioState.rQ = Number(hyp.q_depth ?? bioState.rQ);
+    bioState.rM = Number(hyp.m_depth ?? bioState.rM);
+  }
+  const va = d.venn_abers || null;
+  const l32 = d.law32 || d.law32_sheaf_conformal || null;
+  if (l32 && typeof l32.glued_width === 'number') bioState.coronaWidth = l32.glued_width;
+  else if (va && typeof va.epistemic_width === 'number') bioState.coronaWidth = va.epistemic_width;
+
+  const l33 = d.law33_unknown_shift || null;
+  if (l33) {
+    bioState.law33E = Number(l33.e_val ?? bioState.law33E);
+    bioState.law33Ville = Number(l33.ville_threshold ?? 25.0);
+    bioState.law33Status = String(l33.status || 'CALM');
+  }
+  if (d.sense) {
+    bioState.agreeJs = Number(d.sense.graded_agree ?? bioState.agreeJs);
+    bioState.crossState = String(d.sense.cross_state || bioState.crossState);
+    if (d.sense.mamba130m) bioState.ssmShift = Number(d.sense.mamba130m.ssm_shift ?? bioState.ssmShift);
+    const wp = d.sense.wire_probe || d.wire_probe;
+    if (wp) bioState.wireHijack = Boolean(wp.hijack_alert);
+  }
+  const arb = d.arbiter || d.organ48_arbiter || null;
+  if (arb && arb.winning_level) {
+    const cleanLvl = String(arb.winning_level).replace(/^L\d+_/, '').replace(/_/g, ' ');
+    bioState.arbiterLevel = `L${arb.winning_rank} ${cleanLvl}`;
+  }
+  const cm = d.cortex_mri || (d.sense && d.sense.cortex_mri) || null;
+  if (cm && cm.mamba_48l) {
+    bioState.cortexMri = cm;
+    const maxL = Math.max(1, Number(cm.mamba_48l.n_layers || 49)) - 1;
+    if (bioState.xrayLayer > maxL) bioState.xrayLayer = maxL;
+    updateXrayScrubberReadout();
+  }
+  if (d.token_mri_summary) {
+    bioState.tokenMriSummary = d.token_mri_summary;
+  }
+  if (d.law33_mri) {
+    bioState.law33Mri = d.law33_mri;
+    if (bioState.mode === 'token_mri') renderTokenMriHud();
+  }
+  if (d.cymatics && d.cymatics.cymatic_regime) {
+    bioState.cymatics = d.cymatics;
+    if (bioState.mode === 'cymatics') updateCymaticsReadout();
+  }
+
+  // Push live sample into ECG waveform ring buffers on real turns
+  if (d.sense || sh) {
+    bioState.waveAgree.push(Math.max(0.05, Math.min(1.0, bioState.agreeJs)));
+    bioState.waveAgree.shift();
+    bioState.waveSheaf.push(Math.max(0.02, Math.min(1.0, bioState.sheafEnergy / 2.6)));
+    bioState.waveSheaf.shift();
+    bioState.waveLaw33.push(Math.max(0.02, Math.min(1.0, bioState.law33E / Math.max(1.0, bioState.law33Ville))));
+    bioState.waveLaw33.shift();
+  }
+
+  // Release organ-pigment override gently on clean conversational turns without verified organs
+  if (!d.organ_fired && d.conversational_register && d.conversational_register.register === 'CASUAL') {
+    bioState.overridePigment = null;
+    ['--bio-a', '--bio-b', '--bio-c', '--bio-glow', '--bio-border'].forEach((k) => document.body.style.removeProperty(k));
+  }
+  // Map true epistemic telemetry to biological state honoring Organ 48 Level 1 priority (L1 Receipt > L5 Sheaf H^1)!
+  const badge = String(d.epistemic_badge || '');
+  const isCleanCasual = Boolean(d.conversational_register && d.conversational_register.register === 'CASUAL' && !bioState.wireHijack && badge !== 'ABSTAIN');
+  if (badge === 'ABSTAIN' || d.verifier_status === 'UNSAT') {
+    setBioTheme('immune', 'IMMUNE ABSTAIN (UNSAT)');
+    bioState.rings.push({ r: 0.2, alpha: 0.9, color: '#ff2e63' });
+  } else if (badge === 'VERIFIED' || d.verifier_status === 'EXACT_VERIFIED' || (d.active_organ && bioState.overridePigmentDecay > 0.25)) {
+    const orgLbl = d.active_organ || bioState.activeOrgan || '';
+    setBioTheme('verified', orgLbl ? `VERIFIED: ${orgLbl}` : 'CRYSTALLINE VERIFIED');
+  } else if (isCleanCasual) {
+    setBioTheme('harmonic', 'CONVERSATIONAL FLOW');
+  } else if (bioState.wireHijack || bioState.sheafVerdict === 'H1_OBSTRUCTION' || d.organ18_state === 'RED' || bioState.law33Status === 'ALARM_RUPTURE') {
+    setBioTheme('immune', 'IMMUNE DEFENSE (H1 OBSTRUCTION)');
+    bioState.rings.push({ r: 0.2, alpha: 0.85, color: '#ff2e63' });
+  } else if (badge === 'VERIFY' || bioState.sheafVerdict === 'MILD_SHEAF_TENSION' || d.organ18_state === 'YELLOW') {
+    setBioTheme('tension', 'METABOLIC VERIFY (SYSTEM-2)');
+  } else if (d.sense) {
+    setBioTheme('harmonic', 'HARMONIC SYMBIOSIS');
+  }
+
+  const chip = document.getElementById('bioAnatomyChip');
+  if (chip) {
+    const shortSh = bioState.sheafVerdict === 'HARMONIC_CONSENSUS' ? 'Harmonic' : (bioState.sheafVerdict === 'H1_OBSTRUCTION' ? 'H1 Trap' : 'Tension');
+    const sp = bioState.cortexMri?.mamba_48l?.spectrum;
+    const mriTag = sp && sp.pr ? ` · 48L PR=${sp.pr} (${sp.tightness_vs_mp}x MP)` : '';
+    const perTag = bioState.h1Persistence >= 2 ? ` · H1x${bioState.h1Persistence}` : '';
+    const novTag = bioState.structuralNovelty >= 0.42 ? ` · Nov=${bioState.structuralNovelty.toFixed(2)}` : '';
+    chip.textContent = `Qwen4 k=8 + Mamba-370M · Sheaf E=${bioState.sheafEnergy.toFixed(2)} (${shortSh}${perTag}) · L32 w=${bioState.coronaWidth.toFixed(2)} · L33 E=${bioState.law33E.toFixed(2)}/${bioState.law33Ville.toFixed(0)}${mriTag}${novTag}`;
+  }
+  const vl = document.getElementById('bioVitalLeft');
+  if (vl) {
+    const tm = bioState.tokenMriSummary;
+    const tokTag = tm && tm.n_tokens ? ` · Tok H=${tm.mean_entropy_bits}b (${tm.fork_count} forks)` : '';
+    vl.textContent = `Symbiosis: ${bioState.crossState} · Agree ${Math.round(bioState.agreeJs * 100)}% · H16 d=${bioState.dGeo.toFixed(2)}${tokTag}`;
+  }
+}
+
+(function initOrgDragAndSplit() {
+  const wrap = document.getElementById('orgCanvasWrap');
+  const tip = document.getElementById('bioHoverTip');
+  const bhtTitle = document.getElementById('bhtTitle');
+  const bhtMeta = document.getElementById('bhtMeta');
+  const bhtHint = document.getElementById('bhtHint');
+  if (wrap) {
+    wrap.addEventListener('pointerdown', (e) => {
+      bioState.dragging = true;
+      bioState.lastX = e.clientX; bioState.lastY = e.clientY;
+      bioState.pointerDownX = e.clientX; bioState.pointerDownY = e.clientY;
+      wrap.setPointerCapture(e.pointerId);
+    });
+    wrap.addEventListener('pointermove', (e) => {
+      const rect = wrap.getBoundingClientRect();
+      const lx = e.clientX - rect.left, ly = e.clientY - rect.top;
+      if (bioState.dragging) {
+        bioState.yaw += (e.clientX - bioState.lastX) * 0.008;
+        bioState.pitch = Math.max(-1.2, Math.min(1.2, bioState.pitch + (e.clientY - bioState.lastY) * 0.008));
+        bioState.lastX = e.clientX; bioState.lastY = e.clientY;
+        if (tip) tip.classList.remove('show');
+        return;
+      }
+      if (bioState.mode !== 'organism' && bioState.mode !== 'organs') {
+        bioState.hoverKey = null;
+        if (tip) tip.classList.remove('show');
+        return;
+      }
+      let hit = null, bestD = 9999;
+      for (const tg of (bioState.lastHitTargets || [])) {
+        const d = Math.hypot(lx - tg.x, ly - tg.y);
+        if (d <= tg.r && d < bestD) { bestD = d; hit = tg; }
+      }
+      if (hit && tip) {
+        bioState.hoverKey = hit.key;
+        wrap.style.cursor = 'pointer';
+        if (bhtTitle) bhtTitle.textContent = hit.title;
+        if (bhtMeta) bhtMeta.textContent = hit.meta;
+        if (bhtHint) bhtHint.textContent = hit.hint;
+        const tx = Math.min(rect.width - 230, Math.max(12, lx + 16));
+        const ty = Math.min(rect.height - 86, Math.max(54, ly - 18));
+        tip.style.left = tx + 'px';
+        tip.style.top = ty + 'px';
+        tip.classList.add('show');
+      } else {
+        bioState.hoverKey = null;
+        wrap.style.cursor = 'grab';
+        if (tip) tip.classList.remove('show');
+      }
+    });
+    wrap.addEventListener('pointerleave', () => {
+      bioState.hoverKey = null;
+      if (tip) tip.classList.remove('show');
+    });
+    wrap.addEventListener('pointerup', (e) => {
+      const moved = Math.hypot(e.clientX - bioState.pointerDownX, e.clientY - bioState.pointerDownY);
+      bioState.dragging = false;
+      if (moved < 6 && bioState.hoverKey) {
+        const hit = (bioState.lastHitTargets || []).find((t) => t.key === bioState.hoverKey);
+        if (hit) {
+          if (hit.key === 'Organ50_CortexXRay') setOrganismMode('xray3d');
+          else if (hit.key === 'Organ51_Cymatics') setOrganismMode('cymatics');
+          else if (hit.probe) {
+            inputEl.value = hit.probe;
+            resizeInput();
+            inputEl.focus();
+          }
+        }
+      }
+    });
+  }
+
+  // Draggable Translucent Glass Split-Divider (35% .. 70%, double-click resets to 47%)
+  const handle = document.getElementById('splitHandle');
+  const split = document.getElementById('chatSplit');
+  if (handle && split) {
+    let splitDragging = false;
+    handle.addEventListener('pointerdown', (e) => {
+      splitDragging = true;
+      handle.classList.add('dragging');
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!splitDragging) return;
+      const r = split.getBoundingClientRect();
+      if (r.width < 200) return;
+      const pct = Math.max(35, Math.min(70, ((e.clientX - r.left) / r.width) * 100));
+      split.style.setProperty('--split-pct', pct.toFixed(1) + '%');
+    });
+    const endSplit = () => { splitDragging = false; handle.classList.remove('dragging'); };
+    handle.addEventListener('pointerup', endSplit);
+    handle.addEventListener('pointercancel', endSplit);
+    handle.addEventListener('dblclick', () => { split.style.setProperty('--split-pct', '47%'); });
+  }
+})();
+
+function drawMicroscopicOrganelle(ctx, kind, x, y, rad, t, pig, pulse, cx, cy, isImmune, isHovered) {
+  ctx.save();
+  ctx.translate(x, y);
+  const colPrimary = isImmune ? '#ff2e63' : (pulse > 0.08 ? pig.a : pig.b);
+  const colAccent = isImmune ? '#fb7185' : pig.c;
+  const angToSoma = Math.atan2(cy - y, cx - x);
+
+  if (isHovered) {
+    ctx.beginPath();
+    ctx.arc(0, 0, rad * 1.9 + 5, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffffffcc';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  if (kind === 'math') {
+    // Hexagonal Radiolarian Crystal Cell with 6 micro-cilia & pulsing nucleus
+    const rot = t * (0.55 + pulse * 1.9);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const r = rad * (1.15 + (k % 2) * 0.14);
+      const px = Math.cos(a) * r, py = Math.sin(a) * r;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = colPrimary + (pulse > 0.08 ? '55' : '30');
+    ctx.fill();
+    ctx.strokeStyle = colPrimary + (pulse > 0.08 ? 'ee' : 'aa');
+    ctx.lineWidth = pulse > 0.08 ? 1.6 : 1.0;
+    ctx.stroke();
+    // 6 fine cilia spikes
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * rad * 1.15, Math.sin(a) * rad * 1.15);
+      ctx.lineTo(Math.cos(a) * rad * (1.58 + pulse * 0.35), Math.sin(a) * rad * (1.58 + pulse * 0.35));
+      ctx.strokeStyle = colAccent + '88';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1.6, rad * 0.48), 0, Math.PI * 2);
+    ctx.fillStyle = pulse > 0.1 ? '#ffffff' : colPrimary;
+    ctx.fill();
+  } else if (kind === 'logic') {
+    // Star-Neuron / Macrophage with 5 undulating pseudopods orienting toward the Soma
+    const arms = 5;
+    ctx.beginPath();
+    for (let k = 0; k <= arms * 2; k++) {
+      const a = angToSoma + (k / (arms * 2)) * Math.PI * 2 + Math.sin(t * 3.1 + k) * 0.12;
+      const r = (k % 2 === 0) ? rad * (1.55 + pulse * 0.42 + Math.sin(t * 4.5 + k) * 0.15) : rad * 0.56;
+      const px = Math.cos(a) * r, py = Math.sin(a) * r;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = colPrimary + (pulse > 0.08 ? '66' : '38');
+    ctx.fill();
+    ctx.strokeStyle = colPrimary + (pulse > 0.08 ? 'f0' : 'aa');
+    ctx.lineWidth = pulse > 0.08 ? 1.5 : 0.95;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1.5, rad * 0.42), 0, Math.PI * 2);
+    ctx.fillStyle = isImmune ? '#ffffff' : colAccent;
+    ctx.fill();
+  } else if (kind === 'vis') {
+    // Bioluminescent Medusa Bell + 4 sinuous violet-magenta ribbon tentacles
+    ctx.rotate(angToSoma + Math.PI * 0.5);
+    const bellR = rad * 1.18;
+    ctx.beginPath();
+    ctx.arc(0, 0, bellR, Math.PI, 0, false);
+    ctx.quadraticCurveTo(bellR * 0.5, bellR * 0.32, 0, bellR * 0.14);
+    ctx.quadraticCurveTo(-bellR * 0.5, bellR * 0.32, -bellR, 0);
+    ctx.closePath();
+    ctx.fillStyle = colPrimary + (pulse > 0.08 ? '66' : '3b');
+    ctx.fill();
+    ctx.strokeStyle = colPrimary + 'dd';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    for (let f = -1.5; f <= 1.5; f += 1.0) {
+      const bx = f * bellR * 0.46;
+      const len = rad * (1.75 + pulse * 0.55);
+      const sway = Math.sin(t * 5.2 + f * 1.4) * rad * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(bx, bellR * 0.12);
+      ctx.quadraticCurveTo(bx + sway, len * 0.55, bx - sway * 0.6, len);
+      ctx.strokeStyle = colAccent + (pulse > 0.08 ? 'cc' : '77');
+      ctx.lineWidth = 0.95;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, -bellR * 0.28, Math.max(1.4, rad * 0.34), 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffffcc';
+    ctx.fill();
+  } else {
+    // Acoustic Phase-Iris (X-Ray / Cymatics / Self-Model) with counter-rotating dashed phase-arcs
+    ctx.beginPath();
+    ctx.arc(0, 0, rad * 1.1, 0, Math.PI * 2);
+    ctx.fillStyle = colPrimary + (pulse > 0.08 ? '44' : '24');
+    ctx.fill();
+    ctx.save();
+    ctx.rotate(t * 1.15);
+    ctx.setLineDash([Math.max(2.5, rad * 0.65), Math.max(2.0, rad * 0.42)]);
+    ctx.beginPath(); ctx.arc(0, 0, rad * 1.42, 0, Math.PI * 2);
+    ctx.strokeStyle = colPrimary + 'dd'; ctx.lineWidth = pulse > 0.08 ? 1.7 : 1.05; ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.rotate(-t * 1.65);
+    ctx.setLineDash([Math.max(2.0, rad * 0.48), Math.max(2.2, rad * 0.48)]);
+    ctx.beginPath(); ctx.arc(0, 0, rad * 0.85, 0, Math.PI * 2);
+    ctx.strokeStyle = colAccent + 'bb'; ctx.lineWidth = 1.0; ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1.5, rad * 0.40), 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffffdd';
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawConstellation3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC) {
+  const mNodes = Array.isArray(constellationData.merkle_nodes) ? constellationData.merkle_nodes : [];
+  const mis = constellationData.latest_mission;
+  const rawList = (mis && Array.isArray(mis.nodes) && mis.nodes.length > 1)
+    ? mis.nodes.map((n, i) => ({
+        id: n.id, label: n.organ || n.title || n.id, kind: n.branch === 'rolled_back' ? 'ROLLBACK' : (n.branch === 'recovery' ? 'RECOVERY' : 'MISSION'),
+        sha: n.sha256 || '', status: n.status, idx: i,
+      }))
+    : (mNodes.length ? mNodes.map((n, i) => ({ ...n, idx: i })) : [
+        { id: 'g0', label: 'Genesis Root', kind: 'ORGAN', sha: 'merkle', status: 'VERIFIED', idx: 0 },
+        { id: 'g1', label: 'Organ57 Foresight', kind: 'ORGAN', sha: 'l37', status: 'VERIFIED', idx: 1 },
+        { id: 'g2', label: 'Pegasus Agentic', kind: 'AGENTIC', sha: 'peg', status: 'VERIFIED', idx: 2 },
+        { id: 'g3', label: 'Organ58 Rollback', kind: 'MISSION', sha: 'o58', status: 'VERIFIED', idx: 3 },
+      ]);
+
+  // Subtle holographic orbital guide rings
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+  ctx.lineWidth = 1;
+  for (const rMul of [0.55, 0.92, 1.25]) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, R * rMul, R * rMul * 0.44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Place nodes along a 3D double-helix Merkle constellation spiral
+  const pts = rawList.map((nd, idx) => {
+    const frac = idx / Math.max(1, rawList.length - 1);
+    const ang = idx * 0.88 + t * 0.18;
+    const isRb = nd.status === 'ROLLED_BACK' || nd.kind === 'ROLLBACK';
+    const rad = R * (isRb ? 1.22 : (0.52 + 0.52 * Math.sin(frac * Math.PI + 0.35)));
+    const x3 = Math.cos(ang) * rad;
+    const z3 = Math.sin(ang) * rad;
+    const y3 = (frac - 0.5) * R * 1.35 + (isRb ? 18 : 0);
+    const p = proj(x3, y3, z3);
+    return { ...nd, ...p, isRb };
+  });
+
+  // Draw glowing hash-chain edges in sequence
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    ctx.beginPath();
+    if (b.isRb) ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = b.isRb ? 'rgba(248, 113, 113, 0.65)' : (b.kind === 'AGENTIC' ? 'rgba(56, 189, 248, 0.55)' : 'rgba(0, 245, 196, 0.48)');
+    ctx.lineWidth = b.isRb ? 1.6 : 1.35;
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Painter-sort and render glowing 3D constellation stars
+  const sorted = [...pts].sort((u, v) => v.z - u.z);
+  sorted.forEach((p) => {
+    const col = p.isRb ? '#f87171' : (p.kind === 'AGENTIC' ? '#38bdf8' : (p.kind === 'RECOVERY' ? '#fbbf24' : colA));
+    const [rr, gg, bb] = _hexToRgb(col);
+    const rad = Math.max(3.2, 6.2 * p.s);
+    const glow = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, rad * 3.4);
+    glow.addColorStop(0, '#ffffff');
+    glow.addColorStop(0.35, `rgba(${rr}, ${gg}, ${bb}, 0.88)`);
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(p.x, p.y, rad * 3.4, 0, Math.PI * 2); ctx.fill();
+    if (p.s > 0.88) {
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = `rgba(226, 232, 240, ${Math.min(0.92, p.s * 0.85).toFixed(2)})`;
+      ctx.fillText(`${String(p.label || '').slice(0, 18)}`, p.x + rad + 5, p.y + 3);
+    }
+  });
+
+  // Minimalist spatial HUD header at bottom-left of canvas
+  ctx.font = '10.5px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+  ctx.fillText(`3D MERKLE & ORGAN 58 CONSTELLATION · ${pts.length} NODES · ROLLBACKS: ${constellationData.total_rollbacks || 0}`, 16, ch - 14);
+  ctx.restore();
+}
+
+// Golden-spiral organic surface receptors (38 Fibonacci vertices + geodesic neighbor vascular fibers)
+const BIO_MEMBRANE_NODES = (() => {
+  const pts = [];
+  const N = 38;
+  const ga = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i / (N - 1)) * 2;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    const th = ga * i;
+    pts.push({ x: Math.cos(th) * r, y, z: Math.sin(th) * r, phase: i * 0.73 });
+  }
+  const edges = [];
+  for (let i = 0; i < N; i++) {
+    for (let j = i + 1; j < N; j++) {
+      const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y, pts[i].z - pts[j].z);
+      if (d < 0.76) edges.push([i, j, d]);
+    }
+  }
+  const vesicles = [];
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.39996;
+    const elev = ((i % 9) - 4) * 0.28;
+    const rad = 0.24 + ((i * 37) % 62) * 0.011;
+    vesicles.push({ a, elev, rad, spd: (i % 2 === 0 ? 1 : -1) * (0.14 + (i % 5) * 0.05), sz: 1.4 + (i % 4) * 0.65 });
+  }
+  return { pts, edges, vesicles };
+})();
+
+function drawLivingOrganism(t) {
+  const canvas = document.getElementById('livingOrganismCanvas');
+  if (!canvas || activeTab !== 'chat') return;
+  const stage = document.getElementById('organismStage');
+  if (!stage || stage.offsetParent === null) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  if (cw < 40 || ch < 40) return;
+  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cw, ch);
+
+  if (bioState.spin && !bioState.dragging) {
+    bioState.yaw += isStreaming ? 0.0068 : 0.0024;
+  }
+
+  const cs = getComputedStyle(document.body);
+  const tgtA = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.a : ((cs.getPropertyValue('--bio-a') || '#00f5c4').trim()));
+  const tgtB = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.b : ((cs.getPropertyValue('--bio-b') || '#38bdf8').trim()));
+  const tgtC = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.c : ((cs.getPropertyValue('--bio-c') || '#818cf8').trim()));
+  if (bioState.overridePigmentDecay > 0.01) bioState.overridePigmentDecay *= 0.997;
+  if (bioState.typingPulse > 0.005) bioState.typingPulse *= 0.93;
+  if (bioState.nutrientIntake > 0.004) bioState.nutrientIntake *= 0.945; else bioState.nutrientIntake = 0;
+  if (bioState.nutrientWithdraw > 0.004) bioState.nutrientWithdraw *= 0.92; else bioState.nutrientWithdraw = 0;
+  if (Math.abs(bioState.nutrientLeanX) > 0.003) bioState.nutrientLeanX *= 0.935; else bioState.nutrientLeanX = 0;
+  if (Math.abs(bioState.nutrientLeanY) > 0.003) bioState.nutrientLeanY *= 0.935; else bioState.nutrientLeanY = 0;
+  // 60fps fluid spring-damped RGB pigment interpolation (zero abrupt color snaps!)
+  for (let cIdx = 0; cIdx < 3; cIdx++) {
+    bioState.curRgbA[cIdx] += (tgtA[cIdx] - bioState.curRgbA[cIdx]) * 0.065;
+    bioState.curRgbB[cIdx] += (tgtB[cIdx] - bioState.curRgbB[cIdx]) * 0.065;
+    bioState.curRgbC[cIdx] += (tgtC[cIdx] - bioState.curRgbC[cIdx]) * 0.065;
+  }
+  const colA = _rgbToHex(bioState.curRgbA[0], bioState.curRgbA[1], bioState.curRgbA[2]);
+  const colB = _rgbToHex(bioState.curRgbB[0], bioState.curRgbB[1], bioState.curRgbB[2]);
+  const colC = _rgbToHex(bioState.curRgbC[0], bioState.curRgbC[1], bioState.curRgbC[2]);
+
+  const cx = cw * 0.5 + (bioState.nutrientLeanX || 0) * 6.5;
+  const cy = ch * 0.48 + (bioState.nutrientLeanY || 0) * 4.5;
+  const R = Math.min(cw, ch) * 0.295;
+  const fov = R * 3.5;
+  const cyaw = Math.cos(bioState.yaw), syaw = Math.sin(bioState.yaw);
+  const cpitch = Math.cos(bioState.pitch), spitch = Math.sin(bioState.pitch);
+
+  const proj = (x, y, z) => {
+    const x1 = x * cyaw - z * syaw;
+    const z1 = x * syaw + z * cyaw;
+    const y2 = y * cpitch - z1 * spitch;
+    const z2 = y * spitch + z1 * cpitch;
+    const sc = fov / Math.max(40, fov + z2);
+    return { x: cx + x1 * sc, y: cy + y2 * sc, z: z2, s: sc };
+  };
+
+  if (bioState.mode === 'xray3d') {
+    drawCortexXRay3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC);
+    ctx.restore();
+    return;
+  }
+  if (bioState.mode === 'cymatics') {
+    drawCymaticsPlate(ctx, cw, ch, cx, cy, R, t, bioState.curRgbA, bioState.curRgbB, bioState.curRgbC);
+    ctx.restore();
+    return;
+  }
+  if (bioState.mode === 'dag3d') {
+    drawConstellation3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC);
+    ctx.restore();
+    return;
+  }
+
+  const isImmune = bioState.theme === 'immune';
+  const isTension = bioState.theme === 'tension';
+  const typingBoost = bioState.typingPulse * 0.045;
+  const nutReact = (bioState.nutrientIntake || 0) * 0.042 - (bioState.nutrientWithdraw || 0) * 0.024;
+  const breath = 1.0 + typingBoost + nutReact + Math.sin(t * (isStreaming ? 3.2 : 1.35)) * (isStreaming ? 0.034 : 0.019);
+  const morphAmp = (isImmune ? 0.19 : (isTension ? 0.095 : 0.048)) + (bioState.nutrientIntake || 0) * 0.024;
+  const morphFreq = isImmune ? 6.0 : (isTension ? 4.0 : 3.0);
+
+  // Subtle embedded Chladni nodal harmonics shimmering inside the living cytoplasm!
+  const cymModes = Array.isArray(bioState.cymatics?.modes) ? bioState.cymatics.modes : [{ m: 4, n: 2, amp: 1.0, phase: 0.0 }];
+  const cymM = Math.max(2, Number(cymModes[0]?.m || 4));
+  ctx.save();
+  ctx.strokeStyle = colA + '1e';
+  ctx.lineWidth = 1.0;
+  for (let ringI = 1; ringI <= 2; ringI++) {
+    ctx.beginPath();
+    const baseRR = R * (0.38 + ringI * 0.25) * breath;
+    for (let i = 0; i <= 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      const nod = Math.cos(cymM * a + t * (ringI === 1 ? 0.55 : -0.40)) * (0.14 + bioState.typingPulse * 0.08);
+      const rr = baseRR * (1.0 + nod);
+      const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.stroke();
+  }
+  ctx.restore();
+
+  // 1. Law 32 Conformal Uncertainty Corona Halo (physical thickness == glued conformal width!)
+  const wNorm = Math.max(0.03, Math.min(0.48, bioState.coronaWidth));
+  const coronaIn = R * 0.96;
+  const coronaOut = R * (1.12 + wNorm * 0.98);
+  const corGrad = ctx.createRadialGradient(cx, cy, coronaIn, cx, cy, coronaOut);
+  corGrad.addColorStop(0, colA + '00');
+  corGrad.addColorStop(0.32, colA + '32');
+  corGrad.addColorStop(0.68, colB + '18');
+  corGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = corGrad;
+  ctx.beginPath(); ctx.arc(cx, cy, coronaOut, 0, Math.PI * 2); ctx.fill();
+
+  // 1b. Subtle Cellular Endocytosis Reception Blush & Inner Nutrient Luminescence (v29.0)
+  if ((bioState.nutrientIntake || 0) > 0.015) {
+    const glowR = R * (0.68 + bioState.nutrientIntake * 0.34);
+    const nGrad = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, glowR);
+    nGrad.addColorStop(0, colA + Math.round(Math.min(0.28, bioState.nutrientIntake * 0.24) * 255).toString(16).padStart(2, '0'));
+    nGrad.addColorStop(0.6, colB + Math.round(Math.min(0.14, bioState.nutrientIntake * 0.12) * 255).toString(16).padStart(2, '0'));
+    nGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = nGrad;
+    ctx.beginPath(); ctx.arc(cx, cy, glowR, 0, Math.PI * 2); ctx.fill();
+  }
+  if (Array.isArray(bioState.intakeBlush) && bioState.intakeBlush.length) {
+    for (let bi = bioState.intakeBlush.length - 1; bi >= 0; bi--) {
+      const b = bioState.intakeBlush[bi];
+      b.r += b.retract ? 0.008 : 0.014;
+      b.alpha *= b.retract ? 0.90 : 0.92;
+      if (b.alpha < 0.025) { bioState.intakeBlush.splice(bi, 1); continue; }
+      const rimR = R * breath * 0.97;
+      const bx = cx + Math.cos(b.ang) * rimR;
+      const by = cy + Math.sin(b.ang) * rimR;
+      const rad = Math.max(6, R * b.r * 1.45);
+      const bGrad = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
+      bGrad.addColorStop(0, b.color);
+      bGrad.addColorStop(1, 'transparent');
+      ctx.save();
+      ctx.globalAlpha = b.alpha * 0.55;
+      ctx.fillStyle = bGrad;
+      ctx.beginPath(); ctx.arc(bx, by, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // 2. Translucent Organic Lipid Bilayer Cell Silhouette (Spherical-Harmonic Breathing Rim!)
+  const drawOrganicRim = (scaleMul, strokeCol, fillCol, lineW, phaseOff) => {
+    ctx.beginPath();
+    const steps = 96;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const h1 = Math.sin(a * morphFreq + t * 1.65 + phaseOff) * morphAmp * 0.62;
+      const h2 = Math.cos(a * (morphFreq + 2) - t * 1.25 + phaseOff) * morphAmp * 0.36;
+      const spike = isImmune ? Math.pow(Math.max(0, Math.sin(a * 9 + t * 2.8)), 4) * 0.16 : 0;
+      const rr = R * scaleMul * breath * (1.0 + h1 + h2 + spike);
+      const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    if (fillCol) { ctx.fillStyle = fillCol; ctx.fill(); }
+    if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = lineW; ctx.stroke(); }
+  };
+
+  const cytoGrad = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, R * 1.08);
+  cytoGrad.addColorStop(0, colA + '22');
+  cytoGrad.addColorStop(0.55, colB + '0d');
+  cytoGrad.addColorStop(0.88, colA + '26');
+  cytoGrad.addColorStop(1, colA + '06');
+  drawOrganicRim(1.03, colA + '66', cytoGrad, 1.8, 0.0);
+  drawOrganicRim(0.95, colB + '33', null, 1.0, 1.4);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 3. Organic Fibonacci Myelin Vascular Network & Surface Cilia
+  const memProj = BIO_MEMBRANE_NODES.pts.map((pt) => {
+    const ripple = 1.0 + morphAmp * 0.75 * Math.sin(pt.x * morphFreq + pt.y * morphFreq + t * 1.7 + pt.phase);
+    const spike = isImmune ? Math.max(0, Math.sin(pt.phase * 3.1 + t * 3.2)) * 0.15 : 0;
+    const rr = R * breath * (ripple + spike);
+    return { p: proj(pt.x * rr, pt.y * rr, pt.z * rr), pt, rr };
+  });
+  BIO_MEMBRANE_NODES.edges.forEach(([i, j], eIdx) => {
+    const a = memProj[i].p, b = memProj[j].p;
+    const front = (a.z + b.z) < 25;
+    const pulseWave = 0.5 + 0.5 * Math.sin(t * 2.6 - eIdx * 0.35);
+    const alphaHex = front ? (pulseWave > 0.72 ? '44' : '24') : '10';
+    ctx.beginPath();
+    const mx = (a.x + b.x) * 0.5 + (cx - (a.x + b.x) * 0.5) * 0.08;
+    const my = (a.y + b.y) * 0.5 + (cy - (a.y + b.y) * 0.5) * 0.08;
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo(mx, my, b.x, b.y);
+    ctx.strokeStyle = (pulseWave > 0.72 ? colA : colB) + alphaHex;
+    ctx.lineWidth = front ? 1.15 : 0.65;
+    ctx.stroke();
+  });
+  memProj.forEach((m) => {
+    if (m.p.z > 20) return;
+    ctx.beginPath();
+    ctx.arc(m.p.x, m.p.y, (isImmune ? 2.6 : 1.7) * m.p.s, 0, Math.PI * 2);
+    ctx.fillStyle = colA + '55';
+    ctx.fill();
+  });
+
+  // 4. Cytoplasmic Ribosome Micro-Vesicles & Double-Helical Merkle Strand
+  BIO_MEMBRANE_NODES.vesicles.forEach((v) => {
+    const ang = v.a + t * v.spd;
+    const rr = R * v.rad;
+    const p = proj(rr * Math.cos(v.elev) * Math.cos(ang), rr * Math.sin(v.elev), rr * Math.cos(v.elev) * Math.sin(ang));
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, v.sz * p.s, 0, Math.PI * 2);
+    ctx.fillStyle = (p.z < 0 ? colA : colC) + '44';
+    ctx.fill();
+  });
+
+  for (let strand = 0; strand < 2; strand++) {
+    ctx.beginPath();
+    for (let s = 0; s <= 32; s++) {
+      const f = (s / 32) * 2 - 1;
+      const ang = f * 5.2 + t * 1.1 + strand * Math.PI;
+      const hr = R * 0.24 * Math.sqrt(Math.max(0.15, 1.0 - f * f * 0.75));
+      const p = proj(Math.cos(ang) * hr, f * R * 0.42, Math.sin(ang) * hr);
+      if (s === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = (strand === 0 ? colA : colC) + '55';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+  }
+
+  // 5. Primary Soma / Nucleus A (Qwen4-35B-A3B GPU MoE, k=8 branching dendritic filaments!)
+  const qCoreR = R * 0.24 * (1.0 + Math.sin(t * 2.4) * 0.06);
+  const coreGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, qCoreR * 2.35);
+  coreGrad.addColorStop(0, '#ffffffdd');
+  coreGrad.addColorStop(0.24, colA + 'bb');
+  coreGrad.addColorStop(0.58, colB + '42');
+  coreGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath(); ctx.arc(cx, cy, qCoreR * 2.35, 0, Math.PI * 2); ctx.fill();
+
+  for (let k = 0; k < 8; k++) {
+    const baseLon = (k / 8) * Math.PI * 2 + t * 0.22;
+    const baseLat = Math.sin(k * 1.7 + t * 0.65) * 0.68;
+    let tipP = null;
+    ctx.beginPath();
+    for (let s = 0; s <= 14; s++) {
+      const f = s / 14;
+      const rStep = R * (0.12 + f * 0.80);
+      const wig = Math.sin(f * 6.5 - t * (isStreaming ? 5.2 : 2.8) + k) * 0.16 * f;
+      const lon = baseLon + wig, lat = baseLat + Math.cos(f * 4.8 + t * 2.0 + k) * 0.12 * f;
+      const p = proj(rStep * Math.cos(lat) * Math.cos(lon), rStep * Math.sin(lat), rStep * Math.cos(lat) * Math.sin(lon));
+      if (s === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      if (s === 14) tipP = p;
+    }
+    ctx.strokeStyle = colA + (isStreaming ? '99' : '58');
+    ctx.lineWidth = isStreaming ? 1.9 : 1.3;
+    ctx.stroke();
+    if (tipP) {
+      ctx.beginPath(); ctx.arc(tipP.x, tipP.y, (isStreaming ? 3.4 : 2.2) * tipP.s, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffffaa'; ctx.fill();
+    }
+  }
+
+  // 6. Endosymbiont Organelle B (Mamba-370M CPU SSM bioluminescent mitochondrion with cristae!)
+  const mOrbitR = R * (0.46 + Math.min(0.42, bioState.dGeo * 0.15 + bioState.ssmShift * 0.42));
+  const mAng = -t * (0.78 + bioState.ssmShift * 1.4);
+  const mx = mOrbitR * Math.cos(mAng), my = mOrbitR * 0.32 * Math.sin(mAng * 1.3), mz = mOrbitR * Math.sin(mAng);
+  const mProj = proj(mx, my, mz);
+  ctx.beginPath();
+  for (let i = 0; i <= 32; i++) {
+    const f = i / 32;
+    const a2 = mAng - f * 1.55;
+    const coil = Math.sin(f * 20.0 + t * 4.2) * R * 0.062 * (1.0 - f * 0.45);
+    const p = proj(
+      mOrbitR * Math.cos(a2) + coil * Math.sin(a2),
+      mOrbitR * 0.32 * Math.sin(a2 * 1.3) + coil,
+      mOrbitR * Math.sin(a2) - coil * Math.cos(a2)
+    );
+    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  }
+  ctx.strokeStyle = colC + 'bb';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  const mGrad = ctx.createRadialGradient(mProj.x, mProj.y, 1, mProj.x, mProj.y, 21 * mProj.s);
+  mGrad.addColorStop(0, '#ffffffee');
+  mGrad.addColorStop(0.38, colC + 'dd');
+  mGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = mGrad;
+  ctx.beginPath(); ctx.arc(mProj.x, mProj.y, 21 * mProj.s, 0, Math.PI * 2); ctx.fill();
+
+  for (let b = -1; b <= 1; b += 2) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    const spread = (14 + (1.0 - bioState.agreeJs) * 32) * b;
+    const midX = (cx + mProj.x) * 0.5 + Math.sin(t * 4.2 + b) * spread;
+    const midY = (cy + mProj.y) * 0.5 + Math.cos(t * 3.8 + b) * spread;
+    ctx.quadraticCurveTo(midX, midY, mProj.x, mProj.y);
+    ctx.strokeStyle = (bioState.agreeJs < 0.72 ? '#fbbf24' : colA) + (b === 1 ? '88' : '44');
+    ctx.lineWidth = (b === 1 ? 1.8 : 1.0) + (1.0 - bioState.agreeJs) * 2.0;
+    ctx.stroke();
+  }
+
+  // 7. Organ 46 Cellular Sheaf 5 Ganglia + 7 Tensile Myelin Filaments
+  const svPts = SHEAF_VERTICES_3D.map((v) => {
+    const rr = R * 0.94;
+    return {
+      ...v,
+      p: proj(rr * Math.cos(v.lat) * Math.cos(v.lon), rr * Math.sin(v.lat), rr * Math.cos(v.lat) * Math.sin(v.lon)),
+    };
+  });
+  const showSheafDetail = bioState.mode === 'sheaf';
+  SHEAF_EDGE_PAIRS.forEach(([u, v, ename]) => {
+    const eObj = (bioState.sheafEdges || []).find((x) => x.edge === ename);
+    const eVal = eObj ? Number(eObj.energy || 0) : (ename === bioState.dominantEdge ? bioState.sheafEnergy : 0.05);
+    const hot = eVal > 0.35 || (ename === bioState.dominantEdge && bioState.sheafEnergy > 0.45);
+    if (!showSheafDetail && !hot) return;
+    ctx.beginPath();
+    ctx.moveTo(svPts[u].p.x, svPts[u].p.y);
+    ctx.lineTo(svPts[v].p.x, svPts[v].p.y);
+    ctx.strokeStyle = hot ? (isImmune ? '#ff2e63ee' : '#fbbf24dd') : (colB + '77');
+    ctx.lineWidth = hot ? 2.6 : 1.3;
+    ctx.stroke();
+  });
+  svPts.forEach((sv) => {
+    if (bioState.mode === 'organs') return;
+    ctx.beginPath();
+    ctx.arc(sv.p.x, sv.p.y, (showSheafDetail ? 6.0 : 3.8) * sv.p.s, 0, Math.PI * 2);
+    ctx.fillStyle = colA;
+    ctx.fill();
+    if (showSheafDetail) {
+      ctx.font = '10px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = '#f1f5f9dd';
+      ctx.textAlign = 'center';
+      ctx.fillText(sv.label, sv.p.x, sv.p.y - 10);
+    }
+  });
+
+  // 7b. Temporal Sheaf Persistence Halo + Active Inference Structural Novelty Diffraction Mist (v27.0)
+  if (bioState.h1Persistence >= 2) {
+    const pArcs = Math.min(6, bioState.h1Persistence);
+    const pCol = bioState.h1Persistence >= 3 ? '#ff2e63cc' : '#fbbf24bb';
+    for (let k = 0; k < pArcs; k++) {
+      const a0 = t * 0.45 + (k / pArcs) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * (1.16 + 0.03 * Math.sin(t * 3.0 + k)), a0, a0 + 0.55);
+      ctx.strokeStyle = pCol;
+      ctx.lineWidth = bioState.h1Persistence >= 3 ? 2.6 : 1.7;
+      ctx.stroke();
+    }
+  }
+  if (bioState.structuralNovelty >= 0.42) {
+    const nAlpha = Math.min(0.45, (bioState.structuralNovelty - 0.35) * 0.72);
+    const mistG = ctx.createRadialGradient(cx, cy, R * 0.95, cx, cy, R * 1.56);
+    mistG.addColorStop(0, 'transparent');
+    mistG.addColorStop(0.55, `rgba(192, 132, 252, ${nAlpha.toFixed(3)})`);
+    mistG.addColorStop(0.82, `rgba(56, 189, 248, ${(nAlpha * 0.65).toFixed(3)})`);
+    mistG.addColorStop(1, 'transparent');
+    ctx.fillStyle = mistG;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.56, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 7c. Keystroke Bioluminescent Nerve Impulses crossing from Chat Seam (x=0) -> Soma Core
+  for (let i = bioState.seamPulses.length - 1; i >= 0; i--) {
+    const sp = bioState.seamPulses[i];
+    sp.prog += sp.spd;
+    if (sp.prog >= 1.0) { bioState.seamPulses.splice(i, 1); continue; }
+    const sy = ch * sp.yFrac;
+    const ctrlX = cx * 0.48, ctrlY = (sy + cy) * 0.5 + sp.bend;
+    const u = sp.prog, iu = 1.0 - u;
+    const px = iu * iu * 0 + 2 * iu * u * ctrlX + u * u * cx;
+    const py = iu * iu * sy + 2 * iu * u * ctrlY + u * u * cy;
+    ctx.beginPath();
+    ctx.moveTo(0, sy);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, cx, cy);
+    ctx.strokeStyle = colA + '22';
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px, py, 3.6 * (1.0 - u * 0.4), 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffffdd';
+    ctx.fill();
+  }
+
+  // 8. 23 Living Microscopic Organelles (Metabolic Scaling + 4 Cell Anatomies + Peristaltic Vascular Veins + Hover Inspector!)
+  const hitTargets = [
+    {
+      key: '__SOMA__',
+      title: 'Qwen4-35B-A3B Primary Soma',
+      meta: `GPU MoE (k=8) · Sheaf ${bioState.sheafVerdict} (E=${bioState.sheafEnergy.toFixed(2)})`,
+      hint: `Novelty: ${bioState.noveltyQuadrant} (${bioState.structuralNovelty.toFixed(2)}) · Drag to rotate`,
+      x: cx, y: cy, r: Math.max(26, qCoreR * 1.25), probe: null,
+    },
+    {
+      key: '__MAMBA__',
+      title: 'Mamba-370M CPU Sentinel',
+      meta: `Air-Gapped 0MB VRAM · Shift=${bioState.ssmShift.toFixed(2)} · Agree=${Math.round(bioState.agreeJs * 100)}%`,
+      hint: 'Click to inspect 48-layer Mamba X-Ray 3D',
+      x: mProj.x, y: mProj.y, r: Math.max(18, 22 * mProj.s), probe: 'Invoke Organ50_CortexXRay right now to run a live 48-layer Mamba SVD spectral scan.',
+    },
+  ];
+  const satPoints = ORG_SATELLITES.map((sat, idx) => {
+    const pulse = bioState.organPulse[sat.id] || 0;
+    if (pulse > 0.006) bioState.organPulse[sat.id] = pulse * 0.991;
+    const metab = bioState.organMetabolism[sat.id];
+    const restScale = metab && typeof metab.metabolic_scale === 'number'
+      ? Math.max(0.72, Math.min(1.28, metab.metabolic_scale))
+      : (bioState.firedOrgans.has(sat.id) ? 1.06 : 0.78);
+    const targetScale = restScale + pulse * 2.85;
+    const curScale = (bioState.organScale[sat.id] || restScale);
+    bioState.organScale[sat.id] = curScale + (targetScale - curScale) * 0.11;
+    // Active firing organelle blooms and glides inward from 1.36R -> 1.02R to dock with the Soma!
+    const satOrbitR = R * (1.36 - pulse * 0.34);
+    const a = (idx / ORG_SATELLITES.length) * Math.PI * 2 + t * 0.10;
+    const tilt = Math.sin(idx * 1.15) * 0.40;
+    const p = proj(satOrbitR * Math.cos(tilt) * Math.cos(a), satOrbitR * Math.sin(tilt), satOrbitR * Math.cos(tilt) * Math.sin(a));
+    return { sat, idx, p, pulse, scale: bioState.organScale[sat.id], metab };
+  });
+
+  // Gossamer interconnected synaptic perimeter web linking neighboring organelles + nearest sheaf ganglia!
+  for (let i = 0; i < satPoints.length; i++) {
+    const cur = satPoints[i], nxt = satPoints[(i + 1) % satPoints.length];
+    const webGlow = Math.max(cur.pulse, nxt.pulse);
+    ctx.beginPath();
+    const wmx = (cur.p.x + nxt.p.x) * 0.5 + (cx - (cur.p.x + nxt.p.x) * 0.5) * 0.14;
+    const wmy = (cur.p.y + nxt.p.y) * 0.5 + (cy - (cur.p.y + nxt.p.y) * 0.5) * 0.14;
+    ctx.moveTo(cur.p.x, cur.p.y);
+    ctx.quadraticCurveTo(wmx, wmy, nxt.p.x, nxt.p.y);
+    ctx.strokeStyle = webGlow > 0.12 ? (colA + '55') : (colB + '16');
+    ctx.lineWidth = webGlow > 0.12 ? 1.4 : 0.65;
+    ctx.stroke();
+    if (i % 4 === 0 && svPts[i % svPts.length]) {
+      const svp = svPts[i % svPts.length].p;
+      ctx.beginPath(); ctx.moveTo(cur.p.x, cur.p.y);
+      ctx.quadraticCurveTo((cur.p.x + svp.x) * 0.5, (cur.p.y + svp.y) * 0.5, svp.x, svp.y);
+      ctx.strokeStyle = colC + '1a'; ctx.lineWidth = 0.72; ctx.stroke();
+    }
+  }
+
+  satPoints.forEach(({ sat, idx, p, pulse, scale, metab }) => {
+    const pig = ORGAN_PIGMENTS[sat.kind] || ORGAN_PIGMENTS.math;
+    const baseRad = (bioState.mode === 'organs' ? 5.2 : 3.5) * p.s;
+    const rad = baseRad * scale;
+    const isHov = bioState.hoverKey === sat.id;
+
+    hitTargets.push({
+      key: sat.id,
+      title: `${sat.id} (${sat.short})`,
+      meta: `${pig.label} · Status: ${metab ? metab.status : (pulse > 0.1 ? 'ACTIVE' : 'DORMANT')} · Calls: ${metab ? metab.calls : (bioState.firedOrgans.has(sat.id) ? 1 : 0)}`,
+      hint: sat.id === 'Organ50_CortexXRay' ? 'Click to open 48L X-Ray 3D' : (sat.id === 'Organ51_Cymatics' ? 'Click to open Chladni Cymatics' : 'Click to stage live probe in chat'),
+      x: p.x, y: p.y, r: Math.max(14, rad * 1.9), probe: sat.probe || null,
+    });
+
+    if (pulse > 0.06) {
+      // 3-strand peristaltic vascular umbilical veins docking active organelle <-> Soma AND Mamba!
+      for (let strand = -1; strand <= 1; strand++) {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        const waveOff = (17 * strand + Math.sin(t * 9.0 + idx + strand * 2.1) * 11) * pulse;
+        const bx = (p.x + cx) * 0.5 + waveOff;
+        const by = (p.y + cy) * 0.5 - waveOff * 0.7;
+        ctx.quadraticCurveTo(bx, by, cx, cy);
+        ctx.strokeStyle = (strand === 0 ? pig.a : pig.b) + (strand === 0 ? 'e0' : '66');
+        ctx.lineWidth = (strand === 0 ? 2.7 : 1.15) * pulse + 0.6;
+        ctx.stroke();
+      }
+      // Secondary lock-on filament to Mamba mitochondrion
+      ctx.beginPath(); ctx.moveTo(p.x, p.y);
+      ctx.quadraticCurveTo((p.x + mProj.x) * 0.5, (p.y + mProj.y) * 0.5, mProj.x, mProj.y);
+      ctx.strokeStyle = pig.c + '77'; ctx.lineWidth = 1.2 * pulse + 0.4; ctx.stroke();
+
+      // 3 peristaltic fluid light boluses flowing along the vascular umbilical cord!
+      for (let bIdx = 0; bIdx < 3; bIdx++) {
+        const pktF = (t * 1.85 + idx * 0.27 + bIdx * 0.333) % 1.0;
+        const iu = 1.0 - pktF;
+        const bmx = (p.x + cx) * 0.5 + Math.sin(t * 9.0 + idx) * 10 * pulse;
+        const bmy = (p.y + cy) * 0.5 - Math.sin(t * 9.0 + idx) * 7 * pulse;
+        const pkx = iu * iu * p.x + 2 * iu * pktF * bmx + pktF * pktF * cx;
+        const pky = iu * iu * p.y + 2 * iu * pktF * bmy + pktF * pktF * cy;
+        ctx.beginPath(); ctx.arc(pkx, pky, (3.2 - bIdx * 0.45) * pulse + 1.1, 0, Math.PI * 2);
+        ctx.fillStyle = bIdx === 0 ? '#ffffffee' : (pig.a + 'dd'); ctx.fill();
+      }
+
+      // Expanding bioluminescent halo & cymatic resonance ring around the active organelle!
+      const oGrad = ctx.createRadialGradient(p.x, p.y, rad * 0.25, p.x, p.y, rad * 2.9);
+      oGrad.addColorStop(0, '#ffffffcc');
+      oGrad.addColorStop(0.38, pig.a + 'aa');
+      oGrad.addColorStop(0.75, pig.b + '33');
+      oGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = oGrad;
+      ctx.beginPath(); ctx.arc(p.x, p.y, rad * 2.9, 0, Math.PI * 2); ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad * (1.55 + Math.sin(t * 7.0 + idx) * 0.18), 0, Math.PI * 2);
+      ctx.strokeStyle = pig.a + 'aa'; ctx.lineWidth = 1.4; ctx.stroke();
+    }
+
+    drawMicroscopicOrganelle(ctx, sat.kind, p.x, p.y, rad, t + idx * 0.4, pig, pulse, cx, cy, isImmune && pulse > 0.1, isHov);
+
+    const distFromCenter = Math.hypot(p.x - cx, p.y - cy);
+    if (pulse > 0.10 || isHov || (bioState.mode === 'organs' && p.z < 12 && distFromCenter > R * 0.48)) {
+      ctx.font = (pulse > 0.15 || isHov) ? 'bold 10.5px ui-monospace, Consolas, monospace' : '9.5px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = (pulse > 0.10 || isHov) ? '#ffffff' : '#dbeafecc';
+      ctx.textAlign = 'center';
+      ctx.fillText(pulse > 0.22 ? `${sat.short} [${pig.label}]` : sat.short, p.x, p.y - rad * 1.45 - 6);
+    }
+  });
+  bioState.lastHitTargets = hitTargets;
+
+  // 9. Real-Time Token Neurotransmitter Sparks (with Amber-Magenta Bifurcation Forks!) & Crystalline Merkle Shockwave Rings
+  for (let i = bioState.sparks.length - 1; i >= 0; i--) {
+    const sp = bioState.sparks[i];
+    sp.prog += sp.speed;
+    if (sp.prog >= 1.0) { bioState.sparks.splice(i, 1); continue; }
+    const rr = R * 1.18 * sp.prog;
+    const p = proj(sp.dirX * rr, sp.dirY * rr, sp.dirZ * rr);
+    ctx.beginPath();
+    const isForkSp = sp.kind === 'fork';
+    ctx.arc(p.x, p.y, ((1.0 - sp.prog) * (isForkSp ? 5.6 : 3.8)) + 1.0, 0, Math.PI * 2);
+    ctx.fillStyle = isForkSp ? '#f472b6ee' : (sp.kind === 'thought' ? '#c084fccc' : (colA + 'dd'));
+    ctx.fill();
+  }
+  for (let i = bioState.rings.length - 1; i >= 0; i--) {
+    const rg = bioState.rings[i];
+    rg.r += 0.018; rg.alpha *= 0.962;
+    if (rg.alpha < 0.03) { bioState.rings.splice(i, 1); continue; }
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * rg.r, 0, Math.PI * 2);
+    ctx.strokeStyle = rg.color;
+    ctx.globalAlpha = rg.alpha;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.globalAlpha = 1.0;
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+/* ==================== v26.0 ORGAN 51 LIVE HELMHOLTZ-BESSEL CYMATICS STANDING-WAVE PLATE ==================== */
+let _cymBufCanvas = null;
+function drawCymaticsPlate(ctx, cw, ch, cx, cy, R, t, rgbA, rgbB, rgbC) {
+  const plateR = Math.min(cw, ch) * 0.37;
+  const cym = bioState.cymatics || {};
+  const modes = Array.isArray(cym.modes) && cym.modes.length ? cym.modes : [{ m: 4, n: 2, amp: 1.0, phase: 0.0 }];
+  const SZ = 148;
+  if (!_cymBufCanvas) {
+    _cymBufCanvas = document.createElement('canvas');
+    _cymBufCanvas.width = SZ; _cymBufCanvas.height = SZ;
+  }
+  const bctx = _cymBufCanvas.getContext('2d');
+  const img = bctx.createImageData(SZ, SZ);
+  const data = img.data;
+  const phaseDrift = t * (isStreaming ? 1.45 : 0.48);
+  const breath = 1.0 + bioState.typingPulse * 0.06 + Math.sin(t * 2.1) * 0.025;
+
+  // Compute exact 2D Chladni standing-wave interference field psi(r, theta; t)
+  const vals = new Float32Array(SZ * SZ);
+  let maxAbs = 1e-6;
+  for (let py = 0; py < SZ; py++) {
+    const ny = ((py / (SZ - 1)) * 2.0 - 1.0) * 1.05;
+    for (let px = 0; px < SZ; px++) {
+      const nx = ((px / (SZ - 1)) * 2.0 - 1.0) * 1.05;
+      const r = Math.hypot(nx, ny);
+      if (r > 1.02) continue;
+      const th = Math.atan2(ny, nx);
+      let psi = 0.0;
+      for (let k = 0; k < modes.length; k++) {
+        const md = modes[k];
+        const m = md.m | 0, n = md.n | 0;
+        const al = BESSEL_ZEROS[`${m},${n}`] || 7.5883;
+        const ph = Number(md.phase || 0) + (k === 0 ? phaseDrift * 0.35 : -phaseDrift * (0.7 + k * 0.45));
+        psi += Number(md.amp || 0.5) * _besselJ(m, al * r * breath) * Math.cos(m * th + ph);
+      }
+      vals[py * SZ + px] = psi;
+      const a = Math.abs(psi);
+      if (a > maxAbs) maxAbs = a;
+    }
+  }
+
+  for (let py = 0; py < SZ; py++) {
+    const ny = ((py / (SZ - 1)) * 2.0 - 1.0) * 1.05;
+    for (let px = 0; px < SZ; px++) {
+      const nx = ((px / (SZ - 1)) * 2.0 - 1.0) * 1.05;
+      const r = Math.hypot(nx, ny);
+      const off = (py * SZ + px) * 4;
+      if (r > 1.02) { data[off + 3] = 0; continue; }
+      const u = Math.abs(vals[py * SZ + px]) / maxAbs;
+      // Sharp luminous sand ridges settling strictly along nodal contours (u -> 0)
+      const nodal = Math.exp(-Math.pow(u / 0.095, 2));
+      const anti = Math.pow(Math.min(1.0, u), 0.85) * 0.32;
+      const rim = Math.exp(-Math.pow((r - 0.99) / 0.022, 2));
+      const edgeFade = r > 0.96 ? Math.max(0, (1.02 - r) / 0.06) : 1.0;
+
+      const rr = (nodal * (0.62 * rgbA[0] + 0.38 * 252) + anti * rgbB[0] + rim * rgbA[0] * 0.85);
+      const gg = (nodal * (0.62 * rgbA[1] + 0.38 * 252) + anti * rgbB[1] + rim * rgbA[1] * 0.85);
+      const bb = (nodal * (0.62 * rgbA[2] + 0.38 * 255) + anti * rgbC[2] + rim * rgbA[2] * 0.85);
+      data[off] = Math.min(255, rr);
+      data[off + 1] = Math.min(255, gg);
+      data[off + 2] = Math.min(255, bb);
+      data[off + 3] = Math.min(255, Math.round((nodal * 245 + anti * 180 + rim * 220) * edgeFade));
+    }
+  }
+  bctx.putImageData(img, 0, 0);
+
+  // Outer acoustic halo + smoothly upscaled Chladni standing-wave plate
+  const colHex = _rgbToHex(rgbA[0], rgbA[1], rgbA[2]);
+  const halo = ctx.createRadialGradient(cx, cy, plateR * 0.72, cx, cy, plateR * 1.24);
+  halo.addColorStop(0, colHex + '18');
+  halo.addColorStop(0.6, colHex + '0c');
+  halo.addColorStop(1, 'transparent');
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(cx, cy, plateR * 1.24, 0, Math.PI * 2); ctx.fill();
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(_cymBufCanvas, cx - plateR, cy - plateR, plateR * 2, plateR * 2);
+
+  // Outer harmonic tick dial marking exact m-fold nodal symmetries
+  const m0 = Math.max(1, Number((cym.dominant_mode && cym.dominant_mode[0]) || 4));
+  ctx.strokeStyle = colHex + '55';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(cx, cy, plateR * 1.03, 0, Math.PI * 2); ctx.stroke();
+  for (let k = 0; k < m0 * 2; k++) {
+    const a = (k / (m0 * 2)) * Math.PI * 2 + phaseDrift * 0.35 / m0;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * plateR * 1.01, cy + Math.sin(a) * plateR * 1.01);
+    ctx.lineTo(cx + Math.cos(a) * plateR * 1.08, cy + Math.sin(a) * plateR * 1.08);
+    ctx.strokeStyle = (k % 2 === 0 ? colHex : '#ffffff') + '99';
+    ctx.lineWidth = k % 2 === 0 ? 1.8 : 1.0;
+    ctx.stroke();
+  }
+}
+
+/* ==================== v25.0 CORTEX LIVE 3D SPECTRAL X-RAY & MARCHENKO-PASTUR NULL SPHERE ==================== */
+function drawCortexXRay3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC) {
+  const mp = bioState.cortexMri?.mamba_48l || null;
+  const sp = mp?.spectrum || null;
+  const qp = bioState.cortexMri?.qwen_shell || null;
+  const nL = mp?.n_layers || 49;
+
+  if (bioState.xrayAutoSweep && nL > 1) {
+    bioState.xraySweepAccum += 0.24;
+    if (bioState.xraySweepAccum >= 1.0) {
+      bioState.xraySweepAccum = 0;
+      const nextL = (bioState.xrayLayer + 1) % nL;
+      setXrayLayer(nextL);
+    }
+  }
+
+  const axes = Array.isArray(sp?.axes_3d) && sp.axes_3d.length === 3 ? sp.axes_3d : [1.0, 0.42, 0.26];
+  const rx = R * 1.24 * axes[0];
+  const ry = R * 1.24 * axes[1];
+  const rz = R * 1.24 * axes[2];
+
+  // 1. Matched Isotropic Marchenko-Pastur Random Null Sphere (Reference Null PR = L*D/(L+D))
+  if (bioState.xrayShowMpNull) {
+    const mpR = R * 1.24;
+    ctx.save();
+    ctx.setLineDash([3, 5]);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
+    ctx.lineWidth = 1.0;
+    for (let ring = -2; ring <= 2; ring++) {
+      const lat = (ring / 3) * (Math.PI * 0.46);
+      const cr = Math.cos(lat) * mpR, sy = Math.sin(lat) * mpR;
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const p = proj(Math.cos(a) * cr, sy, Math.sin(a) * cr);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    for (let m = 0; m < 4; m++) {
+      const lon = (m / 4) * Math.PI;
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const p = proj(Math.cos(a) * Math.cos(lon) * mpR, Math.sin(a) * mpR, Math.cos(a) * Math.sin(lon) * mpR);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    const mpBot = proj(0, mpR * 1.07, 0);
+    ctx.font = '10px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+    ctx.textAlign = 'center';
+    ctx.fillText(`MARCHENKO-PASTUR RANDOM NULL (PR=${sp?.mp_null_pr ?? '45.85'})`, mpBot.x, Math.min(ch - 78, Math.max(126, mpBot.y)));
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 2. Real Live SVD Spectral Thin-Shell Ellipsoid (exact axes_3d from 49x1024 SVD)
+  for (let ring = -3; ring <= 3; ring++) {
+    const lat = (ring / 4) * (Math.PI * 0.48);
+    const cl = Math.cos(lat), sl = Math.sin(lat);
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const p = proj(Math.cos(a) * cl * rx, sl * ry, Math.sin(a) * cl * rz);
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = (ring === 0 ? colA : colB) + (ring === 0 ? '88' : '44');
+    ctx.lineWidth = ring === 0 ? 1.7 : 1.0;
+    ctx.stroke();
+  }
+  for (let m = 0; m < 6; m++) {
+    const lon = (m / 6) * Math.PI;
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const p = proj(Math.cos(a) * Math.cos(lon) * rx, Math.sin(a) * ry, Math.cos(a) * Math.sin(lon) * rz);
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = colC + '44';
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+  }
+
+  // Principal SVD Axes PC1 / PC2 / PC3
+  const axisDefs = [
+    [[rx * 1.15, 0, 0], [-rx * 1.15, 0, 0], colA, 'PC1'],
+    [[0, ry * 1.25, 0], [0, -ry * 1.25, 0], '#fbbf24', 'PC2'],
+    [[0, 0, rz * 1.35], [0, 0, -rz * 1.35], '#c084fc', 'PC3'],
+  ];
+  axisDefs.forEach(([a1, a2, col, lbl]) => {
+    const p1 = proj(a1[0], a1[1], a1[2]);
+    const p2 = proj(a2[0], a2[1], a2[2]);
+    ctx.beginPath(); ctx.moveTo(p2.x, p2.y); ctx.lineTo(p1.x, p1.y);
+    ctx.strokeStyle = col + '77'; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.font = '9.5px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = col; ctx.textAlign = 'center';
+    ctx.fillText(lbl, p1.x, p1.y - 5);
+  });
+
+  // 3. Real 49-Point 3D PCA Neural Trajectory Ribbon (L0 -> L48)
+  const traj = Array.isArray(sp?.traj_3d) && sp.traj_3d.length >= 3 ? sp.traj_3d : null;
+  if (traj) {
+    const pts3d = traj.map((pt, idx) => {
+      const p = proj(pt[0] * R * 1.12, pt[1] * R * 1.12, pt[2] * R * 1.12);
+      return { ...p, idx };
+    });
+    for (let i = 1; i < pts3d.length; i++) {
+      const frac = i / Math.max(1, pts3d.length - 1);
+      const segCol = frac < 0.33 ? '#00f5c4' : (frac < 0.67 ? '#38bdf8' : (frac < 0.88 ? '#c084fc' : '#fbbf24'));
+      ctx.beginPath();
+      ctx.moveTo(pts3d[i - 1].x, pts3d[i - 1].y);
+      ctx.lineTo(pts3d[i].x, pts3d[i].y);
+      ctx.strokeStyle = segCol + (i <= bioState.xrayLayer ? 'ee' : '44');
+      ctx.lineWidth = i <= bioState.xrayLayer ? 2.8 : 1.3;
+      ctx.stroke();
+    }
+    // Draw per-layer beads + peak curvature marker + active scrubber beacon L_k
+    const pkC = Number(mp?.peak_curvature_layer ?? -1);
+    const activeIdx = Math.max(0, Math.min(pts3d.length - 1, bioState.xrayLayer));
+    pts3d.forEach((p, idx) => {
+      const isAct = idx === activeIdx;
+      const isPeak = idx === pkC;
+      if (isPeak && !isAct) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5.2 * p.s, 0, Math.PI * 2);
+        ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.8; ctx.stroke();
+      }
+      if (isAct) {
+        const halo = 12 + Math.sin(t * 6.0) * 3.5;
+        ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.font = '10.5px ui-monospace, Consolas, monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        const curv = mp?.curvatures_deg?.[idx] ?? 0;
+        const sj = mp?.sink_coords?.[idx] ?? 0;
+        ctx.fillText(`L${idx} (${curv}deg | j=${sj})`, p.x + 12, p.y - 6);
+      } else if (idx % 4 === 0 || idx === 0 || idx === pts3d.length - 1) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.4 * p.s, 0, Math.PI * 2);
+        ctx.fillStyle = '#e2e8f0aa'; ctx.fill();
+      }
+    });
+  } else {
+    ctx.font = '12px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
+    ctx.textAlign = 'center';
+    ctx.fillText('Send any prompt or fire Organ 50 to stream live 48-layer SVD geometry', cx, cy + R * 0.72);
+  }
+
+  // 4. Qwen4 2048-d Thin-Shell Benign Sink Readout Badge + 48-Layer Curvature Mini-Scope
+  ctx.restore();
+  if (mp && Array.isArray(mp.curvatures_deg) && mp.curvatures_deg.length > 2) {
+    const sw = Math.min(220, cw * 0.38), sh = 54, sx = 24, sy = ch - sh - 18;
+    ctx.fillStyle = 'rgba(4, 8, 18, 0.82)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.rect(sx, sy, sw, sh); ctx.fill(); ctx.stroke();
+    ctx.font = '9px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'left';
+    ctx.fillText(`48L CURVATURE (Peak L${mp.peak_curvature_layer})`, sx + 6, sy + 11);
+    const maxC = Math.max(30, ...mp.curvatures_deg);
+    ctx.beginPath();
+    mp.curvatures_deg.forEach((cv, i) => {
+      const px = sx + 6 + (i / Math.max(1, mp.curvatures_deg.length - 1)) * (sw - 12);
+      const py = sy + sh - 6 - (cv / maxC) * (sh - 22);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.6; ctx.stroke();
+    const curX = sx + 6 + (bioState.xrayLayer / Math.max(1, mp.curvatures_deg.length - 1)) * (sw - 12);
+    ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(curX, sy + 14); ctx.lineTo(curX, sy + sh - 4); ctx.stroke();
+  }
+  if (qp && qp.dim) {
+    const bx = cw - 236, by = ch - 68;
+    ctx.fillStyle = 'rgba(4, 8, 18, 0.82)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.30)';
+    ctx.beginPath(); ctx.rect(bx, by, 212, 50); ctx.fill(); ctx.stroke();
+    ctx.font = '9.5px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = '#7dd3fc'; ctx.textAlign = 'left';
+    ctx.fillText(`QWEN4 ${qp.dim}-D SHELL ||q||=${qp.thin_shell_norm}`, bx + 8, by + 15);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(`Sinks j1031:${(qp.sink_1031_frac * 100).toFixed(1)}% j1627:${(qp.sink_1627_frac * 100).toFixed(1)}%`, bx + 8, by + 30);
+    ctx.fillStyle = '#86efac';
+    ctx.fillText(`Rolling PR=${qp.rolling_pr} (${qp.rolling_mp_tightness}x MP, n=${qp.rolling_n})`, bx + 8, by + 44);
+  }
+}
+
+function drawBioWaveform(t) {
+  const c = document.getElementById('bioWaveCanvas');
+  if (!c || activeTab !== 'chat') return;
+  const stage = document.getElementById('organismStage');
+  if (!stage || stage.offsetParent === null) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = c.clientWidth || 640, ch = c.clientHeight || 108;
+  if (cw < 40 || ch < 20) return;
+  if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) {
+    c.width = Math.round(cw * dpr);
+    c.height = Math.round(ch * dpr);
+  }
+
+  const ctx = c.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cw, ch);
+
+  // Sync directly to the Living Organism's 60fps spring-damped biological pigments!
+  const [ra, ga, ba] = bioState.curRgbA.map((v) => Math.round(v));
+  const [rb, gb, bb] = bioState.curRgbB.map((v) => Math.round(v));
+  const [rc, gc, bc] = bioState.curRgbC.map((v) => Math.round(v));
+  const colA = `rgb(${ra}, ${ga}, ${ba})`;
+  const colB = `rgb(${rb}, ${gb}, ${bb})`;
+  const colC = `rgb(${rc}, ${gc}, ${bc})`;
+  const isImmune = bioState.theme === 'immune' || bioState.wireHijack || bioState.sheafVerdict === 'H1_OBSTRUCTION';
+
+  // Gentle parallax coupling to the 3D Organism's live yaw so both share one holographic stage
+  const parallax = Math.sin(bioState.yaw) * 14;
+  const vpX = cw * 0.5 + parallax;
+  const yTop = 10;
+  const yBot = ch - 6;
+
+  // Helper: map normalized (u in [0,1], depth d in [0=front..1=back], amp v in [0..1]) -> 3D perspective (x, y)
+  const proj3D = (u, d, v) => {
+    const persp = 1.0 - d * 0.24; // foreshortening toward back horizon
+    const halfSpan = cw * 0.485 * persp;
+    const x = vpX + (u - 0.5) * 2.0 * halfSpan;
+    const floorY = yBot - d * (ch * 0.36);
+    const lift = v * (ch * 0.50) * (1.0 - d * 0.22);
+    return { x, y: floorY - lift, floorY, persp };
+  };
+
+  // 1. Subtle 3D Perspective Holographic Horizon Grid (clean vanishing floor, fades softly at edges)
+  ctx.save();
+  for (let row = 0; row <= 3; row++) {
+    const d = row / 3;
+    const pL = proj3D(0.0, d, 0);
+    const pR = proj3D(1.0, d, 0);
+    const gRow = ctx.createLinearGradient(pL.x, pL.floorY, pR.x, pR.floorY);
+    const al = (0.06 + (1.0 - d) * 0.08).toFixed(3);
+    gRow.addColorStop(0, 'transparent');
+    gRow.addColorStop(0.18, `rgba(${rb}, ${gb}, ${bb}, ${al})`);
+    gRow.addColorStop(0.82, `rgba(${ra}, ${ga}, ${ba}, ${al})`);
+    gRow.addColorStop(1, 'transparent');
+    ctx.strokeStyle = gRow;
+    ctx.lineWidth = row === 0 ? 1.0 : 0.7;
+    ctx.beginPath();
+    ctx.moveTo(pL.x, pL.floorY);
+    ctx.lineTo(pR.x, pR.floorY);
+    ctx.stroke();
+  }
+  for (let col = 0; col <= 8; col++) {
+    const u = col / 8;
+    const pF = proj3D(u, 0.0, 0);
+    const pB = proj3D(u, 1.0, 0);
+    const edgeFade = Math.sin(u * Math.PI);
+    ctx.strokeStyle = `rgba(${rb}, ${gb}, ${bb}, ${(0.03 + edgeFade * 0.07).toFixed(3)})`;
+    ctx.lineWidth = 0.65;
+    ctx.beginPath();
+    ctx.moveTo(pF.x, pF.floorY);
+    ctx.lineTo(pB.x, pB.floorY);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 2. Render 4 Depth-Layered 3D Holographic Wave Ribbons (Back -> Front Painter's Order)
+  const lanes = [
+    {
+      arr: bioState.waveLaw33, depth: 0.96, rgb: [rc, gc, bc], stroke: colC,
+      phase: 1.9, ampBoost: 0.92, fillAlpha: 0.16, lineW: 1.35, leadOrb: false,
+    },
+    {
+      arr: bioState.waveSheaf, depth: 0.64,
+      rgb: isImmune ? [255, 46, 99] : [251, 191, 36],
+      stroke: isImmune ? '#ff2e63' : '#fbbf24',
+      phase: 2.5, ampBoost: 1.02, fillAlpha: 0.20, lineW: 1.55, leadOrb: false,
+    },
+    {
+      arr: bioState.waveEntropy, depth: 0.33, rgb: [244, 114, 182], stroke: '#f472b6',
+      phase: 3.9, ampBoost: 1.05, fillAlpha: 0.22, lineW: 1.65, leadOrb: false,
+    },
+    {
+      arr: bioState.waveAgree, depth: 0.02, rgb: [ra, ga, ba], stroke: colA,
+      phase: 3.1, ampBoost: 1.04, fillAlpha: 0.30, lineW: 2.15, leadOrb: true,
+    },
+  ];
+
+  const breathScale = isStreaming ? 0.065 : (0.022 + (bioState.typingPulse || 0) * 0.045);
+
+  lanes.forEach((lane) => {
+    const arr = lane.arr || [];
+    const n = arr.length;
+    if (n < 2) return;
+
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1);
+      // Smooth traveling bioluminescent wave flow + subtle edge envelope
+      const ripple = Math.sin(t * lane.phase - u * 7.5 + lane.depth * 3.0) * breathScale;
+      const val = Math.max(0.02, Math.min(1.08, arr[i] * lane.ampBoost + ripple));
+      pts.push(proj3D(u, lane.depth, val));
+    }
+
+    // Translucent holographic vertical curtain dropping from 3D crest to its depth rail
+    const first = pts[0], last = pts[n - 1];
+    const [lr, lg, lb] = lane.rgb;
+    const fillG = ctx.createLinearGradient(0, yTop, 0, first.floorY);
+    fillG.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, ${lane.fillAlpha.toFixed(2)})`);
+    fillG.addColorStop(0.68, `rgba(${lr}, ${lg}, ${lb}, ${(lane.fillAlpha * 0.28).toFixed(3)})`);
+    fillG.addColorStop(1, `rgba(${lr}, ${lg}, ${lb}, 0.0)`);
+
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.floorY);
+    ctx.lineTo(first.x, first.y);
+    for (let i = 0; i < n - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+      const my = (pts[i].y + pts[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    ctx.lineTo(last.x, last.y);
+    ctx.lineTo(last.x, last.floorY);
+    ctx.closePath();
+    ctx.fillStyle = fillG;
+    ctx.fill();
+
+    // Subtle vertical holographic support ribs on the front Agree ribbon for extra 3D depth perception
+    if (lane.leadOrb) {
+      ctx.strokeStyle = `rgba(${lr}, ${lg}, ${lb}, 0.14)`;
+      ctx.lineWidth = 0.8;
+      for (let i = 6; i < n - 2; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(pts[i].x, pts[i].y);
+        ctx.lineTo(pts[i].x, pts[i].floorY);
+        ctx.stroke();
+      }
+    }
+
+    // Luminous top crest spline (soft outer bloom + sharp inner core)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    for (let i = 0; i < n - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+      const my = (pts[i].y + pts[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    ctx.lineTo(last.x, last.y);
+
+    const crestG = ctx.createLinearGradient(first.x, 0, last.x, 0);
+    crestG.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, 0.12)`);
+    crestG.addColorStop(0.14, `rgba(${lr}, ${lg}, ${lb}, ${lane.leadOrb ? 0.92 : 0.72})`);
+    crestG.addColorStop(0.86, `rgba(${lr}, ${lg}, ${lb}, ${lane.leadOrb ? 1.0 : 0.82})`);
+    crestG.addColorStop(1, `rgba(255, 255, 255, ${lane.leadOrb ? 0.96 : 0.70})`);
+
+    ctx.shadowColor = `rgba(${lr}, ${lg}, ${lb}, ${lane.leadOrb ? 0.72 : 0.42})`;
+    ctx.shadowBlur = lane.leadOrb ? 10 : 5;
+    ctx.strokeStyle = crestG;
+    ctx.lineWidth = lane.lineW;
+    ctx.stroke();
+    ctx.restore();
+
+    // Live glowing leading-edge plasma telemetry cursor at the rightmost sample
+    const orbR = lane.leadOrb ? (3.2 + Math.sin(t * 5.0) * 0.7) : 2.1;
+    const orbG = ctx.createRadialGradient(last.x, last.y, 0.4, last.x, last.y, orbR * 3.2);
+    orbG.addColorStop(0, '#ffffff');
+    orbG.addColorStop(0.35, `rgba(${lr}, ${lg}, ${lb}, 0.9)`);
+    orbG.addColorStop(1, 'transparent');
+    ctx.fillStyle = orbG;
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, orbR * 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 3. Subtle scanning phase light gliding softly across the front horizon during streaming or typing
+  if (isStreaming || (bioState.typingPulse || 0) > 0.08) {
+    const scanU = (t * 0.55) % 1.0;
+    const spF = proj3D(scanU, 0.0, 0);
+    const spB = proj3D(scanU, 1.0, 0);
+    ctx.strokeStyle = `rgba(${ra}, ${ga}, ${ba}, ${(isStreaming ? 0.34 : 0.22).toFixed(2)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(spF.x, spF.floorY);
+    ctx.lineTo(spB.x, spB.floorY);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+
+/* ---------- OrganismEventBus Default Bridges + Portal Boot Trigger ---------- */
+if (window.OrganismEventBus) {
+  window.OrganismEventBus.on('bio:governor_pulse', (g) => {
+    if (!g || typeof bioState === 'undefined') return;
+    bioState.governorProfile = g.active_profile || 'AC_TURBO';
+    bioState.onAc = g.on_ac !== false;
+    bioState.batteryPct = g.battery_pct != null ? Number(g.battery_pct) : null;
+    bioState.watchdogAlert = Boolean(g.watchdog_alert);
+  });
+  window.OrganismEventBus.on('bio:spark', (p) => {
+    if (typeof emitBioSpark === 'function') emitBioSpark(p.kind || 'thought');
+  });
+  window.OrganismEventBus.on('bio:organ_fire', (p) => {
+    if (typeof triggerOrganSynapse === 'function' && p.organ) triggerOrganSynapse(p.organ, p.status || 'VERIFIED');
+  });
+  window.OrganismEventBus.on('bio:theme', (p) => {
+    if (typeof setBioTheme === 'function' && p.theme) setBioTheme(p.theme, p.label);
+  });
+  window.OrganismEventBus.on('bio:pipeline', (p) => {
+    if (typeof setBioPipelineStep === 'function') setBioPipelineStep(p.step || 0);
+  });
+}
+
+if (typeof window.bootSymbiotePortal === 'function') {
+  window.bootSymbiotePortal();
+}

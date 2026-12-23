@@ -226,13 +226,20 @@ def run_llama_bench_sweep(
             err = (proc.stderr or proc.stdout or f"rc={proc.returncode}").strip()[-320:]
         d0 = by_depth.get("d0", {"pp_tok_s": 0.0, "tg_tok_s": 0.0})
         d4k = by_depth.get("d4096", {"pp_tok_s": 0.0, "tg_tok_s": 0.0})
+        weighted = (
+            round(0.30 * float(d0["tg_tok_s"]) + 0.70 * float(d4k["tg_tok_s"]), 2)
+            if float(d4k["tg_tok_s"]) > 0.0
+            else round(float(d0["tg_tok_s"]), 2)
+        )
         rows.append({
             **cfg,
             "depths": depths,
             "ok": ok,
             "pp_tok_s": d0["pp_tok_s"],
             "tg_tok_s": d0["tg_tok_s"],
+            "d4096_pp_tok_s": d4k["pp_tok_s"],
             "d4096_tg_tok_s": d4k["tg_tok_s"],
+            "weighted_tg_score": weighted,
             "by_depth": by_depth,
             "wall_s": wall_s,
             "error": err,
@@ -301,20 +308,44 @@ def run_cli(argv: list[str] | None = None) -> int:
     rows = run_llama_bench_sweep(bench_exe, model_path, mode=str(args.mode))
     valid = [r for r in rows if r.get("ok") and r.get("tg_tok_s", 0) > 0]
     best = (
-        max(valid, key=lambda r: (float(r.get("d4096_tg_tok_s") or 0.0) or float(r["tg_tok_s"]), float(r["tg_tok_s"])))
+        max(
+            valid,
+            key=lambda r: (
+                float(r.get("weighted_tg_score") or 0.0),
+                float(r.get("d4096_tg_tok_s") or 0.0),
+                -float(r.get("wall_s") or 9999.0),
+            ),
+        )
         if valid
         else None
     )
+    best_d4096 = (
+        max(valid, key=lambda r: (float(r.get("d4096_tg_tok_s") or 0.0), -float(r.get("wall_s") or 9999.0)))
+        if valid
+        else None
+    )
+    best_d0 = max(valid, key=lambda r: float(r.get("tg_tok_s") or 0.0)) if valid else None
+    low_soc_warn = None
+    if hw_snap.get("on_ac") and hw_snap.get("battery_pct") is not None and int(hw_snap["battery_pct"]) < 30:
+        low_soc_warn = (
+            f"AC fast-charge warning: battery is at {hw_snap['battery_pct']}% (<30%). "
+            "ROG Z13 power controller may split input wattage between charging and APU boost; "
+            "re-run once SOC >= 30% for an unthrottled 200W AC ceiling receipt."
+        )
     receipt = build_signed_receipt(
         {
-            "schema": "symbioteos.z13_roofline.v1",
+            "schema": "symbioteos.z13_roofline.v2",
             "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "mode": str(args.mode),
             "bench_exe": str(bench_exe.name),
             "model_name": str(model_path.name),
             "hardware_snapshot": hw_snap,
+            "low_soc_charge_warning": low_soc_warn,
+            "ranking_formula": "0.30 * d0_tg_tok_s + 0.70 * d4096_tg_tok_s (tiebreak: d4096_tg, lowest wall_s)",
             "sweep": rows,
             "best_decode_config": best,
+            "best_d4096_config": best_d4096,
+            "best_d0_config": best_d0,
         },
         out_path,
     )

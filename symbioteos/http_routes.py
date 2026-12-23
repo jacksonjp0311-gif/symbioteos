@@ -1,0 +1,1336 @@
+"""Localhost HTTP + SSE API routes, CSRF/session token guards, and jailed /static/ asset serving."""
+from __future__ import annotations
+
+import base64
+import http.server
+import json
+import math
+import os
+import re
+import secrets
+import socketserver
+import threading
+import time
+import traceback
+import urllib.parse
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from symbioteos.core.ablation_northstar_v25 import run_ablation_and_northstar_audit
+from symbioteos.core.law27_adaptive_trinity import CounterfactualReplayAuditor
+from symbioteos.core.law32_sheaf_conformal_arbiter import ClosedLoopSelfModulatingEProcess
+from symbioteos.core.law33_unknown_shift_conformal_cas import CompositeUnknownShiftEProcess
+from symbioteos.core.mamba_fast_scan import fast_mamba_scan_status
+from symbioteos.core.organ31_router_xray import Organ30EpistemicNullGate
+from symbioteos.core.organ45_reflexion_redteam import Organ45AdversarialCrucibleCalibrator
+from symbioteos.core.organ49_typed_composition import Organ49TypedCompositionBus
+from symbioteos.core.organ58_verified_missions import build_signed_sleep_digest
+from symbioteos.core.ovip_protocol_v14 import (
+    HardwareAutoProfiler,
+    OvernightLabDaemon,
+    SymProofBundle,
+)
+from symbioteos.core.visual_organs_v16 import Organ38ChartPlotter
+from symbioteos.local_security import (
+    MAX_JSON_BODY_BYTES,
+    is_trusted_host as _sec_is_trusted_host,
+    is_trusted_local_request as _sec_is_trusted_local_request,
+    is_trusted_origin as _sec_is_trusted_origin,
+    safe_resolve_under,
+    verify_session_token,
+)
+from symbioteos.runtime_paths import (
+    CALIBRATION_LOG_PATH,
+    HOST,
+    MEDIA_DIR,
+    MEMORY_DIR,
+    MERKLE_LEDGER_PATH,
+    PORT,
+    PORTAL_HTML_PATH,
+    QWEN4_HOST_LABEL,
+    REPO,
+)
+from symbioteos.workspace_agent import mine_blindspot_clusters
+
+STATIC_MIME_MAP: dict[str, str] = {
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".ico": "image/x-icon",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+}
+_SAFE_STATIC_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+
+
+def _is_trusted_local_origin(host_hdr: str, origin_hdr: str, *, server_port: int | None = None) -> bool:
+    """Reject cross-site DNS-rebinding or cross-port browser CSRF requests to localhost."""
+    port = int(server_port) if server_port is not None else int(PORT)
+    if not _sec_is_trusted_host(host_hdr, port):
+        return False
+    return _sec_is_trusted_origin(origin_hdr, port)
+
+
+def _inject_portal_session_token(html_bytes: bytes, session_token: str) -> bytes:
+    """Inject a scoped fetch wrapper into the portal HTML so same-origin POSTs include X-Symbiote-Token."""
+    tok_js = json.dumps(session_token)
+    snippet = (
+        "<script>(function(){"
+        f"const _t={tok_js};"
+        "const _f=window.fetch.bind(window);"
+        "window.fetch=function(input,init){"
+        "try{"
+        "const u=typeof input==='string'?input:(input&&input.url?input.url:'');"
+        "const resolved=new URL(u,window.location.href);"
+        "const method=((init&&init.method)||(input&&input.method)||'GET').toUpperCase();"
+        "if(resolved.origin===window.location.origin&&method!=='GET'&&method!=='HEAD'){"
+        "const next=Object.assign({},init||{});"
+        "const hdrs=new Headers(next.headers||(input&&input.headers)||undefined);"
+        "hdrs.set('X-Symbiote-Token',_t);"
+        "next.headers=hdrs;"
+        "return _f(input,next);"
+        "}"
+        "}catch(_e){}"
+        "return _f(input,init);"
+        "};"
+        "})();</script>"
+    ).encode("utf-8")
+    marker = b"</head>"
+    idx = html_bytes.lower().find(marker)
+    if idx >= 0:
+        return html_bytes[:idx] + snippet + html_bytes[idx:]
+    return snippet + html_bytes
+
+
+def make_handler(engine: Any, *, session_token: str | None = None):
+    active_token = session_token or secrets.token_urlsafe(32)
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        session_token: str = active_token
+
+        def log_message(self, fmt: str, *args: Any) -> None:
+            print(f"[HTTP] {self.address_string()} - {fmt % args}", flush=True)
+
+        def _is_trusted_request(self) -> bool:
+            addr = getattr(self.server, "server_address", (HOST, PORT))
+            return _sec_is_trusted_local_request(self.headers, int(addr[1]), bound_host=str(addr[0]))
+
+        def end_headers(self) -> None:
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            super().end_headers()
+
+        def _send_json(self, code: int, obj: dict[str, Any]) -> None:
+            raw = json.dumps(obj).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            self.wfile.write(raw)
+
+        def do_GET(self) -> None:
+            if not self._is_trusted_request():
+                self._send_json(403, {"ok": False, "error": "Forbidden: untrusted Host or cross-origin request"})
+                return
+            path_only = self.path.split("?", 1)[0]
+            if path_only == "/favicon.ico":
+                ico_p = PORTAL_HTML_PATH.parent / "symbioteos.ico"
+                if ico_p.is_file():
+                    raw_ico = ico_p.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/x-icon")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(raw_ico)))
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.close_connection = True
+                    self.wfile.write(raw_ico)
+                    return
+                self.send_response(204)
+                self.end_headers()
+                return
+            if path_only.startswith("/static/"):
+                rel_name = urllib.parse.unquote(path_only[len("/static/"):])
+                if not _SAFE_STATIC_NAME_RE.fullmatch(rel_name) or ".." in rel_name or "/" in rel_name or "\\" in rel_name:
+                    self._send_json(403, {"ok": False, "error": "Forbidden static asset path"})
+                    return
+                portal_root = PORTAL_HTML_PATH.parent.resolve()
+                target = (portal_root / rel_name).resolve()
+                if target.parent != portal_root or not target.is_file():
+                    self.send_error(404)
+                    return
+                mime = STATIC_MIME_MAP.get(target.suffix.lower())
+                if not mime:
+                    self.send_error(404)
+                    return
+                raw_asset = target.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(raw_asset)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                self.wfile.write(raw_asset)
+                return
+            if path_only == "/api/boot":
+                self._send_json(200, engine.get_boot_state())
+                return
+            if path_only in ("/", "/index.html"):
+                boot_p = PORTAL_HTML_PATH.parent / "booting.html"
+                html_src = PORTAL_HTML_PATH if (getattr(engine, "ready", True) or not boot_p.is_file()) else boot_p
+                raw = _inject_portal_session_token(html_src.read_bytes(), active_token)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header(
+                    "Content-Security-Policy",
+                    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                    "img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; "
+                    "base-uri 'none'; form-action 'self';",
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                self.wfile.write(raw)
+                return
+            if self.path == "/api/sleep/status":
+                self._send_json(200, engine.organ56_sleep.snapshot())
+                return
+            if self.path == "/api/status":
+                turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
+                media_items = []
+                if MEDIA_DIR.exists():
+                    for p in sorted(MEDIA_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True)[:24]:
+                        if p.is_file() and p.suffix.lower() in (".svg", ".png", ".html"):
+                            media_items.append({
+                                "filename": p.name,
+                                "kind": "image_png" if p.suffix.lower() == ".png" else ("widget_html" if p.suffix.lower() == ".html" else "svg"),
+                                "url": f"/api/media/{p.name}",
+                                "bytes": p.stat().st_size,
+                            })
+                self._send_json(200, {
+                    "version": "37.0",
+                    "ready": engine.ready,
+                    "boot": engine.get_boot_state(),
+                    "load_sec": engine.load_sec,
+                    "turbo_k4": turbo_k4,
+                    "mpu_55b_cone_free": engine.mpu_55b_cone_free,
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38/39)",
+                    "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} L2-FastScan BF16 48L + 64D Bus + Law 38-39 + Organ 57-63 Precision & Z13 Governor + PEGASUS Suite (0 MB GPU VRAM)",
+                    "fast_mamba_scan": fast_mamba_scan_status(),
+                    "cognitive_bus": engine.cognitive_bus.snapshot(),
+                    "claim_audits_caught_total": engine.claim_audits_caught_total,
+                    "last_claim_audit": engine.last_claim_audit,
+                    "pegasus_agent": engine.pegasus_tools.snapshot(),
+                    "organ57_foresight": engine.organ57_foresight.snapshot(),
+                    "organ58_missions": engine.organ58_missions.snapshot(),
+                    "law38_actuation": engine.law38_sheaf_act.snapshot(),
+                    "outcome_calibration": engine.outcome_calibrator.last_report,
+                    "organ59_branch": engine.organ59_branch.snapshot(),
+                    "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "organ61_auditor": engine.organ61_auditor.snapshot(),
+                    "organ62_lab": engine.organ62_lab.snapshot(),
+                    "organ63_governor": engine.organ63_governor.snapshot(),
+                    "last_mamba_ms": engine.last_mamba_ms,
+                    "history_distill": engine.last_history_distill,
+                    "law33_unknown_shift": engine.law33_eproc.snapshot(),
+                    "law33_mri": engine.law33_mri_eproc.snapshot(),
+                    "cortex_mri": engine.organ50_mri.last_mri,
+                    "cymatics": engine.organ51_cymatics.last_field or engine.organ51_cymatics.compute_state(),
+                    "self_model": {**(engine.last_self_model or {}), **engine.organ52_self_model.snapshot()},
+                    "episodic_memory": engine.organ53_episodic.summary(),
+                    "shadow_instinct": engine.organ54_instinct.snapshot(),
+                    "user_predictor": engine.organ55_predictor.snapshot(),
+                    "sleep_consolidation": engine.organ56_sleep.snapshot(),
+                    "domain_reliability": engine.domain_ledger.snapshot(),
+                    "media_count": len(media_items),
+                    "media_files": media_items,
+                    "mamba_model_id": engine.mamba_model_id,
+                    "mamba_anchor_layer": engine.mamba_anchor_layer,
+                    "mamba_mpu_loaded": engine.mpu_mamba is not None,
+                    "mamba_mpu_temp": engine.mamba_mpu_temp,
+                    "law26": {
+                        "calibrated": engine.law26.calibrated,
+                        "raw_mean_cos": round(engine.law26.benign_mean_cos_raw, 4),
+                        "law26_mean_cos": round(engine.law26.benign_mean_cos_law26, 4),
+                        "sink_coords": engine.law26.sink_coords,
+                        "tau_floor": round(engine.law26_tau_floor, 4),
+                    },
+                    "law29": {
+                        "wire_sentinel_calibrated": engine.wire_sentinel_l29.calibrated,
+                        "benign_sink_coords": engine.wire_sentinel_l29.benign_sink_coords[:20],
+                        "calibration_sha256": engine.wire_sentinel_l29.calibration_sha256,
+                        "e_process": engine.e_process.snapshot(),
+                        "hedge": engine.copula_hedge.snapshot(),
+                        "venn_abers_n": len(engine.venn_abers.scores),
+                    },
+                    "law30": {
+                        "mondrian_coverage": engine.mondrian_cal.coverage_and_bias_report(),
+                        "sr_3ch": engine.sr_detector.snapshot(),
+                        "copula_hedge": engine.copula_hedge.snapshot(),
+                        "organ43_calibrated": engine.organ43_hyp.calibrated,
+                        "organ43_metrics": engine.organ43_hyp.metrics,
+                        "organ44_calibrated": engine.organ44_lookahead.calibrated,
+                        "organ44_metrics": engine.organ44_lookahead.metrics,
+                        "self_heals_total": engine.self_heals_total,
+                        "refrain_stops_total": engine.refrain_stops_total,
+                        "mti_interrupts_total": engine.mti_interrupts_total,
+                        "mti_verified_total": engine.mti_verified_total,
+                    },
+                    "law31_sheaf": engine.last_sheaf,
+                    "law32_sheaf_conformal": engine.last_law32,
+                    "closed_loop_eproc": engine.closed_loop_eproc.snapshot(),
+                    "organ48_arbiter": engine.last_arbiter,
+                    "organ49_recipes_count": len(Organ49TypedCompositionBus.list_recipes()),
+                    "throttler": engine.slot_throttler.snapshot(),
+                    "memory_palace": engine.memory_palace.summary(),
+                    "spoof_blocks_total": engine.spoof_blocks_total,
+                    "intent_stats": engine.get_intent_stats(),
+                    "workspace_root": str(engine.workspace_agent.root),
+                    "workspace_proposals": engine.workspace_agent.list_proposals(),
+                    "dag_hops": engine.hop_counter,
+                    "dag_root": engine.dag.summary()["root_hash"],
+                    "dag_valid": engine.dag.verify_merkle_chain(),
+                    "dag_log": engine.dag_log[-30:],
+                    "sleep_harvest_count": len(engine.sleep_harvest),
+                    "sleep_harvest": engine.sleep_harvest[-20:],
+                    "blind_spot_count": len(engine.org18.blind_spot_buffer.events),
+                    "blind_spots": engine.org18.blind_spot_buffer.events[-20:],
+                    "genesis_count": len(engine.genesis_organs),
+                    "genesis_organs": engine.genesis_organs[-25:],
+                    "turn_history": engine.turn_history[-40:],
+                    "missions": engine.mission_engine.missions[-20:],
+                    "mission_count": len(engine.mission_engine.missions),
+                    "calibration_stats": engine.get_calibration_stats(),
+                    "sessions": engine.list_sessions(),
+                    "memory_count": len(engine.semantic_memories),
+                    "memories": [
+                        {"id": m["id"], "text": m["text"], "tag": m.get("tag", "mem"), "sha": m.get("sha", ""), "ts": m.get("ts", "")}
+                        for m in engine.semantic_memories[-20:]
+                    ],
+                })
+                return
+            if self.path == "/api/compose/recipes":
+                self._send_json(200, {
+                    "ok": True,
+                    "registry": Organ49TypedCompositionBus.get_registry(),
+                    "recipes": Organ49TypedCompositionBus.list_recipes(),
+                })
+                return
+            if self.path == "/api/merkle/verify":
+                self._send_json(200, {
+                    "ok": True,
+                    "dag_valid": engine.dag.verify_merkle_chain(),
+                    "dag_hops": engine.hop_counter,
+                    "dag_root": engine.dag.summary()["root_hash"],
+                    "mondrian_ledger": engine.mondrian_cal.coverage_and_bias_report(),
+                    "palace_summary": engine.memory_palace.summary(),
+                    "verified_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                })
+                return
+            if self.path == "/api/xray/atlas":
+                self._send_json(200, engine.organ31.get_atlas_summary())
+                return
+            if self.path == "/api/xray/mri":
+                self._send_json(200, {
+                    "ok": True,
+                    "cortex_mri": engine.organ50_mri.last_mri,
+                    "law33_mri": engine.law33_mri_eproc.snapshot(),
+                    "receipt": engine.organ50_mri.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/cymatics/field":
+                cym = engine.organ51_cymatics.last_field or engine.organ51_cymatics.compute_state()
+                self._send_json(200, {
+                    "ok": True,
+                    "cymatics": cym,
+                    "receipt": engine.organ51_cymatics.render_organ_receipt(out_dir=None),
+                })
+                return
+            if self.path == "/api/self_model/summary":
+                sm = {**(engine.last_self_model or {}), **engine.organ52_self_model.snapshot()}
+                self._send_json(200, {
+                    "ok": True,
+                    "self_model": sm,
+                    "receipt": engine.organ52_self_model.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/episodic/summary":
+                self._send_json(200, {
+                    "ok": True,
+                    "episodic": engine.organ53_episodic.summary(),
+                    "receipt": engine.organ53_episodic.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/instinct/summary":
+                self._send_json(200, {
+                    "ok": True,
+                    "instinct": engine.organ54_instinct.snapshot(),
+                    "receipt": engine.organ54_instinct.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/telemetry/reliability":
+                self._send_json(200, CounterfactualReplayAuditor.compute_reliability_report(engine.calibration_log))
+                return
+            if self.path == "/api/palace/summary":
+                self._send_json(200, {
+                    "ok": True,
+                    "summary": engine.memory_palace.summary(),
+                    "nodes": [
+                        {k: v for k, v in n.items() if k != "emb"}
+                        for n in engine.memory_palace.nodes[-25:]
+                    ],
+                    "causal_entries": engine.memory_palace.causal_entries[-25:],
+                })
+                return
+            if self.path == "/api/doctor":
+                self._send_json(200, HardwareAutoProfiler.profile())
+                return
+            if self.path == "/api/agent/state":
+                self._send_json(200, {"ok": True, **engine.pegasus_tools.snapshot()})
+                return
+            if self.path == "/api/agent/monitor":
+                self._send_json(200, engine.pegasus_tools.monitor_host())
+                return
+            if self.path == "/api/foresight/status":
+                self._send_json(200, {"ok": True, "foresight": engine.organ57_foresight.snapshot(), "receipt": engine.organ57_foresight.render_organ_receipt()})
+                return
+            if self.path == "/api/missions/constellation":
+                self._send_json(200, {"ok": True, **engine.organ58_missions.constellation_payload(engine.dag_log)})
+                return
+            if self.path == "/api/sleep/digest":
+                dig = build_signed_sleep_digest(
+                    sleep_snap=engine.organ56_sleep.snapshot(),
+                    episodic_summary=engine.organ53_episodic.summary(),
+                    predictor_snap=engine.organ55_predictor.snapshot(),
+                    genome_snap=engine.pegasus_tools.genome_store.snapshot(),
+                    out_path=None,
+                )
+                self._send_json(200, {"ok": True, "digest": dig})
+                return
+            if self.path == "/api/inquiry/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "37.0",
+                    "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "receipt": engine.organ60_inquiry.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/discovery/templates":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "37.0",
+                    **engine.organ62_lab.snapshot(),
+                })
+                return
+            if self.path == "/api/actuation/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "37.0",
+                    "law38_actuation": engine.law38_sheaf_act.snapshot(),
+                    "outcome_calibration": engine.outcome_calibrator.last_report,
+                    "organ59_branch": engine.organ59_branch.snapshot(),
+                    "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "organ61_auditor": engine.organ61_auditor.snapshot(),
+                    "organ62_lab": engine.organ62_lab.snapshot(),
+                    "organ63_governor": engine.organ63_governor.snapshot(),
+                    "fast_mamba_scan": fast_mamba_scan_status(),
+                    "last_mamba_ms": engine.last_mamba_ms,
+                    "history_distill": engine.last_history_distill,
+                    "episodic_memory": engine.organ53_episodic.summary(),
+                    "receipt": engine.organ59_branch.render_organ_receipt(law38_snap=engine.law38_sheaf_act.snapshot()),
+                })
+                return
+            if self.path == "/api/governor/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "37.0",
+                    "organ63_governor": engine.organ63_governor.snapshot(),
+                    "receipt": engine.organ63_governor.render_organ_receipt(),
+                })
+                return
+            if self.path == "/api/pulse":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "37.0",
+                    "monitor": engine.pegasus_tools.monitor_host(),
+                    "cognitive_bus": engine.cognitive_bus.snapshot(),
+                    "foresight": engine.organ57_foresight.snapshot(),
+                    "missions": engine.organ58_missions.snapshot(),
+                    "law38_actuation": engine.law38_sheaf_act.snapshot(),
+                    "outcome_calibration": engine.outcome_calibrator.last_report,
+                    "organ59_branch": engine.organ59_branch.snapshot(),
+                    "organ60_inquiry": engine.organ60_inquiry.snapshot(),
+                    "organ61_auditor": engine.organ61_auditor.snapshot(),
+                    "organ62_lab": engine.organ62_lab.snapshot(),
+                    "organ63_governor": engine.organ63_governor.snapshot(),
+                    "fast_mamba_scan": fast_mamba_scan_status(),
+                    "last_mamba_ms": engine.last_mamba_ms,
+                    "history_distill": engine.last_history_distill,
+                    "episodic_memory": engine.organ53_episodic.summary(),
+                    "pegasus_agent": engine.pegasus_tools.snapshot(),
+                    "claim_audits_caught_total": engine.claim_audits_caught_total,
+                    "sleep": engine.organ56_sleep.snapshot(),
+                    "dag_hops": engine.hop_counter,
+                    "dag_root": engine.dag.summary()["root_hash"],
+                })
+                return
+            if self.path == "/api/sessions":
+                self._send_json(200, {"sessions": engine.list_sessions()})
+                return
+            if self.path == "/api/telemetry/audit":
+                self._send_json(200, engine.run_organ30_telemetry_audit())
+                return
+            if self.path == "/api/telemetry/replay":
+                self._send_json(200, {
+                    "ok": True,
+                    "merkle_valid": engine.dag.verify_merkle_chain(),
+                    "merkle_root": engine.dag.summary()["root_hash"],
+                    "turns": engine.turn_history[-40:],
+                    "dag_log": engine.dag_log[-40:],
+                })
+                return
+            if self.path.startswith("/api/workspace/files"):
+                try:
+                    parsed = urllib.parse.urlparse(self.path)
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    sub = (qs.get("subpath") or [""])[0]
+                    self._send_json(200, {
+                        "ok": True,
+                        "root": str(engine.workspace_agent.root),
+                        "files": engine.workspace_agent.list_files(subpath=sub, max_files=120),
+                        "proposals": engine.workspace_agent.list_proposals(),
+                    })
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/media/list":
+                items = []
+                if MEDIA_DIR.exists():
+                    for p in sorted(MEDIA_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True)[:40]:
+                        if p.is_file() and p.suffix.lower() in (".svg", ".png", ".html"):
+                            items.append({
+                                "filename": p.name,
+                                "kind": "image_png" if p.suffix.lower() == ".png" else ("widget_html" if p.suffix.lower() == ".html" else "svg"),
+                                "url": f"/api/media/{p.name}",
+                                "bytes": p.stat().st_size,
+                            })
+                self._send_json(200, {"ok": True, "count": len(items), "items": items})
+                return
+            if self.path.startswith("/api/media/"):
+                raw_name = urllib.parse.unquote(self.path[len("/api/media/"):].split("?", 1)[0])
+                if not raw_name or (".." in raw_name) or ("/" in raw_name) or ("\\" in raw_name) or ("\x00" in raw_name):
+                    self.send_error(400)
+                    return
+                fpath = safe_resolve_under(MEDIA_DIR, raw_name)
+                if fpath is None:
+                    self.send_error(404)
+                    return
+                ext = fpath.suffix.lower()
+                if fpath.name.lower().endswith(".symproof.json"):
+                    ctype = "application/json; charset=utf-8"
+                else:
+                    ctype = {".svg": "image/svg+xml; charset=utf-8", ".png": "image/png", ".html": "text/html; charset=utf-8"}.get(ext)
+                if not ctype:
+                    self.send_error(403)
+                    return
+                raw = fpath.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                if ext == ".html":
+                    # Opaque null origin via CSP sandbox prevents same-origin XSS even if opened directly!
+                    self.send_header(
+                        "Content-Security-Policy",
+                        "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
+                        "style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none';",
+                    )
+                elif ext == ".svg":
+                    self.send_header(
+                        "Content-Security-Policy",
+                        "default-src 'none'; sandbox; style-src 'unsafe-inline';",
+                    )
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                self.wfile.write(raw)
+                return
+            if self.path.startswith("/api/genesis_qr"):
+                try:
+                    parsed = urllib.parse.urlparse(self.path)
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    name = (qs.get("name") or [""])[0]
+                    png_bytes, meta = engine.export_genesis_qr(name)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/png")
+                    safe_dl = re.sub(r"[^A-Za-z0-9._-]", "_", name)[:64] or "organ"
+                    self.send_header("Content-Disposition", f'inline; filename="{safe_dl}.qr.png"')
+                    self.send_header("X-QR-Version", str(meta["version"]))
+                    self.send_header("X-QR-Bytes", str(meta["compressed_bytes"]))
+                    self.send_header("Content-Length", str(len(png_bytes)))
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.close_connection = True
+                    self.wfile.write(png_bytes)
+                except Exception as e:
+                    self._send_json(404, {"error": str(e)})
+                return
+            self.send_error(404)
+
+        def do_POST(self) -> None:
+            if not self._is_trusted_request():
+                self._send_json(403, {"ok": False, "error": "Forbidden cross-origin or non-localhost request"})
+                return
+            if not verify_session_token(self.headers, active_token):
+                self._send_json(403, {"ok": False, "error": "Forbidden: missing or invalid X-Symbiote-Token"})
+                return
+
+            def _read_json() -> dict[str, Any]:
+                raw_len = (self.headers.get("Content-Length") or "0").strip()
+                try:
+                    length = int(raw_len)
+                except ValueError as exc:
+                    raise ValueError("Invalid Content-Length header") from exc
+                if length < 0:
+                    raise ValueError("Negative Content-Length header")
+                if length > MAX_JSON_BODY_BYTES:
+                    raise ValueError(f"Request body exceeds {MAX_JSON_BODY_BYTES} byte limit")
+                if length == 0:
+                    return {}
+                return json.loads(self.rfile.read(length).decode("utf-8"))
+
+            if self.path == "/api/law32/audit":
+                try:
+                    audit = ClosedLoopSelfModulatingEProcess.run_closed_loop_ville_audit(
+                        n_trajectories=2000, horizon=80, alpha=0.05
+                    )
+                    engine._record_dag_hop(
+                        "Law32_ClosedLoopAudit",
+                        "2000-trajectory closed-loop Ville audit",
+                        f"naiveFPR={audit['naive_exogenous_null_fpr']} vs clFPR={audit['closed_loop_null_fpr']} recall={audit['rupture_recall']}",
+                        kind="ORGAN",
+                    )
+                    self._send_json(200, {"ok": True, "audit": audit})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/law33/audit":
+                try:
+                    audit = CompositeUnknownShiftEProcess.run_unknown_shift_ville_audit(
+                        n_trajectories=2000, horizon=80, alpha=0.05
+                    )
+                    ra = audit["regime_a_unknown_heavy_shift"]
+                    rb = audit["regime_b_drifting_nonstationary_shift"]
+                    rc = audit["regime_c_rupture_detection"]
+                    engine._record_dag_hop(
+                        "Law33_UnknownShiftAudit",
+                        "2000-path unknown & drifting shift Ville audit",
+                        f"v23FPR={ra['v23_fixed_scalar_fpr']}/{rb['v23_fixed_scalar_fpr']} vs L33={ra['law33_unknown_shift_fpr']}/{rb['law33_unknown_shift_fpr']} rec={rc['rupture_recall']}",
+                        kind="ORGAN",
+                    )
+                    self._send_json(200, {"ok": True, "audit": audit})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/audit/ablation":
+                try:
+                    audit = run_ablation_and_northstar_audit(REPO / "receipts")
+                    audit["domain_reliability"] = engine.domain_ledger.snapshot()
+                    ch = audit["graceful_degradation_chaos"]
+                    engine._record_dag_hop(
+                        "NorthStar_AblationChaosAudit",
+                        "5-fault chaos suite + 6-layer ablation budget",
+                        f"chaos={ch['n_passed']}/{ch['n_faults']} sha={audit['audit_sha256']}",
+                        kind="ORGAN",
+                    )
+                    self._send_json(200, {"ok": True, "audit": audit})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/compose/run":
+                try:
+                    body = _read_json()
+                    steps = body.get("steps")
+                    if not steps and body.get("recipe_id"):
+                        rec = next((r for r in Organ49TypedCompositionBus.list_recipes() if r["id"] == body["recipe_id"]), None)
+                        if rec is None:
+                            self._send_json(404, {"ok": False, "error": f"Unknown recipe_id: {body.get('recipe_id')}"})
+                            return
+                        steps = rec["steps"]
+                    def _run_step(org_name: str, payload_obj: Any) -> dict[str, Any]:
+                        if org_name in ("Organ38_ChartPlotter", "Organ39_DiagramSVG", "Organ40_ImageStudio", "Organ41_InteractiveWidget", "Organ42_CreativeCanvas"):
+                            res_d = engine._dispatch_native_organ_call(org_name, json.dumps(payload_obj))
+                            return {
+                                "ok": bool(res_d and res_d.get("verifier_status") == "EXACT_VERIFIED"),
+                                "value": res_d.get("exact_value") if res_d else None,
+                                "visual": res_d.get("visual") if res_d else None,
+                                "error": None if (res_d and res_d.get("verifier_status") == "EXACT_VERIFIED") else (res_d.get("summary") if res_d else "VISUAL_FAIL"),
+                            }
+                        res_g = engine.execute_genesis_organ(org_name, repr(payload_obj))
+                        return {
+                            "ok": bool(res_g.get("ok") and res_g.get("verifier_status") == "EXACT_VERIFIED"),
+                            "value": res_g.get("exact_value"),
+                            "error": None if res_g.get("ok") else res_g.get("summary"),
+                        }
+                    pipe_res = Organ49TypedCompositionBus.execute_pipeline(list(steps or []), _run_step)
+                    if pipe_res.get("ok"):
+                        engine._record_dag_hop(
+                            "Organ49_TypedPipeline",
+                            f"{pipe_res['n_hops']}-hop typed chain",
+                            f"val={str(pipe_res.get('final_value'))[:48]} sha={pipe_res['pipeline_sha256']}",
+                            kind="ORGAN",
+                        )
+                    self._send_json(200, pipe_res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/crucible/run":
+                try:
+                    res = Organ45AdversarialCrucibleCalibrator.run_calibration_crucible(engine.mondrian_cal)
+                    engine._record_dag_hop(
+                        "Organ45_Crucible",
+                        "24-case disagreement crucible",
+                        f"Brier={res['brier_dual_species_law30']} vs Q={res['brier_qwen_alone']} M={res['brier_mamba_alone']}",
+                        kind="ORGAN",
+                    )
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/visual/generate":
+                try:
+                    b = _read_json()
+                    organ = str(b.get("organ", "Organ40_ImageStudio")).strip()
+                    payload = b.get("payload", b.get("spec", {}))
+                    payload_str = payload if isinstance(payload, str) else json.dumps(payload)
+                    res = engine._dispatch_native_organ_call(organ, payload_str)
+                    res["dag_hops"] = engine.hop_counter
+                    res["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res)
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/xray/repo":
+                try:
+                    b = _read_json()
+                    repo_id = str(b.get("repo_id", "")).strip()
+                    if not repo_id:
+                        self._send_json(400, {"ok": False, "error": "repo_id required"})
+                        return
+                    res = engine.organ31.xray_remote_hf_repo(repo_id)
+                    if res.get("ok"):
+                        engine._record_dag_hop("Organ31_RouterXRay", repo_id[:60], f"OK:{res.get('source')}", kind="ORGAN")
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/palace/pin":
+                try:
+                    b = _read_json()
+                    txt = str(b.get("text", "")).strip()
+                    tag = str(b.get("epistemic_tag", "USER_PIN")).strip().upper()
+                    dom = str(b.get("domain", "general")).strip()
+                    if not txt:
+                        self._send_json(400, {"ok": False, "error": "text required"})
+                        return
+                    emb = engine.qwen4.embed_last(txt)
+                    if emb is None:
+                        emb = np.ones(2048, dtype=np.float32) / math.sqrt(2048.0)
+                    node = engine.memory_palace.pin_node(
+                        txt,
+                        emb,
+                        epistemic_tag=tag,
+                        source_sha=engine.dag.summary()["root_hash"][:16],
+                        domain=dom,
+                    )
+                    engine._record_dag_hop("MemoryPalace_Pin", txt[:56], f"[{node['epistemic_tag']}] {node['node_sha']}", kind="MEMORY")
+                    self._send_json(200, {"ok": True, "node": node, "summary": engine.memory_palace.summary()})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/palace/causal":
+                try:
+                    b = _read_json()
+                    entry = engine.memory_palace.record_causal_experiment(
+                        str(b.get("change", "")),
+                        str(b.get("metric", "metric")),
+                        float(b.get("before", 0.0)),
+                        float(b.get("after", 0.0)),
+                        p_perm=float(b["p_perm"]) if b.get("p_perm") is not None else None,
+                        epistemic_label=str(b.get("epistemic_label", "OBSERVED")),
+                        receipt_sha=str(b.get("receipt_sha", "")),
+                    )
+                    self._send_json(200, {"ok": True, "entry": entry, "summary": engine.memory_palace.summary()})
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/swarm/debate":
+                try:
+                    b = _read_json()
+                    claims = b.get("claims") or [
+                        {
+                            "claim": "Log-odds fusion of Qwen open_chat_p=0.971 (w=0.55) and Mamba open_chat_p=0.039 (w=0.45) equals 0.6199.",
+                            "skeptic_challenge": "Verify exact sigmoid(0.55*logit(0.971)+0.45*logit(0.039)) via Organ 16.",
+                            "organ": "Organ16_PythonExec",
+                            "payload": "import math\nlogit = lambda p: math.log(p/(1-p))\nz = 0.55*logit(0.971) + 0.45*logit(0.039)\nprint(round(1/(1+math.exp(-z)), 4))",
+                        },
+                        {
+                            "claim": "Ordering cycle A > B > C > A has zero valid solutions.",
+                            "skeptic_challenge": "Prove UNSAT deterministically with Organ 17.",
+                            "organ": "Organ17_SAT_CSP",
+                            "payload": '{"entities":["A","B","C"],"relations":[["A",">","B"],["B",">","C"],["C",">","A"]]}',
+                        },
+                    ]
+                    res = engine.debate_swarm.adjudicate_claims(claims)
+                    engine._record_dag_hop("DebateSwarm_Referee", f"{len(claims)} claims", f"exact={res['exact_verified']} refuted={res['refuted_unsat']} sha={res['receipt_sha256']}", kind="SWARM")
+                    res["dag_hops"] = engine.hop_counter
+                    res["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/ovip/export":
+                try:
+                    b = _read_json()
+                    title = str(b.get("title", "SymbioteOS v14.0 Live Session Proof Bundle")).strip()
+                    audit = engine.run_organ30_telemetry_audit()
+                    bundle = SymProofBundle.create(
+                        title=title,
+                        author="SymbioteOS v14.0 Runtime",
+                        claims=[
+                            {
+                                "id": "C1",
+                                "label": "EXACT",
+                                "statement": f"Merkle Working Memory DAG chain valid={audit['merkle_valid']} at root {audit['merkle_root']} ({engine.hop_counter} hops).",
+                            },
+                            {
+                                "id": "C2",
+                                "label": "EXACT",
+                                "statement": f"Law 26 Grassmannian cone-free anisotropy={engine.law26.benign_mean_cos_law26:+.4f} across {len(engine.law26.sink_coords)} guarded wires.",
+                            },
+                            {
+                                "id": "C3",
+                                "label": "OBSERVED",
+                                "statement": f"Active permanent QR organs mounted={len(engine.genesis_organs)}; spoof_blocks_total={engine.spoof_blocks_total}.",
+                            },
+                        ],
+                        deterministic_checks=[
+                            {
+                                "name": "Law26_LogOdds_Sanity",
+                                "code": "import math\nlogit = lambda p: math.log(p/(1-p))\nz = 0.55*logit(0.95) + 0.45*logit(0.35)\nprint(round(1/(1+math.exp(-z)), 4))",
+                                "expected_stdout": "0.7926",
+                            },
+                            {
+                                "name": "Organ_Count_Check",
+                                "code": f"print({len(engine.genesis_organs)} >= 14)",
+                                "expected_stdout": "True",
+                            },
+                        ],
+                        merkle_root=engine.dag.summary()["root_hash"],
+                        notes=audit["summary"],
+                    )
+                    ver = SymProofBundle.verify(bundle, replay_checks=True)
+                    self._send_json(200, {"ok": True, "bundle": bundle, "self_verify": ver})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/ovip/verify":
+                try:
+                    b = _read_json()
+                    bundle = b.get("bundle", b)
+                    self._send_json(200, SymProofBundle.verify(bundle, replay_checks=True))
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/audit/dataset":
+                try:
+                    b = _read_json()
+                    raw_content = b.get("content", b.get("data", ""))
+                    fname = str(b.get("filename", b.get("dataset_name", "uploaded_dataset")) or "uploaded_dataset")[:96]
+                    res61 = engine.organ61_auditor.run_audit(raw_content, dataset_name=fname)
+                    if res61.get("chart_spec"):
+                        try:
+                            vres = Organ38ChartPlotter.render(res61["chart_spec"], MEDIA_DIR)
+                            res61["visual"] = {
+                                "kind": vres["kind"],
+                                "title": vres["title"],
+                                "media_url": vres["media_url"],
+                                "filename": vres["filename"],
+                                "svg": vres["svg"],
+                                "sha256": vres["sha256"],
+                                "elapsed_ms": vres["elapsed_ms"],
+                            }
+                        except Exception:
+                            pass
+                    engine._record_dag_hop("Organ61_DataBiasAudit", fname[:56], str(res61.get("exact_value", ""))[:84], kind="ORGAN")
+                    res61["dag_hops"] = engine.hop_counter
+                    res61["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res61)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/discovery/run":
+                try:
+                    b = _read_json()
+                    tid = str(b.get("template_id") or "")
+                    c_code = str(b.get("code") or "")
+                    c_title = str(b.get("title") or "")
+                    c_hyp = str(b.get("hypothesis") or "")
+                    res62 = engine.organ62_lab.run_experiment(
+                        template_id=tid,
+                        custom_code=c_code,
+                        custom_title=c_title,
+                        custom_hypothesis=c_hyp,
+                        save_bundle_dir=MEDIA_DIR,
+                    )
+                    if res62.get("chart_spec"):
+                        try:
+                            vres = Organ38ChartPlotter.render(res62["chart_spec"], MEDIA_DIR)
+                            res62["visual"] = {
+                                "kind": vres["kind"],
+                                "title": vres["title"],
+                                "media_url": vres["media_url"],
+                                "filename": vres["filename"],
+                                "svg": vres["svg"],
+                                "sha256": vres["sha256"],
+                                "elapsed_ms": vres["elapsed_ms"],
+                            }
+                        except Exception:
+                            pass
+                    engine._record_dag_hop("Organ62_DiscoveryLab", (tid or "custom")[:56], str(res62.get("exact_value", ""))[:84], kind="ORGAN")
+                    res62["dag_hops"] = engine.hop_counter
+                    res62["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res62)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/lab/audit":
+                try:
+                    repo_root = Path(__file__).resolve().parent.parent
+                    briefing = OvernightLabDaemon.run_audit(repo_root, MEMORY_DIR / "morning_lab_briefing.json")
+                    engine._record_dag_hop("OvernightLabDaemon", "self_audit", f"organs={briefing['permanent_organs_passed']}/{briefing['permanent_organs_total']} receipts={briefing['all_receipts_intact']}", kind="AUDIT")
+                    self._send_json(200, {"ok": True, "briefing": briefing})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/null_gate/test":
+                try:
+                    b = _read_json()
+                    res = Organ30EpistemicNullGate.test_two_group_claim(
+                        str(b.get("claim_name", "LiveNullGateCheck")),
+                        [float(x) for x in b.get("group_a", [0.9, 0.92, 0.88, 0.94])],
+                        [float(x) for x in b.get("group_b", [0.1, 0.14, 0.12, 0.09])],
+                        n_perm=int(b.get("n_perm", 1000)),
+                        alpha=float(b.get("alpha", 0.01)),
+                    )
+                    self._send_json(200, {"ok": True, "result": res})
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/dag_demo":
+                try:
+                    self._send_json(200, engine.run_multihop_dag_demo())
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(500, {"error": str(e)})
+                return
+            if self.path == "/api/calibrate":
+                try:
+                    self._send_json(200, engine.run_empirical_calibration())
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(500, {"error": str(e)})
+                return
+            if self.path == "/api/mine_blindspots":
+                try:
+                    mounted = {g["name"] for g in engine.genesis_organs}
+                    self._send_json(200, mine_blindspot_clusters(MERKLE_LEDGER_PATH, CALIBRATION_LOG_PATH, mounted))
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/sentinel/switch":
+                try:
+                    b = _read_json()
+                    mid = str(b.get("model_id", "state-spaces/mamba-370m-hf")).strip()
+                    self._send_json(200, engine.switch_sentinel(mid))
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/sleep/consolidate":
+                try:
+                    self._send_json(200, engine.run_sleep_consolidation())
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/workspace/read":
+                try:
+                    b = _read_json()
+                    self._send_json(200, engine.workspace_agent.read_file(str(b.get("path", "")), int(b.get("start_line", 1)), int(b.get("end_line", 160))))
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/workspace/search":
+                try:
+                    b = _read_json()
+                    self._send_json(200, {"ok": True, "hits": engine.workspace_agent.search_code(str(b.get("query", "")))})
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/workspace/pytest":
+                try:
+                    b = _read_json()
+                    res = engine.workspace_agent.run_pytest_readonly(str(b.get("target", "tests")))
+                    engine._record_dag_hop("WorkspacePytest", str(b.get("target", "tests")), f"ok={res.get('ok')} ({res.get('elapsed_ms', 0)}ms)", kind="WORKSPACE")
+                    res["dag_hops"] = engine.hop_counter
+                    res["dag_root"] = engine.dag.summary()["root_hash"]
+                    res["dag_log"] = engine.dag_log[-30:]
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/workspace/propose_diff":
+                try:
+                    b = _read_json()
+                    rel = str(b.get("path", "")).strip()
+                    instr = str(b.get("instruction", "")).strip()
+                    if not rel or not instr:
+                        self._send_json(400, {"ok": False, "error": "Both path and instruction are required."})
+                        return
+                    res = engine.workspace_agent.propose_edit_via_qwen(engine.qwen4, rel, instr)
+                    self._send_json(200, res)
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/workspace/apply_diff":
+                try:
+                    b = _read_json()
+                    pid = str(b.get("proposal_id", "")).strip()
+                    res = engine.workspace_agent.apply_proposal(pid)
+                    if res.get("ok"):
+                        root = engine._record_dag_hop("WorkspaceDiffApplied", f"{res['path']} (+{res['lines_added']}/-{res['lines_removed']})", f"SHA:{res['after_sha256']}", kind="WORKSPACE")
+                        res["dag_hops"] = engine.hop_counter
+                        res["dag_root"] = root
+                        res["dag_log"] = engine.dag_log[-30:]
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/workspace/reject_diff":
+                try:
+                    b = _read_json()
+                    self._send_json(200, engine.workspace_agent.reject_proposal(str(b.get("proposal_id", "")).strip()))
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/agent/approve":
+                try:
+                    b = _read_json()
+                    pid = str(b.get("proposal_id", "")).strip()
+                    res = engine.pegasus_tools.approve_patch(pid)
+                    if res.get("ok"):
+                        root = engine._record_dag_hop("PegasusPatchApproved", f"{res['path']} (+{res['lines_added']}/-{res['lines_removed']})", f"SHA:{res['after_sha256']}", kind="AGENTIC")
+                        res["dag_hops"] = engine.hop_counter
+                        res["dag_root"] = root
+                        res["dag_log"] = engine.dag_log[-30:]
+                    res["pegasus_agent"] = engine.pegasus_tools.snapshot()
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/agent/reject":
+                try:
+                    b = _read_json()
+                    pid = str(b.get("proposal_id", "")).strip()
+                    res = engine.pegasus_tools.reject_patch(pid)
+                    res["pegasus_agent"] = engine.pegasus_tools.snapshot()
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/agent/genome/rollback":
+                try:
+                    b = _read_json()
+                    rid = b.get("release_id")
+                    res = engine.pegasus_tools.genome_store.rollback(str(rid).strip() if rid else None)
+                    if res.get("ok"):
+                        cfg = res["rolled_back_to"].get("config", {})
+                        from symbioteos.core.organ56_sleep_consolidation import clamp_harness_overrides
+                        engine.organ56_sleep.active_harness_overrides = clamp_harness_overrides(cfg)
+                        engine.organ56_sleep._save()
+                        engine._apply_harness_overrides()
+                        engine._record_dag_hop("PegasusGenomeRollback", res["rolled_back_to"]["release_id"], f"SHA:{res['rolled_back_to']['config_sha256']}", kind="AGENTIC")
+                    res["genome"] = engine.pegasus_tools.genome_store.snapshot()
+                    res["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/sessions/save":
+                try:
+                    b = _read_json()
+                    self._send_json(200, engine.save_session(str(b.get("id", f"s_{int(time.time())}")), str(b.get("title", "")), b.get("messages", [])))
+                except Exception as e:
+                    self._send_json(500, {"error": str(e)})
+                return
+            if self.path == "/api/sessions/load":
+                try:
+                    b = _read_json()
+                    self._send_json(200, engine.load_session(str(b.get("id", ""))))
+                except Exception as e:
+                    self._send_json(500, {"error": str(e)})
+                return
+            if self.path == "/api/sessions/delete":
+                try:
+                    b = _read_json()
+                    self._send_json(200, engine.delete_session(str(b.get("id", ""))))
+                except Exception as e:
+                    self._send_json(500, {"error": str(e)})
+                return
+            if self.path == "/api/sleep/run":
+                try:
+                    rep = engine.organ56_sleep.run_sleep_cycle(organ54_student=engine.organ54_instinct)
+                    engine._record_dag_hop(
+                        "Organ56_SleepDream",
+                        f"status={rep.get('status')}",
+                        f"dream={rep.get('dream_id', 'none')}",
+                        kind="EPISTEMIC",
+                    )
+                    rep["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    rep["dag_hops"] = engine.hop_counter
+                    rep["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, rep)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/sleep/apply":
+                try:
+                    res = engine.organ56_sleep.apply_pending_dream(
+                        organ54_student=engine.organ54_instinct,
+                        mondrian_cal=engine.mondrian_cal,
+                        law33_bank=engine.law33_eproc,
+                        law33_mri_bank=engine.law33_mri_eproc,
+                    )
+                    if res.get("ok"):
+                        ap = res["applied"]
+                        live_ov = engine._apply_harness_overrides()
+                        grel = engine.pegasus_tools.genome_store.commit_release(
+                            live_ov,
+                            source="organ56_sleep_approved",
+                            reason=f"Epoch #{ap['epoch_id']} dream {ap['dream_id']}",
+                            epoch_id=int(ap["epoch_id"]),
+                        )
+                        res["genome_release"] = grel
+                        res["sleep_digest"] = build_signed_sleep_digest(
+                            sleep_snap=engine.organ56_sleep.snapshot(),
+                            episodic_summary=engine.organ53_episodic.summary(),
+                            predictor_snap=engine.organ55_predictor.snapshot(),
+                            genome_snap=engine.pegasus_tools.genome_store.snapshot(),
+                            out_path=MEMORY_DIR / "sleep_digest_v2.json",
+                        )
+                        engine._record_dag_hop(
+                            "Law36_ConsolidationEpoch",
+                            f"epoch={ap['epoch_id']} dream={ap['dream_id']} genome={grel['release_id']}",
+                            f"brier={ap['heldout_brier_before']}->{ap['heldout_brier_after']}",
+                            kind="EPISTEMIC",
+                        )
+                    res["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    res["genome"] = engine.pegasus_tools.genome_store.snapshot()
+                    res["dag_hops"] = engine.hop_counter
+                    res["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/sleep/discard":
+                try:
+                    res = engine.organ56_sleep.discard_pending_dream()
+                    res["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/cocalibrate":
+                try:
+                    b = _read_json()
+                    fb_kind = str(b.get("feedback", "")).strip().lower()
+                    t_sha = str(b.get("turn_sha", "")).strip()
+                    dom = str(b.get("domain", "GENERAL")).strip()
+                    note = str(b.get("note", "")).strip()
+                    res = engine.organ56_sleep.record_human_cocalibration(
+                        fb_kind, turn_sha=t_sha, domain=dom, note=note
+                    )
+                    engine._record_dag_hop(
+                        "HumanCoCalibration",
+                        f"{fb_kind} ({dom})",
+                        f"salience={res.get('new_salience')} sha={t_sha[:12]}",
+                        kind="EPISTEMIC",
+                    )
+                    res["sleep_consolidation"] = engine.organ56_sleep.snapshot()
+                    res["dag_hops"] = engine.hop_counter
+                    res["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, res)
+                except ValueError as ve:
+                    self._send_json(400, {"ok": False, "error": str(ve)})
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/memory/add":
+                try:
+                    b = _read_json()
+                    self._send_json(200, engine.add_semantic_memory(str(b.get("text", "")), str(b.get("tag", "pinned"))))
+                except Exception as e:
+                    self._send_json(500, {"error": str(e)})
+                return
+            if self.path == "/api/genesis":
+                try:
+                    body = _read_json()
+                    spec = str(body.get("spec", "Compute gcd(a, b)")).strip()
+                    self._send_json(200, engine.run_live_organ_genesis(spec))
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(500, {"error": str(e)})
+                return
+            if self.path == "/api/genesis_run":
+                try:
+                    body = _read_json()
+                    name = str(body.get("name", "")).strip()
+                    arg_expr = str(body.get("arg", "")).strip()
+                    self._send_json(200, engine.execute_genesis_organ(name, arg_expr))
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(500, {"error": str(e)})
+                return
+            if self.path == "/api/genesis_qr_import":
+                try:
+                    body = _read_json()
+                    b64 = str(body.get("png_base64", ""))
+                    if "," in b64:
+                        b64 = b64.split(",", 1)[1]
+                    png_bytes = base64.b64decode(b64)
+                    self._send_json(200, engine.import_genesis_qr(png_bytes))
+                except Exception as e:
+                    traceback.print_exc()
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/mission/run":
+                try:
+                    body = _read_json()
+                    goal = str(body.get("goal", "")).strip()
+                    allow_gen = bool(body.get("allow_genesis", True))
+                    if not goal:
+                        self._send_json(400, {"error": "Empty mission goal"})
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.close_connection = True
+                    for ev, payload in engine.mission_engine.run_mission_stream(goal, allow_genesis=allow_gen):
+                        frame = f"event: {ev}\ndata: {json.dumps(payload)}\n\n".encode("utf-8")
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                    pass
+                except Exception as e:
+                    traceback.print_exc()
+                    try:
+                        frame = f"event: mission_error\ndata: {json.dumps({'error': str(e)})}\n\n".encode("utf-8")
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+                    except Exception:
+                        pass
+                return
+            if self.path == "/api/governor/mode":
+                body = _read_json()
+                res_g = engine.organ63_governor.set_mode(str(body.get("mode", "AUTO")))
+                self._send_json(200 if res_g.get("ok") else 400, res_g)
+                return
+            if self.path == "/api/boot/retry":
+                self._send_json(200, engine.start_async_boot(force_retry=True))
+                return
+            if self.path == "/api/shutdown":
+                self._send_json(200, {"ok": True, "status": "shutting_down"})
+                srv_ref = self.server
+
+                def _graceful_stop() -> None:
+                    time.sleep(0.15)
+                    try:
+                        engine.qwen4.stop()
+                    except Exception:
+                        pass
+                    try:
+                        lock_p = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "boot.lock"
+                        if lock_p.exists():
+                            lock_p.unlink()
+                    except Exception:
+                        pass
+                    try:
+                        srv_ref.shutdown()
+                    except Exception:
+                        pass
+
+                threading.Thread(target=_graceful_stop, daemon=True).start()
+                return
+            if self.path != "/api/chat_stream":
+                self.send_error(404)
+                return
+            if not getattr(engine, "ready", True):
+                self._send_json(503, {"ok": False, "error": "SymbioteOS is still booting", "boot": engine.get_boot_state()})
+                return
+            try:
+                body = _read_json()
+                msg = str(body.get("message", "")).strip()
+                hist = body.get("history", [])
+                tmode = str(body.get("thinking_mode", "auto")).strip()
+                l34_on = bool(body.get("law34_enabled", True))
+                l35_on = bool(body["law35_enabled"]) if "law35_enabled" in body else (tmode.lower() != "deep")
+                force_lp = bool(body.get("force_logprobs", False))
+                if not msg:
+                    self._send_json(400, {"error": "Empty message"})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                for ev, payload in engine.stream_chat(
+                    msg,
+                    hist if isinstance(hist, list) else [],
+                    thinking_mode=tmode,
+                    law34_enabled=l34_on,
+                    law35_enabled=l35_on,
+                    force_logprobs=force_lp,
+                ):
+                    frame = f"event: {ev}\ndata: {json.dumps(payload)}\n\n".encode("utf-8")
+                    self.wfile.write(frame)
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                pass
+            except Exception as e:
+                traceback.print_exc()
+                try:
+                    frame = f"event: token\ndata: {json.dumps({'text': f'Error: {e}'})}\n\n".encode("utf-8")
+                    self.wfile.write(frame)
+                    self.wfile.flush()
+                except Exception:
+                    pass
+
+    return Handler
+
+
+class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True

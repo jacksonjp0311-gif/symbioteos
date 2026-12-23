@@ -93,14 +93,14 @@ def main() -> int:
                 if re.search(r"(?<![A-Za-z0-9_.])\beval\s*\(", txt):
                     findings.append(f"[RCE:raw_eval] {rel}")
 
-        # 3. Portal XSS / unsafe inline handler scan
-        if rel == "symbioteos/portal/index.html":
+        # 3. Portal XSS / unsafe inline handler scan (all portal HTML + extracted JS assets)
+        if rel.startswith("symbioteos/portal/") and fp.suffix in (".html", ".js"):
             if re.search(r"\bnew\s+Function\s*\(", txt):
-                findings.append("[XSS:new_Function] symbioteos/portal/index.html")
+                findings.append(f"[XSS:new_Function] {rel}")
             if re.search(r'onclick="[^"]*\$\{', txt):
-                findings.append("[XSS:interpolated_onclick] symbioteos/portal/index.html")
+                findings.append(f"[XSS:interpolated_onclick] {rel}")
 
-        # 4. Zero AI dash check on v31+ core modules & new papers
+        # 4. Zero AI dash check on v31+ core modules, extracted server/portal assets & new papers
         if rel in (
             "symbioteos/core/cognitive_bus_64d.py",
             "symbioteos/core/prose_claim_verifier.py",
@@ -113,8 +113,20 @@ def main() -> int:
             "symbioteos/core/mamba_fast_scan.py",
             "symbioteos/core/organ61_data_bias_auditor.py",
             "symbioteos/core/organ62_discovery_lab.py",
+            "symbioteos/core/organ63_hardware_governor.py",
+            "symbioteos/runtime_paths.py",
+            "symbioteos/qwen4_client.py",
+            "symbioteos/mamba_sensing.py",
+            "symbioteos/persistence_calibration.py",
+            "symbioteos/organ_dispatcher.py",
+            "symbioteos/http_routes.py",
             "symbioteos/desktop_launcher.py",
             "symbioteos/portal/booting.html",
+            "symbioteos/portal/index.html",
+            "symbioteos/portal/styles.css",
+            "symbioteos/portal/app.js",
+            "symbioteos/portal/organism3d.js",
+            "scripts/z13_roofline_bench.py",
             "docs/PAPER_XXXVIII_V31_REFLEXIVE_AGENTIC_SUBSTRATE.md",
             "docs/PAPER_XXXIX_V32_TRAJECTORY_FORESIGHT_ALIENWARE.md",
             "docs/PAPER_XL_V33_AUTONOMOUS_VERIFIED_MISSIONS.md",

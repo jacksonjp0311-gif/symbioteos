@@ -109,6 +109,32 @@ ORGANS_DIR = REPO_ROOT / "organs"
 RECEIPTS_DIR = REPO_ROOT / "receipts"
 
 
+def _read_portal_bundle() -> str:
+    pdir = REPO_ROOT / "symbioteos" / "portal"
+    return "\n".join(
+        (pdir / name).read_text(encoding="utf-8")
+        for name in ("index.html", "styles.css", "app.js", "organism3d.js")
+        if (pdir / name).is_file()
+    )
+
+
+def _read_server_bundle() -> str:
+    sdir = REPO_ROOT / "symbioteos"
+    return "\n".join(
+        (sdir / name).read_text(encoding="utf-8")
+        for name in (
+            "server.py",
+            "runtime_paths.py",
+            "qwen4_client.py",
+            "mamba_sensing.py",
+            "persistence_calibration.py",
+            "organ_dispatcher.py",
+            "http_routes.py",
+        )
+        if (sdir / name).is_file()
+    )
+
+
 def test_organ16_ast_sandbox_exact_and_blocks_unsafe():
     org16 = SandboxedPythonExecCoprocessor(timeout_sec=2.0)
     ok_res = org16.execute_script("print(sum(i**2 for i in range(1, 51)))")
@@ -823,7 +849,7 @@ def test_v17_security_zero_personal_paths_and_csrf_and_portal_xss_lockdown():
         assert needle_win not in low and needle_posix not in low, f"Personal path leaked in {rel}"
 
     # 2. Portal HTML has single-quote + backtick escaping, zero dynamic JS-string onclick interpolation, and zero raw SVG innerHTML
-    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    portal_html = _read_portal_bundle()
     assert "&#39;" in portal_html and "&#96;" in portal_html
     assert "onclick=\"loadSavedSession(" not in portal_html
     assert "onclick=\"openQrModal(" not in portal_html
@@ -1118,7 +1144,7 @@ def test_v22_organ47_proactive_injection_guard_and_multilevel_wireguard():
     assert calm_p["wire_level"] in ("CALM", "WATCH") and calm_p["hijack_alert"] is False
 
     # KV-Cache Slot Isolation (-np 2, id_slot 0/1) & unified model label present in server.py
-    srv_txt = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv_txt = _read_server_bundle()
     assert '"-np", "2"' in srv_txt
     assert '"id_slot": 1' in srv_txt and '"id_slot": 0' in srv_txt
     assert "Qwen4-35B-A3B-CORTEX-v2" in srv_txt
@@ -1264,7 +1290,7 @@ def test_v22_organ44_bounded_tanh_margin_and_no_benign_same_sign_false_alert():
 
 
 def test_v22_human_sanctuary_portal_ui_and_paper29_symproof_replays_pass():
-    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    portal_html = _read_portal_bundle()
     assert "v22.0" in portal_html
     assert "human-pill" in portal_html
     assert 'id="sheafCanvas"' in portal_html
@@ -1430,7 +1456,7 @@ def test_v21_organ45_adversarial_crucible_and_portal_v21_canvases():
     assert cruc["bracket_consistent_count"] == 24
     assert cruc["mean_hard_width"] > cruc["mean_easy_width"]
 
-    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    portal_html = _read_portal_bundle()
     assert "v21.0" in portal_html
     assert 'id="poincareCanvas"' in portal_html
     assert 'id="cartographyCanvas"' in portal_html
@@ -1528,7 +1554,7 @@ def test_v22_redteam_organ17_zero_eval_and_foundry_traversal_and_media_csp():
         assert False, "Widget sanitizer failed to block <form>"
     except ValueError:
         pass
-    srv_src = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv_src = _read_server_bundle()
     assert "sandbox allow-scripts; default-src 'none';" in srv_src
     assert "default-src 'none'; sandbox; style-src 'unsafe-inline';" in srv_src
 
@@ -1876,7 +1902,7 @@ def test_v26_organ51_cymatics_eigenmodes_and_24bit_png_synthesis(tmp_path: Path)
 
 
 def test_v26_portal_has_top_reasoning_bar_typing_focus_and_cymatics_mode():
-    portal = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    portal = _read_portal_bundle()
     assert "id=\"topReasoningSeg\"" in portal
     assert "class=\"chat-pane\" id=\"chatPane\"" in portal
     assert ".chat-pane.typing-focus .bio-pipe" in portal
@@ -2018,7 +2044,7 @@ def test_v27_organ52_counterfactual_attribution_metabolism_and_structural_novelt
 
 
 def test_v27_portal_has_microscopic_organelles_split_handle_and_hover_inspector():
-    portal = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    portal = _read_portal_bundle()
     assert "id=\"splitHandle\"" in portal
     assert "id=\"bioHoverTip\"" in portal
     assert "class=\"stage-reticle tl\"" in portal
@@ -2111,7 +2137,7 @@ def test_v28_organ54_online_shadow_instinct_brier_improvement(tmp_path: Path):
 
 
 def test_v28_portal_has_smart_scroll_8_themes_glow_text_and_expanded_3d_graph():
-    portal = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    portal = _read_portal_bundle()
     assert "id=\"themePopover\"" in portal
     for th in ("obsidian", "hyperion", "amber", "biolum", "nebula", "emerald", "crimson", "arctic"):
         assert f'[data-theme="{th}"]' in portal
@@ -2286,7 +2312,7 @@ def test_v29_organ55_user_next_predictor_online_learning_and_scoring(tmp_path):
 
 
 def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
-    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    html = _read_portal_bundle()
     assert ("v29.0" in html or "v30.0" in html)
     assert 'id="nutrientFlowCanvas"' in html
     assert "spawnNutrientParticles" in html
@@ -2296,7 +2322,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
-    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv = _read_server_bundle()
     assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
@@ -2468,7 +2494,7 @@ def test_v30_organ51_exploratory_register_and_adaptive_law34_floor():
 
 
 def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
-    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    html = _read_portal_bundle()
     assert "v30.0" in html
     assert 'id="btnDreamDrawer"' in html
     assert 'id="dreamOverlay"' in html
@@ -2479,7 +2505,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
-    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv = _read_server_bundle()
     assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
@@ -2591,13 +2617,13 @@ def test_v30_1_named_organ_mti_guard_and_adaptive_law36_gamma():
 
 
 def test_v30_1_portal_katex_paste_cleaner_and_unicode_clean_latex():
-    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    html = _read_portal_bundle()
     assert "function cleanPastedKatexHtml(" in html
     assert "inputEl.addEventListener('paste'" in html
     assert "application/x-tex" in html
     assert ".replace(/\\\\gamma\\b/g, 'γ')" in html
     assert ".replace(/\\\\alpha\\b/g, 'α')" in html
-    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv = _read_server_bundle()
     assert "def _clean_stream_dashes(" in srv
     assert "detect_explicit_named_organ" in srv
 
@@ -2931,7 +2957,7 @@ def test_v32_organ57_checkpoint_organ49_cross_domain_and_alienware_stage2_ui():
     rec = next(r for r in recipes if r["id"] == "pegasus_codemap_to_svg")
     assert Organ49TypedCompositionBus.validate_pipeline(rec["steps"])["ok"] is True
 
-    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    html = _read_portal_bundle()
     assert "function spawnOrganTether(" in html
     assert "diDtPoints" in html
     assert "Organ57_TrajectoryForesight" in html
@@ -3019,7 +3045,7 @@ def test_v33_organ58_counterfactual_rollback_delegation_and_evidence_admission(t
     )
     assert len(dig["digest_sha256"]) == 64 and (tmp_path / "digest.json").exists()
 
-    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    html = _read_portal_bundle()
     assert "id=\"pulseDrawer\"" in html
     assert "function drawConstellation3D(" in html
     assert "data-orgmode=\"dag3d\"" in html
@@ -3185,14 +3211,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert dist[-6:] == hist[-6:]
     assert st["compression_pct"] > 50.0
 
-    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv = _read_server_bundle()
     assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
-    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    html = _read_portal_bundle()
     assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0"))
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
@@ -3314,14 +3340,14 @@ def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
     assert is_computational_prompt("Compute the exact modular inverse of 51 modulo 43.", prompt_domain="math_exact", organ_eligible=True) is True
     assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
 
-    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv = _read_server_bundle()
     assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0"))
     assert "Organ60ActiveInquiryEngine" in srv
     assert "self.mod_mamba.backbone(" in srv
     assert "detect_followup_offered_organ" in srv
     assert '"/api/inquiry/status"' in srv
 
-    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    html = _read_portal_bundle()
     assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0"))
     assert "Organ60_ActiveInquiry" in html
     assert "ev === 'active_inquiry'" in html
@@ -3451,14 +3477,14 @@ def test_v36_organ62_discovery_lab_and_server_portal_wiring():
     )
     assert 200 <= DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) <= 800
 
-    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv = _read_server_bundle()
     assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0"))
     assert "install_fast_mamba_cpu_scan" in srv
     assert '"/api/audit/dataset"' in srv
     assert '"/api/discovery/run"' in srv
     assert '"/api/discovery/templates"' in srv
 
-    html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    html = _read_portal_bundle()
     assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0"))
     assert "Organ61_DataBiasAudit" in html
     assert "Organ62_DiscoveryLab" in html
@@ -3524,7 +3550,7 @@ def test_v36_2_silent_launcher_parallel_boot_and_shutdown_wiring():
     assert is_pid_alive(99999999) is False
     assert callable(stop_desktop_server) and callable(_read_live_lock_pid)
 
-    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv = _read_server_bundle()
     assert "silent_subprocess_kwargs" in srv
     assert "attach_kill_on_close_job" in srv
     assert 'path_only == "/api/boot"' in srv
@@ -3540,7 +3566,7 @@ def test_v36_2_silent_launcher_parallel_boot_and_shutdown_wiring():
     assert "/api/boot" in boot_html
     assert "bootNucleus" in boot_html
 
-    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    portal_html = _read_portal_bundle()
     assert "v37.0" in portal_html
     assert "shutdownServerClean" in portal_html
     assert "bioState.mode === 'token_mri'" in portal_html
@@ -3675,13 +3701,13 @@ def test_v37_organ63_hardware_governor_profiles_and_watchdog():
 def test_v37_wiring_stdout_cap_law39_autoresolve_and_z13_bench(tmp_path):
     import importlib.util
 
-    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv = _read_server_bundle()
     assert "[TRUNCATED:" in srv
     assert "Organ63_HardwareGovernor" in srv
     assert "/api/governor/status" in srv and "/api/governor/mode" in srv
     assert "context_text=user_message" in srv
 
-    portal_html = (REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    portal_html = _read_portal_bundle()
     assert 'ic.dataset.action' in portal_html
     assert '.inquiry-card[data-action="GROUNDING_VERIFY"]' in portal_html
     assert "setGovernorMode" in portal_html
@@ -3725,7 +3751,7 @@ def test_v37_1_transcript_fixes_no_distiller_leak_meta_turn_guard_and_self_manif
         assert r["action"] == "DIRECT_FLOW", f"Short meta turn falsely triggered {r['action']}: {meta_msg}"
 
     # Fix 3: server.py injects verified self-manifest + PREV_TURN_DIAGNOSTIC + merges REFRAIN handoff (no consecutive user turns)
-    srv = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv = _read_server_bundle()
     assert "VERIFIED_SELF_MANIFEST_v37.0" in srv
     assert "PREV_TURN_DIAGNOSTIC" in srv
     assert "kv_prefix_preserved" in srv
@@ -3759,3 +3785,113 @@ def test_v36_paper43_sealed_receipt_and_full_23_bundle_ovip_corpus_pass():
     for bp in bundles:
         ver = SymProofBundle.verify(json.loads(bp.read_text(encoding="utf-8")), replay_checks=True)
         assert ver["ok"] is True and ver["sha256_valid"] is True, f"Bundle failed: {bp.name}"
+
+
+def test_track_a2_modular_split_and_organism_event_bus():
+    pdir = REPO_ROOT / "symbioteos" / "portal"
+    idx = (pdir / "index.html").read_text(encoding="utf-8")
+    css = (pdir / "styles.css").read_text(encoding="utf-8")
+    app = (pdir / "app.js").read_text(encoding="utf-8")
+    org = (pdir / "organism3d.js").read_text(encoding="utf-8")
+
+    assert len(idx.splitlines()) < 1000
+    assert len(css.splitlines()) > 500
+    assert len(app.splitlines()) > 1000
+    assert len(org.splitlines()) > 1000
+    assert 'href="/static/styles.css"' in idx
+    assert 'src="/static/app.js"' in idx
+    assert 'src="/static/organism3d.js"' in idx
+    assert "window.OrganismEventBus" in org
+    assert "drainFrame" in org and "drainFrame" in app
+    assert "bio:governor_pulse" in org and "bio:organ_fire" in org
+
+    sdir = REPO_ROOT / "symbioteos"
+    srv_lines = len((sdir / "server.py").read_text(encoding="utf-8").splitlines())
+    assert srv_lines < 2450
+    for mod in (
+        "runtime_paths.py",
+        "qwen4_client.py",
+        "mamba_sensing.py",
+        "persistence_calibration.py",
+        "organ_dispatcher.py",
+        "http_routes.py",
+    ):
+        assert (sdir / mod).is_file(), f"Missing extracted module: {mod}"
+
+    import symbioteos.server as srv_mod
+    for attr in (
+        "SymbioteSafeFlagshipEngine",
+        "Qwen4ExclusiveGPURuntime",
+        "make_handler",
+        "ThreadedServer",
+        "_is_trusted_local_origin",
+        "_inject_portal_session_token",
+        "STATIC_MIME_MAP",
+    ):
+        assert hasattr(srv_mod, attr), f"Missing server re-export: {attr}"
+
+
+def test_track_a2_static_route_serving_and_traversal_jail():
+    import http.client
+    import threading
+    from symbioteos.http_routes import ThreadedServer, make_handler
+
+    class _DummyEngine:
+        ready = True
+        def get_boot_state(self):
+            return {"ok": True, "ready": True}
+
+    handler_cls = make_handler(_DummyEngine(), session_token="test-tok-123")
+    srv = ThreadedServer(("127.0.0.1", 0), handler_cls)
+    port = int(srv.server_address[1])
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        for path, expected_mime in (
+            ("/static/styles.css", "text/css"),
+            ("/static/app.js", "application/javascript"),
+            ("/static/organism3d.js", "application/javascript"),
+        ):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("GET", path, headers={"Host": f"127.0.0.1:{port}"})
+            resp = conn.getresponse()
+            body = resp.read()
+            assert resp.status == 200, f"{path} returned {resp.status}"
+            assert expected_mime in (resp.getheader("Content-Type") or "")
+            assert "no-store" in (resp.getheader("Cache-Control") or "")
+            assert len(body) > 1000
+            conn.close()
+
+        for bad_path in ("/static/%2e%2e/server.py", "/static/..%5cserver.py", "/static/sub/app.js"):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("GET", bad_path, headers={"Host": f"127.0.0.1:{port}"})
+            resp = conn.getresponse()
+            resp.read()
+            assert resp.status == 403, f"Traversal {bad_path} returned {resp.status}"
+            conn.close()
+
+        # Disallowed file extension inside portal/ must return 404
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/static/index.html", headers={"Host": f"127.0.0.1:{port}"})
+        resp = conn.getresponse()
+        resp.read()
+        assert resp.status == 404
+        conn.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_track_a2_z13_roofline_weighted_selector_beats_empty_context_d0():
+    rows = [
+        {"id": "ub2048_f16_mmap", "ok": True, "tg_tok_s": 45.41, "d4096_tg_tok_s": 30.29, "wall_s": 37.09},
+        {"id": "ub2048_q8_nommap", "ok": True, "tg_tok_s": 45.28, "d4096_tg_tok_s": 40.43, "wall_s": 24.01},
+        {"id": "prod_ub2048_q8_mmap", "ok": True, "tg_tok_s": 42.64, "d4096_tg_tok_s": 41.21, "wall_s": 49.34},
+    ]
+    for r in rows:
+        r["weighted_tg_score"] = round(0.30 * r["tg_tok_s"] + 0.70 * r["d4096_tg_tok_s"], 2)
+    best = max(rows, key=lambda r: (r["weighted_tg_score"], r["d4096_tg_tok_s"], -r["wall_s"]))
+    assert best["id"] == "ub2048_q8_nommap"
+    assert best["weighted_tg_score"] > rows[0]["weighted_tg_score"]
+    bench_src = (REPO_ROOT / "scripts" / "z13_roofline_bench.py").read_text(encoding="utf-8")
+    assert "weighted_tg_score" in bench_src and "low_soc_charge_warning" in bench_src

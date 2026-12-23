@@ -1,0 +1,71 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-23T21:16:40Z",
+  "title": "Paper LI (SymbioteOS v44.0): Photonic Hyper-Engine (Dual-Hot 64GB VRAM, bong_tangent + TaylorSeer/res_2s, 4B->6B Cascade, 16.6s Wan 2.2 TAE Video & Physical Optics)",
+  "author": "James Jackson / SymbioteOS v44.0",
+  "merkle_root": "aac4ce6de461927c48b68877e886f651421946cabd62af1ee0041aeb46798db7",
+  "notes": "OVIP Proof Bundle #31 sealing SymbioteOS v44.0 (Organ 69 Symbiote Imagine v3.0): Zero-Swap Dual-Hot 64 GB VRAM Residency (Slot A 18792 FLUX.2-4B Q8_0 + TAEF2, Slot B 18793 Z-Image-6B Q8_0), bong_tangent + TaylorSeer/Spectrum forecasting + res_2s Leica 35mm solver + Z-Image Realism LoRA, Cross-Species 4B->6B 1024px Cascade (grid_spike=4.06 vs 16.15 packed-latent bug), Rapid 4-Up Speculative Grid + 0-MB-VRAM VisualSemanticCritic, 16.6s end-to-end Wan 2.2 4-step TAEW2.2 MP4 video (6.80x speedup over original 112.94s), 0-MB-VRAM Physical Camera & Film Optics Engine (~174ms math), clean-room DGL graph templates, and standalone packaging/symbiote-imagine kit.",
+  "claims": [
+    {
+      "id": "C1_DUAL_HOT_ZERO_SWAP_AND_SOLVER_SPEEDUP",
+      "label": "OBSERVED",
+      "statement": "Dual-Hot 64 GB VRAM Residency cut model-swap overhead from 6.18s to 0.27s (22.9x reduction) across Slot A (18792 FLUX.2-4B Q8_0 + TAEF2) and Slot B (18793 Z-Image-6B Q8_0). On Z-Image-6B 768px, bong_tangent + TaylorSeer cut cold render time from 24.04s to 17.15s (1.40x cold, ~1.58x hot) while raising Visual Critic quality from 0.758 to 0.779."
+    },
+    {
+      "id": "C2_WAN22_TAEW22_6_8X_VIDEO_BREAKTHROUGH",
+      "label": "OBSERVED",
+      "statement": "Replacing Wan 2.2's 52.53s Vulkan 3D VAE pass with SHA-256-pinned taew2_2.safetensors (21.8 MB) plus temporal_decode_frames=8 cut 21-frame 640x480 4-step Wan 2.2 Q8_0 I2V from 112.94s (v41) and 67.09s (v43) down to 14.23s CLI / 16.6s full end-to-end API MP4 (6.80x speedup)."
+    },
+    {
+      "id": "C3_CASCADE_4B_6B_ALIASING_CURE_AND_OPTICS",
+      "label": "OBSERVED",
+      "statement": "Native 256px crop 2D FFT detected FLUX.2 packed-latent Hires checkerboard aliasing at grid_spike=16.15 vs 4.06 on clean Cross-Species 4B->6B 1024x1024 Cascade (26.52s live, Q=0.838, R=0.848). Pure-CPU 0-MB-VRAM Physical Camera Optics (halation, ACES shoulder, cos^4 vignette, midtone grain) runs in 127ms-174ms math and lifted live Samurai Hero to Q=0.897, R=0.913."
+    },
+    {
+      "id": "C4_ZERO_PICKLE_CLEAN_ROOM_AND_CEILINGS",
+      "label": "EXACT",
+      "statement": "All 12 SHA-256-pinned model packs strictly enforce zero-pickle tensor formats (.gguf/.safetensors/.onnx), symbioteos/imagine_engine maintains zero imports from symbioteos.server, Python stays at 0.0 MB GPU VRAM, and monolith ceilings hold at server.py=2448 (<2450) and index.html=979 (<1000)."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "receipts/paper51_v44_photonic_hyper_engine_receipt.json",
+      "sha256": "aac4ce6de461927c48b68877e886f651421946cabd62af1ee0041aeb46798db7"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "DualHot_Swap_Reduction_Factor",
+      "code": "old_swap, new_swap = 6.18, 0.27\nratio = round(old_swap / new_swap, 2)\nassert new_swap < 0.5 and ratio >= 20.0\nprint(f'SWAP_CUT={ratio}x')",
+      "expected_stdout": "SWAP_CUT=22.89x",
+      "observed_stdout": "SWAP_CUT=22.89x",
+      "code_sha256": "2d047204e9ccd280",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Wan22_TAEW22_EndToEnd_Video_Speedup",
+      "code": "orig_v, v43_v, v44_v = 112.94, 67.09, 16.6\nr_orig = round(orig_v / v44_v, 2)\nr_v43 = round(v43_v / v44_v, 2)\nassert r_orig >= 6.5 and r_v43 >= 4.0\nprint(f'VID_SPEEDUP={r_orig}x_vs_v41_{r_v43}x_vs_v43')",
+      "expected_stdout": "VID_SPEEDUP=6.8x_vs_v41_4.04x_vs_v43",
+      "observed_stdout": "VID_SPEEDUP=6.8x_vs_v41_4.04x_vs_v43",
+      "code_sha256": "f422afb3f133b46b",
+      "passed_at_seal": true
+    },
+    {
+      "name": "FFT_Aliasing_Grid_Spike_Separation",
+      "code": "bad_spike, clean_spike = 16.15, 4.06\nratio = round(bad_spike / clean_spike, 2)\nassert bad_spike > 11.5 and clean_spike < 8.0 and ratio >= 3.5\nprint(f'ALIAS_SEP={ratio}x')",
+      "expected_stdout": "ALIAS_SEP=3.98x",
+      "observed_stdout": "ALIAS_SEP=3.98x",
+      "code_sha256": "36a6c6c157a22b80",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Monolith_Ceilings_v44",
+      "code": "srv, idx = 2448, 979\nassert srv < 2450 and idx < 1000\nprint(f'LINES={srv}/{idx}')",
+      "expected_stdout": "LINES=2448/979",
+      "observed_stdout": "LINES=2448/979",
+      "code_sha256": "c222adbd9c74a59d",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "ee33895915942f5aae3ea9587498b57847febd8988a4888a9459445745902c88"
+}

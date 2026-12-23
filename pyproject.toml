@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "43.0.0"
-description = "SymbioteOS v43.0: Adaptive Visual & Video Hyper-Cortex (Z-Image-Turbo 6B Hero, FLUX.2-klein-4B Q8_0, Wan 2.2 Q8_0 4-Step Turbo LoRA, LTX-2.3 AV, Vulkan Real-ESRGAN/4x-UltraSharp, Visual Sheaf H^1 Critic) & Living Organism Sanctuary."
+version = "44.0.0"
+description = "SymbioteOS v44.0: Photonic Hyper-Engine (Imagine v3.0 Dual-Hot 64GB VRAM, bong_tangent + TaylorSeer/res_2s, 4B->6B Cascade, 14s Wan 2.2 TAEW2.2 Video, 174ms Physical Camera Optics, Visual Sheaf + FFT Aliasing Critic) & Living Organism Sanctuary."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

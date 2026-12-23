@@ -101,6 +101,7 @@ class ResidentSDServer:
         self._job_handle: int | None = None
         self._log_f: Any = None
         self.active_pack_id: str | None = None
+        self.tae_loaded: bool = False
         self.status_detail: str = "Standby"
         self.last_boot_s: float | None = None
         self.last_used_ts: float = 0.0
@@ -167,7 +168,14 @@ class ResidentSDServer:
         if self.registry.upscalers_dir.is_dir():
             cmd.extend(["--hires-upscalers-dir", str(self.registry.upscalers_dir)])
         if self.registry.loras_dir.is_dir():
-            cmd.extend(["--lora-model-dir", str(self.registry.loras_dir)])
+            cmd.extend(["--lora-model-dir", str(self.registry.loras_dir), "--lora-apply-mode", "forward"])
+        # Attach TAEF2 Tiny AutoEncoder for crisp full-color live previews on FLUX.2 packs (zero final VAE loss!)
+        self.tae_loaded = False
+        if spec.vae_format == "flux2":
+            tae_p = self.registry.find_tae_model("flux2")
+            if tae_p is not None:
+                cmd.extend(["--tae", str(tae_p), "--taesd-preview-only"])
+                self.tae_loaded = True
         return cmd
 
     def ensure_warm(self, pack_id: str, *, timeout_s: float = 90.0) -> bool:
@@ -268,6 +276,12 @@ class ResidentSDServer:
         cfg_scale: float,
         seed: int,
         sampler: str = "euler",
+        scheduler: str = "default",
+        cache_mode: str = "",
+        cache_option: str = "",
+        flow_shift: float | None = None,
+        extra_sample_args: str = "",
+        loras: list[dict[str, Any]] | None = None,
         ref_images_b64: list[str] | None = None,
         init_image_b64: str | None = None,
         strength: float = 0.65,
@@ -276,17 +290,37 @@ class ResidentSDServer:
         hires_scale: float = 1.5,
         hires_steps: int = 2,
         hires_strength: float = 0.42,
-        hires_upscaler: str = "Latent (bicubic antialiased)",
+        hires_upscaler: str = "Lanczos",
         cancel_check: Callable[[], bool] | None = None,
         on_job_id: Callable[[str | None], None] | None = None,
         timeout_s: float = 180.0,
     ):
         """
-        Execute native async `POST /sdcpp/v1/img_gen` on the hot Vulkan `sd-server.exe`,
-        yielding real-time progress + progressive latent preview frames + final PNG bytes,
-        supporting hot multi-reference editing (`ref_images`) and native latent hires fix
-        with zero cold weight reload.
+        Execute native async `POST /sdcpp/v1/img_gen` on the hot Vulkan/ROCm `sd-server.exe`,
+        supporting bong_tangent schedulers, TaylorSeer/Spectrum forecasting, res_2s solvers,
+        APG guidance, Realism LoRAs, TAEF2 crisp live previews, multi-ref editing, and safe Hires Fix.
         """
+        eff_preview = preview_mode
+        if eff_preview == "proj" and self.tae_loaded:
+            eff_preview = "tae"
+        if eff_preview not in ("none", "proj", "tae", "vae"):
+            eff_preview = "proj"
+
+        sample_params: dict[str, Any] = {
+            "sample_steps": int(steps),
+            "sample_method": sampler or "euler",
+            "guidance": {"txt_cfg": float(cfg_scale)},
+        }
+        if scheduler and scheduler != "default":
+            sample_params["scheduler"] = str(scheduler)
+        if flow_shift is not None and float(flow_shift) > 0.0:
+            sample_params["flow_shift"] = float(flow_shift)
+        if extra_sample_args:
+            sample_params["extra_sample_args"] = str(extra_sample_args)
+        elif float(cfg_scale) > 1.5:
+            # Automatically engage Adaptive Projected Guidance (APG) for CFG > 1.5 to prevent fried oversaturation
+            sample_params["extra_sample_args"] = "apg_eta=0.5,apg_momentum=-0.5,apg_norm_threshold=15"
+
         payload: dict[str, Any] = {
             "prompt": prompt,
             "negative_prompt": negative_prompt if float(cfg_scale) > 1.01 else "",
@@ -294,26 +328,36 @@ class ResidentSDServer:
             "height": int(height),
             "seed": int(seed),
             "output_format": "png",
-            "preview": preview_mode if preview_mode in ("none", "proj", "tae", "vae") else "proj",
+            "preview": eff_preview,
             "preview_interval": 1,
-            "sample_params": {
-                "sample_steps": int(steps),
-                "sample_method": sampler or "euler",
-                "guidance": {"txt_cfg": float(cfg_scale)},
-            },
+            "sample_params": sample_params,
         }
+        if cache_mode and str(cache_mode).lower() in ("easycache", "ucache", "dbcache", "taylorseer", "spectrum"):
+            payload["cache_mode"] = str(cache_mode).lower()
+            if cache_option:
+                payload["cache_option"] = str(cache_option)
+        if loras:
+            payload["lora"] = [
+                {"path": str(it["path"]), "multiplier": float(it.get("multiplier", 1.0))}
+                for it in loras
+                if it.get("path")
+            ]
         if ref_images_b64:
             payload["ref_images"] = list(ref_images_b64[:4])
         elif init_image_b64:
             payload["init_image"] = init_image_b64
             payload["strength"] = float(strength)
         if hires_enabled:
+            # Critical bug guard: FLUX.2 uses 2x2 patch-shuffled 32-ch latents where naive Latent resize causes checkerboard aliasing!
+            safe_up = str(hires_upscaler or "Lanczos")
+            if self.active_pack_id and "flux2" in self.active_pack_id and safe_up.lower().startswith("latent"):
+                safe_up = "Lanczos"
             payload["hires"] = {
                 "enabled": True,
                 "scale": float(hires_scale),
                 "steps": max(1, int(hires_steps)),
                 "denoising_strength": float(hires_strength),
-                "upscaler": str(hires_upscaler or "Latent (bicubic antialiased)"),
+                "upscaler": safe_up,
             }
 
         t0 = time.perf_counter()
@@ -481,6 +525,7 @@ class ResidentSDServer:
             "running": self.is_running(),
             "port": self.port,
             "active_pack_id": self.active_pack_id,
+            "tae_preview_active": self.tae_loaded,
             "status_detail": self.status_detail,
             "last_boot_s": self.last_boot_s,
             "max_vram_gb": self.max_vram_gb,
@@ -489,8 +534,11 @@ class ResidentSDServer:
 
 class ImagineGPUArbiter:
     """
-    Exclusive-GPU safety arbitrator for Radeon 8060S (and any Vulkan/CUDA/Metal host).
-    Guarantees zero concurrent GPU kernel collision between LLM decode and diffusion.
+    Exclusive-GPU safety arbitrator & Zero-Swap Dual-Hot 64 GB VRAM pool manager.
+    On AC_TURBO with 64 GB VRAM: keeps BOTH Slot A (18792, FLUX.2-4B ~7.6 GB) and
+    Slot B (18793, Z-Image-6B ~10.2 GB) co-resident alongside Qwen4-35B (~21 GB)
+    so switching between Instant 4B and Hero 6B has 0.00s swap latency.
+    On BATTERY_ECO or Tier-B Cinema Video: parks secondary slots automatically.
     """
 
     def __init__(
@@ -499,18 +547,44 @@ class ImagineGPUArbiter:
         host: GPUHostAdapter | None = None,
         *,
         resident_port: int = 18792,
+        hero_port: int = 18793,
     ) -> None:
         self.registry = registry
         self.host: GPUHostAdapter = host if host is not None else StandaloneHostAdapter()
-        self.resident = ResidentSDServer(registry, port=resident_port)
+        self.resident = ResidentSDServer(registry, port=resident_port, max_vram_gb=14)
+        self.resident_hero = ResidentSDServer(registry, port=hero_port, max_vram_gb=16)
         self.lease_state: str = "IDLE"  # IDLE, TIER_A_HOT, TIER_A_LOCK, TIER_B_CINEMA, CINEMA_WARM_HOLD, WAKING_LLM
         self.keep_cinema_warm: bool = False
         self.host_llm_suspended_by_us: bool = False
         self._active_proc: subprocess.Popen[Any] | None = None
         self._active_job: int | None = None
         self._active_async_job_id: str | None = None
+        self._active_async_server: ResidentSDServer | None = None
         self._cancel_event = threading.Event()
         self._op_lock = threading.Lock()
+
+    def dual_hot_enabled(self) -> bool:
+        """Allow Dual-Hot Slot A + Slot B residency strictly on AC_TURBO when healthy."""
+        gov = self.host.get_power_profile()
+        return str(gov.get("profile", "AC_TURBO")) == "AC_TURBO" and not bool(gov.get("watchdog_tripped", False))
+
+    def get_resident_for_pack(self, pack_id: str) -> ResidentSDServer:
+        """Route Hero 6B packs to Slot B (18793) and Turbo/Edit packs to Slot A (18792) with 0s swap on AC."""
+        is_hero_slot = pack_id in ("z_image_turbo_hero", "qwen_image_2_1_turbo")
+        if self.dual_hot_enabled():
+            return self.resident_hero if is_hero_slot else self.resident
+        # On BATTERY_ECO, keep only 1 resident server alive to save RAM & battery
+        if is_hero_slot:
+            if self.resident.is_running():
+                self.resident.stop()
+            return self.resident_hero
+        if self.resident_hero.is_running():
+            self.resident_hero.stop()
+        return self.resident
+
+    def stop_all_residents(self) -> None:
+        self.resident.stop()
+        self.resident_hero.stop()
 
     def check_power_policy(self, *, lease_tier: str, force_on_battery: bool = False) -> dict[str, Any]:
         gov = self.host.get_power_profile()
@@ -542,27 +616,36 @@ class ImagineGPUArbiter:
         self._active_proc = proc
         self._active_job = job
 
-    def register_active_async_job(self, job_id: str | None) -> None:
+    def register_active_async_job(self, job_id: str | None, server: ResidentSDServer | None = None) -> None:
         self._active_async_job_id = job_id
+        self._active_async_server = server if job_id else None
 
     def background_prewarm_if_ac(self) -> bool:
-        """Silently warm hot Vulkan sd-server in background on AC_TURBO only (never drains battery)."""
+        """Silently warm Dual-Hot Vulkan sd-server slots (FLUX.2-4B + Z-Image-6B) on AC_TURBO only."""
         gov = self.host.get_power_profile()
         if str(gov.get("profile", "")) != "AC_TURBO" or gov.get("watchdog_tripped"):
             return False
-        pack_id = self.registry.pick_best_pack("image")
-        if not pack_id or not self.registry.binaries_status().get("vulkan_ready"):
+        if not self.registry.binaries_status().get("vulkan_ready"):
+            return False
+        pack_a = "flux2_klein_turbo" if self.registry.is_pack_installed("flux2_klein_turbo") else self.registry.pick_best_pack("image")
+        pack_b = "z_image_turbo_hero" if self.registry.is_pack_installed("z_image_turbo_hero") else None
+        if not pack_a and not pack_b:
             return False
 
         def _warm() -> None:
             try:
-                if self.resident.is_running():
-                    return
-                self.acquire_tier_a(need_resident_stopped=False)
-                try:
-                    self.resident.ensure_warm(pack_id)
-                finally:
-                    self.release_tier_a()
+                if pack_a and not self.resident.is_running():
+                    self.acquire_tier_a(need_resident_stopped=False)
+                    try:
+                        self.resident.ensure_warm(pack_a)
+                    finally:
+                        self.release_tier_a()
+                if pack_b and self.dual_hot_enabled() and not self.resident_hero.is_running():
+                    self.acquire_tier_a(need_resident_stopped=False)
+                    try:
+                        self.resident_hero.ensure_warm(pack_b)
+                    finally:
+                        self.release_tier_a()
             except Exception:
                 pass
 
@@ -573,9 +656,11 @@ class ImagineGPUArbiter:
         self._cancel_event.set()
         killed = False
         if self._active_async_job_id:
-            if self.resident.cancel_job(self._active_async_job_id):
+            srv = self._active_async_server or self.resident
+            if srv.cancel_job(self._active_async_job_id):
                 killed = True
             self._active_async_job_id = None
+            self._active_async_server = None
         proc = self._active_proc
         if proc is not None and proc.poll() is None:
             try:
@@ -602,7 +687,7 @@ class ImagineGPUArbiter:
     def wake_host_llm(self, *, on_event: Callable[[dict[str, Any]], None] | None = None) -> bool:
         if not self.host_llm_suspended_by_us:
             return True
-        self.resident.stop()
+        self.stop_all_residents()
         self.lease_state = "WAKING_LLM"
         if on_event:
             on_event({"phase": "lease", "lease_state": "WAKING_LLM", "detail": "Waking Qwen4-35B on GPU..."})
@@ -622,8 +707,8 @@ class ImagineGPUArbiter:
         """Serialize Vulkan GPU execution cleanly behind the host LLM mutex."""
         if self.host_llm_suspended_by_us and not self.keep_cinema_warm:
             self.wake_host_llm(on_event=on_event)
-        if need_resident_stopped and self.resident.is_running():
-            self.resident.stop()
+        if need_resident_stopped:
+            self.stop_all_residents()
         if not self.host.acquire_gpu_lock(timeout=180.0):
             raise TimeoutError("GPU is busy with an active Qwen4 turn. Try again in a moment.")
         self.lease_state = "TIER_A_LOCK" if need_resident_stopped else "TIER_A_HOT"
@@ -639,9 +724,8 @@ class ImagineGPUArbiter:
         self.lease_state = "CINEMA_WARM_HOLD" if self.host_llm_suspended_by_us else "IDLE"
 
     def acquire_tier_b_cinema(self, *, on_event: Callable[[dict[str, Any]], None] | None = None) -> None:
-        """Hand full 64 GB Radeon 8060S VRAM to Cinema video by suspending resident sd-server and host LLM."""
-        if self.resident.is_running():
-            self.resident.stop()
+        """Hand full 64 GB Radeon 8060S VRAM to Cinema video by suspending resident sd-servers and host LLM."""
+        self.stop_all_residents()
         if self.host.is_host_llm_running():
             self.lease_state = "TIER_B_CINEMA"
             if on_event:
@@ -681,6 +765,8 @@ class ImagineGPUArbiter:
             "keep_cinema_warm": self.keep_cinema_warm,
             "host_llm_suspended_by_us": self.host_llm_suspended_by_us,
             "host_llm_running": self.host.is_host_llm_running(),
+            "dual_hot_enabled": self.dual_hot_enabled(),
             "resident_server": self.resident.snapshot(),
+            "resident_hero_server": self.resident_hero.snapshot(),
             "power_profile": self.host.get_power_profile(),
         }

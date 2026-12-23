@@ -1,10 +1,11 @@
 """
-Adaptive Visual Cortex Router (Prompt-to-Silicon Intelligence)
-==============================================================
+Adaptive Visual Cortex Router v3 (Prompt-to-Silicon Photonic Intelligence)
+==========================================================================
 100% clean-room, CPU-only (< 0.1 ms, 0 MB GPU VRAM), standalone-first router
-that couples prompt semantics, anatomy/typography complexity, Organ 63 power state,
-and cognitive telemetry to choose the optimal Vulkan diffusion model, step count,
-LoRA acceleration, and neural super-resolution path.
+that couples prompt semantics, anatomy/weapon/typography complexity, Organ 63
+power state, and solver/optics geometry to choose the optimal diffusion pack,
+non-uniform scheduler (`bong_tangent`), feature forecaster (`taylorseer`/`spectrum`),
+Realism LoRA, Physical Optics preset, and Cross-Species Cascade path.
 
 Zero imports from symbioteos.server. Strictly zero AI dashes.
 """
@@ -14,15 +15,19 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-# Semantic cues where 6B S3-DiT (Z-Image-Turbo) dramatically outperforms 4B distilled FLUX.2-klein:
-# multi-person interactions, human hands/faces, documentary emotion, and crisp legible typography/logos.
+# Semantic cues where 6B S3-DiT (Z-Image-Turbo) dramatically outperforms 4B FLUX.2-klein:
+# humans, hands, weapons/grips, creatures/humanoids, documentary emotion, and legible typography.
 _HERO_HUMAN_RE = re.compile(
     r"\b("
     r"person|people|human|humans|man|men|woman|women|girl|boy|child|family|friends|couple|"
     r"portrait|headshot|face|faces|hands?|fingers?|politician|politics|arguing|fighting|"
     r"debating|conversation|interview|crowd|protest|street\s+photo|candid|documentary|"
     r"fashion|athlete|chef|doctor|scientist|musician|singer|dancer|soldier|astronaut|"
-    r"editorial|photorealistic|film\s+still|selfie|group\s+photo"
+    r"editorial|photorealistic|film\s+still|selfie|group\s+photo|"
+    r"samurai|warrior|knight|ninja|alien|cyborg|android|humanoid|hero|villain|fighter|"
+    r"boxer|martial|sword|katana|blade|weapon|rifle|gun|bow|shield|holding|gripping|"
+    r"carrying|duel|battle|combat|creature|monster|demon|angel|wizard|king|queen|"
+    r"emperor|pilot|rider|hug|handshake"
     r")\b",
     re.I,
 )
@@ -37,14 +42,15 @@ _HERO_TYPO_RE = re.compile(
 )
 
 _QUOTED_TEXT_RE = re.compile(r'["\'][^"\']{2,48}["\']')
-
-_ANIME_CUES_RE = re.compile(r"\b(anime|manga|cel\s*shaded|studio\s+ghibli|cyberpunk\s+anime|vtuber|chibi)\b", re.I)
+_ANIME_CUES_RE = re.compile(r"\b(anime|manga|cel\s*shaded|studio\s+ghibli|cyberpunk\s+anime|vtuber|chibi|cartoon|pixel\s+art)\b", re.I)
+_SCIFI_NEON_RE = re.compile(r"\b(cybernetic|cyberpunk|neon|sci-?fi|futuristic|hologram|spaceship|mech|android|laser|bioluminescent|alien)\b", re.I)
+_DOC_CANDID_RE = re.compile(r"\b(candid|street\s+photo|documentary|journalism|portrait|headshot|35mm|analog|film\s+still)\b", re.I)
 
 
 @dataclass(frozen=True)
 class AdaptiveRouteDecision:
     pack_id: str
-    route_profile: str  # auto, turbo, hero, hires, cinema
+    route_profile: str  # auto, turbo, hero, cascade, leica, grid4, hires, cinema
     reason_code: str
     reason_label: str
     prefer_neural_upscale: bool
@@ -58,6 +64,16 @@ class AdaptiveRouteDecision:
     has_typography_cues: bool
     skip_llm_director: bool
     director_focus: str  # general, human_drama, typography, edit, video
+    # v3 Photonic Hyper-Engine fields (backward-compatible defaults)
+    recommended_sampler: str = "euler"
+    recommended_scheduler: str = "default"
+    recommended_cache_mode: str = ""
+    recommended_cache_option: str = ""
+    recommended_optics: str = "cinema_35mm"
+    use_realism_lora: bool = False
+    use_cascade: bool = False
+    use_grid4: bool = False
+    use_video_tae_fast: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -76,7 +92,27 @@ class AdaptiveRouteDecision:
             "has_typography_cues": self.has_typography_cues,
             "skip_llm_director": self.skip_llm_director,
             "director_focus": self.director_focus,
+            "recommended_sampler": self.recommended_sampler,
+            "recommended_scheduler": self.recommended_scheduler,
+            "recommended_cache_mode": self.recommended_cache_mode,
+            "recommended_cache_option": self.recommended_cache_option,
+            "recommended_optics": self.recommended_optics,
+            "use_realism_lora": self.use_realism_lora,
+            "use_cascade": self.use_cascade,
+            "use_grid4": self.use_grid4,
+            "use_video_tae_fast": self.use_video_tae_fast,
         }
+
+
+def _pick_optics_preset(prompt: str, *, has_typo: bool, is_anime: bool, style: str) -> str:
+    st = str(style or "auto").strip().lower()
+    if has_typo or is_anime or st in ("anime_cinema", "concept_art"):
+        return "raw"
+    if st == "alienware_scifi" or _SCIFI_NEON_RE.search(prompt):
+        return "anamorphic"
+    if st == "photoreal" or _DOC_CANDID_RE.search(prompt):
+        return "documentary"
+    return "cinema_35mm"
 
 
 def analyze_and_route(
@@ -89,10 +125,12 @@ def analyze_and_route(
     installed_packs: set[str],
     has_neural_upscaler: bool = False,
     has_video_turbo_lora: bool = False,
+    has_realism_lora: bool = False,
+    has_video_tae: bool = False,
     power_profile: str = "AC_TURBO",
     has_refs: bool = False,
 ) -> AdaptiveRouteDecision:
-    """Choose the fastest, highest-fidelity installed engine path for this prompt and hardware state."""
+    """Choose the fastest, highest-fidelity installed engine, solver, forecaster, and optics path."""
     p = str(prompt or "").strip()
     m = str(mode or "image").strip().lower()
     prof = str(route_profile or "auto").strip().lower()
@@ -103,12 +141,12 @@ def analyze_and_route(
     has_typo = bool(_HERO_TYPO_RE.search(p) or _QUOTED_TEXT_RE.search(p))
     is_anime = bool(_ANIME_CUES_RE.search(p) or str(style).lower() == "anime_cinema")
     word_count = len(p.split())
-    # Detailed user prompts (>= 22 words) already encode staging; skip LLM expansion to save 1-3s!
     skip_director = word_count >= 22 and not (is_vid and word_count < 12)
 
     upscaler = "4x-UltraSharp.safetensors" if (has_neural_upscaler and (has_typo or is_anime)) else (
         "RealESRGAN_x4plus.safetensors" if has_neural_upscaler else "lanczos"
     )
+    optics_preset = _pick_optics_preset(p, has_typo=has_typo, is_anime=is_anime, style=style)
 
     if is_vid:
         if requested_pack_id and requested_pack_id in installed_packs:
@@ -122,7 +160,11 @@ def analyze_and_route(
         elif "wan22_ti2v_turbo_q8" in installed_packs:
             chosen = "wan22_ti2v_turbo_q8"
             reason_code = "WAN22_Q8_TURBO_4STEP"
-            reason_label = "Wan 2.2 TI2V-5B Q8_0 + 4-Step Turbo LoRA (KHR_coopmat)"
+            reason_label = (
+                "Wan 2.2 Q8 4-Step + TAEW2.2 Instant Video (~14s)"
+                if (has_video_tae and prof != "cinema")
+                else "Wan 2.2 TI2V-5B Q8_0 + 4-Step Turbo LoRA (Master VAE)"
+            )
         elif "wan22_ti2v_fast" in installed_packs:
             chosen = "wan22_ti2v_fast"
             reason_code = "WAN22_FAST_TURBO" if has_video_turbo_lora else "WAN22_FAST_STD"
@@ -131,16 +173,13 @@ def analyze_and_route(
             chosen = "ltx23_cinema_av"
             reason_code = "CINEMA_AV_22B"
             reason_label = "LTX-2.3 22B Distilled Audio+Video"
-        elif "ltx2_cinema_av" in installed_packs:
-            chosen = "ltx2_cinema_av"
-            reason_code = "CINEMA_LTX2"
-            reason_label = "LTX-2 19B Cinema Video"
         else:
             chosen = ""
             reason_code = "NO_VIDEO_PACK"
             reason_label = "No video pack installed"
 
         use_turbo_lora = bool(has_video_turbo_lora and chosen in ("wan22_ti2v_turbo_q8", "wan22_ti2v_fast"))
+        use_fast_tae = bool(has_video_tae and chosen in ("wan22_ti2v_turbo_q8", "wan22_ti2v_fast") and prof != "cinema")
         return AdaptiveRouteDecision(
             pack_id=chosen,
             route_profile=prof,
@@ -157,6 +196,10 @@ def analyze_and_route(
             has_typography_cues=has_typo,
             skip_llm_director=skip_director,
             director_focus="video",
+            recommended_sampler="euler",
+            recommended_scheduler="default",
+            recommended_optics="raw",
+            use_video_tae_fast=use_fast_tae,
         )
 
     if is_edit:
@@ -174,7 +217,7 @@ def analyze_and_route(
             pack_id=chosen,
             route_profile=prof,
             reason_code="MULTI_REF_LOCKED_EDIT",
-            reason_label="Pixel-Locked Multi-Ref Edit (Hot Vulkan Server)",
+            reason_label="Pixel-Locked Multi-Ref Edit (Dual-Hot Vulkan Server)",
             prefer_neural_upscale=has_neural_upscaler,
             recommended_upscaler=upscaler,
             use_video_turbo_lora=False,
@@ -186,49 +229,104 @@ def analyze_and_route(
             has_typography_cues=has_typo,
             skip_llm_director=True,
             director_focus="edit",
+            recommended_sampler="euler",
+            recommended_scheduler="default",
+            recommended_optics="raw",
         )
 
-    # Text-to-Image Adaptive Routing
-    if requested_pack_id and requested_pack_id in installed_packs:
+    # Text-to-Image Photonic Adaptive Routing
+    use_cascade = False
+    use_grid4 = False
+    rec_sampler = "euler"
+    rec_scheduler = "default"
+    rec_cache_mode = ""
+    rec_cache_opt = ""
+    rec_steps: int | None = None
+    use_real_lora = False
+
+    if prof == "grid4" and "flux2_klein_turbo" in installed_packs:
+        chosen = "flux2_klein_turbo"
+        use_grid4 = True
+        reason_code = "SPECULATIVE_4UP_GRID"
+        reason_label = "4-Up Speculative Grid (FLUX.2-4B Q8_0 + NPU Auto-Rank)"
+        rec_steps = 4
+    elif prof == "cascade" and "flux2_klein_turbo" in installed_packs and "z_image_turbo_hero" in installed_packs:
+        chosen = "flux2_klein_turbo"
+        use_cascade = True
+        reason_code = "CROSS_SPECIES_CASCADE_4B_6B"
+        reason_label = "Cross-Species Cascade: FLUX.2-4B Draft -> Z-Image-6B 1024px Polish"
+        rec_sampler = "euler"
+        rec_scheduler = "bong_tangent"
+        rec_steps = 4
+        use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
+    elif prof == "leica" and "z_image_turbo_hero" in installed_packs:
+        chosen = "z_image_turbo_hero"
+        reason_code = "LEICA_35MM_RES2S"
+        reason_label = "Leica 35mm Cinema: Z-Image-6B (res_2s + bong_tangent + Realism LoRA)"
+        rec_sampler = "res_2s"
+        rec_scheduler = "bong_tangent"
+        rec_steps = 6
+        use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
+    elif requested_pack_id and requested_pack_id in installed_packs:
         chosen = requested_pack_id
         reason_code = "USER_LOCKED_IMAGE"
         reason_label = f"Locked pack ({chosen})"
+        if chosen == "z_image_turbo_hero":
+            rec_scheduler = "bong_tangent"
+            rec_cache_mode = "taylorseer"
+            rec_cache_opt = "threshold=0.20,warmup=2"
+            rec_steps = 8
     elif prof == "hero" and "z_image_turbo_hero" in installed_packs:
         chosen = "z_image_turbo_hero"
         reason_code = "HERO_FORCED_6B"
-        reason_label = "Z-Image-Turbo 6B Q8_0 (Hero Studio Precision)"
+        reason_label = "Z-Image-Turbo 6B Q8_0 (bong_tangent + TaylorSeer ~12s Hot)"
+        rec_scheduler = "bong_tangent"
+        rec_cache_mode = "taylorseer"
+        rec_cache_opt = "threshold=0.20,warmup=2"
+        rec_steps = 8
+        use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
     elif prof == "turbo" and "flux2_klein_turbo" in installed_packs:
         chosen = "flux2_klein_turbo"
         reason_code = "TURBO_FORCED_4B"
-        reason_label = "FLUX.2-klein-4B Q8_0 (Instant 4-Step Turbo)"
+        reason_label = "FLUX.2-klein-4B Q8_0 (~2.9s Hot Vulkan Turbo)"
+        rec_steps = 4
     elif (has_human or has_typo) and "z_image_turbo_hero" in installed_packs:
         chosen = "z_image_turbo_hero"
         reason_code = "ADAPTIVE_HERO_HUMAN_TYPO"
         reason_label = (
-            "Adaptive -> Z-Image-Turbo 6B Q8_0 (Typography & Graphic Precision)"
+            "Adaptive -> Z-Image-6B (Typography & Graphic Precision, bong_tangent)"
             if has_typo
-            else "Adaptive -> Z-Image-Turbo 6B Q8_0 (Human Anatomy & Realism)"
+            else "Adaptive -> Z-Image-6B (Human/Anatomy Hero, bong_tangent + TaylorSeer)"
         )
+        rec_scheduler = "bong_tangent"
+        rec_cache_mode = "taylorseer"
+        rec_cache_opt = "threshold=0.20,warmup=2"
+        rec_steps = 8
+        use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
     elif "flux2_klein_turbo" in installed_packs:
         chosen = "flux2_klein_turbo"
         reason_code = "ADAPTIVE_INSTANT_TURBO"
-        reason_label = "Adaptive -> FLUX.2-klein-4B Q8_0 (Sub-4s Hot Vulkan Turbo)"
+        reason_label = "Adaptive -> FLUX.2-klein-4B Q8_0 (~2.9s Dual-Hot Vulkan)"
+        rec_steps = 4
     elif "z_image_turbo_hero" in installed_packs:
         chosen = "z_image_turbo_hero"
         reason_code = "ZIMAGE_PRIMARY"
-        reason_label = "Z-Image-Turbo 6B Q8_0"
+        reason_label = "Z-Image-Turbo 6B Q8_0 (bong_tangent + TaylorSeer)"
+        rec_scheduler = "bong_tangent"
+        rec_cache_mode = "taylorseer"
+        rec_cache_opt = "threshold=0.20,warmup=2"
+        rec_steps = 8
     elif "flux2_klein_lite" in installed_packs:
         chosen = "flux2_klein_lite"
         reason_code = "FLUX2_LITE_FALLBACK"
         reason_label = "FLUX.2-klein-4B Lite"
+        rec_steps = 4
     else:
         chosen = ""
         reason_code = "NO_IMAGE_PACK"
         reason_label = "No image pack installed"
 
-    # For Z-Image-Turbo on AC_TURBO, native 768/1024 gives razor-sharp text & faces;
-    # for FLUX.2-klein-4B Turbo, 2-stage 512 -> Neural ESRGAN 1024 is blazingly fast + super crisp!
-    rec_2stage = bool(chosen == "flux2_klein_turbo" and prof != "hires")
+    rec_2stage = bool(chosen == "flux2_klein_turbo" and prof not in ("hires", "cascade", "grid4"))
     dir_focus = "typography" if has_typo else ("human_drama" if has_human else "general")
     return AdaptiveRouteDecision(
         pack_id=chosen,
@@ -238,7 +336,7 @@ def analyze_and_route(
         prefer_neural_upscale=has_neural_upscaler,
         recommended_upscaler=upscaler,
         use_video_turbo_lora=False,
-        recommended_steps=None,
+        recommended_steps=rec_steps,
         recommended_cfg=None,
         recommended_flow_shift=None,
         recommended_turbo_2stage=rec_2stage,
@@ -246,40 +344,54 @@ def analyze_and_route(
         has_typography_cues=has_typo,
         skip_llm_director=skip_director,
         director_focus=dir_focus,
+        recommended_sampler=rec_sampler,
+        recommended_scheduler=rec_scheduler,
+        recommended_cache_mode=rec_cache_mode,
+        recommended_cache_option=rec_cache_opt,
+        recommended_optics=optics_preset,
+        use_realism_lora=use_real_lora,
+        use_cascade=use_cascade,
+        use_grid4=use_grid4,
     )
 
 
 def build_director_system_prompt(*, mode: str, focus: str = "general", camera_hint: str = "") -> str:
-    """Fast, disciplined visual director prompt eliminating hallucinated background text & hand tangles."""
+    """
+    Optics-First Anti-CGI Cinematographer prompt (max 42 words).
+    Eliminates UE5 plastic triggers ('8K', 'hyperreal', 'cinematic contrast', 'blue-teal grade'),
+    unsolicited foreign billboards, and awkward weapon/hand grips.
+    """
     if mode == "edit":
         return (
-            "Rewrite this image edit instruction into ONE crystal-clear visual edit directive (max 45 words) "
-            "specifying exactly what changes and what stays pixel-locked. Output ONLY the directive, no quotes, no em-dashes."
+            "Rewrite this image edit instruction into ONE clear visual edit directive (max 40 words) "
+            "stating what changes and what stays pixel-locked. Output ONLY the directive, no quotes, no em-dashes."
         )
     if mode in ("video", "i2v", "t2v", "animate", "cinema", "flf2v"):
         return (
-            "You are a concise cinema director for local neural video synthesis. "
-            "Rewrite the user idea into ONE crisp visual motion prompt (max 55 words) with physically grounded subject motion, "
-            f"lighting, and camera trajectory ({camera_hint or 'smooth cinematic tracking shot'}). "
-            "Do NOT invent random signs or background text. Output ONLY the prompt text, no quotes, no preamble, no em-dashes."
+            "You are a precision cinema director for local neural video synthesis. "
+            "Rewrite the idea into ONE crisp visual motion prompt (max 45 words) with physically grounded subject motion, "
+            f"practical lighting, and camera trajectory ({camera_hint or 'smooth tracking shot'}). "
+            "Do NOT invent random signs or background text. Output ONLY the prompt, no quotes, no preamble, no em-dashes."
         )
     extra = ""
     if focus == "human_drama":
         extra = (
-            " For people, explicitly specify distinct authentic facial expressions matching the emotion, "
-            "natural separated body language and clear hands (never tangled overlapping fingers), and candid 35mm documentary lighting."
+            " For people, describe natural imperfect skin pores, authentic candid emotion, natural separated body language and relaxed realistic anatomy, "
+            "and physically correct grips (hands firmly on handles/hilts below guards, never gripping sharp blades or tangled fingers)."
         )
     elif focus == "typography":
         extra = (
-            " Preserve any exact quoted words or brand names verbatim inside quotes with clean high-contrast typography and uncluttered layout."
+            " Preserve any exact quoted words verbatim inside quotes with razor-sharp high-contrast typography and uncluttered framing."
         )
     else:
         extra = (
-            " Do NOT add unsolicited signs, neon letters, Chinese/Japanese billboards, or random text unless the user explicitly asked for text."
+            " Do NOT add unsolicited signs, neon billboards, film brand names, or random text unless explicitly requested."
         )
     return (
-        "You are a fast precision cinematographer for a local neural image engine. "
-        "Expand the user idea into ONE vivid visual generation prompt (max 55 words) covering subject, lighting, camera lens, and material texture. "
+        "You are an analog 35mm cinematographer for a local neural camera engine. "
+        "Expand the user idea into ONE grounded photographic prompt (max 42 words) naming camera focal length (35mm/50mm/85mm), "
+        "natural practical light, and tactile real-world material textures (weathered metal, fabric weave, rain droplets, optical bokeh). "
+        "NEVER use CGI buzzwords like '8K', 'hyperreal', 'Unreal Engine', 'cinematic contrast', or 'blue-teal color grade'. "
         f"Preserve every detail the user asked for.{extra} "
         "Output ONLY the final prompt text, no quotes, no preamble, no em-dashes."
     )

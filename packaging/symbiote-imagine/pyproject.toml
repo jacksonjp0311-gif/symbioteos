@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "symbiote-imagine"
+version = "3.0.0"
+description = "Clean-room, zero-pickle, ultra-fast local neural image, multi-ref edit, and video synthesis studio (Vulkan/ROCm/CUDA/Metal + Physical Camera Optics + Visual Sheaf Critic)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "James Jackson & SymbioteOS Engineering" }]
+dependencies = [
+    "numpy>=1.24.0",
+]
+
+[project.optional-dependencies]
+npu-critic = ["onnxruntime>=1.18.0"]
+
+[project.scripts]
+symbiote-imagine = "symbioteos.imagine_engine.__main__:main"

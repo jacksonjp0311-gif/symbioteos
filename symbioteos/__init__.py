@@ -1,4 +1,4 @@
-"""SymbioteOS v43.0: Adaptive Tri-Species Visual & Video Hyper-Cortex (Z-Image-Turbo 6B Hero + FLUX.2-klein-4B Turbo + Wan 2.2 Q8_0 4-Step LoRA + Vulkan Real-ESRGAN/4x-UltraSharp + 0-MB-VRAM Visual Sheaf H^1 Critic)."""
+"""SymbioteOS v44.0: Photonic Hyper-Engine (Imagine v3.0 Dual-Hot 64 GB VRAM Residency, bong_tangent + TaylorSeer/Spectrum + res_2s Leica 35mm, Cross-Species 4B->6B Cascade, 14s Wan 2.2 TAEW2.2 Video, 0-MB-VRAM Physical Camera Optics & FFT Aliasing Critic)."""
 
-__version__ = "43.0.0"
+__version__ = "44.0.0"
 __all__ = ["__version__"]

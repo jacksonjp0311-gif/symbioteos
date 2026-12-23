@@ -1172,7 +1172,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v43.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v44.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1186,7 +1186,7 @@ class OrganDispatcherMixin:
             "O66=Closed-Loop Tension-Gated Critic (Typed H^1 GPU/CPU/NPU disagreement + 56D Active-Inference surprise + Conformal Meta-Router + State Trace Observatory & Longitudinal Drift), "
             "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell/portal-files invariants, 0 MB VRAM), "
             "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, rolling E-pair drift trajectory, Law 38 hysteresis [0.46,0.50], Calibration Dial & Provenance, 0 MB VRAM), "
-            "O69=Symbiote Imagine v2.0 Adaptive Visual & Video Hyper-Cortex (standalone-first clean-room Vulkan: Adaptive Router auto-selects Z-Image-Turbo 6B Q8_0 for humans/hands/typography, FLUX.2-klein-4B Q8_0 [1.8x faster than Q4_K_M on Radeon 8060S KHR_coopmat] for instant concepts & pixel-locked multi-ref edits, Wan 2.2 TI2V-5B Q8_0 + 4-Step Turbo LoRA for fast video, LTX-2.3 22B AV for Cinema 64GB Lease, native Vulkan Real-ESRGAN/4x-UltraSharp Neural Super-Res, plus 0-MB-VRAM Visual Sheaf H^1 & 2D FFT Conformal Critic). "
+            "O69=Symbiote Imagine v3.0 Photonic Hyper-Engine (standalone-first clean-room Vulkan master-1299 / ROCm-ready: Dual-Hot 64GB VRAM Residency [Slot A 18792 FLUX.2-4B Q8_0 ~2.9s + Slot B 18793 Z-Image-6B Q8_0 ~12s, 0s swap], bong_tangent + TaylorSeer/Spectrum + res_2s Leica 35mm + Realism LoRA, Cross-Species 4B->6B 1024px Cascade, 4-Up Speculative Grid, 14s Wan 2.2 TAEW2.2 Video, 0-MB-VRAM Physical Camera Optics [174ms CPU] & FFT Grid-Aliasing/Semantic Critic). "
             f"| {h1_line} | {c_line}"
         )
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None

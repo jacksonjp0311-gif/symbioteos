@@ -188,23 +188,38 @@ def handle_imagine_post(handler: Any, imagine: ImagineEngine, path: str, body: d
 
     if clean == "/api/imagine/warm":
         pack_id = str(body.get("pack_id") or imagine.registry.pick_best_pack("image") or "")
+        warm_dual = bool(body.get("dual_hot", True))
         if not pack_id:
             _send_json(handler, {"ok": False, "error": "No image pack installed to warm."}, 400)
             return True
         try:
             imagine.arbiter.acquire_tier_a(need_resident_stopped=False)
             try:
-                imagine.arbiter.resident.ensure_warm(pack_id)
+                srv = imagine.arbiter.get_resident_for_pack(pack_id)
+                srv.ensure_warm(pack_id)
+                if warm_dual and imagine.arbiter.dual_hot_enabled():
+                    if pack_id != "z_image_turbo_hero" and imagine.registry.is_pack_installed("z_image_turbo_hero"):
+                        imagine.arbiter.resident_hero.ensure_warm("z_image_turbo_hero")
+                    elif pack_id != "flux2_klein_turbo" and imagine.registry.is_pack_installed("flux2_klein_turbo"):
+                        imagine.arbiter.resident.ensure_warm("flux2_klein_turbo")
             finally:
                 imagine.arbiter.release_tier_a()
-            _send_json(handler, {"ok": True, "resident_server": imagine.arbiter.resident.snapshot()})
+            _send_json(handler, {
+                "ok": True,
+                "resident_server": imagine.arbiter.resident.snapshot(),
+                "resident_hero_server": imagine.arbiter.resident_hero.snapshot(),
+            })
         except Exception as exc:
             _send_json(handler, {"ok": False, "error": str(exc)}, 500)
         return True
 
     if clean == "/api/imagine/park":
-        imagine.arbiter.resident.stop()
-        _send_json(handler, {"ok": True, "resident_server": imagine.arbiter.resident.snapshot()})
+        imagine.arbiter.stop_all_residents()
+        _send_json(handler, {
+            "ok": True,
+            "resident_server": imagine.arbiter.resident.snapshot(),
+            "resident_hero_server": imagine.arbiter.resident_hero.snapshot(),
+        })
         return True
 
     if clean == "/api/imagine/cinema_hold":
@@ -242,6 +257,18 @@ def handle_imagine_post(handler: Any, imagine: ImagineEngine, path: str, body: d
                 _send_sse_line(handler, "error", {"ok": False, "error": str(exc)})
             except Exception:
                 pass
+        return True
+
+    if clean == "/api/imagine/optics":
+        try:
+            meta = imagine.apply_optics_to_asset(
+                str(body.get("asset_id") or ""),
+                preset=str(body.get("preset") or "cinema_35mm"),
+                session_id=str(body.get("session_id") or "default"),
+            )
+            _send_json(handler, {"ok": True, "asset": meta})
+        except Exception as exc:
+            _send_json(handler, {"ok": False, "error": str(exc)}, 400)
         return True
 
     if clean == "/api/imagine/upscale":

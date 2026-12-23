@@ -58,13 +58,22 @@ class ModelPackSpec:
         return round(sum(f.size_mb for f in self.files), 1)
 
 
-# Official SHA-256-pinned native Windows Vulkan compute binaries (verified 2026-12-23)
+# Official SHA-256-pinned native Windows compute binaries (verified 2026-12-23)
 BINARY_MANIFEST: dict[str, dict[str, Any]] = {
     "sd_vulkan": {
-        "title": "stable-diffusion.cpp Vulkan x64 (master-1292-3375dd8)",
-        "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1292-3375dd8/sd-master-3375dd8-bin-win-vulkan-x64.zip",
-        "sha256": "86280449883b490f11d5667e407e1555ba79f6ea86022885d10b987cb026dd00",
-        "size_mb": 31.3,
+        "title": "stable-diffusion.cpp Vulkan x64 (master-1299-3972554)",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1299-3972554/sd-master-3972554-bin-win-vulkan-x64.zip",
+        "sha256": "82b5a1cecd91ac2e4fb07f0ec2644d1d394ee8d45d6f5261e8bb93e771c29988",
+        "size_mb": 31.4,
+        "subdir": "vulkan_1299",
+        "binaries": ("sd-server.exe", "sd-cli.exe"),
+    },
+    "sd_rocm_101": {
+        "title": "stable-diffusion.cpp Windows ROCm 10.1 HIP (master-1299-3972554, requires AMD ROCm 10.1 SDK)",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1299-3972554/sd-master-3972554-bin-win-rocm-10.1.0-x64.zip",
+        "sha256": "f676f3eb60e7fa78aef12083dc490587232f47b5df2c9d941e0a439e95d7d49c",
+        "size_mb": 283.1,
+        "subdir": "rocm_1299",
         "binaries": ("sd-server.exe", "sd-cli.exe"),
     },
     "ffmpeg_win64": {
@@ -453,6 +462,144 @@ MODEL_PACKS: dict[str, ModelPackSpec] = {
             ),
         ),
     ),
+    "photonic_enhancers_v3": ModelPackSpec(
+        pack_id="photonic_enhancers_v3",
+        title="Photonic v3 Boosters (TAEF2 + TAEW2.2 + Realism LoRA)",
+        tagline="113 MB zero-pickle accelerator pack: 14s Wan 2.2 TAE video decoder, crisp FLUX.2 TAE live previews, and Z-Image Realism LoRA.",
+        kind="enhancer_pack",
+        lease_tier="TIER_A_HOT",
+        supports_resident_server=False,
+        supports_t2i=False,
+        supports_edit=False,
+        supports_i2v=False,
+        supports_t2v=False,
+        supports_native_audio=False,
+        vram_est_gb=0.3,
+        default_steps=1,
+        default_cfg=1.0,
+        default_width=1024,
+        default_height=1024,
+        default_frames=1,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="auto",
+        files=(
+            WeightFileSpec(
+                role="tae_flux2",
+                filename="tae/taef2.safetensors",
+                url="https://huggingface.co/madebyollin/taef2/resolve/main/taef2.safetensors",
+                sha256="701d31c0ecbef3b609fe236e2e3a65ffb17f3a94237acdd771e8ea3194df557a",
+                size_mb=10.2,
+            ),
+            WeightFileSpec(
+                role="tae_wan22",
+                filename="tae/taew2_2.safetensors",
+                url="https://huggingface.co/lightx2v/Autoencoders/resolve/main/taew2_2.safetensors",
+                sha256="5243c5c9d77ecf2d74800d672bac3678c0d72462899f1b3b10aa1bbc11eae461",
+                size_mb=21.8,
+            ),
+            WeightFileSpec(
+                role="lora_realism",
+                filename="loras/z_image_turbo_realism_lora.safetensors",
+                url="https://huggingface.co/suayptalha/Z-Image-Turbo-Realism-LoRA/resolve/main/pytorch_lora_weights.safetensors",
+                sha256="b38b074964f1f6564c22fee42125accd7a218a916966b5d0f0b2f63d4939c2f7",
+                size_mb=81.2,
+            ),
+        ),
+    ),
+    "seedvr2_3b_upscaler": ModelPackSpec(
+        pack_id="seedvr2_3b_upscaler",
+        title="SeedVR2-3B 1-Step Diffusion Super-Res (Q8_0, Opt-In)",
+        tagline="Next-gen ByteDance 1-step diffusion super-resolution (synthesizes real skin pores & fabric weave beyond ESRGAN).",
+        kind="upscale_diffusion",
+        lease_tier="TIER_A_LOCK",
+        supports_resident_server=False,
+        supports_t2i=False,
+        supports_edit=False,
+        supports_i2v=False,
+        supports_t2v=False,
+        supports_native_audio=False,
+        vram_est_gb=6.5,
+        default_steps=1,
+        default_cfg=1.0,
+        default_width=2048,
+        default_height=2048,
+        default_frames=1,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="auto",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="seedvr2_ema_3b-Q8_0.gguf",
+                url="https://huggingface.co/cmeka/SeedVR2-GGUF/resolve/main/seedvr2_ema_3b-Q8_0.gguf",
+                sha256="be0d60083a2051a265eb4b77f28edf494e6db67ffc250216f32b72292e5cbd96",
+                size_mb=3491.0,
+            ),
+        ),
+    ),
+    "qwen_image_2_1_turbo": ModelPackSpec(
+        pack_id="qwen_image_2_1_turbo",
+        title="Qwen-Image-2.1 Turbo 7B (Q8_0, Opt-In)",
+        tagline="Unified 7B text-to-image + editing DiT with native sd.cpp prefix caching & preset sigma schedule.",
+        kind="image_hero",
+        lease_tier="TIER_A_HOT",
+        supports_resident_server=True,
+        supports_t2i=True,
+        supports_edit=True,
+        supports_i2v=False,
+        supports_t2v=False,
+        supports_native_audio=False,
+        vram_est_gb=14.2,
+        default_steps=8,
+        default_cfg=1.0,
+        default_width=1024,
+        default_height=1024,
+        default_frames=1,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="auto",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="qwen-image-2.1-turbo-Q8_0.gguf",
+                url="https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF/resolve/main/qwen-image-2.1-turbo-Q8_0.gguf",
+                sha256="399d2ddc3636f36456e2f5bfa57187da4e38721bc046430317f42a9eab5b1712",
+                size_mb=7286.9,
+            ),
+        ),
+    ),
+    "hyperflow_h3_flash_av": ModelPackSpec(
+        pack_id="hyperflow_h3_flash_av",
+        title="HyperFlow-H3 Flash 14B Audio+Video (Q4_K_M, Opt-In)",
+        tagline="4-step native joint Audio+Video FL2VA DiT with built-in hyperflow-h3-flash-4 sigma preset.",
+        kind="video_cinema_av",
+        lease_tier="TIER_B_CINEMA",
+        supports_resident_server=False,
+        supports_t2i=False,
+        supports_edit=False,
+        supports_i2v=True,
+        supports_t2v=True,
+        supports_native_audio=True,
+        vram_est_gb=18.0,
+        default_steps=4,
+        default_cfg=1.0,
+        default_width=832,
+        default_height=480,
+        default_frames=33,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="auto",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf",
+                url="https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash/resolve/main/fl2va_gguf/minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf",
+                sha256="ee251661dffdebfa4a8c2555d2967b642f0efe9f2e350830a6e5c691935e23c3",
+                size_mb=8634.0,
+            ),
+        ),
+    ),
 }
 
 
@@ -496,8 +643,11 @@ class ModelRegistry:
         self.models_dir.mkdir(parents=True, exist_ok=True)
         (self.models_dir / "upscalers").mkdir(parents=True, exist_ok=True)
         (self.models_dir / "loras").mkdir(parents=True, exist_ok=True)
+        (self.models_dir / "tae").mkdir(parents=True, exist_ok=True)
+        (self.models_dir / "critic").mkdir(parents=True, exist_ok=True)
         self._dl_lock = threading.Lock()
         self._active_downloads: dict[str, dict[str, Any]] = {}
+        self._rocm_probe_cache: bool | None = None
 
     @property
     def upscalers_dir(self) -> Path:
@@ -506,6 +656,10 @@ class ModelRegistry:
     @property
     def loras_dir(self) -> Path:
         return self.models_dir / "loras"
+
+    @property
+    def tae_dir(self) -> Path:
+        return self.models_dir / "tae"
 
     def find_upscaler_model(self, preferred: str = "RealESRGAN_x4plus.safetensors") -> Path | None:
         cands = [preferred, "RealESRGAN_x4plus.safetensors", "4x-UltraSharp.safetensors"]
@@ -531,7 +685,68 @@ class ModelRegistry:
             pass
         return None
 
+    def find_realism_lora(self) -> Path | None:
+        try:
+            p = validate_safe_weight_path(
+                safe_resolve_under(self.loras_dir, "z_image_turbo_realism_lora.safetensors")
+            )
+            if p.is_file() and p.stat().st_size > 1024 * 1024:
+                return p
+        except Exception:
+            pass
+        return None
+
+    def find_tae_model(self, family: str = "flux2") -> Path | None:
+        fname = "taew2_2.safetensors" if str(family).lower().startswith("wan") else "taef2.safetensors"
+        try:
+            p = validate_safe_weight_path(safe_resolve_under(self.tae_dir, fname))
+            if p.is_file() and p.stat().st_size > 1024 * 1024:
+                return p
+        except Exception:
+            pass
+        return None
+
+    def probe_rocm_ready(self) -> bool:
+        """Probe isolated ROCm 10.1 HIP binary once; returns True only if gfx1151/HIP device enumerates cleanly."""
+        if self._rocm_probe_cache is not None:
+            return self._rocm_probe_cache
+        cli = self.bin_dir / "rocm_1299" / "sd-cli.exe"
+        if not cli.is_file():
+            self._rocm_probe_cache = False
+            return False
+        try:
+            import subprocess
+            from .security import silent_subprocess_kwargs, vulkan_worker_env
+
+            r = subprocess.run(
+                [str(cli), "--list-devices"],
+                capture_output=True, text=True, timeout=12,
+                env=vulkan_worker_env(), **silent_subprocess_kwargs(),
+            )
+            txt = (r.stdout or "") + "\n" + (r.stderr or "")
+            ok = r.returncode == 0 and any(tok in txt for tok in ("ROCm", "HIP", "gfx1151", "8060S"))
+            self._rocm_probe_cache = bool(ok)
+            return self._rocm_probe_cache
+        except Exception:
+            self._rocm_probe_cache = False
+            return False
+
+    def active_compute_backend(self) -> str:
+        if self.probe_rocm_ready():
+            return "ROCm 10.1 HIP (master-1299)"
+        if (self.bin_dir / "vulkan_1299" / "sd-server.exe").is_file():
+            return "Vulkan KHR_coopmat (master-1299)"
+        return "Vulkan KHR_coopmat (master-1292)"
+
     def find_binary(self, exe_name: str) -> Path | None:
+        if exe_name in ("sd-server.exe", "sd-cli.exe"):
+            if self.probe_rocm_ready():
+                rocm_p = self.bin_dir / "rocm_1299" / exe_name
+                if rocm_p.is_file():
+                    return rocm_p
+            v1299 = self.bin_dir / "vulkan_1299" / exe_name
+            if v1299.is_file():
+                return v1299
         local = self.bin_dir / exe_name
         if local.is_file():
             return local
@@ -547,6 +762,8 @@ class ModelRegistry:
         sd_cli = self.find_binary("sd-cli.exe")
         ffmpeg = self.find_binary("ffmpeg.exe")
         ffprobe = self.find_binary("ffprobe.exe")
+        rocm_bin_present = (self.bin_dir / "rocm_1299" / "sd-cli.exe").is_file()
+        rocm_ready = self.probe_rocm_ready()
         return {
             "bin_dir": str(self.bin_dir),
             "sd_server": str(sd_server) if sd_server else None,
@@ -554,6 +771,9 @@ class ModelRegistry:
             "ffmpeg": str(ffmpeg) if ffmpeg else None,
             "ffprobe": str(ffprobe) if ffprobe else None,
             "vulkan_ready": bool(sd_server and sd_cli),
+            "rocm_staged": rocm_bin_present,
+            "rocm_ready": rocm_ready,
+            "compute_backend": self.active_compute_backend(),
             "video_mux_ready": bool(ffmpeg),
         }
 
@@ -784,11 +1004,14 @@ class ModelRegistry:
         zip_dest = self.bin_dir / f"{bundle_id}.zip"
         dl = self.download_verified_file(spec["url"], zip_dest, spec["sha256"], on_progress=on_progress)
         with zipfile.ZipFile(zip_dest, "r") as zf:
-            if bundle_id == "sd_vulkan":
+            if bundle_id in ("sd_vulkan", "sd_rocm_101"):
+                sub = spec.get("subdir")
+                extract_root = (self.bin_dir / sub) if sub else self.bin_dir
+                extract_root.mkdir(parents=True, exist_ok=True)
                 for member in zf.namelist():
                     if member.endswith("/") or ".." in member or member.startswith("/"):
                         continue
-                    target = safe_resolve_under(self.bin_dir, Path(member).name)
+                    target = safe_resolve_under(extract_root, Path(member).name)
                     with zf.open(member) as src, open(target, "wb") as dst:
                         shutil.copyfileobj(src, dst)
             else:

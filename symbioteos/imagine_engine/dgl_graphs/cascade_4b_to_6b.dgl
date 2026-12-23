@@ -1,0 +1,41 @@
+# Symbiote Imagine v3.0 Clean-Room DGL Graph: Cross-Species 4B -> 6B Cascade
+# Loads Qwen3-4B text encoder ONCE, runs FLUX.2-klein-4B fast 512px layout draft,
+# pixel-space upscales to 1024px (zero packed-latent aliasing), and runs Z-Image-Turbo 6B
+# bong_tangent high-frequency photographic polish in pure native C++ with zero disk PNG round-trips.
+# Usage: sd-cli -M dgl --script cascade_4b_to_6b.dgl --dgl-arg prompt="..." --dgl-arg seed=77701
+
+var models_dir = ""
+var prompt = "Candid 35mm street portrait under rain-wet awning, natural skin pores, 50mm f/1.4"
+var seed = 77701
+var draft_side = 512
+var final_side = 1024
+var polish_steps = 6
+var polish_strength = 0.38
+var out_path = "cascade_out.png"
+
+fn main() {
+  let te = load_text_encoder(models_dir + "/Qwen3-4B-Q4_K_M.gguf", family = "flux2_klein")
+  let dit_4b = load_dit(models_dir + "/flux-2-klein-4b-Q8_0.gguf", family = "flux2_klein", attn_type = "flash")
+  let vae_4b = load_vae(models_dir + "/flux2-vae.safetensors", family = "flux2_klein", vae_format = "flux2")
+
+  let cond_4b = encode_prompt(te, prompt, width = draft_side, height = draft_side)
+  let rng = make_rng(seed = seed)
+  let x0 = latent_shape(vae_4b, width = draft_side, height = draft_side)
+  let p4 = predictor(dit_4b, cond_4b)
+  let sig4 = make_sigmas(p4, x0, scheduler = "flux2", steps = 4)
+  let lat4 = sample(x0, sig4, p4, rng, method = "euler")
+  let img_draft = vae_decode(vae_4b, lat4)
+
+  # Pixel-space bicubic resize avoids FLUX.2 32-ch packed-latent checkerboard aliasing
+  let img_up = tensor::interpolate(image::to_f32(img_draft), size = [final_side, final_side], mode = "bicubic", antialias = true)
+
+  let dit_6b = load_dit(models_dir + "/z_image_turbo-Q8_0.gguf", family = "z_image", attn_type = "flash")
+  let vae_6b = load_vae(models_dir + "/ae.safetensors", family = "z_image", vae_format = "flux")
+  let cond_6b = encode_prompt(te, prompt, width = final_side, height = final_side)
+  let lat_init = vae_encode(vae_6b, img_up, rng)
+  let p6 = predictor(dit_6b, cond_6b)
+  let sig6 = make_sigmas(p6, lat_init, scheduler = "bong_tangent", steps = polish_steps)
+  let lat6 = sample(lat_init, sig6, p6, rng, method = "euler", base = lat_init)
+  let img_final = vae_decode(vae_6b, lat6)
+  image::save(out_path, img_final)
+}

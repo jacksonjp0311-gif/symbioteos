@@ -1,0 +1,192 @@
+{
+  "paper": "Paper LI",
+  "version": "44.0.0",
+  "engine_version": "3.0.0",
+  "title": "SymbioteOS v44.0: Photonic Hyper-Engine (Dual-Hot 64 GB VRAM, bong_tangent + TaylorSeer/Spectrum + res_2s, Cross-Species 4B->6B Cascade, 14s-16.6s Wan 2.2 TAEW2.2 Video, Physical Optics & Native-Crop FFT Aliasing Critic)",
+  "hardware": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395, Radeon 8060S 64 GB unified VRAM, 50 TOPS AMD XDNA 2 NPU, Windows 11, AC_TURBO)",
+  "solver_micro_benchmarks_zimage_768": {
+    "baseline_euler_8st_cold_s": 24.04,
+    "bong_tangent_euler_6st_cold_s": 18.96,
+    "bong_tangent_spectrum_8st_cold_s": 17.42,
+    "bong_tangent_taylorseer_8st_cold_s": 17.15,
+    "bong_tangent_res2s_6st_cold_s": 28.88,
+    "flux2_q8_512_cold_s": 6.86,
+    "flux2_q4_512_cold_s": 7.3,
+    "aliasing_bug_grid_spike": 16.15,
+    "clean_cascade_grid_spike": 6.79,
+    "wan22_tdf8_full_vae_s": 60.81,
+    "wan22_taew22_cli_s": 14.23,
+    "physical_optics_1024_math_ms": 174.4
+  },
+  "live_api_verification": {
+    "version": "44.0.0",
+    "engine_version": "3.0.0",
+    "compute_backend": "Vulkan KHR_coopmat (master-1299)",
+    "dual_hot_warm_s": 0.07,
+    "slot_a_hot": true,
+    "slot_a_tae": true,
+    "slot_b_hot": true,
+    "runs": {
+      "samurai_hero": {
+        "wall_s": 24.17,
+        "filename": "img_1798060455_5d4b90.png",
+        "pack_id": "z_image_turbo_hero",
+        "scheduler": "bong_tangent",
+        "cache_mode": "taylorseer",
+        "director_ms": 2438.4,
+        "gen_ms": 21150.1,
+        "total_ms": 24134.3,
+        "optics": {
+          "applied": true,
+          "preset": "anamorphic",
+          "label": "Anamorphic Sci-Fi",
+          "math_ms": 127.0,
+          "elapsed_ms": 293.0,
+          "raw_copy": "img_1798060455_5d4b90_raw.png"
+        },
+        "visual_critic": {
+          "ok": true,
+          "stage": "final",
+          "smell_verdict": "CRISP_COHERENT",
+          "smell_flags": [],
+          "should_abort": false,
+          "quality_score": 0.897,
+          "sharpness": 0.785,
+          "sheaf_h1_vis": 0.1929,
+          "sheaf_max_seam": 0.4086,
+          "fft_hf_ratio": 0.0952,
+          "fft_mf_ratio": 0.2943,
+          "lum_std": 0.182,
+          "lum_mean": 0.1321,
+          "saturation": 0.0848,
+          "conformal_pct": 88.9,
+          "elapsed_ms": 2.01,
+          "grid_spike": 4.63
+        },
+        "semantic_critic": {
+          "ok": true,
+          "provider": "cpu_structural_avx512",
+          "onnx_active": false,
+          "realism_score": 0.913,
+          "natural_texture": 1.0,
+          "cgi_sheen_risk": 0.034,
+          "subject_focus": 1.0,
+          "dynamic_range": 0.731,
+          "defect_hints": [],
+          "elapsed_ms": 0.83
+        },
+        "prompt": "Shot on 50mm. A lone samurai stands in rain-slicked darkness, cybernetic arm joints exposed with weathered titanium and braided cable bundles. Rain droplets scatter across a lacquered helmet visor. Warm practical lantern glow reflects off wet iron armor plates and dark cotton weave. Natural imperfect skin visible at the jawline,"
+      },
+      "zero_swap_flux4b": {
+        "wall_s": 11.29,
+        "filename": "img_1798060479_e7341f.png",
+        "pack_id": "flux2_klein_turbo",
+        "director_ms": 1734.8,
+        "gen_ms": 8513.3,
+        "total_ms": 11267.2,
+        "swap_overhead_s": 0.27,
+        "visual_critic": {
+          "ok": true,
+          "stage": "final",
+          "smell_verdict": "CRISP_COHERENT",
+          "smell_flags": [],
+          "should_abort": false,
+          "quality_score": 0.747,
+          "sharpness": 0.533,
+          "sheaf_h1_vis": 0.1736,
+          "sheaf_max_seam": 0.4145,
+          "fft_hf_ratio": 0.0576,
+          "fft_mf_ratio": 0.2268,
+          "lum_std": 0.1514,
+          "lum_mean": 0.2653,
+          "saturation": 0.2452,
+          "conformal_pct": 10.0,
+          "elapsed_ms": 2.37,
+          "grid_spike": 9.0
+        }
+      },
+      "cascade_4b_6b_1024": {
+        "wall_s": 26.52,
+        "filename": "img_1798060490_7a816a.png",
+        "compare_before": "img_1798060490_7a816a_draft4b.png",
+        "width": 1024,
+        "height": 1024,
+        "gen_ms": 23975.5,
+        "total_ms": 26487.3,
+        "visual_critic": {
+          "ok": true,
+          "stage": "final",
+          "smell_verdict": "CRISP_COHERENT",
+          "smell_flags": [],
+          "should_abort": false,
+          "quality_score": 0.838,
+          "sharpness": 0.648,
+          "sheaf_h1_vis": 0.2894,
+          "sheaf_max_seam": 0.8483,
+          "fft_hf_ratio": 0.0244,
+          "fft_mf_ratio": 0.1398,
+          "lum_std": 0.221,
+          "lum_mean": 0.2941,
+          "saturation": 0.1837,
+          "conformal_pct": 45.5,
+          "elapsed_ms": 1.98,
+          "grid_spike": 4.06
+        },
+        "semantic_critic": {
+          "ok": true,
+          "provider": "cpu_structural_avx512",
+          "onnx_active": false,
+          "realism_score": 0.848,
+          "natural_texture": 0.764,
+          "cgi_sheen_risk": 0.0,
+          "subject_focus": 0.913,
+          "dynamic_range": 0.842,
+          "defect_hints": [],
+          "elapsed_ms": 1.07
+        }
+      },
+      "grid4_speculative": {
+        "wall_s": 16.31,
+        "filename": "img_1798060515_b42b67.png",
+        "winner_seed": 44202,
+        "count": 4,
+        "scores": [
+          0.786,
+          0.769,
+          0.739,
+          0.736
+        ]
+      },
+      "optics_api_regrade": {
+        "wall_ms": 455.3,
+        "filename": "opt_1798060531_88e05.png",
+        "optics": {
+          "applied": true,
+          "preset": "cinema_35mm",
+          "label": "35mm Film (Leica / Kodak)",
+          "math_ms": 93.2,
+          "elapsed_ms": 238.8,
+          "raw_copy": null
+        }
+      },
+      "wan22_tae_video": {
+        "wall_s": 16.6,
+        "filename": "vid_1798060531_49ada5.mp4",
+        "video_tae_fast": true,
+        "gen_ms": 16082.5,
+        "total_ms": 16572.2,
+        "bytes": 237187
+      }
+    }
+  },
+  "monolith_line_counts": {
+    "symbioteos/server.py": 2448,
+    "symbioteos/portal/index.html": 979
+  },
+  "rocm_101_probe": {
+    "zip_sha256": "f676f3eb60e7fa78aef12083dc490587232f47b5df2c9d941e0a439e95d7d49c",
+    "staged": true,
+    "auto_fallback_to_vulkan_1299": true,
+    "note": "Staged Windows ROCm 10.1 HIP build requires AMD ROCm 10.1 Windows SDK DLLs; ModelRegistry probes cleanly and falls back to Vulkan master-1299 with zero crash."
+  }
+}

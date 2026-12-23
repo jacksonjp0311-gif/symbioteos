@@ -2450,11 +2450,12 @@ if (window.OrganismEventBus) {
     bioState.imagineSync = Object.assign(bioState.imagineSync || {}, p);
     const phase = String(p.phase || '').toUpperCase();
     const pk = String(p.pack || '').toLowerCase();
-    const isHero = pk.includes('z_image') || pk.includes('klein_9b');
-    const isVid = pk.includes('wan') || pk.includes('ltx');
-    const ringCol = phase === 'UPSCALE' ? '#a855f7' : (isHero ? '#c084fc' : (isVid ? '#fbbf24' : '#00f5c4'));
-    const tetherCol = phase === 'UPSCALE' ? '#38bdf8' : (isHero ? '#c084fc' : (isVid ? '#f59e0b' : '#e879f9'));
-    const speciesTag = isHero ? 'HERO 6B' : (isVid ? 'VIDEO 4-STEP' : 'TURBO 4B');
+    const isHero = pk.includes('z_image') || pk.includes('klein_9b') || pk.includes('qwen_image');
+    const isVid = pk.includes('wan') || pk.includes('ltx') || pk.includes('hyperflow');
+    const isOptics = phase === 'POST_PROCESS' || phase === 'OPTICS';
+    const ringCol = isOptics ? '#f59e0b' : (phase === 'UPSCALE' ? '#38bdf8' : (isHero ? '#c084fc' : (isVid ? '#fbbf24' : '#00f5c4')));
+    const tetherCol = isOptics ? '#f59e0b' : (phase === 'UPSCALE' ? '#38bdf8' : (isHero ? '#c084fc' : (isVid ? '#f59e0b' : '#e879f9')));
+    const speciesTag = isOptics ? 'OPTICS 35MM' : (isHero ? 'HERO 6B' : (isVid ? 'VIDEO 14s TAE' : 'TURBO 4B'));
     const vr = document.getElementById('bioVitalRight');
     if (p.active) {
       if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ69_Imagine', 'ACTIVE');

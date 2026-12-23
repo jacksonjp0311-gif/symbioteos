@@ -350,6 +350,54 @@ def analyze_png_bytes(
     return analyze_visual_rgb(rgb, historical_scores=historical_scores, stage=stage)
 
 
+def detect_periodic_grid_aliasing(
+    src_path: Path,
+    ffmpeg_path: Path | None,
+    *,
+    crop_side: int = 256,
+    spike_threshold: float = 11.5,
+) -> dict[str, Any]:
+    """
+    Native-resolution center-crop 2D FFT harmonic spike detector (< 30 ms CPU, 0 MB VRAM).
+    Detects packed-latent checkerboard aliasing (e.g. naive latent resize on FLUX.2 32-ch VAE)
+    where downsampled FFT falsely reads periodic grid lines as high sharpness.
+    """
+    if ffmpeg_path is None or not Path(ffmpeg_path).is_file() or not Path(src_path).is_file():
+        return {"checked": False, "grid_spike": 0.0, "aliasing_detected": False}
+    cmd = [
+        str(ffmpeg_path),
+        "-v", "error",
+        "-i", str(src_path),
+        "-vf", f"crop=min(iw\\,{crop_side}):min(ih\\,{crop_side}):(iw-min(iw\\,{crop_side}))/2:(ih-min(ih\\,{crop_side}))/2,scale={crop_side}:{crop_side}:flags=neighbor",
+        "-frames:v", "1",
+        "-f", "rawvideo",
+        "-pix_fmt", "rgb24",
+        "pipe:1",
+    ]
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=8, **silent_subprocess_kwargs())
+        expected = crop_side * crop_side * 3
+        if r.returncode != 0 or len(r.stdout) < expected:
+            return {"checked": False, "grid_spike": 0.0, "aliasing_detected": False}
+        arr = np.frombuffer(r.stdout[:expected], dtype=np.uint8).reshape((crop_side, crop_side, 3)).astype(np.float32) / 255.0
+        lum = 0.2126 * arr[:, :, 0] + 0.7152 * arr[:, :, 1] + 0.0722 * arr[:, :, 2]
+        lum = lum - float(np.mean(lum))
+        win = np.outer(np.hanning(crop_side), np.hanning(crop_side)).astype(np.float32)
+        mag = np.abs(np.fft.fftshift(np.fft.fft2(lum * win)))
+        c = crop_side // 2
+        hf_row = mag[c, c + 32 :]
+        hf_col = mag[c + 32 :, c]
+        med = float(np.median(mag[c - 64 : c + 64, c - 64 : c + 64])) + 1e-6
+        spike = float((float(np.max(hf_row)) + float(np.max(hf_col))) / med)
+        return {
+            "checked": True,
+            "grid_spike": round(spike, 2),
+            "aliasing_detected": bool(spike > float(spike_threshold)),
+        }
+    except Exception:
+        return {"checked": False, "grid_spike": 0.0, "aliasing_detected": False}
+
+
 def analyze_png_file(
     path: Path,
     *,
@@ -358,10 +406,28 @@ def analyze_png_file(
     ffmpeg_path: Path | None = None,
 ) -> dict[str, Any]:
     try:
+        p = Path(path)
+        res: dict[str, Any]
         if ffmpeg_path is not None:
-            rgb = decode_image_via_ffmpeg(Path(path), ffmpeg_path, side=128)
+            rgb = decode_image_via_ffmpeg(p, ffmpeg_path, side=128)
             if rgb is not None:
-                return analyze_visual_rgb(rgb, historical_scores=historical_scores, stage=stage)
-        return analyze_png_bytes(Path(path).read_bytes(), historical_scores=historical_scores, stage=stage, ffmpeg_path=ffmpeg_path)
+                res = analyze_visual_rgb(rgb, historical_scores=historical_scores, stage=stage)
+            else:
+                res = analyze_png_bytes(p.read_bytes(), historical_scores=historical_scores, stage=stage, ffmpeg_path=ffmpeg_path)
+        else:
+            res = analyze_png_bytes(p.read_bytes(), historical_scores=historical_scores, stage=stage, ffmpeg_path=ffmpeg_path)
+
+        if res.get("ok") and stage == "final" and ffmpeg_path is not None:
+            alias = detect_periodic_grid_aliasing(p, ffmpeg_path)
+            if alias.get("checked"):
+                res["grid_spike"] = alias["grid_spike"]
+                if alias.get("aliasing_detected"):
+                    flags = list(res.get("smell_flags") or [])
+                    if "ALIASING_GRID_ARTIFACT" not in flags:
+                        flags.append("ALIASING_GRID_ARTIFACT")
+                    res["smell_flags"] = flags
+                    res["smell_verdict"] = "ALIASING_GRID_ARTIFACT"
+                    res["quality_score"] = round(min(float(res.get("quality_score", 0.35)), 0.35), 3)
+        return res
     except Exception:
         return {"ok": False, "smell_verdict": "IO_ERROR", "quality_score": 0.0, "should_abort": False}

@@ -80,7 +80,7 @@ def serve_standalone(host: str = "127.0.0.1", port: int = 8799) -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        engine.arbiter.resident.stop()
+        engine.arbiter.stop_all_residents()
         srv.server_close()
 
 

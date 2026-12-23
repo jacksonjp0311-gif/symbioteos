@@ -54,7 +54,7 @@
     rootEl: null,
     standalone: false,
     mode: 'image', // image, edit, video, storyboard
-    routeProfile: 'auto', // auto, turbo, hero, hires
+    routeProfile: 'auto', // auto, turbo, hero, cascade, leica, grid4, hires
     status: null,
     gallery: [],
     cast: [],
@@ -64,34 +64,43 @@
     generating: false,
     progressPct: 0,
     livePreviewUrl: '',
+    liveGridItems: [],
+    compareSplit: false,
+    comparePct: 50,
     liveCriticText: '',
-    phaseText: 'Ready on Radeon 8060S Vulkan (Adaptive Cortex v2.0)',
+    phaseText: 'Ready on Radeon 8060S (Photonic Hyper-Engine v3.0)',
     activePipeStage: 'idle', // idle, director, lease, denoise, post, seal
     storyShots: [],
     installingPack: null,
     installNote: '',
   };
 
-  function shortPackTag(packId) {
+  function shortPackTag(packId, asset) {
+    if (asset && asset.cascade_4b_6b) return { label: 'CASCADE 4B->6B', cls: 'im-hero' };
+    if (asset && asset.route_profile === 'leica') return { label: 'LEICA 35MM 6B', cls: 'optics' };
+    if (asset && asset.grid_candidates && asset.grid_candidates.length) return { label: '4-UP SPECULATIVE', cls: 'hot' };
     const p = String(packId || '').toLowerCase();
     if (p.includes('z_image')) return { label: 'Z-IMAGE 6B HERO', cls: 'im-hero' };
     if (p.includes('klein_9b')) return { label: 'FLUX2 9B PRO', cls: 'im-hero' };
-    if (p.includes('wan22') && p.includes('turbo')) return { label: 'WAN2.2 Q8 4-STEP', cls: 'cinema' };
+    if (p.includes('qwen_image')) return { label: 'QWEN-IMG 2.1', cls: 'im-hero' };
+    if (p.includes('wan22') && p.includes('turbo')) return { label: asset && asset.video_tae_fast ? 'WAN2.2 14s TAE' : 'WAN2.2 Q8 4-STEP', cls: 'cinema' };
     if (p.includes('ltx23') || p.includes('ltx2')) return { label: 'LTX-2.3 AV 22B', cls: 'cinema' };
+    if (p.includes('hyperflow')) return { label: 'HYPERFLOW AV', cls: 'cinema' };
     if (p.includes('wan22')) return { label: 'WAN2.2 VIDEO', cls: 'cinema' };
-    if (p.includes('esrgan') || p.includes('ultrasharp')) return { label: 'NEURAL ESRGAN', cls: 'neural' };
+    if (p.includes('esrgan') || p.includes('ultrasharp') || p.includes('seedvr')) return { label: 'NEURAL SR', cls: 'neural' };
     if (p.includes('flux2')) return { label: 'FLUX2 4B TURBO', cls: 'hot' };
     return { label: p ? p.toUpperCase().slice(0, 18) : 'VULKAN', cls: '' };
   }
 
-  function formatCriticPill(vc) {
+  function formatCriticPill(vc, sc) {
     if (!vc || !vc.ok) return '';
     const q = Number(vc.quality_score || 0).toFixed(2);
     const h1 = Number(vc.sheaf_h1_vis || 0).toFixed(2);
     const v = String(vc.smell_verdict || 'OK');
-    const cls = v === 'CRISP_COHERENT' ? 'hot' : (v.includes('ABORT') || v.includes('FRY') ? 'warn' : 'neural');
+    const cls = v === 'CRISP_COHERENT' ? 'hot' : (v.includes('ABORT') || v.includes('FRY') || v.includes('ALIASING') ? 'warn' : 'neural');
+    const rTxt = (sc && sc.ok) ? ` · R=${Number(sc.realism_score || 0).toFixed(2)}` : '';
     const pct = vc.conformal_pct != null ? ` · P${Math.round(vc.conformal_pct)}` : '';
-    return `<span class="im-pill ${cls}" title="0-MB-VRAM Visual Sheaf H^1 + 2D FFT Conformal Critic (Sharpness ${vc.sharpness}, FFT HF ${vc.fft_hf_ratio})">Q=${q} · H1=${h1}${pct}</span>`;
+    return `<span class="im-pill ${cls}" title="0-MB-VRAM Visual Sheaf H^1 + 2D FFT Aliasing + Semantic Realism Critic (Sharpness ${vc.sharpness}, GridSpike ${vc.grid_spike ?? '-'})">Q=${q}${rTxt} · H1=${h1}${pct}</span>`;
   }
 
   function getSessionId() {
@@ -104,16 +113,17 @@
       '<div class="im-shell" id="imShell">' +
         '<div class="im-topbar">' +
           '<div class="im-brand-row">' +
-            '<span class="im-title">Symbiote Imagine v2</span>' +
-            '<span class="im-pill" id="imVulkanPill">Vulkan: probing...</span>' +
-            '<span class="im-pill neural" id="imNeuralSrPill">Neural SR: ...</span>' +
+            '<span class="im-title">Symbiote Imagine v3</span>' +
+            '<span class="im-pill" id="imVulkanPill">GPU: probing...</span>' +
+            '<span class="im-pill im-hero" id="imHeroSlotPill">Hero Slot: Standby</span>' +
+            '<span class="im-pill neural" id="imNeuralSrPill">Photonic: ...</span>' +
             '<span class="im-pill" id="imLeasePill">Lease: IDLE</span>' +
             '<span class="im-pill" id="imPowerPill">Power: AC</span>' +
             '<span class="im-pill" id="imDiskPill">Disk: --</span>' +
           '</div>' +
           '<div class="im-top-actions">' +
-            '<button class="im-btn sm" data-act="warm-gpu" title="Keep FLUX.2-klein warm in Vulkan VRAM for sub-3s renders">Warm Hot GPU</button>' +
-            '<button class="im-btn sm" data-act="park-gpu" title="Release resident sd-server VRAM immediately">Park GPU</button>' +
+            '<button class="im-btn sm" data-act="warm-gpu" title="Keep BOTH FLUX.2-4B (18792) and Z-Image-6B (18793) warm in 64 GB VRAM for 0s swap">Warm Dual-Hot</button>' +
+            '<button class="im-btn sm" data-act="park-gpu" title="Release all resident sd-server VRAM immediately">Park GPU</button>' +
             '<button class="im-btn sm" data-act="toggle-cinema-hold" id="imCinemaHoldBtn" title="Keep Qwen4 paused across consecutive Cinema video clips">Cinema Hold: OFF</button>' +
             '<button class="im-btn sm primary" data-act="wake-llm" id="imWakeLlmBtn" style="display:none">Wake Qwen4</button>' +
             '<button class="im-btn sm" data-act="refresh-status">Refresh</button>' +
@@ -125,33 +135,37 @@
               '<div class="im-modes" id="imModeBar">' +
                 '<button class="im-btn sm active" data-act="set-mode" data-mode="image">Image</button>' +
                 '<button class="im-btn sm" data-act="set-mode" data-mode="edit">Edit (Multi-Ref)</button>' +
-                '<button class="im-btn sm" data-act="set-mode" data-mode="video">Video (4-Step Turbo)</button>' +
-                '<button class="im-btn sm" data-act="set-mode" data-mode="storyboard">Storyboard Film</button>' +
+                '<button class="im-btn sm" data-act="set-mode" data-mode="video">Video (14s TAE)</button>' +
+                '<button class="im-btn sm" data-act="set-mode" data-mode="storyboard">Storyboard</button>' +
                 '<div class="im-profile-bar" id="imProfileBar">' +
-                  '<button class="im-prof-btn active" data-act="set-profile" data-prof="auto" title="Adaptive Router: Z-Image 6B for humans/text, FLUX2 4B for instant sci-fi/edits">AUTO-ADAPT</button>' +
-                  '<button class="im-prof-btn" data-act="set-profile" data-prof="turbo" title="Force blazing 4-step FLUX.2-klein-4B Q8_0">TURBO 4B</button>' +
-                  '<button class="im-prof-btn" data-act="set-profile" data-prof="hero" title="Force Z-Image-Turbo 6B Q8_0 (humans, hands, typography)">HERO 6B</button>' +
-                  '<button class="im-prof-btn" data-act="set-profile" data-prof="hires" title="Native Latent Hires Refine polish pass">HIRES</button>' +
+                  '<button class="im-prof-btn active" data-act="set-profile" data-prof="auto" title="Adaptive Router: Z-Image 6B (bong_tangent+TaylorSeer) for humans/weapons/text, FLUX2 4B for instant sci-fi">AUTO-ADAPT</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="turbo" title="Instant ~2.9s hot FLUX.2-klein-4B Q8_0">4B TURBO</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="hero" title="Fast ~12s hot Z-Image-6B (bong_tangent + TaylorSeer)">HERO 6B</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="cascade" title="Cross-Species 4B 512px -> 6B 1024px Leica Polish (zero latent aliasing)">CASCADE</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="leica" title="Peak Leica 35mm Film: Z-Image-6B res_2s + bong_tangent + Realism LoRA">LEICA 35MM</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="grid4" title="4-Up Speculative Grid (~10s, 4 seeds + 0-MB-VRAM NPU auto-rank)">4-UP GRID</button>' +
                 '</div>' +
-                '<label class="im-btn sm" style="margin-left:auto;cursor:pointer">+ Ref Image<input type="file" id="imRefUpload" accept="image/png,image/jpeg,image/webp" style="display:none" /></label>' +
+                '<label class="im-btn sm" style="margin-left:auto;cursor:pointer">+ Ref<input type="file" id="imRefUpload" accept="image/png,image/jpeg,image/webp" style="display:none" /></label>' +
               '</div>' +
               '<div class="im-prompt-row">' +
-                '<textarea class="im-prompt-input" id="imPrompt" placeholder="Describe what to create, edit, or animate... (Ctrl+Enter to fire on Vulkan GPU)"></textarea>' +
+                '<textarea class="im-prompt-input" id="imPrompt" placeholder="Describe what to create, edit, or animate... (Ctrl+Enter to fire on Dual-Hot Radeon 8060S)"></textarea>' +
                 '<button class="im-btn primary" id="imRunBtn" data-act="run-generate" style="min-width:116px">IMAGINE</button>' +
               '</div>' +
               '<div class="im-param-bar">' +
-                '<label>Aspect <select class="im-select" id="imAspect"><option value="fast_sq">768 Turbo (~10s)</option><option value="draft_sq">512 Instant (~5s)</option><option value="1:1">1:1 Studio (1024)</option><option value="16:9">16:9 Wide</option><option value="9:16">9:16 Vertical</option><option value="4:3">4:3 Classic</option><option value="21:9">21:9 Cinema</option></select></label>' +
+                '<label>Aspect <select class="im-select" id="imAspect"><option value="fast_sq">768 Turbo (~10s)</option><option value="draft_sq">512 Instant (~3s)</option><option value="1:1">1:1 Studio (1024)</option><option value="16:9">16:9 Wide</option><option value="9:16">9:16 Vertical</option><option value="4:3">4:3 Classic</option><option value="21:9">21:9 Cinema</option></select></label>' +
                 '<label>Style <select class="im-select" id="imStyle"><option value="auto">Auto</option><option value="photoreal">Photoreal 35mm</option><option value="alienware_scifi">Alienware Sci-Fi</option><option value="anime_cinema">Anime Cinema</option><option value="concept_art">Concept Art</option><option value="macro_product">Macro Studio</option></select></label>' +
+                '<label>Optics <select class="im-select" id="imOptics"><option value="">Auto Optics</option><option value="cinema_35mm">35mm Film</option><option value="anamorphic">Anamorphic</option><option value="documentary">Documentary</option><option value="raw">RAW VAE</option></select></label>' +
                 '<label id="imCamWrap" style="display:none">Camera <select class="im-select" id="imCamera">' +
                   '<option value="auto">Auto Director</option><option value="dolly_in">Dolly In</option><option value="orbit_left">Orbit Left</option>' +
                   '<option value="pan_right">Pan Right</option><option value="aerial_pullback">Drone Pullback</option><option value="handheld_cinema">Handheld</option>' +
                   '<option value="slow_motion">Ultra Slow-Mo</option><option value="static_breathe">Living Still</option>' +
                 '</select></label>' +
-                '<label class="im-check"><input type="checkbox" id="imUseDirector" checked /> Fast Director</label>' +
+                '<label class="im-check"><input type="checkbox" id="imUseDirector" checked /> Optics Director</label>' +
+                '<label class="im-check"><input type="checkbox" id="imRealismLora" checked /> Realism LoRA</label>' +
                 '<label class="im-check"><input type="checkbox" id="imTurbo2Stage" checked /> 2-Stage 512-&gt;1024</label>' +
-                '<label class="im-check"><input type="checkbox" id="imNeural2Stage" /> Neural ESRGAN Stage 2</label>' +
-                '<label class="im-check"><input type="checkbox" id="imHiresRefine" /> Latent Hires</label>' +
-                '<label class="im-check"><input type="checkbox" id="imLivePreview" checked /> Live Previews</label>' +
+                '<label class="im-check"><input type="checkbox" id="imNeural2Stage" /> Neural ESRGAN</label>' +
+                '<label class="im-check"><input type="checkbox" id="imMasterVideoVae" /> Master Video VAE (60s)</label>' +
+                '<label class="im-check"><input type="checkbox" id="imLivePreview" checked /> Live TAE Preview</label>' +
               '</div>' +
               '<div class="im-ref-strip" id="imRefStrip"></div>' +
               '<div id="imStoryboardBox" style="display:none;margin-top:8px">' +
@@ -267,35 +281,73 @@
     if (st) st.textContent = state.phaseText;
     if (fill) fill.style.width = `${Math.max(0, Math.min(100, state.progressPct))}%`;
 
+    if (state.generating && state.liveGridItems.length) {
+      view.innerHTML = `<div class="im-grid4">${state.liveGridItems.map((c, idx) => (
+        `<div class="im-grid4-cell">` +
+          `<img src="${esc(c.url)}" alt="Seed ${esc(c.seed)}" />` +
+          `<div class="im-grid4-bar"><span>#${idx + 1} seed=${esc(c.seed)}</span><span>Q=${Number((c.visual_critic && c.visual_critic.quality_score) || 0).toFixed(2)}</span></div>` +
+        `</div>`
+      )).join('')}</div>`;
+      return;
+    }
+
     if (state.generating && state.livePreviewUrl) {
       view.innerHTML = `<img src="${esc(state.livePreviewUrl)}" alt="Live denoising preview" style="filter:saturate(1.06)" />`;
     } else if (state.selectedAsset) {
       const a = state.selectedAsset;
       const isVid = a.kind === 'video';
+      const hasCompare = Boolean(!isVid && a.compare_before_url);
+      const hasGrid = Boolean(!isVid && Array.isArray(a.grid_candidates) && a.grid_candidates.length >= 2);
       if (isVid) {
         view.innerHTML = `<video src="${esc(a.url)}" poster="${esc(a.poster_url || '')}" controls autoplay loop playsinline></video>`;
+      } else if (hasGrid && !state.compareSplit) {
+        view.innerHTML = `<div class="im-grid4">${a.grid_candidates.map((c) => (
+          `<div class="im-grid4-cell ${c.grid_winner ? 'winner' : ''}" data-act="cascade-seed" data-seed="${esc(c.seed)}" data-id="${esc(a.id)}" title="Click to promote this seed to 1024px Z-Image-6B Cascade">` +
+            `<img src="${esc(c.url)}" alt="Seed ${esc(c.seed)}" />` +
+            `<div class="im-grid4-bar">` +
+              `<span>${c.grid_winner ? '#1 WIN' : '#' + esc(c.grid_rank || '?')} · s=${esc(c.seed)}</span>` +
+              `<span>R=${Number((c.semantic_critic && c.semantic_critic.realism_score) || (c.visual_critic && c.visual_critic.quality_score) || 0).toFixed(2)}</span>` +
+            `</div>` +
+          `</div>`
+        )).join('')}</div>`;
+      } else if (hasCompare && state.compareSplit) {
+        const pct = Math.max(5, Math.min(95, Number(state.comparePct || 50)));
+        const beforeLbl = a.cascade_4b_6b ? '4B DRAFT' : 'RAW VAE';
+        const afterLbl = a.cascade_4b_6b ? '6B 1024px CASCADE' : ((a.optics && a.optics.preset) ? String(a.optics.preset).toUpperCase() : 'OPTICS');
+        view.innerHTML =
+          `<div class="im-compare-wrap" id="imCompareWrap">` +
+            `<img src="${esc(a.url)}" alt="After" />` +
+            `<div class="im-compare-before" id="imCompareBefore" style="clip-path:inset(0 ${100 - pct}% 0 0)"><img src="${esc(a.compare_before_url)}" alt="Before" /></div>` +
+            `<div class="im-compare-handle" id="imCompareHandle" style="left:${pct}%"><div class="im-compare-knob">&lt;&gt;</div></div>` +
+            `<span class="im-compare-lbl left">${esc(beforeLbl)}</span>` +
+            `<span class="im-compare-lbl right">${esc(afterLbl)}</span>` +
+          `</div>`;
       } else {
         view.innerHTML = `<img src="${esc(a.url)}" alt="${esc(a.raw_prompt || a.prompt || 'Generated')}" data-act="open-lb-stage" />`;
       }
       if (meta) {
         const sec = a.total_ms ? `${(Number(a.total_ms) / 1000).toFixed(2)}s` : '--';
-        const pt = shortPackTag(a.pack_id);
+        const pt = shortPackTag(a.pack_id, a);
+        const optPill = (a.optics && a.optics.applied) ? `<span class="im-pill optics">${esc(String(a.optics.preset || 'optics').toUpperCase())}</span> ` : '';
         const brk = (a.gen_ms != null)
           ? ` (Dir ${(Number(a.director_ms || 0) / 1000).toFixed(1)}s · Diff ${(Number(a.gen_ms || 0) / 1000).toFixed(1)}s${a.upscale_ms ? ' · Up ' + (Number(a.upscale_ms) / 1000).toFixed(1) + 's' : ''})`
           : '';
         meta.innerHTML =
           `<span class="im-pill ${pt.cls}">${esc(pt.label)}</span> ` +
-          `${formatCriticPill(a.visual_critic)} ` +
+          optPill +
+          `${formatCriticPill(a.visual_critic, a.semantic_critic)} ` +
           `<span>${esc(a.width || '?')}x${esc(a.height || '?')} | ${esc(sec)}${esc(brk)} | seed=${esc(a.seed ?? '-')}</span>`;
       }
       dock.innerHTML =
         `<div class="im-action-group">` +
-          `<button class="im-btn sm primary" data-act="animate-asset" data-id="${esc(a.id)}">Animate 4-Step</button>` +
+          `<button class="im-btn sm primary" data-act="animate-asset" data-id="${esc(a.id)}">Animate 14s</button>` +
           `<button class="im-btn sm" data-act="edit-asset" data-id="${esc(a.id)}">Edit</button>` +
           (isVid && a.last_frame_filename ? `<button class="im-btn sm" data-act="extend-asset" data-id="${esc(a.id)}">Extend Shot</button>` : '') +
+          (!isVid ? `<button class="im-btn sm im-hero" data-act="cascade-evolve" data-id="${esc(a.id)}" title="Cross-Species 4B->6B 1024px Leica polish">Cascade 1024</button>` : '') +
           (!isVid ? `<button class="im-btn sm neural" data-act="upscale-asset" data-scale="2" data-engine="neural" data-id="${esc(a.id)}" title="4x-UltraSharp Neural supersampled to crisp 2x">Neural 2x</button>` : '') +
-          (!isVid ? `<button class="im-btn sm neural" data-act="upscale-asset" data-scale="4" data-engine="neural" data-id="${esc(a.id)}" title="Full 4x Neural UltraSharp Vulkan Super-Resolution">Neural 4x</button>` : '') +
-          (!isVid ? `<button class="im-btn sm im-hero" data-act="hero-evolve" data-id="${esc(a.id)}" title="Re-synthesize with Z-Image-Turbo 6B Hero for maximum anatomy & text precision">Hero 6B</button>` : '') +
+          (!isVid ? `<button class="im-btn sm optics" data-act="apply-optics" data-preset="cinema_35mm" data-id="${esc(a.id)}" title="174ms CPU Physical 35mm Film Halation + ACES + Grain (0 MB VRAM)">35mm Optics</button>` : '') +
+          (!isVid ? `<button class="im-btn sm optics" data-act="apply-optics" data-preset="anamorphic" data-id="${esc(a.id)}" title="174ms CPU Anamorphic Sci-Fi Bloom + Film Grade (0 MB VRAM)">Anamorphic</button>` : '') +
+          (hasCompare ? `<button class="im-btn sm ${state.compareSplit ? 'active' : ''}" data-act="toggle-compare" title="Drag curtain to compare Raw/Draft vs Optics/Cascade">${state.compareSplit ? 'Exit Split' : 'Compare Split'}</button>` : '') +
           `<button class="im-btn sm" data-act="variation-asset" data-id="${esc(a.id)}">Variation</button>` +
           `<button class="im-btn sm" data-act="pin-cast" data-id="${esc(a.id)}">Pin Cast</button>` +
         `</div>` +
@@ -401,6 +453,7 @@
     const sn = state.status;
     if (!sn) return;
     const vk = document.getElementById('imVulkanPill');
+    const hs = document.getElementById('imHeroSlotPill');
     const nsr = document.getElementById('imNeuralSrPill');
     const ls = document.getElementById('imLeasePill');
     const pw = document.getElementById('imPowerPill');
@@ -408,15 +461,23 @@
     const ch = document.getElementById('imCinemaHoldBtn');
     const wk = document.getElementById('imWakeLlmBtn');
     const res = (sn.arbiter && sn.arbiter.resident_server) || {};
+    const resH = (sn.arbiter && sn.arbiter.resident_hero_server) || {};
+    const bkd = (sn.binaries && sn.binaries.rocm_ready) ? 'ROCm HIP' : 'Vulkan 1299';
     if (vk) {
       vk.className = 'im-pill ' + (res.running ? 'hot' : (sn.binaries && sn.binaries.vulkan_ready ? '' : 'warn'));
-      vk.textContent = res.running ? `Vulkan HOT (${res.active_pack_id})` : (sn.binaries && sn.binaries.vulkan_ready ? 'Vulkan Ready' : 'Vulkan Missing');
+      vk.textContent = res.running ? `Slot A HOT (${res.active_pack_id}${res.tae_preview_active ? '+TAE' : ''})` : `${bkd} Ready`;
+    }
+    if (hs) {
+      hs.className = 'im-pill ' + (resH.running ? 'im-hero' : '');
+      hs.textContent = resH.running ? `Slot B HOT (${resH.active_pack_id})` : (sn.arbiter && sn.arbiter.dual_hot_enabled ? 'Dual-Hot Ready' : 'Single-Slot Eco');
     }
     if (nsr) {
-      nsr.className = 'im-pill ' + (sn.neural_upscaler_ready ? 'neural' : '');
-      nsr.textContent = sn.neural_upscaler_ready
-        ? `ESRGAN + ${sn.video_turbo_lora_ready ? '4-Step Vid' : 'Std Vid'}`
-        : 'AVX-512 SR';
+      nsr.className = 'im-pill ' + ((sn.taew22_ready || sn.realism_lora_ready) ? 'neural' : '');
+      const bits = [];
+      if (sn.taew22_ready) bits.push('14s Vid');
+      if (sn.realism_lora_ready) bits.push('Realism');
+      if (sn.physical_optics_ready) bits.push('Optics');
+      nsr.textContent = bits.length ? bits.join(' · ') : 'AVX-512 SR';
     }
     if (ls && sn.arbiter) {
       const l = sn.arbiter.lease_state || 'IDLE';
@@ -508,11 +569,13 @@
       prompt: promptEl ? promptEl.value.trim() : '',
       aspect: document.getElementById('imAspect')?.value || '1:1',
       style: document.getElementById('imStyle')?.value || 'auto',
+      optics_preset: document.getElementById('imOptics')?.value || '',
       camera_motion: document.getElementById('imCamera')?.value || 'auto',
       use_director: Boolean(document.getElementById('imUseDirector')?.checked),
+      realism_lora: Boolean(document.getElementById('imRealismLora')?.checked),
       turbo_2stage: Boolean(document.getElementById('imTurbo2Stage')?.checked),
       upscale_engine: document.getElementById('imNeural2Stage')?.checked ? 'neural' : 'fast',
-      hires_refine: Boolean(document.getElementById('imHiresRefine')?.checked),
+      video_master_vae: Boolean(document.getElementById('imMasterVideoVae')?.checked),
       live_preview: Boolean(document.getElementById('imLivePreview')?.checked),
       pack_id: document.getElementById('imPackSel')?.value || '',
       steps: document.getElementById('imSteps')?.value ? Number(document.getElementById('imSteps').value) : undefined,
@@ -534,6 +597,8 @@
     state.generating = true;
     state.progressPct = 6;
     state.livePreviewUrl = '';
+    state.liveGridItems = [];
+    state.compareSplit = false;
     state.activePipeStage = 'director';
     state.phaseText = 'Starting Organ 69 synthesis...';
     const btn = document.getElementById('imRunBtn');
@@ -571,6 +636,10 @@
           state.phaseText = `${data.stage || 'Denoising'} step ${data.step}/${data.total_steps} (${data.elapsed_s || 0}s)...`;
           emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', pack: data.pack_id, step: data.step, total_steps: data.total_steps });
           renderStage();
+        } else if (ev === 'grid_item' && data.candidate) {
+          state.liveGridItems.push(data.candidate);
+          state.phaseText = `4-Up Grid: ${data.completed}/${data.total} candidates scored by 0-MB-VRAM Critic...`;
+          renderStage();
         } else if (ev === 'preview' && data.preview_b64) {
           state.livePreviewUrl = data.preview_b64;
           if (data.critic && data.critic.ok) {
@@ -580,6 +649,8 @@
         } else if (ev === 'complete' && data.asset) {
           state.selectedAsset = data.asset;
           state.livePreviewUrl = '';
+          state.liveGridItems = [];
+          state.compareSplit = false;
           state.progressPct = 100;
           state.activePipeStage = 'seal';
           const vc = data.asset.visual_critic;
@@ -789,6 +860,39 @@
       } else if (act === 'variation-asset') {
         const a = state.gallery.find((g) => g.id === aid) || state.selectedAsset;
         if (a) runGenerate({ mode: a.kind === 'video' ? 'video' : 'image', prompt: a.raw_prompt || a.prompt, seed: -1 });
+      } else if (act === 'toggle-compare') {
+        state.compareSplit = !state.compareSplit;
+        renderStage();
+      } else if (act === 'apply-optics') {
+        const preset = el.dataset.preset || 'cinema_35mm';
+        state.phaseText = `Applying ${preset} Physical Camera Optics (0 MB GPU VRAM, ~174ms)...`;
+        renderStage();
+        const r = await fetch('/api/imagine/optics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ asset_id: aid, preset, session_id: getSessionId() }),
+        });
+        const d = await r.json();
+        if (d.ok && d.asset) {
+          state.selectedAsset = d.asset;
+          state.compareSplit = true;
+          state.comparePct = 50;
+          state.phaseText = `Optics (${preset}) applied in ${d.asset.total_ms || 0}ms CPU. Drag the split curtain to compare!`;
+        }
+        await refreshAll();
+      } else if (act === 'cascade-evolve') {
+        const a = state.gallery.find((g) => g.id === aid) || state.selectedAsset;
+        if (a) {
+          const p = document.getElementById('imPrompt');
+          if (p) p.value = a.raw_prompt || a.prompt || '';
+          runGenerate({ mode: 'image', route_profile: 'cascade', prompt: a.raw_prompt || a.prompt || '', aspect: '1:1', seed: a.seed || -1 });
+        }
+      } else if (act === 'cascade-seed') {
+        const a = state.gallery.find((g) => g.id === aid) || state.selectedAsset;
+        const chosenSeed = Number(el.dataset.seed || -1);
+        if (a) {
+          runGenerate({ mode: 'image', route_profile: 'cascade', prompt: a.raw_prompt || a.prompt || '', aspect: '1:1', seed: chosenSeed });
+        }
       } else if (act === 'hero-evolve') {
         const a = state.gallery.find((g) => g.id === aid) || state.selectedAsset;
         if (a) {
@@ -847,6 +951,20 @@
       } else if (act === 'render-storyboard') {
         renderStoryboardFilm();
       }
+    });
+
+    root.addEventListener('pointermove', (ev) => {
+      if (!(ev.buttons & 1)) return;
+      const wrap = ev.target.closest && ev.target.closest('#imCompareWrap');
+      if (!wrap) return;
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const pct = Math.max(4, Math.min(96, ((ev.clientX - rect.left) / rect.width) * 100));
+      state.comparePct = pct;
+      const bf = document.getElementById('imCompareBefore');
+      const hd = document.getElementById('imCompareHandle');
+      if (bf) bf.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+      if (hd) hd.style.left = `${pct}%`;
     });
 
     root.addEventListener('keydown', (ev) => {
@@ -1116,8 +1234,9 @@
     const isVid = visual.media_kind === 'video' || asset.kind === 'video';
     const url = visual.url || asset.url || '';
     const sec = asset.total_ms ? `${(Number(asset.total_ms) / 1000).toFixed(2)}s` : '--';
-    const pt = shortPackTag(asset.pack_id);
-    const criticHtml = formatCriticPill(asset.visual_critic);
+    const pt = shortPackTag(asset.pack_id, asset);
+    const criticHtml = formatCriticPill(asset.visual_critic, asset.semantic_critic);
+    const optHtml = (asset.optics && asset.optics.applied) ? `<span class="im-pill optics">${esc(String(asset.optics.preset).toUpperCase())}</span>` : '';
     const card = document.createElement('div');
     card.className = 'im-chat-card';
     if (asset.id) card.dataset.assetId = asset.id;
@@ -1126,6 +1245,7 @@
         `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
           `<span class="im-pill ${pt.cls}">${esc(pt.label)}</span>` +
           `<span class="pill SPEED">${esc(sec)}</span>` +
+          optHtml +
           criticHtml +
           `<span class="pill MUTED">${esc(asset.width || '?')}x${esc(asset.height || '?')} · SHA ${esc(String(asset.sha256 || '').slice(0, 10))}</span>` +
         `</div>` +
@@ -1137,11 +1257,12 @@
           : `<img src="${esc(url)}" alt="${esc(asset.raw_prompt || 'Symbiote Imagine')}" data-cact="expand" />`) +
       `</div>` +
       `<div class="im-chat-bar">` +
-        `<button class="im-btn sm primary" data-cact="animate">Animate 4-Step</button>` +
+        `<button class="im-btn sm primary" data-cact="animate">Animate 14s</button>` +
         `<button class="im-btn sm" data-cact="edit">Edit in Flow</button>` +
+        (!isVid ? `<button class="im-btn sm im-hero" data-cact="cascade">Cascade 1024</button>` : '') +
+        (!isVid ? `<button class="im-btn sm optics" data-cact="optics">35mm Optics</button>` : '') +
         (!isVid ? `<button class="im-btn sm neural" data-cact="upscale" data-scale="2">Neural 2x</button>` : '') +
         (!isVid ? `<button class="im-btn sm neural" data-cact="upscale" data-scale="4">4x UltraSharp</button>` : '') +
-        (!isVid ? `<button class="im-btn sm im-hero" data-cact="hero">Hero 6B</button>` : '') +
         `<button class="im-btn sm" data-cact="variation">Variation</button>` +
         `<button class="im-btn sm" data-cact="studio">Studio</button>` +
       `</div>`;
@@ -1161,6 +1282,30 @@
         if (inp) { inp.value = 'Edit that image: '; inp.focus(); }
       } else if (cact === 'variation' && typeof window.usePrompt === 'function') {
         window.usePrompt(`Make me another variation picture of ${asset.raw_prompt || asset.prompt || ''}`);
+      } else if (cact === 'cascade') {
+        openAssetInStudio(asset, 'image');
+        const p = document.getElementById('imPrompt');
+        if (p) p.value = asset.raw_prompt || asset.prompt || '';
+        runGenerate({ mode: 'image', route_profile: 'cascade', prompt: asset.raw_prompt || asset.prompt || '', aspect: '1:1', seed: asset.seed || -1 });
+      } else if (cact === 'optics') {
+        const origLbl = b.textContent;
+        b.disabled = true;
+        b.textContent = 'Grading...';
+        try {
+          const r = await fetch('/api/imagine/optics', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ asset_id: asset.id, preset: 'cinema_35mm', session_id: getSessionId() }),
+          });
+          const d = await r.json();
+          if (d.ok && d.asset) {
+            renderChatCard(container, { kind: 'imagine_media', media_kind: 'image', url: d.asset.url, asset: d.asset }, 'Organ69_Imagine (35mm Optics)');
+            refreshBufferRail();
+          }
+        } finally {
+          b.disabled = false;
+          b.textContent = origLbl;
+        }
       } else if (cact === 'hero') {
         openAssetInStudio(asset, 'image');
         const p = document.getElementById('imPrompt');

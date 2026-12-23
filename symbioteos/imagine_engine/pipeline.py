@@ -32,6 +32,7 @@ from typing import Any, Iterator
 
 from .arbiter import GPUHostAdapter, ImagineGPUArbiter
 from .models import CAMERA_MOTION_PRESETS, MODEL_PACKS, ModelRegistry, default_data_root
+from .optics import OPTICS_PRESETS, apply_optics_file
 from .router import AdaptiveRouteDecision, analyze_and_route, build_director_system_prompt
 from .security import (
     attach_kill_on_close_job,
@@ -42,7 +43,8 @@ from .security import (
     silent_subprocess_kwargs,
     vulkan_worker_env,
 )
-from .visual_critic import analyze_png_bytes, analyze_png_file
+from .visual_critic import analyze_png_bytes, analyze_png_file, decode_image_via_ffmpeg
+from .visual_semantic_critic import VisualSemanticCritic
 
 _STEP_RE = re.compile(r"(\d+)\s*/\s*(\d+)")
 
@@ -99,6 +101,7 @@ class ImagineEngine:
     ) -> None:
         self.registry = ModelRegistry(bin_dir=bin_dir, models_dir=models_dir)
         self.arbiter = ImagineGPUArbiter(self.registry, host=host, resident_port=resident_port)
+        self.semantic_critic = VisualSemanticCritic(models_dir=self.registry.models_dir)
         self.media_dir = Path(media_dir) if media_dir else (default_data_root() / "media" / "imagine")
         self.media_dir.mkdir(parents=True, exist_ok=True)
         self._index_path = self.media_dir / "gallery_index.json"
@@ -176,11 +179,18 @@ class ImagineEngine:
                 return False
             self.gallery = keep
             self._save_json(self._index_path, self.gallery)
-        for key in ("filename", "poster_filename", "last_frame_filename"):
+        for key in ("filename", "poster_filename", "last_frame_filename", "compare_before_filename"):
             fn = target.get(key)
             if fn and is_safe_filename(fn):
                 try:
                     safe_resolve_under(self.media_dir, fn).unlink(missing_ok=True)
+                except Exception:
+                    pass
+        for cand in list(target.get("grid_candidates") or []):
+            cfn = cand.get("filename") if isinstance(cand, dict) else None
+            if cfn and is_safe_filename(cfn):
+                try:
+                    safe_resolve_under(self.media_dir, cfn).unlink(missing_ok=True)
                 except Exception:
                     pass
         try:
@@ -263,7 +273,7 @@ class ImagineEngine:
                 expanded = self.arbiter.host.complete_director_prompt(
                     sys_p,
                     f"Mode: {mode}\nStyle: {style}\nIdea: {base}",
-                    max_tokens=110,
+                    max_tokens=72,
                 )
                 if expanded and len(expanded) >= 12:
                     cleaned = expanded.strip().strip('"').strip("'").replace("\u2014", ", ").replace("\u2013", "-")
@@ -315,6 +325,11 @@ class ImagineEngine:
         lora_dir: Path | None = None,
         lora_apply_mode: str = "forward",
         flow_shift: float | None = None,
+        scheduler: str = "default",
+        cache_mode: str = "",
+        cache_option: str = "",
+        tae_path: Path | None = None,
+        tae_preview_only: bool = False,
     ) -> list[str]:
         sd_cli = self.registry.find_binary("sd-cli.exe")
         if not sd_cli:
@@ -358,6 +373,14 @@ class ImagineEngine:
             cmd.extend(["--lora-model-dir", str(lora_dir), "--lora-apply-mode", str(lora_apply_mode or "forward")])
         if flow_shift is not None and float(flow_shift) > 0.0:
             cmd.extend(["--flow-shift", str(float(flow_shift))])
+        if scheduler and scheduler != "default":
+            cmd.extend(["--scheduler", str(scheduler)])
+        if float(cfg_scale) > 1.5:
+            cmd.extend(["--extra-sample-args", "apg_eta=0.5,apg_momentum=-0.5,apg_norm_threshold=15"])
+        if tae_path is not None and Path(tae_path).is_file():
+            cmd.extend(["--tae", str(tae_path)])
+            if tae_preview_only:
+                cmd.append("--taesd-preview-only")
         if offload_to_cpu:
             cmd.append("--offload-to-cpu")
         if is_vid:
@@ -365,6 +388,9 @@ class ImagineEngine:
                 "--video-frames", str(_clamp_video_frames(video_frames)),
                 "--fps", str(max(8, min(60, int(fps)))),
             ])
+            if spec.vae_format == "wan":
+                # Batch 8 temporal frames in Wan 2.2 3D VAE (-6.3s proven speedup on 64 GB VRAM!)
+                cmd.extend(["--extra-tiling-args", "temporal_decode_frames=8"])
             # On 64 GB unified VRAM, skipping --vae-tiling below 720p cuts Wan 2.2 3D VAE decode by ~15s!
             if (_round_mult16(width) * _round_mult16(height)) >= (1280 * 720):
                 cmd.append("--vae-tiling")
@@ -378,10 +404,15 @@ class ImagineEngine:
                     cmd.extend(["-r", str(rf)])
             elif init_img is not None:
                 cmd.extend(["-i", str(init_img), "--strength", "0.68"])
-        if use_easycache and int(steps) >= 8:
+        if cache_mode and str(cache_mode).lower() in ("easycache", "ucache", "dbcache", "taylorseer", "spectrum"):
+            cmd.extend(["--cache-mode", str(cache_mode).lower()])
+            if cache_option:
+                cmd.extend(["--cache-option", str(cache_option)])
+        elif use_easycache and int(steps) >= 8:
             cmd.extend(["--cache-mode", "easycache"])
         if preview_path is not None and not is_vid:
-            cmd.extend(["--preview", "proj", "--preview-interval", "1", "--preview-path", str(preview_path)])
+            pv_mode = "tae" if (tae_path is not None and Path(tae_path).is_file()) else "proj"
+            cmd.extend(["--preview", pv_mode, "--preview-interval", "1", "--preview-path", str(preview_path)])
         return cmd
 
     def _ffmpeg_finalize_video(self, raw_video: Path, asset_id: str, fps: int = 24) -> dict[str, Any]:
@@ -472,10 +503,12 @@ class ImagineEngine:
         auto_upscale_2x = bool(req.get("auto_upscale_2x", False))
         upscale_engine = str(req.get("upscale_engine", "fast")).strip().lower()
 
-        # Pre-check references & installed packs so AdaptiveVisualRouter chooses optimal silicon + model
+        # Pre-check references & installed packs so AdaptiveVisualRouter v3 chooses optimal silicon + solver + optics
         installed_set = {pid for pid in MODEL_PACKS if self.registry.is_pack_installed(pid)}
         has_neural_up = self.registry.find_upscaler_model() is not None
         has_vid_lora = self.registry.find_video_turbo_lora() is not None
+        has_real_lora = self.registry.find_realism_lora() is not None
+        has_vid_tae = self.registry.find_tae_model("wan22") is not None
         gov_now = self.arbiter.host.get_power_profile()
         has_refs_hint = bool(req.get("ref_asset_ids") or req.get("ref_asset_id") or mode in ("edit", "img2img"))
 
@@ -488,6 +521,8 @@ class ImagineEngine:
             installed_packs=installed_set,
             has_neural_upscaler=has_neural_up,
             has_video_turbo_lora=has_vid_lora,
+            has_realism_lora=has_real_lora,
+            has_video_tae=has_vid_tae,
             power_profile=str(gov_now.get("profile", "AC_TURBO")),
             has_refs=has_refs_hint,
         )
@@ -565,7 +600,16 @@ class ImagineEngine:
         steps = int(req.get("steps") or route.recommended_steps or spec.default_steps)
         cfg_scale = float(req.get("cfg_scale") if req.get("cfg_scale") is not None else (route.recommended_cfg if route.recommended_cfg is not None else spec.default_cfg))
         seed = int(req.get("seed")) if req.get("seed") not in (None, "", -1, "-1") else random.randint(1, 2_147_483_000)
-        sampler = str(req.get("sampler") or spec.default_sampler)
+        sampler = str(req.get("sampler") or route.recommended_sampler or spec.default_sampler)
+        scheduler = str(req.get("scheduler") or route.recommended_scheduler or "default")
+        cache_mode = str(req.get("cache_mode") if req.get("cache_mode") is not None else route.recommended_cache_mode)
+        cache_option = str(req.get("cache_option") if req.get("cache_option") is not None else route.recommended_cache_option)
+        optics_req = str(req.get("optics_preset") or "").strip().lower()
+        optics_preset = optics_req if optics_req in OPTICS_PRESETS else ("raw" if is_vid else route.recommended_optics)
+        want_realism_lora = bool(req.get("realism_lora", route.use_realism_lora)) and has_real_lora and (not is_vid)
+        want_cascade = bool(route.use_cascade or route_profile == "cascade") and (not is_vid) and ("z_image_turbo_hero" in installed_set) and ("flux2_klein_turbo" in installed_set)
+        want_grid4 = bool(route.use_grid4 or route_profile == "grid4") and (not is_vid)
+        want_vid_tae_fast = bool(is_vid and route.use_video_tae_fast and not bool(req.get("video_master_vae", False)))
         video_frames = _clamp_video_frames(int(req.get("video_frames") or spec.default_frames))
         if caps.get("max_frames"):
             video_frames = min(video_frames, int(caps["max_frames"]))
@@ -629,17 +673,24 @@ class ImagineEngine:
             width, height = 512, 512
             auto_upscale_2x = True
 
-        # Prepare video Turbo LoRA injection when active
+        # Prepare LoRA injection (video Turbo LoRA or Z-Image Realism LoRA)
         diffusion_prompt = final_prompt
         use_vid_lora = bool(is_vid and route.use_video_turbo_lora and steps <= 8)
         lora_dir_arg: Path | None = None
         flow_shift_arg: float | None = route.recommended_flow_shift
+        hot_loras: list[dict[str, Any]] | None = None
+        realism_lora_used = False
         if use_vid_lora:
             lora_p = self.registry.find_video_turbo_lora()
             if lora_p is not None:
                 lora_dir_arg = self.registry.loras_dir
                 if "<lora:" not in diffusion_prompt:
                     diffusion_prompt = f"<lora:{lora_p.stem}:1.0> {diffusion_prompt}"
+        elif want_realism_lora and (pack_id == "z_image_turbo_hero" or want_cascade):
+            rl_p = self.registry.find_realism_lora()
+            if rl_p is not None:
+                hot_loras = [{"path": rl_p.name, "multiplier": float(req.get("realism_lora_weight") or 0.65)}]
+                realism_lora_used = True
 
         hist_scores = [
             float(g["visual_critic"]["quality_score"])
@@ -648,9 +699,13 @@ class ImagineEngine:
         ]
         upscale_ms = 0.0
         upscaler_used = "none"
-        hires_upscaler_name = "Latent (bicubic antialiased)"
+        # Safe pixel-space Hires upscaler by default (prevents FLUX.2 32-ch packed-latent checkerboard aliasing!)
+        hires_upscaler_name = "Lanczos"
         if hires_enabled and has_neural_up and req.get("neural_hires", False):
             hires_upscaler_name = route.recommended_upscaler
+        compare_before_filename: str | None = None
+        grid_candidates_meta: list[dict[str, Any]] | None = None
+        vid_tae_path = self.registry.find_tae_model("wan22") if want_vid_tae_fast else None
 
         try:
             if spec.lease_tier == "TIER_B_CINEMA":
@@ -660,24 +715,221 @@ class ImagineEngine:
             while not ev_queue.empty():
                 yield ev_queue.get_nowait()
 
-            if can_use_hot:
+            if can_use_hot and want_grid4:
+                # Rapid 4-Up Speculative Grid: 4 seeds on hot FLUX.2-4B 512px (~10s total) + NPU/CPU Auto-Rank!
+                srv_a = self.arbiter.get_resident_for_pack("flux2_klein_turbo")
+                srv_a.ensure_warm("flux2_klein_turbo")
+                yield {
+                    "event": "phase",
+                    "phase": "DENOISING",
+                    "engine": "sd-server_grid4_hot",
+                    "pack_id": "flux2_klein_turbo",
+                    "route_code": "SPECULATIVE_4UP_GRID",
+                    "detail": "4-Up Speculative Grid: rendering 4 seeds on hot FLUX.2-4B (512px) + 0-MB-VRAM NPU ranking...",
+                    "step": 0,
+                    "total_steps": 4,
+                }
+                cands: list[dict[str, Any]] = []
+                total_gen_ms = 0.0
+                ffmpeg_bin = self.registry.find_binary("ffmpeg.exe")
+                for gi in range(4):
+                    if self.arbiter.is_cancelled():
+                        yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                        return
+                    g_seed = seed + gi
+                    g_png: bytes | None = None
+                    g_ms = 0.0
+                    for aev in srv_a.stream_async_img_gen(
+                        prompt=diffusion_prompt,
+                        negative_prompt=neg_prompt,
+                        width=512,
+                        height=512,
+                        steps=4,
+                        cfg_scale=1.0,
+                        seed=g_seed,
+                        sampler="euler",
+                        preview_mode="none",
+                        cancel_check=self.arbiter.is_cancelled,
+                        on_job_id=lambda jid, _s=srv_a: self.arbiter.register_active_async_job(jid, _s),
+                    ):
+                        if aev.get("event") == "cancelled":
+                            yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                            return
+                        if aev.get("event") == "png_bytes":
+                            g_png = aev["png_bytes"]
+                            g_ms = float(aev["gen_ms"])
+                    if not g_png:
+                        continue
+                    total_gen_ms += g_ms
+                    cfn = f"{asset_id}_g{gi}.png"
+                    cp = safe_resolve_under(self.media_dir, cfn)
+                    cp.write_bytes(g_png)
+                    vc_g = analyze_png_file(cp, historical_scores=hist_scores, stage="final", ffmpeg_path=ffmpeg_bin)
+                    rgb_g = decode_image_via_ffmpeg(cp, ffmpeg_bin, side=128) if ffmpeg_bin else None
+                    sc_g = self.semantic_critic.evaluate_rgb(rgb_g, prompt=raw_prompt, base_critic=vc_g) if rgb_g is not None else {}
+                    row_c = {
+                        "index": gi,
+                        "seed": g_seed,
+                        "filename": cfn,
+                        "url": f"/api/media/imagine/{cfn}",
+                        "gen_ms": g_ms,
+                        "visual_critic": vc_g,
+                        "semantic_critic": sc_g,
+                    }
+                    cands.append(row_c)
+                    yield {"event": "progress", "stage": "grid4", "step": gi + 1, "total_steps": 4, "pack_id": "flux2_klein_turbo", "elapsed_s": round((time.perf_counter() - t0), 2)}
+                    yield {"event": "grid_item", "candidate": row_c, "completed": gi + 1, "total": 4}
+                if not cands:
+                    yield {"event": "error", "error": "4-Up Speculative Grid produced no images."}
+                    return
+                ranked = self.semantic_critic.rank_candidates(cands)
+                winner = ranked[0]
+                out_name = f"{asset_id}.png"
+                out_path = safe_resolve_under(self.media_dir, out_name)
+                shutil.copyfile(safe_resolve_under(self.media_dir, winner["filename"]), out_path)
+                seed = int(winner["seed"])
+                width, height = 512, 512
+                gen_ms = round(total_gen_ms, 1)
+                grid_candidates_meta = ranked
+                final_file = {"filename": out_name, "path": out_path, "poster_filename": None, "last_frame_filename": None}
+            elif can_use_hot and want_cascade:
+                # Cross-Species 4B -> 6B Photographic Cascade (Zero Packed-Latent Aliasing, Native 1024x1024 Hero!)
+                srv_a = self.arbiter.get_resident_for_pack("flux2_klein_turbo")
+                srv_b = self.arbiter.get_resident_for_pack("z_image_turbo_hero")
+                yield {
+                    "event": "phase",
+                    "phase": "DENOISING",
+                    "engine": "cascade_4b_to_6b_dual_hot",
+                    "pack_id": "flux2_klein_turbo",
+                    "route_code": "CROSS_SPECIES_CASCADE_4B_6B",
+                    "detail": "Cascade Stage 1/2: FLUX.2-4B Q8_0 rapid 512px composition draft (Slot A)...",
+                    "step": 0,
+                    "total_steps": 10,
+                }
+                srv_a.ensure_warm("flux2_klein_turbo")
+                draft_png: bytes | None = None
+                ms_s1 = 0.0
+                for aev in srv_a.stream_async_img_gen(
+                    prompt=diffusion_prompt,
+                    negative_prompt=neg_prompt,
+                    width=512,
+                    height=512,
+                    steps=4,
+                    cfg_scale=1.0,
+                    seed=seed,
+                    sampler="euler",
+                    preview_mode="proj" if want_live_preview else "none",
+                    cancel_check=self.arbiter.is_cancelled,
+                    on_job_id=lambda jid, _s=srv_a: self.arbiter.register_active_async_job(jid, _s),
+                ):
+                    ak = aev.get("event")
+                    if ak == "cancelled":
+                        yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                        return
+                    if ak == "progress":
+                        aev["pack_id"] = "flux2_klein_turbo"
+                        yield aev
+                    elif ak == "preview":
+                        aev["pack_id"] = "flux2_klein_turbo"
+                        yield aev
+                    elif ak == "png_bytes":
+                        draft_png = aev["png_bytes"]
+                        ms_s1 = float(aev["gen_ms"])
+                if not draft_png:
+                    yield {"event": "error", "error": "Cascade Stage 1 (FLUX.2-4B) returned empty image."}
+                    return
+                draft_name = f"{asset_id}_draft4b.png"
+                draft_path = safe_resolve_under(self.media_dir, draft_name)
+                draft_path.write_bytes(draft_png)
+                compare_before_filename = draft_name
+                yield {
+                    "event": "preview",
+                    "step": 4,
+                    "total_steps": 10,
+                    "pack_id": "flux2_klein_turbo",
+                    "preview_b64": "data:image/png;base64," + base64.b64encode(draft_png).decode("ascii"),
+                    "elapsed_s": round(time.perf_counter() - t0, 2),
+                }
+                # Stage 2: Z-Image-Turbo 6B 1024px bong_tangent polish on Dual-Hot Slot B (18793)
+                target_side = max(768, min(1024, max(width, height)))
+                yield {
+                    "event": "phase",
+                    "phase": "DENOISING",
+                    "engine": "cascade_4b_to_6b_dual_hot",
+                    "pack_id": "z_image_turbo_hero",
+                    "route_code": "CROSS_SPECIES_CASCADE_4B_6B",
+                    "detail": f"Cascade Stage 2/2: Z-Image-6B bong_tangent {target_side}px photographic polish (Slot B)...",
+                    "step": 4,
+                    "total_steps": 10,
+                }
+                srv_b.ensure_warm("z_image_turbo_hero")
+                polish_prompt = f"Realism, {diffusion_prompt}" if realism_lora_used else diffusion_prompt
+                png_bytes = None
+                ms_s2 = 0.0
+                for aev in srv_b.stream_async_img_gen(
+                    prompt=polish_prompt,
+                    negative_prompt=neg_prompt,
+                    width=target_side,
+                    height=target_side,
+                    steps=6,
+                    cfg_scale=1.0,
+                    seed=seed,
+                    sampler="euler",
+                    scheduler="bong_tangent",
+                    loras=hot_loras,
+                    init_image_b64=base64.b64encode(draft_png).decode("ascii"),
+                    strength=float(req.get("cascade_strength") or 0.38),
+                    preview_mode="proj" if want_live_preview else "none",
+                    cancel_check=self.arbiter.is_cancelled,
+                    on_job_id=lambda jid, _s=srv_b: self.arbiter.register_active_async_job(jid, _s),
+                ):
+                    ak = aev.get("event")
+                    if ak == "cancelled":
+                        yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                        return
+                    if ak == "progress":
+                        aev["pack_id"] = "z_image_turbo_hero"
+                        yield aev
+                    elif ak == "preview":
+                        aev["pack_id"] = "z_image_turbo_hero"
+                        yield aev
+                    elif ak == "png_bytes":
+                        png_bytes = aev["png_bytes"]
+                        ms_s2 = float(aev["gen_ms"])
+                if not png_bytes:
+                    yield {"event": "error", "error": "Cascade Stage 2 (Z-Image-6B) returned empty image."}
+                    return
+                out_name = f"{asset_id}.png"
+                out_path = safe_resolve_under(self.media_dir, out_name)
+                out_path.write_bytes(png_bytes)
+                width, height = target_side, target_side
+                gen_ms = round(ms_s1 + ms_s2, 1)
+                pack_id = "z_image_turbo_hero"
+                spec = MODEL_PACKS["z_image_turbo_hero"]
+                final_file = {"filename": out_name, "path": out_path, "poster_filename": None, "last_frame_filename": None}
+            elif can_use_hot:
+                srv = self.arbiter.get_resident_for_pack(pack_id)
                 yield {
                     "event": "phase",
                     "phase": "DENOISING",
                     "engine": "sd-server_async_hot",
                     "pack_id": pack_id,
                     "route_code": route.reason_code,
-                    "detail": f"Hot Vulkan async render ({spec.title}, {width}x{height}, {steps} steps)...",
+                    "detail": (
+                        f"Dual-Hot Slot {srv.port} ({spec.title}, {width}x{height}, {steps}st "
+                        f"{sampler}/{scheduler}{'+' + cache_mode if cache_mode else ''})..."
+                    ),
                     "step": 0,
                     "total_steps": steps,
                 }
-                self.arbiter.resident.ensure_warm(pack_id)
+                srv.ensure_warm(pack_id)
                 ref_b64s = [base64.b64encode(p.read_bytes()).decode("ascii") for p in ref_paths[:4]] if ref_paths else None
                 init_b64 = base64.b64encode(init_path.read_bytes()).decode("ascii") if (init_path is not None and not ref_b64s) else None
-                png_bytes: bytes | None = None
+                hot_prompt = f"Realism, {diffusion_prompt}" if (realism_lora_used and pack_id == "z_image_turbo_hero") else diffusion_prompt
+                png_bytes = None
                 gen_ms = 0.0
-                for aev in self.arbiter.resident.stream_async_img_gen(
-                    prompt=diffusion_prompt,
+                for aev in srv.stream_async_img_gen(
+                    prompt=hot_prompt,
                     negative_prompt=neg_prompt,
                     width=width,
                     height=height,
@@ -685,6 +937,11 @@ class ImagineEngine:
                     cfg_scale=cfg_scale,
                     seed=seed,
                     sampler=sampler,
+                    scheduler=scheduler,
+                    cache_mode=cache_mode,
+                    cache_option=cache_option,
+                    flow_shift=flow_shift_arg,
+                    loras=hot_loras,
                     ref_images_b64=ref_b64s,
                     init_image_b64=init_b64,
                     preview_mode="proj" if want_live_preview else "none",
@@ -694,7 +951,7 @@ class ImagineEngine:
                     hires_strength=float(req.get("hires_strength") or 0.42),
                     hires_upscaler=hires_upscaler_name,
                     cancel_check=self.arbiter.is_cancelled,
-                    on_job_id=self.arbiter.register_active_async_job,
+                    on_job_id=lambda jid, _s=srv: self.arbiter.register_active_async_job(jid, _s),
                 ):
                     ak = aev.get("event")
                     if ak == "cancelled":
@@ -755,6 +1012,11 @@ class ImagineEngine:
                     lora_dir=lora_dir_arg,
                     lora_apply_mode="forward",
                     flow_shift=flow_shift_arg,
+                    scheduler=scheduler,
+                    cache_mode=cache_mode,
+                    cache_option=cache_option,
+                    tae_path=vid_tae_path,
+                    tae_preview_only=False,
                 )
                 yield {
                     "event": "phase",
@@ -762,7 +1024,11 @@ class ImagineEngine:
                     "engine": "sd-cli_vulkan",
                     "pack_id": pack_id,
                     "route_code": route.reason_code,
-                    "detail": f"Vulkan diffusion ({spec.title}, {width}x{height}, {steps} steps{' + 4-Step Turbo LoRA' if use_vid_lora else ''})...",
+                    "detail": (
+                        f"Vulkan diffusion ({spec.title}, {width}x{height}, {steps} steps"
+                        f"{' + 4-Step Turbo LoRA' if use_vid_lora else ''}"
+                        f"{' + TAEW2.2 Instant VAE' if vid_tae_path else ''})..."
+                    ),
                     "step": 0,
                     "total_steps": steps,
                 }
@@ -881,6 +1147,8 @@ class ImagineEngine:
         # Optional 0-MB-GPU-VRAM AVX-512 fast 2x upscale post-pass (outside GPU lock!)
         out_path: Path = final_file["path"]
         out_name: str = final_file["filename"]
+        ffmpeg_bin = self.registry.find_binary("ffmpeg.exe")
+        ffprobe_bin = self.registry.find_binary("ffprobe.exe")
         if auto_upscale_2x and not is_vid and out_path.is_file():
             yield {"event": "phase", "phase": "NPU_UPSCALE", "detail": "Running 0-MB-VRAM AVX-512 2x detail upscale..."}
             t_up = time.perf_counter()
@@ -889,12 +1157,34 @@ class ImagineEngine:
             upscaler_used = str(up_res.get("backend") or "ffmpeg_avx512")
             width, height = up_res["width"], up_res["height"]
 
-        # 0-MB-VRAM Final Visual Sheaf H^1 & 2D Fourier Conformal Critic (~35 ms via native ffmpeg + numpy)
+        # Optional 0-MB-GPU-VRAM Physical Camera & Film Optics Finishing (~174 ms AVX-512 CPU)
+        optics_info: dict[str, Any] = {"applied": False, "preset": optics_preset, "elapsed_ms": 0.0}
+        if (not is_vid) and out_path.is_file() and optics_preset != "raw" and OPTICS_PRESETS.get(optics_preset, {}).get("enabled"):
+            yield {"event": "phase", "phase": "POST_PROCESS", "detail": f"Applying Physical Camera Optics ({OPTICS_PRESETS[optics_preset]['label']}, 0 MB VRAM)..."}
+            raw_copy_p = safe_resolve_under(self.media_dir, f"{asset_id}_raw.png") if compare_before_filename is None else None
+            optics_info = apply_optics_file(
+                out_path,
+                out_path,
+                ffmpeg_path=ffmpeg_bin,
+                ffprobe_path=ffprobe_bin,
+                preset=optics_preset,
+                seed=seed,
+                save_raw_copy=raw_copy_p,
+            )
+            if optics_info.get("raw_copy") and compare_before_filename is None:
+                compare_before_filename = str(optics_info["raw_copy"])
+
+        # 0-MB-VRAM Final Visual Sheaf H^1 + Native-Crop FFT Aliasing + Semantic Realism Critic (~45 ms CPU)
         critic_res = (
-            analyze_png_file(out_path, historical_scores=hist_scores, stage="final", ffmpeg_path=self.registry.find_binary("ffmpeg.exe"))
+            analyze_png_file(out_path, historical_scores=hist_scores, stage="final", ffmpeg_path=ffmpeg_bin)
             if (not is_vid and out_path.is_file() and out_path.suffix.lower() == ".png")
             else None
         )
+        semantic_res = None
+        if not is_vid and out_path.is_file() and ffmpeg_bin is not None:
+            rgb_fin = decode_image_via_ffmpeg(out_path, ffmpeg_bin, side=128)
+            if rgb_fin is not None:
+                semantic_res = self.semantic_critic.evaluate_rgb(rgb_fin, prompt=raw_prompt, base_critic=critic_res)
 
         total_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         asset_sha = sha256_file(out_path)
@@ -904,6 +1194,8 @@ class ImagineEngine:
             "mode": mode,
             "filename": out_name,
             "url": f"/api/media/imagine/{out_name}",
+            "compare_before_filename": compare_before_filename,
+            "compare_before_url": f"/api/media/imagine/{compare_before_filename}" if compare_before_filename else None,
             "poster_filename": final_file.get("poster_filename"),
             "poster_url": f"/api/media/imagine/{final_file['poster_filename']}" if final_file.get("poster_filename") else None,
             "last_frame_filename": final_file.get("last_frame_filename"),
@@ -920,13 +1212,27 @@ class ImagineEngine:
             "route_code": route.reason_code,
             "route_label": route.reason_label,
             "route_profile": route_profile,
+            "sampler": sampler,
+            "scheduler": scheduler,
+            "cache_mode": cache_mode,
+            "realism_lora_used": realism_lora_used,
             "video_turbo_lora": use_vid_lora,
+            "video_tae_fast": bool(vid_tae_path is not None),
+            "optics": optics_info,
             "upscaler_used": upscaler_used,
             "upscale_ms": upscale_ms,
             "lease_tier": spec.lease_tier,
-            "engine_path": "sd-server_async_hot" if can_use_hot else "sd-cli_vulkan",
+            "engine_path": (
+                "cascade_4b_to_6b_dual_hot" if want_cascade else (
+                    "sd-server_grid4_hot" if want_grid4 else (
+                        "sd-server_async_hot" if can_use_hot else "sd-cli_vulkan"
+                    )
+                )
+            ),
             "hires_refined": hires_enabled,
             "turbo_2stage": turbo_2stage,
+            "cascade_4b_6b": want_cascade,
+            "grid_candidates": grid_candidates_meta,
             "width": width,
             "height": height,
             "steps": steps,
@@ -940,6 +1246,7 @@ class ImagineEngine:
             "bytes": out_path.stat().st_size,
             "sha256": asset_sha,
             "visual_critic": critic_res,
+            "semantic_critic": semantic_res,
             "ts": time.time(),
             "session_id": session_id,
         }
@@ -1122,6 +1429,76 @@ class ImagineEngine:
         self._record_asset(meta, session_id=session_id)
         return meta
 
+    def apply_optics_to_asset(
+        self,
+        asset_id: str,
+        *,
+        preset: str = "cinema_35mm",
+        session_id: str = "default",
+    ) -> dict[str, Any]:
+        """Re-grade any existing gallery image in ~174 ms CPU (0.0 MB GPU VRAM) with Physical Camera Optics."""
+        row = self.get_asset(asset_id)
+        if not row:
+            raise ValueError(f"Asset not found: {asset_id}")
+        # Always start from raw backup if present so optics never double-stack!
+        src_fn = row.get("compare_before_filename") or row.get("poster_filename") or row.get("filename")
+        if not src_fn or not is_safe_filename(src_fn):
+            raise ValueError("Asset has no valid source image.")
+        src_path = safe_resolve_under(self.media_dir, src_fn)
+        if not src_path.is_file():
+            raise FileNotFoundError(f"Asset file missing: {src_fn}")
+        new_id = f"opt_{int(time.time())}_{uuid.uuid4().hex[:5]}"
+        out_name = f"{new_id}.png"
+        out_path = safe_resolve_under(self.media_dir, out_name)
+        ffmpeg_bin = self.registry.find_binary("ffmpeg.exe")
+        ffprobe_bin = self.registry.find_binary("ffprobe.exe")
+        if preset == "raw":
+            shutil.copyfile(src_path, out_path)
+            opt_info = {"applied": False, "preset": "raw", "label": "RAW VAE (Untouched)", "elapsed_ms": 0.0}
+        else:
+            opt_info = apply_optics_file(
+                src_path,
+                out_path,
+                ffmpeg_path=ffmpeg_bin,
+                ffprobe_path=ffprobe_bin,
+                preset=preset,
+                seed=int(row.get("seed") or 42),
+            )
+            if not out_path.is_file():
+                raise RuntimeError(f"Physical Optics failed: {opt_info.get('reason', 'unknown')}")
+        w, h = self._read_png_dims(out_path)
+        vc = analyze_png_file(out_path, stage="final", ffmpeg_path=ffmpeg_bin)
+        rgb = decode_image_via_ffmpeg(out_path, ffmpeg_bin, side=128) if ffmpeg_bin else None
+        sc = self.semantic_critic.evaluate_rgb(rgb, prompt=str(row.get("raw_prompt") or ""), base_critic=vc) if rgb is not None else None
+        meta = {
+            "id": new_id,
+            "kind": "image",
+            "mode": f"optics_{preset}",
+            "filename": out_name,
+            "url": f"/api/media/imagine/{out_name}",
+            "compare_before_filename": src_fn,
+            "compare_before_url": f"/api/media/imagine/{src_fn}",
+            "raw_prompt": row.get("raw_prompt") or row.get("prompt", ""),
+            "prompt": f"[{OPTICS_PRESETS.get(preset, {}).get('label', preset)}] {row.get('prompt', '')}",
+            "parent_asset_id": row["id"],
+            "pack_id": row.get("pack_id", "physical_optics"),
+            "pack_title": f"Physical Optics ({OPTICS_PRESETS.get(preset, {}).get('label', preset)})",
+            "optics": opt_info,
+            "lease_tier": "NPU_PARALLEL",
+            "width": w or row.get("width", 1024),
+            "height": h or row.get("height", 1024),
+            "seed": row.get("seed"),
+            "total_ms": opt_info.get("elapsed_ms", 0.0),
+            "bytes": out_path.stat().st_size,
+            "sha256": sha256_file(out_path),
+            "visual_critic": vc,
+            "semantic_critic": sc,
+            "ts": time.time(),
+            "session_id": session_id,
+        }
+        self._record_asset(meta, session_id=session_id)
+        return meta
+
     def plan_storyboard(self, concept: str, *, shots: int = 3, style: str = "auto") -> list[dict[str, Any]]:
         """Compile a multi-shot film storyboard via Qwen4 Director (or deterministic arc fallback)."""
         n_shots = max(2, min(6, int(shots)))
@@ -1232,15 +1609,24 @@ class ImagineEngine:
         packs = self.registry.list_packs()
         installed_ids = [p["pack_id"] for p in packs if p["installed"]]
         upscalers = [p.name for p in sorted(self.registry.upscalers_dir.glob("*.safetensors"))] if self.registry.upscalers_dir.is_dir() else []
+        dgl_dir = Path(__file__).resolve().parent / "dgl_graphs"
+        dgl_scripts = [p.name for p in sorted(dgl_dir.glob("*.dgl"))] if dgl_dir.is_dir() else []
         return {
-            "engine_version": "2.0.0",
+            "engine_version": "3.0.0",
             "standalone_ready": True,
             "zero_pickle_enforced": True,
             "adaptive_router": True,
             "visual_sheaf_critic": True,
+            "semantic_critic": self.semantic_critic.status(),
+            "physical_optics_ready": bool(bins["video_mux_ready"]),
+            "optics_presets": {k: v["label"] for k, v in OPTICS_PRESETS.items()},
             "neural_upscaler_ready": bool(upscalers and bins["vulkan_ready"]),
             "available_upscalers": upscalers,
             "video_turbo_lora_ready": self.registry.find_video_turbo_lora() is not None,
+            "realism_lora_ready": self.registry.find_realism_lora() is not None,
+            "taef2_ready": self.registry.find_tae_model("flux2") is not None,
+            "taew22_ready": self.registry.find_tae_model("wan22") is not None,
+            "dgl_scripts": dgl_scripts,
             "binaries": bins,
             "models_dir": str(self.registry.models_dir),
             "media_dir": str(self.media_dir),
@@ -1248,6 +1634,7 @@ class ImagineEngine:
             "installed_packs": installed_ids,
             "image_ready": bool(bins["vulkan_ready"] and self.registry.pick_best_pack("image")),
             "hero_ready": bool(bins["vulkan_ready"] and "z_image_turbo_hero" in installed_ids),
+            "cascade_ready": bool(bins["vulkan_ready"] and "flux2_klein_turbo" in installed_ids and "z_image_turbo_hero" in installed_ids),
             "video_ready": bool(bins["vulkan_ready"] and self.registry.pick_best_pack("video")),
             "cinema_ready": bool(bins["vulkan_ready"] and self.registry.pick_best_pack("cinema")),
             "arbiter": self.arbiter.snapshot(),

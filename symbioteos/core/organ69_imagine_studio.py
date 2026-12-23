@@ -332,8 +332,9 @@ class Organ69ImagineStudio:
             packs_str = ", ".join(sn["installed_packs"]) or "none installed yet"
             up_str = ", ".join(sn.get("available_upscalers") or []) or "AVX-512 Lanczos"
             val = (
-                f"Engine=v{sn.get('engine_version', '2.0.0')} | Vulkan={'READY' if bins['vulkan_ready'] else 'MISSING'} | "
-                f"Packs=[{packs_str}] | NeuralSR=[{up_str}] | VideoTurboLoRA={sn.get('video_turbo_lora_ready')} | "
+                f"Engine=v{sn.get('engine_version', '3.0.0')} | Backend={bins.get('compute_backend', 'Vulkan')} | "
+                f"Packs=[{packs_str}] | NeuralSR=[{up_str}] | DualHot={sn['arbiter'].get('dual_hot_enabled')} | "
+                f"TAEF2={sn.get('taef2_ready')} | TAEW2.2={sn.get('taew22_ready')} | RealismLoRA={sn.get('realism_lora_ready')} | "
                 f"Lease={sn['arbiter']['lease_state']} | Free={sn['disk_free_gb']}GB"
             )
             return {
@@ -341,11 +342,11 @@ class Organ69ImagineStudio:
                 "verifier_status": "EXACT_VERIFIED",
                 "exact_value": val,
                 "summary": (
-                    f"Organ 69 Symbiote Imagine v{sn.get('engine_version', '2.0.0')} Adaptive Visual & Video Cortex: {val}. "
-                    f"Adaptive Router automatically selects Z-Image-Turbo 6B Q8_0 (8-step S3-DiT) for humans/hands/typography, "
-                    f"FLUX.2-klein-4B Q8_0 (4-step KHR_coopmat, 1.8x faster than Q4_K_M on Radeon 8060S) for instant concepts & pixel-locked multi-ref edits, "
-                    f"and Wan 2.2 TI2V-5B Q8_0 + 4-Step Turbo LoRA for fast video, with 0-MB-VRAM Visual Sheaf H^1 + 2D FFT Conformal Critic. "
-                    f"Resident hot Vulkan server: {sn['arbiter']['resident_server']['status_detail']}. Zero-pickle enforced."
+                    f"Organ 69 Symbiote Imagine v{sn.get('engine_version', '3.0.0')} Photonic Hyper-Engine: {val}. "
+                    f"Dual-Hot 64 GB VRAM Residency (Slot A 18792 FLUX.2-4B + Slot B 18793 Z-Image-6B), "
+                    f"bong_tangent + TaylorSeer/Spectrum forecasting + res_2s Leica 35mm solver + Realism LoRA, "
+                    f"Cross-Species 4B->6B 1024px Cascade, 4-Up Speculative Grid, 14s Wan 2.2 TAEW2.2 Video, "
+                    f"0-MB-VRAM Physical Camera Optics Engine (~174ms CPU), and Visual Sheaf + FFT Aliasing Critic. Zero-pickle enforced."
                 ),
                 "imagine_status": sn,
             }
@@ -396,10 +397,13 @@ class Organ69ImagineStudio:
             cp = f" P{vc['conformal_pct']}" if vc.get("conformal_pct") is not None else ""
             vc_txt = f" | Critic={vc.get('smell_verdict')} Q={vc.get('quality_score')} Sharp={vc.get('sharpness')} H1_vis={vc.get('sheaf_h1_vis')}{cp}"
         route_lbl = str(asset.get("route_label") or asset.get("pack_title") or "Vulkan")
+        opt = asset.get("optics") or {}
+        opt_txt = f" | Optics={opt.get('preset')}" if (isinstance(opt, dict) and opt.get("applied")) else ""
+        sched_txt = f" {asset.get('sampler', 'euler')}/{asset.get('scheduler', 'default')}" if asset.get("scheduler") and asset.get("scheduler") != "default" else ""
         val = (
             f"{asset.get('filename')} | {asset.get('width', '?')}x{asset.get('height', '?')} | "
-            f"{sec}s (dir={dir_s}s diff={gen_s}s up={up_s}s) | {asset.get('pack_id', 'vulkan')} | "
-            f"seed={asset.get('seed')} | sha={str(asset.get('sha256', ''))[:12]}{vc_txt}"
+            f"{sec}s (dir={dir_s}s diff={gen_s}s up={up_s}s) | {asset.get('pack_id', 'vulkan')}{sched_txt} | "
+            f"seed={asset.get('seed')} | sha={str(asset.get('sha256', ''))[:12]}{vc_txt}{opt_txt}"
         )
         return {
             "organ": "Organ69_Imagine",

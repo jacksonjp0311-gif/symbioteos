@@ -15,9 +15,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
   flex-wrap: wrap;
-  padding: 8px 12px;
+  padding: 6px 10px;
   border-radius: 12px;
   background: rgba(8, 13, 25, 0.82);
   border: 1px solid rgba(0, 245, 196, 0.18);
@@ -197,8 +197,8 @@
 
 .im-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 10px;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
@@ -808,7 +808,151 @@
   color: #5eead4;
 }
 
-@media (max-width: 1020px) {
+/* Photonic v3: Interactive Before/After Split-Curtain Compare Slider */
+.im-compare-wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  max-height: 440px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 245, 196, 0.35);
+  user-select: none;
+  cursor: ew-resize;
+}
+
+.im-compare-wrap img {
+  display: block;
+  max-width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.im-compare-before {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.im-compare-before img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.im-compare-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #00f5c4;
+  box-shadow: 0 0 12px rgba(0, 245, 196, 0.85);
+  pointer-events: none;
+}
+
+.im-compare-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(4, 12, 24, 0.92);
+  border: 1.5px solid #00f5c4;
+  color: #5eead4;
+  font-family: var(--mono);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 14px rgba(0, 245, 196, 0.45);
+}
+
+.im-compare-lbl {
+  position: absolute;
+  top: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(3, 7, 16, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #e2e8f0;
+  pointer-events: none;
+}
+
+.im-compare-lbl.left { left: 8px; }
+.im-compare-lbl.right { right: 8px; border-color: rgba(0, 245, 196, 0.5); color: #5eead4; }
+
+/* Photonic v3: 4-Up Speculative Contact Sheet */
+.im-grid4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 580px;
+  padding: 8px;
+}
+
+.im-grid4-cell {
+  position: relative;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #040814;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.im-grid4-cell:hover {
+  border-color: rgba(0, 245, 196, 0.65);
+  transform: translateY(-1px);
+}
+
+.im-grid4-cell.winner {
+  border-color: #00f5c4;
+  box-shadow: 0 0 14px rgba(0, 245, 196, 0.28);
+}
+
+.im-grid4-cell img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+
+.im-grid4-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgba(5, 10, 22, 0.92);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #cbd5e1;
+}
+
+.im-pill.optics {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.im-btn.optics {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(120, 53, 15, 0.32);
+  color: #fde68a;
+}
+
+.im-btn.optics:hover {
+  border-color: rgba(251, 191, 36, 0.8);
+  background: rgba(146, 64, 14, 0.5);
+}
+
+@media (max-width: 780px) {
   .im-grid {
     grid-template-columns: 1fr;
     overflow-y: auto;

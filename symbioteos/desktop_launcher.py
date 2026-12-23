@@ -1,16 +1,17 @@
 """
 SymbioteOS Native Desktop App Launcher & Pure-NumPy Multi-Res Icon Generator.
 
-Provides a zero-console, native-feeling desktop experience on Windows (and clean
-cross-platform fallback on macOS/Linux):
+Provides a zero-console, true frameless Alienware desktop experience on Windows
+(and clean cross-platform fallback on macOS/Linux):
   - Generates a crisp multi-resolution RGBA Windows icon (`symbioteos.ico`,
     16..256 px) using pure NumPy + zlib with zero external image dependencies.
   - `launch_desktop_app()` checks if SymbioteOS is already listening on
     `127.0.0.1:8789`; if not, starts the server silently (`pythonw.exe`,
     `CREATE_NO_WINDOW`, logging to `%LOCALAPPDATA%/SymbioteOS/symbioteos.log`)
     with a singleton boot lock to protect Exclusive-GPU safety, then opens a
-    standalone frameless app window (Edge/Chrome `--app=` mode) with an instant
-    animated splash screen that smoothly transitions to the live portal.
+    true frameless native Edge WebView2 Alienware window (zero Windows blue
+    title bar, instant obsidian `#050810` surface, native taskbar icon, and
+    custom Alienware topbar window actuators) with graceful browser fallback.
   - `install_desktop_shortcut()` creates a native `SymbioteOS.lnk` shortcut on
     the active Windows Desktop (including OneDrive-redirected Desktop folders).
 """
@@ -23,11 +24,12 @@ import struct
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 import webbrowser
 import zlib
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 
@@ -279,7 +281,406 @@ def _snap_symbiote_window_fullscreen(timeout_s: float = 4.0) -> bool:
     return False
 
 
+def _append_native_shell_param(url: str) -> str:
+    """Append shell=native query parameter so the portal activates frameless Alienware controls on frame 0."""
+    parsed = urllib.parse.urlsplit(url)
+    pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+    if not any(k == "shell" for k, _ in pairs):
+        pairs.append(("shell", "native"))
+    return urllib.parse.urlunsplit((
+        parsed.scheme,
+        parsed.netloc,
+        parsed.path,
+        urllib.parse.urlencode(pairs),
+        parsed.fragment,
+    ))
+
+
+def _query_primary_work_area_logical() -> tuple[int, int, int, int]:
+    """Return DPI-aware primary monitor working area (x, y, w, h) in logical pixels."""
+    if os.name != "nt":
+        return (0, 0, 1440, 900)
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except Exception:
+            try:
+                ctypes.windll.user32.SetProcessDPIAware()
+            except Exception:
+                pass
+        rect = wintypes.RECT()
+        SPI_GETWORKAREA = 0x0030
+        if ctypes.windll.user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(rect), 0):
+            try:
+                dpi = int(ctypes.windll.user32.GetDpiForSystem()) or 96
+            except Exception:
+                dpi = 96
+            scale = max(1.0, dpi / 96.0)
+            lx = int(round(rect.left / scale))
+            ly = int(round(rect.top / scale))
+            lw = max(960, int(round((rect.right - rect.left) / scale)))
+            lh = max(620, int(round((rect.bottom - rect.top) / scale)))
+            return (lx, ly, lw, lh)
+    except Exception:
+        pass
+    return (0, 0, 1280, 800)
+
+
+def _apply_dwm_obsidian_chrome(hwnd: int, *, rounded: bool = False) -> None:
+    """Apply Windows 11 DWM obsidian border/dark-mode attributes to a frameless or fallback window."""
+    if os.name != "nt" or not hwnd:
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        dwmapi = getattr(ctypes.windll, "dwmapi", None)
+        if dwmapi is None:
+            return
+        # DWMWA_WINDOW_CORNER_PREFERENCE: 1=DWMWCP_DONOTROUND (maximized/fs), 2=DWMWCP_ROUND (windowed)
+        corner = 2 if rounded else 1
+        # DWMWA_BORDER_COLOR: obsidian-cyan rim when windowed, DWMWA_COLOR_NONE (0xFFFFFFFE) when maximized/fs
+        border = 0x00403014 if rounded else 0xFFFFFFFE
+        for attr, val in (
+            (20, 1),           # DWMWA_USE_IMMERSIVE_DARK_MODE
+            (33, corner),      # DWMWA_WINDOW_CORNER_PREFERENCE
+            (34, border),      # DWMWA_BORDER_COLOR
+            (35, 0x00100805),  # DWMWA_CAPTION_COLOR (#050810 BGR)
+            (36, 0x00C4F500),  # DWMWA_TEXT_COLOR (#00f5c4 BGR)
+        ):
+            cval = ctypes.c_uint32(val)
+            dwmapi.DwmSetWindowAttribute(
+                wintypes.HWND(hwnd),
+                wintypes.DWORD(attr),
+                ctypes.byref(cval),
+                ctypes.sizeof(cval),
+            )
+    except Exception:
+        pass
+
+
+def _ui_shell_lock_path() -> Path:
+    return _data_dir() / "ui_shell.lock"
+
+
+def _focus_existing_native_shell() -> bool:
+    """If a native frameless SymbioteOS shell window is already open, restore and focus it cleanly."""
+    if os.name != "nt":
+        return False
+    lock_p = _ui_shell_lock_path()
+    if not lock_p.is_file():
+        return False
+    try:
+        obj = json.loads(lock_p.read_text(encoding="utf-8", errors="replace"))
+        pid = int(obj.get("pid", 0))
+        hwnd = int(obj.get("hwnd", 0))
+        if pid > 0 and hwnd > 0 and is_pid_alive(pid):
+            import ctypes
+
+            user32 = ctypes.windll.user32
+            if user32.IsWindow(hwnd):
+                if user32.IsIconic(hwnd):
+                    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                else:
+                    user32.ShowWindow(hwnd, 5)  # SW_SHOW
+                user32.SetForegroundWindow(hwnd)
+                return True
+    except Exception:
+        pass
+    try:
+        lock_p.unlink()
+    except Exception:
+        pass
+    return False
+
+
+class SymbioteWindowBridge:
+    """JS-to-Python native frameless Alienware window controller exposed as window.pywebview.api."""
+
+    def __init__(self) -> None:
+        self._win: Any = None
+        self._maximized: bool = True
+        self._fullscreen: bool = False
+
+    def attach(self, win: Any) -> None:
+        self._win = win
+
+    def _get_form_and_hwnd(self) -> tuple[Any, int]:
+        if self._win is None:
+            return (None, 0)
+        form = getattr(self._win, "native", None)
+        if form is None:
+            return (None, 0)
+        try:
+            hwnd = int(form.Handle.ToInt64())
+        except Exception:
+            try:
+                hwnd = int(form.Handle.ToInt32())
+            except Exception:
+                hwnd = 0
+        return (form, hwnd)
+
+    def _ui_invoke(self, fn: Any, *, async_dispatch: bool = False) -> None:
+        form, _ = self._get_form_and_hwnd()
+        if form is None:
+            return
+        try:
+            from System import Action
+
+            act = Action(fn)
+            if async_dispatch:
+                form.BeginInvoke(act)
+            elif getattr(form, "InvokeRequired", False):
+                form.Invoke(act)
+            else:
+                fn()
+        except Exception:
+            try:
+                fn()
+            except Exception:
+                pass
+
+    def _apply_mode_on_ui(self, mode: str) -> None:
+        form, hwnd = self._get_form_and_hwnd()
+        if form is None:
+            return
+        try:
+            import ctypes
+            import System.Windows.Forms as WinForms
+            from System.Drawing import Rectangle
+
+            scr = WinForms.Screen.FromControl(form)
+            wa = scr.WorkingArea
+            fb = scr.Bounds
+            form.FormBorderStyle = getattr(WinForms.FormBorderStyle, "None")
+
+            if mode == "fullscreen":
+                form.WindowState = WinForms.FormWindowState.Normal
+                form.MaximizedBounds = Rectangle.Empty
+                form.Bounds = fb
+                if hwnd:
+                    ctypes.windll.user32.SetWindowPos(hwnd, 0, fb.X, fb.Y, fb.Width, fb.Height, 0x0040)
+                _apply_dwm_obsidian_chrome(hwnd, rounded=False)
+                self._fullscreen = True
+                self._maximized = True
+            elif mode == "maximized":
+                form.WindowState = WinForms.FormWindowState.Normal
+                form.MaximizedBounds = wa
+                form.Bounds = wa
+                form.WindowState = WinForms.FormWindowState.Maximized
+                _apply_dwm_obsidian_chrome(hwnd, rounded=False)
+                self._fullscreen = False
+                self._maximized = True
+            else:
+                # Centered Alienware floating glass window (88% x 86% of working area)
+                form.WindowState = WinForms.FormWindowState.Normal
+                form.MaximizedBounds = wa
+                rw = max(min(wa.Width, 1024), int(wa.Width * 0.88))
+                rh = max(min(wa.Height, 660), int(wa.Height * 0.86))
+                rx = wa.X + max(0, (wa.Width - rw) // 2)
+                ry = wa.Y + max(0, (wa.Height - rh) // 2)
+                form.Bounds = Rectangle(rx, ry, rw, rh)
+                _apply_dwm_obsidian_chrome(hwnd, rounded=True)
+                self._fullscreen = False
+                self._maximized = False
+        except Exception:
+            pass
+
+    def get_state(self) -> dict[str, Any]:
+        return {
+            "ok": True,
+            "native": True,
+            "maximized": bool(self._maximized),
+            "fullscreen": bool(self._fullscreen),
+            "shell": "webview2_frameless",
+        }
+
+    def minimize(self) -> dict[str, Any]:
+        if self._win is not None:
+            try:
+                self._win.minimize()
+            except Exception:
+                pass
+        return self.get_state()
+
+    def toggle_maximize(self) -> dict[str, Any]:
+        target = "windowed" if (self._maximized and not self._fullscreen) else "maximized"
+        self._ui_invoke(lambda: self._apply_mode_on_ui(target))
+        return self.get_state()
+
+    def toggle_fullscreen(self) -> dict[str, Any]:
+        target = "maximized" if self._fullscreen else "fullscreen"
+        self._ui_invoke(lambda: self._apply_mode_on_ui(target))
+        return self.get_state()
+
+    def begin_drag(self) -> dict[str, Any]:
+        """Trigger native Windows DWM drag (Aero Snap compatible) without blocking the JS bridge."""
+        if os.name != "nt":
+            return self.get_state()
+
+        def _do_drag() -> None:
+            form, hwnd = self._get_form_and_hwnd()
+            if form is None or not hwnd:
+                return
+            try:
+                import ctypes
+                from ctypes import wintypes
+                import System.Windows.Forms as WinForms
+                from System.Drawing import Rectangle
+
+                user32 = ctypes.windll.user32
+                if self._fullscreen or self._maximized:
+                    pt = wintypes.POINT()
+                    user32.GetCursorPos(ctypes.byref(pt))
+                    scr = WinForms.Screen.FromPoint(WinForms.Cursor.Position)
+                    wa = scr.WorkingArea
+                    rw = max(min(wa.Width, 1024), int(wa.Width * 0.86))
+                    rh = max(min(wa.Height, 660), int(wa.Height * 0.84))
+                    frac = max(0.15, min(0.85, (pt.x - wa.X) / max(1, wa.Width)))
+                    rx = int(pt.x - rw * frac)
+                    ry = max(wa.Y, int(pt.y - 24))
+                    form.WindowState = WinForms.FormWindowState.Normal
+                    form.MaximizedBounds = wa
+                    form.Bounds = Rectangle(rx, ry, rw, rh)
+                    _apply_dwm_obsidian_chrome(hwnd, rounded=True)
+                    self._fullscreen = False
+                    self._maximized = False
+
+                user32.ReleaseCapture()
+                user32.SendMessageW(hwnd, 0x00A1, 2, 0)  # WM_NCLBUTTONDOWN, HTCAPTION
+                # Sync maximized flag if user Aero-snapped the window to the top edge
+                if form.WindowState == WinForms.FormWindowState.Maximized:
+                    self._maximized = True
+                    _apply_dwm_obsidian_chrome(hwnd, rounded=False)
+            except Exception:
+                pass
+
+        self._ui_invoke(_do_drag, async_dispatch=True)
+        return self.get_state()
+
+    def close_window(self) -> dict[str, Any]:
+        try:
+            _ui_shell_lock_path().unlink(missing_ok=True)
+        except Exception:
+            pass
+        form, _ = self._get_form_and_hwnd()
+        if form is not None:
+            self._ui_invoke(lambda: form.Close(), async_dispatch=True)
+        elif self._win is not None:
+            try:
+                self._win.destroy()
+            except Exception:
+                pass
+        return {"ok": True, "closing": True}
+
+
+def _open_native_webview_window(url: str) -> bool:
+    """
+    Launch SymbioteOS inside a true frameless native Edge WebView2 Alienware window:
+      - Zero Windows blue title bar or Edge browser chrome
+      - Opens snapped full-screen to monitor work area on frame 0 with #050810 obsidian surface
+      - Native SymbioteOS taskbar icon (AppUserModelID + symbioteos.ico)
+      - Exclusive-GPU safe (0.0 MB Python VRAM)
+    Returns True if native window ran cleanly, or False to trigger browser fallback.
+    """
+    if os.name != "nt" or os.environ.get("SYMBIOTE_FORCE_BROWSER_APP") == "1":
+        return False
+    try:
+        # Exclusive-GPU Safety Law: keep Python launcher strictly at 0.0 MB GPU VRAM
+        os.environ["HIP_VISIBLE_DEVICES"] = ""
+        os.environ["CUDA_VISIBLE_DEVICES"] = ""
+        os.environ["ROCR_VISIBLE_DEVICES"] = ""
+
+        import ctypes
+        import webview
+
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("SymbioteOS.TriSpecies.v39")
+        except Exception:
+            pass
+
+        webview.settings["ALLOW_DOWNLOADS"] = True
+        webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+
+        native_url = _append_native_shell_param(url)
+        lx, ly, lw, lh = _query_primary_work_area_logical()
+        bridge = SymbioteWindowBridge()
+
+        win = webview.create_window(
+            title="SymbioteOS v39.0",
+            url=native_url,
+            js_api=bridge,
+            x=lx,
+            y=ly,
+            width=lw,
+            height=lh,
+            min_size=(960, 620),
+            resizable=True,
+            frameless=True,
+            easy_drag=False,
+            shadow=True,
+            focus=True,
+            maximized=False,
+            background_color="#050810",
+            text_select=True,
+            zoomable=True,
+            draggable=True,
+        )
+        if win is None:
+            return False
+        bridge.attach(win)
+
+        def _on_shown() -> None:
+            bridge._ui_invoke(lambda: bridge._apply_mode_on_ui("maximized"))
+            _, hwnd = bridge._get_form_and_hwnd()
+            if hwnd:
+                try:
+                    _ui_shell_lock_path().write_text(
+                        json.dumps({"pid": os.getpid(), "hwnd": int(hwnd), "ts": time.time()}),
+                        encoding="utf-8",
+                    )
+                except Exception:
+                    pass
+                try:
+                    ctypes.windll.user32.SetForegroundWindow(hwnd)
+                except Exception:
+                    pass
+
+        def _on_closed() -> None:
+            try:
+                _ui_shell_lock_path().unlink(missing_ok=True)
+            except Exception:
+                pass
+
+        win.events.shown += _on_shown
+        win.events.closed += _on_closed
+
+        storage_dir = _data_dir() / "webview2_profile"
+        storage_dir.mkdir(parents=True, exist_ok=True)
+        icon_arg = str(ICON_PATH) if ICON_PATH.is_file() else None
+        webview.start(
+            gui="edgechromium",
+            private_mode=False,
+            storage_path=str(storage_dir),
+            icon=icon_arg,
+        )
+        return True
+    except Exception:
+        try:
+            _ui_shell_lock_path().unlink(missing_ok=True)
+        except Exception:
+            pass
+        return False
+
+
 def _open_app_window(url: str) -> None:
+    if _focus_existing_native_shell():
+        return
+    if _open_native_webview_window(url):
+        return
     browser = _find_app_browser()
     if browser is not None:
         profile_dir = _data_dir() / "app_profile"

@@ -106,9 +106,38 @@
       margin-top: 16px; display: flex; justify-content: space-between; align-items: center;
       font-family: var(--mono); font-size: 10.5px; color: #64748b;
     }
+    .boot-deck {
+      position: fixed; top: 0; left: 0; right: 0; height: 42px; padding: 0 12px;
+      display: none; align-items: center; justify-content: space-between;
+      border-top: 2px solid var(--cyan);
+      background: linear-gradient(180deg, rgba(4, 8, 18, 0.92), transparent);
+      user-select: none; z-index: 20;
+    }
+    body.sym-native-shell .boot-deck { display: flex; }
+    .boot-deck-lbl {
+      font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.14em; color: var(--cyan); opacity: 0.85;
+    }
+    .boot-win-pod {
+      display: inline-flex; gap: 3px; padding: 2px; border-radius: 9px;
+      background: rgba(5, 10, 22, 0.82); border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .boot-win-btn {
+      width: 26px; height: 24px; border-radius: 6px; border: 1px solid transparent;
+      background: transparent; color: #cbd5e1; cursor: pointer; display: grid; place-items: center; padding: 0;
+    }
+    .boot-win-btn:hover { color: #fff; background: rgba(0, 245, 196, 0.16); border-color: rgba(0, 245, 196, 0.45); }
+    .boot-win-btn.close:hover { color: #ffe4e6; background: rgba(255, 46, 99, 0.26); border-color: rgba(255, 46, 99, 0.65); }
   </style>
 </head>
 <body>
+  <script>if(location.search.indexOf('shell=native')>=0||window.pywebview)document.body.classList.add('sym-native-shell');</script>
+  <div class="boot-deck" id="bootDeck">
+    <span class="boot-deck-lbl">SYMBIOTEOS v39.0 · FRAMELESS NEURAL SHELL</span>
+    <div class="boot-win-pod">
+      <button class="boot-win-btn" id="bootMinBtn" title="Minimize"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="3" y1="9.5" x2="13" y2="9.5"/></svg></button>
+      <button class="boot-win-btn close" id="bootCloseBtn" title="Close"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg></button>
+    </div>
+  </div>
   <div class="shell">
     <div class="top">
       <canvas id="bootNucleus" width="184" height="184"></canvas>
@@ -148,8 +177,16 @@
   <script>
     const qs = new URLSearchParams(window.location.search);
     const isFile = window.location.protocol === 'file:';
+    const isNativeShell = qs.get('shell') === 'native' || Boolean(window.pywebview);
+    const nativeSuffix = isNativeShell ? '?shell=native' : '';
     const port = parseInt(qs.get('port') || window.location.port || '8789', 10) || 8789;
     const base = isFile ? `http://127.0.0.1:${port}` : '';
+    window.addEventListener('pywebviewready', () => document.body.classList.add('sym-native-shell'));
+    document.getElementById('bootMinBtn')?.addEventListener('click', () => window.pywebview?.api?.minimize?.());
+    document.getElementById('bootCloseBtn')?.addEventListener('click', () => window.pywebview?.api?.close_window?.());
+    document.getElementById('bootDeck')?.addEventListener('mousedown', (ev) => {
+      if (ev.button === 0 && !ev.target.closest('button')) window.pywebview?.api?.begin_drag?.();
+    });
     const progFill = document.getElementById('progFill');
     const phaseLabel = document.getElementById('phaseLabel');
     const pctLabel = document.getElementById('pctLabel');
@@ -284,7 +321,7 @@
         pctLabel.textContent = `100% · ${Number(d.load_sec || el).toFixed(2)}s`;
         setTimeout(() => {
           document.body.classList.add('entering');
-          setTimeout(() => window.location.replace(isFile ? `${base}/` : '/'), 200);
+          setTimeout(() => window.location.replace(isFile ? `${base}/${nativeSuffix}` : `/${nativeSuffix}`), 200);
         }, 180);
         return true;
       }
@@ -306,7 +343,7 @@
       if (isFile) {
         // Fallback if opened directly via file:// before HTTP bound
         const img = new Image();
-        img.onload = () => window.location.replace(`${base}/`);
+        img.onload = () => window.location.replace(`${base}/${nativeSuffix}`);
         img.onerror = () => setTimeout(pollBoot, 250);
         img.src = `${base}/favicon.ico?p=${Date.now()}`;
         return;

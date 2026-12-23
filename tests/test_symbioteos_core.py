@@ -4331,13 +4331,28 @@ def test_v39_tri_species_xdna2_npu_hybrid_rag_whisper_and_bundle_25(tmp_path: Pa
     for tok in ("bio:npu_pulse", "bio:voice_wave", "/api/voice/transcribe", "btnPulseIndexRag"):
         assert tok in app, f"Missing Living Organism v5 token in app.js: {tok}"
 
-    # 5b. Full-screen borderless snap, DWM obsidian titlebar, & Tri-Species Organism Awakening animation contracts
+    # 5b. True frameless WebView2 Alienware shell, integrated window chrome, & Tri-Species Awakening contracts
+    from symbioteos.desktop_launcher import SymbioteWindowBridge, _append_native_shell_param
+
+    assert _append_native_shell_param("http://127.0.0.1:8789/") == "http://127.0.0.1:8789/?shell=native"
+    assert _append_native_shell_param("http://127.0.0.1:8789/?port=8789") == "http://127.0.0.1:8789/?port=8789&shell=native"
+    assert _append_native_shell_param("http://127.0.0.1:8789/?shell=native") == "http://127.0.0.1:8789/?shell=native"
+    bridge = SymbioteWindowBridge()
+    bst = bridge.get_state()
+    assert bst["ok"] is True and bst["native"] is True and bst["shell"] == "webview2_frameless"
     dl = (REPO_ROOT / "symbioteos" / "desktop_launcher.py").read_text(encoding="utf-8")
+    assert "_open_native_webview_window" in dl and "frameless=True" in dl and "SymbioteWindowBridge" in dl
     assert "--start-fullscreen" in dl and "--start-maximized" in dl and "DwmSetWindowAttribute" in dl
     assert "_snap_symbiote_window_fullscreen" in dl and "_ensure_profile_maximized" in dl
     assert 'name="theme-color" content="#050810"' in idx and 'id="btnAlienFs"' in idx
+    assert 'id="winChromeCluster"' in idx and 'id="btnWinMin"' in idx and 'id="btnWinMax"' in idx and 'id="btnWinClose"' in idx
+    assert 'id="siliconDeckRail"' in idx and 'id="siGpuDot"' in idx and 'id="siCpuDot"' in idx and 'id="siNpuDot"' in idx
     assert 'id="bioAwakenOverlay"' in idx and 'id="awakenCanvas"' in idx
-    assert ".bio-awaken-overlay" in css and "runOrganismAwakeningSequence" in org and "toggleAlienwareFullscreen" in org and "bio:awaken" in org
+    assert ".bio-awaken-overlay" in css and ".win-chrome-cluster" in css and ".silicon-rail" in css and "sym-native-shell" in css
+    for tok in ("runOrganismAwakeningSequence", "toggleAlienwareFullscreen", "symWinMinimize", "symWinToggleMaximize", "symWinClose", "bio:awaken"):
+        assert tok in org, f"Missing frameless Alienware token in organism3d.js: {tok}"
+    boot_html = (pdir / "booting.html").read_text(encoding="utf-8")
+    assert "boot-deck" in boot_html and "shell=native" in boot_html
 
     # 6. Paper XLV sealed NPU bench receipt + OVIP Proof Bundle #25 + full 25-bundle corpus pass
     rp = RECEIPTS_DIR / "paper45_v39_xdna2_npu_bench_receipt.json"

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body class="awaken-active">
+<script>if(location.search.indexOf('shell=native')>=0||window.pywebview)document.body.classList.add('sym-native-shell');</script>
 <div class="bio-awaken-overlay" id="bioAwakenOverlay" aria-hidden="true">
   <canvas id="awakenCanvas"></canvas>
   <div class="bio-awaken-hud">
@@ -23,15 +24,20 @@
 </div>
 <canvas id="nutrientFlowCanvas" aria-hidden="true"></canvas>
 <div class="app">
-  <!-- TOP GLASS COCKPIT BAR -->
-  <header class="topbar">
+  <!-- TOP ALIENWARE COMMAND DECK (v39.0 FRAMELESS OS CHROME) -->
+  <header class="topbar" id="symTopbar">
     <div class="top-left">
-      <button class="icon-btn" onclick="toggleDrawer()" title="Sessions & Memory (Ctrl+B)">&#9776;</button>
+      <button class="icon-btn" onclick="toggleDrawer()" title="Sessions &amp; Memory (Ctrl+B)">&#9776;</button>
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
         <span class="brand-ver" id="brandVerBadge">v39.0</span>
       </div>
+      <button class="silicon-rail" id="siliconDeckRail" onclick="togglePulseLens()" title="Tri-Species Silicon Link (GPU Qwen4 · CPU Mamba · NPU XDNA 2) · Click for Pulse HUD">
+        <span class="si-diode gpu on" id="siGpuDot"><i></i>G</span>
+        <span class="si-diode cpu on" id="siCpuDot"><i></i>C</span>
+        <span class="si-diode npu on" id="siNpuDot"><i></i>N</span>
+      </button>
     </div>
 
     <nav class="tabs" role="tablist">
@@ -49,24 +55,29 @@
         Organ Lab <span class="tab-count" id="tabGenCount">0</span>
       </button>
       <button class="tab-btn" data-tab="memory" onclick="switchTab('memory')">
-        Merkle Memory <span class="tab-count" id="tabDagCount">0</span>
+        Merkle <span class="tab-count" id="tabDagCount">0</span>
       </button>
-      <button class="tab-btn" data-tab="xray" onclick="switchTab('xray')">
-        X-Ray &amp; OVIP
+      <button class="tab-btn" data-tab="xray" onclick="switchTab('xray')" title="X-Ray Spectral Audits &amp; OVIP Proof Bundles">
+        X-Ray
       </button>
     </nav>
 
     <div class="top-right">
       <button class="theme-btn" id="btnPulseLens" onclick="togglePulseLens()" title="1-Click Symbiote Pulse Glass Diagnostic HUD (Ctrl+Shift+X)">Pulse</button>
       <button class="theme-btn dream-btn" id="btnDreamDrawer" onclick="openDreamDrawer()" title="Organ 56 Biological Safe Sleep Consolidation &amp; Law 36 Conformal Epoch">Dream<span class="dream-dot" id="dreamReadyDot"></span></button>
-      <button class="theme-btn" id="btnToggleStage" onclick="toggleOrganismStage()" title="Toggle Live 3D Organism Stage">Organism: ON</button>
+      <button class="theme-btn" id="btnToggleStage" onclick="toggleOrganismStage()" title="Toggle Live 3D Organism Stage">3D: ON</button>
       <button class="cmd-pill" onclick="openCmdPalette()" title="Command Palette">Ctrl+K</button>
       <div class="theme-wrap" id="themeWrap">
         <button class="theme-btn" id="themeBtn" onclick="toggleThemeMenu(event)" title="Choose Ambient Theme (8 Palettes)">Obsidian</button>
         <div class="theme-popover" id="themePopover"></div>
       </div>
-      <button class="ghost-btn" onclick="newSession()">New Chat</button>
-      <button class="icon-btn fs-btn" id="btnAlienFs" onclick="toggleAlienwareFullscreen()" title="Toggle Edge-to-Edge Alienware Fullscreen (F11)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
+      <button class="ghost-btn" onclick="newSession()" title="Start New Chat Session">+ New</button>
+      <div class="win-chrome-cluster" id="winChromeCluster" aria-label="SymbioteOS Window Controls">
+        <button class="win-btn fs-btn" id="btnAlienFs" onclick="toggleAlienwareFullscreen()" title="Edge-to-Edge Fullscreen (F11)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="10 2.5 13.5 2.5 13.5 6"/><polyline points="6 13.5 2.5 13.5 2.5 10"/><line x1="13.5" y1="2.5" x2="9.3" y2="6.7"/><line x1="2.5" y1="13.5" x2="6.7" y2="9.3"/></svg></button>
+        <button class="win-btn win-native-only" id="btnWinMin" onclick="symWinMinimize()" title="Minimize to Taskbar"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><line x1="3.2" y1="9.5" x2="12.8" y2="9.5"/></svg></button>
+        <button class="win-btn win-native-only" id="btnWinMax" onclick="symWinToggleMaximize()" title="Restore / Maximize Window"><svg id="winMaxIcon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="8" height="8" rx="1.6"/><path d="M5.5 5V3.6A1.1 1.1 0 0 1 6.6 2.5h5.8A1.1 1.1 0 0 1 13.5 3.6v5.8a1.1 1.1 0 0 1-1.1 1.1H11"/></svg></button>
+        <button class="win-btn win-native-only win-close" id="btnWinClose" onclick="symWinClose()" title="Close SymbioteOS Window"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg></button>
+      </div>
     </div>
   </header>
 

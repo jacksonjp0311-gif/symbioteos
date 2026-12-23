@@ -541,7 +541,7 @@ function toggleOrganismStage() {
   const btn = document.getElementById('btnToggleStage');
   if (!sp) return;
   const hidden = sp.classList.toggle('stage-hidden');
-  if (btn) btn.textContent = hidden ? 'Organism: OFF' : 'Organism: ON';
+  if (btn) btn.textContent = hidden ? '3D: OFF' : '3D: ON';
 }
 
 function emitBioSpark(kind) {
@@ -2569,8 +2569,80 @@ if (window.OrganismEventBus) {
   });
 }
 
-/* ---------- v39.0 Integrated Alienware Fullscreen Toggle + Tri-Species Awakening Sequence ---------- */
-function toggleAlienwareFullscreen() {
+/* ---------- v39.0 Frameless Native Alienware Window Chrome, Silicon Rail & Tri-Species Awakening ---------- */
+function _symNativeApi() {
+  return (window.pywebview && window.pywebview.api) ? window.pywebview.api : null;
+}
+
+function _applyNativeWindowUiState(st) {
+  if (!st || typeof st !== 'object') return;
+  if (st.native) document.body.classList.add('sym-native-shell');
+  const isFs = Boolean(st.fullscreen);
+  const isMax = Boolean(st.maximized);
+  document.body.classList.toggle('win-fullscreen', isFs);
+  document.body.classList.toggle('win-windowed', !isMax && !isFs);
+  const fsBtn = document.getElementById('btnAlienFs');
+  if (fsBtn) fsBtn.classList.toggle('active', isFs);
+  const maxIcon = document.getElementById('winMaxIcon');
+  const maxBtn = document.getElementById('btnWinMax');
+  if (maxIcon) {
+    if (isMax && !isFs) {
+      // Dual overlapping Alienware frames (Restore to windowed)
+      maxIcon.innerHTML = '<rect x="3" y="5" width="8" height="8" rx="1.6"/><path d="M5.5 5V3.6A1.1 1.1 0 0 1 6.6 2.5h5.8A1.1 1.1 0 0 1 13.5 3.6v5.8a1.1 1.1 0 0 1-1.1 1.1H11"/>';
+    } else {
+      // Single bold frame (Snap to full-screen work area)
+      maxIcon.innerHTML = '<rect x="2.8" y="2.8" width="10.4" height="10.4" rx="1.8"/>';
+    }
+  }
+  if (maxBtn) {
+    maxBtn.title = (isMax && !isFs) ? 'Restore to Floating Alienware Window' : 'Maximize Full-Screen';
+  }
+}
+
+async function syncNativeWindowState() {
+  const api = _symNativeApi();
+  if (!api || typeof api.get_state !== 'function') return;
+  try {
+    const st = await api.get_state();
+    _applyNativeWindowUiState(st);
+  } catch (_) {}
+}
+
+async function symWinMinimize() {
+  const api = _symNativeApi();
+  if (api && typeof api.minimize === 'function') {
+    try { await api.minimize(); } catch (_) {}
+  }
+}
+
+async function symWinToggleMaximize() {
+  const api = _symNativeApi();
+  if (api && typeof api.toggle_maximize === 'function') {
+    try {
+      const st = await api.toggle_maximize();
+      _applyNativeWindowUiState(st);
+    } catch (_) {}
+  }
+}
+
+async function symWinClose() {
+  const api = _symNativeApi();
+  if (api && typeof api.close_window === 'function') {
+    try { await api.close_window(); } catch (_) {}
+    return;
+  }
+  try { window.close(); } catch (_) {}
+}
+
+async function toggleAlienwareFullscreen() {
+  const api = _symNativeApi();
+  if (api && typeof api.toggle_fullscreen === 'function') {
+    try {
+      const st = await api.toggle_fullscreen();
+      _applyNativeWindowUiState(st);
+    } catch (_) {}
+    return;
+  }
   try {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen?.();
@@ -2579,18 +2651,95 @@ function toggleAlienwareFullscreen() {
     }
   } catch (_) {}
 }
+
+window.symWinMinimize = symWinMinimize;
+window.symWinToggleMaximize = symWinToggleMaximize;
+window.symWinClose = symWinClose;
 window.toggleAlienwareFullscreen = toggleAlienwareFullscreen;
+
+window.addEventListener('pywebviewready', () => {
+  document.body.classList.add('sym-native-shell');
+  syncNativeWindowState();
+});
+if (_symNativeApi()) {
+  document.body.classList.add('sym-native-shell');
+  syncNativeWindowState();
+}
+
 document.addEventListener('fullscreenchange', () => {
+  if (_symNativeApi()) return;
   const b = document.getElementById('btnAlienFs');
   if (b) b.classList.toggle('active', Boolean(document.fullscreenElement));
 });
+
+// Native DWM drag + double-click snap on blank Alienware command deck topbar
+(function wireAlienwareCommandDeck() {
+  const bar = document.getElementById('symTopbar');
+  if (!bar) return;
+  const isInteractive = (el) => Boolean(el && el.closest && el.closest('button, a, input, select, textarea, .tab-btn, .theme-wrap, .brand, .silicon-rail, .win-chrome-cluster'));
+
+  bar.addEventListener('mousedown', (ev) => {
+    if (ev.button !== 0 || ev.detail >= 2 || isInteractive(ev.target)) return;
+    const api = _symNativeApi();
+    if (api && typeof api.begin_drag === 'function') {
+      ev.preventDefault();
+      Promise.resolve(api.begin_drag()).then(() => setTimeout(syncNativeWindowState, 180)).catch(() => {});
+    }
+  });
+  bar.addEventListener('dblclick', (ev) => {
+    if (isInteractive(ev.target)) return;
+    if (_symNativeApi()) {
+      ev.preventDefault();
+      symWinToggleMaximize();
+    } else {
+      toggleAlienwareFullscreen();
+    }
+  });
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'F11' && _symNativeApi()) {
+      ev.preventDefault();
+      toggleAlienwareFullscreen();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (_symNativeApi()) syncNativeWindowState();
+  });
+
+  // Live Tri-Species Silicon Micro-Rail pulse coupling on OrganismEventBus
+  if (window.OrganismEventBus) {
+    const pulseDot = (id, ms) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('on', 'hot');
+      clearTimeout(el._hotTimer);
+      el._hotTimer = setTimeout(() => el.classList.remove('hot'), ms || 650);
+    };
+    window.OrganismEventBus.on('bio:phase', (p) => {
+      const ph = String(p?.phase || '').toLowerCase();
+      if (ph === 'sense' || ph === 'sheaf') pulseDot('siCpuDot', 800);
+      if (ph === 'generate' || ph === 'organ') pulseDot('siGpuDot', 850);
+      if (ph === 'npu' || ph === 'rag' || ph === 'seal') pulseDot('siNpuDot', 850);
+    });
+    window.OrganismEventBus.on('bio:npu_pulse', (p) => {
+      const npuEl = document.getElementById('siNpuDot');
+      if (npuEl) {
+        const ready = p?.xdna2_npu?.vitisai_active !== false;
+        npuEl.classList.toggle('on', ready);
+        if (ready) pulseDot('siNpuDot', 900);
+      }
+    });
+    window.OrganismEventBus.on('bio:telemetry', (p) => {
+      if (p?.streaming) pulseDot('siGpuDot', 500);
+    });
+  }
+})();
 
 (function runOrganismAwakeningSequence() {
   const overlay = document.getElementById('bioAwakenOverlay');
   const cv = document.getElementById('awakenCanvas');
   try {
     const isStandaloneApp = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
-    if ((isStandaloneApp || window.toolbar?.visible === false) && window.screen && window.outerWidth < window.screen.availWidth * 0.92) {
+    if (!_symNativeApi() && (isStandaloneApp || window.toolbar?.visible === false) && window.screen && window.outerWidth < window.screen.availWidth * 0.92) {
       window.moveTo(0, 0);
       window.resizeTo(window.screen.availWidth, window.screen.availHeight);
     }
@@ -2628,6 +2777,8 @@ document.addEventListener('fullscreenchange', () => {
     }, 620);
   };
 
+  // Hard timer fail-safe so awakening always completes smoothly even if frame delivery is throttled
+  setTimeout(finishAwaken, totalMs + 350);
   overlay.addEventListener('click', finishAwaken, { once: true });
   window.addEventListener('keydown', finishAwaken, { once: true });
 

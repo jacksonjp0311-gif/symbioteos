@@ -594,9 +594,9 @@ class DynamicOrganSchemaRouter:
             spec_toks = {t for t in re.findall(r"[a-z]{4,}", f"{gname.replace('_', ' ')} {gspec}".lower()) if t not in ("organ", "exact", "solve", "accepts", "tuple", "returns", "compute", "input", "output", "deterministic")}
             msg_toks = set(re.findall(r"[a-z]{4,}", low))
             overlap = len(spec_toks & msg_toks)
-            if overlap >= 1:
+            if overlap >= 2:
                 score += 2.6 * overlap
-            if score >= 2.6:
+            if score >= 5.0:
                 exs = re.findall(r"assert\s+[^\n]*?solve\((.+?)\)\s*==", str(g.get("code", "")))
                 ex_hint = (" | ex: " + ", ".join(f"`{e[:44]}`" for e in exs[:2])) if exs else ""
                 line = f'  - `<organ_call name="{gname}">(arg_for_solve)</organ_call>`: {gspec[:140]}{ex_hint}'

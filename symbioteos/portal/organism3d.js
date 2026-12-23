@@ -779,6 +779,46 @@ function closeBioActuator() {
   const tmri = document.getElementById('tokenMriOverlay');
   if (tmri) tmri.classList.remove('actuator-open');
 }
+function inspectTurnTimeline(o68Snap) {
+  const ls = (typeof latestStatus !== 'undefined' && latestStatus) ? latestStatus : {};
+  const o68 = o68Snap || bioState.lastMetaSnap || ls.organ68_observer || {};
+  const lt = o68.last_timeline || o68 || {};
+  const fired = Array.isArray(lt.fired) ? lt.fired : [];
+  const supp = Array.isArray(lt.suppressed) ? lt.suppressed : [];
+  const dial = lt.calibration_dial || {};
+  const prov = lt.provenance || {};
+  const fr = lt.flow_ribbon || {};
+  const sw = fr.species_weights || {};
+  const dr = o68.drift_alert || lt.drift_alert || {};
+  const fLines = fired.length
+    ? fired.map((x) => `  + ${x.organ}: ${x.why}`).join('\n')
+    : '  + Awaiting first turn (all 68 organs armed).';
+  const sLines = supp.length
+    ? supp.map((x) => `  - ${x.organ}: ${x.why}`).join('\n')
+    : '  - None suppressed yet.';
+  const l38 = dial.law38 || {};
+  const dialStr = dial.cal_p != null
+    ? `Cal ${Math.round(dial.cal_p * 100)}% vs Raw ${Math.round((dial.raw_p ?? dial.cal_p) * 100)}% (gap ${Number(dial.overconf_gap || 0) >= 0 ? '+' : ''}${Math.round((dial.overconf_gap || 0) * 100)}%) | L38: ${l38.posture || 'CALM_FLOW'} (T=${l38.actuated_temp ?? '--'})`
+    : 'Awaiting first turn calibration dial.';
+  const swLine = sw.gpu != null
+    ? `WEIGHTS: GPU=${sw.gpu} · CPU=${sw.cpu} · NPU=${sw.npu}${fr.sentinel_dissent ? ' [SENTINEL DISSENT]' : ''}`
+    : `E-PAIR DRIFT: ${dr.active ? `${dr.pair} ALERT (mean=${dr.recent_mean}, slope=${dr.slope})` : 'CALM'}`;
+  openBioActuator(
+    `Organ 68 · Decision Timeline (Turn #${lt.turn ?? o68.turns_observed ?? 0})`,
+    `PROVENANCE: ${prov.label || 'Ready'} (${prov.kind || 'IDLE'}, sha=${prov.sha || '--'})\n` +
+    `CALIBRATION: ${dialStr}\n` +
+    `${swLine} | DRIFT: ${dr.active ? `${dr.pair} ALERT` : 'CALM'}\n` +
+    `FIRED (${fired.length}):\n${fLines}\n` +
+    `SUPPRESSED (${supp.length}):\n${sLines}`,
+    [
+      { label: 'Audit Organ 68 Live', onClick: () => { closeBioActuator(); if (typeof usePrompt === 'function') usePrompt('Invoke Organ68_RoutingMetaObserver right now and report my last Decision Timeline (fired vs suppressed organs), E-pair trajectory, Law 38 hysteresis posture, and provenance.'); } },
+      { label: 'OVIP Workbench', onClick: () => { closeBioActuator(); if (typeof switchTab === 'function') switchTab('xray'); } },
+      { label: 'Pulse HUD', onClick: () => { closeBioActuator(); if (typeof togglePulseLens === 'function') togglePulseLens(true); } },
+    ]
+  );
+}
+window.inspectTurnTimeline = inspectTurnTimeline;
+
 function actuateStagePill(kind) {
   if (kind === 'governor') {
     const g = bioState.lastGovSnap || {};
@@ -810,38 +850,7 @@ function actuateStagePill(kind) {
     return;
   }
   if (kind === 'meta') {
-    const ls = (typeof latestStatus !== 'undefined' && latestStatus) ? latestStatus : {};
-    const o68 = bioState.lastMetaSnap || ls.organ68_observer || {};
-    const lt = o68.last_timeline || {};
-    const fired = Array.isArray(lt.fired) ? lt.fired : [];
-    const supp = Array.isArray(lt.suppressed) ? lt.suppressed : [];
-    const dial = lt.calibration_dial || {};
-    const prov = lt.provenance || {};
-    const dr = o68.drift_alert || lt.drift_alert || {};
-    const fLines = fired.length
-      ? fired.map((x) => `  + ${x.organ}: ${x.why}`).join('\n')
-      : '  + Awaiting first turn (all 68 organs armed).';
-    const sLines = supp.length
-      ? supp.map((x) => `  - ${x.organ}: ${x.why}`).join('\n')
-      : '  - None suppressed yet.';
-    const l38 = dial.law38 || {};
-    const dialStr = dial.cal_p != null
-      ? `Calibrated ${Math.round(dial.cal_p * 100)}% vs Raw ${Math.round((dial.raw_p ?? dial.cal_p) * 100)}% (gap ${Number(dial.overconf_gap || 0) >= 0 ? '+' : ''}${Math.round((dial.overconf_gap || 0) * 100)}%) | Law 38: ${l38.posture || 'CALM_FLOW'} (T=${l38.actuated_temp ?? '--'}, band ${l38.band || '[0.46, 0.50]'})`
-      : 'Awaiting first turn calibration dial.';
-    openBioActuator(
-      `Organ 68 · Routing Meta-Observer & Decision Timeline (Turn #${o68.turns_observed ?? 0})`,
-      `PROVENANCE: ${prov.label || 'Ready'} (${prov.kind || 'IDLE'}, sha=${prov.sha || '--'})\n` +
-      `${prov.detail || 'Send any prompt to inspect fired vs suppressed organ decisions.'}\n` +
-      `CALIBRATION DIAL: ${dialStr}\n` +
-      `E-PAIR DRIFT: ${dr.active ? `${dr.pair} ALERT (mean=${dr.recent_mean}, slope=${dr.slope})` : 'CALM'}\n` +
-      `FIRED (${fired.length}):\n${fLines}\n` +
-      `SUPPRESSED (${supp.length}):\n${sLines}`,
-      [
-        { label: 'Audit Organ 68 Live', onClick: () => { closeBioActuator(); if (typeof usePrompt === 'function') usePrompt('Invoke Organ68_RoutingMetaObserver right now and report my last Decision Timeline (fired vs suppressed organs), E-pair trajectory, Law 38 hysteresis posture, and provenance.'); } },
-        { label: 'OVIP Workbench', onClick: () => { closeBioActuator(); if (typeof switchTab === 'function') switchTab('xray'); } },
-        { label: 'Open Pulse HUD', onClick: () => { closeBioActuator(); if (typeof togglePulseLens === 'function') togglePulseLens(true); } },
-      ]
-    );
+    inspectTurnTimeline(null);
     return;
   }
   if (kind === 'critic') {

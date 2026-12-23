@@ -280,6 +280,24 @@ def classify_tri_species_h1(
         dom_edge_label = "CPU_NPU_SIGNAL_SPLIT"
         dom_pair = ["CPU", "NPU"]
 
+    # Closed-loop tri-species trust weight rebalancing (downweight drifting species, lean on aligned pair)
+    load_gpu = 0.5 * (e_gpu_cpu + e_gpu_npu)
+    load_cpu = 0.5 * (e_gpu_cpu + e_cpu_npu)
+    load_npu = 0.5 * (e_gpu_npu + e_cpu_npu)
+    raw_w = {
+        "gpu": float(np.exp(-2.2 * load_gpu)),
+        "cpu": float(np.exp(-2.2 * load_cpu)),
+        "npu": float(np.exp(-2.2 * load_npu)),
+    }
+    w_sum = max(1e-6, sum(raw_w.values()))
+    species_weights = {k: round(v / w_sum, 3) for k, v in raw_w.items()}
+    sentinel_dissent = bool(e_gpu_cpu >= 0.22 and e_gpu_npu < 0.15)
+    sentinel_dissent_note = (
+        f"CPU Mamba sentinel diverging from aligned GPU+NPU pair (E_GC={e_gpu_cpu:.2f}, w_cpu={species_weights['cpu']}); treat as independent second opinion."
+        if sentinel_dissent
+        else ""
+    )
+
     return {
         "h0_consensus": h0_consensus,
         "h1_class": h1_class,
@@ -287,6 +305,9 @@ def classify_tri_species_h1(
         "dominant_pair": dom_pair,
         "max_edge_energy": round(max_e, 4),
         "pairwise_energies": edges,
+        "species_weights": species_weights,
+        "sentinel_dissent": sentinel_dissent,
+        "sentinel_dissent_note": sentinel_dissent_note,
         "obstruction_active": h1_class == "HAZARDOUS_OBSTRUCTION",
     }
 

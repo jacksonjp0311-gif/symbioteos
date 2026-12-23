@@ -4554,10 +4554,39 @@ def test_v40_organ68_meta_observer_rag_floor_ui_map_and_bundle27():
     assert "portal_ui_files=symbioteos/portal/" in p67.compact_prompt_line(s67)
     od_src = (REPO_ROOT / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
     srv_src = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert "ambient_floor = 0.71" in od_src and "epistemic_crucible" in od_src
+    assert "ambient_floor = 0.72" in od_src and "epistemic_crucible" in od_src and "has_workspace_intent" in od_src
+    assert "_build_tiered_guard_context" in od_src and "_build_tiered_guard_context" in srv_src
     assert "law39_suppressed_hop0" in srv_src
 
-    # 4. Alienware UI v6.0 + OVIP Workbench endpoints + monolith line ceilings
+    # 3b. Closed-loop tri-species trust weights & sentinel dissent in Organ 66
+    from symbioteos.core.organ66_closed_loop_critic import classify_tri_species_h1
+    h1_rebal = classify_tri_species_h1(
+        qwen_open_p=0.88, mamba_open_p=0.32, sheaf_energy=0.25, sheaf_verdict="MILD_SHEAF_TENSION",
+        ssm_shift=0.35, h16_geodesic=0.55, npu_witness={"injection_alert": False, "risk_score": 0.04},
+    )
+    sw = h1_rebal["species_weights"]
+    assert abs((sw["gpu"] + sw["cpu"] + sw["npu"]) - 1.0) < 0.01
+    assert sw["gpu"] > sw["cpu"] and sw["npu"] > sw["cpu"]
+    assert h1_rebal["sentinel_dissent"] is True and "CPU Mamba sentinel" in h1_rebal["sentinel_dissent_note"]
+
+    # 3c. Regression test: Organ 59 prewarmed recall_by_text -> Organ 53 format_prompt_block never KeyErrors on episode_sha
+    from symbioteos.core.organ53_episodic_calibration import Organ53EpisodicCalibrationMemory
+    mem53 = Organ53EpisodicCalibrationMemory(state_path=None)
+    mem53.record_episode(
+        prompt_preview="do a deep analysis tell me what you see happening",
+        domain="GENERAL",
+        qwen_emb=None,
+        mamba_emb=None,
+        badge="OPEN_CHAT",
+        cal_p=0.89,
+        sheaf_energy=0.12,
+    )
+    rec_txt = mem53.recall_by_text("do a deep analysis tell me what you see happening")
+    assert rec_txt and "episode_sha" in rec_txt[0]
+    blk53 = mem53.format_prompt_block(rec_txt)
+    assert "ORGAN 53 EPISODIC CALIBRATION RECALL" in blk53 and "sha=" in blk53
+
+    # 4. Alienware UI v6.0 + OVIP Workbench endpoints + per-turn Why? button + monolith line ceilings
     pdir = REPO_ROOT / "symbioteos" / "portal"
     idx = (pdir / "index.html").read_text(encoding="utf-8")
     org = (pdir / "organism3d.js").read_text(encoding="utf-8")
@@ -4568,6 +4597,7 @@ def test_v40_organ68_meta_observer_rag_floor_ui_map_and_bundle27():
     for tok in ('id="calDialBadge"', 'id="provBadge"', 'id="bioMetaPill"', 'id="sheafDriftToast"', 'id="ovipBundlesBody"'):
         assert tok in idx, f"Missing v40 UI anchor: {tok}"
     assert "bio:meta_observer" in org and "bio:meta_observer" in app
+    assert "inspectTurnTimeline" in org and 'data-role="why"' in app
     assert "/api/meta/observer" in hr and "/api/ovip/bundles" in hr and "verify_all" in hr
 
     # 5. Paper XLVII receipt + OVIP Proof Bundle #27 (27+ bundles all replay PASS)

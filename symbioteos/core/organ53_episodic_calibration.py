@@ -278,7 +278,14 @@ class Organ53EpisodicCalibrationMemory:
                 scored.append((ov, ep))
         scored.sort(key=lambda x: x[0], reverse=True)
         return [
-            {"id": e["id"], "similarity": round(sc, 4), "lesson": e["lesson"], "epistemic_tag": e["epistemic_tag"], "prompt_preview": e["prompt_preview"]}
+            {
+                "id": e["id"],
+                "similarity": round(sc, 4),
+                "lesson": e.get("lesson", ""),
+                "epistemic_tag": e.get("epistemic_tag", "EPISODIC"),
+                "prompt_preview": e.get("prompt_preview", ""),
+                "episode_sha": e.get("episode_sha", "PREWARM"),
+            }
             for sc, e in scored[:top_k]
         ]
 
@@ -288,8 +295,8 @@ class Organ53EpisodicCalibrationMemory:
         lines = []
         for ep in recalled:
             lines.append(
-                f"- [sim={ep['similarity']:.2f} | {ep['epistemic_tag']} | sha={ep['episode_sha']}]: "
-                f"Prior '{ep['prompt_preview'][:64]}' -> {ep['lesson']}"
+                f"- [sim={float(ep.get('similarity', 0.0)):.2f} | {ep.get('epistemic_tag', 'EPISODIC')} | sha={ep.get('episode_sha', 'PREWARM')}]: "
+                f"Prior '{str(ep.get('prompt_preview', ''))[:64]}' -> {ep.get('lesson', '')}"
             )
         return "[ORGAN 53 EPISODIC CALIBRATION RECALL (Prior Cognitive History)]:\n" + "\n".join(lines)
 

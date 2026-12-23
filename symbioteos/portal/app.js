@@ -1382,6 +1382,7 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
       `<div class="receipt-right">` +
         `<button class="mini-btn" data-role="pin">Pin</button>` +
         `<button class="mini-btn" data-role="copy">Copy</button>` +
+        `<button class="mini-btn" data-role="why" title="Open Organ 68 Decision Timeline (Fired vs Suppressed, Provenance &amp; Tri-Species Weights) for this exact turn">Why?</button>` +
         `<button class="mini-btn" data-role="toggle">Inspect ${drawerOpen ? '&#9652;' : '&#9662;'}</button>` +
       `</div>` +
     `</div>` +
@@ -1415,6 +1416,17 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
     container.dataset.drawerOpen = nowOpen ? '1' : '0';
     e.target.innerHTML = nowOpen ? 'Inspect &#9652;' : 'Inspect &#9662;';
   };
+  const whyBtn = container.querySelector('[data-role="why"]');
+  if (whyBtn) {
+    const turnO68 = (thoughtInfo && thoughtInfo.organ68_observer) ? thoughtInfo.organ68_observer : null;
+    whyBtn.onclick = () => {
+      if (typeof window.inspectTurnTimeline === 'function') {
+        window.inspectTurnTimeline(turnO68);
+      } else if (typeof window.actuateStagePill === 'function') {
+        window.actuateStagePill('meta');
+      }
+    };
+  }
   const cocalRow = container.querySelector('[data-role="cocal"]');
   if (cocalRow) {
     cocalRow.querySelectorAll('.cocal-btn').forEach((btn) => {

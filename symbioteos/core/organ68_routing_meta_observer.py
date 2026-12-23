@@ -271,14 +271,21 @@ class Organ68RoutingMetaObserver:
             "law38": hyst,
             "law39_posture": "DIRECT_FLOW" if law39_suppressed_hop0 else str(law39_action),
         }
+        sw = (typed_h1 or {}).get("species_weights") or {"gpu": 0.333, "cpu": 0.333, "npu": 0.333}
+        sd_flag = bool((typed_h1 or {}).get("sentinel_dissent", False))
+        sd_note = str((typed_h1 or {}).get("sentinel_dissent_note", ""))
         flow_ribbon = {
             "h0": h0,
             "h1_class": str((typed_h1 or {}).get("h1_class", "HARMONIC")),
             "dominant_edge": str((typed_h1 or {}).get("dominant_edge", "NONE")),
             "e_pairs": {"GPU_CPU": e_gc, "GPU_NPU": e_gn, "CPU_NPU": e_cn},
+            "species_weights": sw,
+            "sentinel_dissent": sd_flag,
+            "sentinel_dissent_note": sd_note,
             "tooltip": (
                 f"Sheaf {typed_h1.get('h1_class', 'HARMONIC')} (H^0={h0:.2f}) | "
                 f"GPU-CPU={e_gc:.2f} · GPU-NPU={e_gn:.2f} · CPU-NPU={e_cn:.2f} | "
+                f"Weights G={sw.get('gpu', 0.33)}/C={sw.get('cpu', 0.33)}/N={sw.get('npu', 0.33)} | "
                 f"Route={conformal_route} · Law38={hyst['posture']}"
             ),
         }

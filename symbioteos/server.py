@@ -1442,14 +1442,10 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                 f"Law27_REFRAIN={l27.tier} ({reasoning_budget}t exact cap, Law34 entropy early-stop ON) | Mode={compute_mode}{prev_diag_ctx}]"
             )
         else:
-            # Conversational Register Guard: warm, natural human voice without reciting raw metrics or whitepaper sections!
-            reg_lbl = register_info["register"]
-            live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v40.0): Register={reg_lbl} | Status={human_status['label']} | "
-                f"Instinct={instinct_res['stance']} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
-                f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
-                f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "
-                f"Respond warmly and naturally in plain human language. If discussing your own organs or last-turn telemetry, use ONLY the verified manifest/diagnostic above; otherwise do NOT recite internal metric names.]"
+            live_ctx = self._build_tiered_guard_context(
+                reg_lbl=register_info["register"], human_label=human_status["label"], instinct_stance=instinct_res["stance"],
+                l38_act=l38_act, inquiry_res=inquiry_res, dom_hint=dom_hint, sheaf_verdict=sheaf_res.get("verdict", "HARMONIC_CONSENSUS"),
+                cal_p=cal_p, wire_hijack=wire_hijack, prev_diag_ctx=prev_diag_ctx, is_self_arch_query=is_self_arch_query, v395_pre=v395_pre,
             )
         parts = [user_message, live_ctx]
         diet_res = DynamicOrganSchemaRouter.select_schemas(

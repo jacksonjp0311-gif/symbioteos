@@ -1367,8 +1367,8 @@
   .o64-aura-pill.watch { border-color: rgba(251, 191, 36, 0.55); color: #fcd34d; }
   .o64-aura-pill.guarded { border-color: rgba(255, 46, 99, 0.68); color: #fda4af; box-shadow: 0 0 12px rgba(255, 46, 99, 0.30); }
   .bio-actuator-card {
-    position: absolute; left: 18px; bottom: 12px; z-index: 14; width: min(370px, calc(100% - 36px));
-    max-height: 238px; overflow: auto; display: none; flex-direction: column; gap: 8px;
+    position: absolute; left: 18px; bottom: 12px; z-index: 14; width: min(390px, calc(100% - 36px));
+    max-height: 298px; overflow: auto; display: none; flex-direction: column; gap: 8px;
     padding: 11px 13px; border-radius: 12px;
     background: rgba(5, 10, 24, 0.95); border: 1px solid var(--bio-border, rgba(0, 245, 196, 0.48));
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 22px var(--bio-glow, rgba(0, 245, 196, 0.2));

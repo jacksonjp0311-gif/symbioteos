@@ -1123,12 +1123,17 @@ class OrganDispatcherMixin:
         pn = v395_pre.get("paradox_noise") or {}
         h1_line = (
             f"TYPED_H1_O66(class={h1.get('h1_class', 'HARMONIC')}, edge={h1.get('dominant_edge', 'NONE')}, "
-            f"E_pairs={h1.get('pairwise_energies', {})}, H0={h1.get('h0_consensus', 1.0)}, "
+            f"E_pairs={h1.get('pairwise_energies', {})}, weights={h1.get('species_weights', {})}, H0={h1.get('h0_consensus', 1.0)}, "
             f"AI_56D_surprise={ai.get('surprise', 0.0)}, conf_route={rt.get('route_action', 'FAST_PASS')}, "
             f"paradox_noise={pn.get('kind', 'NONE')})"
         )
+        dissent_part = f" | SENTINEL_DISSENT({h1.get('sentinel_dissent_note')})" if h1.get("sentinel_dissent") else ""
         if not (is_self_arch_query or wants_container):
-            return f" | {h1_line} | {c_line}" if (pn.get("flagged") or h1.get("obstruction_active")) else f" | {h1_line}"
+            if pn.get("flagged") or h1.get("obstruction_active"):
+                return f" | {h1_line}{dissent_part} | {c_line}"
+            if h1.get("sentinel_dissent"):
+                return f" | {h1_line}{dissent_part}"
+            return ""
 
         manifest_ctx = (
             " | VERIFIED_SELF_MANIFEST_v40.0 (DO NOT misnumber organs or conflate benchmarks): "
@@ -1183,18 +1188,72 @@ class OrganDispatcherMixin:
             return new_b, f"{compute_mode} [O66 Concise]"
         return reasoning_budget, compute_mode
 
+    def _build_tiered_guard_context(
+        self,
+        *,
+        reg_lbl: str,
+        human_label: str,
+        instinct_stance: str,
+        l38_act: dict[str, Any],
+        inquiry_res: dict[str, Any],
+        dom_hint: str,
+        sheaf_verdict: str,
+        cal_p: float,
+        wire_hijack: bool,
+        prev_diag_ctx: str,
+        is_self_arch_query: bool,
+        v395_pre: dict[str, Any] | None = None,
+    ) -> str:
+        """Tiered dynamic guard: lean live-grounded pulse on calm chat; full diagnostics on audit/self-arch/tension."""
+        calm_chat = (
+            (not is_self_arch_query)
+            and (not prev_diag_ctx)
+            and (not wire_hijack)
+            and sheaf_verdict == "HARMONIC_CONSENSUS"
+            and inquiry_res.get("action") == "DIRECT_FLOW"
+        )
+        if calm_chat:
+            h1 = (v395_pre or {}).get("typed_h1") or {}
+            ep = h1.get("pairwise_energies") or {}
+            sw = h1.get("species_weights") or {}
+            hops = int(getattr(self, "hop_counter", 0))
+            rag_c = len(getattr(getattr(self, "organ65_rag", None), "chunks", []) or [])
+            return (
+                f"[GUARD v40.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
+                f"Sheaf=HARMONIC(H0={h1.get('h0_consensus', 1.0)}, E={ep}, W={sw}) | Wire=CALM | "
+                f"Merkle={hops}hops | RAG={rag_c}c | Respond warmly in plain human language; only discuss telemetry if asked.]"
+            )
+        return (
+            f"[SILENT EPISTEMIC GUARD (SymbioteOS v40.0): Register={reg_lbl} | Status={human_label} | "
+            f"Instinct={instinct_stance} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
+            f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_verdict} | CalibratedConfidence={cal_p:.2f} | "
+            f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "
+            f"Respond warmly and naturally in plain human language. If discussing your own organs or last-turn telemetry, use ONLY the verified manifest/diagnostic above; otherwise do NOT recite internal metric names.]"
+        )
+
     def _run_tri_species_screen(self, user_message: str, *, is_casual: bool = False, top_k: int = 3) -> dict[str, Any]:
-        """Run 0-MB-VRAM 3rd NPU Witness + Hybrid RAG recall with 0.71 ambient noise floor & fixture guard."""
-        ambient_floor = 0.71
+        """Run 0-MB-VRAM 3rd NPU Witness + intent-gated Hybrid RAG recall (strict 0.72 dense floor, zero BM25 bypass)."""
+        ambient_floor = 0.72
         top_cos_raw = 0.0
         suppressed_reason = ""
         try:
             rag_hits: list[dict[str, Any]] = []
             rag_block = ""
             msg_low = str(user_message or "").lower()
+            has_workspace_intent = bool(re.search(
+                r"\b(code|file|path|line|function|class|module|paper|receipt|bundle|symproof|organ\s*\d+|"
+                r"benchmark|experiment|repo|workspace|portal|index\.html|styles\.css|organism3d|app\.js|"
+                r"server\.py|http_routes|organ_dispatcher|mamba|sheaf|wireguard|venn-abers|mondrian|"
+                r"law\s*\d+|xdna|npu|vitis|rag|crucible|cymatics|golay|merkle|pegasus|speculative|"
+                r"commit|refactor|bug|patch|pytest|architecture|manifest|container_self_probe)\b",
+                msg_low,
+            ))
             allow_fixtures = any(k in msg_low for k in ("test", "crucible", "pytest", "fixture", "bucket"))
+            allow_cymatics = any(k in msg_low for k in ("cymatic", "chladni", "bessel", "standing wave", "register"))
             if is_casual or len(msg_low.strip()) < 18:
                 suppressed_reason = "Suppressed (casual/short turn; zero NPU retrieval cycles spent)"
+            elif not has_workspace_intent:
+                suppressed_reason = "Suppressed (open chat/reasoning turn; no workspace/file/paper recall intent)"
             elif not self.organ65_rag.chunks:
                 suppressed_reason = "Suppressed (Organ 65 workspace index warming up)"
             else:
@@ -1203,21 +1262,25 @@ class OrganDispatcherMixin:
                 if raw_hits:
                     top_cos_raw = max(float(h.get("dense_cos", 0.0)) for h in raw_hits)
                 filtered = []
-                skipped_fixture = False
+                skipped_noise = False
                 for h in raw_hits:
                     hp = str(h.get("path", "")).lower().replace("\\", "/")
                     if (not allow_fixtures) and (hp.startswith("tests/") or "/test_" in hp or "epistemic_crucible" in hp):
-                        skipped_fixture = True
+                        skipped_noise = True
                         continue
-                    if float(h.get("dense_cos", 0.0)) >= ambient_floor or float(h.get("bm25", 0.0)) >= 3.4:
+                    if (not allow_cymatics) and ("organ51_cymatics" in hp):
+                        skipped_noise = True
+                        continue
+                    # Strict dense cosine floor (zero BM25 bypass on ambient turns!)
+                    if float(h.get("dense_cos", 0.0)) >= ambient_floor:
                         filtered.append(h)
                 if filtered:
                     rag_hits = filtered[:max(3, int(top_k))]
                     rag_block = self.organ65_rag.format_prompt_block(rag_hits)
-                elif skipped_fixture and top_cos_raw >= ambient_floor:
-                    suppressed_reason = f"Suppressed (filtered test/crucible fixture noise at cos={top_cos_raw:.2f} on non-test turn)"
+                elif skipped_noise and top_cos_raw >= ambient_floor:
+                    suppressed_reason = f"Suppressed (filtered fixture/cymatics phrase noise at cos={top_cos_raw:.2f})"
                 else:
-                    suppressed_reason = f"Suppressed (top cos {top_cos_raw:.2f} < {ambient_floor:.2f} ambient noise floor)"
+                    suppressed_reason = f"Suppressed (top cos {top_cos_raw:.2f} < {ambient_floor:.2f} strict dense floor)"
             wit = self.organ65_witness.screen_input(
                 user_message,
                 source="user_prompt",

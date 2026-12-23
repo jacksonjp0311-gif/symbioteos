@@ -122,6 +122,10 @@ class Organ68RoutingMetaObserver:
         is_formal: bool,
         preflight: dict[str, Any] | None,
         turn_sha: str,
+        agree_js: float | None = None,
+        mean_entropy_bits: float | None = None,
+        sheaf_energy: float | None = None,
+        ssm_shift: float | None = None,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         self.turns_observed += 1
@@ -226,7 +230,7 @@ class Organ68RoutingMetaObserver:
                 "detail": "Generated from local model weights without an explicit deterministic organ receipt.",
             }
 
-        # 7. Update E-Pair Sheaf Trajectory & Check Multi-Turn Drift
+        # 7. Update E-Pair Sheaf & 4-Channel Telemetry Trajectory & Check Multi-Turn Drift
         point = {
             "t": self.turns_observed,
             "ts": time.strftime("%H:%M:%S"),
@@ -234,6 +238,10 @@ class Organ68RoutingMetaObserver:
             "gpu_npu": e_gn,
             "cpu_npu": e_cn,
             "h0": h0,
+            "agree": round(float(agree_js if agree_js is not None else h0), 4),
+            "entropy_bits": round(float(mean_entropy_bits if mean_entropy_bits is not None else 0.0), 4),
+            "sheaf_e": round(float(sheaf_energy if sheaf_energy is not None else max(e_gc, e_gn, e_cn)), 4),
+            "ssm_shift": round(float(ssm_shift if ssm_shift is not None else 0.0), 4),
             "raw_p": round(float(raw_p), 4),
             "cal_p": round(float(cal_p), 4),
             "gap": round(float(raw_p) - float(cal_p), 4),
@@ -348,7 +356,7 @@ class Organ68RoutingMetaObserver:
             "routing_weights": dict(self.routing_weights),
             "last_timeline": self.last_timeline,
             "drift_alert": self.last_drift_alert,
-            "e_pair_trajectory": self.e_pair_trajectory[-16:],
+            "e_pair_trajectory": self.e_pair_trajectory[-28:],
         }
 
     def format_audit_summary(self) -> str:

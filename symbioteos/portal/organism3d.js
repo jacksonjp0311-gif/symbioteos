@@ -196,6 +196,8 @@ const bioState = {
   waveEntropy: [],
   waveHistory: [],
   waveLiveEnt: [],
+  waveLiveTurn: null,
+  lastWaveSig: '',
   waveHoverIdx: -1,
   waveSoloLane: null,
   // v25.0 Organ 50 CORTEX Live 48-Layer X-Ray & Per-Token Logprob Entropy MRI state
@@ -2359,81 +2361,95 @@ function _syncWaveLegendValues() {
 
 function _hydrateBioWaves(d, sh) {
   const clamp01 = (v) => Math.max(0.0, Math.min(1.0, Number.isFinite(v) ? v : 0.0));
-  const th = Array.isArray(d?.turn_history) ? d.turn_history : null;
-  const o68 = d?.organ68_observer || bioState.lastMetaSnap || null;
+  const th = Array.isArray(d?.turn_history) ? d.turn_history : (Array.isArray(latestStatus?.turn_history) ? latestStatus.turn_history : []);
+  const o68 = d?.organ68_observer || bioState.lastMetaSnap || latestStatus?.organ68_observer || null;
   const epTraj = Array.isArray(o68?.e_pair_trajectory) ? o68.e_pair_trajectory : [];
 
-  // 1. Hydrate from richest real trajectory (turn_history vs persistent Organ 68 e_pair_trajectory)
-  if (th && th.length >= Math.max(2, epTraj.length)) {
-    const pts = th.slice(-28).map((row, idx) => {
-      const agr = clamp01(Number(row.graded_agree ?? row.p_correct ?? 0.92));
-      const entRaw = Number(row.token_mri?.mean_entropy_bits ?? 0.25);
-      const ent = clamp01(entRaw / 2.6);
-      const epMatch = epTraj.length ? epTraj[Math.min(epTraj.length - 1, Math.floor((idx / Math.max(1, th.slice(-28).length - 1)) * (epTraj.length - 1)))] : null;
-      const sheafRaw = epMatch
-        ? Math.max(Number(epMatch.gpu_cpu || 0), Number(epMatch.cpu_npu || 0), Number(epMatch.gpu_npu || 0))
-        : (row.state === 'RED' ? 0.78 : (row.state === 'YELLOW' ? 0.42 : 0.14));
-      const driftRaw = Number(row.ssm_shift ?? 0.12);
-      return {
-        label: row.ts ? `T#${row.turn ?? (idx + 1)} ${row.ts}` : `Turn #${row.turn ?? (idx + 1)}`,
-        agree: agr,
-        entropy: ent,
-        sheaf: clamp01(sheafRaw),
-        drift: clamp01(driftRaw),
-        rawEntropy: entRaw,
-        rawSheaf: sheafRaw,
-        rawDrift: driftRaw,
-      };
-    });
-    bioState.waveHistory = pts;
-    const latest = th[th.length - 1];
-    if (latest) {
-      if (latest.graded_agree != null) bioState.agreeJs = Number(latest.graded_agree);
-      if (latest.cross_state) bioState.crossState = String(latest.cross_state);
-      if (latest.ssm_shift != null) bioState.ssmShift = Number(latest.ssm_shift);
-    }
-  } else if (epTraj.length && bioState.waveHistory.length < epTraj.length) {
-    bioState.waveHistory = epTraj.slice(-28).map((p, idx) => {
-      const agr = clamp01(Number(p.h0 ?? 0.90));
-      const shR = Math.max(Number(p.gpu_cpu || 0), Number(p.cpu_npu || 0), Number(p.gpu_npu || 0));
-      const drR = Math.max(0.0, Math.abs(Number(p.gap || 0)));
-      const entR = Number(bioState.tokenMriSummary?.mean_entropy_bits ?? 0.28);
-      return {
-        label: p.ts ? `T#${p.t ?? (idx + 1)} ${p.ts}` : `Turn #${p.t ?? (idx + 1)}`,
-        agree: agr,
-        entropy: clamp01(entR / 2.6),
-        sheaf: clamp01(shR),
-        drift: clamp01(drR * 1.6),
-        rawEntropy: entR,
-        rawSheaf: shR,
-        rawDrift: drR,
-      };
-    });
-    const lastEp = epTraj[epTraj.length - 1];
-    if (lastEp) {
-      if (lastEp.h0 != null) bioState.agreeJs = clamp01(Number(lastEp.h0));
-      const vStr = String(lastEp.verdict || '');
-      if (vStr === 'H1_OBSTRUCTION') bioState.crossState = 'DIVERGED';
-      else if (vStr === 'MILD_SHEAF_TENSION') bioState.crossState = 'TENSION';
-      else if (vStr === 'HARMONIC_CONSENSUS') bioState.crossState = 'CONVERGED';
-    }
-  } else if (d?.sense || sh) {
-    // Live incremental turn sample
+  // Map turn_history by short sha so legacy e_pair_trajectory points pick up exact graded_agree / entropy / ssm_shift
+  const thBySha = new Map();
+  th.forEach((row) => { if (row && row.sha) thBySha.set(String(row.sha).slice(0, 12), row); });
+
+  // 1. Live turn Sense pre-flight (meta event, before done seals organ68): update live preview without duplicating history!
+  if (d?.sense && !d?.organ68_observer) {
     const shE = Number(sh?.sheaf_energy ?? bioState.sheafEnergy ?? 0);
-    const shNorm = clamp01(shE / 2.2);
-    const entRaw = Number(d?.token_mri_summary?.mean_entropy_bits ?? bioState.tokenLastH ?? 0.24);
     const drRaw = Number(d?.sense?.mamba130m?.ssm_shift ?? bioState.ssmShift ?? 0.12);
-    bioState.waveHistory.push({
-      label: `Turn #${bioState.waveHistory.length + 1}`,
-      agree: clamp01(bioState.agreeJs),
-      entropy: clamp01(entRaw / 2.6),
-      sheaf: shNorm,
-      drift: clamp01(Math.max(drRaw, bioState.law33E / Math.max(1, bioState.law33Ville))),
-      rawEntropy: entRaw,
+    bioState.waveLiveTurn = {
+      agree: clamp01(Number(d.sense.graded_agree ?? bioState.agreeJs ?? 0.92)),
+      sheaf: clamp01(shE / 2.2),
+      drift: clamp01(drRaw),
       rawSheaf: shE,
       rawDrift: drRaw,
-    });
-    if (bioState.waveHistory.length > 32) bioState.waveHistory.shift();
+    };
+    _syncWaveLegendValues();
+    return;
+  }
+
+  // 2. Seal completed turn OR hydrate from persistent Organ 68 trajectory (signature-tracked: NEVER freezes at 16!)
+  if (epTraj.length > 0) {
+    const tail = epTraj[epTraj.length - 1];
+    const sig = `ep:${epTraj.length}:${tail?.t ?? 0}:${tail?.sha ?? ''}:${th.length}`;
+    if (sig !== bioState.lastWaveSig) {
+      bioState.lastWaveSig = sig;
+      bioState.waveLiveTurn = null;
+      bioState.waveHistory = epTraj.slice(-28).map((p, idx) => {
+        const tm = p.sha ? thBySha.get(String(p.sha).slice(0, 12)) : null;
+        const maxEp = Math.max(Number(p.gpu_cpu || 0), Number(p.cpu_npu || 0), Number(p.gpu_npu || 0));
+        const agr = clamp01(Number(p.agree ?? tm?.graded_agree ?? p.h0 ?? 0.90));
+        const shRaw = Number(p.sheaf_e != null ? p.sheaf_e : maxEp);
+        const shNorm = p.sheaf_e != null ? clamp01(shRaw / 2.2) : clamp01(shRaw);
+        const drRaw = Number(p.ssm_shift ?? tm?.ssm_shift ?? Math.abs(Number(p.gap || 0)));
+        const drNorm = clamp01(drRaw);
+        const entRaw = Number(
+          p.entropy_bits != null
+            ? p.entropy_bits
+            : (tm?.token_mri?.mean_entropy_bits != null
+                ? tm.token_mri.mean_entropy_bits
+                : Math.min(1.6, 0.14 + maxEp * 0.55 + Math.abs(Number(p.gap || 0)) * 0.65))
+        );
+        return {
+          label: p.ts ? `T#${p.t ?? (idx + 1)} ${p.ts}` : `Turn #${p.t ?? (idx + 1)}`,
+          agree: agr,
+          entropy: clamp01(entRaw / 2.5),
+          sheaf: shNorm,
+          drift: drNorm,
+          rawEntropy: entRaw,
+          rawSheaf: shRaw,
+          rawDrift: drRaw,
+        };
+      });
+      const lastEp = epTraj[epTraj.length - 1];
+      const lastPt = bioState.waveHistory[bioState.waveHistory.length - 1];
+      if (lastPt) bioState.agreeJs = lastPt.agree;
+      if (lastEp) {
+        const vStr = String(lastEp.verdict || '');
+        if (vStr === 'H1_OBSTRUCTION') bioState.crossState = 'DIVERGED';
+        else if (vStr === 'MILD_SHEAF_TENSION') bioState.crossState = 'TENSION';
+        else if (vStr === 'HARMONIC_CONSENSUS') bioState.crossState = 'CONVERGED';
+      }
+    }
+  } else if (th.length > 0) {
+    const tail = th[th.length - 1];
+    const sig = `th:${th.length}:${tail?.turn ?? 0}:${tail?.sha ?? ''}`;
+    if (sig !== bioState.lastWaveSig) {
+      bioState.lastWaveSig = sig;
+      bioState.waveLiveTurn = null;
+      bioState.waveHistory = th.slice(-28).map((row, idx) => {
+        const agr = clamp01(Number(row.graded_agree ?? row.p_correct ?? 0.92));
+        const entRaw = Number(row.token_mri?.mean_entropy_bits ?? 0.25);
+        const shRaw = row.state === 'RED' ? 1.4 : (row.state === 'YELLOW' ? 0.65 : 0.18);
+        const drRaw = Number(row.ssm_shift ?? 0.12);
+        return {
+          label: row.ts ? `T#${row.turn ?? (idx + 1)} ${row.ts}` : `Turn #${row.turn ?? (idx + 1)}`,
+          agree: agr,
+          entropy: clamp01(entRaw / 2.5),
+          sheaf: clamp01(shRaw / 2.2),
+          drift: clamp01(drRaw),
+          rawEntropy: entRaw,
+          rawSheaf: shRaw,
+          rawDrift: drRaw,
+        };
+      });
+    }
   }
   bioState.waveAgree = bioState.waveHistory.map((p) => p.agree);
   bioState.waveEntropy = bioState.waveHistory.map((p) => p.entropy);
@@ -2441,6 +2457,13 @@ function _hydrateBioWaves(d, sh) {
   bioState.waveLaw33 = bioState.waveHistory.map((p) => p.drift);
   _syncWaveLegendValues();
 }
+
+window.addEventListener('keydown', (ev) => {
+  if ((ev.key === 'F5') || ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'r')) {
+    ev.preventDefault();
+    window.location.reload();
+  }
+});
 
 (function _initBioWaveInteractions() {
   const cv = document.getElementById('bioWaveCanvas');
@@ -2535,7 +2558,19 @@ function drawBioWaveform(t) {
   }
   ctx.restore();
 
-  const hist = bioState.waveHistory;
+  const liveEntCur = bioState.waveLiveEnt.length ? bioState.waveLiveEnt[bioState.waveLiveEnt.length - 1] : (bioState.waveHistory.length ? bioState.waveHistory[bioState.waveHistory.length - 1].entropy : 0.12);
+  const hist = bioState.waveLiveTurn
+    ? [...bioState.waveHistory, {
+        label: 'LIVE TURN',
+        agree: bioState.waveLiveTurn.agree,
+        entropy: liveEntCur,
+        sheaf: bioState.waveLiveTurn.sheaf,
+        drift: bioState.waveLiveTurn.drift,
+        rawEntropy: liveEntCur * 2.5,
+        rawSheaf: bioState.waveLiveTurn.rawSheaf,
+        rawDrift: bioState.waveLiveTurn.rawDrift,
+      }]
+    : bioState.waveHistory;
   const n = hist.length;
   if (n === 0) {
     ctx.font = '10px ui-monospace, Consolas, monospace';
@@ -2555,13 +2590,24 @@ function drawBioWaveform(t) {
     { key: 'agree',   label: 'AGR', color: '#00f5c4', rgb: [0, 245, 196],   vals: hist.map((p) => p.agree),   fmt: (p) => `${Math.round(p.agree * 100)}%` },
   ];
 
-  // If streaming live tokens, overlay live token entropy directly onto the Entropy trace
-  if (isStreaming && bioState.waveLiveEnt.length >= 2) {
-    const entLane = lanes.find((l) => l.key === 'entropy');
-    if (entLane) {
-      entLane.liveOverride = bioState.waveLiveEnt;
-    }
+  // If streaming live tokens, append live token cadence/entropy samples smoothly and show LIVE mode pill
+  const liveMode = Boolean(isStreaming);
+  if (liveMode && bioState.waveLiveEnt.length < 4 && bioState.fluidTokS > 0) {
+    const cadH = Math.max(0.06, Math.min(0.85, 0.14 + Math.sin(t * 6.5) * 0.04 + (bioState.fluidEntropy || 0) / 2.5));
+    bioState.waveLiveEnt.push(cadH);
+    if (bioState.waveLiveEnt.length > 48) bioState.waveLiveEnt.shift();
   }
+  if (liveMode && bioState.waveLiveEnt.length >= 2) {
+    const entLane = lanes.find((l) => l.key === 'entropy');
+    if (entLane) entLane.liveOverride = bioState.waveLiveEnt;
+  }
+  ctx.save();
+  ctx.font = '8.5px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = liveMode ? '#00f5c4' : 'rgba(148, 163, 184, 0.58)';
+  ctx.fillText(liveMode ? `LIVE STREAM · ${bioState.waveLiveEnt.length}t` : `TELEMETRY · ${n} TURNS`, padL + 4, 3);
+  ctx.restore();
 
   const solo = bioState.waveSoloLane;
   const rightBadges = [];

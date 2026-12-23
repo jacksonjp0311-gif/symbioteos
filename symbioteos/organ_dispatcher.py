@@ -1045,6 +1045,9 @@ class OrganDispatcherMixin:
         law39_suppressed_hop0: bool = False,
         mti_interrupted: bool = False,
         is_formal: bool = False,
+        agree_js: float | None = None,
+        mean_entropy_bits: float | None = None,
+        ssm_shift: float | None = None,
     ) -> dict[str, Any]:
         """Execute Organ 66 Closed-Loop Critic audit + Organ 67 verdict + Organ 68 Routing Meta-Observer timeline."""
         wit_alert = bool(((npu_screen or {}).get("witness") or {}).get("injection_alert", False))
@@ -1095,6 +1098,10 @@ class OrganDispatcherMixin:
                 is_formal=bool(is_formal),
                 preflight=pf_snap,
                 turn_sha=turn_sha,
+                agree_js=agree_js,
+                mean_entropy_bits=mean_entropy_bits,
+                sheaf_energy=float((sheaf_res or {}).get("sheaf_energy", 0.0)),
+                ssm_shift=ssm_shift,
             )
             post["organ68_observer"] = self.organ68_observer.snapshot()
         self.last_v395_post = post

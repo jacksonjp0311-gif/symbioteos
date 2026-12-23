@@ -2337,6 +2337,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             claim_contradictions=int(claim_audit.get("contradiction_count", 0)), npu_screen=npu_screen, l38_act=l38_act,
             inquiry_res=inquiry_res, law39_suppressed_hop0=law39_suppressed_hop0, mti_interrupted=bool(law35_ctrl.interrupted),
             is_formal=is_formal_domain, sense_ms=float(sense.get("sense_ms", 0.0)), lat_ms=lat_ms, turn_sha=turn_hash,
+            agree_js=float(sense.get("graded_agree", 1.0)), mean_entropy_bits=float(tok_summary.get("mean_entropy_bits", 0.0)), ssm_shift=float(ssm_sh),
         )
         turn_entry["p_correct"] = float(v395_post.get("adjusted_cal_p", turn_entry.get("p_correct", cal_p)))
         if v395_post.get("modulation_addendum"):

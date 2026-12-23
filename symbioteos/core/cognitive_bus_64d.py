@@ -212,12 +212,12 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v39.5), a Hardened Glass-Box Tri-Species Cognitive OS built by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v40.0), a Hardened Glass-Box Tri-Species Cognitive OS built by James Jackson on ROG Flow Z13 "
     "(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA). Three orthogonal silicon species run together: "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (35B/3B-active MoE, k=8 exclusive GPU via llama-server, -c 16384, live token-entropy MRI, Laws 26-39), "
     "(2) air-gapped CPU AVX-512 BF16 Mamba-370M sentinel (48L, L2 fast scan, 0 MB GPU VRAM), and "
     "(3) 50 TOPS AMD XDNA 2 NPU sidecar (VitisAI AIE2P + Organ 65 Hybrid RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-    "unified by Conformal WireGuard, Mondrian Venn-Abers, Typed H^1 Sheaf, Organs 43-67 (including O66 Closed-Loop Critic/Active-Inference Surprise/State Trace Observatory and O67 Structured Container Probe), "
+    "unified by Conformal WireGuard, Mondrian Venn-Abers, Typed H^1 Sheaf, Organs 43-68 (O66 Closed-Loop Critic, O67 Container Probe, O68 Routing Meta-Observer), "
     "exact math/logic organs, Creative Studio organs, and jailed PEGASUS tools.\n\n"
     "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm, clear human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
@@ -379,6 +379,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("AUDIT", "WORKSPACE"),
         schema_line='  - `<organ_call name="Organ67_ContainerProbe">status</organ_call>` (Organ 67 Structured Container & Runtime Probe: bare-metal vs container, UI shell mode, loopback jail, PID/RSS/uptime & substrate liveness, 0 MB VRAM)',
     ),
+    ToolSchemaEntry(
+        name="Organ68_RoutingMetaObserver",
+        category="AUDIT",
+        keywords=("meta observer", "meta-observer", "routing observer", "decision timeline", "suppressed", "e-pair", "sheaf trajectory", "calibration dial", "provenance", "organ 68", "organ68"),
+        domains=("AUDIT",),
+        schema_line='  - `<organ_call name="Organ68_RoutingMetaObserver">status</organ_call>` (Organ 68 Routing Meta-Observer & Decision Timeline: fired/suppressed organ rationale, E-pair drift trajectory, Law 38 hysteresis & adaptive routing weights, 0 MB VRAM)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",
@@ -426,9 +433,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Pegasus_ReadText",
         category="AGENTIC",
-        keywords=("read file", "open file", "inspect file", "source code", "line", "module", "file", "workspace", "pegasus", "codebase", "read"),
+        keywords=("read file", "open file", "inspect file", "source code", "ui code", "portal", "index.html", "styles.css", "organism3d", "app.js", "line", "module", "file", "workspace", "pegasus", "codebase", "read"),
         domains=("CODE", "WORKSPACE"),
-        schema_line='  - `<organ_call name="Pegasus_ReadText">{"path":"symbioteos/server.py","start_line":1,"end_line":80}</organ_call>` (jailed exact line-ranged read with SHA-256 receipt)',
+        schema_line='  - `<organ_call name="Pegasus_ReadText">{"path":"symbioteos/portal/index.html","start_line":1,"end_line":80}</organ_call>` (jailed exact line-ranged read with SHA-256 receipt; portal UI lives in symbioteos/portal/{index.html,styles.css,organism3d.js,app.js})',
     ),
     ToolSchemaEntry(
         name="Pegasus_SearchText",

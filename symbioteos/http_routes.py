@@ -219,7 +219,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "39.5",
+                    "version": "40.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -250,6 +250,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ66_critic": engine.organ66_critic.snapshot(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=False),
                     "state_observatory": engine.organ66_critic.observatory.snapshot(),
+                    "organ68_observer": engine.organ68_observer.snapshot(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
@@ -488,7 +489,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/npu/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "39.5",
+                    "version": "40.0",
                     "xdna2_npu": engine.xdna2_npu.status_snapshot(),
                     "organ65_rag": engine.organ65_rag.snapshot(),
                     "organ65_witness": engine.organ65_witness.snapshot(),
@@ -504,14 +505,40 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/observatory/trace":
                 self._send_json(200, engine.organ66_critic.observatory.snapshot())
                 return
+            if self.path == "/api/meta/observer":
+                self._send_json(200, engine.organ68_observer.snapshot())
+                return
+            if self.path == "/api/ovip/bundles":
+                rdir = REPO / "receipts"
+                items = []
+                if rdir.is_dir():
+                    for p in sorted(rdir.glob("*.symproof.json")):
+                        try:
+                            obj = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+                            items.append({
+                                "filename": p.name,
+                                "title": str(obj.get("title", p.stem))[:120],
+                                "author": str(obj.get("author", "SymbioteOS"))[:60],
+                                "created_utc": str(obj.get("created_utc", "")),
+                                "claims_count": len(obj.get("claims") or []),
+                                "checks_count": len(obj.get("deterministic_checks") or []),
+                                "merkle_root": str(obj.get("merkle_root", ""))[:16],
+                                "bundle_sha256": str(obj.get("bundle_sha256", ""))[:16],
+                                "size_bytes": p.stat().st_size,
+                            })
+                        except Exception:
+                            items.append({"filename": p.name, "title": p.stem, "error": "unreadable"})
+                self._send_json(200, {"ok": True, "count": len(items), "bundles": list(reversed(items))})
+                return
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "39.5",
+                    "version": "40.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
                     "state_observatory": engine.organ66_critic.observatory.snapshot(),
+                    "organ68_observer": engine.organ68_observer.snapshot(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
                     "missions": engine.organ58_missions.snapshot(),
@@ -903,8 +930,59 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/ovip/verify":
                 try:
                     b = _read_json()
+                    rdir = REPO / "receipts"
+                    if b.get("verify_all"):
+                        results = []
+                        tot_checks = 0
+                        passed_bundles = 0
+                        for p in sorted(rdir.glob("*.symproof.json")):
+                            raw_b = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+                            vr = SymProofBundle.verify(raw_b, replay_checks=True)
+                            ok_b = bool(vr.get("ok") and vr.get("sha256_valid"))
+                            if ok_b:
+                                passed_bundles += 1
+                            cp = int(vr.get("deterministic_replays_passed", 0))
+                            ct = int(vr.get("deterministic_replays_total", 0))
+                            tot_checks += cp
+                            results.append({
+                                "filename": p.name,
+                                "title": str(raw_b.get("title", p.stem))[:96],
+                                "ok": ok_b,
+                                "sha256_valid": bool(vr.get("sha256_valid")),
+                                "deterministic_replays_passed": cp,
+                                "deterministic_replays_total": ct,
+                                "bundle_sha256": str(raw_b.get("bundle_sha256", ""))[:16],
+                            })
+                        self._send_json(200, {
+                            "ok": True,
+                            "verify_all": True,
+                            "bundles_total": len(results),
+                            "bundles_passed": passed_bundles,
+                            "checks_passed_total": tot_checks,
+                            "results": list(reversed(results)),
+                        })
+                        return
+                    if isinstance(b.get("filename"), str) and b["filename"].strip():
+                        fn = b["filename"].strip()
+                        if not fn.endswith(".symproof.json") or "/" in fn or "\\" in fn:
+                            self._send_json(400, {"ok": False, "error": "invalid .symproof.json filename"})
+                            return
+                        target = safe_resolve_under(rdir, fn)
+                        if not target.is_file():
+                            self._send_json(404, {"ok": False, "error": f"bundle not found: {fn}"})
+                            return
+                        bundle = json.loads(target.read_text(encoding="utf-8", errors="replace"))
+                        vr = SymProofBundle.verify(bundle, replay_checks=True)
+                        vr["filename"] = fn
+                        vr["title"] = str(bundle.get("title", fn))
+                        vr["claims"] = bundle.get("claims") or []
+                        self._send_json(200, vr)
+                        return
                     bundle = b.get("bundle", b)
-                    self._send_json(200, SymProofBundle.verify(bundle, replay_checks=True))
+                    vr = SymProofBundle.verify(bundle, replay_checks=True)
+                    vr["title"] = str(bundle.get("title", "Uploaded .symproof.json")) if isinstance(bundle, dict) else "Uploaded"
+                    vr["claims"] = (bundle.get("claims") or []) if isinstance(bundle, dict) else []
+                    self._send_json(200, vr)
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return

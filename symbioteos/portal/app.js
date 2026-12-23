@@ -630,6 +630,9 @@ function syncAllTabs(d) {
       container_probe: d.container_probe,
     });
   }
+  if (window.OrganismEventBus && d.organ68_observer) {
+    window.OrganismEventBus.emit('bio:meta_observer', d.organ68_observer);
+  }
   if (typeof d.dag_hops === 'number') {
     document.getElementById('tabDagCount').textContent = d.dag_hops;
     document.getElementById('memHopsPill').textContent = `${d.dag_hops} hops`;
@@ -2304,6 +2307,9 @@ async function sendMessage() {
               container_probe: payload.container_probe,
             });
           }
+          if (window.OrganismEventBus && payload.organ68_observer) {
+            window.OrganismEventBus.emit('bio:meta_observer', payload.organ68_observer);
+          }
           foldCogBuffer();
           if (cogBox && cogTitle) {
             const sec = Math.max(0.1, (Number(payload.latency_ms || 0) / 1000) || ((performance.now() - thinkStartMs) / 1000)).toFixed(1);
@@ -2742,12 +2748,17 @@ async function runSleepConsolidation() {
   } finally { btn.disabled = false; btn.textContent = 'Run Law 19 Sleep Consolidation'; }
 }
 
-/* ---------- Tab 7 (v10-v14): Glass-Box X-Ray, Memory Palace, Debate Swarm & OVIP ---------- */
+/* ---------- Tab 7 (v10-v40): Glass-Box X-Ray, Memory Palace & OVIP Verification Workbench ---------- */
 async function loadXrayTab() {
   try {
-    const [rAt, rPal] = await Promise.all([fetch('/api/xray/atlas'), fetch('/api/palace/summary')]);
+    const [rAt, rPal, rOvip] = await Promise.all([
+      fetch('/api/xray/atlas'),
+      fetch('/api/palace/summary'),
+      fetch('/api/ovip/bundles'),
+    ]);
     const at = await rAt.json();
     const pal = await rPal.json();
+    const ov = await rOvip.json();
     const body = document.getElementById('xrAtlasBody');
     if (body) {
       const models = Array.isArray(at.atlas_models) ? at.atlas_models : (Array.isArray(at.models) ? at.models : []);
@@ -2779,11 +2790,109 @@ async function loadXrayTab() {
       });
       body.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="6" class="empty-note">No atlas rows found.</td></tr>';
     }
+    const ob = document.getElementById('ovipBundlesBody');
+    if (ob && ov && ov.ok) {
+      const list = Array.isArray(ov.bundles) ? ov.bundles : [];
+      ob.innerHTML = list.length ? list.map((b) =>
+        `<tr>` +
+          `<td><code>${escHtml(b.filename)}</code></td>` +
+          `<td>${escHtml(b.title || b.filename)}</td>` +
+          `<td>${b.claims_count ?? 0}</td>` +
+          `<td>${b.checks_count ?? 0}</td>` +
+          `<td><code>${escHtml(b.bundle_sha256 || '--')}</code></td>` +
+          `<td><button type="button" class="ghost-btn" data-ovip-file="${escHtml(b.filename)}" style="padding:3px 9px;font-size:10.5px">Verify &amp; Replay</button></td>` +
+        `</tr>`
+      ).join('') : '<tr><td colspan="6" class="empty-note">No .symproof.json bundles found in receipts/.</td></tr>';
+      ob.querySelectorAll('[data-ovip-file]').forEach((btn) => {
+        btn.addEventListener('click', () => verifyOvipBundleByName(btn.dataset.ovipFile || ''));
+      });
+    }
     if (pal && pal.ok) {
       syncAllTabs({ memory_palace: pal.summary });
       renderPalaceNodes(pal.nodes || []);
     }
   } catch (_) {}
+}
+
+async function verifyOvipBundleByName(filename) {
+  const out = document.getElementById('ovipOut');
+  if (out) out.innerHTML = `<div class="thinking"><div class="spinner"></div>Replaying deterministic Organ 16 checks for ${escHtml(filename)}...</div>`;
+  try {
+    const r = await fetch('/api/ovip/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename }),
+    });
+    const d = await r.json();
+    const ok = Boolean(d.ok && d.sha256_valid);
+    const claimsHtml = (d.claims || []).map((c) =>
+      `<div style="margin-top:3px"><span class="pill ${c.label === 'EXACT' ? 'GREEN' : 'SPEED'}">${escHtml(c.label || 'CLAIM')}</span> ${escHtml(c.statement || '')}</div>`
+    ).join('');
+    if (out) {
+      out.innerHTML =
+        `<div class="timeline-item kind-${ok ? 'ORGAN' : 'ERROR'}" style="display:block">` +
+          `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">` +
+            `<strong>${escHtml(d.title || filename)}</strong>` +
+            `<span class="pill ${ok ? 'GREEN' : 'RED'}">${ok ? 'VERIFIED' : 'INVALID'} · ${d.deterministic_replays_passed ?? 0}/${d.deterministic_replays_total ?? 0} REPLAYS PASS</span>` +
+          `</div>` +
+          `<div style="color:var(--muted);margin-top:4px;font-size:11px">SHA256: ${escHtml(String(d.bundle_sha256 || '').slice(0, 24))} · Tamper Check: ${d.sha256_valid ? 'INTACT' : 'MISMATCH'}</div>` +
+          claimsHtml +
+        `</div>`;
+    }
+  } catch (e) {
+    if (out) out.innerHTML = `<div style="color:#fca5a5">Verify error: ${escHtml(e.message || 'failed')}</div>`;
+  }
+}
+
+async function replayAllOvipBundles() {
+  const out = document.getElementById('ovipOut');
+  const btn = document.getElementById('btnOvipReplayAll');
+  if (btn) btn.disabled = true;
+  if (out) out.innerHTML = `<div class="thinking"><div class="spinner"></div>Replaying all sealed .symproof.json bundles in CPU AST sandbox (0 MB VRAM)...</div>`;
+  try {
+    const r = await fetch('/api/ovip/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ verify_all: true }),
+    });
+    const d = await r.json();
+    const allOk = d.ok && d.bundles_passed === d.bundles_total;
+    if (out) {
+      out.innerHTML =
+        `<div class="timeline-item kind-ORGAN" style="display:block">` +
+          `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">` +
+            `<strong>OVIP Full Corpus Verification Replay</strong>` +
+            `<span class="pill ${allOk ? 'GREEN' : 'YELLOW'}">${d.bundles_passed ?? 0}/${d.bundles_total ?? 0} BUNDLES PASS · ${d.checks_passed_total ?? 0} DETERMINISTIC REPLAYS</span>` +
+          `</div>` +
+          `<div style="color:var(--muted);margin-top:4px;font-size:11px">Every SHA-256 hash and AST-sandboxed Organ 16 check re-executed live on CPU with 0.0 MB GPU VRAM.</div>` +
+        `</div>`;
+    }
+  } catch (e) {
+    if (out) out.innerHTML = `<div style="color:#fca5a5">Replay error: ${escHtml(e.message || 'failed')}</div>`;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function handleOvipFileUpload(files) {
+  if (!files || !files.length) return;
+  const out = document.getElementById('ovipOut');
+  try {
+    const txt = await files[0].text();
+    const obj = JSON.parse(txt);
+    const r = await fetch('/api/ovip/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bundle: obj }),
+    });
+    const d = await r.json();
+    const ok = Boolean(d.ok && d.sha256_valid);
+    if (out) {
+      out.innerHTML =
+        `<div class="timeline-item kind-${ok ? 'ORGAN' : 'ERROR'}" style="display:block">` +
+          `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>Uploaded: ${escHtml(files[0].name)}</strong><span class="pill ${ok ? 'GREEN' : 'RED'}">${ok ? 'VERIFIED' : 'TAMPERED/INVALID'} · ${d.deterministic_replays_passed ?? 0}/${d.deterministic_replays_total ?? 0} REPLAYS</span></div>` +
+        `</div>`;
+    }
+  } catch (e) {
+    if (out) out.innerHTML = `<div style="color:#fca5a5">Upload parse error: ${escHtml(e.message || 'invalid JSON')}</div>`;
+  }
 }
 
 function renderPalaceNodes(nodes) {
@@ -3297,12 +3406,14 @@ async function refreshPulseLens() {
     const wh65 = d.whisper_stt || {};
     const o66 = d.organ66_critic || {};
     const c67 = d.container_probe || {};
+    const o68 = d.organ68_observer || {};
     const obs = d.state_observatory || o66.observatory || {};
     if (window.OrganismEventBus) {
       if (d.organ63_governor) window.OrganismEventBus.emit('bio:governor_pulse', d.organ63_governor);
       if (d.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', d.organ64_probe);
       if (d.xdna2_npu) window.OrganismEventBus.emit('bio:npu_pulse', { xdna2_npu: npu, organ65_rag: rag65, organ65_witness: wit65, whisper_stt: wh65, pulse: 0.55 });
       if (d.organ66_critic || d.container_probe) window.OrganismEventBus.emit('bio:critic_pulse', { organ66_critic: o66, container_probe: c67 });
+      if (d.organ68_observer) window.OrganismEventBus.emit('bio:meta_observer', o68);
     }
     const o63Pf = o63.last_preflight_ms || {};
     const fm = d.fast_mamba_scan || {};
@@ -3340,7 +3451,22 @@ async function refreshPulseLens() {
     const topObsHtml = (obs.top_organs || []).slice(0, 5).map((r) =>
       `<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:#cbd5e1"><span>${escHtml(r.organ)}</span><span>${r.fires}x · ${Math.round((r.utility_rate || 0) * 100)}% util · ${r.avg_ms}ms</span></div>`
     ).join('') || `<div style="color:var(--muted);font-size:10.5px">Tracing organ activations across turns...</div>`;
+    const o68Lt = o68.last_timeline || {};
+    const o68Prov = o68Lt.provenance || {};
+    const o68Dr = o68.drift_alert || {};
+    const o68Dial = o68Lt.calibration_dial || {};
+    const o68FiredHtml = (o68Lt.fired || []).slice(0, 4).map((x) =>
+      `<div style="font-family:var(--mono);font-size:10px;color:#86efac">+ ${escHtml(x.organ)}: <span style="color:#cbd5e1">${escHtml(x.why || '')}</span></div>`
+    ).join('') || `<div style="color:var(--muted);font-size:10px">Send a turn to record fired organ rationale.</div>`;
+    const o68SuppHtml = (o68Lt.suppressed || []).slice(0, 3).map((x) =>
+      `<div style="font-family:var(--mono);font-size:10px;color:#94a3b8">- ${escHtml(x.organ)}: ${escHtml(x.why || '')}</div>`
+    ).join('');
     body.innerHTML =
+      `<div class="pulse-card">` +
+        `<h4><span>Organ 68 Routing Meta-Observer &amp; Decision Timeline</span><span class="pill ${o68Dr.active ? 'RED' : 'GREEN'}">${o68Dr.active ? escHtml(o68Dr.pair || 'DRIFT') : escHtml(o68Prov.kind || 'CALM')}</span></h4>` +
+        `<div>Turns: <strong>${o68.turns_observed ?? 0}</strong> | Efficiency: <strong>${o68Lt.routing_efficiency ?? 1.0}</strong> | Provenance: <strong>${escHtml(o68Prov.label || 'Ready')}</strong> | Law38: <strong>${escHtml((o68Dial.law38 && o68Dial.law38.posture) || 'CALM_FLOW')}</strong></div>` +
+        `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.14)">${o68FiredHtml}${o68SuppHtml}</div>` +
+      `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Organ 67 Container &amp; Runtime Self-Probe</span><span class="pill ${c67Ui.native_frameless_active ? 'GREEN' : 'SPEED'}">${escHtml(c67Ui.shell_mode || 'webview2_frameless')}</span></h4>` +
         `<div>Env: <strong>${escHtml(c67Env.environment_kind || 'bare_metal_windows_host')}</strong> (Containerized: ${c67Env.is_containerized ? 'YES' : 'NO'}) | PID <strong>${c67Proc.pid ?? '--'}</strong> | RSS <strong>${c67Proc.rss_mb ?? '--'} MB</strong></div>` +

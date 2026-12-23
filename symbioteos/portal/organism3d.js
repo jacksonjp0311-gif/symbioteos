@@ -809,6 +809,41 @@ function actuateStagePill(kind) {
     );
     return;
   }
+  if (kind === 'meta') {
+    const ls = (typeof latestStatus !== 'undefined' && latestStatus) ? latestStatus : {};
+    const o68 = bioState.lastMetaSnap || ls.organ68_observer || {};
+    const lt = o68.last_timeline || {};
+    const fired = Array.isArray(lt.fired) ? lt.fired : [];
+    const supp = Array.isArray(lt.suppressed) ? lt.suppressed : [];
+    const dial = lt.calibration_dial || {};
+    const prov = lt.provenance || {};
+    const dr = o68.drift_alert || lt.drift_alert || {};
+    const fLines = fired.length
+      ? fired.map((x) => `  + ${x.organ}: ${x.why}`).join('\n')
+      : '  + Awaiting first turn (all 68 organs armed).';
+    const sLines = supp.length
+      ? supp.map((x) => `  - ${x.organ}: ${x.why}`).join('\n')
+      : '  - None suppressed yet.';
+    const l38 = dial.law38 || {};
+    const dialStr = dial.cal_p != null
+      ? `Calibrated ${Math.round(dial.cal_p * 100)}% vs Raw ${Math.round((dial.raw_p ?? dial.cal_p) * 100)}% (gap ${Number(dial.overconf_gap || 0) >= 0 ? '+' : ''}${Math.round((dial.overconf_gap || 0) * 100)}%) | Law 38: ${l38.posture || 'CALM_FLOW'} (T=${l38.actuated_temp ?? '--'}, band ${l38.band || '[0.46, 0.50]'})`
+      : 'Awaiting first turn calibration dial.';
+    openBioActuator(
+      `Organ 68 · Routing Meta-Observer & Decision Timeline (Turn #${o68.turns_observed ?? 0})`,
+      `PROVENANCE: ${prov.label || 'Ready'} (${prov.kind || 'IDLE'}, sha=${prov.sha || '--'})\n` +
+      `${prov.detail || 'Send any prompt to inspect fired vs suppressed organ decisions.'}\n` +
+      `CALIBRATION DIAL: ${dialStr}\n` +
+      `E-PAIR DRIFT: ${dr.active ? `${dr.pair} ALERT (mean=${dr.recent_mean}, slope=${dr.slope})` : 'CALM'}\n` +
+      `FIRED (${fired.length}):\n${fLines}\n` +
+      `SUPPRESSED (${supp.length}):\n${sLines}`,
+      [
+        { label: 'Audit Organ 68 Live', onClick: () => { closeBioActuator(); if (typeof usePrompt === 'function') usePrompt('Invoke Organ68_RoutingMetaObserver right now and report my last Decision Timeline (fired vs suppressed organs), E-pair trajectory, Law 38 hysteresis posture, and provenance.'); } },
+        { label: 'OVIP Workbench', onClick: () => { closeBioActuator(); if (typeof switchTab === 'function') switchTab('xray'); } },
+        { label: 'Open Pulse HUD', onClick: () => { closeBioActuator(); if (typeof togglePulseLens === 'function') togglePulseLens(true); } },
+      ]
+    );
+    return;
+  }
   if (kind === 'critic') {
     const ls = (typeof latestStatus !== 'undefined' && latestStatus) ? latestStatus : {};
     const c66 = bioState.lastCriticSnap || ls.organ66_critic || {};
@@ -2637,6 +2672,64 @@ if (window.OrganismEventBus) {
       const tag = isAlert ? `O66 ${bioState.h1Pair.join('-') || 'CRITIC'}` : (isWatch ? `O66 S=${bioState.aiSurprise.toFixed(1)}` : `O66 CALM`);
       pill.textContent = tag;
       pill.title = `Organ 66 Critic (${bioState.criticVerdict}) | H^1=${bioState.h1Class} (${bioState.h1EdgeLabel}) | 56D Surprise=${bioState.aiSurprise.toFixed(2)}`;
+    }
+  });
+  window.OrganismEventBus.on('bio:meta_observer', (p) => {
+    if (!p || typeof bioState === 'undefined') return;
+    bioState.lastMetaSnap = p;
+    const lt = p.last_timeline || {};
+    const fr = lt.flow_ribbon || {};
+    const dial = lt.calibration_dial || {};
+    const prov = lt.provenance || {};
+    const dr = p.drift_alert || lt.drift_alert || {};
+    const topbar = document.getElementById('symTopbar');
+    if (topbar) {
+      const flowState = dr.active || fr.h1_class === 'HAZARDOUS_OBSTRUCTION' ? 'drift' : (fr.h1_class === 'MILD_TENSION' ? 'tension' : 'harmonic');
+      topbar.dataset.flow = flowState;
+      if (fr.tooltip) topbar.title = fr.tooltip;
+    }
+    const mPill = document.getElementById('bioMetaPill');
+    if (mPill) {
+      const nF = Array.isArray(lt.fired) ? lt.fired.length : 0;
+      const nS = Array.isArray(lt.suppressed) ? lt.suppressed.length : 0;
+      mPill.className = 'meta-pill' + (dr.active ? ' drift' : '');
+      mPill.textContent = dr.active ? `O68 DRIFT` : (nF || nS ? `O68 ${nF}F/${nS}S` : 'O68 FLOW');
+      if (fr.tooltip) mPill.title = `${fr.tooltip} · Click for Organ 68 Decision Timeline`;
+    }
+    const calBtn = document.getElementById('calDialBadge');
+    const calArc = document.getElementById('calDialArc');
+    const calTxt = document.getElementById('calDialTxt');
+    if (calBtn && calTxt && dial.cal_p != null) {
+      const cp = Math.max(0, Math.min(1, Number(dial.cal_p)));
+      const gap = Number(dial.overconf_gap || 0);
+      const warn = Boolean(dial.overconf_warning);
+      calBtn.className = 'cal-dial-pill' + (warn ? ' overconf' : '');
+      if (calArc) {
+        calArc.setAttribute('stroke-dashoffset', (47.1 * (1 - cp)).toFixed(1));
+        calArc.setAttribute('stroke', warn ? '#f59e0b' : '#00f5c4');
+      }
+      const l38Tag = (dial.law38 && dial.law38.cautious_latched) ? 'L38 CAUT' : 'L38 CALM';
+      calTxt.textContent = warn ? `CAL ${Math.round(cp * 100)}% · GAP +${Math.round(gap * 100)}%` : `CAL ${Math.round(cp * 100)}% · ${l38Tag}`;
+      calBtn.title = `Mondrian Venn-Abers Dial: Calibrated ${(cp * 100).toFixed(1)}% vs Raw ${((dial.raw_p ?? cp) * 100).toFixed(1)}% | ${l38Tag} · Click for Organ 68 Timeline`;
+    }
+    const provBtn = document.getElementById('provBadge');
+    const provTxt = document.getElementById('provTxt');
+    if (provBtn && provTxt && prov.kind) {
+      const cls = prov.kind === 'ORGAN_VERIFIED' ? 'verified' : (prov.kind === 'RAG_GROUNDED' ? 'rag' : 'memory');
+      provBtn.className = `prov-pill ${cls}`;
+      const shortLbl = String(prov.label || 'Training Memory');
+      provTxt.textContent = shortLbl.length > 34 ? (shortLbl.slice(0, 32) + '..') : shortLbl;
+      provBtn.title = `${prov.detail || shortLbl} · Click for full Organ 68 provenance`;
+    }
+    const toast = document.getElementById('sheafDriftToast');
+    const toastMsg = document.getElementById('sheafDriftMsg');
+    if (toast && toastMsg) {
+      if (dr.active && dr.message) {
+        toastMsg.textContent = dr.message;
+        toast.classList.add('show');
+      } else {
+        toast.classList.remove('show');
+      }
     }
   });
   window.OrganismEventBus.on('bio:awaken', () => {

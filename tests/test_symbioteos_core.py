@@ -2323,7 +2323,7 @@ def test_v29_portal_nutrient_flow_cellular_reaction_and_predictor_dom():
 
 def test_v29_server_wires_law35_mti_and_organ55_endpoints():
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
+    assert any(f'"version": "{v}"' in srv for v in ("29.0", "30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0"))
     assert "Law35MTIInterruptController" in srv
     assert "Organ55UserNextPredictor" in srv
     assert '"mti_interrupt"' in srv
@@ -2506,7 +2506,7 @@ def test_v30_portal_thinking_buffer_spine_cocal_and_dream_drawer_dom():
 
 def test_v30_server_wires_organ56_sleep_cocalibrate_and_emdash_hygiene():
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
+    assert any(f'"version": "{v}"' in srv for v in ("30.0", "31.0", "32.0", "33.0", "34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0"))
     assert "Organ56SleepConsolidationEngine" in srv
     assert "Organ56_SleepConsolidation" in srv
     assert '"/api/sleep/status"' in srv
@@ -3212,14 +3212,14 @@ def test_v34_organ59_branch_predictor_sliding_distiller_and_wiring(tmp_path: Pat
     assert st["compression_pct"] > 50.0
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
+    assert any(f'"version": "{v}"' in srv for v in ("34.0", "35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0"))
     assert "Law38ActuatedSheafController" in srv
     assert "OutcomeGroundedCalibrator" in srv
     assert "Organ59CognitiveBranchPredictor" in srv
     assert '"/api/actuation/status"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5"))
+    assert any(v in html for v in ("v34.0", "v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5", "v40.0"))
     assert "Organ59_BranchPredictor" in html
     assert "Law 38 Actuated Sheaf" in html
 
@@ -3341,14 +3341,14 @@ def test_v35_transcript_bug_fixes_followup_carryover_and_mti_precision():
     assert detect_explicit_named_organ("Invoke Organ60_ActiveInquiry right now") == ("Organ60_ActiveInquiry", "status")
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
+    assert any(f'"version": "{v}"' in srv for v in ("35.0", "36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0"))
     assert "Organ60ActiveInquiryEngine" in srv
     assert "self.mod_mamba.backbone(" in srv
     assert "detect_followup_offered_organ" in srv
     assert '"/api/inquiry/status"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5"))
+    assert any(v in html for v in ("v35.0", "v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5", "v40.0"))
     assert "Organ60_ActiveInquiry" in html
     assert "ev === 'active_inquiry'" in html
     assert "inquiry-card" in html
@@ -3478,14 +3478,14 @@ def test_v36_organ62_discovery_lab_and_server_portal_wiring():
     assert 200 <= DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT) <= 800
 
     srv = _read_server_bundle()
-    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5"))
+    assert any(f'"version": "{v}"' in srv for v in ("36.0", "36.1", "36.2", "37.0", "38.0", "39.0", "39.5", "40.0"))
     assert "install_fast_mamba_cpu_scan" in srv
     assert '"/api/audit/dataset"' in srv
     assert '"/api/discovery/run"' in srv
     assert '"/api/discovery/templates"' in srv
 
     html = _read_portal_bundle()
-    assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5"))
+    assert any(v in html for v in ("v36.0", "v36.1", "v36.2", "v37.0", "v38.0", "v39.0", "v39.5", "v40.0"))
     assert "Organ61_DataBiasAudit" in html
     assert "Organ62_DiscoveryLab" in html
     assert "initSymbioticDropzone" in html
@@ -3567,7 +3567,7 @@ def test_v36_2_silent_launcher_parallel_boot_and_shutdown_wiring():
     assert "bootNucleus" in boot_html
 
     portal_html = _read_portal_bundle()
-    assert any(v in portal_html for v in ("v37.0", "v38.0", "v39.0", "v39.5"))
+    assert any(v in portal_html for v in ("v37.0", "v38.0", "v39.0", "v39.5", "v40.0"))
     assert "shutdownServerClean" in portal_html
     assert "bioState.mode === 'token_mri'" in portal_html
     assert "bioState.mode === 'mri'" not in portal_html
@@ -3752,7 +3752,7 @@ def test_v37_1_transcript_fixes_no_distiller_leak_meta_turn_guard_and_self_manif
 
     # Fix 3: server.py injects verified self-manifest + PREV_TURN_DIAGNOSTIC + merges REFRAIN handoff (no consecutive user turns)
     srv = _read_server_bundle()
-    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv or "VERIFIED_SELF_MANIFEST_v39.5" in srv)
+    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv or "VERIFIED_SELF_MANIFEST_v39.5" in srv or "VERIFIED_SELF_MANIFEST_v40.0" in srv)
     assert "PREV_TURN_DIAGNOSTIC" in srv
     assert "kv_prefix_preserved" in srv
     assert 'handoff_msgs[-1]["content"] =' in srv
@@ -4494,6 +4494,92 @@ def test_v39_5_closed_loop_critic_container_probe_and_bundle26():
     ver26 = SymProofBundle.verify(json.loads(bp26.read_text(encoding="utf-8")), replay_checks=True)
     assert ver26["ok"] is True and ver26["sha256_valid"] is True
     assert ver26["deterministic_replays_passed"] == ver26["deterministic_replays_total"] == 4
+
+
+def test_v40_organ68_meta_observer_rag_floor_ui_map_and_bundle27():
+    """Verify SymbioteOS v40.0 Organ 68 Routing Meta-Observer, 0.71 ambient RAG floor, Organ 67 UI map, OVIP Workbench & Bundle #27."""
+    from symbioteos.core.cognitive_bus_64d import CORE_STATIC_SYSTEM_PROMPT, DynamicOrganSchemaRouter
+    from symbioteos.core.container_self_probe import Organ67ContainerSelfProbe
+    from symbioteos.core.law35_mti_interruption import detect_explicit_named_organ
+    from symbioteos.core.organ68_routing_meta_observer import Organ68RoutingMetaObserver
+    from symbioteos.core.ovip_protocol_v14 import SymProofBundle
+
+    # 1. Organ 68 Law 38 hysteresis [0.46, 0.50], Decision Timeline (Fired + Suppressed), Provenance & E-pair drift
+    obs = Organ68RoutingMetaObserver(state_path=None)
+    assert obs.apply_law38_hysteresis(0.497)["cautious_latched"] is False
+    assert obs.apply_law38_hysteresis(0.44)["cautious_latched"] is True
+    assert obs.apply_law38_hysteresis(0.48)["cautious_latched"] is True
+    assert obs.apply_law38_hysteresis(0.50)["cautious_latched"] is False
+
+    tl = obs.record_turn_decision(
+        user_message="How would you improve this system?",
+        raw_p=0.92,
+        cal_p=0.74,
+        sheaf_verdict="HARMONIC_CONSENSUS",
+        typed_h1={"h1_class": "HARMONIC", "dominant_edge": "NONE", "h0_consensus": 0.93, "pairwise_energies": {"GPU_CPU": 0.08, "GPU_NPU": 0.0, "CPU_NPU": 0.06}},
+        ai_surprise=0.30,
+        conformal_route="FAST_PASS",
+        critic_verdict="CERTIFIED",
+        law38_temp=0.497,
+        law39_action="DIRECT_FLOW",
+        law39_suppressed_hop0=False,
+        any_organ_fired=False,
+        active_organ=None,
+        verifier_status=None,
+        rag_hits=[],
+        rag_ambient_floor=0.71,
+        rag_top_cos_raw=0.64,
+        rag_suppressed_reason="Suppressed (top cos 0.64 < 0.71 ambient noise floor)",
+        mti_interrupted=False,
+        is_formal=False,
+        preflight={"qwen4_emb_ms": 180.0, "mamba_ms": 110.0, "npu_ms": 22.0, "overlap_saved_ms": 132.0},
+        turn_sha="v40_t1",
+    )
+    assert tl["provenance"]["kind"] == "TRAINING_MEMORY"
+    assert tl["calibration_dial"]["overconf_warning"] is True
+    assert any(x["organ"] == "Organ65_HybridRAG" for x in tl["suppressed"])
+    assert "Organ 68 Routing Meta-Observer" in obs.format_audit_summary()
+
+    # 2. Explicit organ routing & static prompt token budget invariant
+    assert detect_explicit_named_organ("Invoke Organ68_RoutingMetaObserver right now") == ("Organ68_RoutingMetaObserver", "status")
+    st_tok = DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT)
+    assert 200 <= st_tok <= 800, f"CORE_STATIC_SYSTEM_PROMPT token budget drifted: {st_tok}"
+    sel_ui = DynamicOrganSchemaRouter.select_schemas("Can you see your UI code in index.html?")
+    assert "Pegasus_ReadText" in sel_ui["selected_tools"]
+
+    # 3. Organ 67 portal UI file map + Organ 65 0.71 ambient floor + Law 39 Hop-0 suppression
+    p67 = Organ67ContainerSelfProbe(workspace_root=REPO_ROOT)
+    s67 = p67.snapshot(probe_llama=False)
+    assert "symbioteos/portal/index.html" in s67["network_jail"]["portal_ui_files"]
+    assert "portal_ui_files=symbioteos/portal/" in p67.compact_prompt_line(s67)
+    od_src = (REPO_ROOT / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
+    srv_src = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    assert "ambient_floor = 0.71" in od_src and "epistemic_crucible" in od_src
+    assert "law39_suppressed_hop0" in srv_src
+
+    # 4. Alienware UI v6.0 + OVIP Workbench endpoints + monolith line ceilings
+    pdir = REPO_ROOT / "symbioteos" / "portal"
+    idx = (pdir / "index.html").read_text(encoding="utf-8")
+    org = (pdir / "organism3d.js").read_text(encoding="utf-8")
+    app = (pdir / "app.js").read_text(encoding="utf-8")
+    hr = (REPO_ROOT / "symbioteos" / "http_routes.py").read_text(encoding="utf-8")
+    assert len(idx.splitlines()) < 1000
+    assert len(srv_src.splitlines()) < 2450
+    for tok in ('id="calDialBadge"', 'id="provBadge"', 'id="bioMetaPill"', 'id="sheafDriftToast"', 'id="ovipBundlesBody"'):
+        assert tok in idx, f"Missing v40 UI anchor: {tok}"
+    assert "bio:meta_observer" in org and "bio:meta_observer" in app
+    assert "/api/meta/observer" in hr and "/api/ovip/bundles" in hr and "verify_all" in hr
+
+    # 5. Paper XLVII receipt + OVIP Proof Bundle #27 (27+ bundles all replay PASS)
+    rp47 = RECEIPTS_DIR / "paper47_v40_meta_observer_workbench_receipt.json"
+    bp27 = RECEIPTS_DIR / "paper47_v40_meta_observer_workbench.symproof.json"
+    assert rp47.exists() and bp27.exists()
+    r47 = json.loads(rp47.read_text(encoding="utf-8"))
+    assert r47["verification"]["ok"] is True and r47["verification"]["score"] == r47["verification"]["total"]
+    ver27 = SymProofBundle.verify(json.loads(bp27.read_text(encoding="utf-8")), replay_checks=True)
+    assert ver27["ok"] is True and ver27["sha256_valid"] is True
+    assert ver27["deterministic_replays_passed"] == ver27["deterministic_replays_total"] == 4
+    assert len(list(RECEIPTS_DIR.glob("*.symproof.json"))) >= 27
 
 
 

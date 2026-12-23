@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#050810" />
-<title>SymbioteOS v39.5 | Container-Aware Closed-Loop Tri-Species &amp; Living Organism v5.5</title>
+<title>SymbioteOS v40.0 | Glass-Box Tri-Species Cognitive OS &amp; Living Organism v6.0</title>
 <link rel="icon" href="/favicon.ico" />
   <link rel="stylesheet" href="/static/styles.css">
 </head>
@@ -13,7 +13,7 @@
 <div class="bio-awaken-overlay" id="bioAwakenOverlay" aria-hidden="true">
   <canvas id="awakenCanvas"></canvas>
   <div class="bio-awaken-hud">
-    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v39.5 · ORGANISM AWAKENING</div>
+    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v40.0 · ORGANISM AWAKENING</div>
     <div class="awaken-sub" id="awakenSub">IGNITING GPU QWEN4 · CPU MAMBA · NPU XDNA 2</div>
     <div class="awaken-lanes">
       <span class="awaken-pill gpu" id="awakenGpu">GPU QWEN4</span>
@@ -31,7 +31,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v39.5</span>
+        <span class="brand-ver" id="brandVerBadge">v40.0</span>
       </div>
       <button class="silicon-rail" id="siliconDeckRail" onclick="togglePulseLens()" title="Tri-Species Silicon Link (GPU Qwen4 · CPU Mamba · NPU XDNA 2) · Click for Pulse HUD">
         <span class="si-diode gpu on" id="siGpuDot"><i></i>G</span>
@@ -212,7 +212,7 @@
                 <canvas id="heroAura" width="128" height="128"></canvas>
                 <h2>Welcome home, James.</h2>
                 <p>
-                  <strong>SymbioteOS v39.5</strong> unites all three ROG Flow Z13 compute substrates: <strong>Qwen4-35B GPU</strong>, <strong>Mamba-370M CPU</strong>, and the <strong>50 TOPS AMD XDNA 2 NPU</strong> (<code>VitisAIExecutionProvider</code>, <strong>Organ 65 Hybrid RAG</strong>, <strong>Organ 66 Closed-Loop Critic &amp; Typed H^1</strong>, <strong>Organ 67 Container Self-Probe</strong>, <strong>Organ 64 56D Probe</strong>, and <strong>Organ 31 <code>xray-diff</code></strong>) inside a <strong>Frameless Alienware Living Organism v5.5</strong> sanctuary.
+                  <strong>SymbioteOS v40.0</strong> unites all three ROG Flow Z13 compute substrates: <strong>Qwen4-35B GPU</strong>, <strong>Mamba-370M CPU</strong>, and the <strong>50 TOPS AMD XDNA 2 NPU</strong> (<code>VitisAIExecutionProvider</code>, <strong>Organ 65 Hybrid RAG</strong>, <strong>Organ 66 Closed-Loop Critic</strong>, <strong>Organ 67 Container Self-Probe</strong>, <strong>Organ 68 Routing Meta-Observer</strong>, <strong>Organ 64 56D Probe</strong>, and <strong>Organ 31 <code>xray-diff</code></strong>) inside a <strong>Frameless Alienware Living Organism v6.0</strong> sanctuary.
                 </p>
                 <div class="starter-grid">
                   <div class="starter-card" onclick="usePrompt('Invoke Organ51_Cymatics right now to compute my live Helmholtz-Bessel Chladni standing-wave resonance field and render the 24-bit cymatic plate inline.')">
@@ -318,6 +318,10 @@
               <button class="dock-orb-btn" id="micBtn" onclick="toggleMic()" title="Voice Input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>
               <button class="send-btn" id="sendBtn" onclick="onSendOrStop()" title="Send (Enter)">&#8593;</button>
             </div>
+            <div class="dock-meta-strip" id="dockMetaStrip">
+              <button type="button" class="cal-dial-pill" id="calDialBadge" onclick="actuateStagePill('meta')" title="Mondrian Venn-Abers Calibration Dial &amp; Law 38 Hysteresis · Click for Organ 68 Timeline"><svg class="cal-dial-svg" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="2.2"/><circle id="calDialArc" cx="10" cy="10" r="7.5" fill="none" stroke="#00f5c4" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="47.1" stroke-dashoffset="4.7" transform="rotate(-90 10 10)"/></svg><span id="calDialTxt">CAL -- · L38 CALM</span></button>
+              <button type="button" class="prov-pill memory" id="provBadge" onclick="actuateStagePill('meta')" title="Epistemic Provenance: Organ-Verified vs Local RAG vs Training Memory · Click for SHA receipt"><span class="prov-dot" id="provDot"></span><span id="provTxt">Ready · Glass-Box</span></button>
+            </div>
           </div>
         </div>
 
@@ -346,6 +350,7 @@
               <button type="button" class="npu-uv-pill" id="bioNpuPill" onclick="actuateStagePill('npu')" title="Click to inspect AMD XDNA 2 NPU Tri-Species Sidecar (50 TOPS, 0 MB VRAM)">NPU XDNA2</button>
               <button type="button" class="o64-aura-pill calm" id="bioO64Pill" onclick="actuateStagePill('organ64')" title="Click to inspect Organ 64 56D Activation Probe">O64 CALM</button>
               <button type="button" class="critic-pill calm" id="bioCriticPill" onclick="actuateStagePill('critic')" title="Click to inspect Organ 66 Closed-Loop Critic, Typed H^1 &amp; Organ 67 Container Probe">O66 CALM</button>
+              <button type="button" class="meta-pill" id="bioMetaPill" onclick="actuateStagePill('meta')" title="Click to open Organ 68 Routing Meta-Observer &amp; Decision Timeline (Fired vs Suppressed)">O68 FLOW</button>
               <button type="button" class="bio-mini-badge bio-stage-btn" id="bioStagePill" onclick="actuateStagePill('sheaf')" title="Click to inspect Cross-Species Sheaf Symbiosis"><span class="bio-mini-dot"></span><span id="bioStageState">HARMONIC SYMBIOSIS</span></button>
               <button class="org-ctrl-btn active" id="btnMpNull" onclick="toggleMpNullSphere()" style="display:none" title="Toggle Marchenko-Pastur Isotropic Random Null Sphere">MP Null</button>
               <button class="org-ctrl-btn active" id="btnOrgSpin" onclick="toggleOrgSpin()">Spin</button>
@@ -368,6 +373,7 @@
               <div class="bac-body" id="bacBody"></div>
               <div class="bac-actions" id="bacActions"></div>
             </div>
+            <div class="sheaf-drift-toast" id="sheafDriftToast" role="status"><span id="sheafDriftMsg">Sheaf drift detected</span><button type="button" class="bac-btn" onclick="actuateStagePill('meta')">Details</button><button type="button" class="bac-close" onclick="document.getElementById('sheafDriftToast').classList.remove('show')">&times;</button></div>
 
             <!-- LIVE PER-TOKEN LOGPROB ENTROPY & WORD-PREDICTOR MRI OVERLAY (MODE: token_mri) -->
             <div class="token-mri-overlay" id="tokenMriOverlay">
@@ -879,12 +885,15 @@
         <div class="page-wrap">
           <div class="page-head">
             <div>
-              <h2>Glass-Box Router X-Ray, Memory Palace &amp; OVIP v14.0</h2>
-              <p>Organ 31 MoE Router SVD Atlas (20 models, 904 layers), Law 26 Wire Hijack Guard, 3-Tier Provenance Memory Palace, Merkle Debate Swarm, and portable .symproof.json verification.</p>
+              <h2>Glass-Box Router X-Ray, Memory Palace &amp; OVIP v40.0 Workbench</h2>
+              <p>Organ 31 MoE Router SVD Atlas (20 models, 904 layers), Law 26 Wire Hijack Guard, 3-Tier Provenance Memory Palace, and live .symproof.json Verification Workbench.</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="primary-btn" onclick="loadXrayTab()">Refresh Glass-Box</button>
-              <button class="primary-btn purple" id="btnOvipExport" onclick="exportAndVerifySymproof()">Export &amp; Verify .symproof.json</button>
+              <button class="primary-btn purple" id="btnOvipReplayAll" onclick="replayAllOvipBundles()">Replay All Sealed Bundles</button>
+              <button class="ghost-btn" id="btnOvipExport" onclick="exportAndVerifySymproof()">Export Session .symproof</button>
+              <button class="ghost-btn" onclick="document.getElementById('ovipUploadInput').click()">Verify Local .symproof</button>
+              <input type="file" id="ovipUploadInput" accept=".json,.symproof.json" style="display:none" onchange="handleOvipFileUpload(this.files)" />
               <button class="ghost-btn" id="btnDoctor" onclick="runHardwareDoctor()">Hardware Doctor</button>
               <button class="ghost-btn" id="btnLabAudit" onclick="runOvernightLabAudit()">Overnight Lab Audit</button>
             </div>
@@ -958,8 +967,9 @@
           </div>
 
           <div class="panel">
-            <h3>OVIP .symproof.json Proof Bundle, Hardware Doctor &amp; Overnight Lab Output</h3>
-            <div id="ovipOut"><div class="empty-note">Export a self-verifying .symproof.json bundle, profile local hardware, or trigger an offline Overnight Lab self-audit.</div></div>
+            <h3>OVIP .symproof.json Verification Workbench, Hardware Doctor &amp; Overnight Lab</h3>
+            <div id="ovipOut" style="margin-bottom:10px"><div class="empty-note">Click Verify &amp; Replay on any sealed bundle below, Replay All, or upload an external .symproof.json file.</div></div>
+            <div style="overflow-x:auto;max-height:310px"><table class="data-table"><thead><tr><th>Bundle</th><th>Title</th><th>Claims</th><th>Checks</th><th>SHA</th><th>Action</th></tr></thead><tbody id="ovipBundlesBody"><tr><td colspan="6" class="empty-note">Loading sealed .symproof.json bundles...</td></tr></tbody></table></div>
           </div>
         </div>
       </div>

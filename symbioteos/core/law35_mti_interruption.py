@@ -40,6 +40,7 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ68_RoutingMetaObserver", "status", re.compile(r"\bOrgan[_\s]*68(?:_RoutingMetaObserver)?\b", re.I)),
     ("Organ67_ContainerProbe", "status", re.compile(r"\bOrgan[_\s]*67(?:_ContainerProbe)?\b", re.I)),
     ("Organ66_ClosedLoopCritic", "status", re.compile(r"\bOrgan[_\s]*66(?:_ClosedLoopCritic)?\b", re.I)),
     ("Organ65_HybridRAG", "status", re.compile(r"\bOrgan[_\s]*65(?:_HybridRAG|_NpuWitness)?\b", re.I)),

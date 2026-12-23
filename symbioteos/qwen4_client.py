@@ -91,7 +91,7 @@ class Qwen4ExclusiveGPURuntime:
             cmd.extend(["--spec-type", spec_type])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
         self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}) on GPU..."
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v39.5 silent llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}, spec={spec_type}) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v40.0 silent llama-server (-c 16384 -np 2 --kv-unified --no-reasoning-preserve, {k_lbl}, spec={spec_type}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(
             cmd,
             stdout=self.log_f,

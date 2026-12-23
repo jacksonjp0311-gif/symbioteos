@@ -262,6 +262,12 @@ class Organ67ContainerSelfProbe:
                 "loopback_only": self.host in ("127.0.0.1", "localhost", "::1"),
                 "csrf_session_token_enforced": True,
                 "workspace_jail_root": str(self.workspace_root),
+                "portal_ui_files": [
+                    "symbioteos/portal/index.html",
+                    "symbioteos/portal/styles.css",
+                    "symbioteos/portal/organism3d.js",
+                    "symbioteos/portal/app.js",
+                ],
                 "organ16_ast_cap_kb": 256,
                 "slot1_geometry_locked": True,
             },
@@ -317,6 +323,7 @@ class Organ67ContainerSelfProbe:
             f"rag_chunks={sub.get('organ65_rag_chunks')}, gpu_decode={tok_s_str}{pf_part}, "
             f"gov={sub.get('governor_profile')}(bat={sub.get('battery_pct')}%), slot1_2048d_locked=True, "
             f"merkle={inv.get('merkle_dag_valid')}({inv.get('merkle_hops')}hops), "
+            f"portal_ui_files=symbioteos/portal/{{index.html,styles.css,organism3d.js,app.js}}, "
             f"last_tool={lt.get('organ')}:{lt.get('verifier_status')})"
         )
 

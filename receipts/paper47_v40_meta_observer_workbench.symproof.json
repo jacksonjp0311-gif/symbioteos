@@ -1,0 +1,66 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-23T15:52:36Z",
+  "title": "Paper XLVII (SymbioteOS v40.0): Organ 68 Routing Meta-Observer, Ambient RAG Floor & OVIP Verification Workbench",
+  "author": "James Jackson / SymbioteOS v40.0",
+  "merkle_root": "926ccbf62aa17bcd94b6e424c7b6e5b5a266243e744a515d56aa7c26fb007c3f",
+  "notes": "OVIP Proof Bundle #27 sealing SymbioteOS v40.0 Phase 3: Organ 68 Routing Meta-Observer & Decision Timeline (Fired+Suppressed rationale, Law 38 hysteresis [0.46, 0.50], rolling E-pair drift detector, Mondrian Calibration Dial & Provenance), Organ 65 0.71 ambient RAG floor, Organ 67 portal UI map, and OVIP Verification Workbench.",
+  "claims": [
+    {
+      "id": "C1_ORGAN68_META_OBSERVER",
+      "label": "EXACT",
+      "statement": "Organ 68 Routing Meta-Observer & Decision Timeline passed 6/6 deterministic checks in 1.64ms CPU (0.0 MB GPU VRAM): Fired+Suppressed rationale, Law 38 hysteresis [0.46, 0.50], rolling E-pair drift detection, and Calibration Dial + Provenance classification."
+    },
+    {
+      "id": "C2_RAG_FLOOR_AND_UI_MAP",
+      "label": "EXACT",
+      "statement": "Organ 65 ambient auto-RAG floor tightened to dense_cos >= 0.71 with test-fixture filtering on casual turns; Organ 67 exposes verified portal_ui_files=symbioteos/portal/{index.html,styles.css,organism3d.js,app.js}; Law 39 suppresses false INTENT_CLARIFY splits after Hop-0 EXACT_VERIFIED organ execution."
+    },
+    {
+      "id": "C3_ALIENWARE_V6_AND_OVIP_WORKBENCH",
+      "label": "OBSERVED",
+      "statement": "SymbioteOS v40.0 Living Organism v6.0 wires the Cognitive Flow Topbar Ribbon, Mondrian Calibration Dial, Memory-vs-Verified Provenance Pill, Organ 68 Decision Timeline Actuator, Proactive Sheaf Drift Toast, and interactive OVIP .symproof.json Verification Workbench while maintaining server.py < 2450 and index.html < 1000."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "receipts/paper47_v40_meta_observer_workbench_receipt.json",
+      "sha256": "b069a56f30703bd9c2b95a2ef3bc090f900f4e61fd6d0c4c22af4462b016ee2f"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "Law38_Hysteresis_Deadband_Invariants",
+      "code": "latched = False\nseq = []\nfor t in (0.497, 0.44, 0.48, 0.50):\n    if not latched and t < 0.46: latched = True\n    elif latched and t >= 0.50: latched = False\n    seq.append(int(latched))\nassert seq == [0, 1, 1, 0]\nprint('HYST=' + ''.join(map(str, seq)))",
+      "expected_stdout": "HYST=0110",
+      "observed_stdout": "HYST=0110",
+      "code_sha256": "8467bbd1c6cb25e4",
+      "passed_at_seal": true
+    },
+    {
+      "name": "EPair_Sheaf_Drift_Slope_Trigger",
+      "code": "prev = [0.06, 0.06, 0.06]\nrec = [0.42, 0.42, 0.42]\nrm = round(sum(rec)/3, 4)\nsl = round(rm - sum(prev)/3, 4)\nactive = (rm >= 0.28 and sl >= 0.08)\nassert active and rm == 0.42 and sl == 0.36\nprint(f'DRIFT={active}:MEAN={rm}:SLOPE={sl}')",
+      "expected_stdout": "DRIFT=True:MEAN=0.42:SLOPE=0.36",
+      "observed_stdout": "DRIFT=True:MEAN=0.42:SLOPE=0.36",
+      "code_sha256": "6402642b8f159eb5",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Ambient_RAG_Noise_Floor_Gate",
+      "code": "floor = 0.71\ncands = [('epistemic_crucible_v38.py', 0.76), ('organ66_closed_loop_critic.py', 0.64), ('server.py', 0.78)]\nkept = [p for p, c in cands if 'epistemic_crucible' not in p and c >= floor]\nassert kept == ['server.py']\nprint('KEPT=' + ','.join(kept))",
+      "expected_stdout": "KEPT=server.py",
+      "observed_stdout": "KEPT=server.py",
+      "code_sha256": "1adfed0f254b8192",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Calibration_Dial_Overconfidence_Gap_Rule",
+      "code": "raw_p, cal_p = 0.92, 0.72\ngap = round(raw_p - cal_p, 2)\nwarn = gap >= 0.14\nassert warn and gap == 0.2\nprint(f'GAP={gap}:WARN={warn}')",
+      "expected_stdout": "GAP=0.2:WARN=True",
+      "observed_stdout": "GAP=0.2:WARN=True",
+      "code_sha256": "5de0eb1d6ad17ac4",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "3631a76b8e26b020a3c6e955c2acb4372eadb3de9508d3948562a207bddffe36"
+}

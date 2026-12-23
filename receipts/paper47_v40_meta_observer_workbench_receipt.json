@@ -1,0 +1,65 @@
+{
+  "paper": "Paper XLVII: SymbioteOS v40.0 Organ 68 Routing Meta-Observer & OVIP Verification Workbench",
+  "version": "40.0.0",
+  "timestamp": "2026-12-23 10:52:35",
+  "hardware": {
+    "platform": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395)",
+    "gpu": "AMD Radeon 8060S (64 GB VRAM, Exclusive llama-server Owner)",
+    "npu": "50 TOPS AMD XDNA 2 NPU (PCI\\VEN_1022&DEV_17F0)",
+    "exclusive_gpu_vram_mb": 0.0,
+    "slot1_geometry_locked": true
+  },
+  "verification": {
+    "ok": true,
+    "score": 6,
+    "total": 6,
+    "elapsed_ms": 1.64,
+    "gpu_vram_mb": 0.0,
+    "checks": [
+      {
+        "id": "V1_law38_hysteresis",
+        "passed": true,
+        "states": [
+          "CALM_FLOW",
+          "CAUTIOUS_HYSTERESIS",
+          "CAUTIOUS_HYSTERESIS",
+          "CALM_FLOW"
+        ]
+      },
+      {
+        "id": "V2_decision_timeline_suppressed",
+        "passed": true,
+        "fired": 1,
+        "suppressed": 3
+      },
+      {
+        "id": "V3_organ_verified_and_hop0_law39",
+        "passed": true,
+        "provenance": "ORGAN_VERIFIED"
+      },
+      {
+        "id": "V4_epair_drift_trajectory",
+        "passed": true,
+        "drift_alert": {
+          "active": true,
+          "pair": "CPU_NPU",
+          "recent_mean": 0.42,
+          "slope": 0.36,
+          "message": "Cognitive Drift Detected (CPU_NPU=0.42, slope=+0.36): substrates diverging across recent turns."
+        }
+      },
+      {
+        "id": "V5_organ67_portal_file_map",
+        "passed": true,
+        "portal_files": 4
+      },
+      {
+        "id": "V6_line_ceilings",
+        "passed": true,
+        "server_lines": 2447,
+        "index_lines": 983
+      }
+    ]
+  },
+  "receipt_sha256": "b069a56f30703bd9c2b95a2ef3bc090f900f4e61fd6d0c4c22af4462b016ee2f"
+}

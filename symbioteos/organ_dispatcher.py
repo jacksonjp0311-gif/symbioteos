@@ -629,6 +629,21 @@ class OrganDispatcherMixin:
                 "summary": summary67,
             }
 
+        if low in ("organ68", "organ68_routingmetaobserver", "routing_meta_observer", "meta_observer", "decision_timeline"):
+            s68 = self.organ68_observer.snapshot()
+            summary68 = self.organ68_observer.format_audit_summary()
+            lt68 = s68.get("last_timeline") or {}
+            prov_k = (lt68.get("provenance") or {}).get("kind", "READY")
+            val68 = f"turns={s68['turns_observed']} eff={lt68.get('routing_efficiency', 1.0)} prov={prov_k} drift={s68['drift_alert'].get('pair', 'NONE')}"
+            self._record_dag_hop("Organ68_RoutingMetaObserver", body[:48] or "status", val68[:84], kind="ORGAN")
+            return {
+                "organ": "Organ68_RoutingMetaObserver",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val68,
+                "summary": summary68,
+                "organ68_observer": s68,
+            }
+
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
                 rcpt = self.organ62_lab.render_organ_receipt()
@@ -938,11 +953,12 @@ class OrganDispatcherMixin:
         }
 
     def _init_tri_species_npu(self, ws_root: Path) -> None:
-        """Initialize XDNA 2 NPU Sidecar, Organ 65 Hybrid RAG, Organ 66 Closed-Loop Critic, & Organ 67 Container Probe (0 MB GPU VRAM)."""
+        """Initialize XDNA 2 NPU Sidecar, Organ 65 Hybrid RAG, Organ 66 Closed-Loop Critic, Organ 67 Container Probe & Organ 68 Routing Meta-Observer (0 MB GPU VRAM)."""
         import threading
         from symbioteos.core.container_self_probe import Organ67ContainerSelfProbe
         from symbioteos.core.organ65_hybrid_rag_whisper import LocalWhisperOnnxEngine, Organ65HybridRagEngine
         from symbioteos.core.organ66_closed_loop_critic import Organ66ClosedLoopCritic
+        from symbioteos.core.organ68_routing_meta_observer import Organ68RoutingMetaObserver
         from symbioteos.core.xdna2_npu_sidecar import OrthogonalNpuSafetyWitness, XDNA2NpuRuntime
         from symbioteos.runtime_paths import HOST, PORT
 
@@ -952,6 +968,7 @@ class OrganDispatcherMixin:
         self.whisper_stt = LocalWhisperOnnxEngine(offline_safe=False)
         self.organ66_critic = Organ66ClosedLoopCritic(state_path=MEMORY_DIR / "organ66_state_trace.json")
         self.container_probe = Organ67ContainerSelfProbe(host=HOST, port=PORT, llama_port=18790, workspace_root=ws_root)
+        self.organ68_observer = Organ68RoutingMetaObserver(state_path=MEMORY_DIR / "organ68_routing_meta.json")
         self.last_npu_screen: dict[str, Any] = {}
         self.last_v395_pre: dict[str, Any] = {}
         self.last_v395_post: dict[str, Any] = {}
@@ -1021,8 +1038,15 @@ class OrganDispatcherMixin:
         sense_ms: float,
         lat_ms: float,
         turn_sha: str,
+        raw_p: float | None = None,
+        sheaf_res: dict[str, Any] | None = None,
+        l38_act: dict[str, Any] | None = None,
+        inquiry_res: dict[str, Any] | None = None,
+        law39_suppressed_hop0: bool = False,
+        mti_interrupted: bool = False,
+        is_formal: bool = False,
     ) -> dict[str, Any]:
-        """Execute Organ 66 Closed-Loop Critic audit + Observatory trace + Organ 67 tool verdict update."""
+        """Execute Organ 66 Closed-Loop Critic audit + Organ 67 verdict + Organ 68 Routing Meta-Observer timeline."""
         wit_alert = bool(((npu_screen or {}).get("witness") or {}).get("injection_alert", False))
         evs: list[dict[str, Any]] = [
             {"organ": "DualSpecies_Sense", "latency_ms": float(sense_ms), "impactful": True},
@@ -1045,6 +1069,34 @@ class OrganDispatcherMixin:
             turn_sha=turn_sha,
         )
         post["container_probe"] = self.container_probe.snapshot(engine=self, probe_llama=False)
+        if hasattr(self, "organ68_observer"):
+            ns = npu_screen or {}
+            pf_snap = self.organ63_governor.snapshot().get("last_preflight_ms") if hasattr(self, "organ63_governor") else None
+            self.organ68_observer.record_turn_decision(
+                user_message=user_message,
+                raw_p=float(raw_p if raw_p is not None else cal_p),
+                cal_p=float(post.get("adjusted_cal_p", cal_p)),
+                sheaf_verdict=str((sheaf_res or {}).get("verdict", "HARMONIC_CONSENSUS")),
+                typed_h1=post.get("typed_h1") or pre_state.get("typed_h1") or {},
+                ai_surprise=float((pre_state.get("active_inference") or {}).get("surprise", 0.0)),
+                conformal_route=str((pre_state.get("conformal_route") or {}).get("route_action", "FAST_PASS")),
+                critic_verdict=str(post.get("critic_verdict", "CERTIFIED")),
+                law38_temp=float((l38_act or {}).get("actuated_temp", 0.50)),
+                law39_action=str((inquiry_res or {}).get("action", "DIRECT_FLOW")),
+                law39_suppressed_hop0=bool(law39_suppressed_hop0),
+                any_organ_fired=bool(any_organ_fired),
+                active_organ=turn_last_organ,
+                verifier_status=turn_last_vstatus,
+                rag_hits=ns.get("rag_hits") or [],
+                rag_ambient_floor=float(ns.get("rag_ambient_floor", 0.71)),
+                rag_top_cos_raw=float(ns.get("rag_top_cos_raw", 0.0)),
+                rag_suppressed_reason=str(ns.get("rag_suppressed_reason", "")),
+                mti_interrupted=bool(mti_interrupted),
+                is_formal=bool(is_formal),
+                preflight=pf_snap,
+                turn_sha=turn_sha,
+            )
+            post["organ68_observer"] = self.organ68_observer.snapshot()
         self.last_v395_post = post
         return post
 
@@ -1056,12 +1108,13 @@ class OrganDispatcherMixin:
         gov_policy: dict[str, Any],
         v395_pre: dict[str, Any],
     ) -> str:
-        """Build crystal-clear v39.5 manifest, Typed H^1 summary, and Organ 67 Container Probe line."""
+        """Build crystal-clear v40.0 manifest, Typed H^1 summary, and Organ 67 Container Probe line."""
         low = str(user_message or "").lower()
         wants_container = any(k in low for k in (
             "container", "docker", "sandbox", "host", "os ", "operating system", "window", "shell",
             "webview", "frameless", "pid", "port", "jail", "uptime", "memory", "ram", "vram", "environment",
             "machine", "hardware", "z13", "npu", "gpu", "cpu", "what are you running", "where are you running",
+            "ui code", "ui file", "your code", "portal", "frontend", "interface", "index.html", "styles.css", "organism3d", "app.js",
         ))
         c_line = self.container_probe.compact_prompt_line(v395_pre.get("container_probe"))
         h1 = v395_pre.get("typed_h1") or {}
@@ -1078,7 +1131,7 @@ class OrganDispatcherMixin:
             return f" | {h1_line} | {c_line}" if (pn.get("flagged") or h1.get("obstruction_active")) else f" | {h1_line}"
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v39.5 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v40.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1088,9 +1141,10 @@ class OrganDispatcherMixin:
             "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
             "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), "
             "O64=56D Activation Probe (held-out Temporal AUROC=0.7895, N>=40 gate; separate from the 50-Prompt Epistemic Crucible benchmark which scored 48/50=96%), "
-            "O65=XDNA 2 NPU Sidecar(VitisAI AIE2P + 384-d BM25/Dense Hybrid RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
+            "O65=XDNA 2 NPU Sidecar(VitisAI AIE2P + 384-d BM25/Dense Hybrid RAG with 0.71 ambient floor + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
             "O66=Closed-Loop Tension-Gated Critic (Typed H^1 GPU/CPU/NPU disagreement + 56D Active-Inference surprise + Conformal Meta-Router + State Trace Observatory & Longitudinal Drift), "
-            "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell invariants, 0 MB VRAM). "
+            "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell/portal-files invariants, 0 MB VRAM), "
+            "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, rolling E-pair drift trajectory, Law 38 hysteresis [0.46,0.50], Calibration Dial & Provenance, 0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
@@ -1130,16 +1184,40 @@ class OrganDispatcherMixin:
         return reasoning_budget, compute_mode
 
     def _run_tri_species_screen(self, user_message: str, *, is_casual: bool = False, top_k: int = 3) -> dict[str, Any]:
-        """Run 0-MB-VRAM 3rd NPU Witness + Hybrid RAG recall when indexed/relevant."""
+        """Run 0-MB-VRAM 3rd NPU Witness + Hybrid RAG recall with 0.71 ambient noise floor & fixture guard."""
+        ambient_floor = 0.71
+        top_cos_raw = 0.0
+        suppressed_reason = ""
         try:
             rag_hits: list[dict[str, Any]] = []
             rag_block = ""
-            if (not is_casual) and self.organ65_rag.chunks and len(str(user_message or "")) >= 18:
-                sr = self.organ65_rag.search(user_message, top_k=max(3, int(top_k)))
-                cand = [h for h in (sr.get("hits") or []) if float(h.get("dense_cos", 0.0)) >= 0.60 or float(h.get("bm25", 0.0)) >= 2.2]
-                if cand:
-                    rag_hits = cand[:max(3, int(top_k))]
+            msg_low = str(user_message or "").lower()
+            allow_fixtures = any(k in msg_low for k in ("test", "crucible", "pytest", "fixture", "bucket"))
+            if is_casual or len(msg_low.strip()) < 18:
+                suppressed_reason = "Suppressed (casual/short turn; zero NPU retrieval cycles spent)"
+            elif not self.organ65_rag.chunks:
+                suppressed_reason = "Suppressed (Organ 65 workspace index warming up)"
+            else:
+                sr = self.organ65_rag.search(user_message, top_k=max(6, int(top_k) * 2))
+                raw_hits = sr.get("hits") or []
+                if raw_hits:
+                    top_cos_raw = max(float(h.get("dense_cos", 0.0)) for h in raw_hits)
+                filtered = []
+                skipped_fixture = False
+                for h in raw_hits:
+                    hp = str(h.get("path", "")).lower().replace("\\", "/")
+                    if (not allow_fixtures) and (hp.startswith("tests/") or "/test_" in hp or "epistemic_crucible" in hp):
+                        skipped_fixture = True
+                        continue
+                    if float(h.get("dense_cos", 0.0)) >= ambient_floor or float(h.get("bm25", 0.0)) >= 3.4:
+                        filtered.append(h)
+                if filtered:
+                    rag_hits = filtered[:max(3, int(top_k))]
                     rag_block = self.organ65_rag.format_prompt_block(rag_hits)
+                elif skipped_fixture and top_cos_raw >= ambient_floor:
+                    suppressed_reason = f"Suppressed (filtered test/crucible fixture noise at cos={top_cos_raw:.2f} on non-test turn)"
+                else:
+                    suppressed_reason = f"Suppressed (top cos {top_cos_raw:.2f} < {ambient_floor:.2f} ambient noise floor)"
             wit = self.organ65_witness.screen_input(
                 user_message,
                 source="user_prompt",
@@ -1152,6 +1230,9 @@ class OrganDispatcherMixin:
                 "rag_hits": rag_hits,
                 "rag_prompt_block": rag_block,
                 "rag_summary": self.organ65_rag.snapshot(),
+                "rag_ambient_floor": ambient_floor,
+                "rag_top_cos_raw": round(top_cos_raw, 4),
+                "rag_suppressed_reason": suppressed_reason,
                 "whisper": self.whisper_stt.snapshot(),
             }
             self.last_npu_screen = out
@@ -1162,5 +1243,8 @@ class OrganDispatcherMixin:
                 "witness": {"verdict": "CALM", "injection_alert": False, "elapsed_ms": 0.0, "gpu_vram_mb": 0.0},
                 "rag_hits": [],
                 "rag_prompt_block": "",
+                "rag_ambient_floor": ambient_floor,
+                "rag_top_cos_raw": 0.0,
+                "rag_suppressed_reason": f"Suppressed (screen error: {str(e)[:60]})",
                 "error": str(e)[:120],
             }

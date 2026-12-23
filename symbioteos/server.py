@@ -464,7 +464,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "39.5",
+                "version": "40.0",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -559,7 +559,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v39.5 Container-Aware Closed-Loop Tri-Species & Living Organism v5.5] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v40.0 Glass-Box Tri-Species & Living Organism v6.0] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
@@ -1378,7 +1378,8 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                         "sleep_harvest": self.sleep_harvest[-20:],
                     })
 
-        if inquiry_res.get("action") != "DIRECT_FLOW":
+        law39_suppressed_hop0 = bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED" and inquiry_res.get("action") == "INTENT_CLARIFY")
+        if inquiry_res.get("action") != "DIRECT_FLOW" and not law39_suppressed_hop0:
             yield ("active_inquiry", inquiry_res)
 
         trig_str = ",".join(causal_triggers) if causal_triggers else "NONE"
@@ -1404,7 +1405,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v39.5 Container-Aware Closed-Loop Tri-Species + Organ 66/67 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v40.0 Glass-Box Tri-Species + Organ 66/67/68 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
@@ -1444,7 +1445,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             # Conversational Register Guard: warm, natural human voice without reciting raw metrics or whitepaper sections!
             reg_lbl = register_info["register"]
             live_ctx = (
-                f"[SILENT EPISTEMIC GUARD (SymbioteOS v39.5): Register={reg_lbl} | Status={human_status['label']} | "
+                f"[SILENT EPISTEMIC GUARD (SymbioteOS v40.0): Register={reg_lbl} | Status={human_status['label']} | "
                 f"Instinct={instinct_res['stance']} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
                 f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')} | CalibratedConfidence={cal_p:.2f} | "
                 f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "
@@ -1476,7 +1477,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             parts.append(
                 "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
                 "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v39.5."
+                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v40.0."
             )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))
@@ -2339,10 +2340,11 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
         )
         v395_post = self._run_v39_5_post_turn(
             user_message=user_message, draft_reply="".join(reply_acc_parts), pre_state=v395_pre,
-            cal_p=float(turn_entry.get("p_correct", cal_p)), any_organ_fired=any_organ_fired,
-            turn_last_organ=turn_last_organ, turn_last_vstatus=turn_last_vstatus,
-            claim_contradictions=int(claim_audit.get("contradiction_count", 0)), npu_screen=npu_screen,
-            sense_ms=float(sense.get("sense_ms", 0.0)), lat_ms=lat_ms, turn_sha=turn_hash,
+            cal_p=float(turn_entry.get("p_correct", cal_p)), raw_p=float(verdict.p_correct), any_organ_fired=any_organ_fired,
+            turn_last_organ=turn_last_organ, turn_last_vstatus=turn_last_vstatus, sheaf_res=sheaf_res,
+            claim_contradictions=int(claim_audit.get("contradiction_count", 0)), npu_screen=npu_screen, l38_act=l38_act,
+            inquiry_res=inquiry_res, law39_suppressed_hop0=law39_suppressed_hop0, mti_interrupted=bool(law35_ctrl.interrupted),
+            is_formal=is_formal_domain, sense_ms=float(sense.get("sense_ms", 0.0)), lat_ms=lat_ms, turn_sha=turn_hash,
         )
         turn_entry["p_correct"] = float(v395_post.get("adjusted_cal_p", turn_entry.get("p_correct", cal_p)))
         if v395_post.get("modulation_addendum"):
@@ -2386,7 +2388,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             "organ62_lab": self.organ62_lab.snapshot(),
             "organ63_governor": gov_post,
             "organ64_probe": self.organ64_probe.snapshot(), "organ64_update": o64_update,
-            "organ66_critic": v395_post, "container_probe": v395_post.get("container_probe"),
+            "organ66_critic": v395_post, "container_probe": v395_post.get("container_probe"), "organ68_observer": v395_post.get("organ68_observer"),
             "organ_lifecycle": self.organ_lifecycle.snapshot(),
             "fast_mamba_scan": fast_mamba_scan_status(),
             "history_distill": hist_distill_stats,
@@ -2418,7 +2420,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v39.5 Container-Aware Closed-Loop Tri-Species & Frameless Alienware OS] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v40.0 Glass-Box Tri-Species & Frameless Alienware OS] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

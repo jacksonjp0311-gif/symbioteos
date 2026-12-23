@@ -400,9 +400,10 @@ class ProseClaimVerifier:
         for m in _PRIME_RE.finditer(txt):
             if len(checked) >= max_claims:
                 break
-            # Skip negated/hypothetical phrasing like "suppose 15 is prime" or "if 9 is prime"
-            ctx_pre = txt[max(0, m.start() - 24) : m.start()].lower()
-            if any(w in ctx_pre for w in ("if ", "suppose ", "assume ", "whether ", "claim ", "falsely ", "wrongly ")):
+            # Skip negated/hypothetical phrasing or questions ("suppose 15 is prime", "22021 is prime?", "treating 22021 as prime")
+            ctx_pre = txt[max(0, m.start() - 28) : m.start()].lower()
+            ctx_post = txt[m.end() : m.end() + 4].lstrip()
+            if ctx_post.startswith("?") or any(w in ctx_pre for w in ("if ", "suppose ", "assume ", "whether ", "claim ", "falsely ", "wrongly ", "treat ", "treating ", "pretend", "as if ")):
                 continue
             n = int(m.group(1))
             if n < 2 or n > 10**12:

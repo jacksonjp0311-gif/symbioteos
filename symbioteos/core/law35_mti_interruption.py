@@ -402,7 +402,8 @@ def build_mti_extraction_messages(
         "#   1. Encode EVERY constraint, fraction, unit, and edge condition from the problem statement verbatim.\n"
         "#   2. Print key intermediate sanity checks AND the exact final answer so framing can be audited.\n"
         "#   3. NEVER use .format() (use f-strings). NEVER import sympy, numpy, os, sys, open, input.\n"
-        "#   4. If the problem formulation in the reasoning sketch is NOT yet complete enough to model faithfully, output NO_ORGAN.\n"
+        "#   4. Keep scripts COMPACT (<= 45 lines, <= 2500 chars): NO ASCII-art banners (`'='*70`) and NO long prose essays inside print(\"\"\"...\"\"\"). Print ONLY compact verified values/tables.\n"
+        "#   5. If the problem formulation in the reasoning sketch is NOT yet complete enough to model faithfully, output NO_ORGAN.\n"
         "</organ_call>\n"
         + named_hint
         + "If exact computation is not yet cleanly formulated or not needed, output NO_ORGAN."
@@ -434,7 +435,7 @@ def build_mti_repair_messages(
         "Fix the Python script error cleanly using ONLY pure stdlib Python. "
         "Preloaded helpers: math, Fraction, Decimal, itertools, modinv(a,m), poly_eval(coeffs,x), "
         "det_exact(M), is_prime(n), factorint(n), bellman_ford(n_nodes, edges, src=0), toposort_or_cycle(nodes, edges). "
-        "NEVER use .format() (use f-strings), NEVER import sympy/numpy/os/sys/open/input, keep script under 25 lines. "
+        "NEVER use .format() (use f-strings), NEVER import sympy/numpy/os/sys/open/input, keep script COMPACT (<= 40 lines, zero ASCII banners or prose print essays). "
         'Output ONLY `<organ_call name="Organ16_PythonExec">...</organ_call>`.'
     )
     usr_msg = (

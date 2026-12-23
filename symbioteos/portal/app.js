@@ -348,7 +348,7 @@ function copyCodeFromBtn(btn) {
 function stripGlowShortcodes(s) {
   return String(s || '')
     .replace(/\[glow:(?:insight|exact|caution|resonance)\]([\s\S]*?)\[\/glow\]/gi, '$1')
-    .replace(/==([^\n=]{2,140}?)==/g, '$1');
+    .replace(/==([^\s=][^\n=]{0,138}?[^\s=])==/g, '$1');
 }
 function applyExpressiveGlows(escapedStr) {
   // Strictly runs AFTER escHtml() so zero raw HTML or script attributes can ever enter!
@@ -357,7 +357,7 @@ function applyExpressiveGlows(escapedStr) {
       const k = String(kind || 'insight').toLowerCase();
       return `<span class="sym-glow sym-glow-${k}" data-glow="${k}">${inner}</span>`;
     })
-    .replace(/==([^\n=]{2,140}?)==/g, '<span class="sym-glow sym-glow-insight" data-glow="insight">$1</span>')
+    .replace(/==([^\s=][^\n=]{0,138}?[^\s=])==/g, '<span class="sym-glow sym-glow-insight" data-glow="insight">$1</span>')
     // Hide incomplete streaming tail shortcode so users never see raw `[glow:` flicker
     .replace(/\[glow(?::[a-z]*)?$/i, '')
     .replace(/\[\/glow$/i, '');

@@ -107,19 +107,31 @@ def sanitize_history_for_context(history: list[dict[str, str]], max_turns: int =
     return out
 
 
-def extract_organ_call_robust(text: str) -> tuple[str, str] | None:
+_UNCLOSED_ORGAN_CALL_RE = re.compile(r'<organ_call\s+name=["\']([^"\']+)["\']\s*>([\s\S]+)$', re.I)
+
+
+def extract_organ_call_robust(text: str, *, allow_unclosed: bool = False) -> tuple[str, str] | None:
     """
     Extract the first valid `<organ_call name="...">payload</organ_call>` even
     if preceded by brief whitespace or formatting preamble.
+    When `allow_unclosed=True` (end-of-stream or cap recovery), recovers a truncated
+    `<organ_call name="...">partial_payload` so raw XML never leaks into user chat.
     """
-    m = _ORGAN_CALL_RE.search(text or "")
-    if not m:
-        return None
-    name = m.group(1).strip()
-    payload = m.group(2).strip()
-    if not name:
-        return None
-    return name, payload
+    s = text or ""
+    m = _ORGAN_CALL_RE.search(s)
+    if m:
+        name = m.group(1).strip()
+        payload = m.group(2).strip()
+        if name:
+            return name, payload
+    if allow_unclosed:
+        mu = _UNCLOSED_ORGAN_CALL_RE.search(s)
+        if mu:
+            name = mu.group(1).strip()
+            payload = mu.group(2).strip()
+            if name and payload:
+                return name, payload
+    return None
 
 
 def _clip_prob(p: float, eps: float = 1e-3) -> float:

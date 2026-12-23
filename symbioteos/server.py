@@ -1618,7 +1618,11 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                             if c_pre:
                                 out_list.append(c_pre + ("\n" if prefix_txt.endswith("\n") else ""))
                         return out_list
-                    if len(guard_buf) < 8400:
+                    if len(guard_buf) < 24000:
+                        return []
+                    rec_mid = extract_organ_call_robust(guard_buf, allow_unclosed=True)
+                    if rec_mid is not None:
+                        captured_call, guard_buf = rec_mid, ""
                         return []
 
                 # Buffer only from a candidate `[verified` or `<organ_call` prefix so normal prose streams seamlessly!
@@ -1630,7 +1634,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                             guard_buf = guard_buf[vpos:]
                             return [safe_pre]
                         return []
-                if "<organ_call" in low_g and "</organ_call>" not in low_g and len(guard_buf) < 8400:
+                if "<organ_call" in low_g and "</organ_call>" not in low_g and len(guard_buf) < 24000:
                     opos = low_g.find("<organ_call")
                     if opos > 0:
                         safe_pre = guard_buf[:opos]
@@ -1698,10 +1702,12 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                         return []
                     low_s = stripped.lower()
                     if "<organ_call" in low_s:
-                        if len(stripped) > 8400:
-                            buf_mode = False
-                            outs = _emit_sanitized(organ_buf)
-                            organ_buf = ""
+                        if len(stripped) > 24000:
+                            rec = extract_organ_call_robust(stripped, allow_unclosed=True)
+                            if rec is not None:
+                                captured_call, organ_buf = rec, ""
+                                return []
+                            buf_mode, outs, organ_buf = False, _emit_sanitized(organ_buf), ""
                             return outs
                         return []
                     if len(stripped) < 12 and "<organ_call".startswith(low_s):
@@ -1717,23 +1723,9 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
             hop_first_t: float | None = None
             hop_last_t: float | None = None
             hop_temp = float(l38_act["actuated_temp"]) if hop_i == 0 else (max(0.08, float(l38_act["actuated_temp"]) - 0.05) if is_formal_domain else min(0.35, float(l38_act["actuated_temp"])))
-            # Option 3 Hybrid Adaptive Logprobs Gating (v36.2):
-            # - Calm CLEAR / CASUAL / EXPLORATORY non-formal chat: hop_logprobs=False (full 46-55+ tok/s right from token #1,
-            #   0ms handoff pause; Mamba-370M, Sheaf, Law 38/39, Organ 57, Claim Audit all still run at 0ms GPU cost!)
-            # - Formal / Math / Code / Law 35 eligible / Flagged / High-Sheaf / Audit / force_logprobs:
-            #   full top_logprobs=5 during <think> (preserving 100% of Law 34, Law 35 MTI & Organ 50 MRI),
-            #   plus Natural </think> Fast-Handoff so visible replies stream unthrottled at full GPU speed!
-            sheaf_e_val = float(sheaf_res.get("sheaf_energy", 0.0))
-            sheaf_obstructed = (sheaf_e_val >= 1.15) or (str(sheaf_res.get("verdict", "")) == "H1_OBSTRUCTION")
-            need_decision_logprobs = bool(
-                force_logprobs
-                or wire_hijack
-                or epistemic_badge not in ("OPEN_CHAT", "VERIFIED")
-                or sheaf_obstructed
-                or is_audit_query
-                or (hop_think and (is_formal_domain or law35_ctrl.eligible))
-            )
-            hop_logprobs = bool(need_decision_logprobs)
+            # Option 3 Hybrid Adaptive Logprobs Gating (v36.2): unthrottled on calm chat; logprobs=True on formal/audit/flagged.
+            sheaf_obstructed = (float(sheaf_res.get("sheaf_energy", 0.0)) >= 1.15) or (str(sheaf_res.get("verdict", "")) == "H1_OBSTRUCTION")
+            hop_logprobs = bool(force_logprobs or wire_hijack or epistemic_badge not in ("OPEN_CHAT", "VERIFIED") or sheaf_obstructed or is_audit_query or (hop_think and (is_formal_domain or law35_ctrl.eligible)))
             if hop_i == 0:
                 last_logprobs_mode = (
                     "FULL_SECURITY_MRI" if (wire_hijack or epistemic_badge == "ABSTAIN" or force_logprobs)
@@ -1857,7 +1849,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                 mti_t0 = time.perf_counter()
                 for m_kind, m_piece in self.qwen4.stream_chat(
                     mti_msgs,
-                    max_tokens=900,
+                    max_tokens=1600,
                     temperature=0.0,
                     enable_thinking=False,
                     reasoning_budget=0,
@@ -1899,7 +1891,7 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                     )
                 handoff_suffix = (
                     f"\n\n{handoff_tag}\n"
-                    f"Now write the complete, un-truncated final response (or `<organ_call>` if exact computation/visual is needed) immediately with zero preamble.{mti_hint}"
+                    f"Now write the complete, un-truncated final response (or ONE compact <=45-line `<organ_call>` with zero prose banners if exact computation/visual is needed) immediately with zero preamble.{mti_hint}"
                 )
                 handoff_msgs = [dict(m) for m in cur_msgs]
                 if handoff_msgs and handoff_msgs[-1].get("role") == "user":
@@ -1945,13 +1937,17 @@ class SymbioteSafeFlagshipEngine(PersistenceCalibrationMixin, MambaSensingMixin,
                     decode_sec_total += max(0.01, hf_last - hf_first)
 
             if buf_mode and organ_buf and captured_call is None:
-                ext = extract_organ_call_robust(organ_buf)
+                ext = extract_organ_call_robust(organ_buf, allow_unclosed=True)
                 if ext is not None:
                     captured_call = ext
                 else:
                     for out_t in _emit_sanitized(organ_buf):
                         reply_acc_parts.append(out_t)
                         yield ("token", {"text": out_t})
+            if guard_buf and captured_call is None and can_call_organ and "<organ_call" in guard_buf.lower():
+                ext_g = extract_organ_call_robust(guard_buf, allow_unclosed=True)
+                if ext_g is not None:
+                    captured_call, guard_buf = ext_g, ""
             if guard_buf and captured_call is None:
                 cleaned_tail, was_spoof = strip_spoofed_receipt_banners(guard_buf)
                 if was_spoof:

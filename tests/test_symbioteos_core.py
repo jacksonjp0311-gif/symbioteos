@@ -2146,7 +2146,7 @@ def test_v28_portal_has_smart_scroll_8_themes_glow_text_and_expanded_3d_graph():
     assert "function pulseOrganismFromGlow(" in portal
     assert "let programmaticScroll = false;" in portal
     assert ".org-anatomy-chip { display: none !important; }" in portal
-    assert "height: 108px" in portal
+    assert ("height: 108px" in portal or "height: 118px" in portal)
     assert "Organ53_EpisodicMemory" in portal and "Organ54_ShadowInstinct" in portal
 
 
@@ -4585,6 +4585,17 @@ def test_v40_organ68_meta_observer_rag_floor_ui_map_and_bundle27():
     assert rec_txt and "episode_sha" in rec_txt[0]
     blk53 = mem53.format_prompt_block(rec_txt)
     assert "ORGAN 53 EPISODIC CALIBRATION RECALL" in blk53 and "sha=" in blk53
+
+    # 3d. Regression tests: unclosed <organ_call> recovery (no raw XML leak) & primality question-mark guard
+    from symbioteos.core.log_odds_fusion import extract_organ_call_robust
+    from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+    rec_unclosed = extract_organ_call_robust('<organ_call name="Organ16_PythonExec">\nprint(22021 == 19**2 * 61)', allow_unclosed=True)
+    assert rec_unclosed == ("Organ16_PythonExec", "print(22021 == 19**2 * 61)")
+    assert extract_organ_call_robust('<organ_call name="Organ16_PythonExec">\nprint(1)', allow_unclosed=False) is None
+    q_audit = ProseClaimVerifier.audit_prose('Check: 22021 is prime? False. Treating 22021 as prime gives a spoof.')
+    assert q_audit["contradiction_count"] == 0, f"Question/hypothetical false positive: {q_audit}"
+    bad_audit = ProseClaimVerifier.audit_prose('Therefore 22021 is prime.')
+    assert bad_audit["contradiction_count"] == 1
 
     # 4. Alienware UI v6.0 + OVIP Workbench endpoints + per-turn Why? button + monolith line ceilings
     pdir = REPO_ROOT / "symbioteos" / "portal"

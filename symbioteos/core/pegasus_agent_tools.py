@@ -975,7 +975,10 @@ class PegasusAgentToolSuite:
             if is_reparse_or_link(dp):
                 dirnames[:] = []
                 continue
-            dirnames[:] = sorted(d for d in dirnames if not is_private_name(d) and not is_reparse_or_link(dp / d))
+            dirnames[:] = sorted(
+                (d for d in dirnames if not is_private_name(d) and not is_reparse_or_link(dp / d)),
+                key=lambda d: (0 if d == "symbioteos" else (1 if d == "tests" else 2), d),
+            )
             for fn in sorted(filenames):
                 if is_private_name(fn):
                     continue
@@ -991,13 +994,18 @@ class PegasusAgentToolSuite:
                     continue
                 files_scanned += 1
                 rel = self.jail.rel_posix(fp)
+                path_matched = bool(pat.search(rel)) if pat is not None else (q_low in rel.lower())
+                if path_matched:
+                    hits.append({"path": rel, "line": 1, "text": f"[FILE_MATCH] {rel}"})
+                    if len(hits) >= max_hits:
+                        return {"ok": True, "query": q, "files_scanned": files_scanned, "hits": hits}
                 for idx, ln in enumerate(lines, start=1):
                     matched = bool(pat.search(ln)) if pat is not None else (q_low in ln.lower())
                     if matched:
                         hits.append({"path": rel, "line": idx, "text": ln.strip()[:160]})
                         if len(hits) >= max_hits:
                             return {"ok": True, "query": q, "files_scanned": files_scanned, "hits": hits}
-                if files_scanned >= 350:
+                if files_scanned >= 450:
                     return {"ok": True, "query": q, "files_scanned": files_scanned, "hits": hits, "truncated_scan": True}
         return {"ok": True, "query": q, "files_scanned": files_scanned, "hits": hits}
 

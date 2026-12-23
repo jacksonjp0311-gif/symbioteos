@@ -604,7 +604,8 @@ class OrganDispatcherMixin:
             }
 
         if low in ("organ66", "organ66_closedloopcritic", "closed_loop_critic", "critic", "observatory", "state_trace"):
-            summary66 = self.organ66_critic.format_audit_summary()
+            pf_snap = self.organ63_governor.snapshot().get("last_preflight_ms") if hasattr(self, "organ63_governor") else None
+            summary66 = self.organ66_critic.format_audit_summary(preflight=pf_snap)
             s66 = self.organ66_critic.snapshot()
             h1_last = ((s66.get("last_post") or {}).get("typed_h1") or (s66.get("last_pre") or {}).get("typed_h1") or {})
             val66 = f"turns={s66['turns_evaluated']} intv={s66['critic_interventions']} H1={h1_last.get('dominant_edge', 'NONE')} S={s66['last_surprise']}"

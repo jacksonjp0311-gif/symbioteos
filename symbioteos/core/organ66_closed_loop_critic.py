@@ -899,11 +899,24 @@ class Organ66ClosedLoopCritic:
             "observatory": self.observatory.snapshot(),
         }
 
-    def format_audit_summary(self) -> str:
+    def format_audit_summary(self, preflight: dict[str, Any] | None = None) -> str:
         s = self.snapshot()
         lp = s.get("last_post") or {}
         h1 = (lp.get("typed_h1") or (s.get("last_pre") or {}).get("typed_h1") or {})
-        dr = (s.get("observatory") or {}).get("longitudinal_drift") or {}
+        obs = s.get("observatory") or {}
+        dr = obs.get("longitudinal_drift") or {}
+        top_rows = obs.get("top_organs") or []
+        top_txt = "; ".join(
+            f"{r['organ']}({r['fires']}x,{int(round(float(r.get('utility_rate', 0)) * 100))}%util,{r['avg_ms']}ms)"
+            for r in top_rows[:5]
+        ) or "warming_up"
+        zombies = ", ".join(obs.get("zombie_candidates") or []) or "none"
+        pf = preflight or {}
+        pf_txt = (
+            f"3WayOverlap=(Mamba={pf.get('mamba_ms', 0)}ms||Qwen4={pf.get('qwen4_emb_ms', 0)}ms||NPU={pf.get('npu_ms', 0)}ms, saved={pf.get('overlap_saved_ms', 0)}ms)"
+            if pf
+            else "3WayOverlap=standby"
+        )
         return (
             f"Organ 66 Closed-Loop Critic (0.0 MB GPU VRAM): turns={s['turns_evaluated']}, "
             f"interventions={s['critic_interventions']} (paradox={s['paradox_blocks']}, noise={s['noise_blocks']}), "
@@ -911,5 +924,6 @@ class Organ66ClosedLoopCritic:
             f"(edge={h1.get('dominant_edge', 'NONE')}, max_E={h1.get('max_edge_energy', 0.0)}), "
             f"Active-Inference 56D surprise={s['last_surprise']} (updates={s['active_inference_updates']}), "
             f"Conformal N={s['conformal_calibration_n']}, "
-            f"Longitudinal Drift={dr.get('status', 'WARMING_UP')} (slope={dr.get('overconfidence_slope', 0.0):+.4f})."
+            f"Longitudinal Drift={dr.get('status', 'WARMING_UP')} (slope={dr.get('overconfidence_slope', 0.0):+.4f}), "
+            f"DarkMatter TopOrgans=[{top_txt}], zombies=[{zombies}], {pf_txt}."
         )

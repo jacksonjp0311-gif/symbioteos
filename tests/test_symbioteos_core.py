@@ -4393,7 +4393,13 @@ def test_v39_5_closed_loop_critic_container_probe_and_bundle26():
     assert snap67["host_silicon"]["nvidia_present"] is False
     cline = p67.compact_prompt_line(snap67)
     assert "CONTAINER_PROBE_O67" in cline and "slot1_2048d_locked=True" in cline
-    assert "hops)" in cline and "gpu_decode=" in cline
+    assert "hops)" in cline and "gpu_decode=" in cline and "ac_base=None" not in cline
+
+    # 1b. Pegasus_SearchText matches filenames cleanly (including symbioteos/core/container_self_probe.py)
+    from symbioteos.core.pegasus_agent_tools import PegasusAgentToolSuite
+    peg_suite = PegasusAgentToolSuite(REPO_ROOT)
+    st_res = peg_suite.search_text("container_self_probe", max_hits=5)
+    assert st_res["ok"] is True and any("container_self_probe.py" in h["path"] for h in st_res["hits"])
 
     # 2. Paradox & High-Entropy Token Noise detectors
     p_res = detect_paradox_or_noise_input("Given Alpha > Beta, Beta > Gamma, and Gamma > Alpha, rank them.")
@@ -4448,6 +4454,8 @@ def test_v39_5_closed_loop_critic_container_probe_and_bundle26():
     q4_src = (REPO_ROOT / "symbioteos" / "qwen4_client.py").read_text(encoding="utf-8")
     assert "tri_species_parallel" in ms_src and "npu_screen" in ms_src and "run_npu" in ms_src
     assert "SYMBIOTE_SPEC_TYPE" in q4_src and "--spec-type" in q4_src
+    s66_txt = c66.format_audit_summary(preflight={"mamba_ms": 120.0, "qwen4_emb_ms": 210.0, "npu_ms": 28.0, "overlap_saved_ms": 148.0})
+    assert "DarkMatter TopOrgans=" in s66_txt and "3WayOverlap=" in s66_txt and "saved=148.0ms" in s66_txt
 
     obs = StateTraceObservatory(state_path=None)
     for i in range(10):

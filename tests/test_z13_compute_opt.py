@@ -165,7 +165,7 @@ def test_phase2_deltanet_prefix_purity_invariant() -> None:
     for forbidden in ("2026-", "LIVE CROSS-SPECIES TELEMETRY", "dag_hops", "battery_pct", "cal_P="):
         assert forbidden not in CORE_STATIC_SYSTEM_PROMPT
 
-    srv_src = (REPO / "symbioteos" / "server.py").read_text(encoding="utf-8")
+    srv_src = (REPO / "symbioteos" / "server.py").read_text(encoding="utf-8") + "\n" + (REPO / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
     assert 'msgs: list[dict[str, str]] = [{"role": "system", "content": self._build_system_prompt()}]' in srv_src
     assert 'return CORE_STATIC_SYSTEM_PROMPT' in srv_src
     assert 'handoff_msgs[-1]["content"]' in srv_src

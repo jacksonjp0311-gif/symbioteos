@@ -2123,7 +2123,7 @@ async function sendMessage() {
           renderReceipt(recWrap, payload, null, null, () => stripGlowShortcodes(fullReply));
           bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(payload.use_thinking ? 'Thinking carefully...' : 'Responding...')}</div>`;
           microStatus.textContent = `${payload.human_status ? payload.human_status.label : 'Active'} · ${payload.use_thinking ? 'Reasoning' : 'Streaming'}`;
-        } else if (ev === 'imagine_start' || ev === 'imagine_director' || ev === 'imagine_step' || ev === 'imagine_preview' || ev === 'imagine_ready' || ev === 'imagine_error') {
+        } else if (ev === 'imagine_start' || ev === 'imagine_director' || ev === 'imagine_step' || ev === 'imagine_preview' || ev === 'imagine_sight' || ev === 'imagine_ready' || ev === 'imagine_error') {
           if (window.SymbioteImagine && typeof window.SymbioteImagine.handleChatStreamEvent === 'function') {
             window.SymbioteImagine.handleChatStreamEvent(ev, payload, visualSlot);
           }
@@ -3799,10 +3799,63 @@ async function verifySymProofInline(text, filename) {
   }
 }
 
+async function inspectDroppedImageInline(file) {
+  _ensureTruthChatReady();
+  const name = String(file.name || 'image.png');
+  const dataUrl = await new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result || ''));
+    fr.onerror = () => reject(new Error('Failed to read image file'));
+    fr.readAsDataURL(file);
+  });
+  const card = document.createElement('div');
+  card.className = 'truth-card';
+  card.innerHTML =
+    `<div class="truth-head">` +
+      `<span class="truth-title">Organ 70 Symbiote Sight · ${escHtml(name)}</span>` +
+      `<span class="pill ORGAN">Inspecting Pixels...</span>` +
+    `</div>` +
+    `<div style="margin:8px 0"><img src="${dataUrl}" alt="${escHtml(name)}" style="max-width:260px;max-height:190px;border-radius:10px;border:1px solid rgba(16,185,129,0.28);object-fit:contain;display:block" /></div>`;
+  chatCol.appendChild(card);
+  scrollToBottom(true);
+  try {
+    const r = await fetch('/api/vision/inspect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_b64: dataUrl, filename: name }),
+    });
+    const res = await r.json();
+    const ok = !!res.ok;
+    if (!ok) card.classList.add('flag-danger');
+    card.innerHTML =
+      `<div class="truth-head">` +
+        `<span class="truth-title">Organ 70 Symbiote Sight · ${escHtml(name)}</span>` +
+        `<span class="pill ${ok ? 'GREEN' : 'RED'}">${ok ? `SIGHT VERIFIED (${res.elapsed_ms || 0}ms)` : 'SIGHT UNAVAILABLE'}</span>` +
+      `</div>` +
+      `<div style="display:flex;gap:12px;align-items:flex-start;margin-top:8px">` +
+        `<img src="${dataUrl}" alt="${escHtml(name)}" style="max-width:180px;max-height:140px;border-radius:8px;border:1px solid rgba(16,185,129,0.25);object-fit:contain;flex-shrink:0" />` +
+        `<div style="font-size:13px;line-height:1.45">${escHtml(ok ? res.observed_scene : (res.error || 'Vision model unavailable'))}</div>` +
+      `</div>` +
+      `<div class="truth-meta"><span>Model: ${escHtml(res.model || 'Qwen3-VL-4B')}</span><span>SHA: ${escHtml(res.image_sha16 || '--')}</span><span>Python VRAM: 0.0 MB</span></div>`;
+    if (ok && inputEl) {
+      inputEl.value = `Based on Organ 70 Symbiote Sight's verified pixel observation of ${name} ("${String(res.observed_scene || '').slice(0, 380)}"), `;
+      if (typeof resizeInput === 'function') resizeInput();
+      inputEl.focus();
+    }
+    scrollToBottom(true);
+  } catch (e) {
+    card.classList.add('flag-danger');
+    card.innerHTML = `<div class="truth-head"><span class="truth-title">Organ 70 Sight Notice · ${escHtml(name)}</span><span class="pill RED">ERROR</span></div><div>${escHtml(e.message || 'Vision inspect failed')}</div>`;
+  }
+}
+
 async function handleSymbioticFileDrop(file) {
   if (!file) return;
   const name = String(file.name || 'file');
   const low = name.toLowerCase();
+  if ((file.type && file.type.startsWith('image/')) || /\.(png|jpe?g|webp)$/i.test(low)) {
+    return inspectDroppedImageInline(file);
+  }
   const text = await file.text();
   if (low.endsWith('.symproof.json') || (low.endsWith('.json') && (text.includes('"protocol"') || text.includes('"bundle_sha256"')))) {
     return verifySymProofInline(text, name);

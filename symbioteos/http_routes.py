@@ -220,7 +220,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "45.0",
+                    "version": "46.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -252,6 +252,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=False),
                     "state_observatory": engine.organ66_critic.observatory.snapshot(),
                     "organ68_observer": engine.organ68_observer.snapshot(),
+                    "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
@@ -490,7 +491,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/npu/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "45.0",
+                    "version": "46.0",
                     "xdna2_npu": engine.xdna2_npu.status_snapshot(),
                     "organ65_rag": engine.organ65_rag.snapshot(),
                     "organ65_witness": engine.organ65_witness.snapshot(),
@@ -508,6 +509,13 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 return
             if self.path == "/api/meta/observer":
                 self._send_json(200, engine.organ68_observer.snapshot())
+                return
+            if self.path == "/api/vision/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "46.0",
+                    "organ70_sight": engine.organ70_sight.status_snapshot(),
+                })
                 return
             if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):
                 if handle_imagine_get(self, engine.imagine_studio.imagine, self.path):
@@ -537,12 +545,13 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "45.0",
+                    "version": "46.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
                     "state_observatory": engine.organ66_critic.observatory.snapshot(),
                     "organ68_observer": engine.organ68_observer.snapshot(),
+                    "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
                     "missions": engine.organ58_missions.snapshot(),
@@ -1284,6 +1293,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         mondrian_cal=engine.mondrian_cal,
                         law33_bank=engine.law33_eproc,
                         law33_mri_bank=engine.law33_mri_eproc,
+                        semantic_memory_promoter=engine.add_semantic_memory,
                     )
                     if res.get("ok"):
                         ap = res["applied"]
@@ -1491,6 +1501,46 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
+            if self.path == "/api/vision/inspect":
+                try:
+                    b = _read_json()
+                    img_b64 = str(b.get("image_b64") or "").strip()
+                    fname = str(b.get("filename") or "").strip()
+                    question = str(b.get("question") or "").strip()
+                    verify_prompt = str(b.get("verify_prompt") or "").strip()
+                    img_path = None
+                    if not img_b64 and fname:
+                        for cand_root in (engine.imagine_studio.imagine.media_dir, MEDIA_DIR):
+                            rp = safe_resolve_under(cand_root, fname)
+                            if rp is not None and rp.is_file():
+                                img_path = rp
+                                break
+                        if img_path is None:
+                            self._send_json(404, {"ok": False, "error": f"Image not found: {fname}"})
+                            return
+                    if not img_b64 and img_path is None:
+                        self._send_json(400, {"ok": False, "error": "Provide image_b64 or filename."})
+                        return
+                    if verify_prompt and img_path is not None:
+                        res70 = engine.organ70_sight.verify_generated_image(image_path=img_path, user_prompt=verify_prompt)
+                    else:
+                        kw70: dict[str, Any] = {"image_path": img_path, "image_b64": img_b64 or None}
+                        if question:
+                            kw70["question"] = question
+                        res70 = engine.organ70_sight.see_image(**kw70)
+                    if res70.get("ok"):
+                        engine._record_dag_hop(
+                            "Organ70_SymbioteSight",
+                            (fname or "dropped_image")[:56],
+                            f"sha={res70.get('image_sha16', '')} {res70.get('elapsed_ms', 0)}ms",
+                            kind="ORGAN",
+                        )
+                        res70["dag_hops"] = engine.hop_counter
+                        res70["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200 if res70.get("ok") else 503, res70)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
             if self.path == "/api/boot/retry":
                 self._send_json(200, engine.start_async_boot(force_retry=True))
                 return
@@ -1500,6 +1550,10 @@ def make_handler(engine: Any, *, session_token: str | None = None):
 
                 def _graceful_stop() -> None:
                     time.sleep(0.15)
+                    try:
+                        engine.organ70_sight.stop()
+                    except Exception:
+                        pass
                     try:
                         engine.qwen4.stop()
                     except Exception:
@@ -1544,6 +1598,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 l34_on = bool(body.get("law34_enabled", True))
                 l35_on = bool(body["law35_enabled"]) if "law35_enabled" in body else (tmode.lower() != "deep")
                 force_lp = bool(body.get("force_logprobs", False))
+                img_b64 = str(body.get("image_b64") or "").strip() or None
+                img_name = str(body.get("image_name") or "").strip()
                 if not msg:
                     self._send_json(400, {"error": "Empty message"})
                     return
@@ -1560,6 +1616,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     law34_enabled=l34_on,
                     law35_enabled=l35_on,
                     force_logprobs=force_lp,
+                    image_b64=img_b64,
+                    image_name=img_name,
                 ):
                     frame = f"event: {ev}\ndata: {json.dumps(payload)}\n\n".encode("utf-8")
                     self.wfile.write(frame)

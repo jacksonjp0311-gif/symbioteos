@@ -1409,11 +1409,19 @@
       _bufLiveLabel = `${st}/${tot}`;
       renderBufferRailDom();
       emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', pack: payload.pack_id, step: st, total_steps: tot, targetEl: card });
+    } else if (evName === 'imagine_sight' && payload) {
+      const sc = payload.prompt_match_score != null ? Number(payload.prompt_match_score).toFixed(2) : '--';
+      if (titleEl) titleEl.textContent = `Organ 70 Sight Audit · Prompt Match ${sc}${payload.needs_heal ? ' (Auto-Healing...)' : ' (Verified)'}`;
+      if (fillEl) fillEl.style.width = payload.needs_heal ? '62%' : '96%';
+      emitBio('bio:imagine_sync', { active: !!payload.needs_heal, phase: payload.needs_heal ? 'SIGHT_HEAL' : 'SIGHT_VERIFIED', detail: `Organ 70 Sight: match=${sc}` });
     } else if (evName === 'imagine_ready' && payload.asset) {
       const a = payload.asset;
       _bufLiveLabel = '';
       _bufLivePreview = '';
-      card.remove();
+      if (card) card.remove();
+      // Replace any earlier unhealed card in the same turn slot if Organ 70 Sight auto-healed it
+      const prevCards = visualSlot.querySelectorAll('.im-chat-card');
+      if (a.sight_healed_from && prevCards.length) prevCards.forEach((n) => n.remove());
       visualSlot.dataset.renderedImagineId = a.id;
       renderChatCard(visualSlot, {
         kind: 'imagine_media',
@@ -1446,6 +1454,10 @@
     const sec = asset.total_ms ? `${(Number(asset.total_ms) / 1000).toFixed(2)}s` : '--';
     const pt = shortPackTag(asset.pack_id, asset);
     const criticHtml = formatCriticPill(asset.visual_critic, asset.semantic_critic);
+    const sg = asset.organ70_sight;
+    const sightHtml = (sg && sg.ok)
+      ? `<span class="im-pill ${sg.needs_heal ? 'warn' : 'ok'}" title="${esc(String(sg.observed_scene || 'Organ 70 Sight verified'))}">SIGHT ${Number(sg.prompt_match_score ?? 0).toFixed(2)}${asset.sight_healed_from ? ' · HEALED' : ''}</span>`
+      : '';
     const optHtml = (asset.optics && asset.optics.applied) ? `<span class="im-pill optics">${esc(String(asset.optics.preset).toUpperCase())}</span>` : '';
     const card = document.createElement('div');
     card.className = 'im-chat-card';
@@ -1457,6 +1469,7 @@
           `<span class="pill SPEED">${esc(sec)}</span>` +
           optHtml +
           criticHtml +
+          sightHtml +
           `<span class="pill MUTED">${esc(asset.width || '?')}x${esc(asset.height || '?')} · SHA ${esc(String(asset.sha256 || '').slice(0, 10))}</span>` +
         `</div>` +
         `<a class="mini-btn" href="${esc(url)}" download="${esc(asset.filename || 'imagine')}" style="text-decoration:none">Download</a>` +

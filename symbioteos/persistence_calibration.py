@@ -11,6 +11,10 @@ from typing import Any
 
 import numpy as np
 
+from symbioteos.core.calibration_isotonic_v46 import (
+    StratumIsotonicCalibrator,
+    classify_calibration_stratum,
+)
 from symbioteos.core.organ18_metacognition import (
     MetacognitiveSignals,
     SelfCapabilityEntry,
@@ -84,6 +88,20 @@ class PersistenceCalibrationMixin:
                     self.calibration_log = data[-400:]
             except Exception as e:
                 print(f"[Memory] Calibration log load warning: {e}", flush=True)
+        if not hasattr(self, "isotonic_calibrator") or self.isotonic_calibrator is None:
+            self.isotonic_calibrator = StratumIsotonicCalibrator()
+        if len(self.calibration_log) >= 12:
+            try:
+                iso_rep = self.isotonic_calibrator.fit(self.calibration_log)
+                if iso_rep.get("ok"):
+                    print(
+                        f"[Calibration v46] Stratum Isotonic PAVA fitted on N={iso_rep['n']}: "
+                        f"raw_ECE={iso_rep['raw_ece']} -> cal_ECE={iso_rep['calibrated_ece']} "
+                        f"(heldout {iso_rep['heldout_raw_ece']} -> {iso_rep['heldout_cal_ece']}, monotonic={iso_rep['monotonic_after']})",
+                        flush=True,
+                    )
+            except Exception as e:
+                print(f"[Calibration v46] Isotonic fit warning: {e}", flush=True)
         if INTENT_LOG_PATH.exists():
             try:
                 data = json.loads(INTENT_LOG_PATH.read_text(encoding="utf-8"))
@@ -136,6 +154,15 @@ class PersistenceCalibrationMixin:
             self.calibration_log.append(entry)
             self.calibration_log = self.calibration_log[-400:]
             self.venn_abers.observe(entry["p_pred"], entry["outcome"])
+            if not hasattr(self, "isotonic_calibrator") or self.isotonic_calibrator is None:
+                self.isotonic_calibrator = StratumIsotonicCalibrator()
+            if len(self.calibration_log) >= 12 and (
+                (not self.isotonic_calibrator.fitted) or (len(self.calibration_log) % 5 == 0)
+            ):
+                try:
+                    self.isotonic_calibrator.fit(self.calibration_log)
+                except Exception:
+                    pass
             MEMORY_DIR.mkdir(parents=True, exist_ok=True)
             CALIBRATION_LOG_PATH.write_text(json.dumps(self.calibration_log, indent=2), encoding="utf-8")
 
@@ -169,12 +196,38 @@ class PersistenceCalibrationMixin:
                     "bin": bi, "range": ranges[bi], "mid": mids[bi],
                     "n": 0, "mean_p": None, "accuracy": None,
                 })
+        iso = getattr(self, "isotonic_calibrator", None)
+        if iso is None:
+            iso = StratumIsotonicCalibrator()
+            self.isotonic_calibrator = iso
+        if (not iso.fitted) and n >= 12:
+            try:
+                iso.fit(pts)
+            except Exception:
+                pass
+        iso_snap = iso.snapshot() if iso is not None else {"fitted": False}
+        cal_bins = None
+        cal_monotonic = None
+        if iso is not None and iso.fitted:
+            from symbioteos.core.calibration_isotonic_v46 import compute_ece_bins
+            cal_preds = [iso.transform_entry(p) for p in pts]
+            cal_y = [int(1 if p["outcome"] else 0) for p in pts]
+            c_eval = compute_ece_bins(cal_preds, cal_y)
+            cal_bins = c_eval["bins"]
+            cal_monotonic = c_eval["monotonic"]
         return {
             "n": n,
             "accuracy": round(acc, 4),
             "mean_p": round(mean_p, 4),
             "ece": round(ece, 4),
+            "raw_ece": round(ece, 4),
+            "ece_calibrated": iso_snap.get("calibrated_ece"),
+            "heldout_raw_ece": iso_snap.get("heldout_raw_ece"),
+            "heldout_cal_ece": iso_snap.get("heldout_cal_ece"),
+            "monotonic_after": cal_monotonic,
             "bins": bin_stats,
+            "calibrated_bins": cal_bins,
+            "isotonic_calibrator": iso_snap,
             "recent": pts[-12:],
         }
 
@@ -185,25 +238,33 @@ class PersistenceCalibrationMixin:
         has_receipt: bool,
         organ_eligible: bool = False,
         soft_discount: float = 0.0,
+        *,
+        cross_state: str = "CONVERGED",
+        coverage: str = "NO_ORGAN_COVERAGE",
     ) -> float:
-        """Law 25 Empirical Bayes & Coverage-Eligible Calibration: prevents N=2 over-shrinkage on clean chat."""
+        """Law 25 + v46 Stratum Isotonic PAVA Calibration: cures Bin 0-3 inversion and prevents overconfident MultiStep claims."""
         rp = max(0.05, min(0.995, float(raw_p)))
         if has_receipt and badge == "VERIFIED":
             return round(min(0.995, max(0.95, rp)), 4)
         if badge == "ABSTAIN":
             return round(min(0.995, max(0.90, rp)), 4)
-        bi = min(3, max(0, int(rp * 4)))
         cal = rp
-        if bi in self.calibrated_bin_map:
-            n_b = max(1, int(self.calibrated_bin_counts.get(bi, 1)))
-            # Empirical Bayes shrinkage: prior weight 12 prevents N=2 from slashing confidence by 30%!
-            w_emp = n_b / (n_b + 12.0)
-            if not organ_eligible:
-                w_emp *= 0.45
-            cal = (1.0 - w_emp) * rp + w_emp * self.calibrated_bin_map[bi]
+        iso = getattr(self, "isotonic_calibrator", None)
+        if iso is not None and getattr(iso, "fitted", False):
+            st = classify_calibration_stratum({"cross_state": cross_state, "coverage": coverage, "p_pred": rp})
+            p_iso = iso.transform(rp, st)
+            # Blend 75% empirical stratum isotonic + 25% raw signal to preserve fine rank ordering
+            cal = 0.75 * p_iso + 0.25 * rp
+        else:
+            bi = min(3, max(0, int(rp * 4)))
+            if bi in self.calibrated_bin_map:
+                n_b = max(1, int(self.calibrated_bin_counts.get(bi, 1)))
+                w_emp = n_b / (n_b + 12.0)
+                if not organ_eligible:
+                    w_emp *= 0.45
+                cal = (1.0 - w_emp) * rp + w_emp * self.calibrated_bin_map[bi]
         cal = cal - max(0.0, float(soft_discount))
         if not organ_eligible and badge == "OPEN_CHAT":
-            # Coverage-ineligible clean chat: honest unverified cap <= 0.88, max ~10% conservatism haircut!
             floor_p = max(0.55, rp * 0.88)
             return round(max(floor_p, min(0.88, cal)), 4)
         cap = 0.85 if badge == "OPEN_CHAT" else 0.78
@@ -282,6 +343,15 @@ class PersistenceCalibrationMixin:
         if promoted:
             self.calibrated_bin_map = proposed_map
             self.calibrated_bin_counts = proposed_counts
+            if not hasattr(self, "isotonic_calibrator") or self.isotonic_calibrator is None:
+                self.isotonic_calibrator = StratumIsotonicCalibrator()
+            if n >= 12:
+                try:
+                    iso_sleep = self.isotonic_calibrator.fit(pts)
+                    if iso_sleep.get("ok") and iso_sleep.get("calibrated_ece") is not None:
+                        ece_after = min(ece_after, float(iso_sleep["calibrated_ece"]))
+                except Exception:
+                    pass
             root = self._record_dag_hop(
                 "Law19_SleepConsolidation",
                 f"N={n} Empirical Bayes recalibrated",

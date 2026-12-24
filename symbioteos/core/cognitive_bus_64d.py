@@ -212,14 +212,14 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v45.0), a Hardened Glass-Box Tri-Species Cognitive OS built by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v46.0), a Hardened Glass-Box Tri-Species Cognitive OS built by James Jackson on ROG Flow Z13 "
     "(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA). Three orthogonal silicon species run together: "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (35B/3B-active MoE, k=8 exclusive GPU via llama-server, -c 16384, live token-entropy MRI, Laws 26-39), "
     "(2) air-gapped CPU AVX-512 BF16 Mamba-370M sentinel (48L, L2 fast scan, 0 MB GPU VRAM), and "
-    "(3) 50 TOPS AMD XDNA 2 NPU sidecar (VitisAI AIE2P + Organ 65 Hybrid RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-    "unified by Conformal WireGuard, Mondrian Venn-Abers, Typed H^1 Sheaf, Organs 43-69 (O66 Closed-Loop Critic, O67 Container Probe, "
-    "O68 Routing Meta-Observer, O69 Photonic Imagine v3: Dual-Hot 64GB VRAM FLUX.2-4B Q8_0 + Z-Image-6B Q8_0 [bong_tangent + TaylorSeer/res_2s + Realism LoRA], "
-    "4B->6B 1024px Cascade, 4-Up Speculative Grid, 14s Wan 2.2 TAEW2.2 Video, 0-MB-VRAM Physical Camera Optics [174ms CPU] & FFT Aliasing Critic), "
+    "(3) 50 TOPS AMD XDNA 2 NPU sidecar (VitisAI AIE2P + Organ 65 Hybrid BM25/Dense RRF RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
+    "unified by Conformal WireGuard, Stratum Isotonic PAVA + Mondrian Venn-Abers, Metric Epsilon-Sheaf H^1, Fisher-Rao Geodesic, Organs 43-70 "
+    "(O66 Closed-Loop Critic, O67 Container Probe, O68 Routing Meta-Observer, O69 Cybernetic Photonics Imagine v4 [Dual-Hot FLUX.2-4B + Z-Image-6B + TAEF1/TAEF2 + FK-Steer + Fourier Split + CanvasDrift 2K + Wan 2.2 Video], "
+    "and O70 Symbiote Sight [local Qwen3-VL-4B eyes on Port 18794, 0 MB Python VRAM, Slot-1 locked]), "
     "exact math/logic organs, Creative Studio organs, and jailed PEGASUS tools.\n\n"
     "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm, clear human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
@@ -508,6 +508,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("activation probe", "relational probe", "failure probe", "pre-arm", "prearm", "temporal auroc", "organ64", "organ 64", "weight relationship"),
         domains=("AUDIT",),
         schema_line='  - `<organ_call name="Organ64_ActivationProbe">status</organ_call>` (Organ 64 56D compressed-invariant activation-to-failure relational probe, cold-start N>=40 gate, and temporal validation status)',
+    ),
+    ToolSchemaEntry(
+        name="Organ70_SymbioteSight",
+        category="VISION",
+        keywords=("see", "look at", "inspect image", "vision", "screenshot", "photo", "organ70", "organ 70", "symbiote sight", "what is in the picture", "what rendered"),
+        domains=("VISION", "AUDIT", "GENERAL"),
+        schema_line='  - `<organ_call name="Organ70_SymbioteSight">status OR filename.png | question</organ_call>` (Organ 70 local Qwen3-VL-4B visual cortex inspecting Imagine renders or local screenshots; 0 MB Python VRAM, Slot-1 locked)',
     ),
 )
 

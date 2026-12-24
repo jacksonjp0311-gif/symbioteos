@@ -41,6 +41,12 @@ from typing import Any
 
 import numpy as np
 
+from symbioteos.core.calibration_isotonic_v46 import (
+    compute_metric_epsilon_sheaf,
+    convex_merge_species_evalues,
+    fisher_rao_geodesic,
+)
+
 
 # =============================================================================
 # 1. ADVERSARIAL PARADOX & HIGH-ENTROPY TOKEN NOISE DETECTORS (PURE CPU)
@@ -298,6 +304,20 @@ def classify_tri_species_h1(
         else ""
     )
 
+    # v46.0 Mathematical Core: Metric Epsilon-Sheaf Cohomology, Chentsov-Invariant Fisher-Rao Geodesic,
+    # and Correlation-Safe Convex E-Value Merging (Vovk & Wang 2021) across GPU/CPU/NPU substrates
+    metric_sheaf = compute_metric_epsilon_sheaf(edges)
+    q_p = max(0.001, min(0.999, float(qwen_open_p)))
+    m_p = max(0.001, min(0.999, float(mamba_open_p)))
+    fisher_rao = fisher_rao_geodesic([q_p, 1.0 - q_p], [m_p, 1.0 - m_p])
+    # Convert bounded per-species anomaly loads into valid non-negative e-values (<= 1 when calm)
+    species_e = {
+        "gpu": round(math.exp(max(-1.0, 2.2 * (load_gpu - 0.18))), 4),
+        "cpu": round(math.exp(max(-1.0, 2.2 * (load_cpu - 0.18))), 4),
+        "npu": round(math.exp(max(-1.0, 2.5 * (wit_risk - 0.12) + (1.4 if wit_alert else 0.0))), 4),
+    }
+    convex_ev = convex_merge_species_evalues(species_e, weights=species_weights)
+
     return {
         "h0_consensus": h0_consensus,
         "h1_class": h1_class,
@@ -309,6 +329,9 @@ def classify_tri_species_h1(
         "sentinel_dissent": sentinel_dissent,
         "sentinel_dissent_note": sentinel_dissent_note,
         "obstruction_active": h1_class == "HAZARDOUS_OBSTRUCTION",
+        "metric_epsilon_sheaf": metric_sheaf,
+        "fisher_rao": fisher_rao,
+        "convex_evalue": convex_ev,
     }
 
 

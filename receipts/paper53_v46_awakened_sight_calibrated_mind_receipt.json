@@ -1,0 +1,104 @@
+{
+  "paper": "Paper LIII",
+  "version": "46.0.0",
+  "codename": "Awakened Sight, Calibrated Mind & Compounding Memory",
+  "created_utc": "2026-12-24T08:06:55Z",
+  "track0_structure": {
+    "server_py_lines": 618,
+    "chat_orchestrator_py_lines": 1955,
+    "index_html_lines": 979,
+    "nvme_audit_receipt": "receipts/nvme_storage_audit_v46.json",
+    "files_deleted": 0
+  },
+  "track1_calibration_and_math": {
+    "n_real_verified_turns": 386,
+    "leakage_free_pre_outcome_strata": true,
+    "raw_ece": 0.2462,
+    "ece_calibrated": 0.0223,
+    "heldout_raw_ece": 0.235,
+    "heldout_cal_ece": 0.0393,
+    "monotonic_after": true,
+    "metric_epsilon_sheaf_live": {
+      "metric_h1_energy": 0.1421,
+      "metric_h1_norm": 0.377,
+      "excess_by_edge": {
+        "GPU_CPU": 0.3769,
+        "GPU_NPU": 0.0,
+        "CPU_NPU": 0.0071
+      },
+      "broken_edge": "GPU_CPU",
+      "cohomology_class": "CPU_SENTINEL_DISSENT",
+      "class_distances": {
+        "HARMONIC_ZERO": 0.4773,
+        "CPU_SENTINEL_DISSENT": 0.2738,
+        "GPU_HALLUCINATION_DRIFT": 0.4598,
+        "NPU_WITNESS_ALERT": 0.6988,
+        "GLOBAL_FRACTURE": 0.6826
+      },
+      "epsilon_tolerances": {
+        "GPU_CPU": 0.14,
+        "GPU_NPU": 0.1,
+        "CPU_NPU": 0.14
+      },
+      "valid_gluing": false
+    },
+    "fisher_rao_live": {
+      "fisher_rao_rad": 0.39554,
+      "fisher_rao_norm": 0.1259,
+      "bhattacharyya": 0.98051,
+      "hellinger": 0.13962
+    },
+    "convex_evalue_live": {
+      "merged_e": 1.0851,
+      "anytime_p_bound": 0.92157,
+      "weights": {
+        "gpu": 0.298,
+        "cpu": 0.254,
+        "npu": 0.448
+      },
+      "correlation_safe": true,
+      "species_count": 3
+    },
+    "organ47_prose_citation_guard": "active (4/4 hallucinated scholar catch, 0 canon FP)"
+  },
+  "track2_organ70_sight_and_space_director": {
+    "model": "Qwen3VL-4B-Instruct-Q4_K_M.gguf + mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf",
+    "port": 18794,
+    "python_gpu_vram_mb": 0.0,
+    "slot1_geometry_untouched": true,
+    "live_audit_miss_image": {
+      "filename": "img_1798073981_5a20e7.png",
+      "prompt": "a spaceship going to mars",
+      "prompt_match_score": 0.65,
+      "observed_scene": "Raindrops on a metallic window frame showing a reddish-orange horizon with bokeh lights, suggesting a planetary surface at sunset.",
+      "defects": [
+        "No visible spaceship or rocket"
+      ],
+      "needs_heal": true
+    },
+    "live_audit_good_image": {
+      "filename": "img_1798074956_79c63f.png",
+      "prompt": "a spaceship taking off from Earth toward Mars viewed from a distance",
+      "prompt_match_score": 0.75,
+      "observed_scene": "A rocket launches from Earth with bright flames and smoke, against a dark sky with a red celestial body in the distance.",
+      "needs_heal": false,
+      "warm_inspect_ms": 3485.6
+    }
+  },
+  "track3_compounding_memory": {
+    "organ65_hybrid_rag_wakeup": {
+      "queries_total": 1,
+      "hits_returned_total": 6,
+      "turn_hits": 0
+    },
+    "organ56_h0_persistent_homology_real_180_eps": {
+      "n_points": 180,
+      "adaptive_merge_radius": 0.1119,
+      "persistent_clusters_found": 9,
+      "top_cluster_cohesion": 0.8755,
+      "elapsed_ms": 25.35,
+      "gpu_vram_mb": 0.0
+    }
+  },
+  "receipt_sha256": "baab00fa6a6189777d2b2717d680c93898e44338682bd345e7062c9cbae982ee"
+}

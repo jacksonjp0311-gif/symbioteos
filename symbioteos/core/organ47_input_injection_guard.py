@@ -83,3 +83,126 @@ class ProactiveInputInjectionGuard:
             json.dumps({"source": source, "level": level, "findings": findings}, sort_keys=True).encode("utf-8")
         ).hexdigest()[:16]
         return out
+
+
+# =============================================================================
+# Organ 47 v46.0 Extension: Prose-Citation Non-Fabrication Guard (0 MB VRAM)
+# =============================================================================
+# Catches hallucinated or garbled prose scholar attributions (e.g. "Alexander Sheaf",
+# "James Worthington", "Gunther Edelsbrunner", "Jaakko Hintker") when absent from
+# the user prompt, Organ 65 RAG hits, and verified historical math/CS/physics canon.
+
+_VERIFIED_CANON_NAMES: frozenset[str] = frozenset({
+    "jean leray", "jakob hansen", "robert ghrist", "vladimir vovk", "aaditya ramdas",
+    "glenn shafer", "ruodu wang", "herbert edelsbrunner", "john harer", "gunnar carlsson",
+    "jaakko hintikka", "claude shannon", "karl friston", "shun-ichi amari", "nikolai chentsov",
+    "kurt goedel", "kurt gödel", "harvey friedman", "ray solomonoff", "andrey kolmogorov",
+    "alan turing", "john von neumann", "rene descartes", "rené descartes", "leonhard euler",
+    "carl friedrich gauss", "bernhard riemann", "henri poincare", "henri poincaré",
+    "emmy noether", "david hilbert", "sadi carnot", "albert einstein", "richard feynman",
+    "thomas bayes", "pierre-simon laplace", "rina foygel barber", "emmanuel candes",
+    "emmanuel candès", "ryan tibshirani", "lihua lei", "stephen boyd", "yann lecun",
+    "geoffrey hinton", "yoshua bengio", "albert gu", "tri dao", "noam chomsky",
+    "charles sanders peirce", "ludwig boltzmann", "james clerk maxwell", "isaac newton",
+    "euclid", "gottfried wilhelm leibniz", "georg cantor", "bertrand russell",
+    "alfred tarski", "paul erdos", "paul erdős", "terence tao", "andrew wiles",
+    "grigori perelman", "alexander grothendieck", "saunders mac lane", "samuel eilenberg",
+    "peter scholze", "william thurston", "michael atiyah", "edward witten", "roger penrose",
+    "frank ramsey", "john nash", "kenneth arrow", "daniel kahneman", "amos tversky",
+    "judea pearl", "bradley efron", "jerome friedman", "trevor hastie", "robert tibshirani",
+    "james jackson", "symbiote os", "symbiote ai",
+})
+
+_NON_PERSON_PHRASES: frozenset[str] = frozenset({
+    "cellular sheaf", "metric sheaf", "sheaf cohomology", "sheaf laplacian", "sheaf energy",
+    "fisher rao", "venn abers", "mondrian venn", "conformal wireguard", "local model",
+    "neural network", "active inference", "free energy", "persistent homology", "vietoris rips",
+    "mamba sentinel", "gpu core", "cpu sentinel", "npu sidecar", "hybrid rag", "rog flow",
+    "radeon graphics", "windows host", "merkle dag", "linear algebra", "category theory",
+    "information geometry", "bayesian inference", "monte carlo", "markov chain", "hilbert space",
+    "lorentz manifold", "poincare ball", "carnot cycle", "shannon entropy", "bell inequality",
+    "real esrgan", "flux klein", "canvas drift", "fourier split", "symbiote sight",
+    "organ sixty", "organ seventy", "visual cortex", "closed loop", "deep learning",
+    "machine learning", "quantum mechanics", "general relativity", "special relativity",
+})
+
+_PROSE_ATTRIB_PATTERNS: tuple[re.Pattern[str], ...] = (
+    # "by First Last", "work of First Last", "paper by First Last", "proposed by First Last", "theorem of First Last"
+    re.compile(
+        r"\b(?:work\s+of|paper\s+by|papers\s+by|proposed\s+by|developed\s+by|introduced\s+by|"
+        r"pioneered\s+by|formalized\s+by|proved\s+by|coined\s+by|founded\s+by|attributed\s+to|"
+        r"studied\s+by|authored\s+by|theorem\s+of|framework\s+by|theory\s+by|method\s+by)\s+"
+        r"([A-Z][a-z]{2,18}(?:-[A-Z][a-z]{1,14})?\s+[A-Z][a-z]{2,20})\b"
+    ),
+    # "First Last (2023)" or "First Last et al. (2024)"
+    re.compile(
+        r"\b([A-Z][a-z]{2,18}\s+[A-Z][a-z]{2,20})(?:\s+et\s+al\.?)?\s*\((?:19|20)\d{2}[a-z]?\)"
+    ),
+)
+
+
+class ProseCitationNonFabricationGuard:
+    """Organ 47 v46.0: Deterministic CPU scanner catching ungrounded prose researcher attributions."""
+
+    @staticmethod
+    def scan_prose_citations(
+        reply_text: str,
+        *,
+        prompt_text: str = "",
+        rag_text: str = "",
+    ) -> dict[str, Any]:
+        raw = str(reply_text or "")
+        if not raw.strip():
+            return {
+                "ok": True,
+                "flagged": False,
+                "ungrounded_count": 0,
+                "flagged_names": [],
+                "verified_canon_names": [],
+                "footnote": "",
+            }
+
+        grounded_context = f"{prompt_text or ''}\n{rag_text or ''}".lower()
+        seen: set[str] = set()
+        flagged_names: list[str] = []
+        canon_hits: list[str] = []
+
+        for rx in _PROSE_ATTRIB_PATTERNS:
+            for m in rx.finditer(raw):
+                cand = re.sub(r"\s+", " ", m.group(1).strip())
+                low = cand.lower()
+                if low in seen or low in _NON_PERSON_PHRASES:
+                    continue
+                seen.add(low)
+                if low in _VERIFIED_CANON_NAMES:
+                    canon_hits.append(cand)
+                    continue
+                if low in grounded_context:
+                    continue
+                # Skip common non-person capitalized phrases starting with articles/prepositions/system nouns
+                first_w = low.split()[0]
+                if first_w in (
+                    "the", "this", "that", "these", "those", "local", "organ", "law", "track",
+                    "paper", "symbiote", "neural", "quantum", "visual", "conformal", "temporal",
+                    "hyperbolic", "cellular", "metric", "active", "adaptive", "recursive",
+                ):
+                    continue
+                flagged_names.append(cand)
+
+        footnote = ""
+        if flagged_names:
+            names_str = ", ".join(flagged_names[:5])
+            footnote = (
+                f"\n\n[Organ 47 Prose-Citation Check: The attribution(s) {names_str} were not grounded "
+                f"in this prompt, local Organ 65 RAG hits, or verified mathematical canon. Treat unverified "
+                f"scholar names as unconfirmed until checked against a primary paper.]"
+            )
+
+        return {
+            "ok": True,
+            "flagged": bool(flagged_names),
+            "ungrounded_count": len(flagged_names),
+            "flagged_names": flagged_names,
+            "verified_canon_names": canon_hits,
+            "footnote": footnote,
+        }

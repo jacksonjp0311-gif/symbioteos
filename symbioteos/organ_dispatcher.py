@@ -671,6 +671,75 @@ class OrganDispatcherMixin:
             sid = str(getattr(self, "_active_session_id", "default") or "default")
             return self.imagine_studio.execute_chat_organ(body, session_id=sid)
 
+        if low in ("organ70", "organ70_symbiotesight", "symbiote_sight", "sight", "vision", "see_image"):
+            sight = getattr(self, "organ70_sight", None)
+            if sight is None:
+                return {
+                    "organ": "Organ70_SymbioteSight",
+                    "verifier_status": "EXEC_FAIL",
+                    "exact_value": "Organ 70 Sight not initialized",
+                    "summary": "Organ 70 Symbiote Sight is not mounted in this engine instance.",
+                }
+            b_clean = body.strip()
+            if b_clean.lower() in ("", "status", "summary", "health"):
+                sn70 = sight.status_snapshot()
+                val70 = f"ready={sn70['weights_ready']} | running={sn70['running']} | port={sn70['port']} | inspects={sn70['inspections_total']} | py_vram=0.0MB"
+                self._record_dag_hop("Organ70_SymbioteSight", "status", val70[:84], kind="ORGAN")
+                return {
+                    "organ": "Organ70_SymbioteSight",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": val70,
+                    "summary": (
+                        f"Organ 70 Symbiote Sight ({sn70['model']} on co-resident port {sn70['port']}, "
+                        f"Slot-1 geometry untouched, 0.0 MB Python VRAM): {sn70['status_detail']}. "
+                        f"Inspections={sn70['inspections_total']}, Imagine audits={sn70['imagine_audits_total']}, "
+                        f"auto-heals recommended={sn70['heals_recommended_total']}."
+                    ),
+                    "organ70_sight": sn70,
+                }
+            parts70 = [p.strip() for p in b_clean.split("|", 1)]
+            fname70 = parts70[0]
+            q70 = parts70[1] if len(parts70) > 1 and parts70[1] else (
+                "Describe literally what is visible in this image: main subject, setting, text/numbers, lighting, and any defects."
+            )
+            img_path = None
+            from symbioteos.local_security import safe_resolve_under as _safe_res
+            for cand_root in (self.imagine_studio.imagine.media_dir, MEDIA_DIR, self.workspace_agent.root):
+                try:
+                    rp = _safe_res(cand_root, fname70)
+                    if rp is not None and rp.is_file():
+                        img_path = rp
+                        break
+                except Exception:
+                    continue
+            if img_path is None:
+                return {
+                    "organ": "Organ70_SymbioteSight",
+                    "verifier_status": "EXEC_FAIL",
+                    "exact_value": f"NOT_FOUND:{fname70[:64]}",
+                    "summary": f"Organ 70 could not locate image `{fname70}` under local media or workspace directories.",
+                }
+            sres = sight.see_image(image_path=img_path, question=q70)
+            if sres.get("ok"):
+                val70 = f"{img_path.name} | sha={sres['image_sha16']} | {sres['elapsed_ms']}ms"
+                self._record_dag_hop("Organ70_SymbioteSight", img_path.name[:56], val70[:84], kind="ORGAN")
+                return {
+                    "organ": "Organ70_SymbioteSight",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": val70,
+                    "summary": (
+                        f"Organ 70 Symbiote Sight inspected `{img_path.name}` ({sres['elapsed_ms']}ms, SHA `{sres['image_sha16']}`): "
+                        f"{sres['observed_scene']}"
+                    ),
+                    "organ70_sight": sres,
+                }
+            return {
+                "organ": "Organ70_SymbioteSight",
+                "verifier_status": "EXEC_FAIL",
+                "exact_value": str(sres.get("error", "sight_error"))[:96],
+                "summary": f"Organ 70 Symbiote Sight error: {sres.get('error', 'unavailable')}",
+            }
+
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
                 rcpt = self.organ62_lab.render_organ_receipt()
@@ -1172,21 +1241,22 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v44.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v46.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
-            "O47=Input Injection Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
+            "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
             "O50=48L Mamba MRI + Token-Entropy MRI(Law 34/35/37), O51=Cymatics, O52=Recursive Self-Model, "
-            "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep, "
+            "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep + H_0 Persistent Homology Memory, "
             "O57=128t Trajectory Foresight, O58=Verified Missions (NOT self-model!), O59=Branch Pre-Warmer + Law 38 Sheaf Cooling, "
             "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
             "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), "
             "O64=56D Activation Probe (held-out Temporal AUROC=0.7895, N>=40 gate; separate from the 50-Prompt Epistemic Crucible benchmark which scored 48/50=96%), "
-            "O65=XDNA 2 NPU Sidecar(VitisAI AIE2P + 384-d BM25/Dense Hybrid RAG with 0.72 intent-gated ambient floor + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-            "O66=Closed-Loop Tension-Gated Critic (Typed H^1 GPU/CPU/NPU disagreement + 56D Active-Inference surprise + Conformal Meta-Router + State Trace Observatory & Longitudinal Drift), "
+            "O65=XDNA 2 NPU Sidecar(VitisAI AIE2P + 384-d Hybrid BM25/Dense RRF RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
+            "O66=Closed-Loop Tension-Gated Critic (Metric Epsilon-Sheaf H^1 + Chentsov Fisher-Rao + Correlation-Safe Convex E-Values + 56D Active-Inference + Conformal Meta-Router + State Trace Observatory), "
             "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell/portal-files invariants, 0 MB VRAM), "
-            "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, rolling E-pair drift trajectory, Law 38 hysteresis [0.46,0.50], Calibration Dial & Provenance, 0 MB VRAM), "
-            "O69=Symbiote Imagine v3.0 Photonic Hyper-Engine (standalone-first clean-room Vulkan master-1299 / ROCm-ready: Dual-Hot 64GB VRAM Residency [Slot A 18792 FLUX.2-4B Q8_0 ~2.9s + Slot B 18793 Z-Image-6B Q8_0 ~12s, 0s swap], bong_tangent + TaylorSeer/Spectrum + res_2s Leica 35mm + Realism LoRA, Cross-Species 4B->6B 1024px Cascade, 4-Up Speculative Grid, 14s Wan 2.2 TAEW2.2 Video, 0-MB-VRAM Physical Camera Optics [174ms CPU] & FFT Grid-Aliasing/Semantic Critic). "
+            "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, rolling E-pair drift trajectory, Law 38 hysteresis [0.46,0.50], Stratum Isotonic PAVA Calibration Dial & Provenance, 0 MB VRAM), "
+            "O69=Symbiote Imagine v4.0 Cybernetic Photonics (Dual-Hot Vulkan Slot A FLUX.2-4B + TAEF2, Slot B Z-Image-6B + TAEF1 at 75ms live streaming, Domain-Aware Space/Optics Director + Subject Lock, FK-Steer SMC, Fourier Split, CanvasDrift 2K, Wan 2.2 Video), "
+            "O70=Symbiote Sight (Co-Resident Local Qwen3-VL-4B-Instruct Q4_K_M + mmproj-Q8_0 on Port 18794, 0 MB Python VRAM, Slot-1 geometry untouched: powers Chat image dropzone sight and Closed-Loop O69<->O70 visual verification & 1-hop auto-heal). "
             f"| {h1_line} | {c_line}"
         )
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
@@ -1269,9 +1339,11 @@ class OrganDispatcherMixin:
         )
 
     def _run_tri_species_screen(self, user_message: str, *, is_casual: bool = False, top_k: int = 3) -> dict[str, Any]:
-        """Run 0-MB-VRAM 3rd NPU Witness + intent-gated Hybrid RAG recall (strict 0.72 dense floor, zero BM25 bypass)."""
-        ambient_floor = 0.72
+        """Run 0-MB-VRAM 3rd NPU Witness + intent-gated Hybrid BM25 + Dense RRF RAG recall (v46.0)."""
+        ambient_floor = 0.56
+        rrf_floor = 0.020
         top_cos_raw = 0.0
+        top_rrf_raw = 0.0
         suppressed_reason = ""
         try:
             rag_hits: list[dict[str, Any]] = []
@@ -1280,14 +1352,15 @@ class OrganDispatcherMixin:
             has_workspace_intent = bool(re.search(
                 r"\b(code|file|path|line|function|class|module|paper|receipt|bundle|symproof|organ\s*\d+|"
                 r"benchmark|experiment|repo|workspace|portal|index\.html|styles\.css|organism3d|app\.js|"
-                r"server\.py|http_routes|organ_dispatcher|mamba|sheaf|wireguard|venn-abers|mondrian|"
+                r"server\.py|chat_orchestrator|http_routes|organ_dispatcher|mamba|sheaf|wireguard|venn-abers|mondrian|"
                 r"law\s*\d+|xdna|npu|vitis|rag|crucible|cymatics|golay|merkle|pegasus|speculative|"
-                r"commit|refactor|bug|patch|pytest|architecture|manifest|container_self_probe)\b",
+                r"commit|refactor|bug|patch|pytest|architecture|manifest|container_self_probe|"
+                r"calibration|isotonic|ece|sleep|consolidation|homology|vision|sight|imagine|director|router|pipeline|memory\s+palace)\b",
                 msg_low,
             ))
             allow_fixtures = any(k in msg_low for k in ("test", "crucible", "pytest", "fixture", "bucket"))
             allow_cymatics = any(k in msg_low for k in ("cymatic", "chladni", "bessel", "standing wave", "register"))
-            if is_casual or len(msg_low.strip()) < 18:
+            if is_casual or len(msg_low.strip()) < 16:
                 suppressed_reason = "Suppressed (casual/short turn; zero NPU retrieval cycles spent)"
             elif not has_workspace_intent:
                 suppressed_reason = "Suppressed (open chat/reasoning turn; no workspace/file/paper recall intent)"
@@ -1298,6 +1371,7 @@ class OrganDispatcherMixin:
                 raw_hits = sr.get("hits") or []
                 if raw_hits:
                     top_cos_raw = max(float(h.get("dense_cos", 0.0)) for h in raw_hits)
+                    top_rrf_raw = max(float(h.get("rrf_score", 0.0)) for h in raw_hits)
                 filtered = []
                 skipped_noise = False
                 for h in raw_hits:
@@ -1308,16 +1382,19 @@ class OrganDispatcherMixin:
                     if (not allow_cymatics) and ("organ51_cymatics" in hp):
                         skipped_noise = True
                         continue
-                    # Strict dense cosine floor (zero BM25 bypass on ambient turns!)
-                    if float(h.get("dense_cos", 0.0)) >= ambient_floor:
+                    d_cos = float(h.get("dense_cos", 0.0))
+                    r_sc = float(h.get("rrf_score", 0.0))
+                    bm25 = float(h.get("bm25_score", h.get("bm25", 0.0)))
+                    # Hybrid BM25 + Dense RRF recall: dense >= 0.56 OR strong RRF with real lexical/dense support!
+                    if d_cos >= ambient_floor or (r_sc >= rrf_floor and (d_cos >= 0.42 or bm25 >= 1.8)):
                         filtered.append(h)
                 if filtered:
                     rag_hits = filtered[:max(3, int(top_k))]
                     rag_block = self.organ65_rag.format_prompt_block(rag_hits)
-                elif skipped_noise and top_cos_raw >= ambient_floor:
+                elif skipped_noise and (top_cos_raw >= ambient_floor or top_rrf_raw >= rrf_floor):
                     suppressed_reason = f"Suppressed (filtered fixture/cymatics phrase noise at cos={top_cos_raw:.2f})"
                 else:
-                    suppressed_reason = f"Suppressed (top cos {top_cos_raw:.2f} < {ambient_floor:.2f} strict dense floor)"
+                    suppressed_reason = f"Suppressed (top cos={top_cos_raw:.2f} < {ambient_floor:.2f} and rrf={top_rrf_raw:.3f} < {rrf_floor:.3f})"
             wit = self.organ65_witness.screen_input(
                 user_message,
                 source="user_prompt",

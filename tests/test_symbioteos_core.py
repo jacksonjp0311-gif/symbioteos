@@ -129,6 +129,7 @@ def _read_server_bundle() -> str:
             "mamba_sensing.py",
             "persistence_calibration.py",
             "organ_dispatcher.py",
+            "chat_orchestrator.py",
             "http_routes.py",
         )
         if (sdir / name).is_file()
@@ -3752,7 +3753,7 @@ def test_v37_1_transcript_fixes_no_distiller_leak_meta_turn_guard_and_self_manif
 
     # Fix 3: server.py injects verified self-manifest + PREV_TURN_DIAGNOSTIC + merges REFRAIN handoff (no consecutive user turns)
     srv = _read_server_bundle()
-    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv or "VERIFIED_SELF_MANIFEST_v39.5" in srv or "VERIFIED_SELF_MANIFEST_v40.0" in srv or "VERIFIED_SELF_MANIFEST_v41.0" in srv or "VERIFIED_SELF_MANIFEST_v42.0" in srv or "VERIFIED_SELF_MANIFEST_v43.0" in srv or "VERIFIED_SELF_MANIFEST_v44.0" in srv)
+    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv or "VERIFIED_SELF_MANIFEST_v39.5" in srv or "VERIFIED_SELF_MANIFEST_v40.0" in srv or "VERIFIED_SELF_MANIFEST_v41.0" in srv or "VERIFIED_SELF_MANIFEST_v42.0" in srv or "VERIFIED_SELF_MANIFEST_v43.0" in srv or "VERIFIED_SELF_MANIFEST_v44.0" in srv or "VERIFIED_SELF_MANIFEST_v45.0" in srv or "VERIFIED_SELF_MANIFEST_v46.0" in srv)
     assert "PREV_TURN_DIAGNOSTIC" in srv
     assert "kv_prefix_preserved" in srv
     assert 'handoff_msgs[-1]["content"] =' in srv
@@ -4554,9 +4555,11 @@ def test_v40_organ68_meta_observer_rag_floor_ui_map_and_bundle27():
     assert "portal_ui_files=symbioteos/portal/" in p67.compact_prompt_line(s67)
     od_src = (REPO_ROOT / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
     srv_src = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    assert "ambient_floor = 0.72" in od_src and "epistemic_crucible" in od_src and "has_workspace_intent" in od_src
-    assert "_build_tiered_guard_context" in od_src and "_build_tiered_guard_context" in srv_src
-    assert "law39_suppressed_hop0" in srv_src
+    orch_src = (REPO_ROOT / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    srv_all = srv_src + "\n" + orch_src
+    assert ("ambient_floor" in od_src) and "epistemic_crucible" in od_src and "has_workspace_intent" in od_src
+    assert "_build_tiered_guard_context" in od_src and "_build_tiered_guard_context" in srv_all
+    assert "law39_suppressed_hop0" in srv_all
 
     # 3b. Closed-loop tri-species trust weights & sentinel dissent in Organ 66
     from symbioteos.core.organ66_closed_loop_critic import classify_tri_species_h1

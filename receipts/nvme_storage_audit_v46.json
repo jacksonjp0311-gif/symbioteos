@@ -1,0 +1,118 @@
+{
+  "version": "46.0.0",
+  "read_only_audit": true,
+  "files_deleted": 0,
+  "created_utc": "2026-12-24T07:54:03Z",
+  "c_drive": {
+    "total_gb": 924.3,
+    "free_gb": 98.65,
+    "free_pct": 10.67
+  },
+  "pegasus_models_large_files": [
+    {
+      "path": "~\\PEGASUS\\models\\ggml-org_Qwen3.6-35B-A3B-Q4_K_M.gguf",
+      "size_gb": 19.13,
+      "head_tail_sha16": "3a6a9aad71a5a1fa"
+    },
+    {
+      "path": "~\\PEGASUS\\models\\mmproj-Qwen3.6-35B-A3B-Q8_0.gguf",
+      "size_gb": 0.57,
+      "head_tail_sha16": "ab161d62ebe304b3"
+    },
+    {
+      "path": "~\\PEGASUS\\models\\mmproj-Qwen3.8-27B-f16.gguf",
+      "size_gb": 0.86,
+      "head_tail_sha16": "1113cf42c756a745"
+    },
+    {
+      "path": "~\\PEGASUS\\models\\Qwen3.6-35B-A3B-Q4_K_M.gguf",
+      "size_gb": 19.02,
+      "head_tail_sha16": "1a50f7a7c689fc8a"
+    },
+    {
+      "path": "~\\PEGASUS\\models\\Qwen3.8-27B-Q4_K_M.gguf",
+      "size_gb": 16.24,
+      "head_tail_sha16": "5d1f89397ef83c67"
+    },
+    {
+      "path": "~\\PEGASUS\\models\\Qwen4-35B-A3B-Q4_K_M\\Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+      "size_gb": 26.07,
+      "head_tail_sha16": "548d3bf36ebe52b4"
+    },
+    {
+      "path": "~\\PEGASUS\\models\\Qwen4-35B-A3B-Q4_K_M\\Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+      "size_gb": 4.56,
+      "head_tail_sha16": "14ebf064a6ea13e7"
+    }
+  ],
+  "hf_hub_large_repos": [
+    {
+      "dir": "models--Qwen--Qwen2.5-7B-Instruct",
+      "size_gb": 14.2
+    },
+    {
+      "dir": "models--EleutherAI--pythia-410m",
+      "size_gb": 7.55
+    },
+    {
+      "dir": "models--EleutherAI--pythia-160m",
+      "size_gb": 3.78
+    },
+    {
+      "dir": "models--HuggingFaceTB--SmolLM2-1.7B-Instruct",
+      "size_gb": 3.19
+    },
+    {
+      "dir": "models--state-spaces--mamba-790m-hf",
+      "size_gb": 2.96
+    },
+    {
+      "dir": "models--Qwen--Qwen2.5-1.5B-Instruct",
+      "size_gb": 2.89
+    },
+    {
+      "dir": "models--allenai--OLMo-2-0425-1B-Instruct",
+      "size_gb": 2.77
+    },
+    {
+      "dir": "models--allenai--OLMoE-1B-7B-0924",
+      "size_gb": 2.62
+    },
+    {
+      "dir": "models--state-spaces--mamba-370m-hf",
+      "size_gb": 1.39
+    },
+    {
+      "dir": "models--Qwen--Qwen2.5-1.5B-Instruct-GGUF",
+      "size_gb": 1.04
+    },
+    {
+      "dir": "models--Qwen--Qwen2.5-0.5B-Instruct",
+      "size_gb": 0.93
+    },
+    {
+      "dir": "models--bartowski--Qwen2.5-1.5B-Instruct-GGUF",
+      "size_gb": 0.92
+    },
+    {
+      "dir": "models--unsloth--Qwen3.5-0.8B-GGUF",
+      "size_gb": 0.5
+    },
+    {
+      "dir": "models--state-spaces--mamba-130m-hf",
+      "size_gb": 0.48
+    }
+  ],
+  "reclaim_candidates_pending_human_approval": [
+    {
+      "item": "Duplicate Qwen3.6-35B-A3B-Q4_K_M.gguf in ~\\PEGASUS\\models",
+      "estimated_reclaim_gb": 19.02,
+      "note": "Two ~19 GB Qwen3.6 Q4_K_M copies exist (distinct quant builds); keep active Cortex/Qwen3.6 copy and remove unused copy only after human confirmation."
+    },
+    {
+      "item": "Unused HF Hub models (e.g., Qwen2.5-7B-Instruct, pythia-410m, pythia-160m, SmolLM2-1.7B, mamba-790m-hf)",
+      "estimated_reclaim_gb": 34.0,
+      "note": "Active SymbioteOS runtime uses local GGUFs + state-spaces/mamba-370m-hf + BAAI/bge-small-en-v1.5."
+    }
+  ]
+}

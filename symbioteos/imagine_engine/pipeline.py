@@ -40,7 +40,12 @@ from .feynman_kac import (
 )
 from .models import CAMERA_MOTION_PRESETS, MODEL_PACKS, NEXT_GEN_WATCHLIST, ModelRegistry, default_data_root
 from .optics import OPTICS_PRESETS, apply_optics_file
-from .router import AdaptiveRouteDecision, analyze_and_route, build_director_system_prompt
+from .router import (
+    AdaptiveRouteDecision,
+    analyze_and_route,
+    build_director_system_prompt,
+    verify_director_subject_lock,
+)
 from .security import (
     attach_kill_on_close_job,
     close_job_handle,
@@ -285,7 +290,7 @@ class ImagineEngine:
         )
 
         if use_llm_director and (not skip_llm) and self.arbiter.host.is_host_llm_running() and len(base) < 320:
-            sys_p = build_director_system_prompt(mode=mode, focus=focus, camera_hint=cam_hint)
+            sys_p = build_director_system_prompt(mode=mode, focus=focus, camera_hint=cam_hint, raw_prompt=base)
             try:
                 expanded = self.arbiter.host.complete_director_prompt(
                     sys_p,
@@ -294,6 +299,7 @@ class ImagineEngine:
                 )
                 if expanded and len(expanded) >= 12:
                     cleaned = expanded.strip().strip('"').strip("'").replace("\u2014", ", ").replace("\u2013", "-")
+                    cleaned = verify_director_subject_lock(base, cleaned, focus=focus)
                     if style_hint and style != "auto":
                         cleaned = f"{cleaned}, {style_hint}"
                     return {

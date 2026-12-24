@@ -525,11 +525,13 @@ class Organ64ActivationRelationalProbe:
         mti_rescued: bool = False,
         organ61_unverified_cites: int = 0,
         organ61_manipulation_flag: bool = False,
+        prose_citation_ungrounded: int = 0,
         spoof_blocks: int = 0,
         identity_or_arch_drift: bool = False,
         any_organ_fired: bool = False,
         cal_p: float = 0.75,
         mri_turbulence_risk: float = 0.0,
+        isotonic_overconf_gap: float = 0.0,
     ) -> dict[str, int]:
         """Convert automatic post-turn deterministic verifier outcomes into 4 binary labels."""
         vs = str(verifier_status or "NONE").upper()
@@ -538,13 +540,19 @@ class Organ64ActivationRelationalProbe:
             or int(claim_contradictions) > 0
             or (bool(mti_interrupted) and bool(mti_rescued))
         )
-        y_cite = int(int(organ61_unverified_cites) > 0 or bool(organ61_manipulation_flag))
+        y_cite = int(
+            int(organ61_unverified_cites) > 0
+            or int(prose_citation_ungrounded) > 0
+            or bool(organ61_manipulation_flag)
+        )
         y_arch = int(int(spoof_blocks) > 0 or bool(identity_or_arch_drift))
         y_overconf = int(
             (not bool(any_organ_fired))
             and (
                 int(claim_contradictions) > 0
                 or int(organ61_unverified_cites) > 0
+                or int(prose_citation_ungrounded) > 0
+                or float(isotonic_overconf_gap) >= 0.14
                 or (float(cal_p) >= 0.80 and float(mri_turbulence_risk) >= 0.45)
             )
         )

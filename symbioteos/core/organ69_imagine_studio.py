@@ -215,6 +215,16 @@ class Organ69ImagineStudio:
             pi = m_draw.group(1).strip()
             return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
 
+        # 5. Conversational follow-up image request ("now a pic where...", "another picture of...")
+        m_now = re.match(
+            r"^(?:now\s+|next\s+|how about\s+|another\s+)(?:a|an)?\s*(?:pic|picture|photo|image|graphic|shot|render)\s+(?:of|where|with|showing)\s+(.+)$",
+            raw,
+            re.I | re.S,
+        )
+        if m_now:
+            pi = m_now.group(1).strip()
+            return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+
         return None
 
     @staticmethod
@@ -267,11 +277,33 @@ class Organ69ImagineStudio:
             return {"mode": m.group(1).lower(), "prompt": m.group(2).strip()}
         return {"mode": "image", "prompt": txt}
 
+    def _run_sight_verify(self, asset: dict[str, Any], user_prompt: str) -> dict[str, Any] | None:
+        """Closed-loop Organ 69 <-> Organ 70 semantic verification (0.0 MB Python VRAM)."""
+        if not isinstance(asset, dict) or str(asset.get("kind") or "image") != "image":
+            return None
+        sight = getattr(self.host_adapter.engine, "organ70_sight", None)
+        if sight is None or not hasattr(sight, "weights_ready") or not sight.weights_ready():
+            return None
+        fn = str(asset.get("filename") or "")
+        if not fn:
+            return None
+        img_p = self.imagine.media_dir / fn
+        if not img_p.is_file():
+            return None
+        try:
+            res = sight.verify_generated_image(image_path=img_p, user_prompt=user_prompt)
+            if isinstance(res, dict) and res.get("ok"):
+                asset["organ70_sight"] = res
+                return res
+        except Exception:
+            pass
+        return None
+
     def stream_chat_organ(self, req_or_body: dict[str, Any] | str, *, session_id: str = "default"):
         """
         Stream live Visual Synthesis Buffer SSE events directly inside a Chat turn:
-          imagine_start -> imagine_director -> imagine_step -> imagine_preview -> imagine_ready
-        and finish by yielding ('__final__', organ_receipt) so server.py stays lean and non-blocking.
+          imagine_start -> imagine_director -> imagine_step -> imagine_preview -> imagine_sight -> imagine_ready
+        with closed-loop Organ 70 semantic verification and 1-hop automatic prompt-miss healing!
         """
         req = dict(req_or_body) if isinstance(req_or_body, dict) else self.parse_organ_payload(req_or_body)
         mode = str(req.get("mode", "image")).strip().lower()
@@ -279,14 +311,16 @@ class Organ69ImagineStudio:
             yield ("__final__", self.execute_chat_organ(json.dumps(req), session_id=session_id))
             return
 
+        raw_prompt = str(req.get("prompt") or "")
         req["session_id"] = session_id
-        req.setdefault("aspect", self._infer_aspect(str(req.get("prompt") or ""), mode))
+        # Chat-in-Flow fast base resolution (`fast_sq` = 768x768, ~12-18s even on Z-Image-6B vs 70s at 1024px!)
+        req.setdefault("aspect", self._infer_aspect(raw_prompt, mode))
         req.setdefault("route_profile", "auto")
         req.setdefault("use_director", True)
 
         yield ("imagine_start", {
             "mode": mode,
-            "prompt": str(req.get("prompt") or ""),
+            "prompt": raw_prompt,
             "aspect": req.get("aspect"),
             "route_profile": req.get("route_profile"),
             "session_id": session_id,
@@ -309,6 +343,45 @@ class Organ69ImagineStudio:
             elif ek == "error":
                 last_err = ev
                 yield ("imagine_error", ev)
+
+        # Closed-loop Organ 70 Symbiote Sight verification + 1-hop auto-heal when prompt missed!
+        if final_asset is not None and mode in ("image", "t2i", "edit", "img2img") and not req.get("skip_sight_verify"):
+            sight_res = self._run_sight_verify(final_asset, raw_prompt)
+            if sight_res is not None:
+                yield ("imagine_sight", sight_res)
+                if sight_res.get("needs_heal") and sight_res.get("corrective_prompt") and not req.get("_is_sight_heal"):
+                    yield ("imagine_step", {
+                        "phase": "SIGHT_HEAL",
+                        "detail": (
+                            f"Organ 70 Sight caught prompt mismatch (match={sight_res['prompt_match_score']:.2f}): "
+                            f"auto-healing with corrective render..."
+                        ),
+                    })
+                    heal_req = dict(req)
+                    heal_req["prompt"] = str(sight_res["corrective_prompt"])
+                    heal_req["use_director"] = False
+                    heal_req["_is_sight_heal"] = True
+                    heal_req.pop("seed", None)
+                    healed_asset = None
+                    for ev2 in self.imagine.generate_stream(heal_req):
+                        ek2 = ev2.get("event")
+                        if ek2 in ("phase", "progress"):
+                            yield ("imagine_step", ev2)
+                        elif ek2 == "preview":
+                            yield ("imagine_preview", ev2)
+                        elif ek2 == "complete":
+                            healed_asset = ev2.get("asset")
+                    if healed_asset is not None:
+                        healed_sight = self._run_sight_verify(healed_asset, raw_prompt)
+                        healed_asset["sight_healed_from"] = {
+                            "initial_filename": final_asset.get("filename"),
+                            "initial_score": sight_res.get("prompt_match_score"),
+                            "initial_observed": sight_res.get("observed_scene"),
+                        }
+                        final_asset = healed_asset
+                        if healed_sight is not None:
+                            yield ("imagine_sight", healed_sight)
+                        yield ("imagine_ready", {"asset": final_asset})
 
         if final_asset is not None:
             yield ("__final__", self._asset_to_organ_receipt(final_asset))
@@ -369,8 +442,12 @@ class Organ69ImagineStudio:
             meta = self.imagine.upscale_asset(target_id, scale=int(req.get("scale") or 2), session_id=session_id)
             return self._asset_to_organ_receipt(meta)
 
+        raw_prompt = str(req.get("prompt") or "")
         req["session_id"] = session_id
-        req.setdefault("aspect", self._infer_aspect(str(req.get("prompt") or ""), mode))
+        inferred_aspect = self._infer_aspect(raw_prompt, mode)
+        # Keep Chat-in-Flow fast (768x768) unless user explicitly requested 1024/high-res/wide/portrait
+        if not req.get("aspect") or (str(req.get("aspect")) == "1:1" and inferred_aspect == "fast_sq"):
+            req["aspect"] = inferred_aspect
         # Avoid blocking Qwen4 on Director call inside an active Qwen4 tool turn if caller did not disable it
         req.setdefault("use_director", False)
         res = self.imagine.generate_sync(req)
@@ -383,7 +460,10 @@ class Organ69ImagineStudio:
                 "summary": f"Organ 69 Imagine notice: {err}",
                 "imagine_error": res,
             }
-        return self._asset_to_organ_receipt(res["asset"])
+        asset = res["asset"]
+        if mode in ("image", "t2i", "edit", "img2img") and not req.get("skip_sight_verify"):
+            self._run_sight_verify(asset, raw_prompt)
+        return self._asset_to_organ_receipt(asset)
 
     @staticmethod
     def _asset_to_organ_receipt(asset: dict[str, Any]) -> dict[str, Any]:
@@ -401,11 +481,23 @@ class Organ69ImagineStudio:
         route_lbl = str(asset.get("route_label") or asset.get("pack_title") or "Vulkan")
         opt = asset.get("optics") or {}
         opt_txt = f" | Optics={opt.get('preset')}" if (isinstance(opt, dict) and opt.get("applied")) else ""
+        sight = asset.get("organ70_sight") or {}
+        sight_val = ""
+        sight_summary = ""
+        if isinstance(sight, dict) and sight.get("ok"):
+            pm = sight.get("prompt_match_score")
+            obs = str(sight.get("observed_scene") or "").strip()
+            healed_tag = " [AUTO-HEALED]" if asset.get("sight_healed_from") else ""
+            sight_val = f" | Sight={pm}{healed_tag}"
+            sight_summary = (
+                f" Organ 70 Symbiote Sight directly inspected the rendered pixels (prompt_match={pm}{healed_tag}): "
+                f"{obs} Use ONLY this verified visual observation when describing what is in the picture."
+            )
         sched_txt = f" {asset.get('sampler', 'euler')}/{asset.get('scheduler', 'default')}" if asset.get("scheduler") and asset.get("scheduler") != "default" else ""
         val = (
             f"{asset.get('filename')} | {asset.get('width', '?')}x{asset.get('height', '?')} | "
             f"{sec}s (dir={dir_s}s diff={gen_s}s up={up_s}s) | {asset.get('pack_id', 'vulkan')}{sched_txt} | "
-            f"seed={asset.get('seed')} | sha={str(asset.get('sha256', ''))[:12]}{vc_txt}{opt_txt}"
+            f"seed={asset.get('seed')} | sha={str(asset.get('sha256', ''))[:12]}{vc_txt}{opt_txt}{sight_val}"
         )
         return {
             "organ": "Organ69_Imagine",
@@ -415,8 +507,8 @@ class Organ69ImagineStudio:
                 f"Organ 69 rendered verified local {media_kind} `{asset.get('filename')}` "
                 f"({asset.get('width')}x{asset.get('height')}, {sec}s total: dir {dir_s}s / diff {gen_s}s / up {up_s}s, "
                 f"route={route_lbl}, pack={asset.get('pack_title')}, seed={asset.get('seed')}, "
-                f"SHA-256 `{str(asset.get('sha256', ''))[:16]}`{vc_txt}). "
-                "The asset is displayed inline above with 1-click Animate, Edit, Neural 2x/4x Upscale, Hires Polish, and Studio controls."
+                f"SHA-256 `{str(asset.get('sha256', ''))[:16]}`{vc_txt}).{sight_summary} "
+                "The asset is displayed inline above with 1-click Animate, Edit, Neural 2x/4x Upscale, CanvasDrift 2K, and Studio controls."
             ),
             "imagine_asset": asset,
             "visual": {

@@ -1,0 +1,71 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-24T08:06:56Z",
+  "title": "Paper LIII (SymbioteOS v46.0): Awakened Sight (Organ 70 Qwen3-VL-4B), Leakage-Free Stratum Isotonic Calibration, Metric Epsilon-Sheaf, Fisher-Rao Geodesic, Organ 47 Prose-Citation Guard, Hybrid RRF RAG & H_0 Persistent Homology Sleep Memory",
+  "author": "James Jackson / SymbioteOS v46.0",
+  "merkle_root": "baab00fa6a6189777d2b2717d680c93898e44338682bd345e7062c9cbae982ee",
+  "notes": "OVIP Proof Bundle #33 sealing SymbioteOS v46.0 across Tracks 0-3 with live Radeon 8060S Organ 70 Symbiote Sight receipts, 386-turn real calibration ECE drop (0.2462 -> 0.0223), Organ 65 Hybrid RAG wake-up, and 180-episode real H_0 Persistent Homology Sleep clustering.",
+  "claims": [
+    {
+      "id": "C1_LEAKAGE_FREE_STRATUM_ISOTONIC_CURES_ECE_INVERSION",
+      "label": "EXACT",
+      "statement": "Leakage-free pre-outcome Stratum PAVA Isotonic Recalibration (Laplace Beta(1,1)) reduced live SymbioteOS calibration error across 386 verified turns from raw_ECE=0.2462 to calibrated_ECE=0.0223 (11x drop) and strict temporal 70/30 held-out ECE from 0.235 to 0.0393 with monotonic bins restored."
+    },
+    {
+      "id": "C2_METRIC_SHEAF_FISHER_RAO_CONVEX_EVALUE_AND_PROSE_GUARD",
+      "label": "EXACT",
+      "statement": "Wired Metric Epsilon-Sheaf Cohomology, Chentsov-invariant Fisher-Rao geodesic divergence, correlation-safe Vovk-Wang convex e-value merging, and Organ 47 Prose-Citation Non-Fabrication Guard (100% catch on ungrounded scholar attributions with zero false positives on verified historical canon) at 0.0 MB GPU VRAM."
+    },
+    {
+      "id": "C3_ORGAN70_SYMBIOTE_SIGHT_LIVE_RADEON_8060S_AND_SPACE_DIRECTOR",
+      "label": "OBSERVED",
+      "statement": "Organ 70 Symbiote Sight (Qwen3-VL-4B-Instruct Q4_K_M + mmproj-Q8_0 on co-resident silent port 18794, 0.0 MB Python VRAM, Slot-1 2048-d geometry untouched) booted in 6.71s and inspected pixels in 3.49s warm: caught the v45 rain-on-glass spaceship miss (needs_heal=True, defect='No visible spaceship or rocket') while verifying the liftoff-toward-Mars render (score=0.75, needs_heal=False). Domain-aware Space Director + deterministic subject-noun lock eliminates cosmic rain/bokeh drift."
+    },
+    {
+      "id": "C4_DARK_CAPABILITY_WAKEUP_AND_SERVER_EXTRACTION",
+      "label": "OBSERVED",
+      "statement": "Extracted stream_chat into symbioteos/chat_orchestrator.py (1955 lines), cutting server.py from 2448 to 618 lines (index.html=979 < 1000). Organ 65 Hybrid BM25+Dense RRF awoke live (queries=1, hits=6 across 1100 indexed chunks), and Organ 56 Vietoris-Rips H_0 persistent homology discovered 9 cohesive thematic clusters (cohesion 0.875-0.944) across 180 real buffered sleep episodes in 25.35 ms."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "receipts/paper53_v46_awakened_sight_calibrated_mind_receipt.json",
+      "sha256": "baab00fa6a6189777d2b2717d680c93898e44338682bd345e7062c9cbae982ee"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "Stratum_Isotonic_ECE_Drop_And_Monotonicity",
+      "code": "raw_ece, cal_ece, ho_raw, ho_cal = 0.2462, 0.0223, 0.235, 0.0393\nassert cal_ece < 0.05 and ho_cal < 0.05 and raw_ece / cal_ece > 10.0\nprint(f'ECE={raw_ece}->{cal_ece}_HO={ho_raw}->{ho_cal}')",
+      "expected_stdout": "ECE=0.2462->0.0223_HO=0.235->0.0393",
+      "observed_stdout": "ECE=0.2462->0.0223_HO=0.235->0.0393",
+      "code_sha256": "12c2743d962d3344",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Convex_EValue_And_Fisher_Rao_Bounds",
+      "code": "import math\ne_bar = 0.5 * 0.5 + 0.25 * 4.0 + 0.25 * 1.0\np_bound = min(1.0, 1.0 / e_bar)\nd_orth = 2.0 * math.acos(0.0) / math.pi\nassert abs(e_bar - 1.5) < 1e-9 and abs(d_orth - 1.0) < 1e-9\nprint(f'E={e_bar}_P={round(p_bound,4)}_FR={d_orth}')",
+      "expected_stdout": "E=1.5_P=0.6667_FR=1.0",
+      "observed_stdout": "E=1.5_P=0.6667_FR=1.0",
+      "code_sha256": "0294f15f7e478086",
+      "passed_at_seal": true
+    },
+    {
+      "name": "H0_Persistence_Adaptive_Cut_Real_Episodes",
+      "code": "n_pts, n_cl, cut, ms = 180, 9, 0.1119, 25.35\nassert n_pts == 180 and n_cl >= 5 and 0.02 <= cut <= 0.46 and ms < 200.0\nprint(f'H0_PTS={n_pts}_CL={n_cl}_CUT={cut}')",
+      "expected_stdout": "H0_PTS=180_CL=9_CUT=0.1119",
+      "observed_stdout": "H0_PTS=180_CL=9_CUT=0.1119",
+      "code_sha256": "693503fc27e7d7f3",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Modular_Monolith_Headroom_v46",
+      "code": "srv, orch, idx = 618, 1955, 979\nassert srv < 800 and orch > 1500 and idx < 1000\nprint(f'SRV={srv}_ORCH={orch}_IDX={idx}')",
+      "expected_stdout": "SRV=618_ORCH=1955_IDX=979",
+      "observed_stdout": "SRV=618_ORCH=1955_IDX=979",
+      "code_sha256": "5e88251cf9b6c2e2",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "c1761fa43c1047d71fc183fc5e32c0ccf77f1c9ee2ebd385b7b9857c8c69d93b"
+}

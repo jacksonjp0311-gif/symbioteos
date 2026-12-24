@@ -45,6 +45,19 @@ _QUOTED_TEXT_RE = re.compile(r'["\'][^"\']{2,48}["\']')
 _ANIME_CUES_RE = re.compile(r"\b(anime|manga|cel\s*shaded|studio\s+ghibli|cyberpunk\s+anime|vtuber|chibi|cartoon|pixel\s+art)\b", re.I)
 _SCIFI_NEON_RE = re.compile(r"\b(cybernetic|cyberpunk|neon|sci-?fi|futuristic|hologram|spaceship|mech|android|laser|bioluminescent|alien)\b", re.I)
 _DOC_CANDID_RE = re.compile(r"\b(candid|street\s+photo|documentary|journalism|portrait|headshot|35mm|analog|film\s+still)\b", re.I)
+_COSMIC_SPACE_RE = re.compile(
+    r"\b(universe|cosmos|cosmic|galaxy|galaxies|nebula|nebulae|starfield|stars|planet|planets|"
+    r"mars|martian|jupiter|saturn|lunar|moon|orbit|orbital|spaceship|spacecraft|starship|"
+    r"rocket|launch|liftoff|takeoff|deep\s+space|outer\s+space|solar\s+system|black\s+hole|"
+    r"supernova|comet|asteroid|exoplanet|milky\s+way|expanding\s+universe|spacetime)\b",
+    re.I,
+)
+_LANDSCAPE_ARCH_RE = re.compile(
+    r"\b(mountain|mountains|ocean|forest|desert|canyon|cityscape|skyline|cathedral|temple|"
+    r"castle|bridge|valley|waterfall|volcano|landscape|aerial|vista|panorama|horizon|glacier)\b",
+    re.I,
+)
+_RAIN_BOKEH_USER_RE = re.compile(r"\b(rain|rainy|raindrops|storm|wet|condensation|bokeh|shallow\s+depth|window|glass|blurry)\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -382,7 +395,18 @@ def analyze_and_route(
         reason_label = "No image pack installed"
 
     rec_2stage = bool(chosen == "flux2_klein_turbo" and prof not in ("hires", "cascade", "grid4", "fk_steer", "canvasdrift"))
-    dir_focus = "typography" if has_typo else ("human_drama" if has_human else "general")
+    has_cosmic = bool(_COSMIC_SPACE_RE.search(p))
+    has_landscape = bool(_LANDSCAPE_ARCH_RE.search(p))
+    if has_typo:
+        dir_focus = "typography"
+    elif has_cosmic:
+        dir_focus = "cosmic_space"
+    elif has_human:
+        dir_focus = "human_drama"
+    elif has_landscape:
+        dir_focus = "landscape_epic"
+    else:
+        dir_focus = "general"
     return AdaptiveRouteDecision(
         pack_id=chosen,
         route_profile=prof,
@@ -414,11 +438,11 @@ def analyze_and_route(
     )
 
 
-def build_director_system_prompt(*, mode: str, focus: str = "general", camera_hint: str = "") -> str:
+def build_director_system_prompt(*, mode: str, focus: str = "general", camera_hint: str = "", raw_prompt: str = "") -> str:
     """
-    Optics-First Anti-CGI Cinematographer prompt (max 42 words).
-    Eliminates UE5 plastic triggers ('8K', 'hyperreal', 'cinematic contrast', 'blue-teal grade'),
-    unsolicited foreign billboards, and awkward weapon/hand grips.
+    Domain-Aware Optics-First Anti-CGI Cinematographer prompt (v46.0, max 42 words).
+    Eliminates UE5 plastic triggers, unsolicited foreign billboards, awkward weapon/hand grips,
+    and cosmic/space rain-or-bokeh hallucinations while tightening physical optical and material cues.
     """
     if mode == "edit":
         return (
@@ -432,6 +456,25 @@ def build_director_system_prompt(*, mode: str, focus: str = "general", camera_hi
             f"practical lighting, and camera trajectory ({camera_hint or 'smooth tracking shot'}). "
             "Do NOT invent random signs or background text. Output ONLY the prompt, no quotes, no preamble, no em-dashes."
         )
+    if focus == "cosmic_space":
+        return (
+            "You are an IMAX space and astronomical cinematographer for a local neural camera engine. "
+            "Expand the user idea into ONE ultra-sharp deep-focus prompt (max 42 words) using 24mm wide deep focus "
+            "or deep-space telescope optics, crisp hard sunlight and shadow in vacuum, authentic spacecraft or cosmic materials "
+            "(thermal gold foil, scorched ceramic hull plating, luminous plasma plumes, crisp starfields, planetary horizons, cosmic web filaments). "
+            "CRITICAL: Keep the EXACT main subject requested by the user prominently framed and unmistakable. "
+            "NEVER add rain droplets, condensation, wet windows, indoor glass, or blurry 85mm bokeh orbs in space. "
+            "NEVER use CGI buzzwords like '8K', 'hyperreal', or 'Unreal Engine'. "
+            "Output ONLY the final prompt text, no quotes, no preamble, no em-dashes."
+        )
+    if focus == "landscape_epic":
+        return (
+            "You are a large-format landscape and architectural cinematographer for a local neural camera engine. "
+            "Expand the user idea into ONE crisp deep-focus prompt (max 42 words) using 24mm or 35mm f/8 deep focus, "
+            "natural directional sunlight, authentic geological/architectural textures, and atmospheric scale. "
+            "Keep the user's exact main subject clearly framed. Do NOT add shallow bokeh blur, unsolicited signs, or CGI buzzwords ('8K', 'Unreal Engine'). "
+            "Output ONLY the final prompt text, no quotes, no preamble, no em-dashes."
+        )
     extra = ""
     if focus == "human_drama":
         extra = (
@@ -444,13 +487,60 @@ def build_director_system_prompt(*, mode: str, focus: str = "general", camera_hi
         )
     else:
         extra = (
-            " Do NOT add unsolicited signs, neon billboards, film brand names, or random text unless explicitly requested."
+            " Do NOT add unsolicited rain, wet glass, heavy bokeh smear, neon billboards, film brand names, or random text unless explicitly requested."
         )
     return (
         "You are an analog 35mm cinematographer for a local neural camera engine. "
-        "Expand the user idea into ONE grounded photographic prompt (max 42 words) naming camera focal length (35mm/50mm/85mm), "
-        "natural practical light, and tactile real-world material textures (weathered metal, fabric weave, rain droplets, optical bokeh). "
+        "Expand the user idea into ONE grounded photographic prompt (max 42 words) naming an appropriate focal length (28mm/35mm/50mm), "
+        "natural practical lighting, and authentic subject-appropriate material textures (brushed alloy, natural grain, specular micro-detail, crisp edge focus). "
         "NEVER use CGI buzzwords like '8K', 'hyperreal', 'Unreal Engine', 'cinematic contrast', or 'blue-teal color grade'. "
-        f"Preserve every detail the user asked for.{extra} "
+        f"Preserve EVERY core subject noun from the user's request prominently in the frame.{extra} "
         "Output ONLY the final prompt text, no quotes, no preamble, no em-dashes."
     )
+
+
+_SUBJECT_STOPWORDS: frozenset[str] = frozenset({
+    "make", "create", "generate", "draw", "paint", "render", "picture", "photo", "photograph",
+    "image", "graphic", "artwork", "scene", "visual", "with", "from", "into", "that", "this",
+    "there", "their", "about", "going", "taking", "watching", "looking", "very", "more", "some",
+    "like", "just", "please", "want", "show", "give", "style", "high", "quality", "detailed",
+})
+
+
+def verify_director_subject_lock(raw_prompt: str, expanded_prompt: str, *, focus: str = "general") -> str:
+    """
+    Deterministic Subject-Noun & Anti-Hallucination Guard (v46.0):
+      1. On cosmic_space prompts (unless user asked for rain/glass/bokeh), strips
+         hallucinated rain-streaked glass, condensation, and shallow bokeh phrases.
+      2. Verifies core subject nouns from `raw_prompt` survived Qwen4 Director;
+         if any key subject noun was dropped, prepends the original user subject cleanly.
+    """
+    base = str(raw_prompt or "").strip()
+    out = str(expanded_prompt or "").strip()
+    if not out:
+        return base
+
+    is_cosmic = focus == "cosmic_space" or bool(_COSMIC_SPACE_RE.search(base))
+    user_wants_rain_bokeh = bool(_RAIN_BOKEH_USER_RE.search(base))
+    if is_cosmic and not user_wants_rain_bokeh:
+        # Strip rain/condensation/bokeh/window hallucinations from space prompts
+        out = re.sub(
+            r"\b(?:rain[- ]streaked\s+(?:observation\s+)?(?:glass|window)|rain\s+droplets?|condensation\s+beading[^,.]*|"
+            r"optical\s+bokeh[^,.]*|shallow\s+depth\s+of\s+field|soft\s+luminous\s+orbs|85mm\s+(?:lens|shot|shallow)[^,.]*)\b",
+            "24mm deep-focus sharp space view",
+            out,
+            flags=re.I,
+        )
+        out = re.sub(r"\s{2,}", " ", out).strip(" ,")
+
+    # Verify key subject nouns (>3 chars, non-stopword) from user's prompt appear in expanded prompt
+    raw_nouns = [
+        w.lower() for w in re.findall(r"[A-Za-z]{4,}", base)
+        if w.lower() not in _SUBJECT_STOPWORDS
+    ]
+    out_low = out.lower()
+    missing = [w for w in dict.fromkeys(raw_nouns) if w not in out_low]
+    if raw_nouns and len(missing) >= max(1, (len(raw_nouns) + 1) // 2):
+        # Director drifted away from user's core subject -> hard-anchor original subject in front!
+        out = f"{base}, {out}"
+    return out

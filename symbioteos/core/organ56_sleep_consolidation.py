@@ -47,6 +47,8 @@ from typing import Any
 
 import numpy as np
 
+from symbioteos.core.calibration_isotonic_v46 import persistent_homology_h0_clusters
+
 
 SLEEP_DOMAINS = ("MATH", "CODE", "AUDIT", "CASUAL", "EXPLORATORY", "GENERAL")
 
@@ -845,6 +847,19 @@ class Organ56SleepConsolidationEngine:
             ).encode("utf-8")
         ).hexdigest()[:14]
 
+        # v46.0 Track 3: 0-MB-VRAM H_0 Persistent Homology over buffered episode vectors
+        h0_topology: dict[str, Any] = {"ok": True, "n_points": 0, "persistent_clusters": [], "mean_persistence": 0.0}
+        if len(valid_eps) >= 4:
+            try:
+                X_h0 = np.asarray([e["feature_vec"] for e in valid_eps[-180:]], dtype=np.float64)
+                lbls_h0 = [
+                    f"[{e.get('domain', 'GEN')}] {str(e.get('prompt_preview', ''))[:72]}"
+                    for e in valid_eps[-180:]
+                ]
+                h0_topology = persistent_homology_h0_clusters(X_h0, labels=lbls_h0, merge_radius=None, min_cluster_size=3)
+            except Exception:
+                pass
+
         report: dict[str, Any] = {
             "ok": True,
             "dream_id": dream_id,
@@ -860,6 +875,7 @@ class Organ56SleepConsolidationEngine:
                 "routine_pruned": routine_pruned,
                 "split_sizes": {"replay_train": len(train_eps), "crucible_select": len(select_eps), "locked_heldout": len(heldout_eps)},
             },
+            "h0_topology": h0_topology,
             "harness_recommendations": harness_recs,
             "proposed_harness_patch": proposed_harness_patch,
             "ties_merge_organ": ties_org,
@@ -891,6 +907,7 @@ class Organ56SleepConsolidationEngine:
         mondrian_cal: Any = None,
         law33_bank: Any = None,
         law33_mri_bank: Any = None,
+        semantic_memory_promoter: Any = None,
     ) -> dict[str, Any]:
         """
         Human-approved promotion of `pending_dream`:
@@ -941,6 +958,24 @@ class Organ56SleepConsolidationEngine:
                 gamma=gamma_eff,
             )
 
+        promoted_memories: list[dict[str, Any]] = []
+        if callable(semantic_memory_promoter):
+            h0_cl = ((dream.get("h0_topology") or {}).get("persistent_clusters") or [])[:4]
+            for cl in h0_cl:
+                samples = [s for s in (cl.get("sample_labels") or []) if s]
+                if not samples:
+                    continue
+                summary_txt = (
+                    f"Sleep H_0 Cluster #{cl.get('cluster_id')} (n={cl.get('size')}, cohesion={cl.get('cohesion')}): "
+                    + " | ".join(samples[:3])
+                )
+                try:
+                    pm = semantic_memory_promoter(summary_txt, tag="sleep_h0_cluster")
+                    if isinstance(pm, dict) and pm.get("ok"):
+                        promoted_memories.append(pm.get("memory") or {"text": summary_txt})
+                except Exception:
+                    pass
+
         applied_entry = {
             "dream_id": dream["dream_id"],
             "epoch_id": self.epoch_id,
@@ -952,6 +987,7 @@ class Organ56SleepConsolidationEngine:
             "applied_harness_patch": applied_patch,
             "active_harness_overrides": dict(self.active_harness_overrides),
             "law36_reanchor": reanchor_info,
+            "h0_clusters_promoted": len(promoted_memories),
         }
         self.applied_dreams.append(applied_entry)
         self.pending_dream = None

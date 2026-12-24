@@ -566,6 +566,10 @@ class ProseClaimVerifier:
         for m in _DIV_DECIMAL_RE.finditer(txt):
             if len(checked) >= max_claims:
                 break
+            # Skip sub-slices of chained expressions like "4 * 1.241 / 1.7320508 = 2.866"
+            prev_ch = txt[max(0, m.start() - 6) : m.start()].rstrip()
+            if prev_ch.endswith(("*", "\u00d7", "\u00b7", "+", "-", "/", "^")):
+                continue
             try:
                 num = float(m.group(1).replace(",", ""))
                 den = float(m.group(2).replace(",", ""))

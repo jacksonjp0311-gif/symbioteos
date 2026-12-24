@@ -334,6 +334,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "genesis_count": len(engine.genesis_organs),
                     "genesis_organs": engine.genesis_organs[-25:],
                     "turn_history": engine.turn_history[-40:],
+                    "turn_blackboard": engine.turn_blackboard.snapshot(),
                     "missions": engine.mission_engine.missions[-20:],
                     "mission_count": len(engine.mission_engine.missions),
                     "calibration_stats": engine.get_calibration_stats(),
@@ -485,6 +486,12 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ63_governor": engine.organ63_governor.snapshot(),
                     "receipt": engine.organ63_governor.render_organ_receipt(),
                 })
+                return
+            if self.path == "/api/os/vitals":
+                self._send_json(200, engine.organ63_governor.sample_os_vitals(engine=engine))
+                return
+            if self.path == "/api/blackboard":
+                self._send_json(200, {"ok": True, "turn_blackboard": engine.turn_blackboard.snapshot()})
                 return
             if self.path == "/api/organ64/status":
                 self._send_json(200, {

@@ -1,0 +1,286 @@
+"""
+SymbioteOS v51.1 Core Module: Typed Cross-Organ Turn & Session Blackboard
+=========================================================================
+Pure-CPU (0.0 MB GPU VRAM) structured working memory shared across chained
+organ hops (Hop 0 -> Hop 4) and carried safely across turns within a session.
+
+Instead of flattening exact organ outputs into lossy prose between hops, every
+verified organ writes a compact, SHA-pinned typed record into its domain slot:
+  - `chemistry`: formula, SMILES, MW, LogP, TPSA, QED, Lipinski, MMFF94 energy
+  - `lattice`: crystal structure (BCC/FCC/HCP/diamond), coordination, APF,
+    interstitial site ratios, unit-cell atomic coordinates
+  - `biology`: sequence length, GC%, ORFs, Tm, CRISPR PAM count, kinetics
+  - `quantum`: preset, qubits, purity, S_vn, CHSH S, fidelity, Bloch vector
+  - `causal`: backdoor set, naive vs do(X) effect, sign reversal, Nash/CVXPY
+  - `formal_math`: exact verified value/expression from Organ 16/17/19/20/76/72
+  - `visual`: latest Organ 69 asset metadata + Organ 70 verified pixel observation
+
+Downstream hops receive a compact `[TURN BLACKBOARD]` summary, and visual organs
+(`Organ69_Imagine`, `Organ38_ChartPlotter`, `Organ39_DiagramSVG`) automatically
+inherit verified scientific/geometric constraints computed earlier in the turn.
+
+Zero GPU VRAM. Strictly zero AI dashes.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
+class BlackboardSlot:
+    slot_kind: str
+    organ: str
+    turn_id: int
+    hop: int
+    verifier_status: str
+    sha12: str
+    exact_value: str
+    fields: dict[str, Any] = field(default_factory=dict)
+    visual_cue: str = ""
+    ts: float = field(default_factory=time.time)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "slot_kind": self.slot_kind,
+            "organ": self.organ,
+            "turn_id": self.turn_id,
+            "hop": self.hop,
+            "verifier_status": self.verifier_status,
+            "sha12": self.sha12,
+            "exact_value": self.exact_value[:160],
+            "fields": self.fields,
+            "visual_cue": self.visual_cue[:220],
+            "ts": round(self.ts, 2),
+        }
+
+
+class TypedTurnBlackboard:
+    """Structured cross-organ working memory unifying chained hops on pure CPU."""
+
+    def __init__(self, *, max_history: int = 24) -> None:
+        self.active_turn_id: int = 0
+        self.turn_slots: dict[str, BlackboardSlot] = {}
+        self.session_slots: dict[str, BlackboardSlot] = {}
+        self.history: deque[dict[str, Any]] = deque(maxlen=max(8, int(max_history)))
+        self.writes_total: int = 0
+        self.visual_enrichments_total: int = 0
+
+    def begin_turn(self, turn_id: int) -> None:
+        self.active_turn_id = int(turn_id)
+        self.turn_slots.clear()
+
+    @staticmethod
+    def _classify_slot(organ_name: str, organ_res: dict[str, Any]) -> str:
+        org = str(organ_name or "").lower()
+        if "organ73" in org or "chem" in org:
+            if isinstance(organ_res.get("lattice"), dict):
+                return "lattice"
+            return "chemistry"
+        if "organ74" in org or "bio" in org:
+            return "biology"
+        if "organ75" in org or "quantum" in org:
+            return "quantum"
+        if "organ77" in org or "causal" in org:
+            return "causal"
+        if "organ69" in org or "imagine" in org or "organ70" in org or "sight" in org:
+            return "visual"
+        if "organ78" in org or "isomorph" in org or "exclusion" in org:
+            return "meta_science"
+        return "formal_math"
+
+    @staticmethod
+    def _extract_fields_and_cue(slot_kind: str, organ_res: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        fields: dict[str, Any] = {}
+        cue = ""
+        ev = str(organ_res.get("exact_value") or "").strip()
+
+        if slot_kind == "lattice" and isinstance(organ_res.get("lattice"), dict):
+            lat = organ_res["lattice"]
+            fields = {
+                "structure": lat.get("structure"),
+                "host_atom": lat.get("host_atom"),
+                "solute_atom": lat.get("solute_atom"),
+                "coordination_number": lat.get("coordination_number"),
+                "atoms_per_cell": lat.get("atoms_per_cell"),
+                "packing_fraction": lat.get("packing_fraction"),
+                "lattice_const_angstrom": lat.get("lattice_const_angstrom"),
+                "octahedral_ratio": lat.get("octahedral_ratio"),
+                "tetrahedral_ratio": lat.get("tetrahedral_ratio"),
+            }
+            cue = (
+                f"exact {lat.get('structure')} crystal lattice ({lat.get('host_atom')} host atoms, "
+                f"CN={lat.get('coordination_number')}, APF={lat.get('packing_fraction')}, "
+                f"a={lat.get('lattice_const_angstrom')} A"
+                + (f", smaller interstitial {lat.get('solute_atom')} atoms in octahedral/tetrahedral voids" if lat.get("solute_atom") else "")
+                + ")"
+            )
+        elif slot_kind == "chemistry":
+            chem = organ_res.get("chem_result") if isinstance(organ_res.get("chem_result"), dict) else (
+                organ_res.get("chem_data") if isinstance(organ_res.get("chem_data"), dict) else {}
+            )
+            key_map = (
+                ("formula", "formula"),
+                ("smiles", "canonical_smiles"),
+                ("mw", "molecular_weight"),
+                ("logp", "logp"),
+                ("tpsa", "tpsa"),
+                ("qed", "qed"),
+                ("lipinski_pass", "lipinski_pass"),
+                ("mmff94_kcal_mol", "mmff94_energy_kcal_mol"),
+                ("balanced_equation", "balanced_equation"),
+            )
+            for out_k, src_k in key_map:
+                val = chem.get(src_k, chem.get(out_k))
+                if val is not None:
+                    fields[out_k] = val
+            if fields.get("formula"):
+                cue = f"scientifically accurate 3D molecular structure of {fields['formula']} (MW={fields.get('mw')}, QED={fields.get('qed')})"
+        elif slot_kind == "biology":
+            bio = organ_res.get("bio_result") if isinstance(organ_res.get("bio_result"), dict) else (
+                organ_res.get("bio_data") if isinstance(organ_res.get("bio_data"), dict) else {}
+            )
+            for k in ("length_nt", "gc_pct", "tm_c", "pam_sites", "orfs", "vmax", "km"):
+                if k in bio and bio[k] is not None:
+                    fields[k] = bio[k]
+            if fields.get("length_nt"):
+                cue = f"biologically accurate nucleic acid visualization ({fields['length_nt']} nt, GC={fields.get('gc_pct')}%)"
+        elif slot_kind == "quantum":
+            qd = organ_res.get("quantum_result") if isinstance(organ_res.get("quantum_result"), dict) else (
+                organ_res.get("quantum_data") if isinstance(organ_res.get("quantum_data"), dict) else {}
+            )
+            for k in ("preset", "n_qubits", "purity", "entropy_bits", "chsh_s", "fidelity"):
+                if k in qd and qd[k] is not None:
+                    fields[k] = qd[k]
+            if fields.get("preset"):
+                cue = f"quantum state visualization of {fields['preset']} ({fields.get('n_qubits')} qubits, purity={fields.get('purity')}, CHSH={fields.get('chsh_s')})"
+        elif slot_kind == "causal":
+            cd = organ_res.get("causal_result") if isinstance(organ_res.get("causal_result"), dict) else (
+                organ_res.get("causal_data") if isinstance(organ_res.get("causal_data"), dict) else {}
+            )
+            for k in ("treatment", "outcome", "backdoor_set", "naive_diff", "do_ate", "sign_reversal"):
+                if k in cd and cd[k] is not None:
+                    fields[k] = cd[k]
+        elif slot_kind == "visual":
+            asset = organ_res.get("imagine_asset") if isinstance(organ_res.get("imagine_asset"), dict) else {}
+            sight = organ_res.get("organ70_sight") if isinstance(organ_res.get("organ70_sight"), dict) else asset.get("organ70_sight") or {}
+            if asset:
+                fields["asset_id"] = asset.get("id")
+                fields["filename"] = asset.get("filename")
+                fields["pack_id"] = asset.get("pack_id")
+                fields["size"] = f"{asset.get('width', '?')}x{asset.get('height', '?')}"
+                vc = asset.get("visual_critic") or {}
+                if isinstance(vc, dict) and vc.get("quality_score") is not None:
+                    fields["quality_score"] = vc.get("quality_score")
+            if isinstance(sight, dict) and sight.get("ok"):
+                fields["prompt_match"] = sight.get("prompt_match_score")
+                fields["observed_scene"] = str(sight.get("observed_scene") or "")[:180]
+        else:
+            fields["exact_value"] = ev[:180]
+
+        if not fields and ev:
+            fields["exact_value"] = ev[:180]
+        return fields, cue
+
+    def ingest_organ_result(
+        self,
+        organ_res: dict[str, Any] | None,
+        *,
+        hop: int = 0,
+        turn_id: int | None = None,
+    ) -> BlackboardSlot | None:
+        if not isinstance(organ_res, dict):
+            return None
+        vstat = str(organ_res.get("verifier_status") or "NONE").upper()
+        if vstat not in ("EXACT_VERIFIED", "AMBIGUOUS", "UNSAT"):
+            return None
+        org = str(organ_res.get("organ") or "UnknownOrgan")
+        tid = int(turn_id if turn_id is not None else self.active_turn_id)
+        slot_kind = self._classify_slot(org, organ_res)
+        ev = str(organ_res.get("exact_value") or "").strip()
+        fields, cue = self._extract_fields_and_cue(slot_kind, organ_res)
+        raw_sig = json.dumps({"o": org, "k": slot_kind, "v": ev[:160], "f": fields}, sort_keys=True, default=str)
+        sha12 = hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()[:12]
+        slot = BlackboardSlot(
+            slot_kind=slot_kind,
+            organ=org,
+            turn_id=tid,
+            hop=int(hop),
+            verifier_status=vstat,
+            sha12=sha12,
+            exact_value=ev[:180],
+            fields=fields,
+            visual_cue=cue,
+        )
+        self.turn_slots[slot_kind] = slot
+        self.session_slots[slot_kind] = slot
+        self.history.append(slot.to_dict())
+        self.writes_total += 1
+        return slot
+
+    def format_hop_context(self, *, max_chars: int = 640) -> str:
+        """Compact typed summary of verified turn-blackboard slots for downstream hops."""
+        if not self.turn_slots:
+            return ""
+        parts: list[str] = []
+        for kind, slot in self.turn_slots.items():
+            f_str = json.dumps(slot.fields, default=str)
+            if len(f_str) > 260:
+                f_str = f_str[:257] + "..."
+            parts.append(f"{kind}({slot.organ}#h{slot.hop}, sha={slot.sha12}): {f_str}")
+        joined = " | ".join(parts)
+        if len(joined) > max_chars:
+            joined = joined[: max_chars - 3] + "..."
+        return f"[TURN BLACKBOARD (Typed Verified State)]: {joined}"
+
+    def enrich_visual_payload(self, raw_payload: str | dict[str, Any]) -> str | dict[str, Any]:
+        """
+        Thread verified scientific/geometric cues computed earlier in the SAME turn
+        into an Organ69_Imagine call so visuals respect exact CPU-computed geometry.
+        """
+        cues = [
+            sl.visual_cue
+            for k, sl in self.turn_slots.items()
+            if k in ("lattice", "chemistry", "biology", "quantum") and sl.visual_cue
+        ]
+        if not cues:
+            return raw_payload
+        cue_str = "; ".join(cues[:2])
+        if isinstance(raw_payload, dict):
+            req = dict(raw_payload)
+            p = str(req.get("prompt") or "").strip()
+            if p and cue_str.lower() not in p.lower():
+                req["prompt"] = f"{p}, grounded in {cue_str}"
+                self.visual_enrichments_total += 1
+            return req
+        txt = str(raw_payload or "").strip()
+        if txt.startswith("{"):
+            try:
+                obj = json.loads(txt)
+                if isinstance(obj, dict) and obj.get("prompt"):
+                    p = str(obj["prompt"]).strip()
+                    if cue_str.lower() not in p.lower():
+                        obj["prompt"] = f"{p}, grounded in {cue_str}"
+                        self.visual_enrichments_total += 1
+                    return json.dumps(obj)
+            except Exception:
+                pass
+        if txt and txt.lower() not in ("status", "upscale") and cue_str.lower() not in txt.lower():
+            self.visual_enrichments_total += 1
+            return f"{txt}, grounded in {cue_str}"
+        return raw_payload
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "active_turn_id": self.active_turn_id,
+            "writes_total": self.writes_total,
+            "visual_enrichments_total": self.visual_enrichments_total,
+            "turn_slots": {k: v.to_dict() for k, v in self.turn_slots.items()},
+            "session_slots": {k: v.to_dict() for k, v in self.session_slots.items()},
+            "recent_writes": list(self.history)[-8:],
+            "gpu_vram_mb": 0.0,
+        }

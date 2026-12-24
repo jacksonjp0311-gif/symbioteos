@@ -69,16 +69,20 @@ class OrganDispatcherMixin:
             pass
         return root
 
-    def _try_organ30_pre_dispatch(self, text: str) -> dict[str, Any] | None:
+    def _try_organ30_pre_dispatch(self, text: str, *, prev_assistant_text: str = "") -> dict[str, Any] | None:
         """
         Zero-latency deterministic pre-dispatch for explicit Organ 30 Telemetry Audit,
-        Organ 31 Router SVD Atlas, or slash-in-flow Organ 69 Imagine commands
-        (`/imagine`, `/edit`, `/animate`, `/video`, `/upscale`).
+        Organ 31 Router SVD Atlas, or slash/natural Organ 69 Imagine commands
+        (`/imagine`, `/edit`, `/animate`, `/video`, `/upscale`, natural picture/photo/graphic prompts).
         """
         stripped = str(text or "").strip()
         sid = str(getattr(self, "_active_session_id", "default") or "default")
         has_img_anchor = bool(getattr(self, "_imagine_studio_inst", None) and self._imagine_studio_inst.imagine.get_session_anchor(sid))
-        nat_img = Organ69ImagineStudio.detect_natural_imagine_request(stripped, has_session_image=has_img_anchor)
+        nat_img = Organ69ImagineStudio.detect_natural_imagine_request(
+            stripped,
+            has_session_image=has_img_anchor,
+            prev_assistant_text=prev_assistant_text,
+        )
         if nat_img is not None:
             if str(nat_img.get("mode", "")).lower() in ("status", "upscale"):
                 return self.imagine_studio.execute_chat_organ(json.dumps(nat_img), session_id=sid)
@@ -1500,13 +1504,24 @@ class OrganDispatcherMixin:
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
         if prev_t:
             pt_mri = prev_t.get("token_mri") or {}
+            rec_turns = self.turn_history[-6:-1] if len(self.turn_history) >= 2 else []
+            traj = ", ".join(
+                f"T{t.get('turn')}={t.get('tok_s')}tok/s({round(float(t.get('latency_ms') or 0)/1000.0, 1)}s,{t.get('thought_tokens', 0)}t)"
+                for t in rec_turns
+            )
+            os_v = self.organ63_governor.sample_os_vitals(engine=self) if hasattr(self, "organ63_governor") else {}
             return (
                 f"{manifest_ctx} | PREV_TURN_DIAGNOSTIC: prompt={str(prev_t.get('prompt', ''))[:56]!r}, "
                 f"badge={prev_t.get('epistemic_badge')}, thought={prev_t.get('thought_tokens', 0)}t({prev_t.get('thought_status', 'OFF')}), "
                 f"tok_s={prev_t.get('tok_s')}, lat_ms={prev_t.get('latency_ms')}, "
+                f"recent_5turn_toks=[{traj}], "
                 f"peak_H={pt_mri.get('peak_entropy_bits', 'N/A')}b, forks={pt_mri.get('fork_count', 0)}, "
                 f"sheaf_E={round(float((self.last_sheaf or {}).get('sheaf_energy', 0.0)), 3)}, "
-                f"governor={gov_policy.get('active_profile')}({gov_policy.get('power_label')}, bat={gov_policy.get('battery_pct')}%)."
+                f"governor={gov_policy.get('active_profile')}({gov_policy.get('power_label')}, bat={gov_policy.get('battery_pct')}%, "
+                f"ac_base={gov_policy.get('ac_baseline_tok_s')}tok/s), "
+                f"os_vitals=(cpu={os_v.get('cpu_pct')}%, ram={os_v.get('ram_used_pct')}%, llama_rss={os_v.get('llama_rss_mb')}MB, "
+                f"sight_up={os_v.get('sight_running')}, imagine={os_v.get('imagine_state')}). "
+                f"GROUNDING_NOTE: Model weights load at boot and Organ 65 RAG runs at 0 MB VRAM on CPU/NPU; never claim weights or RAG are settling into VRAM."
             )
         return manifest_ctx
 

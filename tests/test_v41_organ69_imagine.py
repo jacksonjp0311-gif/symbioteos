@@ -504,3 +504,128 @@ def test_v43_adaptive_visual_router_critic_and_model_packs(tmp_path: Path) -> No
     assert "AUTO-ADAPT" in im_js and "HERO 6B" in im_js and "formatCriticPill" in im_js
     assert "Neural 2x" in im_js and "4x UltraSharp" in im_js
 
+
+def test_v50_1_adaptive_visual_intent_schema_and_refusal_self_heal() -> None:
+    """
+    Regression suite preventing base-model 'cannot generate pictures/graphics' reversion:
+      1. Static prompt explicitly grounds Organ69_Imagine within <= 800 tokens.
+      2. DynamicOrganSchemaRouter keeps Organ69_Imagine alive on CASUAL and follow-up turns.
+      3. Natural adaptive detector catches everyday phrasings with zero false positives.
+      4. Follow-up affirmative after image offer is never hijacked to Organ69 status.
+      5. False visual refusal detector catches text-only LLM slips cleanly.
+    """
+    from symbioteos.core.cognitive_bus_64d import CORE_STATIC_SYSTEM_PROMPT
+    from symbioteos.core.law35_mti_interruption import detect_followup_offered_organ
+
+    # 1. Static prompt grounding + token diet lock
+    toks = DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT)
+    assert 200 <= toks <= 800, f"CORE_STATIC_SYSTEM_PROMPT drifted to {toks} tokens"
+    assert "Organ69_Imagine" in CORE_STATIC_SYSTEM_PROMPT
+    assert "NEVER say you are text-only" in CORE_STATIC_SYSTEM_PROMPT
+
+    # 2. Schema router preserves Organ69_Imagine even under CASUAL register + GENERAL domain
+    for casual_vis in (
+        "I want a photo of a glowing wolf",
+        "Can you make pictures?",
+        "Give me a sleek cybernetic graphic",
+        "Show me what an underwater glass train would look like",
+        "Sketch a futuristic helmet",
+    ):
+        sel = DynamicOrganSchemaRouter.select_schemas(casual_vis, prompt_domain="GENERAL", register="CASUAL")
+        assert "Organ69_Imagine" in sel["selected_tools"], f"Dropped Organ69_Imagine on: {casual_vis}"
+
+    # Pure casual greeting still injects zero schemas
+    sel_hi = DynamicOrganSchemaRouter.select_schemas("Hey how are you doing today?", prompt_domain="GENERAL", register="CASUAL")
+    assert sel_hi["selected_tools"] == []
+
+    # 1-turn follow-up affirmative after visual offer forces Organ69_Imagine (and is NOT hijacked into status)
+    prev_offer = "Your image is ready (rendered via Organ 69). Want me to re-render with golden hour lighting?"
+    sel_yes = DynamicOrganSchemaRouter.select_schemas("yes", prompt_domain="GENERAL", register="CASUAL", prev_assistant_text=prev_offer)
+    assert "Organ69_Imagine" in sel_yes["forced_tools"]
+    assert detect_followup_offered_organ("yes", prev_offer) is None
+
+    # 3. Adaptive natural visual request detection (everyday phrasings!)
+    should_match = (
+        "I want a picture of a rainy neon Tokyo alley",
+        "I'd like a sleek cybernetic wolf graphic",
+        "Can I get a golden retriever in snow photo?",
+        "How about a wallpaper of Mars at sunset?",
+        "A photograph of an ancient library floating in clouds",
+        "Hey Symbiote, whip up a poster for a jazz night in Paris",
+        "Sketch a sleek titanium watch",
+        "Show me what a Dyson sphere would look like",
+        "Use Organ 69 to create a picture of a glowing phoenix",
+    )
+    for p in should_match:
+        r = Organ69ImagineStudio.detect_natural_imagine_request(p)
+        assert r is not None and r["mode"] == "image" and len(r["prompt"]) >= 4, f"Missed visual request: {p!r} -> {r}"
+
+    # Non-visual, capability-only, scientific SVG, declarative, and Organ 70 inspection prompts must NOT false-trigger
+    must_not_match = (
+        "Can you make pictures?",
+        "Are you able to generate graphics?",
+        "Do you have an image generator?",
+        "How does diffusion image generation work?",
+        "Make a bar chart of quarterly sales",
+        "A black hole is an interesting cosmic scene",
+        "A picture of a cell is worth a thousand words",
+        "Analyze the last picture",
+        "Analyze aspirin SMILES CC(=O)Oc1ccccc1C(=O)O and render its 2D molecular structure",
+        "Show me what the JSON output looks like",
+        "Invoke Organ69_Imagine right now to check status",
+    )
+    for p in must_not_match:
+        r = Organ69ImagineStudio.detect_natural_imagine_request(p)
+        assert r is None, f"False-triggered Organ 69 on: {p!r} -> {r}"
+
+    # 4. False visual refusal detector
+    assert Organ69ImagineStudio.detect_false_visual_refusal("I'm sorry, I cannot generate images or pictures directly.") is True
+    assert Organ69ImagineStudio.detect_false_visual_refusal("As a text-based AI model, I am unable to produce graphics or photos.") is True
+    assert Organ69ImagineStudio.detect_false_visual_refusal("I don't have the ability to create pictures.") is True
+    assert Organ69ImagineStudio.detect_false_visual_refusal("Yes, I can generate pictures locally using Organ 69 Imagine.") is False
+    assert Organ69ImagineStudio.detect_false_visual_refusal("Here is your verified photo rendered on the Radeon 8060S.") is False
+
+
+def test_v51_adaptive_sanctuary_ui_and_os_vitals_telemetry() -> None:
+    """
+    Verify v51.0 Adaptive Sanctuary UI + Unified OS-AI Telemetry Coupling:
+      1. Clean minimal composer placeholder ('Send your transmission to Symbiote').
+      2. Floating 0px-idle Visual Buffer drawer & focus-triggered Organ 55 predictions.
+      3. Live zero-subprocess, 0.0 MB VRAM host OS vitals sampler & /api/os/vitals route.
+      4. Human attention states (READING/COMPOSING/SYNTHESIZING/AMBIENT_IDLE) coupled to organism3d.js.
+      5. Monolith ceiling (< 1000 lines on index.html) and zero AI dashes.
+    """
+    from symbioteos.core.organ63_hardware_governor import Organ63HardwareGovernor
+
+    gov = Organ63HardwareGovernor()
+    vit = gov.sample_os_vitals(engine=None, cache_sec=0.0)
+    assert vit["ok"] is True
+    assert vit["gpu_vram_mb"] == 0.0
+    for key in ("cpu_pct", "ram_used_pct", "ram_free_gb", "python_rss_mb", "disk_free_gb", "active_profile", "imagine_state", "uptime_s"):
+        assert key in vit, f"Missing OS vital field: {key}"
+
+    idx = (REPO / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
+    assert len(idx.splitlines()) < 1000
+    assert 'placeholder="Send your transmission to Symbiote"' in idx
+    assert 'id="visBufRail"' in idx and 'id="visBufToggleBtn"' in idx and 'id="predCueBtn"' in idx
+    assert 'id="adaptiveCalmToggle"' in idx
+
+    app_js = (REPO / "symbioteos" / "portal" / "app.js").read_text(encoding="utf-8")
+    im_js = (REPO / "symbioteos" / "portal" / "imagine.js").read_text(encoding="utf-8")
+    org_js = (REPO / "symbioteos" / "portal" / "organism3d.js").read_text(encoding="utf-8")
+    im_css = (REPO / "symbioteos" / "portal" / "imagine.css").read_text(encoding="utf-8")
+    st_css = (REPO / "symbioteos" / "portal" / "styles.css").read_text(encoding="utf-8")
+    routes = (REPO / "symbioteos" / "http_routes.py").read_text(encoding="utf-8")
+
+    assert "/api/os/vitals" in routes and "/api/os/vitals" in app_js
+    assert "openPredictionsDrawer" in app_js and "setHumanAttentionState" in app_js
+    assert "bio:os_vitals" in app_js and "bio:os_vitals" in org_js
+    assert "bio:human_state" in app_js and "bio:human_state" in org_js
+    assert "_syncVisBufToggleBtn" in im_js
+    assert ".vis-buf-rail.has-items.open" in im_css
+    assert "position: absolute;" in im_css and "position: absolute;" in st_css
+    for src in (idx, app_js, im_js, org_js, im_css, st_css):
+        assert "\u2014" not in src and "\u2013" not in src
+
+
+

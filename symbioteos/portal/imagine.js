@@ -1214,17 +1214,38 @@
     }
   }
 
-  let _bufRailCollapsed = false;
+  let _bufRailOpen = false;
   let _bufLivePreview = '';
   let _bufLiveLabel = '';
+
+  function _syncVisBufToggleBtn(itemCount) {
+    const btn = document.getElementById('visBufToggleBtn');
+    const txt = document.getElementById('visBufToggleTxt');
+    if (!btn) return;
+    const hasAny = Boolean(_bufLiveLabel || itemCount > 0);
+    btn.style.display = hasAny ? 'inline-flex' : 'none';
+    btn.classList.toggle('active', _bufRailOpen && hasAny);
+    btn.classList.toggle('live', Boolean(_bufLiveLabel));
+    if (txt) {
+      txt.textContent = _bufLiveLabel
+        ? `Rendering · ${_bufLiveLabel}`
+        : `Visuals · ${itemCount}`;
+    }
+  }
 
   function toggleBufferRail(forceOpen) {
     const rail = document.getElementById('visBufRail');
     if (!rail) return;
-    _bufRailCollapsed = typeof forceOpen === 'boolean' ? !forceOpen : !_bufRailCollapsed;
-    rail.classList.toggle('collapsed', _bufRailCollapsed);
-    const tb = rail.querySelector('[data-ract="toggle"]');
-    if (tb) tb.textContent = _bufRailCollapsed ? 'Expand' : 'Hide';
+    const items = (state.gallery || []).slice(0, 8);
+    const hasAny = Boolean(_bufLiveLabel || items.length);
+    const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : !_bufRailOpen;
+    _bufRailOpen = Boolean(nextOpen && hasAny);
+    if (_bufRailOpen && typeof window.hideNextPredictions === 'function') {
+      window.hideNextPredictions();
+    }
+    rail.classList.toggle('open', _bufRailOpen);
+    rail.classList.toggle('collapsed', !_bufRailOpen);
+    _syncVisBufToggleBtn(items.length);
   }
 
   function renderBufferRailDom() {
@@ -1232,12 +1253,15 @@
     if (!rail) return;
     const items = (state.gallery || []).slice(0, 8);
     const hasAny = Boolean(_bufLiveLabel || items.length);
+    if (!hasAny) _bufRailOpen = false;
     rail.classList.toggle('has-items', hasAny);
+    rail.classList.toggle('open', _bufRailOpen && hasAny);
+    rail.classList.toggle('collapsed', !_bufRailOpen);
+    _syncVisBufToggleBtn(items.length);
     if (!hasAny) {
       rail.innerHTML = '';
       return;
     }
-    rail.classList.toggle('collapsed', _bufRailCollapsed);
     const liveSlot = _bufLiveLabel
       ? `<div class="vis-buf-slot live" data-ract="open-studio" title="Active synthesis in progress">` +
           (_bufLivePreview ? `<img src="${esc(_bufLivePreview)}" alt="Synthesizing" />` : `<div style="height:100%;display:grid;place-items:center;font-family:var(--mono);font-size:9px;color:#e879f9">LIVE</div>`) +
@@ -1257,9 +1281,9 @@
     rail.innerHTML =
       `<div class="vis-buf-top">` +
         `<span>Visual Synthesis Buffer (${items.length}${_bufLiveLabel ? ' + LIVE' : ''}) · Organ 69</span>` +
-        `<div style="display:flex;gap:5px">` +
+        `<div style="display:flex;gap:5px;align-items:center">` +
           `<button type="button" class="im-btn sm" data-ract="open-studio">Open Studio</button>` +
-          `<button type="button" class="im-btn sm" data-ract="toggle">${_bufRailCollapsed ? 'Expand' : 'Hide'}</button>` +
+          `<button type="button" class="im-btn sm" data-ract="close" title="Close drawer (Esc)">&times;</button>` +
         `</div>` +
       `</div>` +
       `<div class="vis-buf-strip">${liveSlot}${histSlots}</div>`;
@@ -1270,11 +1294,27 @@
         const el = ev.target.closest('[data-ract]');
         if (!el) return;
         const ract = el.dataset.ract;
-        if (ract === 'toggle') toggleBufferRail();
-        else if (ract === 'open-studio') openAssetInStudio(state.selectedAsset || state.gallery[0] || null, null);
-        else if (ract === 'open-asset') {
+        if (ract === 'toggle' || ract === 'close') toggleBufferRail(false);
+        else if (ract === 'open-studio') {
+          toggleBufferRail(false);
+          openAssetInStudio(state.selectedAsset || state.gallery[0] || null, null);
+        } else if (ract === 'open-asset') {
+          toggleBufferRail(false);
           const hit = state.gallery.find((g) => g.id === el.dataset.id);
           if (hit) openAssetInStudio(hit, null);
+        }
+      });
+      document.addEventListener('click', (ev) => {
+        if (!_bufRailOpen) return;
+        const btn = document.getElementById('visBufToggleBtn');
+        if (rail.contains(ev.target) || (btn && btn.contains(ev.target))) return;
+        toggleBufferRail(false);
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && _bufRailOpen) toggleBufferRail(false);
+        if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'v') {
+          ev.preventDefault();
+          toggleBufferRail();
         }
       });
     }

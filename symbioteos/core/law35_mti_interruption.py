@@ -105,7 +105,7 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
         ):
             is_status_only = len(txt) < 38 or (
                 any(k in low for k in ("status", "summary", "health"))
-                and not any(k in low for k in ("smiles", "aspirin", "caffeine", "balance", "->", "gibbs", "dna", "rna", "crispr", "michaelis", "bell", "chsh", "ghz", "ising", "lindblad", "t1", "z3", "clause", "contradiction", "sindy", "pint", "simpson", "backdoor", "nash", "prisoner", "bayes", "isomorph", "exclusion", "{"))
+                and not any(k in low for k in ("smiles", "aspirin", "caffeine", "balance", "->", "gibbs", "lattice", "bcc", "fcc", "hcp", "crystal", "dna", "rna", "crispr", "michaelis", "bell", "chsh", "ghz", "ising", "lindblad", "t1", "z3", "clause", "contradiction", "sindy", "pint", "simpson", "backdoor", "nash", "prisoner", "bayes", "isomorph", "exclusion", "{"))
             )
             return name, ("status" if is_status_only else txt)
         if name == "Organ72_AlphaEvolve":
@@ -159,8 +159,12 @@ def detect_polymath_science_pre_dispatch(prompt: str) -> tuple[str, str] | None:
     if re.search(r"\b(?:organ[_\s]*(?:16|17|19|20|30|31|5\d|6\d|7\d)(?:_[A-Za-z0-9_]+)?|make me a (?:pic|picture|photo|image)|create a (?:pic|picture|photo|image))\b", low):
         return None
 
-    # Organ 73 ChemLab: explicit SMILES, stoichiometry reaction arrow, or known molecule + chem audit words
+    # Organ 73 ChemLab: explicit SMILES, stoichiometry reaction arrow, crystal lattice geometry, or known molecule + chem audit words
     if re.search(r"\bsmiles\b", low) or (re.search(r"\bbalance\b", low) and "->" in txt and "+" in txt):
+        return ("Organ73_ChemLab", txt)
+    if re.search(r"\b(bcc|fcc|hcp|crystal\s+lattice|lattice\s+geometry|packing\s+factor|interstitial\s+void)\b", low) and any(
+        v in low for v in ("comput", "calculat", "exact", "geometry", "packing", "radius", "void", "strain", "coord", "ratio", "analyz")
+    ):
         return ("Organ73_ChemLab", txt)
     if any(k in low for k in ("lipinski", "qed", "mmff94", "pains", "drug-likeness", "molecular weight", "gibbs free energy", "delta g")) and any(
         m in low for m in ("aspirin", "caffeine", "ibuprofen", "acetaminophen", "paracetamol", "dopamine", "serotonin", "melatonin", "glucose", "benzene", "metformin", "resveratrol", "curcumin", "smiles", "kj/mol")
@@ -221,6 +225,11 @@ def detect_followup_offered_organ(prompt: str, prev_assistant_text: str) -> tupl
     if "?" not in prev and not any(k in prev.lower() for k in ("want me to", "shall i", "i can call", "i can run", "i can fire", "fresh live readout")):
         return None
     for name, default_payload, pat in _EXPLICIT_NAMED_ORGANS:
+        if name == "Organ69_Imagine":
+            # Never hijack "yes" after an Organ 69 image offer into a dry "status" dump;
+            # let DynamicOrganSchemaRouter force Organ69_Imagine so Qwen4 renders the offered image!
+            if not any(k in prev.lower() for k in ("status", "packs", "models", "health")):
+                continue
         if pat.search(prev):
             return name, default_payload
     return None

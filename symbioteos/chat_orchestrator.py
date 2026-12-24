@@ -48,6 +48,7 @@ from symbioteos.core.organ64_activation_probe import (
     Organ64ActivationRelationalProbe,
     extract_organ64_invariants,
 )
+from symbioteos.core.organ69_imagine_studio import Organ69ImagineStudio
 from symbioteos.core.pegasus_agent_tools import classify_effort_task_kind
 from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
 from symbioteos.runtime_paths import QWEN4_HOST_LABEL
@@ -70,6 +71,8 @@ class ChatOrchestratorMixin:
     ):
         t0 = time.perf_counter()
         self.pegasus_tools.reset_turn_budget()
+        if hasattr(self, "turn_blackboard"):
+            self.turn_blackboard.begin_turn(len(self.turn_history) + 1)
         # Organ 47: Proactive Adversarial Input & Tool-Tag Injection Scan (0 MB GPU VRAM, <0.1 ms CPU)
         inj_scan = ProactiveInputInjectionGuard.scan(user_message, source="user")
         if inj_scan["injection_detected"]:
@@ -124,7 +127,7 @@ class ChatOrchestratorMixin:
                 }
         if organ_res is None:
             organ_res = (
-                self._try_organ30_pre_dispatch(user_message)
+                self._try_organ30_pre_dispatch(user_message, prev_assistant_text=prev_assistant_text)
                 or self._try_organ19_graph(user_message)
                 or self._try_organ20_se3(user_message)
                 or self._try_organ17_csp(user_message)
@@ -525,10 +528,12 @@ class ChatOrchestratorMixin:
             "improve your system", "system state", "calibration", "lorentz", "poincare", "wireguard", "wire hijack",
         ))
         is_self_arch_pre = is_audit_pre or any(k in low_u_pre for k in (
-            "symbiote", "your system", "your organs", "evolve your", "improve symbiote", "improve your",
+            "symbiote", "your system", "this system", "your organs", "other organs", "more organs", "new organs", "missing organ",
+            "more capable", "capabilities", "evolve your", "evolve this", "improve symbiote", "improve your", "improve and evolve",
             "more coherent", "more aware", "more alive", "biologically aligned", "your weights", "weight relationship",
             "spike", "spiked", "cut off", "cutoff", "truncated", "what happened",
-            "organ 4", "organ 5", "organ 6", "organ 9", "organ 1", "organ 3", "which organ", "what organ",
+            "tok", "tok/s", "tokens per second", "slow", "speed", "latency", "decode", "throughput",
+            "organ 4", "organ 5", "organ 6", "organ 7", "organ 9", "organ 1", "organ 3", "which organ", "what organ", "organs",
             "architecture", "mamba", "qwen4", "xray-diff", "law 3", "law 2", "vram", "gpu", "cpu",
         ))
         o64_invariants = extract_organ64_invariants(
@@ -803,6 +808,8 @@ class ChatOrchestratorMixin:
                 "Organ78_FalsificationIsomorphism",
             )
         ):
+            if hasattr(self, "turn_blackboard"):
+                self.turn_blackboard.ingest_organ_result(organ_res, hop=0)
             yield ("organ_result", {
                 "hop": 0,
                 "organ": organ_res["organ"],
@@ -1096,11 +1103,12 @@ class ChatOrchestratorMixin:
                 parts.append(f"[ORGAN 78 PROVEN EXCLUSION THEOREMS (Avoid Dead Ends)]:\n{ex_lines}")
         if organ_res is not None:
             dedup_note = (
-                f" NOTE: {organ_res['organ']} has ALREADY been executed and sealed fresh for this turn; do NOT emit a duplicate `<organ_call>`."
+                f" NOTE: {organ_res['organ']} has ALREADY been executed and sealed fresh for this turn; do NOT emit a duplicate `<organ_call>` for {organ_res['organ']}."
             )
+            bb0_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and self.turn_blackboard.turn_slots else ""
             parts.append(
                 f"[VERIFIED COPROCESSOR RECEIPT ({organ_res['organ']} | {organ_res['verifier_status']})]: "
-                f"{organ_res['summary']}{dedup_note}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
+                f"{organ_res['summary']}{dedup_note}{bb0_line}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
             )
         msgs.append({"role": "user", "content": "\n\n".join(parts)})
 
@@ -1550,15 +1558,54 @@ class ChatOrchestratorMixin:
                     reply_acc_parts.append(flushed)
                     yield ("token", {"text": flushed})
 
+            # Self-healing guard: if base Qwen falsely reverts to "I cannot generate images/pictures/graphics"
+            # despite Organ 69 Imagine being mounted locally, automatically recover on Hop 1!
+            if (
+                captured_call is None
+                and can_call_organ
+                and (not any_organ_fired)
+                and Organ69ImagineStudio.detect_false_visual_refusal("".join(reply_acc_parts), user_message)
+            ):
+                if Organ69ImagineStudio._is_capability_question_only(user_message.lower()):
+                    captured_call = ("Organ69_Imagine", "status")
+                    heal_notice = "\n\nCorrection: local Organ 69 Imagine is active on this machine. Checking live status...\n\n"
+                else:
+                    captured_call = (
+                        "Organ69_Imagine",
+                        json.dumps({"mode": "image", "prompt": user_message.strip()[:500]}),
+                    )
+                    heal_notice = "\n\nCorrection: engaging local Organ 69 Imagine to render your visual now.\n\n"
+                reply_acc_parts.append(heal_notice)
+                yield ("token", {"text": heal_notice})
+
             if captured_call is None:
                 break
 
             org_name, org_payload = captured_call
             any_organ_fired = True
             yield ("organ_call", {"hop": hop_i + 1, "organ": org_name, "payload": org_payload})
-            dyn_res, was_healed, repair_hint = SelfHealingOrganReflexion.dispatch_with_self_heal(
-                self._dispatch_native_organ_call, org_name, org_payload
-            )
+            if org_name.strip().lower() in ("organ69", "organ69_imagine", "imagine", "symbiote_imagine", "imagine_studio", "neural_image", "neural_video"):
+                dyn_res = None
+                sid_hop = str(getattr(self, "_active_session_id", "default") or "default")
+                if hasattr(self, "turn_blackboard"):
+                    org_payload = self.turn_blackboard.enrich_visual_payload(org_payload)
+                for _ev_k, _ev_p in self.imagine_studio.stream_chat_organ(org_payload, session_id=sid_hop):
+                    if _ev_k == "__final__":
+                        dyn_res = _ev_p
+                    else:
+                        yield (_ev_k, _ev_p)
+                if dyn_res is None:
+                    dyn_res = {
+                        "organ": "Organ69_Imagine",
+                        "verifier_status": "EXEC_FAIL",
+                        "exact_value": "Imagine stream ended without asset",
+                        "summary": "Organ 69 Imagine stream ended without returning a final asset.",
+                    }
+                was_healed, repair_hint = False, ""
+            else:
+                dyn_res, was_healed, repair_hint = SelfHealingOrganReflexion.dispatch_with_self_heal(
+                    self._dispatch_native_organ_call, org_name, org_payload
+                )
             if mti_interrupt_info is not None:
                 mti_repaired = bool(was_healed)
                 if dyn_res["verifier_status"] == "EXEC_FAIL":
@@ -1638,6 +1685,7 @@ class ChatOrchestratorMixin:
                 "venn_abers": va_post,
                 "p_correct": va_post["calibrated_p"] if va_post else None,
                 "visual": dyn_res.get("visual"),
+                "imagine_asset": dyn_res.get("imagine_asset"),
                 "agent_payload": dyn_res.get("agent_payload"),
                 "pegasus_proposals": self.pegasus_tools.list_proposals() if dyn_res["organ"].startswith("Pegasus_") else None,
                 "self_model": self.organ52_self_model.snapshot(),
@@ -1709,10 +1757,13 @@ class ChatOrchestratorMixin:
             law37_ctrl.observe_drift_velocity(float(ckpt_hop["drift_velocity"]))
             yield ("foresight_pulse", ckpt_hop)
             # Sanitize untrusted workspace/organ summaries through Organ 47 before re-injecting into LLM context
+            if hasattr(self, "turn_blackboard"):
+                self.turn_blackboard.ingest_organ_result(dyn_res, hop=hop_i + 1)
+            bb_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and self.turn_blackboard.turn_slots else ""
             safe_summary = ProactiveInputInjectionGuard.scan(dyn_res["summary"], source="organ_output")["sanitized_text"]
             cur_msgs.append({
                 "role": "user",
-                "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{repair_note}\n{next_hint}",
+                "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{repair_note}{bb_line}\n{next_hint}",
             })
 
         # Pillar 2 (v31.0 + v36.0 + v37.0): Silent Claim-Level Prose Verifier v2 (% + List-Mean Guard) & Unverified Citation Guard

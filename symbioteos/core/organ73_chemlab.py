@@ -492,6 +492,112 @@ class Organ73ChemLab:
         except Exception as exc:
             return {"ok": False, "error": f"Thermodynamics calculation failed: {exc}"}
 
+    def analyze_crystal_lattice(
+        self,
+        structure: str = "BCC",
+        *,
+        host_atom: str = "",
+        solute_atom: str = "",
+    ) -> dict[str, Any]:
+        """Exact analytical crystallography for BCC, FCC, HCP, Simple Cubic, and Diamond lattices (0.0 MB VRAM)."""
+        t0 = time.perf_counter()
+        low = str(structure or "BCC").lower()
+        if "fcc" in low or "face-centered" in low or "face centered" in low or "austenit" in low:
+            st = "FCC"
+        elif "hcp" in low or "hexagonal" in low:
+            st = "HCP"
+        elif "diamond" in low or "silicon" in low:
+            st = "DIAMOND"
+        elif "simple cubic" in low or re.search(r"\bsc\b", low):
+            st = "SC"
+        else:
+            st = "BCC"
+
+        host = str(host_atom or "").strip()
+        sol = str(solute_atom or "").strip()
+        if not host:
+            if "copper" in low or re.search(r"\bcu\b", low):
+                host = "Cu"
+            elif "aluminum" in low or "aluminium" in low or re.search(r"\bal\b", low):
+                host = "Al"
+            elif "tungsten" in low:
+                host = "W"
+            elif "silicon" in low or st == "DIAMOND":
+                host = "Si"
+            elif "titanium" in low:
+                host = "Ti"
+            elif "gold" in low:
+                host = "Au"
+            else:
+                host = "Fe"
+        if not sol and any(k in low for k in ("steel", "carbon", "interstitial", "ferrite", "austenite")):
+            sol = "C"
+
+        radii = {"Fe": 1.241 if st == "BCC" else 1.270, "Cu": 1.278, "Al": 1.432, "W": 1.371, "Si": 1.176, "Ti": 1.470, "Au": 1.442, "C": 0.770, "N": 0.710}
+        r_host = float(radii.get(host, 1.25))
+        r_sol = float(radii.get(sol, 0.77)) if sol else None
+
+        if st == "BCC":
+            cn, z = 8, 2
+            apf = math.pi * math.sqrt(3.0) / 8.0
+            a_ang = 4.0 * r_host / math.sqrt(3.0)
+            r_oct_ratio = (2.0 / math.sqrt(3.0)) - 1.0
+            r_tet_ratio = math.sqrt(5.0 / 3.0) - 1.0
+            basis = [[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]]
+        elif st == "FCC":
+            cn, z = 12, 4
+            apf = math.pi / (3.0 * math.sqrt(2.0))
+            a_ang = 2.0 * math.sqrt(2.0) * r_host
+            r_oct_ratio = math.sqrt(2.0) - 1.0
+            r_tet_ratio = math.sqrt(1.5) - 1.0
+            basis = [[0.0, 0.0, 0.0], [0.5, 0.5, 0.0], [0.5, 0.0, 0.5], [0.0, 0.5, 0.5]]
+        elif st == "HCP":
+            cn, z = 12, 6
+            apf = math.pi / (3.0 * math.sqrt(2.0))
+            a_ang = 2.0 * r_host
+            r_oct_ratio = math.sqrt(2.0) - 1.0
+            r_tet_ratio = math.sqrt(1.5) - 1.0
+            basis = [[0.0, 0.0, 0.0], [round(2.0 / 3.0, 4), round(1.0 / 3.0, 4), 0.5]]
+        elif st == "DIAMOND":
+            cn, z = 4, 8
+            apf = math.pi * math.sqrt(3.0) / 16.0
+            a_ang = 8.0 * r_host / math.sqrt(3.0)
+            r_oct_ratio = 0.4142
+            r_tet_ratio = 1.0
+            basis = [[0.0, 0.0, 0.0], [0.25, 0.25, 0.25]]
+        else:
+            cn, z = 6, 1
+            apf = math.pi / 6.0
+            a_ang = 2.0 * r_host
+            r_oct_ratio = math.sqrt(3.0) - 1.0
+            r_tet_ratio = math.sqrt(2.0) - 1.0
+            basis = [[0.0, 0.0, 0.0]]
+
+        r_oct_a = r_oct_ratio * r_host
+        r_tet_a = r_tet_ratio * r_host
+        self.calls_total += 1
+        return {
+            "ok": True,
+            "structure": st,
+            "host_atom": host,
+            "solute_atom": sol,
+            "coordination_number": cn,
+            "atoms_per_cell": z,
+            "packing_fraction": round(apf, 6),
+            "host_radius_angstrom": round(r_host, 4),
+            "lattice_const_angstrom": round(a_ang, 4),
+            "octahedral_ratio": round(r_oct_ratio, 5),
+            "tetrahedral_ratio": round(r_tet_ratio, 5),
+            "octahedral_void_angstrom": round(r_oct_a, 4),
+            "tetrahedral_void_angstrom": round(r_tet_a, 4),
+            "solute_radius_angstrom": round(r_sol, 4) if r_sol is not None else None,
+            "octahedral_strain_ratio": round(r_sol / r_oct_a, 2) if (r_sol is not None and r_oct_a > 0) else None,
+            "tetrahedral_strain_ratio": round(r_sol / r_tet_a, 2) if (r_sol is not None and r_tet_a > 0) else None,
+            "basis_coords": basis,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "gpu_vram_mb": 0.0,
+        }
+
     def execute(self, raw_body: str) -> dict[str, Any]:
         """Unified Chat / Organ dispatcher entrypoint returning an EXACT_VERIFIED or EXEC_FAIL receipt."""
         txt = str(raw_body or "").strip()
@@ -525,12 +631,60 @@ class Organ73ChemLab:
 
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            if "equation" in req or ("->" in txt and "+" in txt):
+            if "lattice" in req or "crystal" in req or re.search(r"\b(bcc|fcc|hcp|body[- ]centered|face[- ]centered|crystal\s+lattice|lattice\s+geometry|interstitial\s+site)\b", low):
+                action = "lattice"
+            elif "equation" in req or ("->" in txt and "+" in txt):
                 action = "balance"
             elif "delta_h" in req or "delta_h_kj_mol" in req or re.search(r"\b(gibbs|delta\s*g|enthalpy|entropy)\b", low):
                 action = "gibbs"
             else:
                 action = "molecule"
+
+        if action in ("lattice", "crystal", "crystallography"):
+            res = self.analyze_crystal_lattice(
+                structure=str(req.get("structure") or req.get("lattice") or txt),
+                host_atom=str(req.get("host_atom") or ""),
+                solute_atom=str(req.get("solute_atom") or ""),
+            )
+            if not res.get("ok"):
+                return {
+                    "organ": "Organ73_ChemLab",
+                    "verifier_status": "EXEC_FAIL",
+                    "exact_value": str(res.get("error", "lattice_failed"))[:140],
+                    "summary": f"Organ 73 ChemLab crystal lattice error: {res.get('error')}",
+                    "lattice": res,
+                }
+            sol_txt = (
+                f" | solute={res['solute_atom']} (r={res['solute_radius_angstrom']} A vs r_oct={res['octahedral_void_angstrom']} A, "
+                f"r_tet={res['tetrahedral_void_angstrom']} A, strain_oct={res['octahedral_strain_ratio']}x)"
+                if res.get("solute_atom")
+                else ""
+            )
+            val = (
+                f"{res['structure']} ({res['host_atom']}) | CN={res['coordination_number']} | Z={res['atoms_per_cell']} | "
+                f"APF={res['packing_fraction']} | a={res['lattice_const_angstrom']} A{sol_txt}"
+            )
+            return {
+                "organ": "Organ73_ChemLab",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val[:180],
+                "summary": (
+                    f"Organ 73 ChemLab exact crystallography ({res['elapsed_ms']}ms, 0.0 MB VRAM): "
+                    f"{res['structure']} unit cell ({res['host_atom']}, atomic radius R={res['host_radius_angstrom']} A, "
+                    f"lattice constant a={res['lattice_const_angstrom']} A): coordination number CN={res['coordination_number']}, "
+                    f"atoms/cell Z={res['atoms_per_cell']}, exact atomic packing factor APF={res['packing_fraction']}, "
+                    f"octahedral void ratio r_oct/R={res['octahedral_ratio']} ({res['octahedral_void_angstrom']} A), "
+                    f"tetrahedral void ratio r_tet/R={res['tetrahedral_ratio']} ({res['tetrahedral_void_angstrom']} A), "
+                    f"basis coordinates={res['basis_coords']}"
+                    + (
+                        f". Interstitial solute {res['solute_atom']} (r={res['solute_radius_angstrom']} A) exceeds the octahedral void by "
+                        f"{res['octahedral_strain_ratio']}x, quantifying lattice strain and solid-solution strengthening."
+                        if res.get("solute_atom")
+                        else "."
+                    )
+                ),
+                "lattice": res,
+            }
 
         if action in ("balance", "stoichiometry", "reaction"):
             eq = str(req.get("equation") or req.get("reaction") or "").strip()

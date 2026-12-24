@@ -181,6 +181,7 @@ from symbioteos.core.cognitive_bus_64d import (
     DynamicOrganSchemaRouter,
     UnifiedCognitiveBus64D,
 )
+from symbioteos.core.turn_blackboard import TypedTurnBlackboard
 from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
 from symbioteos.core.pegasus_agent_tools import (
     PegasusAgentToolSuite,
@@ -303,6 +304,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.org16 = SandboxedPythonExecCoprocessor(timeout_sec=4.5)
         self.org17 = ExactConstraintSATCoprocessor()
         self.dag = WorkingMemoryDAG()
+        self.turn_blackboard = TypedTurnBlackboard()
         self.hop_counter = 0
         self.dag_log: list[dict[str, Any]] = []
         self.sleep_harvest: list[dict[str, Any]] = []

@@ -27,6 +27,7 @@ from __future__ import annotations
 import collections
 import ctypes
 import os
+import shutil
 import threading
 import time
 from typing import Any
@@ -377,7 +378,46 @@ class Organ63HardwareGovernor:
         self.eco_adaptations_total: int = 0
         self.watchdog_alerts_total: int = 0
         self._last_snap: dict[str, Any] = {}
+        self._vitals_cache: dict[str, Any] = {}
+        self._vitals_cache_ts: float = 0.0
+        self._boot_ts: float = time.time()
+        self._last_cpu_times: Any = None
+        self._last_cpu_ts: float = 0.0
+        self._last_cpu_pct: float = 0.0
+        if psutil is not None:
+            try:
+                self._last_cpu_times = psutil.cpu_times()
+                self._last_cpu_ts = time.monotonic()
+            except Exception:
+                pass
         self.ccd_topology: dict[str, Any] = detect_ccd_topology()
+
+    def _read_cpu_pct_nonblocking(self, min_window_s: float = 0.4) -> float:
+        """Compute exact host CPU % over >= min_window_s without ever resetting to 0.0 on back-to-back polls."""
+        if psutil is None:
+            return 0.0
+        now_m = time.monotonic()
+        with self._lock:
+            prev_t = self._last_cpu_times
+            prev_ts = self._last_cpu_ts
+            last_pct = self._last_cpu_pct
+        if prev_t is not None and (now_m - prev_ts) < min_window_s:
+            return last_pct
+        try:
+            cur_t = psutil.cpu_times()
+        except Exception:
+            return last_pct
+        pct = last_pct
+        if prev_t is not None:
+            d_idle = max(0.0, float(getattr(cur_t, "idle", 0.0)) - float(getattr(prev_t, "idle", 0.0)))
+            d_total = max(0.0, sum(float(v) for v in cur_t) - sum(float(v) for v in prev_t))
+            if d_total > 1e-4:
+                pct = round(max(0.0, min(100.0, ((d_total - d_idle) / d_total) * 100.0)), 1)
+        with self._lock:
+            self._last_cpu_times = cur_t
+            self._last_cpu_ts = now_m
+            self._last_cpu_pct = pct
+        return pct
 
     def pin_host_process(self, role: str = "mamba_host", pid: int | None = None) -> dict[str, Any]:
         return apply_split_ccd_affinity(role, pid=pid, topology=self.ccd_topology)
@@ -457,7 +497,7 @@ class Organ63HardwareGovernor:
                 ram_used_pct = round(float(vm.percent), 1)
                 ram_free_gb = round(float(vm.available) / (1024 ** 3), 2)
                 ram_total_gb = round(float(vm.total) / (1024 ** 3), 2)
-                cpu_pct = round(float(psutil.cpu_percent(interval=None)), 1)
+                cpu_pct = self._read_cpu_pct_nonblocking()
             except Exception:
                 pass
 
@@ -587,6 +627,135 @@ class Organ63HardwareGovernor:
 
     def snapshot(self) -> dict[str, Any]:
         return self.sample(force_plan=False)
+
+    def sample_os_vitals(self, engine: Any = None, *, cache_sec: float = 1.5) -> dict[str, Any]:
+        """
+        Lightweight, zero-subprocess, 0.0 MB GPU VRAM host OS + local AI residency
+        vitals snapshot for the unified UI/3D visualizer telemetry heartbeat.
+        """
+        now = time.time()
+        with self._lock:
+            if self._vitals_cache and (now - self._vitals_cache_ts) < max(0.25, float(cache_sec)):
+                return dict(self._vitals_cache)
+
+        gov = self.sample(force_plan=False)
+        cpu_pct = round(float(gov.get("cpu_pct", 0.0) or 0.0), 1)
+        ram_used_pct = float(gov.get("ram_used_pct", 0.0) or 0.0)
+        ram_free_gb = 0.0
+        ram_total_gb = 0.0
+        py_rss_mb = 0.0
+        llama_rss_mb = 0.0
+        disk_free_gb = 0.0
+
+        if psutil is not None:
+            try:
+                vm = psutil.virtual_memory()
+                ram_used_pct = round(float(vm.percent), 1)
+                ram_free_gb = round(float(vm.available) / (1024 ** 3), 2)
+                ram_total_gb = round(float(vm.total) / (1024 ** 3), 2)
+            except Exception:
+                pass
+            try:
+                py_rss_mb = round(float(psutil.Process(os.getpid()).memory_info().rss) / (1024 ** 2), 1)
+            except Exception:
+                pass
+            if engine is not None:
+                try:
+                    q_proc = getattr(getattr(engine, "qwen4", None), "proc", None)
+                    q_pid = getattr(q_proc, "pid", None)
+                    if q_pid:
+                        llama_rss_mb = round(float(psutil.Process(int(q_pid)).memory_info().rss) / (1024 ** 2), 1)
+                except Exception:
+                    pass
+        try:
+            du = shutil.disk_usage(os.getcwd())
+            disk_free_gb = round(float(du.free) / (1024 ** 3), 2)
+        except Exception:
+            pass
+
+        gpu_qwen_alive = False
+        cpu_mamba_alive = False
+        npu_ready = False
+        sight_running = False
+        imagine_state = "IDLE"
+        imagine_gallery_count = 0
+        dag_hops = 0
+        if engine is not None:
+            try:
+                q4 = getattr(engine, "qwen4", None)
+                gpu_qwen_alive = bool(q4 is not None and getattr(q4, "available", False))
+            except Exception:
+                pass
+            try:
+                cpu_mamba_alive = bool(getattr(engine, "mamba_mpu", None) is not None or getattr(engine, "ready", False))
+            except Exception:
+                pass
+            try:
+                npu = getattr(engine, "xdna2_npu", None)
+                npu_ready = bool(npu is not None and getattr(npu, "npu_detected", False))
+            except Exception:
+                pass
+            try:
+                s70 = getattr(engine, "organ70_sight", None)
+                sight_running = bool(s70 is not None and (getattr(s70, "running", False) or (hasattr(s70, "weights_ready") and s70.weights_ready())))
+            except Exception:
+                pass
+            try:
+                ist = getattr(engine, "_imagine_studio_inst", None)
+                im = getattr(ist, "imagine", None) if ist is not None else None
+                if im is not None:
+                    imagine_gallery_count = len(getattr(im, "gallery", []) or [])
+                    arb = getattr(im, "arbiter", None)
+                    lease = str(getattr(arb, "lease_state", "IDLE") or "IDLE").upper()
+                    s_flux = getattr(im, "_hot_server_flux", None)
+                    s_hero = getattr(im, "_hot_server_hero", None)
+                    flux_up = bool(s_flux is not None and hasattr(s_flux, "is_running") and s_flux.is_running())
+                    hero_up = bool(s_hero is not None and hasattr(s_hero, "is_running") and s_hero.is_running())
+                    if lease not in ("IDLE", "NONE", ""):
+                        imagine_state = lease
+                    elif flux_up and hero_up:
+                        imagine_state = "DUAL_HOT"
+                    elif hero_up:
+                        imagine_state = "WARM_ZIMAGE"
+                    elif flux_up:
+                        imagine_state = "WARM_FLUX"
+            except Exception:
+                pass
+            try:
+                dag_hops = int(getattr(engine, "hop_counter", 0) or 0)
+            except Exception:
+                pass
+
+        vitals = {
+            "ok": True,
+            "ts": round(now, 2),
+            "uptime_s": round(max(0.0, now - self._boot_ts), 1),
+            "cpu_pct": cpu_pct,
+            "ram_used_pct": ram_used_pct,
+            "ram_free_gb": ram_free_gb,
+            "ram_total_gb": ram_total_gb,
+            "python_rss_mb": py_rss_mb,
+            "llama_rss_mb": llama_rss_mb,
+            "disk_free_gb": disk_free_gb,
+            "on_ac": bool(gov.get("on_ac", True)),
+            "battery_pct": gov.get("battery_pct"),
+            "active_profile": str(gov.get("active_profile", "AC_TURBO")),
+            "power_plan": str(gov.get("power_plan", "Unknown")),
+            "watchdog_alert": bool(gov.get("watchdog_alert", False)),
+            "ui_poll_ms": int(gov.get("ui_poll_ms", 2500) or 2500),
+            "gpu_qwen_alive": gpu_qwen_alive,
+            "cpu_mamba_alive": cpu_mamba_alive,
+            "npu_ready": npu_ready,
+            "sight_running": sight_running,
+            "imagine_state": imagine_state,
+            "imagine_gallery_count": imagine_gallery_count,
+            "dag_hops": dag_hops,
+            "gpu_vram_mb": 0.0,
+        }
+        with self._lock:
+            self._vitals_cache = dict(vitals)
+            self._vitals_cache_ts = now
+        return vitals
 
     def render_organ_receipt(self) -> dict[str, Any]:
         sn = self.sample(force_plan=False)

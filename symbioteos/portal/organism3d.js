@@ -233,6 +233,19 @@ const bioState = {
   lastWhisperSnap: null,
   awakenBloom: 1.0,
   awakenSpinBoost: 0.0,
+  // v51.0 Unified OS Vitals + Human Attention State Ergonomics
+  humanState: 'READING', // READING | COMPOSING | SYNTHESIZING | AMBIENT_IDLE
+  adaptiveCalm: true,
+  osCpuPct: 0.0,
+  osCpuSmooth: 0.0,
+  osRamPct: 0.0,
+  osRamFreeGb: 0.0,
+  osLlamaRssMb: 0.0,
+  osPyRssMb: 0.0,
+  osDiskFreeGb: 0.0,
+  osImagineState: 'IDLE',
+  osDagHops: 0,
+  lastOsVitals: null,
   tokenRecentForks: [],
   tokenMriSummary: null,
   law33Mri: null,
@@ -1411,8 +1424,19 @@ function drawLivingOrganism(t) {
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, cw, ch);
 
+  const hState = String(bioState.humanState || 'READING');
+  const calmReading = Boolean(bioState.adaptiveCalm) && (hState === 'READING' || hState === 'AMBIENT_IDLE') && !isStreaming;
+  const paceScale = isStreaming
+    ? 1.0
+    : (hState === 'AMBIENT_IDLE' ? 0.28 : (calmReading ? 0.42 : (hState === 'COMPOSING' ? 0.78 : 0.85)));
+  // Smooth low-pass filter of real Host OS CPU utilization (0..100%)
+  bioState.osCpuSmooth += ((Number(bioState.osCpuPct || 0)) - (bioState.osCpuSmooth || 0)) * 0.08;
+  const cpuNorm = Math.max(0, Math.min(1, (bioState.osCpuSmooth || 0) / 100));
+  const ramPct = Math.max(0, Math.min(100, Number(bioState.osRamPct || 0)));
+
   if (bioState.spin && !bioState.dragging) {
-    bioState.yaw += isStreaming ? 0.0068 : 0.0024;
+    const baseYaw = isStreaming ? 0.0068 : (0.0024 * paceScale + cpuNorm * 0.0014 * paceScale);
+    bioState.yaw += baseYaw;
   }
 
   const cs = getComputedStyle(document.body);
@@ -1435,7 +1459,8 @@ function drawLivingOrganism(t) {
   const colB = _rgbToHex(bioState.curRgbB[0], bioState.curRgbB[1], bioState.curRgbB[2]);
   const colC = _rgbToHex(bioState.curRgbC[0], bioState.curRgbC[1], bioState.curRgbC[2]);
 
-  const cx = cw * 0.5 + (bioState.nutrientLeanX || 0) * 6.5;
+  const composeLeanX = (hState === 'COMPOSING' && !isStreaming) ? -2.4 : 0.0;
+  const cx = cw * 0.5 + (bioState.nutrientLeanX || 0) * 6.5 + composeLeanX;
   const cy = ch * 0.49 + (bioState.nutrientLeanY || 0) * 4.5;
   if (bioState.awakenBloom < 0.999) bioState.awakenBloom += (1.0 - bioState.awakenBloom) * 0.075;
   if (bioState.awakenSpinBoost > 0.001) {
@@ -1485,22 +1510,42 @@ function drawLivingOrganism(t) {
   }
   const typingBoost = bioState.typingPulse * 0.045;
   const nutReact = (bioState.nutrientIntake || 0) * 0.042 - (bioState.nutrientWithdraw || 0) * 0.024;
-  const breath = 1.0 + typingBoost + nutReact + Math.sin(t * (isStreaming ? 3.2 : 1.35 * siliconCadence)) * (isStreaming ? 0.034 : (isEco ? 0.015 : 0.022));
-  const morphAmp = (isImmune || isWatchdog ? 0.19 : (isTension ? 0.095 : (isEco ? 0.036 : 0.052))) + (bioState.nutrientIntake || 0) * 0.024;
+  const breathRate = isStreaming ? 3.2 : (1.35 * siliconCadence * (calmReading ? 0.65 : 1.0) + cpuNorm * 0.45);
+  const breathAmp = isStreaming ? 0.034 : ((isEco ? 0.014 : 0.020) * (calmReading ? 0.62 : 1.0));
+  const breath = 1.0 + typingBoost + nutReact + Math.sin(t * breathRate) * breathAmp;
+  const morphAmp = ((isImmune || isWatchdog ? 0.19 : (isTension ? 0.095 : (isEco ? 0.034 : 0.048))) * (calmReading ? 0.62 : 1.0)) + (bioState.nutrientIntake || 0) * 0.024;
   const morphFreq = (isImmune || isWatchdog) ? 6.0 : (isTension ? 4.0 : 3.0);
 
-  // 0. Live Silicon Metabolism Ring (Organ 63) & Organ 64 Pre-Turn Risk Aura Halo
+  // 0. Live Silicon Metabolism Ring (Organ 63 + Real Host OS CPU/RAM Arc) & Organ 64 Pre-Turn Risk Aura Halo
   ctx.save();
   const silCol = isWatchdog ? '#ff2e63' : (isEco ? '#f59e0b' : '#00f5c4');
-  const silR = R * (1.07 + 0.02 * Math.sin(t * 2.4 * siliconCadence));
+  const silR = R * (1.07 + 0.018 * Math.sin(t * 2.2 * siliconCadence * (calmReading ? 0.55 : 1.0)));
   ctx.beginPath();
   ctx.arc(cx, cy, silR, 0, Math.PI * 2);
-  ctx.strokeStyle = silCol + (isWatchdog ? '99' : (isEco ? '55' : '42'));
+  ctx.strokeStyle = silCol + (isWatchdog ? '99' : (isEco ? '55' : (calmReading ? '2b' : '42')));
   ctx.lineWidth = isWatchdog ? 2.2 : (isEco ? 1.5 : 1.2);
   ctx.setLineDash(isEco ? [8, 7] : (isWatchdog ? [4, 4] : [18, 6]));
-  ctx.lineDashOffset = -t * (isWatchdog ? 28 : (isEco ? 6 : 16));
+  ctx.lineDashOffset = -t * (isWatchdog ? 28 : (isEco ? 6 : 16)) * (calmReading ? 0.45 : 1.0);
   ctx.stroke();
   ctx.setLineDash([]);
+  // Subtle real Host OS RAM Pressure & CPU Activity Arcs along the outer metabolism ring (zero popups!)
+  if (ramPct > 1) {
+    const ramCol = ramPct >= 92 ? '#ff2e63' : (ramPct >= 84 ? '#f59e0b' : '#38bdf8');
+    const ramSpan = (Math.PI * 0.85) * (ramPct / 100);
+    ctx.beginPath();
+    ctx.arc(cx, cy, silR + 4.5, -Math.PI * 0.5, -Math.PI * 0.5 + ramSpan);
+    ctx.strokeStyle = ramCol + (ramPct >= 84 ? '88' : (calmReading ? '38' : '58'));
+    ctx.lineWidth = ramPct >= 84 ? 2.2 : 1.6;
+    ctx.stroke();
+  }
+  if (cpuNorm > 0.02) {
+    const cpuSpan = (Math.PI * 0.85) * cpuNorm;
+    ctx.beginPath();
+    ctx.arc(cx, cy, silR + 4.5, Math.PI * 0.5, Math.PI * 0.5 + cpuSpan);
+    ctx.strokeStyle = '#00f5c4' + (calmReading ? '34' : '58');
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
 
   // Organ 64 Pre-Turn Risk Aura (previews VERIFIED_CALM / EXPLORATORY_WATCH / GUARDED_RISK before token #1!)
   const o64Col = bioState.o64Regime === 'GUARDED_RISK'
@@ -2623,6 +2668,47 @@ if (window.OrganismEventBus) {
       const shortLbl = String(prov.label || 'Training Memory');
       provTxt.textContent = shortLbl.length > 34 ? (shortLbl.slice(0, 32) + '..') : shortLbl;
       provBtn.title = `${prov.detail || shortLbl} · Click for full Organ 68 provenance`;
+    }
+  });
+  window.OrganismEventBus.on('bio:os_vitals', (v) => {
+    if (!v || typeof bioState === 'undefined') return;
+    const prevHops = Number(bioState.osDagHops || 0);
+    bioState.lastOsVitals = v;
+    bioState.osCpuPct = Number(v.cpu_pct ?? bioState.osCpuPct ?? 0);
+    bioState.osRamPct = Number(v.ram_used_pct ?? bioState.osRamPct ?? 0);
+    bioState.osRamFreeGb = Number(v.ram_free_gb ?? bioState.osRamFreeGb ?? 0);
+    bioState.osLlamaRssMb = Number(v.llama_rss_mb ?? bioState.osLlamaRssMb ?? 0);
+    bioState.osPyRssMb = Number(v.python_rss_mb ?? bioState.osPyRssMb ?? 0);
+    bioState.osDiskFreeGb = Number(v.disk_free_gb ?? bioState.osDiskFreeGb ?? 0);
+    bioState.osImagineState = String(v.imagine_state || 'IDLE');
+    bioState.osDagHops = Number(v.dag_hops ?? prevHops);
+    if (v.active_profile) bioState.governorProfile = String(v.active_profile);
+    if (v.on_ac != null) bioState.onAc = Boolean(v.on_ac);
+    if (v.battery_pct != null) bioState.batteryPct = Number(v.battery_pct);
+    if (v.watchdog_alert != null) bioState.watchdogAlert = Boolean(v.watchdog_alert);
+    // Gentle Merkle DAG heartbeat ring when a new receipt seals on the OS
+    if (prevHops > 0 && bioState.osDagHops > prevHops) {
+      bioState.rings.push({ r: 0.12, alpha: 0.55, color: '#00f5c4' });
+    }
+    const pill = document.getElementById('bioGovPill');
+    if (pill && v.active_profile) {
+      const prof = String(v.active_profile);
+      const batTag = v.battery_pct != null ? ` ${v.battery_pct}%` : '';
+      pill.className = 'gov-metabolism-pill ' + (prof === 'PRE_CRASH_WATCHDOG' ? 'watchdog' : (prof === 'BATTERY_ECO' ? 'eco' : 'ac'));
+      pill.textContent = prof === 'PRE_CRASH_WATCHDOG' ? 'WATCHDOG' : (prof === 'BATTERY_ECO' ? `ECO BAT${batTag}` : `AC TURBO${batTag}`);
+      pill.title = `Host OS: CPU ${bioState.osCpuPct.toFixed(0)}% · RAM ${bioState.osRamPct.toFixed(0)}% (${bioState.osRamFreeGb} GB free) · Qwen4 ${Math.round(bioState.osLlamaRssMb)} MB · Imagine ${bioState.osImagineState}`;
+    }
+    const vr = document.getElementById('bioVitalRight');
+    if (vr && !isStreaming && bioState.osImagineState === 'IDLE') {
+      vr.textContent = `OS CPU ${bioState.osCpuPct.toFixed(0)}% · RAM ${bioState.osRamPct.toFixed(0)}% · ${bioState.humanState || 'READING'}`;
+    }
+  });
+  window.OrganismEventBus.on('bio:human_state', (h) => {
+    if (!h || typeof bioState === 'undefined') return;
+    if (h.state) bioState.humanState = String(h.state);
+    if (typeof h.calmMode === 'boolean') bioState.adaptiveCalm = h.calmMode;
+    if (h.state === 'COMPOSING') {
+      bioState.typingPulse = Math.min(1.0, Math.max(bioState.typingPulse || 0, 0.22));
     }
   });
   window.OrganismEventBus.on('bio:awaken', () => {

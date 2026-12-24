@@ -148,11 +148,66 @@ class Organ69ImagineStudio:
         return self.imagine.status_snapshot()
 
     @staticmethod
-    def detect_natural_imagine_request(text: str, *, has_session_image: bool = False) -> dict[str, Any] | None:
+    def detect_false_visual_refusal(reply_text: str, user_message: str = "") -> bool:
+        """
+        Detect when the base LLM falsely reverts to text-only refusal ('I cannot generate
+        images/pictures/graphics') despite Organ 69 Imagine being mounted locally.
+        Returns False for pure capability/meta refusals where no visual was requested.
+        """
+        rep = str(reply_text or "").strip().lower()
+        if not rep:
+            return False
+        refusal_pat = re.compile(
+            r"(?:"
+            r"(?:i\s+)?(?:cannot|can't|cant|am\s+unable\s+to|am\s+not\s+able\s+to|do\s+not\s+have\s+(?:the\s+)?(?:ability|capability)\s+to|"
+            r"don't\s+have\s+(?:the\s+)?(?:ability|capability)\s+to|unable\s+to|not\s+able\s+to)\s+"
+            r"(?:directly\s+|actually\s+)?(?:generate|create|produce|make|render|draw|paint|output|display|show)\s+"
+            r"(?:any\s+|actual\s+|real\s+)?(?:images?|pictures?|pics?|photos?|photographs?|graphics?|visuals?|artwork|illustrations?|drawings?|videos?|animations?)"
+            r"|(?:as\s+a\s+)?text-(?:based|only)\s+(?:ai|model|assistant|language\s+model)[^.!?\n]{0,80}"
+            r"(?:images?|pictures?|pics?|photos?|graphics?|visuals?|artwork|draw|render|generate)"
+            r"|(?:i\s+don't|i\s+do\s+not|i\s+cannot|i\s+can't)\s+(?:have\s+)?(?:an?\s+)?image\s+generat(?:or|ion)\s+(?:tool|capability|feature)"
+            r")",
+            re.I,
+        )
+        return bool(refusal_pat.search(rep))
+
+    @staticmethod
+    def _is_capability_question_only(low: str) -> bool:
+        """True when the user is asking IF Symbiote can make pictures (no scene requested yet)."""
+        s = low.strip(" ?!.")
+        if re.match(
+            r"^(?:can|could|do|are)\s+you\s+(?:able\s+to\s+)?(?:make|create|generate|produce|draw|paint|render)\s+"
+            r"(?:any\s+)?(?:pictures?|pics?|photos?|photographs?|images?|graphics?|visuals?|artwork|illustrations?|videos?|animations?)$",
+            s,
+        ):
+            return True
+        if re.match(
+            r"^(?:do\s+you\s+have|is\s+there)\s+(?:an?\s+)?(?:image|picture|photo|graphic|video)\s+generat(?:or|ion)(?:\s+tool|\s+capability)?$",
+            s,
+        ):
+            return True
+        return False
+
+    @staticmethod
+    def _clean_extracted_visual_prompt(prompt: str) -> str:
+        p = str(prompt or "").strip(" \t\r\n:,-.")
+        p = re.sub(r"^(?:a|an)\s+(?=(?:a|an)\s+)", "", p, flags=re.I)
+        p = re.sub(r"\s+(?:please|for me|right now|if you can|if possible)\s*[?.!]*$", "", p, flags=re.I).strip(" \t\r\n:,-.")
+        return p
+
+    @staticmethod
+    def detect_natural_imagine_request(
+        text: str,
+        *,
+        has_session_image: bool = False,
+        prev_assistant_text: str = "",
+    ) -> dict[str, Any] | None:
         """
         Detect both slash-in-flow commands (`/imagine`, `/edit`, `/animate`, `/video`, `/upscale`)
-        AND natural conversational visual requests ('make me a picture of...', 'create a graphic of...',
-        'animate that', 'turn the sky to sunset') while never hijacking conceptual questions.
+        AND adaptive natural conversational visual requests ('make me a picture of...', 'I want a photo of...',
+        'give me a sleek cyberpunk graphic', 'how about a wallpaper of...', 'a photo of...',
+        'sketch a...', 'animate that', 'turn the sky to sunset') while never hijacking conceptual
+        questions, data charts, scientific SVG structures, or capability-only questions.
         """
         raw = str(text or "").strip()
         if not raw or len(raw) > 900:
@@ -169,17 +224,69 @@ class Organ69ImagineStudio:
             return {"mode": mode_map[cmd_k], "prompt": rest, "aspect": Organ69ImagineStudio._infer_aspect(rest, mode_map[cmd_k])}
 
         low = raw.lower()
-        # Never hijack questions ABOUT image generation, math proofs, code debugging, or organ status audits
-        if re.match(r"^(?:what|why|how|when|where|who|explain|describe|compare|does|is|are|do|tell me about)\b", low):
-            if not re.match(r"^(?:can|could|would)\s+you\b", low):
+        # Strip polite conversational prefaces ("Hey Symbiote, ...", "Awesome, now ...") for flexible matching
+        body_raw = re.sub(
+            r"^(?:(?:hey|hi|yo|ok|okay|alright|cool|nice|awesome|great|well|so|actually|listen)\s+(?:symbiote|there|bro|man)?\s*[,!.-]*\s*)+",
+            "",
+            raw,
+            flags=re.I,
+        ).strip() or raw
+        body_low = body_raw.lower()
+
+        # Never hijack capability-only questions ("can you make pictures?" -> let Qwen answer YES honestly!)
+        if Organ69ImagineStudio._is_capability_question_only(body_low):
+            return None
+
+        # Never hijack visual inspection/analysis of existing images (belongs to Organ 70 Symbiote Sight)
+        if re.search(
+            r"\b(?:analyze|analyse|inspect|look\s+at|examine|critique|review|compare|rate|evaluate|"
+            r"describe|what\s+do\s+you\s+see\s+in|what\s+is\s+in|check|tell\s+me\s+about)\b[^.!?\n]{0,42}"
+            r"\b(?:picture|pictures|pic|pics|image|images|photo|photos|render|renders|artwork|shots?)\b",
+            low,
+        ):
+            return None
+
+        # Never hijack data charts, formal diagrams, or scientific SVG structure prompts (Organs 38/39/73-77)
+        if re.search(
+            r"\b(?:bar\s+chart|line\s+chart|pie\s+chart|scatter\s+plot|histogram|heatmap|radar\s+chart|"
+            r"flowchart|architecture\s+diagram|venn\s+diagram|circuit\s+diagram|causal\s+dag|2d\s+molecular|"
+            r"molecular\s+structure|bloch\s+sphere|michaelis[- ]menten|uml|erd)\b",
+            low,
+        ):
+            return None
+
+        # Never hijack explicit non-69 organ / system / math / code audit prompts
+        if re.search(r"\b(?:organ[_\s]*(?:1[6-9]|20|3[0189]|4\d|5\d|6[0-8]|7[0-8])|pythonexec|symproof|pytest|merkle|container|smiles)\b", low):
+            return None
+        # Explicit Organ 69 status checks belong to status mode, not image generation
+        if re.search(r"\borgan[_\s]*69(?:_imagine)?\b", low) and re.search(r"\b(?:status|health|packs|models|summary|check)\b", low):
+            return None
+
+        # Never hijack conceptual / explanatory questions ABOUT image generation (while allowing "how about a photo of..."!)
+        if re.match(
+            r"^(?:what\s+(?:is|are|was|were|does|do|did)|why\b|how\s+(?:does|do|did|is|are|can\s+i|to|fast|long|much|many)|"
+            r"when\b|where\b|who\b|explain\b|describe\b|compare\b|does\b|is\b|are\b|do\b|tell\s+me\s+about\b)",
+            body_low,
+        ):
+            # Allow multi-clause requests that explicitly ask to generate a picture in a second clause
+            m_clause = re.search(
+                r"(?:make|create|generate|draw|paint|render|give)\s+(?:me\s+)?(?:a|an)?\s*(?:[\w-]+\s+){0,2}"
+                r"(?:picture|pic|photo|photograph|image|graphic|visual|artwork|illustration|poster|wallpaper|portrait|scene)\s+"
+                r"(?:of|showing|with|depicting|about|featuring|where)\s+(.+)$",
+                body_raw,
+                re.I | re.S,
+            )
+            if not m_clause:
                 return None
-        if re.search(r"\b(?:organ\s*6[0-8]|organ\s*5\d|organ\s*3[0189]|pythonexec|symproof|pytest|merkle|container)\b", low):
+            pi = Organ69ImagineStudio._clean_extracted_visual_prompt(m_clause.group(1))
+            if len(pi) >= 3:
+                return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
             return None
 
         # 2. Natural video / animation requests
         m_anim = re.match(
-            r"^(?:please\s+|can you\s+|could you\s+|now\s+)?(?:animate|bring\s+(?:this|that|it)\s+to\s+life|turn\s+(?:this|that|it|the\s+(?:last\s+)?(?:image|picture|photo|graphic))\s+into\s+a\s+video)\b(.*)$",
-            raw,
+            r"^(?:please\s+|can you\s+|could you\s+|would you\s+|now\s+)?(?:animate|bring\s+(?:this|that|it)\s+to\s+life|turn\s+(?:this|that|it|the\s+(?:last\s+)?(?:image|picture|photo|graphic))\s+into\s+a\s+video)\b(.*)$",
+            body_raw,
             re.I | re.S,
         )
         if m_anim:
@@ -188,58 +295,138 @@ class Organ69ImagineStudio:
             return {"mode": "animate", "prompt": prompt_v, "aspect": Organ69ImagineStudio._infer_aspect(raw, "video")}
 
         m_vid = re.match(
-            r"^(?:please\s+|can you\s+|could you\s+|hey\s+)?(?:make|create|generate|render|produce|build)\s+(?:me\s+)?(?:a|an)?\s*(?:[\w-]+\s+){0,2}(?:video|movie\s+clip|clip|animation)\s+(?:of|showing|with|depicting|about|featuring)\s+(.+)$",
-            raw,
+            r"^(?:please\s+|can you\s+|could you\s+|would you\s+|i\s+want\s+|i'd\s+like\s+|let's\s+)?(?:make|create|generate|render|produce|build|give\s+me)\s+(?:me\s+)?(?:a|an)?\s*(?:[\w-]+\s+){0,2}(?:video|movie\s+clip|clip|animation)\s+(?:of|showing|with|depicting|about|featuring)\s+(.+)$",
+            body_raw,
             re.I | re.S,
         )
         if m_vid:
-            pv = m_vid.group(1).strip()
+            pv = Organ69ImagineStudio._clean_extracted_visual_prompt(m_vid.group(1))
             return {"mode": "video", "prompt": pv, "aspect": Organ69ImagineStudio._infer_aspect(raw, "video")}
 
         # 3. Natural follow-up image edit (when the session already has an image anchor)
         if has_session_image:
             m_edit = re.match(
-                r"^(?:please\s+|can you\s+|could you\s+|now\s+)?(?:edit\s+(?:that|this|the|my)?\s*(?:image|picture|photo|graphic)?|change\s+the\s+(?:image|picture|photo|sky|lighting|background|colors?)|make\s+(?:that|this|the)\s+(?:image|picture|photo|graphic|sky|background))\b(.*)$",
-                raw,
+                r"^(?:please\s+|can you\s+|could you\s+|would you\s+|now\s+)?(?:edit\s+(?:that|this|the|my)?\s*(?:image|picture|photo|graphic)?|change\s+the\s+(?:image|picture|photo|sky|lighting|background|colors?)|make\s+(?:that|this|the)\s+(?:image|picture|photo|graphic|sky|background))\b(.*)$",
+                body_raw,
                 re.I | re.S,
             )
             if m_edit:
                 return {"mode": "edit", "prompt": raw, "aspect": Organ69ImagineStudio._infer_aspect(raw, "edit")}
 
-        # 4. Natural image / picture / graphic / artwork / illustration creation (typo- & duplicate-article tolerant!)
+        # Explicit Organ 69 generation request ("use Organ 69 to make a picture of ...", "Organ 69: ...")
+        m_o69 = re.match(
+            r"^(?:please\s+|can you\s+|could you\s+)?(?:use|invoke|run|call)\s+organ[_\s]*69(?:_imagine)?\s+(?:to\s+)?(.+)$",
+            body_raw,
+            re.I | re.S,
+        )
+        if m_o69:
+            sub_o69 = m_o69.group(1).strip()
+            nested = Organ69ImagineStudio.detect_natural_imagine_request(sub_o69, has_session_image=has_session_image)
+            if nested is not None:
+                return nested
+            if len(sub_o69) >= 4:
+                return {"mode": "image", "prompt": Organ69ImagineStudio._clean_extracted_visual_prompt(sub_o69), "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+
+        _VIS_NOUN = (
+            r"(?:picture|pic|photo|photograph|image|imagine|graphic|artwork|art|illustration|"
+            r"poster|wallpaper|portrait|scene|visual|concept\s+art|cover\s+art|logo|icon|banner|"
+            r"card|thumbnail|mockup|shot|render|painting|drawing|sketch)"
+        )
+        _TAIL_VIS_NOUN = (
+            r"(?:picture|pic|photo|photograph|image|graphic|artwork|illustration|"
+            r"poster|wallpaper|portrait|visual|concept\s+art|cover\s+art|logo|icon|banner|"
+            r"thumbnail|mockup|shot|render|painting|drawing|sketch)"
+        )
+        _DESIRE_LEAD = (
+            r"(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+|will\s+you\s+)?"
+            r"(?:can\s+i\s+(?:get|have|see)|could\s+i\s+(?:get|have|see)|"
+            r"i(?:\s+want|\s+need|\s+would\s+like|'d\s+like)(?:\s+you\s+to|\s+to\s+see)?|"
+            r"let's\s+(?:see|make|create|generate|do)|go\s+ahead\s+and|try\s+to|"
+            r"hit\s+me\s+with|hook\s+me\s+up\s+with|whip\s+up|put\s+together|"
+            r"throw\s+together|mock\s+up|now|next|how\s+about|what\s+about|another|give\s+me)"
+        )
+        _LEAD_OPT = (
+            r"(?:(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+|will\s+you\s+|"
+            r"can\s+i\s+(?:get|have|see)\s+|could\s+i\s+(?:get|have|see)\s+|"
+            r"i(?:\s+want|\s+need|\s+would\s+like|'d\s+like)\s+(?:you\s+to\s+|to\s+see\s+)?|"
+            r"let's\s+(?:see|make|create|generate|do)\s+|go\s+ahead\s+and\s+|try\s+to\s+|"
+            r"hit\s+me\s+with\s+|hook\s+me\s+up\s+with\s+|whip\s+up\s+|put\s+together\s+|"
+            r"throw\s+together\s+|mock\s+up\s+|now\s+|next\s+|how\s+about\s+|what\s+about\s+|another\s+|give\s+me\s+))?"
+        )
+        _GEN_VERB = r"(?:make|create|generate|draw|paint|sketch|render|design|produce|craft|build|show|give|pull\s+up|conjure|imagine|visualize|visualise)"
+
+        # 4a. Natural creation with visual noun BEFORE preposition ("make me a picture of...", "I want a photo of...", "how about a graphic of...", or bare "A photo of ...")
         m_img = re.match(
-            r"^(?:please\s+|can you\s+|could you\s+|hey\s+|go ahead and\s+)?(?:make|create|generate|draw|paint|render|design|produce|craft|show|give)\s+"
-            r"(?:me\s+)?(?:(?:a|an|some)\s+){0,2}(?:[\w-]+\s+){0,3}"
-            r"(?:picture|pic|photo|photograph|image|imagine|graphic|artwork|art|illustration|poster|wallpaper|portrait|scene|visual|concept\s+art|logo|icon|banner|card)\s+"
-            r"(?:(?:of|showing|with|depicting|about|featuring|for|saying|reading|titled|where)\s+|(?:a|an)\s+(?:(?:a|an)\s+)?)(.+)$",
-            raw,
+            rf"^(?P<lead>{_LEAD_OPT})(?P<verb>{_GEN_VERB}\s+(?:me\s+|us\s+)?)?"
+            rf"(?:(?:a|an|some|one|another)\s+){{0,2}}(?:[\w-]+\s+){{0,3}}"
+            rf"{_VIS_NOUN}\s+"
+            rf"(?:(?:of|showing|with|depicting|about|featuring|for|saying|reading|titled|where|in|on|at)\s+|(?:a|an)\s+(?:(?:a|an)\s+)?)(?P<subj>.+)$",
+            body_raw,
             re.I | re.S,
         )
         if m_img:
-            pi = re.sub(r"^(?:a|an)\s+(?=(?:a|an)\s+)", "", m_img.group(1).strip(), flags=re.I)
-            # Keep numeric data charts/bar plots routed to Organ38_ChartPlotter
-            if re.search(r"\b(?:bar chart|line chart|pie chart|scatter plot|histogram|heatmap|flowchart|architecture diagram)\b", low):
-                return None
-            return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+            has_req_cue = bool((m_img.group("lead") or "").strip() or (m_img.group("verb") or "").strip())
+            pi = Organ69ImagineStudio._clean_extracted_visual_prompt(m_img.group("subj"))
+            # For bare noun phrases ("A photo of X") without an explicit request verb/lead, skip declarative statements ("A picture of a cell is worth...")
+            is_declarative = (not has_req_cue) and (
+                len(body_raw) > 180
+                or bool(re.search(r"\b(?:is|are|was|were|has|have|had|can|could|will|would|should|shows|means|represents|proves)\b", pi, re.I))
+            )
+            # If the user said "a picture of that/it/this", defer to Qwen4 with Organ69 schema so history resolves "that"!
+            if (not is_declarative) and pi.lower() not in ("that", "this", "it", "them", "those", "one", "something") and len(pi) >= 3:
+                return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
 
-        m_draw = re.match(
-            r"^(?:please\s+|can you\s+|could you\s+)?(?:draw|paint|illustrate|visualize|imagine)\s+(?:me\s+)?(?:(?:a|an|the)\s+){1,2}(.+)$",
-            raw,
+        # 4b. Natural creation with visual noun AT THE END ("I want a neon sports car graphic", "make me a dark fantasy castle wallpaper", "give me a cybernetic phoenix photo")
+        m_tail = re.match(
+            rf"^(?:{_DESIRE_LEAD}\s+(?:{_GEN_VERB}\s+(?:me\s+|us\s+)?)?|(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+)?{_GEN_VERB}\s+(?:me\s+|us\s+)?)"
+            rf"(?:(?:a|an|some|one|another)\s+){{1,2}}(?P<subj>.+?)\s+(?P<noun>{_TAIL_VIS_NOUN})\s*[?.!]*$",
+            body_raw,
             re.I | re.S,
         )
-        if m_draw and not re.search(r"\b(?:diagram|flowchart|graph|chart|circuit|equation|matrix)\b", low):
-            pi = m_draw.group(1).strip()
-            return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+        if m_tail:
+            subj = Organ69ImagineStudio._clean_extracted_visual_prompt(m_tail.group("subj"))
+            noun_t = str(m_tail.group("noun") or "").strip()
+            # Avoid matching generic non-subject adjectives like "cool picture" / "new graphic" / "better photo"
+            if (
+                len(subj) >= 4
+                and not re.match(r"^(?:new|good|cool|nice|great|better|real|quick|fast|random|sample|test|another|different|simple|short|awesome|sick)\b$", subj, re.I)
+                and not re.search(r"\b(?:about|question|help|explain|tutorial|guide|code|script|function|file)\b", subj, re.I)
+            ):
+                full_p = f"{subj} {noun_t}".strip()
+                return {"mode": "image", "prompt": Organ69ImagineStudio._clean_extracted_visual_prompt(full_p), "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
 
-        # 5. Conversational follow-up image request ("now a pic where...", "another picture of...")
+        # 4c. Direct artistic verb without explicit noun ("draw a...", "paint a...", "sketch a...", "render a...", "visualize a...", "imagine a...")
+        m_draw = re.match(
+            r"^(?:please\s+|can you\s+|could you\s+|would you\s+|i\s+want\s+you\s+to\s+|let's\s+)?(?:draw|paint|sketch|illustrate|render|visualize|visualise|imagine)\s+(?:me\s+)?(?:(?:a|an|the)\s+){1,2}(.+)$",
+            body_raw,
+            re.I | re.S,
+        )
+        if m_draw and not re.search(r"\b(?:diagram|flowchart|graph|chart|circuit|equation|matrix|dag|molecule|molecular|spectrum|plot|histogram|code|html|svg)\b", low):
+            pi = Organ69ImagineStudio._clean_extracted_visual_prompt(m_draw.group(1))
+            if pi.lower() not in ("that", "this", "it", "them") and len(pi) >= 3:
+                return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+
+        # 4d. Natural visual curiosity ("show me what <scene> looks like" / "show me what <scene> would look like")
+        m_look = re.match(
+            r"^(?:please\s+|can you\s+|could you\s+|i\s+want\s+to\s+see\s+|let's\s+see\s+)?(?:show\s+me\s+)?what\s+(.+?)\s+(?:would\s+|might\s+)?looks?\s+like\s*[?.!]*$",
+            body_raw,
+            re.I | re.S,
+        )
+        if m_look and not re.search(r"\b(?:code|script|json|yaml|sql|html|css|table|chart|graph|output|error|log|formula|equation|matrix|diff|patch|regex|syntax|telemetry|status|api|request|response)\b", low):
+            pi = Organ69ImagineStudio._clean_extracted_visual_prompt(m_look.group(1))
+            if len(pi) >= 4 and pi.lower() not in ("it", "that", "this", "they"):
+                return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+
+        # 5. Conversational follow-up image request ("now a pic where...", "another picture of...", "how about a photo of...")
         m_now = re.match(
-            r"^(?:now\s+|next\s+|how about\s+|another\s+)(?:(?:a|an)\s+)?(?:pic|picture|photo|image|imagine|graphic|shot|render)\s+(?:of|where|with|showing)\s+(.+)$",
-            raw,
+            rf"^(?:now\s+|next\s+|how\s+about\s+|another\s+|what\s+about\s+)(?:(?:a|an)\s+)?{_VIS_NOUN}\s+(?:of|where|with|showing|featuring|depicting|for)\s+(.+)$",
+            body_raw,
             re.I | re.S,
         )
         if m_now:
-            pi = m_now.group(1).strip()
-            return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+            pi = Organ69ImagineStudio._clean_extracted_visual_prompt(m_now.group(1))
+            if pi.lower() not in ("that", "this", "it", "them") and len(pi) >= 3:
+                return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
 
         return None
 

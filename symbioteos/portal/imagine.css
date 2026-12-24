@@ -840,21 +840,35 @@
   padding: 20px;
 }
 
-/* Collapsible Visual Buffer Rail Above Chat Composer */
+/* Zero-Footprint On-Demand Floating Visual Buffer Drawer Above Chat Composer (v51.0) */
 .vis-buf-rail {
-  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  width: min(780px, calc(100% - 28px));
+  display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-bottom: 6px;
-  padding: 6px 9px;
-  border-radius: 11px;
-  background: rgba(6, 12, 25, 0.88);
-  border: 1px solid rgba(0, 245, 196, 0.22);
-  backdrop-filter: blur(12px);
+  gap: 6px;
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: rgba(6, 12, 25, 0.94);
+  border: 1px solid rgba(0, 245, 196, 0.30);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62), 0 0 24px rgba(0, 245, 196, 0.08);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 33;
+  transition: opacity 0.2s ease, transform 0.22s ease, visibility 0.2s ease;
 }
 
-.vis-buf-rail.has-items {
-  display: flex;
+.vis-buf-rail.has-items.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
 }
 
 .vis-buf-top {
@@ -863,7 +877,7 @@
   justify-content: space-between;
   gap: 8px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 10.2px;
   color: #5eead4;
 }
 

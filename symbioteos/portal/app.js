@@ -271,16 +271,25 @@ function drawAura(canvas, t) {
   ctx.fillStyle = colA; ctx.fill();
 }
 let _auraLoopStarted = false;
+let _lastAuraFrameMs = 0;
 function animateAuras(ts) {
-  const sec = ts * 0.001;
-  if (window.OrganismEventBus && typeof window.OrganismEventBus.drainFrame === 'function') {
-    window.OrganismEventBus.drainFrame(24);
+  if (!document.hidden) {
+    const lowPowerPace = typeof bioState !== 'undefined' && (
+      bioState.governorProfile === 'BATTERY_ECO' || bioState.humanState === 'AMBIENT_IDLE'
+    ) && !isStreaming;
+    if (!lowPowerPace || (ts - _lastAuraFrameMs) >= 32) {
+      _lastAuraFrameMs = ts;
+      const sec = ts * 0.001;
+      if (window.OrganismEventBus && typeof window.OrganismEventBus.drainFrame === 'function') {
+        window.OrganismEventBus.drainFrame(24);
+      }
+      drawAura(document.getElementById('miniAura'), sec);
+      if (!welcomeHero.classList.contains('hidden')) drawAura(document.getElementById('heroAura'), sec);
+      if (typeof drawLivingOrganism === 'function') drawLivingOrganism(sec);
+      drawLissajous(sec);
+      drawConstellation(sec);
+    }
   }
-  drawAura(document.getElementById('miniAura'), sec);
-  if (!welcomeHero.classList.contains('hidden')) drawAura(document.getElementById('heroAura'), sec);
-  if (typeof drawLivingOrganism === 'function') drawLivingOrganism(sec);
-  drawLissajous(sec);
-  drawConstellation(sec);
   requestAnimationFrame(animateAuras);
 }
 
@@ -976,8 +985,13 @@ chatScroll.addEventListener('touchmove', (e) => {
     lastTouchY = e.touches[0].clientY;
   }
 }, { passive: true });
+let _lastScrollTop = 0;
 chatScroll.addEventListener('scroll', () => {
   if (programmaticScroll) return;
+  const st = chatScroll.scrollTop;
+  const scrollingDown = st > _lastScrollTop + 8;
+  const scrollingUp = st < _lastScrollTop - 8;
+  _lastScrollTop = st;
   if (isNearBottom()) {
     userNearBottom = true;
     jumpBtn.classList.remove('show', 'streaming-live');
@@ -985,12 +999,21 @@ chatScroll.addEventListener('scroll', () => {
     userNearBottom = false;
     updateJumpPill();
   }
+  if (!isStreaming && document.activeElement !== inputEl) {
+    setHumanAttentionState('READING');
+    const pane = document.getElementById('chatPane');
+    if (pane) {
+      if (scrollingDown && st > 120) pane.classList.add('reading-deep');
+      else if (scrollingUp || st <= 40) pane.classList.remove('reading-deep');
+    }
+  }
 }, { passive: true });
 function updateTypingFocus() {
   const pane = document.getElementById('chatPane');
   if (!pane) return;
   const active = (inputEl.value || '').trim().length > 0;
   pane.classList.toggle('typing-focus', active);
+  if (active) pane.classList.remove('reading-deep');
 }
 /* ---------- Subtle Bidirectional Typing Nutrient Flow (Composer <-> Living Organism, v29.0) ---------- */
 let prevComposerLen = 0;
@@ -1339,9 +1362,65 @@ function scheduleKeystrokePrewarm() {
     }).catch(() => {});
   }, 650);
 }
-inputEl.addEventListener('input', scheduleKeystrokePrewarm);
-inputEl.addEventListener('blur', () => { if (!(inputEl.value || '').trim()) updateTypingFocus(); });
-inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!isStreaming) sendMessage(); } });
+inputEl.addEventListener('input', () => {
+  scheduleKeystrokePrewarm();
+  const len = (inputEl.value || '').trim().length;
+  if (len > 2) {
+    hideNextPredictions();
+  } else if (document.activeElement === inputEl && _hasStoredPredictions && !isStreaming) {
+    openPredictionsDrawer(false);
+  }
+  setHumanAttentionState('COMPOSING');
+});
+inputEl.addEventListener('focus', () => {
+  const pane = document.getElementById('chatPane');
+  if (pane) pane.classList.remove('reading-deep');
+  setHumanAttentionState('COMPOSING');
+  if (_hasStoredPredictions && !isStreaming && (inputEl.value || '').trim().length <= 2) {
+    openPredictionsDrawer(false);
+  }
+});
+inputEl.addEventListener('click', () => {
+  if (_hasStoredPredictions && !isStreaming && (inputEl.value || '').trim().length <= 2) {
+    openPredictionsDrawer(false);
+  }
+});
+inputEl.addEventListener('blur', () => {
+  if (!(inputEl.value || '').trim()) updateTypingFocus();
+  hideNextPredictions();
+  if (!isStreaming) setHumanAttentionState('READING');
+});
+inputEl.addEventListener('keydown', (e) => {
+  const bar = document.getElementById('nextPredBar');
+  const predOpen = Boolean(bar && bar.classList.contains('show'));
+  if (e.key === 'Escape') {
+    if (predOpen) { e.preventDefault(); hideNextPredictions(); return; }
+    if (window.SymbioteImagine && typeof window.SymbioteImagine.toggleBufferRail === 'function') {
+      window.SymbioteImagine.toggleBufferRail(false);
+    }
+    return;
+  }
+  if (predOpen && !(inputEl.value || '').trim()) {
+    const chips = Array.from(document.querySelectorAll('#nextPredList .next-pred-chip'));
+    if (chips.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      _predActiveIdx = e.key === 'ArrowDown'
+        ? (_predActiveIdx + 1) % chips.length
+        : (_predActiveIdx <= 0 ? chips.length - 1 : _predActiveIdx - 1);
+      chips.forEach((c, idx) => c.classList.toggle('selected', idx === _predActiveIdx));
+      return;
+    }
+    if (chips.length && e.key === 'Tab' && _predActiveIdx >= 0 && chips[_predActiveIdx]) {
+      e.preventDefault();
+      chips[_predActiveIdx].click();
+      return;
+    }
+  }
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!isStreaming) sendMessage();
+  }
+});
 function togglePopover(ev) { ev.stopPropagation(); createPop?.classList.remove('open'); quickPop.classList.toggle('open'); }
 function toggleCreatePopover(ev) { ev.stopPropagation(); quickPop.classList.remove('open'); createPop?.classList.toggle('open'); }
 document.addEventListener('click', (e) => {
@@ -1657,6 +1736,7 @@ function setStreamingUI(active) {
   sendBtn.classList.toggle('stop', active);
   sendBtn.innerHTML = active ? '&#9632;' : '&#8593;';
   sendBtn.title = active ? 'Stop (Esc)' : 'Send (Enter)';
+  setHumanAttentionState(active ? 'SYNTHESIZING' : (document.activeElement === inputEl ? 'COMPOSING' : 'READING'));
 }
 function stopStreaming() { if (currentAbort) { try { currentAbort.abort(); } catch (_) {} currentAbort = null; } }
 function onSendOrStop() { if (isStreaming) stopStreaming(); else sendMessage(); }
@@ -1780,11 +1860,63 @@ function absorbPredictionIntoHost(btn, fullText, sendNow) {
   }, 90);
 }
 
+let _hasStoredPredictions = false;
+let _predActiveIdx = -1;
+
+function _measurePredictionMarquees() {
+  const list = document.getElementById('nextPredList');
+  if (!list) return;
+  requestAnimationFrame(() => {
+    list.querySelectorAll('.next-pred-txt-wrap').forEach((wrap) => {
+      const inner = wrap.querySelector('.next-pred-txt-inner');
+      if (!inner) return;
+      const ov = inner.scrollWidth - wrap.clientWidth;
+      if (ov > 6) {
+        wrap.classList.add('is-overflow');
+        inner.style.setProperty('--scroll-dx', `-${ov + 18}px`);
+        const slowSec = Math.max(6.2, (ov + 45) / 26);
+        const fastSec = Math.max(3.6, (ov + 45) / 48);
+        inner.style.setProperty('--scroll-dur', `${slowSec.toFixed(2)}s`);
+        inner.style.setProperty('--scroll-dur-fast', `${fastSec.toFixed(2)}s`);
+      } else {
+        wrap.classList.remove('is-overflow');
+      }
+    });
+  });
+}
+
+function openPredictionsDrawer(focusInput = false) {
+  const bar = document.getElementById('nextPredBar');
+  const cue = document.getElementById('predCueBtn');
+  if (!bar || !_hasStoredPredictions || isStreaming) return;
+  if (window.SymbioteImagine && typeof window.SymbioteImagine.toggleBufferRail === 'function') {
+    window.SymbioteImagine.toggleBufferRail(false);
+  }
+  bar.classList.add('show');
+  if (cue) cue.classList.add('active');
+  if (focusInput && inputEl && document.activeElement !== inputEl) inputEl.focus();
+  _measurePredictionMarquees();
+}
+
 function hideNextPredictions() {
   const bar = document.getElementById('nextPredBar');
-  if (bar) bar.classList.remove('show');
-  syncDockDeconflict();
+  const cue = document.getElementById('predCueBtn');
+  _predActiveIdx = -1;
+  if (bar) {
+    bar.classList.remove('show');
+    bar.querySelectorAll('.next-pred-chip.selected').forEach((c) => c.classList.remove('selected'));
+  }
+  if (cue) cue.classList.remove('active');
 }
+window.hideNextPredictions = hideNextPredictions;
+window.openPredictionsDrawer = openPredictionsDrawer;
+
+(function bindPredBarMouseGuard() {
+  const bar = document.getElementById('nextPredBar');
+  if (!bar) return;
+  // Keep textarea focused during chip click so blur never cancels absorption!
+  bar.addEventListener('mousedown', (ev) => { ev.preventDefault(); });
+})();
 
 // Dynamic Dock <-> Chat Scroll Deconfliction (zero overlap at any dock height or split width!)
 let _lastDockHeight = 0;
@@ -1792,7 +1924,7 @@ function syncDockDeconflict() {
   const pane = document.getElementById('chatPane');
   const wrap = document.querySelector('.dock-wrap');
   if (!pane || !wrap) return;
-  const h = Math.round(wrap.getBoundingClientRect().height || 88);
+  const h = Math.round(wrap.getBoundingClientRect().height || 82);
   pane.style.setProperty('--dock-h', h + 'px');
   if (h > _lastDockHeight && typeof userNearBottom !== 'undefined' && userNearBottom) {
     scrollToBottom(false);
@@ -1810,12 +1942,20 @@ function renderNextPredictions(predData, prewarmTexts) {
   const bar = document.getElementById('nextPredBar');
   const list = document.getElementById('nextPredList');
   const meta = document.getElementById('nextPredMeta');
+  const cue = document.getElementById('predCueBtn');
+  const cueTxt = document.getElementById('predCueTxt');
   if (!bar || !list) return;
   const preds = Array.isArray(predData?.predictions) ? predData.predictions : [];
-  if (!preds.length) { bar.classList.remove('show'); return; }
+  if (!preds.length) {
+    _hasStoredPredictions = false;
+    hideNextPredictions();
+    if (cue) cue.style.display = 'none';
+    return;
+  }
   const pwSet = new Set(Array.isArray(prewarmTexts) ? prewarmTexts.map((s) => String(s || '').trim().toLowerCase()) : []);
   list.innerHTML = '';
-  preds.slice(0, 3).forEach((p) => {
+  const shown = preds.slice(0, 3);
+  shown.forEach((p) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'next-pred-chip';
@@ -1848,24 +1988,17 @@ function renderNextPredictions(predData, prewarmTexts) {
       ? `Learned ${predData.transitions_learned || 0} transitions · Hit@3 ${(hr * 100).toFixed(0)}% (${nSc} turns)`
       : `Grounded in reply analysis + ${predData?.transitions_learned || 0} learned transitions`;
   }
-  bar.classList.add('show');
-  syncDockDeconflict();
-  // Measure overflowing prediction labels on the next paint frame and enable smooth gliding marquee
-  requestAnimationFrame(() => {
-    list.querySelectorAll('.next-pred-txt-wrap').forEach((wrap) => {
-      const inner = wrap.querySelector('.next-pred-txt-inner');
-      if (!inner) return;
-      const ov = inner.scrollWidth - wrap.clientWidth;
-      if (ov > 6) {
-        wrap.classList.add('is-overflow');
-        inner.style.setProperty('--scroll-dx', `-${ov + 18}px`);
-        const slowSec = Math.max(6.2, (ov + 45) / 26);
-        const fastSec = Math.max(3.6, (ov + 45) / 48);
-        inner.style.setProperty('--scroll-dur', `${slowSec.toFixed(2)}s`);
-        inner.style.setProperty('--scroll-dur-fast', `${fastSec.toFixed(2)}s`);
-      }
-    });
-  });
+  _hasStoredPredictions = true;
+  if (cue) {
+    cue.style.display = 'inline-flex';
+    if (cueTxt) cueTxt.textContent = `${shown.length} prompt${shown.length === 1 ? '' : 's'}`;
+  }
+  // Keep snapped down (0px) while reading! Only float open if the user is actively focused on an empty composer.
+  if (document.activeElement === inputEl && !(inputEl.value || '').trim() && !isStreaming) {
+    openPredictionsDrawer(false);
+  } else {
+    hideNextPredictions();
+  }
 }
 window.__renderNextPredictions = renderNextPredictions;
 
@@ -4051,6 +4184,98 @@ async function handleSymbioticFileDrop(file) {
   });
 })();
 
+/* ---------- v51.0 Human Attention Ergonomics & Visibility-Aware Host OS Vitals Heartbeat ---------- */
+let _humanAttentionState = 'READING';
+let _humanIdleTimer = null;
+let _adaptiveCalmMode = (() => {
+  try {
+    const saved = localStorage.getItem('sym_adaptive_calm');
+    if (saved === '0') return false;
+    if (saved === '1') return true;
+  } catch (_) {}
+  return true;
+})();
+
+function setHumanAttentionState(nextState) {
+  const s = String(nextState || 'READING').toUpperCase();
+  if (_humanIdleTimer) { clearTimeout(_humanIdleTimer); _humanIdleTimer = null; }
+  if (s !== 'SYNTHESIZING' && s !== 'AMBIENT_IDLE') {
+    _humanIdleTimer = setTimeout(() => {
+      if (!isStreaming && document.activeElement !== inputEl) setHumanAttentionState('AMBIENT_IDLE');
+    }, 45000);
+  }
+  if (_humanAttentionState === s) return;
+  _humanAttentionState = s;
+  document.body.dataset.humanState = s.toLowerCase();
+  const pane = document.getElementById('chatPane');
+  if (pane && (s === 'COMPOSING' || s === 'SYNTHESIZING')) {
+    pane.classList.remove('reading-deep');
+  }
+  if (window.OrganismEventBus) {
+    window.OrganismEventBus.emit('bio:human_state', {
+      state: s,
+      calmMode: _adaptiveCalmMode,
+      streaming: Boolean(isStreaming),
+    });
+  }
+}
+
+(function initAdaptiveCalmControl() {
+  const chk = document.getElementById('adaptiveCalmToggle');
+  if (!chk) return;
+  chk.checked = _adaptiveCalmMode;
+  chk.addEventListener('change', () => {
+    _adaptiveCalmMode = Boolean(chk.checked);
+    try { localStorage.setItem('sym_adaptive_calm', _adaptiveCalmMode ? '1' : '0'); } catch (_) {}
+    if (window.OrganismEventBus) {
+      window.OrganismEventBus.emit('bio:human_state', {
+        state: _humanAttentionState,
+        calmMode: _adaptiveCalmMode,
+        streaming: Boolean(isStreaming),
+      });
+    }
+  });
+  ['pointerdown', 'keydown'].forEach((evNm) => {
+    document.addEventListener(evNm, () => {
+      if (_humanAttentionState === 'AMBIENT_IDLE') {
+        setHumanAttentionState(isStreaming ? 'SYNTHESIZING' : (document.activeElement === inputEl ? 'COMPOSING' : 'READING'));
+      }
+    }, { passive: true });
+  });
+})();
+
+let _osVitalsTimer = null;
+async function pollOsVitalsOnce() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch('/api/os/vitals', { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = await r.json();
+    if (!v || !v.ok) return;
+    if (window.OrganismEventBus) window.OrganismEventBus.emit('bio:os_vitals', v);
+    const deck = document.getElementById('siliconDeckRail');
+    if (deck) {
+      const bat = v.battery_pct != null ? ` · Bat ${v.battery_pct}%` : '';
+      deck.title = `Host OS Vitals: CPU ${v.cpu_pct}% · RAM ${v.ram_used_pct}% (${v.ram_free_gb} GB free) · Qwen4 ${Math.round(v.llama_rss_mb || 0)} MB · Imagine ${v.imagine_state}${bat} · Click for Pulse HUD`;
+    }
+    const gDot = document.getElementById('siGpuDot');
+    const cDot = document.getElementById('siCpuDot');
+    const nDot = document.getElementById('siNpuDot');
+    if (gDot) gDot.classList.toggle('on', Boolean(v.gpu_qwen_alive));
+    if (cDot) cDot.classList.toggle('on', Boolean(v.cpu_mamba_alive));
+    if (nDot) nDot.classList.toggle('on', Boolean(v.npu_ready));
+    const nextMs = v.active_profile === 'BATTERY_ECO' ? 5000 : 2500;
+    scheduleNextOsVitals(nextMs);
+  } catch (_) {
+    scheduleNextOsVitals(5000);
+  }
+}
+function scheduleNextOsVitals(delayMs) {
+  if (_osVitalsTimer) { clearTimeout(_osVitalsTimer); _osVitalsTimer = null; }
+  if (document.hidden) return;
+  _osVitalsTimer = setTimeout(pollOsVitalsOnce, Math.max(1500, Number(delayMs) || 2500));
+}
+
 /* ---------- Modular Portal Boot (runs once app.js + organism3d.js are both loaded) ---------- */
 window.bootSymbiotePortal = function bootSymbiotePortal() {
   if (!_auraLoopStarted) {
@@ -4059,7 +4284,18 @@ window.bootSymbiotePortal = function bootSymbiotePortal() {
   }
   fetchStatus();
   loadWorkspaceFiles();
-  if (inputEl) inputEl.focus();
+  setHumanAttentionState('READING');
+  pollOsVitalsOnce();
 };
-window.addEventListener('focus', () => fetchStatus());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchStatus(); });
+window.addEventListener('focus', () => { fetchStatus(); pollOsVitalsOnce(); });
+window.addEventListener('blur', () => { if (!isStreaming) setHumanAttentionState('AMBIENT_IDLE'); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (_osVitalsTimer) { clearTimeout(_osVitalsTimer); _osVitalsTimer = null; }
+    setHumanAttentionState('AMBIENT_IDLE');
+  } else {
+    fetchStatus();
+    pollOsVitalsOnce();
+    setHumanAttentionState(isStreaming ? 'SYNTHESIZING' : 'READING');
+  }
+});

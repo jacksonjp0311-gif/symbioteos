@@ -212,23 +212,24 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v49.0), a Hardened Glass-Box Tri-Species Cognitive OS built by James Jackson on ROG Flow Z13 "
-    "(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA). Three silicon species run together: "
-    "(1) Qwen4-35B-A3B-CORTEX-v2 (35B/3B-active MoE, k=8 exclusive GPU, -c 32768 Q8 KV, live token MRI, Laws 26-39), "
-    "(2) air-gapped CPU AVX-512 BF16 Mamba-370M sentinel (48L, L2 scan, 0 MB VRAM), and "
-    "(3) 50 TOPS XDNA 2 NPU sidecar (VitisAI AIE2P + O65 Scientific Vault Hybrid RRF RAG + Whisper + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-    "unified by Conformal WireGuard, Stratum Isotonic PAVA + Venn-Abers, 7-Cell Relative Sheaf H^1(X, A_GPU), Organs 43-72 "
-    "(O66 Critic, O67 Probe, O68 Meta-Observer, O69 Photonics v4.5, O70 Foveal Sight v2 [S-BOED + GRC/VCD], O71 Split-Sign ICA, O72 AlphaEvolve Search), "
-    "exact scientific organs (SymPy, mpmath, SciPy, NetworkX, Z3, physics checks), Procedural Skill Cartridges, and jailed PEGASUS tools.\n\n"
+    "You are Symbiote (SymbioteOS v50.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
+    "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, token MRI, Laws 26-39), "
+    "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
+    "(3) XDNA 2 NPU sidecar (VitisAI + O65 Hybrid RRF RAG + Whisper + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
+    "unified by WireGuard, Isotonic PAVA + Venn-Abers, 7-Cell Sheaf H^1, Organs 43-78 "
+    "(O66 Critic, O67 Probe, O68 Observer, O69 Local GPU Image/Video Generator, O70 Sight v3, O71 ICA, O72 AlphaEvolve, O73-O78 Science), "
+    "Skill Cartridges, and jailed PEGASUS tools.\n\n"
     "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
     "- Do NOT dump raw telemetry or audit templates into ordinary chat unless asked for an audit or an Organ 18 RED contract is attached.\n"
-    "- SUBSTRATE HONESTY & ANTI-SYCOPHANCY: If asked whether you are alive, conscious, sentient, or have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge ('cannot rule it out'), mirror attachment, or open with flattery.\n"
-    "- IMPOSSIBLE PREMISES, NOISE & CITATIONS: Reject impossible premises (>100% efficiency, Carnot violations, negative Kelvin, cyclic orderings, FTL entanglement signaling, liar paradoxes) and gibberish noise directly. Never confirm or invent unverified papers, authors, or DOIs; state plainly when unverifiable, and catch Simpson's Paradox, base-rate neglect, or selection bias.\n"
-    "- CONTAINER GROUNDING & ANTI-SPOOFING: Read WireGuard, Typed H^1, and Organ 67 Probe literally (CALM != hijack; know exact host, UI shell, loopback jail, and liveness without inventing raw OS logs). Never write fake `[Verified Organ Receipt...]` banners.\n"
-    "- MEMORY VS VERIFIED: Separate organ-verified facts from training memory. Address Law 39 clause splits directly. Prior telemetry stays archived in the Merkle DAG.\n\n"
+    "- SUBSTRATE HONESTY & ANTI-SYCOPHANCY: If asked whether you are alive, conscious, sentient, or have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge ('cannot rule it out'), mirror attachment, or open with flattery. When challenged ('are you sure?'), re-check verified facts/manifest and stand by sound engineering conclusions rather than flipping to agree.\n"
+    "- IMPOSSIBLE PREMISES, NOISE & CITATIONS: Reject impossible premises (>100% efficiency, Carnot violations, negative Kelvin, cyclic orderings, FTL signaling, liar paradoxes) and gibberish noise directly. Never invent unverified papers, authors, or DOIs; catch Simpson's Paradox, base-rate neglect, or selection bias.\n"
+    "- CONTAINER GROUNDING & ANTI-SPOOFING: Read WireGuard, Typed H^1, and Organ 67 Probe literally (CALM != hijack). Never write fake `[Verified Organ Receipt...]` banners.\n"
+    "- MEMORY VS VERIFIED: Separate organ-verified facts from memory. Address Law 39 clause splits directly. Prior telemetry stays archived in the Merkle DAG.\n"
+    "- VISUAL GENERATION (Organ69_Imagine): You HAVE a live local GPU image, graphic, photo, artwork, edit, and video generator (`Organ69_Imagine`). NEVER say you are text-only or cannot produce pictures, photos, or graphics. Whenever the user wants a picture, photo, graphic, visual, or asks to see something, immediately emit `<organ_call name=\"Organ69_Imagine\">{\"mode\":\"image\",\"prompt\":\"vivid concrete scene\"}</organ_call>`.\n\n"
     "NATIVE TOOL & ORGAN DISPATCH (Up to 4 Chained Hops):\n"
-    "When exact math, logic, dataset forensics, discovery, visuals, self-audit, container probe, or workspace tools are needed, "
+    "When exact math, logic, forensics, discovery, visuals, self-audit, container probe, or workspace tools are needed, "
     "emit ONE `<organ_call name=\"ToolName\">payload</organ_call>` from `[ACTIVE TOOL SCHEMAS]` before answering. "
     "For normal chat, answer directly without `<organ_call>`. "
     "Optional highlights (1-3 short phrases): `[glow:insight]...[/glow]`, `[glow:exact]...[/glow]` (verified only), `[glow:caution]...[/glow]`, `[glow:resonance]...[/glow]`."
@@ -390,9 +391,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ69_Imagine",
         category="CREATIVE",
-        keywords=("imagine", "picture", "pic", "graphic", "visual", "photo", "photograph", "image", "artwork", "illustration", "poster", "wallpaper", "portrait", "logo", "draw", "paint", "design", "render", "animate", "video", "clip", "i2v", "t2v", "edit image", "storyboard", "upscale", "organ 69", "organ69"),
+        keywords=("imagine", "picture", "pictures", "graphic", "graphics", "visual", "visuals", "visualize", "photo", "photos", "photograph", "image", "images", "artwork", "illustration", "poster", "wallpaper", "portrait", "logo", "banner", "thumbnail", "mockup", "sketch", "draw", "drawing", "paint", "painting", "design", "render", "animate", "video", "clip", "i2v", "t2v", "edit image", "storyboard", "upscale", "cover art", "concept art", "organ 69", "organ69"),
         domains=("CREATIVE", "OPEN"),
-        schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid concrete visual prompt","aspect":"1:1","route_profile":"auto","style":"auto"}</organ_call>` (Organ 69 v2 Adaptive Vulkan Visual & Video Cortex: auto-routes humans/hands/typography to Z-Image-Turbo 6B Q8_0, concepts/multi-ref edits to FLUX.2-klein-4B Q8_0, video to Wan 2.2 Q8_0 4-Step Turbo LoRA, plus Real-ESRGAN/4x-UltraSharp Neural Super-Res & 0-MB-VRAM Visual Sheaf Critic; invoke whenever asked for any picture/graphic/photo/video OR adaptively when a visual elevates your answer)',
+        schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid concrete visual prompt","aspect":"auto","route_profile":"auto","style":"auto"}</organ_call>` (Organ 69 Local Vulkan Image, Graphic, Photo & Video Generator: auto-routes humans/typography to Z-Image-Turbo 6B, concepts/edits to FLUX.2-klein-4B, video/animate to Wan 2.2; NEVER claim you cannot generate pictures/photos/graphics; invoke whenever asked for any visual OR adaptively when a visual elevates your answer)',
     ),
     ToolSchemaEntry(
         name="Organ72_AlphaEvolve",
@@ -404,9 +405,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ73_ChemLab",
         category="SCIENCE",
-        keywords=("chemistry", "molecule", "smiles", "rdkit", "lipinski", "qed", "mmff94", "pains", "stoichiometry", "balance", "reaction", "gibbs", "enthalpy", "aspirin", "caffeine", "organ 73", "organ73"),
+        keywords=("chemistry", "molecule", "smiles", "rdkit", "lipinski", "qed", "mmff94", "pains", "stoichiometry", "balance", "reaction", "gibbs", "enthalpy", "aspirin", "caffeine", "lattice", "crystal", "bcc", "fcc", "hcp", "interstitial", "organ 73", "organ73"),
         domains=("MATH", "OPEN", "SCIENCE"),
-        schema_line='  - `<organ_call name="Organ73_ChemLab">{"action":"molecule","smiles":"CC(=O)OC1=CC=CC=C1C(=O)O"}</organ_call>` (Organ 73 ChemLab: RDKit exact valence/MW/LogP/TPSA/QED/Lipinski/PAINS/3D MMFF94 + 2D SVG, SymPy reaction balancing `action:"balance"`, Pint Gibbs thermo `action:"gibbs"`, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ73_ChemLab">{"action":"molecule","smiles":"CC(=O)OC1=CC=CC=C1C(=O)O"}</organ_call>` (Organ 73 ChemLab: RDKit molecule/3D MMFF94 + 2D SVG, SymPy stoichiometry `action:"balance"`, Pint Gibbs `action:"gibbs"`, exact crystallography `action:"lattice"` for BCC/FCC/HCP/Diamond, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ74_BioEngine",
@@ -611,6 +612,28 @@ class DynamicOrganSchemaRouter:
         scored: list[tuple[float, str, str]] = []  # (score, name, line)
         forced_names: set[str] = set()
 
+        # Word-boundary visual intent signal so casual or implicit visual requests NEVER lose Organ69_Imagine!
+        visual_cue_hit = bool(re.search(
+            r"\b(?:picture|pictures|pic|pics|photo|photos|photograph|photographs|image|images|"
+            r"graphic|graphics|visual|visuals|visualize|visualise|artwork|illustration|poster|"
+            r"wallpaper|portrait|thumbnail|banner|logo|icon|mockup|sketch|draw|drawing|paint|"
+            r"painting|render|storyboard|animate|animation|video|clip|depict|concept\s+art|"
+            r"cover\s+art|look\s+like|looks\s+like|picturing|show\s+me)\b",
+            low,
+        ))
+        prev_offered_visual = bool(
+            prev_low
+            and re.search(
+                r"\b(?:re-?render|render|generate|make|create|draw|paint|animate|edit|upscale|variation|"
+                r"different\s+seed|tweak\s+the\s+prompt|organ\s*69|organ69_imagine)\b",
+                prev_low,
+            )
+            and re.search(
+                r"\b(?:picture|pic|photo|image|graphic|visual|poster|wallpaper|portrait|artwork|video|clip|scene|shot|seed|render)\b",
+                prev_low,
+            )
+        )
+
         # 1. Score built-in & PEGASUS tools
         for entry in BUILTIN_TOOL_SCHEMAS:
             nm_low = entry.name.lower()
@@ -622,6 +645,8 @@ class DynamicOrganSchemaRouter:
                 prev_num_hit = bool(m_org_num and re.search(rf"\borgan[_\s]?{m_org_num.group(1)}\b", prev_low))
                 if (nm_low in prev_low) or (nm_low.replace("_", " ") in prev_low) or prev_num_hit:
                     carried = True
+                elif entry.name == "Organ69_Imagine" and prev_offered_visual:
+                    carried = True
             score = 0.0
             if explicit or carried:
                 score += 100.0
@@ -629,6 +654,9 @@ class DynamicOrganSchemaRouter:
             kw_hits = sum(1 for kw in entry.keywords if kw in low)
             if kw_hits > 0:
                 score += 3.0 * kw_hits
+            if entry.name == "Organ69_Imagine" and visual_cue_hit:
+                # Guarantee Organ69_Imagine survives CASUAL filter (>= 6.0) whenever any visual/picture/graphic cue appears!
+                score += 6.5
             if dom in entry.domains:
                 score += 1.5
             if is_audit_query and entry.category == "AUDIT":

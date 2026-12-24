@@ -78,7 +78,9 @@ _CASUAL_REGISTER_RE = re.compile(
     r"what just happened|did something emergent happen|thanks|thank you|cool|nice|awesome|lol|"
     r"are you online|is the system online|what version|are you talking about|should we|"
     r"i think we are|can you help|what can you do|what else do you think about|"
-    r"how can we (improve|advance|evolve)|create an improvement plan|what do you think about)\b",
+    r"how can we (improve|advance|evolve)|create an improvement plan|what do you think about|"
+    r"what else can i do to (improve|evolve)|what could i give|what other organs|"
+    r"are you more capable|do you think i should|are you sure|why is my tok)\b",
     re.IGNORECASE,
 )
 _HIGH_STAKES_RE = re.compile(

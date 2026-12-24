@@ -298,7 +298,7 @@ class Organ69ImagineStudio:
             ek = ev.get("event")
             if ek == "director":
                 yield ("imagine_director", ev)
-            elif ek in ("phase", "lease", "progress"):
+            elif ek in ("phase", "lease", "progress", "fk_particle", "fk_collapse"):
                 yield ("imagine_step", ev)
             elif ek == "preview":
                 yield ("imagine_preview", ev)
@@ -332,9 +332,11 @@ class Organ69ImagineStudio:
             packs_str = ", ".join(sn["installed_packs"]) or "none installed yet"
             up_str = ", ".join(sn.get("available_upscalers") or []) or "AVX-512 Lanczos"
             val = (
-                f"Engine=v{sn.get('engine_version', '3.0.0')} | Backend={bins.get('compute_backend', 'Vulkan')} | "
+                f"Engine=v{sn.get('engine_version', '4.0.0')} | Backend={bins.get('compute_backend', 'Vulkan')} | "
                 f"Packs=[{packs_str}] | NeuralSR=[{up_str}] | DualHot={sn['arbiter'].get('dual_hot_enabled')} | "
-                f"TAEF2={sn.get('taef2_ready')} | TAEW2.2={sn.get('taew22_ready')} | RealismLoRA={sn.get('realism_lora_ready')} | "
+                f"TAEF1={sn.get('taef1_ready')} | TAEF2={sn.get('taef2_ready')} | TAEW2.2={sn.get('taew22_ready')} | "
+                f"RealismLoRA={sn.get('realism_lora_ready')} | FKSteer={sn.get('feynman_kac_ready')} | "
+                f"CanvasDrift={sn.get('canvasdrift_ready')} | BanditUpdates={sn.get('visual_bandit', {}).get('total_updates', 0)} | "
                 f"Lease={sn['arbiter']['lease_state']} | Free={sn['disk_free_gb']}GB"
             )
             return {
@@ -342,11 +344,11 @@ class Organ69ImagineStudio:
                 "verifier_status": "EXACT_VERIFIED",
                 "exact_value": val,
                 "summary": (
-                    f"Organ 69 Symbiote Imagine v{sn.get('engine_version', '3.0.0')} Photonic Hyper-Engine: {val}. "
-                    f"Dual-Hot 64 GB VRAM Residency (Slot A 18792 FLUX.2-4B + Slot B 18793 Z-Image-6B), "
-                    f"bong_tangent + TaylorSeer/Spectrum forecasting + res_2s Leica 35mm solver + Realism LoRA, "
-                    f"Cross-Species 4B->6B 1024px Cascade, 4-Up Speculative Grid, 14s Wan 2.2 TAEW2.2 Video, "
-                    f"0-MB-VRAM Physical Camera Optics Engine (~174ms CPU), and Visual Sheaf + FFT Aliasing Critic. Zero-pickle enforced."
+                    f"Organ 69 Symbiote Imagine v{sn.get('engine_version', '4.0.0')} Cybernetic Photonics Engine: {val}. "
+                    f"Dual-Hot 64 GB VRAM Residency (Slot A FLUX.2-4B + TAEF2, Slot B Z-Image-6B + TAEF1 at 75ms live streaming), "
+                    f"Feynman-Kac SMC Golden-Noise Particle Steering, Fourier Split-Trajectory Solver, Native 2K/4K CanvasDrift Tiling, "
+                    f"Spectral Prior Alignment + Phase-Locked Detail Transfer + Physical Optics, Visual Organ 64 LinUCB Bandit, "
+                    f"Qwen-Image-2.1 KV-Cache & Chroma1-Radiance Zero-VAE packs. Zero-pickle enforced."
                 ),
                 "imagine_status": sn,
             }

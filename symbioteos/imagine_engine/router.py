@@ -74,6 +74,11 @@ class AdaptiveRouteDecision:
     use_cascade: bool = False
     use_grid4: bool = False
     use_video_tae_fast: bool = False
+    # v4 Cybernetic Photonics fields (Feynman-Kac SMC, Fourier Split, CanvasDrift, Pixel-Pure, KV-Cache)
+    use_fk_steer: bool = False
+    use_fourier_split: bool = False
+    use_canvasdrift: bool = False
+    recommended_preset_sigmas: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -101,6 +106,10 @@ class AdaptiveRouteDecision:
             "use_cascade": self.use_cascade,
             "use_grid4": self.use_grid4,
             "use_video_tae_fast": self.use_video_tae_fast,
+            "use_fk_steer": self.use_fk_steer,
+            "use_fourier_split": self.use_fourier_split,
+            "use_canvasdrift": self.use_canvasdrift,
+            "recommended_preset_sigmas": self.recommended_preset_sigmas,
         }
 
 
@@ -203,8 +212,12 @@ def analyze_and_route(
         )
 
     if is_edit:
+        rec_preset_sigmas = ""
         if requested_pack_id and requested_pack_id in installed_packs:
             chosen = requested_pack_id
+        elif "qwen_image_2_1_turbo" in installed_packs:
+            chosen = "qwen_image_2_1_turbo"
+            rec_preset_sigmas = "qwen-image-2.1-turbo"
         elif prof == "hero" and "flux2_klein_9b_pro" in installed_packs and power_profile == "AC_TURBO":
             chosen = "flux2_klein_9b_pro"
         elif "flux2_klein_turbo" in installed_packs:
@@ -213,15 +226,20 @@ def analyze_and_route(
             chosen = "flux2_klein_lite"
         else:
             chosen = ""
+        is_qwen_kv = chosen == "qwen_image_2_1_turbo"
         return AdaptiveRouteDecision(
             pack_id=chosen,
             route_profile=prof,
-            reason_code="MULTI_REF_LOCKED_EDIT",
-            reason_label="Pixel-Locked Multi-Ref Edit (Dual-Hot Vulkan Server)",
+            reason_code="QWEN_2_1_KV_CACHE_EDIT" if is_qwen_kv else "MULTI_REF_LOCKED_EDIT",
+            reason_label=(
+                "Qwen-Image-2.1 Causal KV-Cache Multi-Ref Edit (>4x Speedup)"
+                if is_qwen_kv
+                else "Pixel-Locked Multi-Ref Edit (Dual-Hot Vulkan Server)"
+            ),
             prefer_neural_upscale=has_neural_upscaler,
             recommended_upscaler=upscaler,
             use_video_turbo_lora=False,
-            recommended_steps=4,
+            recommended_steps=8 if is_qwen_kv else 4,
             recommended_cfg=1.0,
             recommended_flow_shift=None,
             recommended_turbo_2stage=False,
@@ -232,19 +250,56 @@ def analyze_and_route(
             recommended_sampler="euler",
             recommended_scheduler="default",
             recommended_optics="raw",
+            recommended_preset_sigmas=rec_preset_sigmas,
         )
 
-    # Text-to-Image Photonic Adaptive Routing
+    # Text-to-Image Cybernetic Photonics Adaptive Routing
     use_cascade = False
     use_grid4 = False
+    use_fk_steer = False
+    use_fourier_split = False
+    use_canvasdrift = False
     rec_sampler = "euler"
     rec_scheduler = "default"
     rec_cache_mode = ""
     rec_cache_opt = ""
     rec_steps: int | None = None
+    rec_preset_sigmas = ""
     use_real_lora = False
 
-    if prof == "grid4" and "flux2_klein_turbo" in installed_packs:
+    if prof == "fk_steer" and "flux2_klein_turbo" in installed_packs:
+        chosen = "flux2_klein_turbo"
+        use_fk_steer = True
+        reason_code = "FEYNMAN_KAC_SMC_STEER"
+        reason_label = "Feynman-Kac SMC Steering (K=4 Golden-Noise Particles -> Winner Polish)"
+        rec_steps = 4
+        use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
+    elif prof == "fourier" and "z_image_turbo_hero" in installed_packs:
+        chosen = "z_image_turbo_hero"
+        use_fourier_split = True
+        reason_code = "FOURIER_SPLIT_TRAJECTORY"
+        reason_label = "Fourier Split-Trajectory: Euler High-Noise -> res_2s + Realism LoRA Tail"
+        rec_sampler = "res_2s"
+        rec_scheduler = "bong_tangent"
+        rec_steps = 6
+        use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
+    elif prof == "pixel_pure" and "chroma1_radiance_pixel" in installed_packs:
+        chosen = "chroma1_radiance_pixel"
+        reason_code = "CHROMA_RADIANCE_ZERO_VAE"
+        reason_label = "Chroma1-Radiance Zero-VAE Pixel-Space Diffusion (No VAE Blur)"
+        rec_sampler = "euler"
+        rec_scheduler = "flux"
+        rec_steps = 20
+        optics_preset = "documentary" if not is_anime else "raw"
+    elif prof == "canvasdrift" and ("z_image_turbo_hero" in installed_packs or "flux2_klein_turbo" in installed_packs):
+        chosen = "z_image_turbo_hero" if "z_image_turbo_hero" in installed_packs else "flux2_klein_turbo"
+        use_canvasdrift = True
+        reason_code = "CANVASDRIFT_NATIVE_2K"
+        reason_label = "CanvasDrift Native 2K Cross-Scale Self-Verified Tiling (Hann + H1 Seam)"
+        rec_scheduler = "bong_tangent" if chosen == "z_image_turbo_hero" else "default"
+        rec_steps = 6 if chosen == "z_image_turbo_hero" else 4
+        use_real_lora = bool(has_realism_lora and chosen == "z_image_turbo_hero" and not has_typo and not is_anime)
+    elif prof == "grid4" and "flux2_klein_turbo" in installed_packs:
         chosen = "flux2_klein_turbo"
         use_grid4 = True
         reason_code = "SPECULATIVE_4UP_GRID"
@@ -326,7 +381,7 @@ def analyze_and_route(
         reason_code = "NO_IMAGE_PACK"
         reason_label = "No image pack installed"
 
-    rec_2stage = bool(chosen == "flux2_klein_turbo" and prof not in ("hires", "cascade", "grid4"))
+    rec_2stage = bool(chosen == "flux2_klein_turbo" and prof not in ("hires", "cascade", "grid4", "fk_steer", "canvasdrift"))
     dir_focus = "typography" if has_typo else ("human_drama" if has_human else "general")
     return AdaptiveRouteDecision(
         pack_id=chosen,
@@ -352,6 +407,10 @@ def analyze_and_route(
         use_realism_lora=use_real_lora,
         use_cascade=use_cascade,
         use_grid4=use_grid4,
+        use_fk_steer=use_fk_steer,
+        use_fourier_split=use_fourier_split,
+        use_canvasdrift=use_canvasdrift,
+        recommended_preset_sigmas=rec_preset_sigmas,
     )
 
 

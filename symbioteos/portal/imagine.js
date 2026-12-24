@@ -64,11 +64,18 @@
     generating: false,
     progressPct: 0,
     livePreviewUrl: '',
+    livePreviewStep: 0,
+    livePreviewTotal: 0,
+    livePreviewMode: 'TAE',
+    liveDeltaK: null,
     liveGridItems: [],
+    liveFkParticles: [],
+    liveFkCollapsed: false,
+    stageExpanded: false,
     compareSplit: false,
     comparePct: 50,
     liveCriticText: '',
-    phaseText: 'Ready on Radeon 8060S (Photonic Hyper-Engine v3.0)',
+    phaseText: 'Ready on Radeon 8060S (Cybernetic Photonics v4.0)',
     activePipeStage: 'idle', // idle, director, lease, denoise, post, seal
     storyShots: [],
     installingPack: null,
@@ -76,13 +83,17 @@
   };
 
   function shortPackTag(packId, asset) {
+    if (asset && asset.fk_steering) return { label: 'FK-STEER SMC', cls: 'hot' };
+    if (asset && asset.fourier_split) return { label: 'FOURIER SPLIT', cls: 'im-hero' };
+    if (asset && asset.canvasdrift) return { label: 'CANVASDRIFT 2K', cls: 'neural' };
     if (asset && asset.cascade_4b_6b) return { label: 'CASCADE 4B->6B', cls: 'im-hero' };
     if (asset && asset.route_profile === 'leica') return { label: 'LEICA 35MM 6B', cls: 'optics' };
     if (asset && asset.grid_candidates && asset.grid_candidates.length) return { label: '4-UP SPECULATIVE', cls: 'hot' };
     const p = String(packId || '').toLowerCase();
+    if (p.includes('chroma1')) return { label: 'PIXEL-PURE 0-VAE', cls: 'optics' };
     if (p.includes('z_image')) return { label: 'Z-IMAGE 6B HERO', cls: 'im-hero' };
     if (p.includes('klein_9b')) return { label: 'FLUX2 9B PRO', cls: 'im-hero' };
-    if (p.includes('qwen_image')) return { label: 'QWEN-IMG 2.1', cls: 'im-hero' };
+    if (p.includes('qwen_image')) return { label: 'QWEN-IMG 2.1 KV', cls: 'im-hero' };
     if (p.includes('wan22') && p.includes('turbo')) return { label: asset && asset.video_tae_fast ? 'WAN2.2 14s TAE' : 'WAN2.2 Q8 4-STEP', cls: 'cinema' };
     if (p.includes('ltx23') || p.includes('ltx2')) return { label: 'LTX-2.3 AV 22B', cls: 'cinema' };
     if (p.includes('hyperflow')) return { label: 'HYPERFLOW AV', cls: 'cinema' };
@@ -113,10 +124,11 @@
       '<div class="im-shell" id="imShell">' +
         '<div class="im-topbar">' +
           '<div class="im-brand-row">' +
-            '<span class="im-title">Symbiote Imagine v3</span>' +
+            '<span class="im-title">Symbiote Imagine v4</span>' +
             '<span class="im-pill" id="imVulkanPill">GPU: probing...</span>' +
             '<span class="im-pill im-hero" id="imHeroSlotPill">Hero Slot: Standby</span>' +
             '<span class="im-pill neural" id="imNeuralSrPill">Photonic: ...</span>' +
+            '<span class="im-pill" id="imBanditPill" title="Visual Organ 64 Self-Improving LinUCB Bandit (0 MB VRAM)">O64 Bandit: 0</span>' +
             '<span class="im-pill" id="imLeasePill">Lease: IDLE</span>' +
             '<span class="im-pill" id="imPowerPill">Power: AC</span>' +
             '<span class="im-pill" id="imDiskPill">Disk: --</span>' +
@@ -140,7 +152,9 @@
                 '<div class="im-profile-bar" id="imProfileBar">' +
                   '<button class="im-prof-btn active" data-act="set-profile" data-prof="auto" title="Adaptive Router: Z-Image 6B (bong_tangent+TaylorSeer) for humans/weapons/text, FLUX2 4B for instant sci-fi">AUTO-ADAPT</button>' +
                   '<button class="im-prof-btn" data-act="set-profile" data-prof="turbo" title="Instant ~2.9s hot FLUX.2-klein-4B Q8_0">4B TURBO</button>' +
-                  '<button class="im-prof-btn" data-act="set-profile" data-prof="hero" title="Fast ~12s hot Z-Image-6B (bong_tangent + TaylorSeer)">HERO 6B</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="hero" title="Fast ~12s hot Z-Image-6B (bong_tangent + TaylorSeer + TAEF1 live)">HERO 6B</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="fk_steer" title="Feynman-Kac SMC Steering: 4 Golden-Noise 2-step particles -> Gibbs/Curvature prune -> polish winner">FK-STEER</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="fourier" title="Fourier Split-Trajectory: Euler high-noise geometry -> res_2s + Realism LoRA micro-texture tail">FOURIER SPLIT</button>' +
                   '<button class="im-prof-btn" data-act="set-profile" data-prof="cascade" title="Cross-Species 4B 512px -> 6B 1024px Leica Polish (zero latent aliasing)">CASCADE</button>' +
                   '<button class="im-prof-btn" data-act="set-profile" data-prof="leica" title="Peak Leica 35mm Film: Z-Image-6B res_2s + bong_tangent + Realism LoRA">LEICA 35MM</button>' +
                   '<button class="im-prof-btn" data-act="set-profile" data-prof="grid4" title="4-Up Speculative Grid (~10s, 4 seeds + 0-MB-VRAM NPU auto-rank)">4-UP GRID</button>' +
@@ -179,8 +193,11 @@
             '</div>' +
             '<div class="im-stage-card">' +
               '<div class="im-stage-head">' +
-                '<span id="imStageStatus">Ready on Radeon 8060S Vulkan</span>' +
-                '<span id="imStageMeta">Zero-pickle GGUF/safetensors | SHA-256 Sealed</span>' +
+                '<span id="imStageStatus">Ready on Radeon 8060S Vulkan (v4.0 Cybernetic Photonics)</span>' +
+                '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+                  '<span id="imStageMeta">Zero-pickle GGUF/safetensors | SHA-256 Sealed</span>' +
+                  '<button class="im-btn sm" id="imExpandStageBtn" data-act="toggle-stage-expand" title="Expand Stage height for large zero-crop inspection">Expand</button>' +
+                '</div>' +
               '</div>' +
               '<div class="im-progress-bar"><div class="im-progress-fill" id="imProgFill"></div></div>' +
               '<div class="im-stage-view" id="imStageView"></div>' +
@@ -270,16 +287,89 @@
     )).join('');
   }
 
+  function _updateDoubleBufLiveStage(view) {
+    let live = view.querySelector('.im-live-stage');
+    if (!live) {
+      view.innerHTML =
+        `<div class="im-live-stage">` +
+          `<div class="im-live-hud-top">` +
+            `<span class="im-live-badge" id="imLiveStepBadge"><span class="im-live-dot"></span><span>SYNTHESIZING...</span></span>` +
+            `<span class="im-live-badge" id="imLiveMetricBadge" style="border-color:rgba(56,189,248,0.45);color:#bae6fd">75ms TAE STREAM</span>` +
+          `</div>` +
+          `<div class="im-live-frame">` +
+            `<img class="im-live-buf" id="imLiveBufA" alt="Live denoising buffer A" />` +
+            `<img class="im-live-buf" id="imLiveBufB" alt="Live denoising buffer B" />` +
+            `<div class="im-live-wait" id="imLiveWait">Materializing latent trajectory on Dual-Hot Radeon 8060S...</div>` +
+          `</div>` +
+          `<div class="im-buf-scan"></div>` +
+        `</div>`;
+      live = view.querySelector('.im-live-stage');
+      if (live) live.dataset.activeBuf = 'A';
+    }
+    const stepBadge = document.getElementById('imLiveStepBadge');
+    const metBadge = document.getElementById('imLiveMetricBadge');
+    const waitEl = document.getElementById('imLiveWait');
+    if (stepBadge) {
+      const sLbl = state.livePreviewTotal
+        ? `LIVE ${state.livePreviewMode || 'TAE'} · STEP ${state.livePreviewStep}/${state.livePreviewTotal}`
+        : `SYNTHESIZING · ${Math.round(state.progressPct)}%`;
+      stepBadge.innerHTML = `<span class="im-live-dot"></span><span>${esc(sLbl)}</span>`;
+    }
+    if (metBadge) {
+      const bits = [];
+      if (state.liveDeltaK != null) bits.push(`Delta_k=${Number(state.liveDeltaK).toFixed(3)}`);
+      if (state.liveCriticText) bits.push(state.liveCriticText);
+      metBadge.textContent = bits.length ? bits.join(' · ') : '75ms TAEF1/TAEF2 Stream';
+    }
+    if (state.livePreviewUrl && live) {
+      if (waitEl) waitEl.style.display = 'none';
+      if (live.dataset.lastUrl !== state.livePreviewUrl) {
+        live.dataset.lastUrl = state.livePreviewUrl;
+        const cur = live.dataset.activeBuf === 'A' ? 'B' : 'A';
+        const nextImg = document.getElementById(cur === 'A' ? 'imLiveBufA' : 'imLiveBufB');
+        const prevImg = document.getElementById(cur === 'A' ? 'imLiveBufB' : 'imLiveBufA');
+        if (nextImg) {
+          nextImg.onload = () => {
+            nextImg.classList.add('visible');
+            if (prevImg) prevImg.classList.remove('visible');
+          };
+          nextImg.src = state.livePreviewUrl;
+          live.dataset.activeBuf = cur;
+        }
+      }
+    }
+  }
+
   function renderStage() {
     const view = document.getElementById('imStageView');
     const dock = document.getElementById('imActionDock');
     const meta = document.getElementById('imStageMeta');
     const st = document.getElementById('imStageStatus');
     const fill = document.getElementById('imProgFill');
+    const expBtn = document.getElementById('imExpandStageBtn');
     if (!view || !dock) return;
 
+    view.classList.toggle('cinema-expand', Boolean(state.stageExpanded));
+    if (expBtn) expBtn.textContent = state.stageExpanded ? 'Fit' : 'Expand';
     if (st) st.textContent = state.phaseText;
     if (fill) fill.style.width = `${Math.max(0, Math.min(100, state.progressPct))}%`;
+
+    if (state.generating && state.liveFkParticles.length && !state.livePreviewUrl) {
+      view.innerHTML = `<div class="im-grid4">${state.liveFkParticles.map((p, idx) => {
+        const cls = state.liveFkCollapsed ? (p.fk_winner ? 'winner' : 'pruned') : '';
+        const wTxt = p.boltzmann_weight != null ? ` · w=${Number(p.boltzmann_weight).toFixed(2)}` : '';
+        return (
+          `<div class="im-grid4-cell ${cls}">` +
+            `<img src="${esc(p.url)}" alt="FK Particle ${idx + 1}" />` +
+            `<div class="im-grid4-bar">` +
+              `<span>${p.fk_winner ? 'FK WIN' : 'P' + (idx + 1)} · s=${esc(p.seed)}</span>` +
+              `<span>G=${Number(p.gibbs_reward || 0).toFixed(2)} · k=${Number(p.curvature_kappa || 0).toFixed(2)}${esc(wTxt)}</span>` +
+            `</div>` +
+          `</div>`
+        );
+      }).join('')}</div>`;
+      return;
+    }
 
     if (state.generating && state.liveGridItems.length) {
       view.innerHTML = `<div class="im-grid4">${state.liveGridItems.map((c, idx) => (
@@ -291,13 +381,14 @@
       return;
     }
 
-    if (state.generating && state.livePreviewUrl) {
-      view.innerHTML = `<img src="${esc(state.livePreviewUrl)}" alt="Live denoising preview" style="filter:saturate(1.06)" />`;
+    if (state.generating) {
+      _updateDoubleBufLiveStage(view);
+      return;
     } else if (state.selectedAsset) {
       const a = state.selectedAsset;
       const isVid = a.kind === 'video';
       const hasCompare = Boolean(!isVid && a.compare_before_url);
-      const hasGrid = Boolean(!isVid && Array.isArray(a.grid_candidates) && a.grid_candidates.length >= 2);
+      const hasGrid = Boolean(!isVid && Array.isArray(a.grid_candidates) && a.grid_candidates.length >= 2 && !a.fk_steering);
       if (isVid) {
         view.innerHTML = `<video src="${esc(a.url)}" poster="${esc(a.poster_url || '')}" controls autoplay loop playsinline></video>`;
       } else if (hasGrid && !state.compareSplit) {
@@ -312,8 +403,8 @@
         )).join('')}</div>`;
       } else if (hasCompare && state.compareSplit) {
         const pct = Math.max(5, Math.min(95, Number(state.comparePct || 50)));
-        const beforeLbl = a.cascade_4b_6b ? '4B DRAFT' : 'RAW VAE';
-        const afterLbl = a.cascade_4b_6b ? '6B 1024px CASCADE' : ((a.optics && a.optics.preset) ? String(a.optics.preset).toUpperCase() : 'OPTICS');
+        const beforeLbl = a.fk_steering ? 'FK 2-STEP SEED' : (a.canvasdrift ? '1K BASE' : (a.fourier_split ? 'PHASE 1 GEO' : (a.cascade_4b_6b ? '4B DRAFT' : 'RAW VAE')));
+        const afterLbl = a.fk_steering ? 'FK POLISHED' : (a.canvasdrift ? 'CANVASDRIFT 2K' : (a.fourier_split ? 'RES_2S TAIL' : (a.cascade_4b_6b ? '6B 1024px' : ((a.optics && a.optics.preset) ? String(a.optics.preset).toUpperCase() : 'OPTICS'))));
         view.innerHTML =
           `<div class="im-compare-wrap" id="imCompareWrap">` +
             `<img src="${esc(a.url)}" alt="After" />` +
@@ -329,11 +420,15 @@
         const sec = a.total_ms ? `${(Number(a.total_ms) / 1000).toFixed(2)}s` : '--';
         const pt = shortPackTag(a.pack_id, a);
         const optPill = (a.optics && a.optics.applied) ? `<span class="im-pill optics">${esc(String(a.optics.preset || 'optics').toUpperCase())}</span> ` : '';
+        const fkPill = a.fk_steering ? `<span class="im-pill hot" title="Feynman-Kac SMC Golden-Noise Curvature Steering">FK G=${Number(a.fk_steering.winner_gibbs || 0).toFixed(2)} ESS=${Number(a.fk_steering.ess || 0).toFixed(1)}</span> ` : '';
+        const cdPill = (a.canvasdrift && a.canvasdrift.seam_audit) ? `<span class="im-pill neural" title="CanvasDrift Hann Seam Audit">H1_seam=${Number(a.canvasdrift.seam_audit.seam_h1_energy || 0).toFixed(3)}</span> ` : '';
         const brk = (a.gen_ms != null)
           ? ` (Dir ${(Number(a.director_ms || 0) / 1000).toFixed(1)}s · Diff ${(Number(a.gen_ms || 0) / 1000).toFixed(1)}s${a.upscale_ms ? ' · Up ' + (Number(a.upscale_ms) / 1000).toFixed(1) + 's' : ''})`
           : '';
         meta.innerHTML =
           `<span class="im-pill ${pt.cls}">${esc(pt.label)}</span> ` +
+          fkPill +
+          cdPill +
           optPill +
           `${formatCriticPill(a.visual_critic, a.semantic_critic)} ` +
           `<span>${esc(a.width || '?')}x${esc(a.height || '?')} | ${esc(sec)}${esc(brk)} | seed=${esc(a.seed ?? '-')}</span>`;
@@ -344,16 +439,19 @@
           `<button class="im-btn sm" data-act="edit-asset" data-id="${esc(a.id)}">Edit</button>` +
           (isVid && a.last_frame_filename ? `<button class="im-btn sm" data-act="extend-asset" data-id="${esc(a.id)}">Extend Shot</button>` : '') +
           (!isVid ? `<button class="im-btn sm im-hero" data-act="cascade-evolve" data-id="${esc(a.id)}" title="Cross-Species 4B->6B 1024px Leica polish">Cascade 1024</button>` : '') +
+          (!isVid ? `<button class="im-btn sm neural" data-act="canvasdrift-2k" data-id="${esc(a.id)}" title="CanvasDrift Native 2K Cross-Scale Tiled Refinement (Hann blend + Sheaf H1 seam audit)">CanvasDrift 2K</button>` : '') +
           (!isVid ? `<button class="im-btn sm neural" data-act="upscale-asset" data-scale="2" data-engine="neural" data-id="${esc(a.id)}" title="4x-UltraSharp Neural supersampled to crisp 2x">Neural 2x</button>` : '') +
-          (!isVid ? `<button class="im-btn sm optics" data-act="apply-optics" data-preset="cinema_35mm" data-id="${esc(a.id)}" title="174ms CPU Physical 35mm Film Halation + ACES + Grain (0 MB VRAM)">35mm Optics</button>` : '') +
-          (!isVid ? `<button class="im-btn sm optics" data-act="apply-optics" data-preset="anamorphic" data-id="${esc(a.id)}" title="174ms CPU Anamorphic Sci-Fi Bloom + Film Grade (0 MB VRAM)">Anamorphic</button>` : '') +
-          (hasCompare ? `<button class="im-btn sm ${state.compareSplit ? 'active' : ''}" data-act="toggle-compare" title="Drag curtain to compare Raw/Draft vs Optics/Cascade">${state.compareSplit ? 'Exit Split' : 'Compare Split'}</button>` : '') +
+          (!isVid ? `<button class="im-btn sm optics" data-act="apply-optics" data-preset="cinema_35mm" data-id="${esc(a.id)}" title="174ms CPU Physical 35mm Film Halation + SPA + ACES + Grain (0 MB VRAM)">35mm Optics</button>` : '') +
+          (!isVid ? `<button class="im-btn sm optics" data-act="apply-optics" data-preset="anamorphic" data-id="${esc(a.id)}" title="174ms CPU Anamorphic Sci-Fi Bloom + SPA + Film Grade (0 MB VRAM)">Anamorphic</button>` : '') +
+          (hasCompare ? `<button class="im-btn sm ${state.compareSplit ? 'active' : ''}" data-act="toggle-compare" title="Drag curtain to compare Before vs After">${state.compareSplit ? 'Exit Split' : 'Compare Split'}</button>` : '') +
           `<button class="im-btn sm" data-act="variation-asset" data-id="${esc(a.id)}">Variation</button>` +
           `<button class="im-btn sm" data-act="pin-cast" data-id="${esc(a.id)}">Pin Cast</button>` +
         `</div>` +
         `<div class="im-action-group">` +
+          (!isVid ? `<button class="im-btn sm" data-act="bandit-fb" data-sig="thumbs_up" data-id="${esc(a.id)}" title="Teach Organ 64 Visual Bandit this strategy worked great">+1 Good</button>` : '') +
+          (!isVid ? `<button class="im-btn sm" data-act="bandit-fb" data-sig="thumbs_down" data-id="${esc(a.id)}" title="Teach Organ 64 Visual Bandit to adjust strategy">-1 Off</button>` : '') +
           (!state.standalone ? `<button class="im-btn sm" data-act="send-to-chat" data-id="${esc(a.id)}">Chat</button>` : '') +
-          `<a class="im-btn sm" href="${esc(a.url)}" download="${esc(a.filename || 'imagine')}" style="text-decoration:none">Download</a>` +
+          `<a class="im-btn sm" data-act="track-dl" data-id="${esc(a.id)}" href="${esc(a.url)}" download="${esc(a.filename || 'imagine')}" style="text-decoration:none">Download</a>` +
           `<button class="im-btn sm" data-act="delete-asset" data-id="${esc(a.id)}" style="color:#fda4af">Delete</button>` +
         `</div>`;
       return;
@@ -469,7 +567,13 @@
     }
     if (hs) {
       hs.className = 'im-pill ' + (resH.running ? 'im-hero' : '');
-      hs.textContent = resH.running ? `Slot B HOT (${resH.active_pack_id})` : (sn.arbiter && sn.arbiter.dual_hot_enabled ? 'Dual-Hot Ready' : 'Single-Slot Eco');
+      hs.textContent = resH.running ? `Slot B HOT (${resH.active_pack_id}${resH.tae_preview_active ? '+TAE' : ''})` : (sn.arbiter && sn.arbiter.dual_hot_enabled ? 'Dual-Hot Ready' : 'Single-Slot Eco');
+    }
+    const bp = document.getElementById('imBanditPill');
+    if (bp && sn.visual_bandit) {
+      const nUp = Number(sn.visual_bandit.total_updates || 0);
+      bp.className = 'im-pill ' + (nUp >= 8 ? 'hot' : '');
+      bp.textContent = `O64 Bandit: ${nUp}`;
     }
     if (nsr) {
       nsr.className = 'im-pill ' + ((sn.taew22_ready || sn.realism_lora_ready) ? 'neural' : '');
@@ -597,10 +701,17 @@
     state.generating = true;
     state.progressPct = 6;
     state.livePreviewUrl = '';
+    state.livePreviewStep = 0;
+    state.livePreviewTotal = 0;
+    state.livePreviewMode = 'TAE';
+    state.liveDeltaK = null;
+    state.liveCriticText = '';
     state.liveGridItems = [];
+    state.liveFkParticles = [];
+    state.liveFkCollapsed = false;
     state.compareSplit = false;
     state.activePipeStage = 'director';
-    state.phaseText = 'Starting Organ 69 synthesis...';
+    state.phaseText = 'Starting Organ 69 Cybernetic Photonics synthesis...';
     const btn = document.getElementById('imRunBtn');
     if (btn) { btn.className = 'im-btn danger'; btn.textContent = 'CANCEL'; }
     renderStage();
@@ -636,20 +747,40 @@
           state.phaseText = `${data.stage || 'Denoising'} step ${data.step}/${data.total_steps} (${data.elapsed_s || 0}s)...`;
           emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', pack: data.pack_id, step: data.step, total_steps: data.total_steps });
           renderStage();
+        } else if (ev === 'fk_particle' && data.particle) {
+          state.liveFkParticles.push(data.particle);
+          state.livePreviewUrl = '';
+          state.progressPct = Math.round(16 + (Number(data.completed || 0) / Math.max(1, Number(data.total || 4))) * 34);
+          state.phaseText = `Feynman-Kac SMC: Particle ${data.completed}/${data.total} (G=${Number(data.particle.gibbs_reward || 0).toFixed(2)}, k=${Number(data.particle.curvature_kappa || 0).toFixed(2)})...`;
+          renderStage();
+        } else if (ev === 'fk_collapse' && data.fk) {
+          state.liveFkParticles = data.fk.particles || state.liveFkParticles;
+          state.liveFkCollapsed = true;
+          state.progressPct = 54;
+          state.phaseText = data.detail || `Feynman-Kac Collapse: Seed ${data.fk.winner_seed} won -> polishing winner!`;
+          renderStage();
         } else if (ev === 'grid_item' && data.candidate) {
           state.liveGridItems.push(data.candidate);
           state.phaseText = `4-Up Grid: ${data.completed}/${data.total} candidates scored by 0-MB-VRAM Critic...`;
           renderStage();
         } else if (ev === 'preview' && data.preview_b64) {
           state.livePreviewUrl = data.preview_b64;
+          state.livePreviewStep = Number(data.step || 0);
+          state.livePreviewTotal = Number(data.total_steps || 0);
+          state.livePreviewMode = String(data.preview_mode || 'TAE').toUpperCase();
+          state.liveDeltaK = data.delta_k != null ? data.delta_k : (data.critic ? data.critic.delta_k : null);
           if (data.critic && data.critic.ok) {
-            state.phaseText = `Step ${data.step}/${data.total_steps} (${data.elapsed_s || 0}s) · Visual Critic Q=${data.critic.quality_score} H1=${data.critic.sheaf_h1_vis} (${data.critic.smell_verdict})`;
+            state.liveCriticText = `Q=${data.critic.quality_score} · H1=${data.critic.sheaf_h1_vis}`;
+            const dStr = state.liveDeltaK != null ? ` · Delta_k=${Number(state.liveDeltaK).toFixed(3)}` : '';
+            state.phaseText = `Step ${data.step}/${data.total_steps} (${data.elapsed_s || 0}s${dStr}) · Visual Critic Q=${data.critic.quality_score} H1=${data.critic.sheaf_h1_vis}`;
           }
           renderStage();
         } else if (ev === 'complete' && data.asset) {
           state.selectedAsset = data.asset;
           state.livePreviewUrl = '';
           state.liveGridItems = [];
+          state.liveFkParticles = [];
+          state.liveFkCollapsed = false;
           state.compareSplit = false;
           state.progressPct = 100;
           state.activePipeStage = 'seal';
@@ -863,6 +994,65 @@
       } else if (act === 'toggle-compare') {
         state.compareSplit = !state.compareSplit;
         renderStage();
+      } else if (act === 'toggle-stage-expand') {
+        state.stageExpanded = !state.stageExpanded;
+        renderStage();
+      } else if (act === 'bandit-fb') {
+        const sig = el.dataset.sig || 'thumbs_up';
+        const r = await fetch('/api/imagine/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ asset_id: aid, signal: sig }),
+        });
+        const d = await r.json();
+        if (d.ok) {
+          state.phaseText = `Visual Organ 64 Bandit updated (${d.arm_id}: ${d.pulls} pulls, mean=${d.mean_reward}).`;
+          await refreshAll();
+        }
+      } else if (act === 'track-dl') {
+        fetch('/api/imagine/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ asset_id: aid, signal: 'download' }),
+        }).catch(() => {});
+      } else if (act === 'canvasdrift-2k') {
+        state.generating = true;
+        state.progressPct = 10;
+        state.livePreviewUrl = '';
+        state.activePipeStage = 'post';
+        state.phaseText = 'CanvasDrift Native 2K: Initializing cross-scale Hann tiling...';
+        renderStage();
+        renderPipelineGraph();
+        try {
+          const resp = await fetch('/api/imagine/canvasdrift', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ asset_id: aid, scale: 2, strength: 0.28, session_id: getSessionId() }),
+          });
+          await readSSE(resp, (evName, data) => {
+            if (evName === 'phase') {
+              state.phaseText = data.detail || 'CanvasDrift refining tiles...';
+              renderStage();
+            } else if (evName === 'progress') {
+              const pct = data.total_steps ? Math.round(14 + (Number(data.step || 0) / Number(data.total_steps)) * 82) : 50;
+              state.progressPct = pct;
+              state.phaseText = `CanvasDrift Native 2K: Tile ${data.step}/${data.total_steps} (${data.elapsed_s || 0}s)...`;
+              renderStage();
+            } else if (evName === 'complete' && data.asset) {
+              state.selectedAsset = data.asset;
+              state.compareSplit = true;
+              state.comparePct = 50;
+              state.progressPct = 100;
+              const sh1 = data.asset.canvasdrift && data.asset.canvasdrift.seam_audit ? data.asset.canvasdrift.seam_audit.seam_h1_energy : 0;
+              state.phaseText = `CanvasDrift ${data.asset.width}x${data.asset.height} sealed (H1_seam=${sh1}). Drag slider to inspect 2K micro-detail!`;
+            } else if (evName === 'error') {
+              state.phaseText = `CanvasDrift error: ${data.error || 'failed'}`;
+            }
+          });
+        } finally {
+          state.generating = false;
+          await refreshAll();
+        }
       } else if (act === 'apply-optics') {
         const preset = el.dataset.preset || 'cinema_35mm';
         state.phaseText = `Applying ${preset} Physical Camera Optics (0 MB GPU VRAM, ~174ms)...`;
@@ -1184,16 +1374,36 @@
       if (wrapEl) {
         let im = wrapEl.querySelector('img');
         if (!im) {
-          wrapEl.innerHTML = '<div class="im-buf-scan"></div><img alt="Live denoising preview" />';
+          wrapEl.innerHTML =
+            `<div class="im-live-hud-top">` +
+              `<span class="im-live-badge im-buf-step-pill"><span class="im-live-dot"></span><span>LIVE</span></span>` +
+              `<span class="im-live-badge im-buf-met-pill" style="border-color:rgba(56,189,248,0.45);color:#bae6fd">TAE</span>` +
+            `</div>` +
+            `<div class="im-buf-scan"></div>` +
+            `<img alt="Live denoising preview" />`;
           im = wrapEl.querySelector('img');
         }
         if (im) im.src = payload.preview_b64;
+        const sp = wrapEl.querySelector('.im-buf-step-pill');
+        const mp = wrapEl.querySelector('.im-buf-met-pill');
+        const stNum = Number(payload.step || 0);
+        const totNum = Number(payload.total_steps || 4);
+        if (sp) sp.innerHTML = `<span class="im-live-dot"></span><span>LIVE ${esc(String(payload.preview_mode || 'TAE').toUpperCase())} · ${stNum}/${totNum}</span>`;
+        const dk = payload.delta_k != null ? payload.delta_k : (payload.critic ? payload.critic.delta_k : null);
+        if (mp) {
+          const vc = payload.critic;
+          const mBits = [];
+          if (dk != null) mBits.push(`Delta_k=${Number(dk).toFixed(3)}`);
+          if (vc && vc.ok) mBits.push(`Q=${vc.quality_score} H1=${vc.sheaf_h1_vis}`);
+          mp.textContent = mBits.length ? mBits.join(' · ') : 'Streaming...';
+        }
       }
       const st = Number(payload.step || 0);
       const tot = Number(payload.total_steps || 4);
       const vc = payload.critic;
+      const dk = payload.delta_k != null ? ` · Delta_k=${Number(payload.delta_k).toFixed(3)}` : '';
       const vcStr = (vc && vc.ok) ? ` · Q=${vc.quality_score} H1=${vc.sheaf_h1_vis}` : '';
-      if (titleEl) titleEl.textContent = `Organ 69 Visual Buffer · Step ${st}/${tot} (${payload.elapsed_s || 0}s${vcStr})`;
+      if (titleEl) titleEl.textContent = `Organ 69 Visual Buffer · Step ${st}/${tot} (${payload.elapsed_s || 0}s${dk}${vcStr})`;
       if (fillEl && tot > 0) fillEl.style.width = `${Math.min(88, Math.round(22 + (st / tot) * 66))}%`;
       _bufLivePreview = payload.preview_b64;
       _bufLiveLabel = `${st}/${tot}`;

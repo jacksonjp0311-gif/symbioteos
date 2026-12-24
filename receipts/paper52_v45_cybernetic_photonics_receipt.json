@@ -1,0 +1,82 @@
+{
+  "paper": "LII",
+  "version": "45.0.0",
+  "engine_version": "4.0.0",
+  "title": "SymbioteOS v45.0 (Imagine v4.0): Cybernetic Photonics",
+  "timestamp_utc": "2026-12-24T00:14:37Z",
+  "hardware": "ROG Flow Z13 (Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM / 64GB RAM, 50 TOPS XDNA 2 NPU)",
+  "benchmarks": {
+    "dual_hot_tae": {
+      "slot_a": "flux2_klein_turbo+TAEF2 (18792)",
+      "slot_b": "z_image_turbo_hero+TAEF1 (18793, 9.85 MB sha256=47a6c2bff850da04)",
+      "poll_interval_ms": 75,
+      "live_preview_steps_captured": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "double_buffered_crossfade": true,
+      "stage_zero_crop_verified": true,
+      "stage_box": "571x380.7",
+      "compare_img_box": "356.7x356.7"
+    },
+    "isotropic_2d_fft_rain_fix": {
+      "rain_troll_file": "img_1798061769_9c56f3.png",
+      "row_spike": 31.68,
+      "col_spike": 2.48,
+      "diag_spike": 0.38,
+      "iso_grid_spike": 4.95,
+      "aliasing_detected": false,
+      "score_before": 0.35,
+      "score_after": 0.909
+    },
+    "fourier_split_trajectory": {
+      "file": "img_1798071056_d61e14.png",
+      "resolution": "768x768",
+      "elapsed_s": 20.84,
+      "quality_score": 0.898,
+      "realism_score": 0.83,
+      "sheaf_h1_vis": 0.1436,
+      "conformal_pct": 86
+    },
+    "feynman_kac_smc_steering": {
+      "file": "img_1798071094_af2c9a.png",
+      "particles_evaluated": 4,
+      "winner_seed": 1464320186,
+      "winner_gibbs": 0.799,
+      "winner_weight": 0.31,
+      "ess": 3.92,
+      "resolution": "1536x1536",
+      "elapsed_s": 26.86,
+      "quality_score": 0.804,
+      "realism_score": 0.8,
+      "sheaf_h1_vis": 0.1723
+    },
+    "canvasdrift_native_2k": {
+      "file": "cd2x_1798070764_2dbd4.png",
+      "resolution": "2048x2048",
+      "seam_h1_energy": 0.0136,
+      "seamless_verified": true,
+      "optimized_tile_grid_2k": "2x2 (1088px, 128px Hann overlap)"
+    },
+    "visual_organ64_bandit": {
+      "algorithm": "LinUCB-16D",
+      "gpu_vram_mb": 0.0,
+      "live_updates_verified": 3
+    },
+    "opt_in_packs_sha256_verified": [
+      "qwen_image_2_1_turbo (Causal KV-Prefix Cache + Qwen3-VL-8B + VAE)",
+      "chroma1_radiance_pixel (Zero-VAE Pixel-Space Diffusion + T5-XXL)"
+    ],
+    "browser_audit": {
+      "console_errors": 0,
+      "failed_requests": 0
+    }
+  },
+  "ceilings": {
+    "server_py_lines": 2448,
+    "index_html_lines": 979
+  }
+}

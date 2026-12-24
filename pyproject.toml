@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "44.0.0"
-description = "SymbioteOS v44.0: Photonic Hyper-Engine (Imagine v3.0 Dual-Hot 64GB VRAM, bong_tangent + TaylorSeer/res_2s, 4B->6B Cascade, 14s Wan 2.2 TAEW2.2 Video, 174ms Physical Camera Optics, Visual Sheaf + FFT Aliasing Critic) & Living Organism Sanctuary."
+version = "45.0.0"
+description = "SymbioteOS v45.0: Cybernetic Photonics (Imagine v4.0 TAEF1/TAEF2 Live Emergence, Feynman-Kac SMC Steering, Fourier Split-Trajectory, CanvasDrift 2K/4K, Spectral Prior Alignment, Visual Organ 64 LinUCB Bandit, Qwen-Image-2.1 KV-Cache, Chroma1-Radiance Zero-VAE) & Living Organism Sanctuary."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

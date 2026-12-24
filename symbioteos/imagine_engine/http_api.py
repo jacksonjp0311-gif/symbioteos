@@ -143,6 +143,10 @@ def handle_imagine_get(handler: Any, imagine: ImagineEngine, path: str) -> bool:
             "count": len(imagine.gallery),
         })
         return True
+    if clean == "/api/imagine/bandit":
+        installed = {p["pack_id"] for p in imagine.registry.list_packs() if p["installed"]}
+        _send_json(handler, imagine.visual_bandit.snapshot(installed_packs=installed))
+        return True
     if clean.startswith("/api/imagine/provenance/"):
         aid = urllib.parse.unquote(clean[len("/api/imagine/provenance/"):]).strip()
         row = imagine.get_asset(aid)
@@ -269,6 +273,43 @@ def handle_imagine_post(handler: Any, imagine: ImagineEngine, path: str, body: d
             _send_json(handler, {"ok": True, "asset": meta})
         except Exception as exc:
             _send_json(handler, {"ok": False, "error": str(exc)}, 400)
+        return True
+
+    if clean == "/api/imagine/feedback":
+        try:
+            res = imagine.record_bandit_feedback(
+                str(body.get("asset_id") or ""),
+                signal=str(body.get("signal") or "positive"),
+                reward_override=body.get("reward"),
+            )
+            _send_json(handler, res)
+        except Exception as exc:
+            _send_json(handler, {"ok": False, "error": str(exc)}, 400)
+        return True
+
+    if clean == "/api/imagine/canvasdrift":
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        handler.send_header("Cache-Control", "no-cache")
+        handler.send_header("Connection", "close")
+        handler.send_header("X-Accel-Buffering", "no")
+        handler.end_headers()
+        handler.close_connection = True
+        try:
+            for ev in imagine.canvasdrift_asset_stream(
+                str(body.get("asset_id") or ""),
+                scale=int(body.get("scale") or 2),
+                strength=float(body.get("strength") or 0.28),
+                session_id=str(body.get("session_id") or "default"),
+            ):
+                _send_sse_line(handler, str(ev.get("event") or "progress"), ev)
+        except (BrokenPipeError, ConnectionResetError):
+            imagine.arbiter.cancel_active()
+        except Exception as exc:
+            try:
+                _send_sse_line(handler, "error", {"event": "error", "error": str(exc)})
+            except Exception:
+                pass
         return True
 
     if clean == "/api/imagine/upscale":

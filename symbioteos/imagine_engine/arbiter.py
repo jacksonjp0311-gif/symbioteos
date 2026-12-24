@@ -152,27 +152,32 @@ class ResidentSDServer:
             "--no-media-view",
             "--model-dir", str(self.registry.models_dir),
             "--diffusion-model", str(files["diffusion"]),
-            "--vae", str(files["vae"]),
             "--attn-type", "off,diffusion=flash",
             "--eager-load",
             "--conditioning-cache-size", "32",
             "--max-vram", str(self.max_vram_gb),
             "--weight-residency-ttl", "900",
         ]
+        if "vae" in files:
+            cmd.extend(["--vae", str(files["vae"])])
         if "llm" in files:
             cmd.extend(["--llm", str(files["llm"])])
         if "t5xxl" in files:
             cmd.extend(["--t5xxl", str(files["t5xxl"])])
         if spec.vae_format and spec.vae_format != "auto":
             cmd.extend(["--vae-format", spec.vae_format])
+        if pack_id == "qwen_image_2_1_turbo":
+            # Grok Breakthrough #1: Native Hybrid Causal KV-Prefix Cache (>4x-6x multi-ref edit speedup)
+            cmd.extend(["--model-args", "qwen_image_2_1_prefix_cache=true"])
         if self.registry.upscalers_dir.is_dir():
             cmd.extend(["--hires-upscalers-dir", str(self.registry.upscalers_dir)])
         if self.registry.loras_dir.is_dir():
             cmd.extend(["--lora-model-dir", str(self.registry.loras_dir), "--lora-apply-mode", "forward"])
-        # Attach TAEF2 Tiny AutoEncoder for crisp full-color live previews on FLUX.2 packs (zero final VAE loss!)
+        # Attach Tiny AutoEncoders for crisp full-color real-time live previews on BOTH Dual-Hot slots
+        # (TAEF2 for 32-ch FLUX.2 Slot A, TAEF1 for 16-ch FLUX/Z-Image Slot B; zero final VAE quality loss!)
         self.tae_loaded = False
-        if spec.vae_format == "flux2":
-            tae_p = self.registry.find_tae_model("flux2")
+        if spec.vae_format in ("flux2", "flux"):
+            tae_p = self.registry.find_tae_model(spec.vae_format)
             if tae_p is not None:
                 cmd.extend(["--tae", str(tae_p), "--taesd-preview-only"])
                 self.tae_loaded = True
@@ -280,6 +285,8 @@ class ResidentSDServer:
         cache_mode: str = "",
         cache_option: str = "",
         flow_shift: float | None = None,
+        custom_sigmas: list[float] | None = None,
+        preset_sigmas: str = "",
         extra_sample_args: str = "",
         loras: list[dict[str, Any]] | None = None,
         ref_images_b64: list[str] | None = None,
@@ -298,7 +305,8 @@ class ResidentSDServer:
         """
         Execute native async `POST /sdcpp/v1/img_gen` on the hot Vulkan/ROCm `sd-server.exe`,
         supporting bong_tangent schedulers, TaylorSeer/Spectrum forecasting, res_2s solvers,
-        APG guidance, Realism LoRAs, TAEF2 crisp live previews, multi-ref editing, and safe Hires Fix.
+        rollout-optimal custom sigmas, APG guidance, Realism LoRAs, TAEF1/TAEF2 crisp live
+        previews at 75ms poll cadence, multi-ref KV-cached editing, and safe Hires Fix.
         """
         eff_preview = preview_mode
         if eff_preview == "proj" and self.tae_loaded:
@@ -311,7 +319,11 @@ class ResidentSDServer:
             "sample_method": sampler or "euler",
             "guidance": {"txt_cfg": float(cfg_scale)},
         }
-        if scheduler and scheduler != "default":
+        if custom_sigmas:
+            sample_params["custom_sigmas"] = [float(s) for s in custom_sigmas]
+        elif preset_sigmas:
+            sample_params["preset_sigmas"] = str(preset_sigmas)
+        elif scheduler and scheduler != "default":
             sample_params["scheduler"] = str(scheduler)
         if flow_shift is not None and float(flow_shift) > 0.0:
             sample_params["flow_shift"] = float(flow_shift)
@@ -403,14 +415,16 @@ class ResidentSDServer:
                     pv_pass = int(pv.get("pass") or p_pass)
                     pv_step = int(pv.get("step") or comp)
                     pv_tot = int(pv.get("total_steps") or steps)
-                    if (pv_pass, pv_step) != last_prev_key:
-                        last_prev_key = (pv_pass, pv_step)
-                        raw_b64 = str(pv["b64_json"]).split(",", 1)[-1]
+                    raw_b64 = str(pv["b64_json"]).split(",", 1)[-1]
+                    prev_sig = (pv_pass, pv_step, len(raw_b64))
+                    if prev_sig != last_prev_key:
+                        last_prev_key = prev_sig
                         yield {
                             "event": "preview",
                             "pass": pv_pass,
                             "step": pv_step,
                             "total_steps": pv_tot,
+                            "preview_mode": eff_preview,
                             "preview_b64": "data:image/png;base64," + raw_b64,
                             "elapsed_s": elapsed_s,
                         }
@@ -435,7 +449,7 @@ class ResidentSDServer:
                         yield {"event": "cancelled", "job_id": job_id}
                         return
                     raise RuntimeError(f"sd-server async job failed: {pj.get('error') or 'unknown error'}")
-                time.sleep(0.22)
+                time.sleep(0.075)
             self.cancel_job(job_id)
             raise TimeoutError(f"sd-server async job {job_id} timed out after {timeout_s}s")
         finally:

@@ -1,0 +1,57 @@
+# Symbiote Imagine v4.0 Clean-Room DGL Graph: Fourier Split-Trajectory Solver
+# ===========================================================================
+# Spectral-dynamics split solver leveraging native stable-diffusion.cpp DGL:
+#   Phase 1 (High-Noise Global Geometry, sigma in [1.0, 0.42]):
+#     Fast 1st-order Euler + bong_tangent non-uniform schedule (zero LoRA tax).
+#   Phase 2 (Low-Noise Micro-Texture Tail, sigma in [0.42, 0.0]):
+#     Switches predictor cleanly via switch_predictor + sample(..., finish=false)
+#     into 2nd-order exponential integrator res_2s + Realism LoRA ONLY for the
+#     high-frequency detail tail (skin pores, wet moss, specular droplets).
+#
+# Strictly clean-room. Zero pickle weights. Zero AI dashes.
+
+var {
+    model_path = "z_image_turbo-Q8_0.gguf"
+    llm_path = "Qwen3-4B-Q4_K_M.gguf"
+    vae_path = "ae.safetensors"
+    realism_lora = "loras/z_image_turbo_realism_lora.safetensors"
+    prompt = ""
+    negative_prompt = ""
+    width = 1024
+    height = 1024
+    seed = 42
+    total_steps = 6
+    split_index = 4
+    output_path = "fourier_split_out.png"
+}
+
+fn main() {
+    text = load_text_encoder(llm = llm_path)
+    model = load_diffusion_model(model_path)
+    vae = load_vae(vae_path)
+
+    cond_base = encode_prompt(text, prompt, width = width, height = height)
+    cond_real = encode_prompt(text, "Realism, " + prompt, width = width, height = height)
+
+    sigmas_all = make_sigmas(model, steps = total_steps, scheduler = "bong_tangent")
+    sigmas_hi = sigmas_all[0 : split_index + 1]
+    sigmas_lo = sigmas_all[split_index : total_steps + 1]
+
+    rng = make_rng("cuda", seed = seed)
+    base = empty_latent(vae, width = width, height = height)
+    x_init = add_noise(predictor(model, cond_base), base, tensor::randn_like(base, rng = rng), sigma = sigmas_hi[0])
+
+    # Phase 1: High-noise global composition & silhouette lock (fast 1st-order euler)
+    pred_hi = predictor(model, cond_base)
+    x_mid = sample(x_init, sigmas_hi, predict = pred_hi, method = "euler", rng = rng, finish = false)
+
+    # Phase 2: Low-noise micro-texture synthesis (2nd-order res_2s + Realism LoRA)
+    loras = load_loras([{path = realism_lora, multiplier = 0.65}])
+    model_real = apply_loras(model, loras)
+    pred_lo = switch_predictor(pred_hi, model = model_real, condition = cond_real)
+    x_final = sample(x_mid, sigmas_lo, predict = pred_lo, method = "res_2s", rng = rng, finish = true)
+
+    image = vae_decode(vae, dit_to_vae_latents(vae, x_final))
+    saved = image::save(output_path, image)
+    return {output_path = saved, split_index = split_index}
+}

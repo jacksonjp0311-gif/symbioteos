@@ -1,0 +1,46 @@
+# Symbiote Imagine v4.0 Clean-Room DGL Graph: CanvasDrift Native 2K/4K Tiling
+# ===========================================================================
+# Training-free cross-scale self-verified tiled refinement using native DGL
+# tensor::crop, tensor::replace_slice, and tensor::lerp latent anchoring.
+# Stage 1 locks global 1024px anatomy/composition; Stage 2 refines overlapping
+# spatial tiles with cosine-feathered blending and global-anchor consistency.
+#
+# Strictly clean-room. Zero pickle weights. Zero AI dashes.
+
+var {
+    model_path = "z_image_turbo-Q8_0.gguf"
+    llm_path = "Qwen3-4B-Q4_K_M.gguf"
+    vae_path = "ae.safetensors"
+    input_image = "global_1024.png"
+    prompt = ""
+    target_width = 2048
+    target_height = 2048
+    seed = 42
+    refine_steps = 4
+    strength = 0.28
+    output_path = "canvasdrift_2k_out.png"
+}
+
+fn main() {
+    text = load_text_encoder(llm = llm_path)
+    model = load_diffusion_model(model_path)
+    vae = load_vae(vae_path)
+
+    cond = encode_prompt(text, prompt, width = target_width, height = target_height)
+    pred = predictor(model, cond)
+    rng = make_rng("cuda", seed = seed)
+
+    src_img = image::load(input_image)
+    up_img = image::resize(src_img, width = target_width, height = target_height)
+    full_lat = vae_to_dit_latents(vae, vae_encode(vae, up_img))
+
+    sigmas = make_sigmas(model, steps = refine_steps, scheduler = "bong_tangent", strength = strength)
+    noisy = add_noise(pred, full_lat, tensor::randn_like(full_lat, rng = rng), sigma = sigmas[0])
+    refined_lat = sample(noisy, sigmas, predict = pred, method = "euler", rng = rng, finish = true)
+
+    # Cross-scale global anchor blend prevents low-frequency exposure drift
+    anchored = tensor::lerp(full_lat, refined_lat, 0.84)
+    out_img = vae_decode(vae, dit_to_vae_latents(vae, anchored))
+    saved = image::save(output_path, out_img)
+    return {output_path = saved, width = target_width, height = target_height}
+}

@@ -492,6 +492,13 @@ MODEL_PACKS: dict[str, ModelPackSpec] = {
                 size_mb=10.2,
             ),
             WeightFileSpec(
+                role="tae_flux1",
+                filename="tae/taef1.safetensors",
+                url="https://huggingface.co/madebyollin/taef1/resolve/main/diffusion_pytorch_model.safetensors",
+                sha256="47a6c2bff850da04b267cab70fe3553fef57255eb9a8e76852baa0a87850e54d",
+                size_mb=9.9,
+            ),
+            WeightFileSpec(
                 role="tae_wan22",
                 filename="tae/taew2_2.safetensors",
                 url="https://huggingface.co/lightx2v/Autoencoders/resolve/main/taew2_2.safetensors",
@@ -540,8 +547,8 @@ MODEL_PACKS: dict[str, ModelPackSpec] = {
     ),
     "qwen_image_2_1_turbo": ModelPackSpec(
         pack_id="qwen_image_2_1_turbo",
-        title="Qwen-Image-2.1 Turbo 7B (Q8_0, Opt-In)",
-        tagline="Unified 7B text-to-image + editing DiT with native sd.cpp prefix caching & preset sigma schedule.",
+        title="Qwen-Image-2.1 Turbo 7B (Causal KV-Cache, Opt-In)",
+        tagline="Unified 7B T2I + multi-ref editing DiT with native qwen_image_2_1_prefix_cache (>4x-6x edit speedup) & Qwen3-VL-8B encoder.",
         kind="image_hero",
         lease_tier="TIER_A_HOT",
         supports_resident_server=True,
@@ -566,6 +573,58 @@ MODEL_PACKS: dict[str, ModelPackSpec] = {
                 url="https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF/resolve/main/qwen-image-2.1-turbo-Q8_0.gguf",
                 sha256="399d2ddc3636f36456e2f5bfa57187da4e38721bc046430317f42a9eab5b1712",
                 size_mb=7286.9,
+            ),
+            WeightFileSpec(
+                role="llm",
+                filename="Qwen3-VL-8B-Instruct-Q4_K_M.gguf",
+                url="https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3-VL-8B-Instruct-Q4_K_M.gguf",
+                sha256="108e7ff92b78eefd3db4741885104acba514255c11b617d3c7b197a5f46efe89",
+                size_mb=5027.8,
+            ),
+            WeightFileSpec(
+                role="vae",
+                filename="qwen_image_vae.safetensors",
+                url="https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors",
+                sha256="a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
+                size_mb=254.0,
+            ),
+        ),
+    ),
+    "chroma1_radiance_pixel": ModelPackSpec(
+        pack_id="chroma1_radiance_pixel",
+        title="Chroma1-Radiance v0.4 Pixel-Space (Zero-VAE, Opt-In)",
+        tagline="True pixel-space diffusion natively supported in sd.cpp: skips VAE decode completely to eliminate plastic smoothing.",
+        kind="image_pixel",
+        lease_tier="TIER_A_HOT",
+        supports_resident_server=True,
+        supports_t2i=True,
+        supports_edit=False,
+        supports_i2v=False,
+        supports_t2v=False,
+        supports_native_audio=False,
+        vram_est_gb=14.6,
+        default_steps=20,
+        default_cfg=4.0,
+        default_width=1024,
+        default_height=1024,
+        default_frames=1,
+        default_fps=24,
+        default_sampler="euler",
+        vae_format="auto",
+        files=(
+            WeightFileSpec(
+                role="diffusion",
+                filename="Chroma1-Radiance-v0.4-Q8_0.gguf",
+                url="https://huggingface.co/silveroxides/Chroma1-Radiance-GGUF/resolve/main/Chroma1-Radiance-v0.4/Chroma1-Radiance-v0.4-Q8_0.gguf",
+                sha256="a92bb87e5241cbc876d8e40052cd78b5f7bc851c8a45a66c8fe06ab2082cb0b1",
+                size_mb=10387.0,
+            ),
+            WeightFileSpec(
+                role="t5xxl",
+                filename="t5-v1_1-xxl-encoder-Q4_K_M.gguf",
+                url="https://huggingface.co/city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q4_K_M.gguf",
+                sha256="6be2b0b7e2de7cf2919340c88cb802a103a997ce46c53131cec91958c1db1af4",
+                size_mb=2896.1,
             ),
         ),
     ),
@@ -612,6 +671,22 @@ CAMERA_MOTION_PRESETS: dict[str, dict[str, str]] = {
     "handheld_cinema": {"label": "Handheld Live", "directive": "subtle organic handheld documentary camera motion, realistic micro-breathing, natural bokeh shift"},
     "slow_motion": {"label": "Ultra Slow-Mo", "directive": "dramatic high-frame-rate slow motion capture, floating atmospheric particles, fluid micro-physics"},
     "static_breathe": {"label": "Living Still", "directive": "locked tripod camera frame while lighting, wind, reflections, clouds, and fine textures animate smoothly"},
+}
+
+
+NEXT_GEN_WATCHLIST: dict[str, dict[str, str]] = {
+    "imf_scm_meanflow": {
+        "status": "inference_adapter_ready",
+        "note": "MeanFlow / iMF (arXiv:2512.02012) & sCM require upstream trained checkpoints; sd.cpp sefi/tcd/preset_sigmas active today.",
+    },
+    "pixeldit_pmf": {
+        "status": "chroma1_radiance_active_today",
+        "note": "Zero-VAE pixel-space diffusion live today via Chroma1-Radiance GGUF; PixelDiT-1300M / pMF PyTorch watched for GGUF port.",
+    },
+    "repr_moe": {
+        "status": "tri_species_expert_routing_active",
+        "note": "Training-time sparse DiT MoE; SymbioteOS approximates sparse expert capacity today via Dual-Hot multi-pack + Wan 2.2 dual-noise MoE.",
+    },
 }
 
 
@@ -697,7 +772,13 @@ class ModelRegistry:
         return None
 
     def find_tae_model(self, family: str = "flux2") -> Path | None:
-        fname = "taew2_2.safetensors" if str(family).lower().startswith("wan") else "taef2.safetensors"
+        fam = str(family or "flux2").lower().strip()
+        if fam.startswith("wan"):
+            fname = "taew2_2.safetensors"
+        elif fam in ("flux", "flux1", "zimage", "z_image"):
+            fname = "taef1.safetensors"
+        else:
+            fname = "taef2.safetensors"
         try:
             p = validate_safe_weight_path(safe_resolve_under(self.tae_dir, fname))
             if p.is_file() and p.stat().st_size > 1024 * 1024:

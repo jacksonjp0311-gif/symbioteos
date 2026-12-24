@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbiote-imagine"
-version = "3.0.0"
+version = "4.0.0"
 description = "Clean-room, zero-pickle, ultra-fast local neural image, multi-ref edit, and video synthesis studio (Vulkan/ROCm/CUDA/Metal + Physical Camera Optics + Visual Sheaf Critic)"
 readme = "README.md"
 requires-python = ">=3.10"

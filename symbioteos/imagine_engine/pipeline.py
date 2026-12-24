@@ -31,7 +31,14 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .arbiter import GPUHostAdapter, ImagineGPUArbiter
-from .models import CAMERA_MOTION_PRESETS, MODEL_PACKS, ModelRegistry, default_data_root
+from .canvasdrift import run_canvasdrift_tiling
+from .feynman_kac import (
+    boltzmann_resample_particles,
+    compute_trajectory_curvature,
+    evaluate_gibbs_potential,
+    generate_particle_seeds,
+)
+from .models import CAMERA_MOTION_PRESETS, MODEL_PACKS, NEXT_GEN_WATCHLIST, ModelRegistry, default_data_root
 from .optics import OPTICS_PRESETS, apply_optics_file
 from .router import AdaptiveRouteDecision, analyze_and_route, build_director_system_prompt
 from .security import (
@@ -43,7 +50,13 @@ from .security import (
     silent_subprocess_kwargs,
     vulkan_worker_env,
 )
-from .visual_critic import analyze_png_bytes, analyze_png_file, decode_image_via_ffmpeg
+from .visual_bandit import VisualOrgan64Bandit
+from .visual_critic import (
+    analyze_png_bytes,
+    analyze_png_file,
+    analyze_preview_step_fast,
+    decode_image_via_ffmpeg,
+)
 from .visual_semantic_critic import VisualSemanticCritic
 
 _STEP_RE = re.compile(r"(\d+)\s*/\s*(\d+)")
@@ -110,6 +123,7 @@ class ImagineEngine:
         self._session_last_asset: dict[str, str] = {}
         self.gallery: list[dict[str, Any]] = self._load_json(self._index_path, [])
         self.cast_slots: list[dict[str, Any]] = self._load_json(self._cast_path, [])
+        self.visual_bandit = VisualOrgan64Bandit(self.media_dir / "visual_bandit_o64.json")
 
     @staticmethod
     def _load_json(path: Path, default: Any) -> Any:
@@ -265,7 +279,10 @@ class ImagineEngine:
         base = str(raw_prompt or "").strip()
         style_hint = STYLE_PRESETS.get(style, "")
         cam_hint = CAMERA_MOTION_PRESETS.get(camera_motion, {}).get("directive", "") if mode in ("video", "i2v", "t2v", "animate", "cinema", "flf2v") else ""
-        neg_default = "blurry, low quality, deformed hands, extra limbs, fused fingers, watermark, garbled text, jpeg compression"
+        neg_default = (
+            "blurry, low quality, deformed hands, extra limbs, fused fingers, watermark, "
+            "artist signature, corner initials, text overlay, garbled text, jpeg compression"
+        )
 
         if use_llm_director and (not skip_llm) and self.arbiter.host.is_host_llm_running() and len(base) < 320:
             sys_p = build_director_system_prompt(mode=mode, focus=focus, camera_hint=cam_hint)
@@ -346,7 +363,6 @@ class ImagineEngine:
             str(sd_cli),
             "-M", "vid_gen" if is_vid else "img_gen",
             "--diffusion-model", str(files["diffusion"]),
-            "--vae", str(files["vae"]),
             "-p", prompt,
             "-W", str(_round_mult16(width)),
             "-H", str(_round_mult16(height)),
@@ -357,6 +373,10 @@ class ImagineEngine:
             "--attn-type", "off,diffusion=flash",
             "-o", str(output_path),
         ]
+        if "vae" in files:
+            cmd.extend(["--vae", str(files["vae"])])
+        if pack_id == "qwen_image_2_1_turbo":
+            cmd.extend(["--model-args", "qwen_image_2_1_prefix_cache=true", "--sigmas", "qwen-image-2.1-turbo"])
         if negative_prompt and float(cfg_scale) > 1.01:
             cmd.extend(["-n", negative_prompt])
         if "llm" in files:
@@ -609,7 +629,23 @@ class ImagineEngine:
         want_realism_lora = bool(req.get("realism_lora", route.use_realism_lora)) and has_real_lora and (not is_vid)
         want_cascade = bool(route.use_cascade or route_profile == "cascade") and (not is_vid) and ("z_image_turbo_hero" in installed_set) and ("flux2_klein_turbo" in installed_set)
         want_grid4 = bool(route.use_grid4 or route_profile == "grid4") and (not is_vid)
+        want_fk_steer = bool(route.use_fk_steer or route_profile == "fk_steer") and (not is_vid) and ("flux2_klein_turbo" in installed_set)
+        want_fourier_split = bool(route.use_fourier_split or route_profile == "fourier") and (not is_vid) and ("z_image_turbo_hero" in installed_set)
+        want_canvasdrift = bool(route.use_canvasdrift or route_profile == "canvasdrift") and (not is_vid)
+        preset_sigmas_arg = str(req.get("preset_sigmas") or route.recommended_preset_sigmas or "")
         want_vid_tae_fast = bool(is_vid and route.use_video_tae_fast and not bool(req.get("video_master_vae", False)))
+        bandit_rec = (
+            self.visual_bandit.recommend(
+                raw_prompt,
+                installed_packs=installed_set,
+                aspect=aspect,
+                style=style,
+                power_profile=str(gov_now.get("profile") or "AC_TURBO"),
+                has_refs=bool(ref_ids or req.get("init_asset_id")),
+            )
+            if not is_vid
+            else None
+        )
         video_frames = _clamp_video_frames(int(req.get("video_frames") or spec.default_frames))
         if caps.get("max_frames"):
             video_frames = min(video_frames, int(caps["max_frames"]))
@@ -705,6 +741,9 @@ class ImagineEngine:
             hires_upscaler_name = route.recommended_upscaler
         compare_before_filename: str | None = None
         grid_candidates_meta: list[dict[str, Any]] | None = None
+        fk_steering_meta: dict[str, Any] | None = None
+        canvasdrift_meta: dict[str, Any] | None = None
+        auto_reseeded_from: int | None = None
         vid_tae_path = self.registry.find_tae_model("wan22") if want_vid_tae_fast else None
 
         try:
@@ -715,7 +754,351 @@ class ImagineEngine:
             while not ev_queue.empty():
                 yield ev_queue.get_nowait()
 
-            if can_use_hot and want_grid4:
+            if can_use_hot and want_fk_steer:
+                # Breakthrough A: Feynman-Kac SMC Golden-Noise Curvature Steering!
+                # Phase 1: K=4 ultra-cheap 2-step prefix particles on Slot A -> Gibbs potential + curvature kappa_k
+                # Phase 2: Prune 3 weak seeds, promote ONLY the winning seed to full 1024px 6B (or 4B) polish!
+                k_particles = max(2, min(6, int(req.get("fk_particles") or 4)))
+                p_seeds = generate_particle_seeds(seed, k=k_particles)
+                srv_a = self.arbiter.get_resident_for_pack("flux2_klein_turbo")
+                srv_a.ensure_warm("flux2_klein_turbo")
+                yield {
+                    "event": "phase",
+                    "phase": "DENOISING",
+                    "engine": "feynman_kac_smc",
+                    "pack_id": "flux2_klein_turbo",
+                    "route_code": "FEYNMAN_KAC_SMC_STEER",
+                    "detail": f"Feynman-Kac SMC: Launching {k_particles} Golden-Noise 2-step particles on Slot A...",
+                    "step": 0,
+                    "total_steps": k_particles + 4,
+                }
+                particles: list[dict[str, Any]] = []
+                total_fk_ms = 0.0
+                for pi, p_seed in enumerate(p_seeds):
+                    if self.arbiter.is_cancelled():
+                        yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                        return
+                    lum_s1 = None
+                    lum_s2 = None
+                    p_png: bytes | None = None
+                    p_ms = 0.0
+                    for aev in srv_a.stream_async_img_gen(
+                        prompt=diffusion_prompt,
+                        negative_prompt=neg_prompt,
+                        width=512,
+                        height=512,
+                        steps=2,
+                        cfg_scale=1.0,
+                        seed=p_seed,
+                        sampler="euler",
+                        preview_mode="proj",
+                        cancel_check=self.arbiter.is_cancelled,
+                        on_job_id=lambda jid, _s=srv_a: self.arbiter.register_active_async_job(jid, _s),
+                    ):
+                        ak = aev.get("event")
+                        if ak == "cancelled":
+                            yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                            return
+                        if ak == "preview" and aev.get("preview_b64"):
+                            raw_pv = base64.b64decode(str(aev["preview_b64"]).split(",", 1)[-1])
+                            pv_fast = analyze_preview_step_fast(
+                                raw_pv,
+                                prev_lum=lum_s1,
+                                stage=f"fk_p{pi+1}_s{aev.get('step', 1)}",
+                                ffmpeg_path=self.registry.find_binary("ffmpeg.exe"),
+                            )
+                            if lum_s1 is None:
+                                lum_s1 = pv_fast.get("lum_grid")
+                            else:
+                                lum_s2 = pv_fast.get("lum_grid")
+                        elif ak == "png_bytes":
+                            p_png = aev["png_bytes"]
+                            p_ms = float(aev["gen_ms"])
+                    if not p_png:
+                        continue
+                    total_fk_ms += p_ms
+                    cname = f"{asset_id}_fk{pi + 1}.png"
+                    cpath = safe_resolve_under(self.media_dir, cname)
+                    cpath.write_bytes(p_png)
+                    ff_p = self.registry.find_binary("ffmpeg.exe")
+                    vc_p = analyze_png_file(cpath, stage="final", ffmpeg_path=ff_p)
+                    rgb_p = decode_image_via_ffmpeg(cpath, ff_p, side=128) if ff_p else None
+                    sc_p = self.semantic_critic.evaluate_rgb(rgb_p, prompt=raw_prompt, base_critic=vc_p) if rgb_p is not None else None
+                    if lum_s2 is None and rgb_p is not None:
+                        l_end = 0.2126 * rgb_p[:, :, 0] + 0.7152 * rgb_p[:, :, 1] + 0.0722 * rgb_p[:, :, 2]
+                        lum_s2 = (l_end[::2, ::2].astype(float) / 255.0)
+                    kappa = compute_trajectory_curvature(lum_s1, lum_s2)
+                    gibbs = evaluate_gibbs_potential(visual_critic=vc_p, semantic_critic=sc_p, curvature_kappa=kappa)
+                    prow = {
+                        "index": pi + 1,
+                        "seed": p_seed,
+                        "filename": cname,
+                        "url": f"/api/media/imagine/{cname}",
+                        "gen_ms": p_ms,
+                        "visual_critic": vc_p,
+                        "semantic_critic": sc_p,
+                        **gibbs,
+                    }
+                    particles.append(prow)
+                    yield {
+                        "event": "fk_particle",
+                        "particle": prow,
+                        "completed": pi + 1,
+                        "total": k_particles,
+                        "elapsed_s": round(time.perf_counter() - t0, 2),
+                    }
+                if not particles:
+                    yield {"event": "error", "error": "Feynman-Kac SMC produced no particles."}
+                    return
+                fk_res = boltzmann_resample_particles(particles, beta=8.0)
+                win_p = fk_res["winner"]
+                seed = int(win_p["seed"])
+                fk_steering_meta = {
+                    "particle_count": fk_res["particle_count"],
+                    "ess": fk_res["ess"],
+                    "beta": fk_res["beta"],
+                    "winner_seed": seed,
+                    "winner_gibbs": win_p["gibbs_reward"],
+                    "winner_kappa": win_p["curvature_kappa"],
+                    "winner_margin": fk_res["winner_margin"],
+                    "particles": fk_res["particles"],
+                }
+                grid_candidates_meta = fk_res["particles"]
+                compare_before_filename = str(win_p["filename"])
+                yield {
+                    "event": "fk_collapse",
+                    "fk": fk_steering_meta,
+                    "detail": (
+                        f"Feynman-Kac Collapse: Seed {seed} won (Gibbs={win_p['gibbs_reward']:.3f}, "
+                        f"w={win_p['boltzmann_weight']:.2f}, ESS={fk_res['ess']:.2f}, kappa={win_p['curvature_kappa']:.2f}) -> Polishing winner!"
+                    ),
+                    "elapsed_s": round(time.perf_counter() - t0, 2),
+                }
+
+                # Phase 2: Promote ONLY the winning Golden-Noise seed to full crisp finish!
+                win_draft_bytes = safe_resolve_under(self.media_dir, str(win_p["filename"])).read_bytes()
+                png_bytes = None
+                ms_win = 0.0
+                if "z_image_turbo_hero" in installed_set:
+                    srv_b = self.arbiter.get_resident_for_pack("z_image_turbo_hero")
+                    srv_b.ensure_warm("z_image_turbo_hero")
+                    target_side = max(768, min(1024, max(width, height)))
+                    yield {
+                        "event": "phase",
+                        "phase": "DENOISING",
+                        "engine": "feynman_kac_smc",
+                        "pack_id": "z_image_turbo_hero",
+                        "route_code": "FEYNMAN_KAC_SMC_STEER",
+                        "detail": f"FK Winner Promotion: Z-Image-6B bong_tangent {target_side}px polish (Slot B + TAEF1)...",
+                        "step": k_particles,
+                        "total_steps": k_particles + 6,
+                    }
+                    polish_p = f"Realism, {diffusion_prompt}" if realism_lora_used else diffusion_prompt
+                    prev_lum_fk = None
+                    for aev in srv_b.stream_async_img_gen(
+                        prompt=polish_p,
+                        negative_prompt=neg_prompt,
+                        width=target_side,
+                        height=target_side,
+                        steps=6,
+                        cfg_scale=1.0,
+                        seed=seed,
+                        sampler="euler",
+                        scheduler="bong_tangent",
+                        loras=hot_loras,
+                        init_image_b64=base64.b64encode(win_draft_bytes).decode("ascii"),
+                        strength=0.42,
+                        preview_mode="proj" if want_live_preview else "none",
+                        cancel_check=self.arbiter.is_cancelled,
+                        on_job_id=lambda jid, _s=srv_b: self.arbiter.register_active_async_job(jid, _s),
+                    ):
+                        ak = aev.get("event")
+                        if ak == "cancelled":
+                            yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                            return
+                        if ak == "progress":
+                            aev["pack_id"] = "z_image_turbo_hero"
+                            yield aev
+                        elif ak == "preview":
+                            raw_pv = base64.b64decode(str(aev.get("preview_b64", "")).split(",", 1)[-1])
+                            pv_c = analyze_preview_step_fast(
+                                raw_pv,
+                                prev_lum=prev_lum_fk,
+                                stage=f"step_{aev.get('step', 0)}",
+                                ffmpeg_path=self.registry.find_binary("ffmpeg.exe"),
+                            )
+                            prev_lum_fk = pv_c.pop("lum_grid", prev_lum_fk)
+                            aev["critic"] = pv_c
+                            aev["delta_k"] = pv_c.get("delta_k")
+                            aev["pack_id"] = "z_image_turbo_hero"
+                            yield aev
+                        elif ak == "png_bytes":
+                            png_bytes = aev["png_bytes"]
+                            ms_win = float(aev["gen_ms"])
+                    width, height = target_side, target_side
+                    pack_id = "z_image_turbo_hero"
+                    spec = MODEL_PACKS["z_image_turbo_hero"]
+                else:
+                    for aev in srv_a.stream_async_img_gen(
+                        prompt=diffusion_prompt,
+                        negative_prompt=neg_prompt,
+                        width=width,
+                        height=height,
+                        steps=4,
+                        cfg_scale=1.0,
+                        seed=seed,
+                        sampler="euler",
+                        preview_mode="proj" if want_live_preview else "none",
+                        cancel_check=self.arbiter.is_cancelled,
+                        on_job_id=lambda jid, _s=srv_a: self.arbiter.register_active_async_job(jid, _s),
+                    ):
+                        if aev.get("event") in ("progress", "preview"):
+                            aev["pack_id"] = "flux2_klein_turbo"
+                            yield aev
+                        elif aev.get("event") == "png_bytes":
+                            png_bytes = aev["png_bytes"]
+                            ms_win = float(aev["gen_ms"])
+                if not png_bytes:
+                    yield {"event": "error", "error": "Feynman-Kac winner polish returned empty image."}
+                    return
+                out_name = f"{asset_id}.png"
+                out_path = safe_resolve_under(self.media_dir, out_name)
+                out_path.write_bytes(png_bytes)
+                gen_ms = round(total_fk_ms + ms_win, 1)
+                final_file = {"filename": out_name, "path": out_path, "poster_filename": None, "last_frame_filename": None}
+            elif can_use_hot and want_fourier_split:
+                # Breakthrough B: Fourier Split-Trajectory Solver on Dual-Hot Slot B (Z-Image-6B + TAEF1)!
+                # Phase 1: High-noise global composition via fast 1st-order Euler + bong_tangent + TaylorSeer (no LoRA tax)
+                # Phase 2: Low-noise micro-texture tail via 2nd-order res_2s + Realism LoRA (sigma <= 0.36)
+                srv_b = self.arbiter.get_resident_for_pack("z_image_turbo_hero")
+                srv_b.ensure_warm("z_image_turbo_hero")
+                yield {
+                    "event": "phase",
+                    "phase": "DENOISING",
+                    "engine": "fourier_split_solver",
+                    "pack_id": "z_image_turbo_hero",
+                    "route_code": "FOURIER_SPLIT_TRAJECTORY",
+                    "detail": f"Fourier Split Phase 1/2: High-Noise Geometry Lock (Euler + bong_tangent + TaylorSeer, {width}x{height})...",
+                    "step": 0,
+                    "total_steps": 7,
+                }
+                mid_png: bytes | None = None
+                ms_p1 = 0.0
+                prev_lum_fs = None
+                for aev in srv_b.stream_async_img_gen(
+                    prompt=diffusion_prompt,
+                    negative_prompt=neg_prompt,
+                    width=width,
+                    height=height,
+                    steps=4,
+                    cfg_scale=1.0,
+                    seed=seed,
+                    sampler="euler",
+                    scheduler="bong_tangent",
+                    cache_mode="taylorseer",
+                    cache_option="threshold=0.20,warmup=2",
+                    preview_mode="proj" if want_live_preview else "none",
+                    cancel_check=self.arbiter.is_cancelled,
+                    on_job_id=lambda jid, _s=srv_b: self.arbiter.register_active_async_job(jid, _s),
+                ):
+                    ak = aev.get("event")
+                    if ak == "cancelled":
+                        yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                        return
+                    if ak == "progress":
+                        aev["pack_id"] = "z_image_turbo_hero"
+                        aev["total_steps"] = 7
+                        yield aev
+                    elif ak == "preview":
+                        raw_pv = base64.b64decode(str(aev.get("preview_b64", "")).split(",", 1)[-1])
+                        pv_c = analyze_preview_step_fast(
+                            raw_pv,
+                            prev_lum=prev_lum_fs,
+                            stage=f"step_{aev.get('step', 0)}",
+                            ffmpeg_path=self.registry.find_binary("ffmpeg.exe"),
+                        )
+                        prev_lum_fs = pv_c.pop("lum_grid", prev_lum_fs)
+                        aev["critic"] = pv_c
+                        aev["delta_k"] = pv_c.get("delta_k")
+                        aev["pack_id"] = "z_image_turbo_hero"
+                        aev["total_steps"] = 7
+                        yield aev
+                    elif ak == "png_bytes":
+                        mid_png = aev["png_bytes"]
+                        ms_p1 = float(aev["gen_ms"])
+                if not mid_png:
+                    yield {"event": "error", "error": "Fourier Split Phase 1 returned empty image."}
+                    return
+                mid_name = f"{asset_id}_geo_p1.png"
+                mid_path = safe_resolve_under(self.media_dir, mid_name)
+                mid_path.write_bytes(mid_png)
+                compare_before_filename = mid_name
+                yield {
+                    "event": "phase",
+                    "phase": "DENOISING",
+                    "engine": "fourier_split_solver",
+                    "pack_id": "z_image_turbo_hero",
+                    "route_code": "FOURIER_SPLIT_TRAJECTORY",
+                    "detail": "Fourier Split Phase 2/2: Low-Noise Micro-Texture Tail (2nd-order res_2s + Realism LoRA)...",
+                    "step": 4,
+                    "total_steps": 7,
+                }
+                tail_prompt = f"Realism, {diffusion_prompt}" if realism_lora_used else diffusion_prompt
+                png_bytes = None
+                ms_p2 = 0.0
+                for aev in srv_b.stream_async_img_gen(
+                    prompt=tail_prompt,
+                    negative_prompt=neg_prompt,
+                    width=width,
+                    height=height,
+                    steps=3,
+                    cfg_scale=1.0,
+                    seed=seed,
+                    sampler="res_2s",
+                    scheduler="bong_tangent",
+                    loras=hot_loras,
+                    init_image_b64=base64.b64encode(mid_png).decode("ascii"),
+                    strength=0.32,
+                    preview_mode="proj" if want_live_preview else "none",
+                    cancel_check=self.arbiter.is_cancelled,
+                    on_job_id=lambda jid, _s=srv_b: self.arbiter.register_active_async_job(jid, _s),
+                ):
+                    ak = aev.get("event")
+                    if ak == "cancelled":
+                        yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                        return
+                    if ak == "progress":
+                        aev["pack_id"] = "z_image_turbo_hero"
+                        aev["step"] = 4 + int(aev.get("step", 0))
+                        aev["total_steps"] = 7
+                        yield aev
+                    elif ak == "preview":
+                        raw_pv = base64.b64decode(str(aev.get("preview_b64", "")).split(",", 1)[-1])
+                        pv_c = analyze_preview_step_fast(
+                            raw_pv,
+                            prev_lum=prev_lum_fs,
+                            stage=f"step_{4 + int(aev.get('step', 0))}",
+                            ffmpeg_path=self.registry.find_binary("ffmpeg.exe"),
+                        )
+                        prev_lum_fs = pv_c.pop("lum_grid", prev_lum_fs)
+                        aev["critic"] = pv_c
+                        aev["delta_k"] = pv_c.get("delta_k")
+                        aev["pack_id"] = "z_image_turbo_hero"
+                        aev["step"] = 4 + int(aev.get("step", 0))
+                        aev["total_steps"] = 7
+                        yield aev
+                    elif ak == "png_bytes":
+                        png_bytes = aev["png_bytes"]
+                        ms_p2 = float(aev["gen_ms"])
+                if not png_bytes:
+                    yield {"event": "error", "error": "Fourier Split Phase 2 returned empty image."}
+                    return
+                out_name = f"{asset_id}.png"
+                out_path = safe_resolve_under(self.media_dir, out_name)
+                out_path.write_bytes(png_bytes)
+                gen_ms = round(ms_p1 + ms_p2, 1)
+                final_file = {"filename": out_name, "path": out_path, "poster_filename": None, "last_frame_filename": None}
+            elif can_use_hot and want_grid4:
                 # Rapid 4-Up Speculative Grid: 4 seeds on hot FLUX.2-4B 512px (~10s total) + NPU/CPU Auto-Rank!
                 srv_a = self.arbiter.get_resident_for_pack("flux2_klein_turbo")
                 srv_a.ensure_warm("flux2_klein_turbo")
@@ -928,51 +1311,78 @@ class ImagineEngine:
                 hot_prompt = f"Realism, {diffusion_prompt}" if (realism_lora_used and pack_id == "z_image_turbo_hero") else diffusion_prompt
                 png_bytes = None
                 gen_ms = 0.0
-                for aev in srv.stream_async_img_gen(
-                    prompt=hot_prompt,
-                    negative_prompt=neg_prompt,
-                    width=width,
-                    height=height,
-                    steps=steps,
-                    cfg_scale=cfg_scale,
-                    seed=seed,
-                    sampler=sampler,
-                    scheduler=scheduler,
-                    cache_mode=cache_mode,
-                    cache_option=cache_option,
-                    flow_shift=flow_shift_arg,
-                    loras=hot_loras,
-                    ref_images_b64=ref_b64s,
-                    init_image_b64=init_b64,
-                    preview_mode="proj" if want_live_preview else "none",
-                    hires_enabled=hires_enabled,
-                    hires_scale=float(req.get("hires_scale") or 1.5),
-                    hires_steps=int(req.get("hires_steps") or 2),
-                    hires_strength=float(req.get("hires_strength") or 0.42),
-                    hires_upscaler=hires_upscaler_name,
-                    cancel_check=self.arbiter.is_cancelled,
-                    on_job_id=lambda jid, _s=srv: self.arbiter.register_active_async_job(jid, _s),
-                ):
-                    ak = aev.get("event")
-                    if ak == "cancelled":
-                        yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
-                        return
-                    if ak == "progress":
-                        aev["pack_id"] = pack_id
-                        yield aev
-                    elif ak == "preview":
-                        # Live 0-MB-VRAM CPU Visual Sheaf & FFT Smell Test on every denoising step!
-                        try:
-                            raw_pv = base64.b64decode(str(aev.get("preview_b64", "")).split(",", 1)[-1])
-                            step_c = analyze_png_bytes(raw_pv, stage=f"step_{aev.get('step', 0)}", ffmpeg_path=self.registry.find_binary("ffmpeg.exe"))
-                            aev["critic"] = step_c
-                        except Exception:
-                            pass
-                        aev["pack_id"] = pack_id
-                        yield aev
-                    elif ak == "png_bytes":
-                        png_bytes = aev["png_bytes"]
-                        gen_ms = float(aev["gen_ms"])
+                # Mid-Gen Cybernetic Inspect/Correct Loop: < 4ms pure-NumPy step velocity delta_k + auto-reseed on collapse!
+                for attempt_idx in range(2):
+                    cur_seed = seed if attempt_idx == 0 else ((seed + 1337) % 2_147_483_000)
+                    prev_lum = None
+                    need_reseed = False
+                    for aev in srv.stream_async_img_gen(
+                        prompt=hot_prompt,
+                        negative_prompt=neg_prompt,
+                        width=width,
+                        height=height,
+                        steps=steps,
+                        cfg_scale=cfg_scale,
+                        seed=cur_seed,
+                        sampler=sampler,
+                        scheduler=scheduler,
+                        cache_mode=cache_mode,
+                        cache_option=cache_option,
+                        flow_shift=flow_shift_arg,
+                        preset_sigmas=preset_sigmas_arg,
+                        loras=hot_loras,
+                        ref_images_b64=ref_b64s,
+                        init_image_b64=init_b64,
+                        preview_mode="proj" if want_live_preview else "none",
+                        hires_enabled=hires_enabled,
+                        hires_scale=float(req.get("hires_scale") or 1.5),
+                        hires_steps=int(req.get("hires_steps") or 2),
+                        hires_strength=float(req.get("hires_strength") or 0.42),
+                        hires_upscaler=hires_upscaler_name,
+                        cancel_check=self.arbiter.is_cancelled,
+                        on_job_id=lambda jid, _s=srv: self.arbiter.register_active_async_job(jid, _s),
+                    ):
+                        ak = aev.get("event")
+                        if ak == "cancelled":
+                            yield {"event": "error", "code": "CANCELLED", "error": "Generation cancelled by user."}
+                            return
+                        if ak == "progress":
+                            aev["pack_id"] = pack_id
+                            yield aev
+                        elif ak == "preview":
+                            # Ultra-fast < 4ms pure-NumPy live step critic + trajectory velocity delta_k (never blocks 75ms poll!)
+                            try:
+                                raw_pv = base64.b64decode(str(aev.get("preview_b64", "")).split(",", 1)[-1])
+                                step_c = analyze_preview_step_fast(
+                                    raw_pv,
+                                    prev_lum=prev_lum,
+                                    stage=f"step_{aev.get('step', 0)}",
+                                    ffmpeg_path=self.registry.find_binary("ffmpeg.exe"),
+                                )
+                                prev_lum = step_c.pop("lum_grid", prev_lum)
+                                aev["critic"] = step_c
+                                aev["delta_k"] = step_c.get("delta_k")
+                                if attempt_idx == 0 and int(aev.get("step") or 0) >= 2 and step_c.get("should_abort"):
+                                    need_reseed = True
+                                    auto_reseeded_from = seed
+                                    seed = (seed + 1337) % 2_147_483_000
+                                    self.arbiter.cancel_active()
+                                    yield {
+                                        "event": "phase",
+                                        "phase": "DENOISING",
+                                        "pack_id": pack_id,
+                                        "detail": f"Cybernetic Guard: Collapsed latent at step {aev.get('step')} -> auto re-seeding ({seed})...",
+                                    }
+                                    break
+                            except Exception:
+                                pass
+                            aev["pack_id"] = pack_id
+                            yield aev
+                        elif ak == "png_bytes":
+                            png_bytes = aev["png_bytes"]
+                            gen_ms = float(aev["gen_ms"])
+                    if not need_reseed:
+                        break
                 if not png_bytes:
                     yield {"event": "error", "error": "Hot Vulkan async job returned empty image data."}
                     return
@@ -983,6 +1393,43 @@ class ImagineEngine:
                 if rw > 0 and rh > 0:
                     width, height = rw, rh
                 final_file = {"filename": out_name, "path": out_path, "poster_filename": None, "last_frame_filename": None}
+                # Optional CanvasDrift Native 2K Tiling stage while GPU lock is held!
+                if want_canvasdrift and out_path.is_file():
+                    ff_cd = self.registry.find_binary("ffmpeg.exe")
+                    if ff_cd is not None:
+                        cd_base_name = f"{asset_id}_1k_base.png"
+                        cd_base_path = safe_resolve_under(self.media_dir, cd_base_name)
+                        shutil.copyfile(out_path, cd_base_path)
+                        compare_before_filename = cd_base_name
+                        cd_pack = "z_image_turbo_hero" if "z_image_turbo_hero" in installed_set else pack_id
+                        cd_srv = self.arbiter.get_resident_for_pack(cd_pack)
+                        for cdev in run_canvasdrift_tiling(
+                            src_path=cd_base_path,
+                            dst_path=out_path,
+                            prompt=hot_prompt,
+                            negative_prompt=neg_prompt,
+                            target_scale=2,
+                            seed=seed,
+                            srv=cd_srv,
+                            pack_id=cd_pack,
+                            ffmpeg_path=ff_cd,
+                            tile_size=1088,
+                            strength=0.28,
+                            steps=4,
+                            loras=hot_loras if cd_pack == "z_image_turbo_hero" else None,
+                            cancel_check=self.arbiter.is_cancelled,
+                            on_job_id=lambda jid, _s=cd_srv: self.arbiter.register_active_async_job(jid, _s),
+                        ):
+                            if cdev.get("event") == "cancelled":
+                                yield {"event": "error", "code": "CANCELLED", "error": "CanvasDrift cancelled by user."}
+                                return
+                            if cdev.get("event") == "canvasdrift_done":
+                                canvasdrift_meta = cdev
+                                width, height = int(cdev["width"]), int(cdev["height"])
+                                upscale_ms = float(cdev.get("elapsed_ms") or 0.0)
+                                upscaler_used = f"canvasdrift_{width}x{height}"
+                            else:
+                                yield cdev
             else:
                 # CLI worker path: supports video (-M vid_gen + 4-step Turbo LoRA), LTX-2.3 Audio+Video, and non-resident packs
                 raw_ext = ".webm" if is_vid else ".png"
@@ -1223,15 +1670,24 @@ class ImagineEngine:
             "upscale_ms": upscale_ms,
             "lease_tier": spec.lease_tier,
             "engine_path": (
-                "cascade_4b_to_6b_dual_hot" if want_cascade else (
-                    "sd-server_grid4_hot" if want_grid4 else (
-                        "sd-server_async_hot" if can_use_hot else "sd-cli_vulkan"
+                "feynman_kac_smc" if want_fk_steer else (
+                    "fourier_split_solver" if want_fourier_split else (
+                        "cascade_4b_to_6b_dual_hot" if want_cascade else (
+                            "sd-server_grid4_hot" if want_grid4 else (
+                                "sd-server_async_hot" if can_use_hot else "sd-cli_vulkan"
+                            )
+                        )
                     )
                 )
             ),
             "hires_refined": hires_enabled,
             "turbo_2stage": turbo_2stage,
             "cascade_4b_6b": want_cascade,
+            "fourier_split": want_fourier_split,
+            "fk_steering": fk_steering_meta,
+            "canvasdrift": canvasdrift_meta,
+            "auto_reseeded_from": auto_reseeded_from,
+            "bandit_recommendation": bandit_rec,
             "grid_candidates": grid_candidates_meta,
             "width": width,
             "height": height,
@@ -1251,6 +1707,25 @@ class ImagineEngine:
             "session_id": session_id,
         }
         self._record_asset(meta, session_id=session_id)
+        # Passive Visual Organ 64 LinUCB update from isotropic 2D FFT Critic + Realism Critic (0 MB VRAM, < 0.2 ms)
+        if not is_vid and critic_res and critic_res.get("ok"):
+            try:
+                q_s = float(critic_res.get("quality_score", 0.5))
+                r_s = float((semantic_res or {}).get("realism_score", q_s))
+                bandit_r = 0.55 * r_s + 0.45 * q_s
+                arm_id = self.visual_bandit.infer_arm_from_asset(meta)
+                self.visual_bandit.update(
+                    arm_id,
+                    prompt=raw_prompt,
+                    reward=bandit_r,
+                    aspect=aspect,
+                    style=style,
+                    power_profile=str(gov_now.get("profile") or "AC_TURBO"),
+                    has_refs=bool(ref_ids),
+                    weight=0.6,
+                )
+            except Exception:
+                pass
         yield {"event": "complete", "asset": meta}
 
     def generate_sync(self, req: dict[str, Any]) -> dict[str, Any]:
@@ -1604,26 +2079,180 @@ class ImagineEngine:
         }
         return self._record_asset(meta, session_id=session_id)
 
+    def record_bandit_feedback(
+        self,
+        asset_id: str,
+        *,
+        signal: str = "positive",
+        reward_override: float | None = None,
+    ) -> dict[str, Any]:
+        """Record explicit human preference signal (download, pin, optics, thumbs_up/down, delete) into Visual Organ 64 Bandit."""
+        row = self.get_asset(asset_id)
+        if not row:
+            raise ValueError(f"Asset not found: {asset_id}")
+        sig_map = {
+            "thumbs_up": (0.96, 1.5),
+            "spot_on": (0.96, 1.5),
+            "pin_cast": (0.94, 1.4),
+            "download": (0.90, 1.2),
+            "optics_keep": (0.88, 1.0),
+            "fk_pick": (0.92, 1.2),
+            "positive": (0.90, 1.0),
+            "neutral": (0.55, 0.5),
+            "thumbs_down": (0.15, 1.5),
+            "delete": (0.18, 1.0),
+        }
+        default_r, weight = sig_map.get(str(signal or "positive").lower().strip(), (0.85, 1.0))
+        reward = float(reward_override) if reward_override is not None else default_r
+        arm_id = self.visual_bandit.infer_arm_from_asset(row)
+        res = self.visual_bandit.update(
+            arm_id,
+            prompt=str(row.get("raw_prompt") or row.get("prompt") or ""),
+            reward=reward,
+            style=str(row.get("style") or "auto"),
+            weight=weight,
+        )
+        res["signal"] = signal
+        res["asset_id"] = row["id"]
+        return res
+
+    def canvasdrift_asset_stream(
+        self,
+        asset_id: str,
+        *,
+        scale: int = 2,
+        strength: float = 0.28,
+        session_id: str = "default",
+    ) -> Iterator[dict[str, Any]]:
+        """Stream 1-click Native 2K/4K CanvasDrift cross-scale tiled refinement for any existing gallery image."""
+        row = self.get_asset(asset_id)
+        if not row:
+            yield {"event": "error", "error": f"Asset not found: {asset_id}"}
+            return
+        fn = row.get("poster_filename") or row.get("filename")
+        if not fn or not is_safe_filename(fn):
+            yield {"event": "error", "error": "Asset has no valid source image."}
+            return
+        src_path = safe_resolve_under(self.media_dir, fn)
+        if not src_path.is_file():
+            yield {"event": "error", "error": f"Source image missing: {fn}"}
+            return
+        ffmpeg_bin = self.registry.find_binary("ffmpeg.exe")
+        if ffmpeg_bin is None:
+            yield {"event": "error", "error": "ffmpeg.exe is required for CanvasDrift tiling."}
+            return
+        installed = {p["pack_id"] for p in self.registry.list_packs() if p["installed"]}
+        cd_pack = "z_image_turbo_hero" if "z_image_turbo_hero" in installed else (
+            "flux2_klein_turbo" if "flux2_klein_turbo" in installed else ""
+        )
+        if not cd_pack:
+            yield {"event": "error", "error": "Install Z-Image-6B or FLUX.2-4B to run CanvasDrift."}
+            return
+        t0 = time.perf_counter()
+        new_id = f"cd{int(scale)}x_{int(time.time())}_{uuid.uuid4().hex[:5]}"
+        out_name = f"{new_id}.png"
+        out_path = safe_resolve_under(self.media_dir, out_name)
+        rl_p = self.registry.find_realism_lora()
+        hot_loras = [{"path": rl_p.name, "multiplier": 0.55}] if (rl_p is not None and cd_pack == "z_image_turbo_hero") else None
+        prompt = str(row.get("prompt") or row.get("raw_prompt") or "photorealistic micro-texture detail")
+        neg = str(row.get("negative_prompt") or "")
+        seed = int(row.get("seed") or 42)
+        cd_done: dict[str, Any] | None = None
+
+        self.arbiter.acquire_tier_a(need_resident_stopped=False)
+        try:
+            srv = self.arbiter.get_resident_for_pack(cd_pack)
+            for ev in run_canvasdrift_tiling(
+                src_path=src_path,
+                dst_path=out_path,
+                prompt=prompt,
+                negative_prompt=neg,
+                target_scale=scale,
+                seed=seed,
+                srv=srv,
+                pack_id=cd_pack,
+                ffmpeg_path=ffmpeg_bin,
+                tile_size=1088,
+                strength=strength,
+                steps=4,
+                loras=hot_loras,
+                cancel_check=self.arbiter.is_cancelled,
+                on_job_id=lambda jid, _s=srv: self.arbiter.register_active_async_job(jid, _s),
+            ):
+                if ev.get("event") == "cancelled":
+                    yield {"event": "error", "code": "CANCELLED", "error": "CanvasDrift cancelled."}
+                    return
+                if ev.get("event") == "canvasdrift_done":
+                    cd_done = ev
+                else:
+                    yield ev
+        finally:
+            self.arbiter.release_tier_a()
+
+        if not cd_done or not out_path.is_file():
+            yield {"event": "error", "error": "CanvasDrift did not produce an output image."}
+            return
+        vc = analyze_png_file(out_path, stage="final", ffmpeg_path=ffmpeg_bin)
+        rgb = decode_image_via_ffmpeg(out_path, ffmpeg_bin, side=128)
+        sc = self.semantic_critic.evaluate_rgb(rgb, prompt=str(row.get("raw_prompt") or ""), base_critic=vc) if rgb is not None else None
+        meta = {
+            "id": new_id,
+            "kind": "upscale",
+            "mode": f"canvasdrift_{scale}x",
+            "filename": out_name,
+            "url": f"/api/media/imagine/{out_name}",
+            "compare_before_filename": fn,
+            "compare_before_url": f"/api/media/imagine/{fn}",
+            "raw_prompt": row.get("raw_prompt") or row.get("prompt", ""),
+            "prompt": prompt,
+            "parent_asset_id": row["id"],
+            "pack_id": cd_pack,
+            "pack_title": f"CanvasDrift Native {cd_done['width']}x{cd_done['height']}",
+            "route_profile": "canvasdrift",
+            "route_label": f"CanvasDrift Native {cd_done['width']}x{cd_done['height']} ({cd_done['seam_audit']['tile_count']} tiles, H1_seam={cd_done['seam_audit']['seam_h1_energy']})",
+            "canvasdrift": cd_done,
+            "lease_tier": "TIER_A_HOT",
+            "width": cd_done["width"],
+            "height": cd_done["height"],
+            "seed": seed,
+            "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            "bytes": out_path.stat().st_size,
+            "sha256": sha256_file(out_path),
+            "visual_critic": vc,
+            "semantic_critic": sc,
+            "ts": time.time(),
+            "session_id": session_id,
+        }
+        self._record_asset(meta, session_id=session_id)
+        yield {"event": "complete", "asset": meta}
+
     def status_snapshot(self) -> dict[str, Any]:
         bins = self.registry.binaries_status()
         packs = self.registry.list_packs()
         installed_ids = [p["pack_id"] for p in packs if p["installed"]]
+        installed_set = set(installed_ids)
         upscalers = [p.name for p in sorted(self.registry.upscalers_dir.glob("*.safetensors"))] if self.registry.upscalers_dir.is_dir() else []
         dgl_dir = Path(__file__).resolve().parent / "dgl_graphs"
         dgl_scripts = [p.name for p in sorted(dgl_dir.glob("*.dgl"))] if dgl_dir.is_dir() else []
         return {
-            "engine_version": "3.0.0",
+            "engine_version": "4.0.0",
             "standalone_ready": True,
             "zero_pickle_enforced": True,
             "adaptive_router": True,
             "visual_sheaf_critic": True,
             "semantic_critic": self.semantic_critic.status(),
+            "visual_bandit": self.visual_bandit.snapshot(installed_packs=installed_set),
+            "feynman_kac_ready": bool(bins["vulkan_ready"] and "flux2_klein_turbo" in installed_set),
+            "fourier_split_ready": bool(bins["vulkan_ready"] and "z_image_turbo_hero" in installed_set),
+            "canvasdrift_ready": bool(bins["vulkan_ready"] and bins["video_mux_ready"]),
+            "next_gen_watchlist": NEXT_GEN_WATCHLIST,
             "physical_optics_ready": bool(bins["video_mux_ready"]),
             "optics_presets": {k: v["label"] for k, v in OPTICS_PRESETS.items()},
             "neural_upscaler_ready": bool(upscalers and bins["vulkan_ready"]),
             "available_upscalers": upscalers,
             "video_turbo_lora_ready": self.registry.find_video_turbo_lora() is not None,
             "realism_lora_ready": self.registry.find_realism_lora() is not None,
+            "taef1_ready": self.registry.find_tae_model("flux") is not None,
             "taef2_ready": self.registry.find_tae_model("flux2") is not None,
             "taew22_ready": self.registry.find_tae_model("wan22") is not None,
             "dgl_scripts": dgl_scripts,

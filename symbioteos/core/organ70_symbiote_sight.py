@@ -101,8 +101,14 @@ _MULTI_SUBJECT_SCENE_RE = re.compile(
 _HUMAN_ANATOMY_RE = re.compile(
     r"\b(woman|women|man|men|person|people|human|humans|girl|boy|child|portrait|headshot|"
     r"cybernetic|cyborg|android|humanoid|soldier|warrior|knight|samurai|astronaut|athlete|"
-    r"dancer|singer|model|queen|king|hero|villain|figure|character|lady|gentleman|bride|"
+    r"dancer|singer|fashion\s+model|supermodel|queen|king|hero|villain|"
+    r"(?:human|shadowy|hooded|dark|standing)\s+figure|character|lady|gentleman|bride|"
     r"doctor|scientist|chef|pilot|angel|wizard|elf|creature|hands?|arms?|legs?)\b",
+    re.I,
+)
+_NON_HUMAN_SCIENCE_RE = re.compile(
+    r"\b(crystal\s+lattice|unit\s+cell|face[- ]centered|body[- ]centered|molecular\s+model|"
+    r"3d\s+model\s+of\s+a\s+(?:face|body|crystal|molecule|atom)|interstitial\s+site|crystallographic)\b",
     re.I,
 )
 _USER_WANTS_TEXT_RE = re.compile(
@@ -128,7 +134,11 @@ def _is_multi_subject_scene_prompt(prompt: str) -> bool:
 
 
 def _is_human_anatomy_prompt(user_prompt: str, observed_scene: str = "") -> bool:
-    return bool(_HUMAN_ANATOMY_RE.search(str(user_prompt or "")) or _HUMAN_ANATOMY_RE.search(str(observed_scene or "")))
+    p = str(user_prompt or "")
+    o = str(observed_scene or "")
+    if _NON_HUMAN_SCIENCE_RE.search(p) and not _HUMAN_ANATOMY_RE.search(p):
+        return False
+    return bool(_HUMAN_ANATOMY_RE.search(p) or _HUMAN_ANATOMY_RE.search(o))
 
 
 def _user_requested_text(user_prompt: str) -> bool:

@@ -433,7 +433,7 @@ class Organ69ImagineStudio:
     @staticmethod
     def _infer_aspect(text: str, mode: str) -> str:
         low = str(text or "").lower()
-        wants_hires = any(k in low for k in ("1024", "1280", "high res", "high-res", "hd", "4k", "print", "full res"))
+        wants_hires = any(k in low for k in ("1024", "1280", "high res", "high-res", "print", "full res"))
         if mode in ("video", "i2v", "t2v", "animate", "cinema"):
             if any(k in low for k in ("vertical", "portrait", "9:16", "phone", "tiktok", "reel")):
                 return "9:16"
@@ -664,8 +664,8 @@ class Organ69ImagineStudio:
                         })
                         heal_req = dict(req)
                         corr_p = str(best_sight.get("corrective_prompt") or sight_res.get("corrective_prompt") or "")
-                        if hop_i == 2 and cur_anat_bad:
-                            # Hop 2 uses pure positive 85mm close-up head-and-shoulders framing (zero pink-elephant negatives!)
+                        if hop_i == 2 and cur_anat_bad and not re.search(r"\b(crystal|lattice|unit\s+cell|molecule|atom|interstitial)\b", raw_prompt, re.I):
+                            # Hop 2 uses pure positive 85mm close-up head-and-shoulders framing (strictly for human portraits!)
                             corr_p = (
                                 f"{corr_p}, 85mm tight head-and-shoulders editorial portrait, tailored futuristic collar, "
                                 "calm poised gaze, symmetrical shoulders"

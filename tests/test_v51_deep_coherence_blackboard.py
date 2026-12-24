@@ -127,3 +127,20 @@ def test_v51_1_anti_capitulation_manifest_and_framing_hygiene() -> None:
     aud = ProseClaimVerifier.audit_prose("a = 4 \u00d7 1.241 / 1.7320508 = 2.866 A")
     assert aud["contradiction_count"] == 0, f"Unexpected false contradiction: {aud}"
 
+    # 6. Crystallography prompts ("face-centered cubic", "3D model") must NEVER trigger human portrait/anatomy mode!
+    from symbioteos.core.organ70_symbiote_sight import _is_human_anatomy_prompt
+    from symbioteos.imagine_engine.router import analyze_and_route
+
+    fcc_prompt = "Scientific 3D crystallographic rendering of a face-centered cubic (FCC) iron unit cell with 6 face centers"
+    fcc_obs = "A 3D model of a face-centered cubic unit cell with metallic gray spheres connected by gold rods."
+    assert _is_human_anatomy_prompt(fcc_prompt, fcc_obs) is False
+    rt = analyze_and_route(
+        prompt=fcc_prompt,
+        mode="image",
+        installed_packs={"flux2_klein_turbo", "z_image_turbo_hero"},
+        has_neural_upscaler=True,
+    )
+    assert rt.has_human_cues is False
+    assert rt.pack_id == "flux2_klein_turbo"
+
+

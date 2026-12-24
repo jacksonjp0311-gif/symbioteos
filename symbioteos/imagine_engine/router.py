@@ -20,10 +20,10 @@ from typing import Any
 _HERO_HUMAN_RE = re.compile(
     r"\b("
     r"person|people|human|humans|man|men|woman|women|girl|boy|child|family|friends|couple|"
-    r"portrait|headshot|face|faces|hands?|fingers?|politician|politics|arguing|fighting|"
+    r"portrait|headshot|(?:human|smiling|expressive|close[- ]?up)\s+faces?|hands?|fingers?|politician|politics|arguing|fighting|"
     r"debating|conversation|interview|crowd|protest|street\s+photo|candid|documentary|"
     r"fashion|athlete|chef|doctor|scientist|musician|singer|dancer|soldier|astronaut|"
-    r"editorial|photorealistic|film\s+still|selfie|group\s+photo|"
+    r"editorial|film\s+still|selfie|group\s+photo|"
     r"samurai|warrior|knight|ninja|alien|cyborg|android|humanoid|hero|villain|fighter|"
     r"boxer|martial|sword|katana|blade|weapon|rifle|gun|bow|shield|holding|gripping|"
     r"carrying|duel|battle|combat|creature|monster|demon|angel|wizard|king|queen|"

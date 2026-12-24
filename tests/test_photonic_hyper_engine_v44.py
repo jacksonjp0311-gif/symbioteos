@@ -60,8 +60,10 @@ class TestPhotonicHyperEngineV44(unittest.TestCase):
                 has_realism_lora=True,
             )
             self.assertEqual(r.pack_id, "z_image_turbo_hero", f"Failed hero route for: {prompt}")
+            self.assertEqual(r.recommended_sampler, "res_multistep")
             self.assertEqual(r.recommended_scheduler, "bong_tangent")
-            self.assertEqual(r.recommended_cache_mode, "taylorseer")
+            # v49.1 Anatomy Lock: zero TaylorSeer feature-skipping on humans prevents duplicate limbs
+            self.assertEqual(r.recommended_cache_mode, "")
             self.assertTrue(r.use_realism_lora)
 
     def test_router_v3_profiles_cascade_leica_grid4_and_video_tae(self) -> None:

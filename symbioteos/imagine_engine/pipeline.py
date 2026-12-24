@@ -69,6 +69,8 @@ _STEP_RE = re.compile(r"(\d+)\s*/\s*(\d+)")
 ASPECT_PRESETS: dict[str, tuple[int, int]] = {
     "draft_sq": (512, 512),
     "fast_sq": (768, 768),
+    "sq_896": (896, 896),
+    "portrait_4_5": (832, 1024),
     "fast_wide": (896, 512),
     "fast_tall": (512, 896),
     "1:1": (1024, 1024),
@@ -126,10 +128,12 @@ class ImagineEngine:
         self.media_dir.mkdir(parents=True, exist_ok=True)
         self._index_path = self.media_dir / "gallery_index.json"
         self._cast_path = self.media_dir / "cast_locker.json"
+        self._anatomy_lessons_path = self.media_dir / "imagine_anatomy_lessons.json"
         self._io_lock = threading.Lock()
         self._session_last_asset: dict[str, str] = {}
         self.gallery: list[dict[str, Any]] = self._load_json(self._index_path, [])
         self.cast_slots: list[dict[str, Any]] = self._load_json(self._cast_path, [])
+        self.anatomy_lessons: list[dict[str, Any]] = self._load_json(self._anatomy_lessons_path, [])
         self.visual_bandit = VisualOrgan64Bandit(self.media_dir / "visual_bandit_o64.json")
 
     @staticmethod
@@ -145,6 +149,53 @@ class ImagineEngine:
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
         tmp.replace(path)
+
+    def get_active_anatomy_lessons(self, max_rules: int = 3) -> list[str]:
+        """Return deduplicated active avoidance lessons learned from past Organ 70 anatomy/text catches."""
+        rules: list[str] = []
+        seen: set[str] = set()
+        for row in reversed(self.anatomy_lessons[-30:]):
+            r = str(row.get("avoidance_rule") or "").strip()
+            if r and r.lower() not in seen:
+                seen.add(r.lower())
+                rules.append(r)
+                if len(rules) >= max_rules:
+                    break
+        return rules
+
+    def record_anatomy_lesson(
+        self,
+        *,
+        defect_kind: str,
+        raw_prompt: str,
+        avoidance_rule: str,
+        healed: bool,
+        arms_detected: int = 0,
+        legs_detected: int = 0,
+        pack_id: str = "",
+        sampler: str = "",
+    ) -> dict[str, Any]:
+        """Persist a verified self-learning anatomy/text lesson so future Director runs never repeat it."""
+        entry = {
+            "ts": round(time.time(), 2),
+            "defect_kind": str(defect_kind or "anatomy_defect"),
+            "raw_prompt": str(raw_prompt or "")[:160],
+            "avoidance_rule": str(avoidance_rule or "")[:180],
+            "healed": bool(healed),
+            "arms_detected": int(arms_detected),
+            "legs_detected": int(legs_detected),
+            "pack_id": str(pack_id or ""),
+            "sampler": str(sampler or ""),
+        }
+        with self._io_lock:
+            self.anatomy_lessons.append(entry)
+            if len(self.anatomy_lessons) > 80:
+                self.anatomy_lessons = self.anatomy_lessons[-80:]
+            try:
+                self._save_json(self._anatomy_lessons_path, self.anatomy_lessons)
+            except Exception:
+                pass
+        return entry
 
     def get_asset(self, asset_id: str) -> dict[str, Any] | None:
         aid = str(asset_id or "").strip()
@@ -293,11 +344,15 @@ class ImagineEngine:
 
         if use_llm_director and (not skip_llm) and self.arbiter.host.is_host_llm_running() and len(base) < 320:
             sys_p = build_director_system_prompt(mode=mode, focus=focus, camera_hint=cam_hint, raw_prompt=base)
+            if focus == "human_drama":
+                learned = self.get_active_anatomy_lessons(max_rules=2)
+                if learned:
+                    sys_p = f"{sys_p} LEARNED ANATOMY MEMORY (STRICTLY FOLLOW): {' | '.join(learned)}"
             try:
                 expanded = self.arbiter.host.complete_director_prompt(
                     sys_p,
                     f"Mode: {mode}\nStyle: {style}\nIdea: {base}",
-                    max_tokens=72,
+                    max_tokens=84,
                 )
                 if expanded and len(expanded) >= 12:
                     cleaned = expanded.strip().strip('"').strip("'").replace("\u2014", ", ").replace("\u2013", "-")
@@ -721,7 +776,9 @@ class ImagineEngine:
         diffusion_prompt = final_prompt
         use_vid_lora = bool(is_vid and route.use_video_turbo_lora and steps <= 8)
         lora_dir_arg: Path | None = None
-        flow_shift_arg: float | None = route.recommended_flow_shift
+        flow_shift_arg: float | None = (
+            float(req["flow_shift"]) if req.get("flow_shift") not in (None, "") else route.recommended_flow_shift
+        )
         hot_loras: list[dict[str, Any]] | None = None
         realism_lora_used = False
         if use_vid_lora:

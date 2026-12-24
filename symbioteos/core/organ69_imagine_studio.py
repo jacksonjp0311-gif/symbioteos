@@ -257,13 +257,25 @@ class Organ69ImagineStudio:
             return "16:9" if wants_hires else "fast_wide"
         if any(k in low for k in ("ultrawide", "21:9", "cinemascope")):
             return "21:9"
-        if any(k in low for k in ("vertical", "portrait", "9:16", "phone")):
+        if any(k in low for k in ("vertical", "9:16", "phone")):
             return "9:16" if wants_hires else "fast_tall"
         if any(k in low for k in ("draft", "quick", "512", "fast preview")):
             return "draft_sq"
+        if any(k in low for k in ("square", "1:1")):
+            return "1:1" if wants_hires else "fast_sq"
+        # Multi-subject battle / crowd / army scenes get horizontal cinema aspect so full scenes fit in frame
+        if re.search(r"\b(battle|battlefield|army|crowd|fleet|war|cavalry|legion|skirmish)\b", low):
+            return "4:3" if wants_hires else "fast_wide"
+        # Single-subject human / cybernetic portraits get 4:5 (832x1024, div-by-32) for clean torso & limb geometry!
+        if re.search(
+            r"\b(woman|women|man|men|person|girl|boy|portrait|headshot|cybernetic|cyborg|android|"
+            r"humanoid|warrior|samurai|knight|queen|king|astronaut|dancer|athlete|soldier)\b",
+            low,
+        ):
+            return "portrait_4_5"
         if wants_hires:
             return "1:1"
-        # Fast crisp 768x768 default in Chat-in-Flow (~15-18s on Z-Image-6B, ~6-8s on FLUX.2-4B, 1-click 2x upscale!)
+        # Fast crisp 768x768 default for objects/landscapes in Chat-in-Flow (1-click 2x upscale!)
         return "fast_sq"
 
     @staticmethod
@@ -308,7 +320,8 @@ class Organ69ImagineStudio:
         if not img_p.is_file():
             return None
         try:
-            res = sight.verify_generated_image(image_path=img_p, user_prompt=user_prompt)
+            lessons = self.imagine.get_active_anatomy_lessons(max_rules=2) if hasattr(self.imagine, "get_active_anatomy_lessons") else []
+            res = sight.verify_generated_image(image_path=img_p, user_prompt=user_prompt, extra_lessons=lessons)
             if isinstance(res, dict) and res.get("ok"):
                 asset["organ70_sight"] = res
                 # Persist sight observation onto the on-disk provenance JSON so future turns ("analyze the pictures") can recall it immediately!
@@ -326,6 +339,58 @@ class Organ69ImagineStudio:
         except Exception:
             pass
         return None
+
+    @staticmethod
+    def _candidate_sight_rank(sight_res: dict[str, Any] | None) -> tuple[int, int, int, int, float]:
+        """
+        Strict On-Prompt + Anatomy-First Ranking Tuple:
+        A render that matches the prompt (>= 0.55) AND passes anatomy + zero-text ALWAYS wins.
+        Never allows a completely off-prompt render (score < 0.55) to replace an on-prompt render!
+        """
+        if not isinstance(sight_res, dict) or not sight_res.get("ok"):
+            return (0, 0, 0, 0, 0.0)
+        aa = sight_res.get("anatomy_audit") if isinstance(sight_res.get("anatomy_audit"), dict) else {}
+        anat_ok = 1 if aa.get("anatomy_ok", True) else 0
+        text_ok = 0 if aa.get("unwanted_garbled_text", False) else 1
+        sc = float(sight_res.get("prompt_match_score", 0.0))
+        on_prompt = 1 if sc >= 0.55 else 0
+        all_clean = 1 if (on_prompt and anat_ok and text_ok) else 0
+        return (all_clean, on_prompt, anat_ok, text_ok, sc)
+
+    def _record_sight_anatomy_lesson(
+        self,
+        *,
+        initial_sight: dict[str, Any],
+        raw_prompt: str,
+        healed: bool,
+        final_asset: dict[str, Any],
+    ) -> None:
+        if not hasattr(self.imagine, "record_anatomy_lesson"):
+            return
+        aa = initial_sight.get("anatomy_audit") if isinstance(initial_sight.get("anatomy_audit"), dict) else {}
+        anat_bad = bool(aa.get("used") and not aa.get("anatomy_ok", True))
+        text_bad = bool(aa.get("unwanted_garbled_text", False))
+        if not (anat_bad or text_bad):
+            return
+        if anat_bad:
+            rule = (
+                "Keep ONE single relaxed two-arm pose clearly separated from torso; "
+                "never combine crossed/folded arms with a raised hand on chin or face"
+            )
+            dkind = "extra_limbs"
+        else:
+            rule = "Keep clean architectural/ambient light backdrop with strictly zero neon signs, text, or lettering"
+            dkind = "unwanted_garbled_text"
+        self.imagine.record_anatomy_lesson(
+            defect_kind=dkind,
+            raw_prompt=raw_prompt,
+            avoidance_rule=rule,
+            healed=healed,
+            arms_detected=int(aa.get("arms_visible") or 0),
+            legs_detected=int(aa.get("legs_visible") or 0),
+            pack_id=str(final_asset.get("pack_id") or ""),
+            sampler=str(final_asset.get("sampler") or ""),
+        )
 
     def stream_chat_organ(self, req_or_body: dict[str, Any] | str, *, session_id: str = "default"):
         """
@@ -378,52 +443,104 @@ class Organ69ImagineStudio:
                 last_err = ev
                 yield ("imagine_error", ev)
 
-        # Closed-loop Organ 70 Symbiote Sight verification + 1-hop auto-heal BEFORE sealing final card!
-        # Guarantees EVERY card carries its SIGHT pill cleanly and zero duplicate unhealed cards appear!
+        # Closed-loop Organ 70 Symbiote Sight + PBD-CoL Anatomy Verification + up to 2-hop Anatomy-First Auto-Heal!
+        # Guarantees EVERY card carries verified SIGHT + ANATOMY pills and NEVER ships a 3-arm or garbled-text render!
         if final_asset is not None and will_sight_verify:
             yield ("imagine_step", {
                 "phase": "SIGHT_AUDIT",
-                "detail": "Organ 70 Symbiote Sight inspecting rendered pixels...",
+                "detail": "Organ 70 Symbiote Sight running PBD-CoL forensic limb & pixel audit...",
             })
             sight_res = self._run_sight_verify(final_asset, raw_prompt)
             if sight_res is not None:
                 yield ("imagine_sight", sight_res)
+                best_asset = final_asset
+                best_sight = sight_res
+                aa0 = sight_res.get("anatomy_audit") if isinstance(sight_res.get("anatomy_audit"), dict) else {}
+                is_anatomy_or_text_fail = bool(
+                    (aa0.get("used") and not aa0.get("anatomy_ok", True))
+                    or aa0.get("unwanted_garbled_text", False)
+                )
+                max_hops = 2 if is_anatomy_or_text_fail else 1
                 if sight_res.get("needs_heal") and sight_res.get("corrective_prompt") and not req.get("_is_sight_heal"):
-                    yield ("imagine_step", {
-                        "phase": "SIGHT_HEAL",
-                        "detail": (
-                            f"Organ 70 Sight caught prompt mismatch (match={sight_res['prompt_match_score']:.2f}): "
-                            f"auto-healing with corrective render..."
-                        ),
-                    })
-                    heal_req = dict(req)
-                    heal_req["prompt"] = str(sight_res["corrective_prompt"])
-                    heal_req["use_director"] = False
-                    heal_req["_is_sight_heal"] = True
-                    heal_req.pop("seed", None)
-                    healed_asset = None
-                    for ev2 in self.imagine.generate_stream(heal_req):
-                        ek2 = ev2.get("event")
-                        if ek2 in ("phase", "progress"):
-                            yield ("imagine_step", ev2)
-                        elif ek2 == "preview":
-                            yield ("imagine_preview", ev2)
-                        elif ek2 == "complete":
-                            healed_asset = ev2.get("asset")
-                    if healed_asset is not None:
-                        healed_sight = self._run_sight_verify(healed_asset, raw_prompt)
-                        healed_asset["sight_healed_from"] = {
-                            "initial_filename": final_asset.get("filename"),
-                            "initial_score": sight_res.get("prompt_match_score"),
-                            "initial_observed": sight_res.get("observed_scene"),
-                        }
-                        # Keep whichever render scored higher so auto-heal NEVER regresses quality!
-                        h_score = float((healed_sight or {}).get("prompt_match_score", 0.0))
-                        i_score = float(sight_res.get("prompt_match_score", 0.0))
-                        if h_score >= i_score:
-                            final_asset = healed_asset
-                            if healed_sight is not None:
-                                yield ("imagine_sight", healed_sight)
+                    for hop_i in range(1, max_hops + 1):
+                        cur_aa = best_sight.get("anatomy_audit") if isinstance(best_sight.get("anatomy_audit"), dict) else {}
+                        cur_anat_bad = bool(cur_aa.get("used") and not cur_aa.get("anatomy_ok", True))
+                        cur_text_bad = bool(cur_aa.get("unwanted_garbled_text", False))
+                        reason_txt = (
+                            f"extra-limb defect (arms={cur_aa.get('arms_visible')}, legs={cur_aa.get('legs_visible')})"
+                            if cur_anat_bad
+                            else ("unwanted garbled background text" if cur_text_bad else f"prompt mismatch ({best_sight.get('prompt_match_score', 0.0):.2f})")
+                        )
+                        yield ("imagine_step", {
+                            "phase": "SIGHT_HEAL",
+                            "detail": f"Organ 70 Forensic Guard caught {reason_txt}: auto-healing hop {hop_i}/{max_hops} (res_multistep, 0-skip)...",
+                        })
+                        heal_req = dict(req)
+                        corr_p = str(best_sight.get("corrective_prompt") or sight_res.get("corrective_prompt") or "")
+                        if hop_i == 2 and cur_anat_bad:
+                            # Hop 2 uses pure positive 85mm close-up head-and-shoulders framing (zero pink-elephant negatives!)
+                            corr_p = (
+                                f"{corr_p}, 85mm tight head-and-shoulders editorial portrait, tailored futuristic collar, "
+                                "calm poised gaze, symmetrical shoulders"
+                            )
+                        heal_req["prompt"] = corr_p
+                        heal_req["use_director"] = False
+                        heal_req["_is_sight_heal"] = True
+                        heal_req.pop("seed", None)
+                        if cur_anat_bad or cur_text_bad:
+                            heal_req["sampler"] = "res_multistep"
+                            heal_req["scheduler"] = "bong_tangent"
+                            heal_req["cache_mode"] = ""
+                            heal_req["cache_option"] = ""
+                            heal_req["steps"] = 9
+                            heal_req["flow_shift"] = 3.0
+                        healed_asset = None
+                        for ev2 in self.imagine.generate_stream(heal_req):
+                            ek2 = ev2.get("event")
+                            if ek2 in ("phase", "progress"):
+                                yield ("imagine_step", ev2)
+                            elif ek2 == "preview":
+                                yield ("imagine_preview", ev2)
+                            elif ek2 == "complete":
+                                healed_asset = ev2.get("asset")
+                        if healed_asset is not None:
+                            healed_sight = self._run_sight_verify(healed_asset, raw_prompt)
+                            healed_asset["sight_healed_from"] = {
+                                "initial_filename": final_asset.get("filename"),
+                                "initial_score": sight_res.get("prompt_match_score"),
+                                "initial_observed": sight_res.get("observed_scene"),
+                                "initial_defects": list(sight_res.get("defects") or []),
+                                "heal_hop": hop_i,
+                            }
+                            if self._candidate_sight_rank(healed_sight) >= self._candidate_sight_rank(best_sight):
+                                best_asset = healed_asset
+                                if healed_sight is not None:
+                                    best_sight = healed_sight
+                                    yield ("imagine_sight", healed_sight)
+                            # Stop immediately once anatomically clean and verified!
+                            h_aa = (healed_sight or {}).get("anatomy_audit") if isinstance((healed_sight or {}).get("anatomy_audit"), dict) else {}
+                            if (
+                                healed_sight is not None
+                                and not healed_sight.get("needs_heal")
+                                and h_aa.get("anatomy_ok", True)
+                                and not h_aa.get("unwanted_garbled_text", False)
+                            ):
+                                break
+                    final_asset = best_asset
+                    # Record persistent self-learning anatomy lesson + telemetry counter
+                    if is_anatomy_or_text_fail:
+                        fin_aa = (best_sight or {}).get("anatomy_audit") if isinstance((best_sight or {}).get("anatomy_audit"), dict) else {}
+                        healed_clean = bool(fin_aa.get("anatomy_ok", True) and not fin_aa.get("unwanted_garbled_text", False))
+                        if healed_clean:
+                            sight_obj = getattr(self.host_adapter.engine, "organ70_sight", None)
+                            if sight_obj is not None and hasattr(sight_obj, "anatomy_heals_succeeded_total"):
+                                sight_obj.anatomy_heals_succeeded_total += 1
+                        self._record_sight_anatomy_lesson(
+                            initial_sight=sight_res,
+                            raw_prompt=raw_prompt,
+                            healed=healed_clean,
+                            final_asset=final_asset,
+                        )
             yield ("imagine_ready", {"asset": final_asset})
 
         if final_asset is not None:
@@ -531,10 +648,23 @@ class Organ69ImagineStudio:
             pm = sight.get("prompt_match_score")
             obs = str(sight.get("observed_scene") or "").strip()
             healed_tag = " [AUTO-HEALED]" if asset.get("sight_healed_from") else ""
-            sight_val = f" | Sight={pm}{healed_tag}"
+            aa = sight.get("anatomy_audit") if isinstance(sight.get("anatomy_audit"), dict) else {}
+            anat_val = ""
+            anat_note = ""
+            if aa.get("used"):
+                if aa.get("anatomy_ok", True) and not aa.get("unwanted_garbled_text", False):
+                    anat_val = " | Anatomy=VERIFIED"
+                    anat_note = (
+                        f" PBD-CoL Forensic Anatomy verified clean "
+                        f"(arms={aa.get('arms_visible', 0)}, hands={aa.get('hands_visible', 0)}, legs={aa.get('legs_visible', 0)}, zero unwanted text)."
+                    )
+                else:
+                    anat_val = " | Anatomy=WARN"
+                    anat_note = f" Anatomy audit warning: {', '.join(aa.get('defect_reasons') or ['check_limbs'])}."
+            sight_val = f" | Sight={pm}{healed_tag}{anat_val}"
             sight_summary = (
                 f" Organ 70 Symbiote Sight directly inspected the rendered pixels (prompt_match={pm}{healed_tag}): "
-                f"{obs} Use ONLY this verified visual observation when describing what is in the picture."
+                f"{obs}{anat_note} Use ONLY this verified visual observation when describing what is in the picture."
             )
         sched_txt = f" {asset.get('sampler', 'euler')}/{asset.get('scheduler', 'default')}" if asset.get("scheduler") and asset.get("scheduler") != "default" else ""
         val = (

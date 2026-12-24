@@ -283,7 +283,7 @@ def test_typo_tolerant_imagine_and_sight_guided_fk_flow() -> None:
     assert r2 is not None and r2["mode"] == "image" and "crystal cathedral" in r2["prompt"].lower()
 
     r3 = Organ69ImagineStudio.detect_natural_imagine_request("create a photo of a cybernetic woman portrait welcoming you")
-    assert r3 is not None and r3["aspect"] == "fast_tall"
+    assert r3 is not None and r3["aspect"] == "portrait_4_5"
 
     r4 = Organ69ImagineStudio.detect_natural_imagine_request("make me a wide landscape photo of Mars")
     assert r4 is not None and r4["aspect"] == "fast_wide"

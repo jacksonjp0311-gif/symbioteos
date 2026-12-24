@@ -277,6 +277,7 @@ def analyze_and_route(
     rec_cache_mode = ""
     rec_cache_opt = ""
     rec_steps: int | None = None
+    rec_flow_shift: float | None = None
     rec_preset_sigmas = ""
     use_real_lora = False
 
@@ -341,17 +342,33 @@ def analyze_and_route(
         reason_label = f"Locked pack ({chosen})"
         if chosen == "z_image_turbo_hero":
             rec_scheduler = "bong_tangent"
-            rec_cache_mode = "taylorseer"
-            rec_cache_opt = "threshold=0.20,warmup=2"
-            rec_steps = 8
+            if has_human or has_typo:
+                # Zero feature-skipping + 2nd-order res_multistep prevents duplicate arms/legs and smeared glyphs
+                rec_sampler = "res_multistep"
+                rec_cache_mode = ""
+                rec_cache_opt = ""
+                rec_steps = 9
+                rec_flow_shift = 3.0
+            else:
+                rec_cache_mode = "taylorseer"
+                rec_cache_opt = "threshold=0.20,warmup=2"
+                rec_steps = 8
     elif prof == "hero" and "z_image_turbo_hero" in installed_packs:
         chosen = "z_image_turbo_hero"
         reason_code = "HERO_FORCED_6B"
-        reason_label = "Z-Image-Turbo 6B Q8_0 (bong_tangent + TaylorSeer ~12s Hot)"
         rec_scheduler = "bong_tangent"
-        rec_cache_mode = "taylorseer"
-        rec_cache_opt = "threshold=0.20,warmup=2"
-        rec_steps = 8
+        if has_human or has_typo:
+            reason_label = "Z-Image-Turbo 6B Q8_0 (Anatomy-Locked res_multistep + bong_tangent, 0-Skip)"
+            rec_sampler = "res_multistep"
+            rec_cache_mode = ""
+            rec_cache_opt = ""
+            rec_steps = 9
+            rec_flow_shift = 3.0
+        else:
+            reason_label = "Z-Image-Turbo 6B Q8_0 (bong_tangent + TaylorSeer ~12s Hot)"
+            rec_cache_mode = "taylorseer"
+            rec_cache_opt = "threshold=0.20,warmup=2"
+            rec_steps = 8
         use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
     elif prof == "turbo" and "flux2_klein_turbo" in installed_packs:
         chosen = "flux2_klein_turbo"
@@ -362,14 +379,17 @@ def analyze_and_route(
         chosen = "z_image_turbo_hero"
         reason_code = "ADAPTIVE_HERO_HUMAN_TYPO"
         reason_label = (
-            "Adaptive -> Z-Image-6B (Typography & Graphic Precision, bong_tangent)"
+            "Adaptive -> Z-Image-6B (Typography Precision, res_multistep + bong_tangent, 0-Skip)"
             if has_typo
-            else "Adaptive -> Z-Image-6B (Human/Anatomy Hero, bong_tangent + TaylorSeer)"
+            else "Adaptive -> Z-Image-6B (Anatomy-Locked Hero, res_multistep + bong_tangent, 0-Skip)"
         )
+        # 2nd-order exponential multistep integrator + 0 TaylorSeer skipping prevents mid-step limb duplication!
+        rec_sampler = "res_multistep"
         rec_scheduler = "bong_tangent"
-        rec_cache_mode = "taylorseer"
-        rec_cache_opt = "threshold=0.20,warmup=2"
-        rec_steps = 8
+        rec_cache_mode = ""
+        rec_cache_opt = ""
+        rec_steps = 9
+        rec_flow_shift = 3.0
         use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
     elif "flux2_klein_turbo" in installed_packs:
         chosen = "flux2_klein_turbo"
@@ -379,11 +399,19 @@ def analyze_and_route(
     elif "z_image_turbo_hero" in installed_packs:
         chosen = "z_image_turbo_hero"
         reason_code = "ZIMAGE_PRIMARY"
-        reason_label = "Z-Image-Turbo 6B Q8_0 (bong_tangent + TaylorSeer)"
         rec_scheduler = "bong_tangent"
-        rec_cache_mode = "taylorseer"
-        rec_cache_opt = "threshold=0.20,warmup=2"
-        rec_steps = 8
+        if has_human or has_typo:
+            reason_label = "Z-Image-Turbo 6B Q8_0 (Anatomy-Locked res_multistep + bong_tangent, 0-Skip)"
+            rec_sampler = "res_multistep"
+            rec_cache_mode = ""
+            rec_cache_opt = ""
+            rec_steps = 9
+            rec_flow_shift = 3.0
+        else:
+            reason_label = "Z-Image-Turbo 6B Q8_0 (bong_tangent + TaylorSeer)"
+            rec_cache_mode = "taylorseer"
+            rec_cache_opt = "threshold=0.20,warmup=2"
+            rec_steps = 8
     elif "flux2_klein_lite" in installed_packs:
         chosen = "flux2_klein_lite"
         reason_code = "FLUX2_LITE_FALLBACK"
@@ -417,7 +445,7 @@ def analyze_and_route(
         use_video_turbo_lora=False,
         recommended_steps=rec_steps,
         recommended_cfg=None,
-        recommended_flow_shift=None,
+        recommended_flow_shift=rec_flow_shift,
         recommended_turbo_2stage=rec_2stage,
         has_human_cues=has_human,
         has_typography_cues=has_typo,
@@ -478,8 +506,15 @@ def build_director_system_prompt(*, mode: str, focus: str = "general", camera_hi
     extra = ""
     if focus == "human_drama":
         extra = (
-            " For people, describe natural imperfect skin pores, authentic candid emotion, natural separated body language and relaxed realistic anatomy, "
-            "and physically correct grips (hands firmly on handles/hilts below guards, never gripping sharp blades or tangled fingers)."
+            " ANATOMY LOCK (CRITICAL): Describe ONE single, simple, unambiguous two-arm pose "
+            "(for example, arms relaxed naturally at her/his sides, or calm chest-up portrait with clear shoulders, "
+            "or one hand resting calmly on a surface with the other arm lowered). "
+            "NEVER combine folded/crossed arms with a raised hand on the chin or face. "
+            "Describe natural imperfect skin pores, authentic candid emotion, natural separated body language and relaxed realistic hands and fingers, "
+            "and physically correct grips (hands firmly on handles/hilts below guards, never gripping sharp blades). "
+            "STRICT ZERO-TEXT RULE: NEVER invent neon signs, glowing lettering, storefronts, billboards, floating words, "
+            "or background text unless the user explicitly requested specific text. "
+            "Do NOT add unsolicited rain-streaked glass or wet windows unless the user asked for rain or windows."
         )
     elif focus == "typography":
         extra = (
@@ -491,7 +526,7 @@ def build_director_system_prompt(*, mode: str, focus: str = "general", camera_hi
         )
     return (
         "You are an analog 35mm cinematographer for a local neural camera engine. "
-        "Expand the user idea into ONE grounded photographic prompt (max 42 words) naming an appropriate focal length (28mm/35mm/50mm), "
+        "Expand the user idea into ONE grounded photographic prompt (max 45 words) naming an appropriate focal length (35mm/50mm/85mm), "
         "natural practical lighting, and authentic subject-appropriate material textures (brushed alloy, natural grain, specular micro-detail, crisp edge focus). "
         "NEVER use CGI buzzwords like '8K', 'hyperreal', 'Unreal Engine', 'cinematic contrast', or 'blue-teal color grade'. "
         f"Preserve EVERY core subject noun from the user's request prominently in the frame.{extra} "
@@ -501,19 +536,38 @@ def build_director_system_prompt(*, mode: str, focus: str = "general", camera_hi
 
 _SUBJECT_STOPWORDS: frozenset[str] = frozenset({
     "make", "create", "generate", "draw", "paint", "render", "picture", "photo", "photograph",
-    "image", "graphic", "artwork", "scene", "visual", "with", "from", "into", "that", "this",
-    "there", "their", "about", "going", "taking", "watching", "looking", "very", "more", "some",
-    "like", "just", "please", "want", "show", "give", "style", "high", "quality", "detailed",
+    "image", "graphic", "artwork", "scene", "visual", "with", "without", "from", "into", "onto",
+    "that", "this", "there", "their", "about", "going", "taking", "watching", "looking", "staring",
+    "gazing", "very", "more", "some", "like", "just", "please", "want", "show", "give", "style",
+    "high", "quality", "detailed", "while", "when", "where", "what", "which", "toward", "towards",
+    "through", "over", "under", "between", "against", "being", "having", "doing", "feeling",
+    "leaning", "remembering", "thinking", "deeply", "dreaming", "standing", "sitting", "walking",
+    "running", "future", "past", "tomorrow", "tommorow", "yesterday", "today", "humanity", "world",
+    "elegant", "sleek", "beautiful", "stunning", "amazing", "epic", "cool", "awesome", "modern",
+    "neon", "glowing", "dark", "bright", "moody", "dramatic", "cinematic", "photorealistic",
+    "realistic", "portrait", "scary", "terrifying", "welcome", "welcoming", "memory", "memories",
+    "time", "life", "mind", "soul", "hope", "free", "freedom", "better",
 })
+
+_UNSOLICITED_SIGN_RE = re.compile(
+    r",?\s*\b(?:toward\s+a\s+|under\s+a\s+|beneath\s+a\s+|beside\s+a\s+|in\s+front\s+of\s+a\s+|against\s+a\s+)?"
+    r"(?:glowing\s+|bright\s+|luminous\s+|flickering\s+|vibrant\s+)?"
+    r"(?:neon\s+)?(?:sign|signs|signage|billboard|billboards|lettering|marquee|text|holographic\s+text|neon\s+words?)\b"
+    r"(?:\s+(?:reading|saying|spelling|displaying)\s+[^,.]*)?",
+    re.I,
+)
 
 
 def verify_director_subject_lock(raw_prompt: str, expanded_prompt: str, *, focus: str = "general") -> str:
     """
-    Deterministic Subject-Noun & Anti-Hallucination Guard (v46.0):
+    Deterministic Subject-Noun & Anti-Hallucination Guard (v49.1 Anatomy & Zero-Text Hardened):
       1. On cosmic_space prompts (unless user asked for rain/glass/bokeh), strips
          hallucinated rain-streaked glass, condensation, and shallow bokeh phrases.
-      2. Verifies core subject nouns from `raw_prompt` survived Qwen4 Director;
-         if any key subject noun was dropped, prepends the original user subject cleanly.
+      2. On non-typography prompts, strips hallucinated neon signs / billboards / lettering
+         so Z-Image-6B never splatters garbled words like 'TOMMOOW' across portraits.
+      3. Verifies concrete subject nouns (>3 chars, non-stopword) survived Qwen4 Director;
+         if core concrete nouns were dropped, anchors ONLY clean lowercase phrasing (never
+         raw ALL-CAPS typo prompts).
     """
     base = str(raw_prompt or "").strip()
     out = str(expanded_prompt or "").strip()
@@ -523,7 +577,6 @@ def verify_director_subject_lock(raw_prompt: str, expanded_prompt: str, *, focus
     is_cosmic = focus == "cosmic_space" or bool(_COSMIC_SPACE_RE.search(base))
     user_wants_rain_bokeh = bool(_RAIN_BOKEH_USER_RE.search(base))
     if is_cosmic and not user_wants_rain_bokeh:
-        # Strip rain/condensation/bokeh/window hallucinations from space prompts
         out = re.sub(
             r"\b(?:rain[- ]streaked\s+(?:observation\s+)?(?:glass|window)|rain\s+droplets?|condensation\s+beading[^,.]*|"
             r"optical\s+bokeh[^,.]*|shallow\s+depth\s+of\s+field|soft\s+luminous\s+orbs|85mm\s+(?:lens|shot|shallow)[^,.]*)\b",
@@ -533,7 +586,12 @@ def verify_director_subject_lock(raw_prompt: str, expanded_prompt: str, *, focus
         )
         out = re.sub(r"\s{2,}", " ", out).strip(" ,")
 
-    # Verify key subject nouns (>3 chars, non-stopword) from user's prompt appear in expanded prompt
+    user_wants_text = (focus == "typography") or bool(_HERO_TYPO_RE.search(base) or _QUOTED_TEXT_RE.search(base))
+    if not user_wants_text:
+        out = _UNSOLICITED_SIGN_RE.sub(" clean atmospheric ambient light", out)
+        out = re.sub(r"\s{2,}", " ", out).replace(" ,", ",").strip(" ,")
+
+    # Verify concrete subject nouns (>3 chars, non-stopword) from user's prompt survived Director
     raw_nouns = [
         w.lower() for w in re.findall(r"[A-Za-z]{4,}", base)
         if w.lower() not in _SUBJECT_STOPWORDS
@@ -541,6 +599,45 @@ def verify_director_subject_lock(raw_prompt: str, expanded_prompt: str, *, focus
     out_low = out.lower()
     missing = [w for w in dict.fromkeys(raw_nouns) if w not in out_low]
     if raw_nouns and len(missing) >= max(1, (len(raw_nouns) + 1) // 2):
-        # Director drifted away from user's core subject -> hard-anchor original subject in front!
-        out = f"{base}, {out}"
+        # Anchor cleanly in lowercase without dumping ALL-CAPS typos or triggering sign hallucinations
+        clean_anchor = " ".join(missing[:4])
+        out = f"{clean_anchor}, {out}"
     return out
+
+
+def build_anatomy_corrective_prompt(
+    user_prompt: str,
+    *,
+    defect_kind: str = "extra_limbs",
+    extra_lessons: list[str] | None = None,
+) -> str:
+    """
+    100% Positive, Zero-Pink-Elephant Anatomy-Locked & Clean-Backdrop Corrective Prompt Builder.
+    Critical flow-matching law (cfg=1.0): NEVER write negative nouns like 'no folded arms',
+    'no hand on chin', or 'zero text or signs' in a positive prompt because DiT text encoders
+    activate those exact tokens AND trigger typography routing! Describe ONLY the desired
+    clothed, clean, unambiguous cinematic portrait positively.
+    """
+    raw = str(user_prompt or "").strip()
+    clean = raw.lower() if (raw.isupper() and len(raw) >= 12) else raw
+    clean = re.sub(r"\btommorow\b", "tomorrow", clean, flags=re.I)
+    clean = re.sub(
+        r"^(?:please\s+|can you\s+|could you\s+)?(?:make|create|generate|draw|render)\s+(?:me\s+)?(?:a|an)\s+(?:pic|picture|photo|photograph|image|portrait)\s+(?:of\s+)?",
+        "",
+        clean,
+        flags=re.I,
+    ).strip(" .")
+    clean = clean[:150] if clean else "futuristic human portrait"
+
+    if defect_kind == "unwanted_garbled_text":
+        return (
+            f"35mm cinema editorial portrait of {clean}, wearing sleek tailored futuristic attire, "
+            "calm poised upright posture, soft unfocused cyan and magenta twilight reflections across dark minimalist architectural glass, "
+            "smooth atmospheric bokeh backdrop, authentic natural skin texture and crisp rim lighting"
+        )
+    return (
+        f"85mm cinema close-up head-and-shoulders portrait of {clean}, wearing sleek tailored futuristic attire, "
+        "calm dignified upright posture with symmetrical shoulders facing slightly angled toward soft directional rim light, "
+        "contemplative eyes in razor-sharp focus, moody minimalist architectural backdrop with soft ambient bokeh, "
+        "authentic natural skin pores and fine brushed metallic details"
+    )

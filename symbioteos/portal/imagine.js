@@ -1411,9 +1411,13 @@
       emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', pack: payload.pack_id, step: st, total_steps: tot, targetEl: card });
     } else if (evName === 'imagine_sight' && payload) {
       const sc = payload.prompt_match_score != null ? Number(payload.prompt_match_score).toFixed(2) : '--';
-      if (titleEl) titleEl.textContent = `Organ 70 Sight Audit · Prompt Match ${sc}${payload.needs_heal ? ' (Auto-Healing...)' : ' (Verified)'}`;
+      const aa = payload.anatomy_audit || {};
+      const anatTag = aa.used
+        ? (aa.anatomy_ok === false ? ` · LIMB DEFECT (${aa.arms_visible || '?'} arms)` : (aa.unwanted_garbled_text ? ' · GARBLED TEXT' : ' · ANATOMY OK'))
+        : '';
+      if (titleEl) titleEl.textContent = `Organ 70 Sight Audit · Match ${sc}${anatTag}${payload.needs_heal ? ' (Auto-Healing...)' : ' (Verified)'}`;
       if (fillEl) fillEl.style.width = payload.needs_heal ? '62%' : '96%';
-      emitBio('bio:imagine_sync', { active: !!payload.needs_heal, phase: payload.needs_heal ? 'SIGHT_HEAL' : 'SIGHT_VERIFIED', detail: `Organ 70 Sight: match=${sc}` });
+      emitBio('bio:imagine_sync', { active: !!payload.needs_heal, phase: payload.needs_heal ? 'SIGHT_HEAL' : 'SIGHT_VERIFIED', detail: `Organ 70 Sight: match=${sc}${anatTag}` });
     } else if (evName === 'imagine_ready' && payload.asset) {
       const a = payload.asset;
       _bufLiveLabel = '';
@@ -1458,6 +1462,10 @@
     const sightHtml = (sg && sg.ok)
       ? `<span class="im-pill ${sg.needs_heal ? 'warn' : 'ok'}" title="${esc(String(sg.observed_scene || 'Organ 70 Sight verified'))}">SIGHT ${Number(sg.prompt_match_score ?? 0).toFixed(2)}${asset.sight_healed_from ? ' · HEALED' : ''}</span>`
       : '';
+    const aa = (sg && sg.ok && sg.anatomy_audit && sg.anatomy_audit.used) ? sg.anatomy_audit : null;
+    const anatHtml = aa
+      ? `<span class="im-pill ${(aa.anatomy_ok !== false && !aa.unwanted_garbled_text) ? 'ok' : 'warn'}" title="${esc(`PBD-CoL Forensic Audit: arms=${aa.arms_visible ?? '?'}, hands=${aa.hands_visible ?? '?'}, legs=${aa.legs_visible ?? '?'}${aa.note ? ' | ' + aa.note : ''}`)}">${(aa.anatomy_ok !== false && !aa.unwanted_garbled_text) ? (asset.sight_healed_from ? 'ANATOMY HEALED' : 'ANATOMY OK') : 'ANATOMY WARN'}</span>`
+      : '';
     const optHtml = (asset.optics && asset.optics.applied) ? `<span class="im-pill optics">${esc(String(asset.optics.preset).toUpperCase())}</span>` : '';
     const card = document.createElement('div');
     card.className = 'im-chat-card';
@@ -1470,6 +1478,7 @@
           optHtml +
           criticHtml +
           sightHtml +
+          anatHtml +
           `<span class="pill MUTED">${esc(asset.width || '?')}x${esc(asset.height || '?')} · SHA ${esc(String(asset.sha256 || '').slice(0, 10))}</span>` +
         `</div>` +
         `<a class="mini-btn" href="${esc(url)}" download="${esc(asset.filename || 'imagine')}" style="text-decoration:none">Download</a>` +

@@ -1475,7 +1475,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v50.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v51.2 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1493,12 +1493,13 @@ class OrganDispatcherMixin:
             "O70=Symbiote Sight v3 (Co-Resident Qwen3-VL-4B on Port 18794, 0 MB Python VRAM, Slot-1 untouched: PBD-CoL v2 Forensic Limb Audit + S-BOED Active Foveal Zoom + GRC/VCD + Vision-to-Science Handoff), "
             "O71=Decorrelated Tri-Species Sheaf & Named Split-Sign ICA Microscope, "
             "O72=AlphaEvolve v4 Polymath Researcher (9 Un-Hackable Templates: 6 Pure Math/CS + Quantum Ising VQE + Bio Synonymous Codon + Chem Molecular Graph Optimizer + Async Multi-Gen Runner + Living V-ASI Scorecard), "
-            "O73=ChemLab (RDKit exact valence/QED/Lipinski/PAINS/MMFF94 3D + SymPy stoichiometry + Pint Gibbs + 2D SVG, 0 MB VRAM), "
+            "O73=ChemLab (RDKit exact valence/QED/Lipinski/PAINS/MMFF94 3D + analytical BCC/FCC/HCP/Diamond crystallography + SymPy stoichiometry + Pint Gibbs + 2D SVG, 0 MB VRAM), "
             "O74=BioEngine (Biopython 6-frame ORF/SantaLucia Tm/CRISPR Cas9+Cas12a/Alignment + SciPy Michaelis-Menten ODE & HiGHS FBA + SVG, 0 MB VRAM), "
             "O75=QuantumLab (QuTiP exact Hilbert circuit/unitarity/Bell-CHSH/von Neumann entropy/Ising Hamiltonian/Lindblad T1+T2 + Bloch SVG, 0 MB VRAM), "
             "O76=FormalCodePhysics (Z3 SMT unsat-core logic/contract prover + Hypothesis/AST-Mutation code oracle + Pint dimensional firewall + PySINDy ODE discovery + Numba JIT, 0 MB VRAM), "
             "O77=CausalStrategy (NetworkX Pearl backdoor do-calculus/Simpson's Paradox DAG + Bayesian updater + Nashpy game equilibria + CVXPY convex optimizer + DAG SVG, 0 MB VRAM), "
-            "O78=Falsification & Cross-Domain Structural Isomorphism Engine (SHA-256 hash-chained Exclusion Memory + 7 Polymath Isomorphism Bridges, 0 MB VRAM). "
+            "O78=Falsification & Cross-Domain Structural Isomorphism Engine (SHA-256 hash-chained Exclusion Memory + 7 Polymath Isomorphism Bridges, 0 MB VRAM), "
+            "plus TypedTurnBlackboard (cross-hop & cross-turn SHA-pinned verified receipt memory, 0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
@@ -1579,12 +1580,12 @@ class OrganDispatcherMixin:
             hops = int(getattr(self, "hop_counter", 0))
             rag_c = len(getattr(getattr(self, "organ65_rag", None), "chunks", []) or [])
             return (
-                f"[GUARD v40.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
+                f"[GUARD v51.2 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
                 f"Sheaf=HARMONIC(H0={h1.get('h0_consensus', 1.0)}, E={ep}, W={sw}) | Wire=CALM | "
                 f"Merkle={hops}hops | RAG={rag_c}c | Respond warmly in plain human language; only discuss telemetry if asked.]"
             )
         return (
-            f"[SILENT EPISTEMIC GUARD (SymbioteOS v40.0): Register={reg_lbl} | Status={human_label} | "
+            f"[SILENT EPISTEMIC GUARD (SymbioteOS v51.2): Register={reg_lbl} | Status={human_label} | "
             f"Instinct={instinct_stance} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
             f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_verdict} | CalibratedConfidence={cal_p:.2f} | "
             f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "

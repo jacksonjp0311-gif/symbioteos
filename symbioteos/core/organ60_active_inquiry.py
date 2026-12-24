@@ -288,10 +288,12 @@ class Organ60ActiveInquiryEngine:
         is_short_meta_turn = (
             len(words_u) <= 5
             or (
-                len(words_u) <= 18
+                len(words_u) <= 20
                 and bool(re.search(
                     r"\b(cut\s*off|cutoff|truncated|spike|spiked|continue|keep\s+going|go\s+on|finish\s+that|what\s+happened|try\s+again|say\s+that\s+again|"
-                    r"more\s+organs|other\s+organs|new\s+organs|evolve\s+this\s+system|improve\s+and\s+evolve|are\s+you\s+sure|why\s+is\s+my\s+tok)\b",
+                    r"more\s+organs|other\s+organs|new\s+organs|evolve\s+this\s+system|improve\s+and\s+evolve|are\s+you\s+sure|why\s+is\s+my\s+tok|"
+                    r"did\s+you\s+invent|from\s+training|how\s+did\s+this\s+happen|supposed\s+to\s+catch|entire\s+system|whole\s+system|"
+                    r"improvement\s+plan|evolutionary\s+plan|where\s+did\s+(?:that|you))\b",
                     str(user_message or ""),
                     re.I,
                 ))

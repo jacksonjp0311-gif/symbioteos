@@ -617,6 +617,15 @@ class PersistenceCalibrationMixin:
                 if not (raw_sim >= 0.88 and lex_overlap >= 2):
                     continue
 
+            # Small-store anisotropy guard (< 3 memories -> no corpus mean vector to subtract):
+            # require at least 1 shared content token OR very tight raw cosine so a single Sleep cluster
+            # never bleeds into unrelated provenance/system turns on Slot-1's narrow cosine cone.
+            if mean_vec is None:
+                if m_tag == "sleep_h0_cluster" and lex_overlap < 1 and raw_sim < 0.86:
+                    continue
+                if lex_overlap < 1 and raw_sim < 0.84:
+                    continue
+
             centered_sim = raw_sim
             if mean_vec is not None and qv_c is not None:
                 ec = ev - mean_vec

@@ -526,10 +526,13 @@ class ChatOrchestratorMixin:
             "organ 63", "organ 64", "self model", "counterfactual", "novelty", "temporal sheaf",
             "law 34", "law 38", "law 39", "episodic", "shadow instinct", "active inquiry",
             "improve your system", "system state", "calibration", "lorentz", "poincare", "wireguard", "wire hijack",
+            "entire system", "whole system", "improvement plan", "evolutionary plan", "full system",
         ))
         is_self_arch_pre = is_audit_pre or any(k in low_u_pre for k in (
-            "symbiote", "your system", "this system", "your organs", "other organs", "more organs", "new organs", "missing organ",
+            "symbiote", "your system", "this system", "entire system", "whole system", "your organs", "other organs", "more organs", "new organs", "missing organ",
             "more capable", "capabilities", "evolve your", "evolve this", "improve symbiote", "improve your", "improve and evolve",
+            "improvement plan", "evolutionary plan", "did you invent", "from training", "fabricat", "hallucinat",
+            "how did this happen", "supposed to catch", "catch this", "where did that number", "where did you get",
             "more coherent", "more aware", "more alive", "biologically aligned", "your weights", "weight relationship",
             "spike", "spiked", "cut off", "cutoff", "truncated", "what happened",
             "tok", "tok/s", "tokens per second", "slow", "speed", "latency", "decode", "throughput",
@@ -928,6 +931,8 @@ class ChatOrchestratorMixin:
             if named_fast is not None and named_fast[0] != "Organ30_TelemetryAudit":
                 organ_res = self._dispatch_native_organ_call(named_fast[0], named_fast[1])
                 if organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
+                    if hasattr(self, "turn_blackboard"):
+                        self.turn_blackboard.ingest_organ_result(organ_res, hop=0)
                     epistemic_badge = "VERIFIED"
                     turn_entry["organ"] = organ_res["organ"]
                     turn_entry["organ_fired"] = True
@@ -983,7 +988,7 @@ class ChatOrchestratorMixin:
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v50.0 Polymath Discovery Engine + Organs 66-78 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v51.2 Polymath Discovery Engine + Organs 66-78 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
@@ -996,7 +1001,7 @@ class ChatOrchestratorMixin:
                 f"Organ50_MRI=(Mamba48L_PR={m48_sp.get('pr', 0)}, MP_Tight={m48_sp.get('tightness_vs_mp', 1)}x, gamma={m48_sp.get('gamma_decay', 0)}, PeakCurv=L{(cmri.get('mamba_48l') or {}).get('peak_curvature_layer', 0)}) | "
                 f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
                 f"TACR={tacr.get('verdict', 'ROUTE_OPEN_CHAT')}[{tacr.get('p_route_low', 0.0):.2f},{tacr.get('p_route_high', 0.0):.2f}] | "
-                f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c 16384) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
+                f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c 32768) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
                 f"open_chat_p={log_odds.get('qwen_open_p', sense['qwen55b']['open_chat_p']):.4f} coverage={sense['qwen55b']['organ_coverage']} "
                 f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={near_disp}, slot_bias={slot_bias:+.4f}) "
                 f"WireGuard={wire_probe.get('provenance', 'CALM')} wire_hijack={wire_hijack} | "
@@ -1051,7 +1056,7 @@ class ChatOrchestratorMixin:
             parts.append(
                 "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
                 "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v50.0."
+                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v51.2."
             )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))
@@ -1101,6 +1106,10 @@ class ChatOrchestratorMixin:
                     for e in ex78
                 )
                 parts.append(f"[ORGAN 78 PROVEN EXCLUSION THEOREMS (Avoid Dead Ends)]:\n{ex_lines}")
+        if hasattr(self, "turn_blackboard"):
+            sess_prov = self.turn_blackboard.format_session_provenance(max_slots=3, max_turn_age=6)
+            if sess_prov:
+                parts.append(sess_prov)
         if organ_res is not None:
             dedup_note = (
                 f" NOTE: {organ_res['organ']} has ALREADY been executed and sealed fresh for this turn; do NOT emit a duplicate `<organ_call>` for {organ_res['organ']}."

@@ -144,3 +144,97 @@ def test_v51_1_anti_capitulation_manifest_and_framing_hygiene() -> None:
     assert rt.pack_id == "flux2_klein_turbo"
 
 
+def test_v51_2_cross_turn_provenance_version_sync_and_small_store_memory(tmp_path: Path) -> None:
+    import numpy as np
+
+    from symbioteos.core.cognitive_bus_64d import CORE_STATIC_SYSTEM_PROMPT, DynamicOrganSchemaRouter
+    from symbioteos.core.organ60_active_inquiry import Organ60ActiveInquiryEngine
+    from symbioteos.core.organ73_chemlab import Organ73ChemLab
+    from symbioteos.core.turn_blackboard import TypedTurnBlackboard
+    from symbioteos.persistence_calibration import PersistenceCalibrationMixin
+
+    # 1. Cross-turn receipt provenance cures false confession on Turn N+1 (e.g. Organ73 C6 QED=0.4181)
+    chem = Organ73ChemLab(media_dir=tmp_path)
+    c6 = chem.execute('{"action":"analyze","smiles":"C1#CC#CC#C1"}')
+    assert c6["verifier_status"] == "EXACT_VERIFIED"
+    assert c6["chem_result"]["formula"] == "C6"
+
+    bb = TypedTurnBlackboard()
+    bb.begin_turn(10)
+    bb.ingest_organ_result(c6, hop=1)
+    # On Turn 10 itself, format_session_provenance does not duplicate turn_slots
+    assert bb.format_session_provenance() == ""
+    # Visual enrichment requests clean text-free 3D renders
+    enr = json.loads(str(bb.enrich_visual_payload(json.dumps({"mode": "image", "prompt": "C6 ring"}))))
+    assert "clean text-free 3D render with zero embedded text labels" in enr["prompt"]
+
+    # On Turn 11 ("did you invent this?"), turn_slots is cleared but session provenance carries Organ73's receipt!
+    bb.begin_turn(11)
+    assert bb.format_hop_context() == ""
+    prov = bb.format_session_provenance(max_slots=3, max_turn_age=6)
+    assert "[RECENT SESSION VERIFIED RECEIPTS" in prov
+    assert "Organ73_ChemLab" in prov
+    assert "T-1" in prov
+    assert "C6" in prov
+    assert str(c6["chem_result"]["qed"]) in prov
+    assert "NEVER falsely confess fabrication" in prov
+
+    # Stale turns past max_turn_age drop cleanly
+    bb.begin_turn(25)
+    assert bb.format_session_provenance(max_slots=3, max_turn_age=6) == ""
+
+    # 2. Version sync across static prompt, guard, telemetry, and manifest (zero v40.0 drift)
+    toks = DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT)
+    assert 200 <= toks <= 800, f"Static prompt exceeded 800 tokens: {toks}"
+    assert "SymbioteOS v51.2" in CORE_STATIC_SYSTEM_PROMPT
+    assert "RECENT SESSION VERIFIED RECEIPTS" in CORE_STATIC_SYSTEM_PROMPT
+    disp_src = (REPO / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
+    orch_src = (REPO / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    assert "GUARD v40.0" not in disp_src and "SymbioteOS v40.0" not in disp_src
+    assert "GUARD v51.2 LIVE" in disp_src and "VERIFIED_SELF_MANIFEST_v51.2" in disp_src
+    assert '"entire system"' in orch_src and '"did you invent"' in orch_src
+    assert "format_session_provenance" in orch_src
+
+    # 3. Provenance & whole-system follow-ups stay quiet (DIRECT_FLOW, no noisy FRAMING_ANCHOR)
+    o60 = Organ60ActiveInquiryEngine()
+    for p in (
+        "did you invent this or was this something you got from training",
+        "how did this happen the system is supposed to catch this",
+        "analyze the entire system come up with an improvement plan and evolutionary plan",
+    ):
+        res = o60.analyze_turn(
+            user_message=p,
+            qwen_open_p=0.86,
+            mamba_open_p=0.82,
+            sheaf_energy=0.35,
+            structural_novelty=0.68,
+            register="ANALYTICAL",
+        )
+        assert res["action"] == "DIRECT_FLOW", f"Noisy Law 39 banner for {p!r}: {res['action']}"
+
+    # 4. Small-store (< 3 memories) anisotropy guard stops unrelated Sleep cluster bleed at cos ~0.77
+    class _DummyMem(PersistenceCalibrationMixin):
+        def __init__(self) -> None:
+            self.semantic_memories = []
+
+    dm = _DummyMem()
+    v_sleep = np.zeros(16, dtype=np.float32)
+    v_sleep[0] = 1.0
+    dm.semantic_memories.append({
+        "text": "Sleep H_0 Cluster #4 (n=21, cohesion=0.8989): [GENERAL] What proof technique works best?",
+        "tag": "sleep_h0_cluster",
+        "domain": "GENERAL",
+        "sha": "deadbeef1234",
+        "emb": v_sleep.tolist(),
+    })
+    # Construct unrelated query vector with raw cosine = 0.78 (above 0.76 floor, 0 lexical overlap)
+    v_q = np.zeros(16, dtype=np.float32)
+    v_q[0] = 0.78
+    v_q[1] = math.sqrt(1.0 - 0.78 ** 2)
+    leaked = dm._recall_memories(v_q, top_k=2, min_cos=0.72, query_text="how did this happen the system is supposed to catch this")
+    assert leaked == [], f"Single Sleep cluster leaked into unrelated turn: {leaked}"
+    matched = dm._recall_memories(v_q, top_k=2, min_cos=0.72, query_text="which proof technique should I use?")
+    assert len(matched) == 1 and matched[0]["sha"] == "deadbeef1234"
+
+
+

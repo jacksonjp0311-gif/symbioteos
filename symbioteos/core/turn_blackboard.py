@@ -237,6 +237,52 @@ class TypedTurnBlackboard:
             joined = joined[: max_chars - 3] + "..."
         return f"[TURN BLACKBOARD (Typed Verified State)]: {joined}"
 
+    def format_session_provenance(
+        self,
+        *,
+        max_slots: int = 3,
+        max_turn_age: int = 6,
+        max_chars: int = 760,
+    ) -> str:
+        """
+        Compact cross-turn provenance ledger of recent verified organ receipts from prior turns.
+        Eliminates cross-turn receipt amnesia and false confessions when the user asks
+        where a recently reported metric (e.g. RDKit QED, lattice APF, Z3 proof) came from.
+        """
+        if not self.session_slots:
+            return ""
+        cur_tid = int(self.active_turn_id)
+        candidates: list[BlackboardSlot] = []
+        for kind, slot in self.session_slots.items():
+            if kind in self.turn_slots and slot.turn_id == cur_tid:
+                continue
+            age = (cur_tid - int(slot.turn_id)) if cur_tid > 0 else 0
+            if cur_tid > 0 and (age <= 0 or age > int(max_turn_age)):
+                continue
+            candidates.append(slot)
+        if not candidates:
+            return ""
+        candidates.sort(key=lambda s: (int(s.turn_id), float(s.ts)), reverse=True)
+        parts: list[str] = []
+        for slot in candidates[: max(1, int(max_slots))]:
+            age = max(1, cur_tid - int(slot.turn_id)) if cur_tid > 0 else 1
+            f_str = json.dumps(slot.fields, default=str)
+            if len(f_str) > 220:
+                f_str = f_str[:217] + "..."
+            parts.append(
+                f"{slot.slot_kind}({slot.organ}, T-{age}, {slot.verifier_status}, sha={slot.sha12}): {f_str}"
+            )
+        joined = " | ".join(parts)
+        if len(joined) > max_chars:
+            joined = joined[: max_chars - 3] + "..."
+        return (
+            "[RECENT SESSION VERIFIED RECEIPTS (Cross-Turn Blackboard Provenance: "
+            "the metrics below WERE computed and verified by live local organs in recent turns; "
+            "NEVER falsely confess fabrication for values listed here, while still separating "
+            "conceptual choices/training knowledge from exact organ outputs)]: "
+            f"{joined}"
+        )
+
     def enrich_visual_payload(self, raw_payload: str | dict[str, Any]) -> str | dict[str, Any]:
         """
         Thread verified scientific/geometric cues computed earlier in the SAME turn
@@ -250,11 +296,12 @@ class TypedTurnBlackboard:
         if not cues:
             return raw_payload
         cue_str = "; ".join(cues[:2])
+        clean_suffix = f"grounded in {cue_str}, clean text-free 3D render with zero embedded text labels"
         if isinstance(raw_payload, dict):
             req = dict(raw_payload)
             p = str(req.get("prompt") or "").strip()
             if p and cue_str.lower() not in p.lower():
-                req["prompt"] = f"{p}, grounded in {cue_str}"
+                req["prompt"] = f"{p}, {clean_suffix}"
                 self.visual_enrichments_total += 1
             return req
         txt = str(raw_payload or "").strip()
@@ -264,14 +311,14 @@ class TypedTurnBlackboard:
                 if isinstance(obj, dict) and obj.get("prompt"):
                     p = str(obj["prompt"]).strip()
                     if cue_str.lower() not in p.lower():
-                        obj["prompt"] = f"{p}, grounded in {cue_str}"
+                        obj["prompt"] = f"{p}, {clean_suffix}"
                         self.visual_enrichments_total += 1
                     return json.dumps(obj)
             except Exception:
                 pass
         if txt and txt.lower() not in ("status", "upscale") and cue_str.lower() not in txt.lower():
             self.visual_enrichments_total += 1
-            return f"{txt}, grounded in {cue_str}"
+            return f"{txt}, {clean_suffix}"
         return raw_payload
 
     def snapshot(self) -> dict[str, Any]:

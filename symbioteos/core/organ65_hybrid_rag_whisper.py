@@ -253,8 +253,11 @@ class Organ65HybridRagEngine:
             except Exception:
                 continue
             rel = str(fp.relative_to(root)).replace("\\", "/")
+            v_dom = "ovip_proofs" if rel.endswith(".symproof.json") else ("receipts" if rel.startswith("receipts/") else "repo")
             chs = _chunk_text_lines(txt, rel, max_chars=900)[:max(4, int(chunks_per_file))]
             if chs:
+                for c in chs:
+                    c["vault_domain"] = v_dom
                 remaining = max_chunks_total - len(all_chunks)
                 all_chunks.extend(chs[:remaining])
                 files_used += 1
@@ -280,7 +283,95 @@ class Organ65HybridRagEngine:
             "gpu_vram_mb": 0.0,
         }
 
-    def search(self, query: str, *, top_k: int = 4, min_rrf: float = 0.015) -> dict[str, Any]:
+    def index_scientific_vault(
+        self,
+        *,
+        ovip_dir: Path | None = None,
+        skills_path: Path | None = None,
+        science_dir: Path | None = None,
+    ) -> dict[str, Any]:
+        """
+        Organ 65 v2 Domain-Partitioned Scientific Vault Indexer (0.0 MB GPU VRAM):
+        Ingests sealed OVIP `.symproof.json` claims, verified Organ 56 Procedural Skill
+        Cartridges, and optional local science_vault docs into the XDNA 2 NPU Hybrid RAG.
+        """
+        t0 = time.perf_counter()
+        docs: list[tuple[str, str, str]] = []  # (rel_path, text, vault_domain)
+        if ovip_dir is not None and Path(ovip_dir).is_dir():
+            for bp in sorted(Path(ovip_dir).glob("*.symproof.json"))[-40:]:
+                try:
+                    obj = json.loads(bp.read_text(encoding="utf-8", errors="replace"))
+                    claims_txt = "\n".join(
+                        f"- [{c.get('label', 'EXACT')}] {c.get('id', '')}: {c.get('statement', '')}"
+                        for c in (obj.get("claims") or [])
+                    )
+                    body = f"OVIP Proof Bundle: {obj.get('title', bp.stem)}\nNotes: {obj.get('notes', '')}\n{claims_txt}"
+                    docs.append((f"ovip_vault/{bp.name}", body, "ovip_proofs"))
+                except Exception:
+                    pass
+        if skills_path is not None and Path(skills_path).is_file():
+            try:
+                sd = json.loads(Path(skills_path).read_text(encoding="utf-8", errors="replace"))
+                for sk in (sd.get("skills") or []):
+                    if not sk.get("replay_verified"):
+                        continue
+                    body = (
+                        f"Verified Procedural Skill ({sk.get('domain', 'MATH')}): {sk.get('title', '')}\n"
+                        f"Lesson: {sk.get('verified_lesson', '')}\n"
+                        f"Keywords: {', '.join(sk.get('trigger_keywords') or [])}\n"
+                        f"Code:\n{str(sk.get('code', ''))[:650]}"
+                    )
+                    docs.append((f"skills_vault/{sk.get('skill_id', 'skill')}.md", body, "skills"))
+            except Exception:
+                pass
+        if science_dir is not None and Path(science_dir).is_dir():
+            for fp in sorted(Path(science_dir).rglob("*"))[:40]:
+                if not fp.is_file() or fp.suffix.lower() not in (".md", ".txt", ".py", ".json"):
+                    continue
+                try:
+                    if fp.stat().st_size > 160_000:
+                        continue
+                    txt = fp.read_text(encoding="utf-8", errors="ignore")
+                    if len(txt.strip()) >= 40:
+                        docs.append((f"science_vault/{fp.name}", txt, "science_vault"))
+                except Exception:
+                    pass
+
+        new_chunks: list[dict[str, Any]] = []
+        replace_paths = {d[0] for d in docs}
+        for rel, body, vdom in docs:
+            chs = _chunk_text_lines(body, rel, max_chars=900)[:6]
+            for c in chs:
+                c["vault_domain"] = vdom
+            new_chunks.extend(chs)
+
+        if new_chunks:
+            vecs, _ = self.npu.embed_texts([c["text"] for c in new_chunks])
+            with self._lock:
+                keep_idx = [i for i, c in enumerate(self.chunks) if c.get("path") not in replace_paths]
+                if len(keep_idx) != len(self.chunks):
+                    self.chunks = [self.chunks[i] for i in keep_idx]
+                    self.vectors = self.vectors[keep_idx] if keep_idx else np.zeros((0, BGE_DIM), dtype=np.float32)
+                self.chunks.extend(new_chunks)
+                self.vectors = np.vstack([self.vectors, vecs]) if self.vectors.shape[0] else vecs
+                self._rebuild_bm25_stats()
+                self._save_index()
+
+        dom_counts: dict[str, int] = {}
+        for c in self.chunks:
+            vd = str(c.get("vault_domain") or "repo")
+            dom_counts[vd] = dom_counts.get(vd, 0) + 1
+        return {
+            "ok": True,
+            "docs_ingested": len(docs),
+            "vault_chunks_added": len(new_chunks),
+            "total_chunks": len(self.chunks),
+            "vault_domains": dom_counts,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "gpu_vram_mb": 0.0,
+        }
+
+    def search(self, query: str, *, top_k: int = 4, min_rrf: float = 0.015, vault_domain: str | None = None) -> dict[str, Any]:
         """Hybrid BM25 + 384-d NPU Dense Reciprocal Rank Fusion search (0.0 MB VRAM)."""
         t0 = time.perf_counter()
         self.queries_total += 1
@@ -328,18 +419,25 @@ class Organ65HybridRagEngine:
         dense_rank[dense_order] = np.arange(1, n_docs + 1)
 
         rrf = (1.0 / (40.0 + bm25_rank)) + (1.25 / (40.0 + dense_rank))
-        top_idx = np.argsort(-rrf)[: max(1, int(top_k))]
+        top_idx = np.argsort(-rrf)
+        want_dom = str(vault_domain or "").strip().lower()
 
         hits: list[dict[str, Any]] = []
         for idx in top_idx:
+            if len(hits) >= max(1, int(top_k)):
+                break
             score = float(rrf[idx])
             d_cos = float(dense_scores[idx])
             b_sc = float(bm25_scores[idx])
             if score < min_rrf and d_cos < 0.45 and b_sc <= 0.0:
                 continue
             ch = chunks_snap[int(idx)]
+            ch_dom = str(ch.get("vault_domain") or "repo").lower()
+            if want_dom and ch_dom != want_dom:
+                continue
             hits.append({
                 "path": ch["path"],
+                "vault_domain": ch_dom,
                 "line_start": ch["line_start"],
                 "line_end": ch["line_end"],
                 "sha12": ch["sha12"],

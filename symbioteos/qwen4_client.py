@@ -108,6 +108,8 @@ class Qwen4ExclusiveGPURuntime:
         log_path = Path(tempfile.gettempdir()) / f"symbiote_qwen4_safe_{self.port}.log"
         self.log_f = open(log_path, "w", encoding="utf-8")
         turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
+        ctx_size = max(8192, min(65536, int(os.environ.get("SYMBIOTE_CTX_SIZE", "32768"))))
+        self.ctx_size = ctx_size
         self.slot_cache_dir = default_slot_cache_dir()
         self.slot_cache_dir.mkdir(parents=True, exist_ok=True)
         self.load_mode = resolve_llama_load_mode()
@@ -117,7 +119,7 @@ class Qwen4ExclusiveGPURuntime:
             "--port", str(self.port),
             "--host", "127.0.0.1",
             "-ngl", "99",
-            "-c", "16384",
+            "-c", str(ctx_size),
             "-np", "2",
             "--kv-unified",
             "--no-reasoning-preserve",
@@ -144,7 +146,7 @@ class Qwen4ExclusiveGPURuntime:
             cmd.extend(["--spec-type", spec_type])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
         self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}, lm={self.load_mode}) on GPU..."
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v41.0 silent llama-server (-c 16384 -np 2 --kv-unified --load-mode {self.load_mode} --slot-save-path, {k_lbl}, spec={spec_type}) on port {self.port}...", flush=True)
+        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v48.0 silent llama-server (-c {ctx_size} -ctk q8_0 -ctv q8_0 -np 2 --kv-unified --load-mode {self.load_mode} --slot-save-path, {k_lbl}, spec={spec_type}) on port {self.port}...", flush=True)
         self.proc = subprocess.Popen(
             cmd,
             stdout=self.log_f,

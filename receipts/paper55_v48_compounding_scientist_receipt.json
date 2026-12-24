@@ -1,0 +1,76 @@
+{
+  "schema": "symbioteos.paper55.compounding_scientist_receipt.v1",
+  "paper_id": "Paper LV",
+  "ovip_bundle_number": 35,
+  "version": "48.0.0",
+  "codename": "The Compounding Scientist",
+  "hardware_profile": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB unified VRAM, 50 TOPS XDNA 2 NPU)",
+  "python_gpu_vram_mb": 0.0,
+  "slot1_geometry_locked": true,
+  "sealed_utc": "2026-12-24T10:41:18Z",
+  "phase0_seam_fixes": {
+    "qwen4_ctx_tokens": 32768,
+    "kv_cache_quant": "q8_0",
+    "domain_gated_memory_recall": true,
+    "leaked_alive_epistemic_cluster": false,
+    "rag_hits_count": 3,
+    "rag_paths": [],
+    "mentions_local_stack": true,
+    "multisubject_sight_cutoff": 0.72,
+    "status_snapshot_loopback_stall_fixed": true
+  },
+  "organ16_v2_scientific_stack": {
+    "instruments_ready": 7,
+    "instruments": [
+      "sympy",
+      "mpmath",
+      "scipy",
+      "numpy",
+      "networkx",
+      "z3",
+      "check_physics_law"
+    ],
+    "sandbox_escape_tests_blocked": 5,
+    "live_chat_organ16_fired": true,
+    "live_sympy_verified": true,
+    "live_z3_verified": true,
+    "live_carnot_violation_verified": true
+  },
+  "organ72_alphaevolve_and_organ56_skills": {
+    "verified": true,
+    "falsifier_survived": true,
+    "falsifier_catches": 0,
+    "candidates_evaluated": 2,
+    "best_fitness": 0.9526,
+    "best_pass_rate": 1.0,
+    "best_runtime_ms": 182.57,
+    "elapsed_ms": 14057.9,
+    "compiled_skill_ok": true,
+    "compiled_skill_id": "skill_code_41f476f77c"
+  },
+  "organ65_v2_scientific_vault": {
+    "docs_ingested": 34,
+    "vault_chunks_added": 112,
+    "total_chunks": 1212,
+    "vault_domains": {
+      "repo": 1100,
+      "ovip_proofs": 112
+    },
+    "elapsed_ms": 2551.5,
+    "gpu_vram_mb": 0.0
+  },
+  "vasi_scorecard": {
+    "level_before": "LEVEL_2_COMPETENT",
+    "level_after": "LEVEL_3_EXPERT",
+    "level_label_after": "Level 3: Expert Compounding Research Partner",
+    "min_pillar": 0.633,
+    "pillars": {
+      "formal_reasoning": 0.767,
+      "procedural_memory": 0.633,
+      "active_foveal_vision": 0.9,
+      "context_planning": 1.0,
+      "tool_synthesis": 0.65,
+      "epistemic_calibration": 0.992
+    }
+  }
+}

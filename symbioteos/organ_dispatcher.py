@@ -806,6 +806,90 @@ class OrganDispatcherMixin:
                 "summary": f"Organ 70 Symbiote Sight error: {sres.get('error', 'unavailable')}",
             }
 
+        if low in ("organ72", "organ72_alphaevolve", "alphaevolve", "evolve_search", "alpha_evolve"):
+            raw_b = body.strip()
+            if raw_b.lower() in ("", "status", "summary", "list", "scorecard"):
+                sn72 = self.organ72_evolve.snapshot()
+                sk56 = self.organ56_skills.snapshot()
+                vasi = self.compute_vasi_scorecard_live()
+                val72 = (
+                    f"runs={sn72['total_runs']} | verified={sn72['verified_discoveries']} | "
+                    f"pareto_wins={sn72['pareto_improvements']} | falsifier_catches={sn72['total_falsifier_catches']} | "
+                    f"skills={sk56['verified_skills_total']} | V-ASI={vasi['level_code']}"
+                )
+                self._record_dag_hop("Organ72_AlphaEvolve", "status", val72[:84], kind="ORGAN")
+                return {
+                    "organ": "Organ72_AlphaEvolve",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": val72,
+                    "summary": (
+                        f"Organ 72 AlphaEvolve Verifier-Guided Evolutionary Search (0.0 MB Python VRAM): {val72}. "
+                        f"Current Verified Superintelligence level: {vasi['level_label']} "
+                        f"(min CHC pillar={vasi['criteria']['4_chc_6pillar_balance']['min_pillar']}, "
+                        f"instruments={vasi['criteria']['1_discovery_depth']['instruments_ready']}/7)."
+                    ),
+                    "organ72_status": sn72,
+                    "vasi_scorecard": vasi,
+                }
+            req72: dict[str, Any] = {}
+            if raw_b.startswith("{"):
+                try:
+                    obj = json.loads(raw_b)
+                    if isinstance(obj, dict):
+                        req72 = obj
+                except Exception:
+                    pass
+            prob = str(req72.get("problem") or raw_b).strip()
+            ep_name = str(req72.get("entry_point") or "solve").strip() or "solve"
+            t_cases = req72.get("test_cases") if isinstance(req72.get("test_cases"), list) else None
+            v_code = str(req72.get("verifier_code") or "")
+            gens = max(1, min(4, int(req72.get("generations", 2))))
+            pop_k = max(1, min(3, int(req72.get("population_size", 2))))
+            dom72 = str(req72.get("domain") or "MATH").upper()
+            ev72 = self.organ72_evolve.run_evolution(
+                problem=prob,
+                entry_point=ep_name,
+                test_cases=t_cases,
+                verifier_code=v_code,
+                qwen4_complete=self.qwen4.complete_once if (hasattr(self, "qwen4") and self.qwen4.available) else None,
+                generations=gens,
+                population_size=pop_k,
+                run_falsifier=bool(req72.get("run_falsifier", True)),
+                domain=dom72,
+            )
+            compiled_skill = None
+            if ev72.get("verified") and isinstance(ev72.get("skill_candidate"), dict):
+                sc = ev72["skill_candidate"]
+                compiled_skill = self.organ56_skills.compile_and_verify_skill(
+                    title=sc["title"],
+                    domain=sc["domain"],
+                    verified_lesson=f"AlphaEvolve verified solution (fitness={sc['fitness']}, {sc['runtime_ms']}ms, falsifier_survived={sc['falsifier_survived']}) for: {prob[:200]}",
+                    code=sc["code"],
+                    self_test_code=sc["self_test_code"],
+                    source="organ72_alphaevolve",
+                )
+            best_c = ev72.get("best_candidate") or {}
+            val72 = (
+                f"verified={ev72['verified']} | fit={ev72['final_best_fitness']} (gain={ev72['evolutionary_gain']:+.4f}) | "
+                f"cands={ev72['candidates_evaluated']} | falsifier_catches={ev72['falsifier_catches']} | "
+                f"skill_compiled={bool(compiled_skill and compiled_skill.get('ok'))}"
+            )
+            self._record_dag_hop("Organ72_AlphaEvolve", prob[:56], val72[:84], kind="ORGAN")
+            return {
+                "organ": "Organ72_AlphaEvolve",
+                "verifier_status": "EXACT_VERIFIED" if ev72.get("verified") else "EXEC_FAIL",
+                "exact_value": val72,
+                "summary": (
+                    f"Organ 72 AlphaEvolve completed {ev72['generations_used']} gen(s) / {ev72['candidates_evaluated']} candidates "
+                    f"({ev72['elapsed_ms']}ms): verified={ev72['verified']}, fitness={ev72['final_best_fitness']} "
+                    f"(gen0={ev72['gen0_best_fitness']}, gain={ev72['evolutionary_gain']:+.4f}), "
+                    f"falsifier_survived={ev72['falsifier_survived']}, sha={best_c.get('code_sha16', '--')}.\n"
+                    f"Winning verified Python code:\n```python\n{str(best_c.get('code', ''))[:1600]}\n```"
+                ),
+                "organ72_result": ev72,
+                "compiled_skill": compiled_skill,
+            }
+
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
                 rcpt = self.organ62_lab.render_organ_receipt()
@@ -1315,23 +1399,24 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v47.0 (DO NOT misnumber organs or conflate benchmarks): "
-            "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
+            " | VERIFIED_SELF_MANIFEST_v48.0 (DO NOT misnumber organs or conflate benchmarks): "
+            "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
             "O50=48L Mamba MRI + Token-Entropy MRI(Law 34/35/37), O51=Cymatics, O52=Recursive Self-Model, "
-            "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep + H_0 Persistent Homology Memory, "
+            "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep + H_0 Persistent Homology + Replay-Verified Procedural Skill Compiler, "
             "O57=128t Trajectory Foresight, O58=Verified Missions (NOT self-model!), O59=Branch Pre-Warmer + Law 38 Sheaf Cooling, "
             "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
-            "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), "
+            "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi, Qwen4 -c 32768 Q8_0 KV), "
             "O64=56D Activation Probe (held-out Temporal AUROC=0.7895, N>=40 gate; separate from the 50-Prompt Epistemic Crucible benchmark which scored 48/50=96%), "
-            "O65=XDNA 2 NPU Sidecar(VitisAI AIE2P + 384-d Hybrid BM25/Dense RRF RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
+            "O65=XDNA 2 NPU Sidecar v2(VitisAI AIE2P + 384-d Domain-Partitioned Scientific Vault Hybrid BM25/Dense RRF RAG [repo, ovip_proofs, skills, science_vault] + Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
             "O66=Closed-Loop Tension-Gated Critic (Metric Epsilon-Sheaf H^1 + Domain-Adaptive Chentsov Fisher-Rao + Correlation-Safe Convex E-Values + 56D Active-Inference + Conformal Meta-Router + State Trace Observatory), "
             "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell/portal-files invariants, 0 MB VRAM), "
             "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, Relative Sheaf + Named ICA Concepts, rolling E-pair drift, Law 38 hysteresis [0.46,0.50], Stratum Isotonic PAVA Calibration Dial & Provenance, 0 MB VRAM), "
             "O69=Symbiote Imagine v4.5 Cybernetic Photonics (Dual-Hot Vulkan Slot A FLUX.2-4B + TAEF2, Slot B Z-Image-6B + TAEF1, Exact (-1)^(x+y) Nyquist Period-2 Critic, ECCV 2026 FDS Jerk Monitor, Sight-Guided FK-Flow, fast_sq/fast_wide/fast_tall Chat-in-Flow, CanvasDrift 2K, Wan 2.2 Video), "
-            "O70=Symbiote Sight v2 (Co-Resident Local Qwen3-VL-4B-Instruct Q4_K_M + mmproj-Q8_0 on Port 18794, 0 MB Python VRAM, Slot-1 untouched: S-BOED Active Foveal Zoom + Conformal-Gated GRC/VCD Counterfactual Pixel Grounding + Closed-Loop O69<->O70 audit/heal), "
-            "O71=Decorrelated Tri-Species Sheaf & Named Split-Sign ICA Microscope (Stiefel-orthonormal Qwen4/Mamba/NPU restriction maps, 7-Cell Relative Cellular Sheaf H^1(X, A_GPU) separating confident hallucination from creative exploration, Goodfire 2x Split-Sign FastICA with freeze_k_pin & named concept attribution, 0 MB VRAM). "
+            "O70=Symbiote Sight v2 (Co-Resident Local Qwen3-VL-4B-Instruct Q4_K_M + mmproj-Q8_0 on Port 18794, 0 MB Python VRAM, Slot-1 untouched: S-BOED Active Foveal Zoom + Conformal-Gated GRC/VCD + Multi-Subject <0.72 Heal Guard), "
+            "O71=Decorrelated Tri-Species Sheaf & Named Split-Sign ICA Microscope (7-Cell Relative Sheaf H^1(X, A_GPU) + Goodfire 2x Split-Sign FastICA Named Concepts, 0 MB VRAM), "
+            "O72=AlphaEvolve Verifier-Guided Evolutionary Search + Adversarial Self-Falsifier + Living V-ASI Scorecard (0 MB Python VRAM). "
             f"| {h1_line} | {c_line}"
         )
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
@@ -1430,7 +1515,8 @@ class OrganDispatcherMixin:
                 r"server\.py|chat_orchestrator|http_routes|organ_dispatcher|mamba|sheaf|wireguard|venn-abers|mondrian|"
                 r"law\s*\d+|xdna|npu|vitis|rag|crucible|cymatics|golay|merkle|pegasus|speculative|"
                 r"commit|refactor|bug|patch|pytest|architecture|manifest|container_self_probe|"
-                r"calibration|isotonic|ece|sleep|consolidation|homology|vision|sight|imagine|director|router|pipeline|memory\s+palace)\b",
+                r"calibration|isotonic|ece|sleep|consolidation|homology|vision|sight|imagine|director|router|pipeline|memory\s+palace|"
+                r"flux|z-image|image\s+gen|upscale|canvasdrift|alphaevolve|sympy|scipy|z3|skill\s+cartridge|v-asi|superintell)\b",
                 msg_low,
             ))
             allow_fixtures = any(k in msg_low for k in ("test", "crucible", "pytest", "fixture", "bucket"))

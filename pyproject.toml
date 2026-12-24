@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "47.0.0"
-description = "SymbioteOS v47.0: Foveal Sight (Organ 70 v2 S-BOED + GRC/VCD), 7-Cell Relative Cellular Sheaf H^1(X, A_GPU) & Named Split-Sign ICA (Organ 71), Exact Nyquist Period-2 Photonics & Sight-Guided FK-Flow (Organ 69 v4.5), Stratum Isotonic Calibration & Compounding H_0 Sleep Memory."
+version = "48.0.0"
+description = "SymbioteOS v48.0: The Compounding Scientist (Organ 72 AlphaEvolve Evolutionary Search + Adversarial Self-Falsifier, Organ 16 v2 SymPy/SciPy/mpmath/NetworkX/Z3 Sandbox, Organ 56 Procedural Skill Compiler, Organ 65 v2 Scientific Vault, 32K Q8_0 KV Context & Living V-ASI Scorecard)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

@@ -275,13 +275,16 @@ class Law19DeficitGatedBIOS:
 # 4. ORGAN 16: SANDBOXED PYTHON EXECUTION COPROCESSOR (OPEN-ENDED REAL CODE)
 # =============================================================================
 
-# Strict pure-math/data stdlib whitelist (replaces bypassable blacklist!)
+# Strict pure-math/data stdlib + verified CPU scientific stack whitelist (replaces bypassable blacklist!)
+_SCIENTIFIC_IMPORTS = frozenset({
+    "numpy", "sympy", "mpmath", "scipy", "networkx", "z3",
+})
 _ALLOWED_IMPORTS = frozenset({
     "math", "cmath", "fractions", "decimal", "statistics", "heapq", "collections",
     "itertools", "functools", "bisect", "hashlib", "base64", "binascii", "zlib",
     "json", "re", "datetime", "calendar", "random", "string", "typing",
     "dataclasses", "enum", "copy", "array",
-})
+}) | _SCIENTIFIC_IMPORTS
 _FORBIDDEN_NAMES = frozenset({
     "eval", "exec", "compile", "__import__", "open", "input", "breakpoint",
     "globals", "locals", "vars", "getattr", "setattr", "delattr", "dir",
@@ -301,15 +304,47 @@ _FORBIDDEN_ATTRS = frozenset({
     "environ", "getattr", "setattr", "delattr", "globals", "locals", "vars",
     "eval", "exec", "open", "system", "popen", "load_module",
     "find_spec", "exec_module",
+    # Block file I/O & eval-like gadgets inside scientific packages
+    "parse_expr", "sympify", "loadtxt", "savetxt", "fromfile", "tofile",
+    "memmap", "genfromtxt", "savez", "savez_compressed", "parse_smt2_file",
+    "from_file", "read_gml", "write_gml", "read_edgelist", "write_edgelist",
+    "read_graphml", "write_graphml", "read_adjlist", "write_adjlist",
 })
 
 
 def _minimal_sandbox_env() -> dict[str, str]:
-    """Minimal isolated child environment with zero user profile, username, PATH, or secrets."""
-    env: dict[str, str] = {"PYTHONIOENCODING": "utf-8"}
+    """Minimal isolated child environment with zero user profile, secrets, or GPU visibility."""
+    env: dict[str, str] = {
+        "PYTHONIOENCODING": "utf-8",
+        "HIP_VISIBLE_DEVICES": "-1",
+        "CUDA_VISIBLE_DEVICES": "-1",
+        "ROCR_VISIBLE_DEVICES": "-1",
+        "OPENBLAS_NUM_THREADS": "4",
+        "OMP_NUM_THREADS": "4",
+    }
     if os.name == "nt" and os.environ.get("SYSTEMROOT"):
         env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
     return env
+
+
+def _detect_scientific_imports(code: str) -> list[str]:
+    """Return sorted scientific root modules referenced in an AST-safe snippet."""
+    found: set[str] = set()
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                if root in _SCIENTIFIC_IMPORTS:
+                    found.add(root)
+        elif isinstance(node, ast.ImportFrom):
+            root = (node.module or "").split(".")[0]
+            if root in _SCIENTIFIC_IMPORTS:
+                found.add(root)
+    return sorted(found)
 
 
 _HARDENED_RUNNER = r'''
@@ -327,12 +362,22 @@ def _run_sandbox():
         "codecs", "warnings", "Formatter", "importlib", "subprocess", "socket",
         "ctypes", "abc", "copyreg", "keyword", "linecache", "weakref", "gc",
         "traceback", "functools", "itertools",
+        "parse_expr", "sympify", "load", "save", "loadtxt", "savetxt",
+        "fromfile", "tofile", "memmap", "genfromtxt", "savez", "savez_compressed",
+        "parse_smt2_file", "from_file",
     })
+    SCI_SUBMODS = {
+        "numpy": ("linalg", "fft", "random"),
+        "scipy": ("optimize", "integrate", "linalg", "stats", "special", "fft", "signal"),
+        "sympy": ("ntheory", "matrices", "solvers", "calculus", "polys", "combinatorics", "integrals", "simplify", "series"),
+    }
 
-    def _make_safe_proxy(mod_obj, mod_name):
+    def _make_safe_proxy(mod_obj, mod_name, *, strip_io_prefix=False):
         attrs = {}
         for k in dir(mod_obj):
             if k.startswith("_") or k in BLOCKED_MOD_ATTRS:
+                continue
+            if strip_io_prefix and (k.startswith("read_") or k.startswith("write_")):
                 continue
             try:
                 v = getattr(mod_obj, k)
@@ -370,10 +415,49 @@ def _run_sandbox():
     payload = json.loads(sys.stdin.read())
     mode = payload["mode"]
     code = payload["code"]
+    sci_mods = [str(m) for m in (payload.get("sci_mods") or [])]
+
+    # On-demand CPU scientific stack preload BEFORE arming kernel audit hook
+    _SCI_WHITELIST = frozenset({"numpy", "sympy", "mpmath", "scipy", "networkx", "z3"})
+    _sci_active = set()
+    for _sm in sci_mods:
+        if _sm not in _SCI_WHITELIST:
+            continue
+        try:
+            _raw_s = importlib.import_module(_sm)
+            _px = _make_safe_proxy(_raw_s, _sm, strip_io_prefix=True)
+            for _sub in SCI_SUBMODS.get(_sm, ()):
+                try:
+                    _sub_raw = importlib.import_module(f"{_sm}.{_sub}")
+                    setattr(_px, _sub, _make_safe_proxy(_sub_raw, f"{_sm}.{_sub}", strip_io_prefix=True))
+                except Exception:
+                    pass
+            PRELOADED[_sm] = _px
+            _sci_active.add(_sm)
+            # Pre-warm lazy internal decorators/submodules BEFORE arming the unconditional audit hook!
+            if _sm == "sympy":
+                try:
+                    _sx = _raw_s.Symbol("_w")
+                    _raw_s.integrate(_sx**2 * _raw_s.exp(_sx), _sx)
+                    _raw_s.solve(_sx**2 - 1, _sx)
+                    _raw_s.diff(_raw_s.sin(_sx), _sx)
+                except Exception:
+                    pass
+            elif _sm == "networkx":
+                try:
+                    _g0 = _raw_s.Graph()
+                    _g0.add_weighted_edges_from([(0, 1, 1.0)])
+                    _raw_s.shortest_path_length(_g0, 0, 1, weight="weight")
+                    _raw_s.shortest_path(_g0, 0, 1, weight="weight")
+                    list(_raw_s.connected_components(_g0))
+                except Exception:
+                    pass
+        except Exception:
+            pass
 
     if hasattr(sys, "set_int_max_str_digits"):
         sys.set_int_max_str_digits(4300)
-    sys.setrecursionlimit(250)
+    sys.setrecursionlimit(1200 if _sci_active else 250)
 
     _safe_builtin_names = (
         "abs", "all", "any", "ascii", "bin", "bool", "bytearray", "bytes",
@@ -427,10 +511,26 @@ def _run_sandbox():
     )
     _allowed_mod_keys = frozenset(PRELOADED.keys())
     _internal_mod_keys = frozenset(_INTERNAL_STDLIB.keys())
-
-    # Unconditional permanent kernel audit hook: zero mutable disarm flag in __main__!
+    _allow_z3_ffi = "z3" in _sci_active
+    _blocked_prefixes_eff = (
+        tuple(p for p in _blocked_prefixes if p != "ctypes.")
+        if _allow_z3_ffi
+        else _blocked_prefixes
+    )
+    _sci_pkg_dirs = tuple(
+        str(getattr(sys.modules.get(_m), "__file__", "")).replace("/", "\\").lower().rsplit("\\", 1)[0]
+        for _m in _sci_active
+        if getattr(sys.modules.get(_m), "__file__", None)
+    )
     def _audit_hook(event, args):
-        if event == "open" or any(event.startswith(p) for p in _blocked_prefixes):
+        if event == "open":
+            if _sci_pkg_dirs and len(args) >= 2:
+                _p = str(args[0] or "").replace("/", "\\").lower()
+                _m_open = str(args[1] or "r")
+                if _m_open in ("r", "rb") and any(_d and _p.startswith(_d) for _d in _sci_pkg_dirs):
+                    return
+            raise PermissionError("Organ 16 kernel audit hook blocked 'open'")
+        if any(event.startswith(p) for p in _blocked_prefixes_eff):
             raise PermissionError(f"Organ 16 kernel audit hook blocked '{event}'")
         if event == "exec":
             if not args or args[0] not in _allowed_codes:
@@ -476,9 +576,42 @@ def _run_sandbox():
         if _gk not in ("__name__", "__package__", "__spec__"):
             del _g[_gk]
 
+    def _check_physics_law(kind, **kw):
+        k = str(kind or "").strip().lower()
+        if k == "kelvin":
+            tk = float(kw.get("temp_k", 0.0))
+            ok = tk >= 0.0
+            return {"law": "ThirdLaw_KelvinBound", "valid": ok, "temp_k": tk, "detail": "Valid temperature (>= 0 K)" if ok else f"Impossible absolute temperature: {tk} K < 0 K"}
+        if k == "carnot":
+            eff = float(kw.get("efficiency_pct", 0.0))
+            th = kw.get("t_hot_k")
+            tc = kw.get("t_cold_k")
+            if th is not None and tc is not None:
+                th_f, tc_f = float(th), float(tc)
+                if th_f <= 0.0 or tc_f < 0.0 or tc_f > th_f:
+                    return {"law": "CarnotLimit", "valid": False, "detail": f"Invalid thermal reservoirs (T_hot={th_f}K, T_cold={tc_f}K)"}
+                lim = (1.0 - tc_f / th_f) * 100.0
+                ok = 0.0 <= eff <= lim + 1e-9
+                return {"law": "CarnotLimit", "valid": ok, "efficiency_pct": eff, "carnot_max_pct": round(lim, 4), "detail": f"Within Carnot limit ({lim:.2f}%)" if ok else f"Violates Second Law: {eff}% > Carnot max {lim:.2f}%"}
+            ok = 0.0 <= eff <= 100.0
+            return {"law": "FirstSecondLaw_Efficiency", "valid": ok, "efficiency_pct": eff, "max_pct": 100.0, "detail": "Within 100% bound" if ok else f"Impossible efficiency: {eff}% > 100%"}
+        if k == "conservation":
+            ins = sum(float(x) for x in (kw.get("inputs") or []))
+            outs = sum(float(x) for x in (kw.get("outputs") or []))
+            tol = float(kw.get("tol", 1e-6))
+            diff = abs(ins - outs)
+            ok = diff <= tol
+            return {"law": "ConservationBalance", "valid": ok, "inputs_sum": ins, "outputs_sum": outs, "residual": round(diff, 9)}
+        if k == "dimensional":
+            lhs = {str(d): float(v) for d, v in (kw.get("lhs_dims") or {}).items() if abs(float(v)) > 1e-12}
+            rhs = {str(d): float(v) for d, v in (kw.get("rhs_dims") or {}).items() if abs(float(v)) > 1e-12}
+            ok = lhs == rhs
+            return {"law": "DimensionalHomogeneity", "valid": ok, "lhs_dims": lhs, "rhs_dims": rhs}
+        return {"law": k, "valid": False, "detail": f"Unknown physics check '{k}'"}
+
     sys.addaudithook(_audit_hook)
 
-    ns = {"__builtins__": SAFE_BUILTINS, "__name__": "__organ16__"}
+    ns = {"__builtins__": SAFE_BUILTINS, "__name__": "__organ16__", "check_physics_law": _check_physics_law}
     if mode == "script":
         exec(compiled_code, ns, ns)
     elif mode == "forward":
@@ -676,15 +809,18 @@ class SandboxedPythonExecCoprocessor:
                 "feedback": f"Execution error: {e}.",
             }
 
-    def execute_script(self, script_code: str) -> dict[str, Any]:
+    def execute_script(self, script_code: str, *, timeout_sec: float | None = None) -> dict[str, Any]:
         """
         Execute an AST-audited self-contained Python computation script inside the
-        hardened `python -I` runner (`sys.addaudithook` + stripped `__builtins__`).
+        hardened `python -I` runner (`sys.addaudithook` + stripped `__builtins__`),
+        with on-demand pure-CPU SymPy, mpmath, SciPy, NumPy, NetworkX, Z3, and physics checks.
         """
         safe, reason = self.audit_ast_safety(script_code)
         if not safe:
             return {"ok": False, "stdout": "", "error": f"AST_BLOCKED: {reason}"}
-        payload = json.dumps({"mode": "script", "code": script_code})
+        sci_mods = _detect_scientific_imports(script_code)
+        eff_timeout = float(timeout_sec) if timeout_sec is not None else (max(self.timeout_sec, 8.0) if sci_mods else self.timeout_sec)
+        payload = json.dumps({"mode": "script", "code": script_code, "sci_mods": sci_mods})
         try:
             from symbioteos.local_security import silent_subprocess_kwargs
             proc = subprocess.run(
@@ -692,7 +828,7 @@ class SandboxedPythonExecCoprocessor:
                 input=payload,
                 capture_output=True,
                 text=True,
-                timeout=self.timeout_sec,
+                timeout=eff_timeout,
                 cwd=tempfile.gettempdir(),
                 env=_minimal_sandbox_env(),
                 check=False,

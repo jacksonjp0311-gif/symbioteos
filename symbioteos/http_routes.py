@@ -220,13 +220,16 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "47.0",
+                    "version": "48.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c 16384 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38/39)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c {getattr(engine.qwen4, 'ctx_size', 32768)} -ctk q8_0 -ctv q8_0 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38/39)",
+                    "organ72_evolve": engine.organ72_evolve.snapshot() if hasattr(engine, "organ72_evolve") else {},
+                    "organ56_skills": engine.organ56_skills.snapshot() if hasattr(engine, "organ56_skills") else {},
+                    "vasi_scorecard": engine.compute_vasi_scorecard_live() if hasattr(engine, "compute_vasi_scorecard_live") else {},
                     "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} L2-FastScan BF16 48L + 64D Bus + Law 38-39 + Organ 57-63 Precision & Z13 Governor + PEGASUS Suite (0 MB GPU VRAM)",
                     "fast_mamba_scan": fast_mamba_scan_status(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
@@ -491,7 +494,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/npu/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "47.0",
+                    "version": "48.0",
                     "xdna2_npu": engine.xdna2_npu.status_snapshot(),
                     "organ65_rag": engine.organ65_rag.snapshot(),
                     "organ65_witness": engine.organ65_witness.snapshot(),
@@ -513,8 +516,21 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "47.0",
+                    "version": "48.0",
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
+                })
+                return
+            if self.path == "/api/vasi/scorecard":
+                self._send_json(200, engine.compute_vasi_scorecard_live())
+                return
+            if self.path == "/api/evolve/status":
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "48.0",
+                    "organ72_evolve": engine.organ72_evolve.snapshot(),
+                    "organ56_skills": engine.organ56_skills.snapshot(),
+                    "cortex_handoff_manifest": engine.organ56_skills.export_cortex_working_buffer_manifest(),
+                    "vasi_scorecard": engine.compute_vasi_scorecard_live(),
                 })
                 return
             if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):
@@ -545,13 +561,16 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "47.0",
+                    "version": "48.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
                     "state_observatory": engine.organ66_critic.observatory.snapshot(),
                     "organ68_observer": engine.organ68_observer.snapshot(),
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
+                    "organ72_evolve": engine.organ72_evolve.snapshot(),
+                    "organ56_skills": engine.organ56_skills.snapshot(),
+                    "vasi_scorecard": engine.compute_vasi_scorecard_live(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
                     "missions": engine.organ58_missions.snapshot(),
@@ -1551,6 +1570,86 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     self._send_json(200 if res70.get("ok") else 503, res70)
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/evolve/run":
+                try:
+                    b = _read_json()
+                    prob = str(b.get("problem") or "").strip()
+                    if not prob:
+                        self._send_json(400, {"ok": False, "error": "Provide 'problem' specification."})
+                        return
+                    ev72 = engine.organ72_evolve.run_evolution(
+                        problem=prob,
+                        entry_point=str(b.get("entry_point") or "solve").strip() or "solve",
+                        test_cases=b.get("test_cases") if isinstance(b.get("test_cases"), list) else None,
+                        verifier_code=str(b.get("verifier_code") or ""),
+                        qwen4_complete=engine.qwen4.complete_once if engine.qwen4.available else None,
+                        generations=max(1, min(5, int(b.get("generations", 2)))),
+                        population_size=max(1, min(4, int(b.get("population_size", 2)))),
+                        run_falsifier=bool(b.get("run_falsifier", True)),
+                        domain=str(b.get("domain") or "MATH").upper(),
+                    )
+                    compiled = None
+                    if bool(b.get("auto_compile_skill", True)) and ev72.get("verified") and isinstance(ev72.get("skill_candidate"), dict):
+                        sc = ev72["skill_candidate"]
+                        compiled = engine.organ56_skills.compile_and_verify_skill(
+                            title=sc["title"],
+                            domain=sc["domain"],
+                            verified_lesson=f"AlphaEvolve verified solution (fitness={sc['fitness']}, {sc['runtime_ms']}ms) for: {prob[:200]}",
+                            code=sc["code"],
+                            self_test_code=sc["self_test_code"],
+                            source="organ72_alphaevolve",
+                        )
+                    engine._record_dag_hop(
+                        "Organ72_AlphaEvolve",
+                        prob[:56],
+                        f"verified={ev72['verified']} fit={ev72['final_best_fitness']} cands={ev72['candidates_evaluated']}",
+                        kind="ORGAN",
+                    )
+                    ev72["compiled_skill"] = compiled
+                    ev72["vasi_scorecard"] = engine.compute_vasi_scorecard_live()
+                    ev72["dag_hops"] = engine.hop_counter
+                    ev72["dag_root"] = engine.dag.summary()["root_hash"]
+                    self._send_json(200, ev72)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/skills/compile":
+                try:
+                    b = _read_json()
+                    res_sk = engine.organ56_skills.compile_and_verify_skill(
+                        title=str(b.get("title") or "Verified Skill"),
+                        domain=str(b.get("domain") or "MATH"),
+                        verified_lesson=str(b.get("verified_lesson") or ""),
+                        code=str(b.get("code") or ""),
+                        self_test_code=str(b.get("self_test_code") or ""),
+                        trigger_keywords=b.get("trigger_keywords") if isinstance(b.get("trigger_keywords"), list) else None,
+                        source=str(b.get("source") or "api_compile"),
+                        require_replay=bool(b.get("require_replay", True)),
+                    )
+                    if res_sk.get("ok"):
+                        engine._record_dag_hop("Organ56_SkillCompiled", str(b.get("title") or "")[:56], f"sha={res_sk['skill']['code_sha16']}", kind="MEMORY")
+                        res_sk["dag_hops"] = engine.hop_counter
+                        res_sk["dag_root"] = engine.dag.summary()["root_hash"]
+                    res_sk["vasi_scorecard"] = engine.compute_vasi_scorecard_live()
+                    self._send_json(200 if res_sk.get("ok") else 422, res_sk)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/vault/index":
+                try:
+                    sci_dir = MEMORY_DIR / "scientific_vault"
+                    sci_dir.mkdir(parents=True, exist_ok=True)
+                    vres = engine.organ65_rag.index_scientific_vault(
+                        ovip_dir=REPO / "receipts",
+                        skills_path=MEMORY_DIR / "procedural_skills.json",
+                        science_dir=sci_dir,
+                    )
+                    engine._record_dag_hop("Organ65_ScientificVault", f"docs={vres.get('docs_ingested', 0)}", f"chunks={vres.get('total_chunks', 0)}", kind="ORGAN")
+                    vres["dag_hops"] = engine.hop_counter
+                    self._send_json(200, vres)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
                 return
             if self.path == "/api/boot/retry":
                 self._send_json(200, engine.start_async_boot(force_retry=True))

@@ -86,7 +86,16 @@ class ChatOrchestratorMixin:
         q4_emb = sense.pop("q4_emb", None)
         mamba_emb = sense.pop("mamba_emb", None)
         preflight_npu = sense.pop("npu_screen", None)
-        recalled_memories = self._recall_memories(q4_emb, top_k=2, min_cos=0.72)
+        recalled_memories = self._recall_memories(q4_emb, top_k=2, min_cos=0.72, query_text=user_message)
+        recalled_skills = (
+            self.organ56_skills.recall_matching_skills(
+                user_message,
+                domain=self._infer_memory_domain(user_message),
+                top_k=2,
+            )
+            if hasattr(self, "organ56_skills")
+            else []
+        )
         palace_memories = self.memory_palace.recall(q4_emb, top_k=3, min_cos=0.28) if q4_emb is not None else []
 
         organ_res = None
@@ -1006,7 +1015,7 @@ class ChatOrchestratorMixin:
             parts.append(
                 "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
                 "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v47.0."
+                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v48.0."
             )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))
@@ -1042,6 +1051,12 @@ class ChatOrchestratorMixin:
         if recalled_memories:
             mem_lines = "\n".join(f"- [{m['tag']} cos={m['cos']} sha={m['sha']}]: {m['text']}" for m in recalled_memories)
             parts.append(f"[RECALLED PERSISTENT MEMORY]:\n{mem_lines}")
+        if recalled_skills:
+            sk_lines = "\n".join(
+                f"- [{s['domain']} sha={s['code_sha16']} verified={s['replay_verified']}]: {s['title']} -> {s['verified_lesson']}"
+                for s in recalled_skills
+            )
+            parts.append(f"[ORGAN 56 REPLAY-VERIFIED PROCEDURAL SKILLS]:\n{sk_lines}")
         if organ_res is not None:
             dedup_note = (
                 f" NOTE: {organ_res['organ']} has ALREADY been executed and sealed fresh for this turn; do NOT emit a duplicate `<organ_call>`."

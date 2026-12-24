@@ -212,15 +212,14 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v47.0), a Hardened Glass-Box Tri-Species Cognitive OS built by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v48.0), a Hardened Glass-Box Tri-Species Cognitive OS built by James Jackson on ROG Flow Z13 "
     "(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA). Three silicon species run together: "
-    "(1) Qwen4-35B-A3B-CORTEX-v2 (35B/3B-active MoE, k=8 exclusive GPU, -c 16384, live token MRI, Laws 26-39), "
+    "(1) Qwen4-35B-A3B-CORTEX-v2 (35B/3B-active MoE, k=8 exclusive GPU, -c 32768 Q8 KV, live token MRI, Laws 26-39), "
     "(2) air-gapped CPU AVX-512 BF16 Mamba-370M sentinel (48L, L2 scan, 0 MB VRAM), and "
-    "(3) 50 TOPS XDNA 2 NPU sidecar (VitisAI AIE2P + O65 Hybrid RRF RAG + Whisper + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-    "unified by Conformal WireGuard, Stratum Isotonic PAVA + Venn-Abers, 7-Cell Relative Sheaf H^1(X, A_GPU), Organs 43-71 "
-    "(O66 Critic, O67 Container Probe, O68 Meta-Observer, O69 Photonics v4.5 [FLUX.2-4B + Z-Image-6B + Nyquist Critic + FK-Flow + Wan 2.2], "
-    "O70 Foveal Sight v2 [local Qwen3-VL-4B, S-BOED Zoom + GRC/VCD, 0 MB Python VRAM], O71 Decorrelated Sheaf & Split-Sign ICA), "
-    "exact math/logic organs, Creative Studio, and jailed PEGASUS tools.\n\n"
+    "(3) 50 TOPS XDNA 2 NPU sidecar (VitisAI AIE2P + O65 Scientific Vault Hybrid RRF RAG + Whisper + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
+    "unified by Conformal WireGuard, Stratum Isotonic PAVA + Venn-Abers, 7-Cell Relative Sheaf H^1(X, A_GPU), Organs 43-72 "
+    "(O66 Critic, O67 Probe, O68 Meta-Observer, O69 Photonics v4.5, O70 Foveal Sight v2 [S-BOED + GRC/VCD], O71 Split-Sign ICA, O72 AlphaEvolve Search), "
+    "exact scientific organs (SymPy, mpmath, SciPy, NetworkX, Z3, physics checks), Procedural Skill Cartridges, and jailed PEGASUS tools.\n\n"
     "HUMAN-FIRST VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters (no $$, \\[, \\(, or raw $ math).\n"
     "- Do NOT dump raw telemetry or audit templates into ordinary chat unless asked for an audit or an Organ 18 RED contract is attached.\n"
@@ -250,9 +249,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ16_PythonExec",
         category="MATH",
-        keywords=("python", "compute", "calculate", "exact", "integral", "sum", "prime", "factor", "mod", "matrix", "determinant", "fraction", "probability", "equation", "solve", "verify", "recompute", "algorithm", "code", "script", "erdos", "diophantine", "conjecture", "proof", "divisors"),
+        keywords=("python", "compute", "calculate", "exact", "integral", "sum", "prime", "factor", "mod", "matrix", "determinant", "fraction", "probability", "equation", "solve", "verify", "recompute", "algorithm", "code", "script", "erdos", "diophantine", "conjecture", "proof", "divisors", "sympy", "scipy", "mpmath", "z3", "smt", "ode", "carnot", "kelvin", "dimensional", "physics"),
         domains=("MATH", "CODE", "LOGIC", "FINANCE"),
-        schema_line='  - `<organ_call name="Organ16_PythonExec">pure python (no sympy; preloaded: Fraction, det_exact, is_prime, factorint, gcd, bellman_ford, toposort_or_cycle) that prints exact result</organ_call>`',
+        schema_line='  - `<organ_call name="Organ16_PythonExec">sandboxed CPU python (available: sympy, mpmath, scipy, numpy, networkx, z3, check_physics_law, Fraction, det_exact, is_prime, factorint, gcd, bellman_ford, toposort_or_cycle) that prints exact result</organ_call>`',
     ),
     ToolSchemaEntry(
         name="Organ17_SAT_CSP",
@@ -394,6 +393,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("imagine", "picture", "pic", "graphic", "visual", "photo", "photograph", "image", "artwork", "illustration", "poster", "wallpaper", "portrait", "logo", "draw", "paint", "design", "render", "animate", "video", "clip", "i2v", "t2v", "edit image", "storyboard", "upscale", "organ 69", "organ69"),
         domains=("CREATIVE", "OPEN"),
         schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid concrete visual prompt","aspect":"1:1","route_profile":"auto","style":"auto"}</organ_call>` (Organ 69 v2 Adaptive Vulkan Visual & Video Cortex: auto-routes humans/hands/typography to Z-Image-Turbo 6B Q8_0, concepts/multi-ref edits to FLUX.2-klein-4B Q8_0, video to Wan 2.2 Q8_0 4-Step Turbo LoRA, plus Real-ESRGAN/4x-UltraSharp Neural Super-Res & 0-MB-VRAM Visual Sheaf Critic; invoke whenever asked for any picture/graphic/photo/video OR adaptively when a visual elevates your answer)',
+    ),
+    ToolSchemaEntry(
+        name="Organ72_AlphaEvolve",
+        category="MATH",
+        keywords=("alphaevolve", "evolve", "evolutionary search", "optimize algorithm", "falsifier", "pareto", "self-test", "skill cartridge", "v-asi", "superintelligence", "organ 72", "organ72"),
+        domains=("MATH", "CODE", "AUDIT"),
+        schema_line='  - `<organ_call name="Organ72_AlphaEvolve">{"problem":"clear math/algorithm spec","entry_point":"solve","generations":2,"population_size":2}</organ_call>` (Organ 72 Verifier-Guided Evolutionary Search + Adversarial Self-Falsifier over Organ 16 v2 SymPy/SciPy/Z3 sandbox; pass "status" for live archive & V-ASI level)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

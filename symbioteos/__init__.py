@@ -1,4 +1,4 @@
-"""SymbioteOS v47.0: Foveal Sight, Relative Sheaf & Flow-Guided Photonics (Organ 70 v2 S-BOED Active Foveal Zoom + Conformal-Gated GRC/VCD, Organ 71 Decorrelated Tri-Species Restriction Maps + 7-Cell Relative Sheaf H^1(X, A_GPU) + Named Split-Sign ICA Concepts, Domain-Adaptive Fisher-Rao, Organ 69 v4.5 Exact Nyquist Period-2 Critic + FDS Jerk + Sight-Guided FK-Flow, Stratum Isotonic PAVA Recalibrator & Organ 56 H_0 Sleep Memory)."""
+"""SymbioteOS v48.0: The Compounding Scientist (Organ 72 AlphaEvolve Verifier-Guided Evolutionary Search + Adversarial Self-Falsifier, Organ 16 v2 SymPy/mpmath/SciPy/NetworkX/Z3/Physics Sandbox, Organ 56 Replay-Verified Procedural Skill Compiler, Organ 65 v2 Domain-Partitioned Scientific Vault, 32K Q8_0 KV Context, Domain-Gated Mean-Centered Memory Recall, Multi-Subject Sight Guard & Living V-ASI Scorecard)."""
 
-__version__ = "47.0.0"
+__version__ = "48.0.0"
 __all__ = ["__version__"]

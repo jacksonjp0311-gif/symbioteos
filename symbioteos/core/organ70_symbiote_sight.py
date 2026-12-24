@@ -92,11 +92,21 @@ _CONCRETE_OBJECT_RE = re.compile(
     r"house|building|train|plane|ship|bird|wolf|lion|skull|monster|ghost|demon|alien)\b",
     re.I,
 )
+_MULTI_SUBJECT_SCENE_RE = re.compile(
+    r"\b(battle|battlefield|war|army|armies|soldiers|troops|crowd|crowds|fleet|armada|"
+    r"swarm|stampede|parade|fighting|skirmish|duel|chasing|hunting|vs\.?|versus|clash|"
+    r"siege|cavalry|legion|horde|riot|protest|orchestra|team|group\s+of)\b",
+    re.I,
+)
 
 
 def _is_abstract_mood_prompt(prompt: str) -> bool:
     p = str(prompt or "").strip()
     return bool(_ABSTRACT_MOOD_RE.search(p) and not _CONCRETE_OBJECT_RE.search(p))
+
+
+def _is_multi_subject_scene_prompt(prompt: str) -> bool:
+    return bool(_MULTI_SUBJECT_SCENE_RE.search(str(prompt or "")))
 
 
 class Organ70SymbioteSight:
@@ -462,10 +472,18 @@ class Organ70SymbioteSight:
         try:
             data_url, img_sha = self._encode_image_data_url(image_path=image_path)
             is_abstract = _is_abstract_mood_prompt(user_prompt)
+            is_multi_scene = _is_multi_subject_scene_prompt(user_prompt)
             abstract_note = (
                 " IMPORTANT: The requested prompt is an ABSTRACT / MOOD / SURREAL concept (no single mandatory literal object). "
                 "If the image delivers eerie, haunting, dark, symbolic, or atmospheric visuals fitting that mood, score 0.72 to 0.92 and do NOT mark subject_missing!"
                 if is_abstract
+                else ""
+            )
+            multi_note = (
+                " IMPORTANT: The requested prompt depicts a MULTI-SUBJECT / BATTLE / CROWD / ACTION SCENE. "
+                "If the render zooms in on only ONE lone person or portrait against a blurry background instead of showing the requested multi-subject scene or action, "
+                "score 0.45 to 0.58, include 'single_subject_instead_of_scene' in defects, and write a wide-angle panoramic corrective_prompt showing multiple subjects in full action."
+                if is_multi_scene
                 else ""
             )
             sys_p = (
@@ -475,7 +493,7 @@ class Organ70SymbioteSight:
                 "use 0.80 to 1.00 if the main requested subject and setting are clearly present (synonyms like rocket/spaceship or red planet/Mars count as full matches!); "
                 "use 0.65 to 0.79 if mostly right with minor flaws; "
                 "use 0.00 to 0.60 ONLY if the main requested subject is missing, obscured, or replaced by an unrelated scene."
-                f"{abstract_note} "
+                f"{abstract_note}{multi_note} "
                 "Step 3: Output `defects` as an empty array [] whenever score >= 0.70, else 1-2 short factual flaws. "
                 "Step 4: Output `corrective_prompt` as an empty string \"\" whenever score >= 0.65; ONLY when score < 0.65, "
                 "write a fresh 25-word concrete prompt depicting the user's requested subject clearly WITHOUT repeating any mistake from the bad image. "
@@ -551,10 +569,11 @@ class Organ70SymbioteSight:
                         grc_meta = {"used": True, **vcd}
 
             missing_subj = (not is_abstract) and any(
-                re.search(r"\b(?:no\s+visible|missing|not\s+visible|absent|subject_missing|bokeh_only)\b", d, re.I)
+                re.search(r"\b(?:no\s+visible|missing|not\s+visible|absent|subject_missing|bokeh_only|single_subject_instead_of_scene)\b", d, re.I)
                 for d in defects
             )
-            needs_heal = bool((score < 0.55 if is_abstract else score < 0.65) or (missing_subj and score <= 0.68))
+            heal_cutoff = 0.55 if is_abstract else (0.72 if is_multi_scene else 0.65)
+            needs_heal = bool(score < heal_cutoff or (missing_subj and score <= max(heal_cutoff, 0.72)))
             if needs_heal:
                 try:
                     from symbioteos.imagine_engine.router import verify_director_subject_lock
@@ -562,7 +581,10 @@ class Organ70SymbioteSight:
                 except Exception:
                     pass
                 if (not corr) or any(w in corr.lower() for w in ("raindrop", "rain-streaked", "condensation")):
-                    corr = f"Clear sharp wide photograph directly showing {str(user_prompt or '').strip()[:140]}, main subject centered and unmistakable, crisp deep focus, natural lighting"
+                    if is_multi_scene:
+                        corr = f"Epic wide-angle panoramic photograph of {str(user_prompt or '').strip()[:140]}, multiple figures and full scene in crisp deep focus, dramatic atmospheric lighting, 24mm lens"
+                    else:
+                        corr = f"Clear sharp wide photograph directly showing {str(user_prompt or '').strip()[:140]}, main subject centered and unmistakable, crisp deep focus, natural lighting"
             ms = round((time.perf_counter() - t0) * 1000.0, 1)
             self.inspections_total += 1
             self.imagine_audits_total += 1
@@ -667,13 +689,13 @@ class Organ70SymbioteSight:
             "gpu_vram_mb_python": 0.0,
         }
 
-    def status_snapshot(self) -> dict[str, Any]:
+    def status_snapshot(self, *, probe_network: bool = False) -> dict[str, Any]:
         return {
             "organ": "Organ70_SymbioteSight",
             "model": "Qwen3-VL-4B-Instruct-Q4_K_M + mmproj-Q8_0",
             "port": self.port,
             "weights_ready": self.weights_ready(),
-            "running": self.is_running() or self._probe_health(),
+            "running": self.is_running() or (self._probe_health() if probe_network else False),
             "status_detail": self.status_detail,
             "last_boot_s": self.last_boot_s,
             "inspections_total": self.inspections_total,

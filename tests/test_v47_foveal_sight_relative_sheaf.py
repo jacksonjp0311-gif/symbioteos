@@ -298,7 +298,7 @@ def test_typo_tolerant_imagine_and_sight_guided_fk_flow() -> None:
 
 
 def test_v47_version_and_zero_ai_dashes() -> None:
-    assert symbioteos.__version__ == "47.0.0"
+    assert tuple(int(x) for x in symbioteos.__version__.split(".")[:2]) >= (47, 0)
     repo = Path(__file__).resolve().parent.parent
     checked_files = [
         repo / "symbioteos" / "core" / "vision_foveal_grc.py",

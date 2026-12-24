@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -542,25 +543,105 @@ class PersistenceCalibrationMixin:
             "dag_log": self.dag_log[-30:],
         }
 
-    def _recall_memories(self, q4_emb: np.ndarray | None, top_k: int = 2, min_cos: float = 0.72) -> list[dict[str, Any]]:
+    @staticmethod
+    def _infer_memory_domain(text: str, tag: str = "") -> str:
+        t = f"{tag} {text}".lower()
+        if any(k in t for k in ("imagine", "flux", "z-image", "picture", "photo", "render", "upscale", "canvasdrift", "animate", "portrait", "visual")):
+            return "IMAGINE"
+        if any(k in t for k in ("are you alive", "conscious", "sentient", "waking up", "feelings", "soul", "subjective experience")):
+            return "EPISTEMIC"
+        if any(k in t for k in ("proof", "theorem", "factor", "prime", "spoof", "integral", "sympy", "z3", "equation", "matrix", "math", "calculus", "scipy")):
+            return "MATH"
+        if any(k in t for k in (".py", ".js", "function", "class", "organ", "router", "pipeline", "sheaf", "merkle", "rag", "pytest", "bug", "code")):
+            return "CODE"
+        return "GENERAL"
+
+    def _recall_memories(
+        self,
+        q4_emb: np.ndarray | None,
+        top_k: int = 2,
+        min_cos: float = 0.72,
+        query_text: str = "",
+    ) -> list[dict[str, Any]]:
+        """
+        Mean-centered, domain-gated semantic memory recall (v48.0):
+        Eliminates cross-domain anisotropy leakage (e.g. 'Are you alive' bleeding into
+        Imagine prompts at ~0.73 raw cosine) while keeping genuinely relevant memories sharp.
+        """
         if q4_emb is None or not self.semantic_memories:
             return []
         qn = float(np.linalg.norm(q4_emb))
         if qn < 1e-8:
             return []
         qv = q4_emb / qn
-        scored: list[tuple[float, dict[str, Any]]] = []
+        q_dom = self._infer_memory_domain(query_text) if query_text else "GENERAL"
+        _mem_stop = {
+            "the", "and", "for", "that", "this", "with", "from", "how", "can", "you",
+            "are", "what", "why", "your", "have", "about", "into", "improve", "system",
+            "sleep", "cluster", "cohesion", "general", "exploratory", "casual",
+        }
+        q_toks = {w for w in re.findall(r"[a-z0-9_]{3,}", str(query_text or "").lower()) if w not in _mem_stop}
+
+        # Compute corpus mean embedding when >= 3 memories exist to remove Slot-1 cone anisotropy
+        valid_vecs: list[np.ndarray] = []
+        for m in self.semantic_memories:
+            ev = np.asarray(m.get("emb", []), dtype=np.float32)
+            if ev.shape == qv.shape:
+                valid_vecs.append(ev)
+        mean_vec: np.ndarray | None = None
+        qv_c: np.ndarray | None = None
+        if len(valid_vecs) >= 3:
+            mean_vec = np.mean(np.stack(valid_vecs, axis=0), axis=0)
+            qc = qv - mean_vec
+            qcn = float(np.linalg.norm(qc))
+            if qcn > 1e-6:
+                qv_c = qc / qcn
+
+        scored: list[tuple[float, float, dict[str, Any]]] = []
         for m in self.semantic_memories:
             ev = np.asarray(m.get("emb", []), dtype=np.float32)
             if ev.shape != qv.shape:
                 continue
-            sim = float(np.dot(qv, ev))
-            if sim >= min_cos:
-                scored.append((sim, m))
+            m_tag = str(m.get("tag", "mem"))
+            m_txt = str(m.get("text", ""))
+            m_dom = str(m.get("domain") or self._infer_memory_domain(m_txt, m_tag)).upper()
+            raw_sim = float(np.dot(qv, ev))
+            eff_min = max(float(min_cos), 0.76) if m_tag == "sleep_h0_cluster" else float(min_cos)
+            if raw_sim < eff_min:
+                continue
+
+            # Strict cross-domain leakage guard (never leak EPISTEMIC consciousness chats into IMAGINE/MATH/CODE!)
+            m_toks = {w for w in re.findall(r"[a-z0-9_]{3,}", m_txt.lower()) if w not in _mem_stop}
+            lex_overlap = len(q_toks & m_toks) if q_toks else 0
+            if q_dom != "GENERAL" and m_dom != "GENERAL" and q_dom != m_dom:
+                if not (raw_sim >= 0.88 and lex_overlap >= 2):
+                    continue
+
+            centered_sim = raw_sim
+            if mean_vec is not None and qv_c is not None:
+                ec = ev - mean_vec
+                ecn = float(np.linalg.norm(ec))
+                if ecn > 1e-6:
+                    centered_sim = float(np.dot(qv_c, ec / ecn))
+                    # Require genuine positive directional signal above the corpus cone mean OR strong lexical anchor
+                    if m_tag == "sleep_h0_cluster" and centered_sim < 0.22 and lex_overlap < 1:
+                        continue
+                    if centered_sim < 0.08 and raw_sim < 0.84 and lex_overlap < 1:
+                        continue
+
+            rank_score = 0.55 * raw_sim + 0.35 * max(0.0, centered_sim) + 0.10 * min(1.0, lex_overlap / 2.0)
+            scored.append((rank_score, raw_sim, m))
+
         scored.sort(key=lambda x: x[0], reverse=True)
         return [
-            {"text": m["text"], "tag": m.get("tag", "mem"), "sha": m.get("sha", ""), "cos": round(sim, 4)}
-            for sim, m in scored[:top_k]
+            {
+                "text": m["text"],
+                "tag": m.get("tag", "mem"),
+                "domain": m.get("domain") or self._infer_memory_domain(str(m.get("text", "")), str(m.get("tag", ""))),
+                "sha": m.get("sha", ""),
+                "cos": round(raw_sim, 4),
+            }
+            for _rank, raw_sim, m in scored[:top_k]
         ]
 
     def export_genesis_qr(self, organ_name: str) -> tuple[bytes, dict[str, Any]]:

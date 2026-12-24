@@ -3473,6 +3473,31 @@ async function refreshPulseLens() {
     const c67 = d.container_probe || {};
     const o68 = d.organ68_observer || {};
     const obs = d.state_observatory || o66.observatory || {};
+    const vasi = d.vasi_scorecard || {};
+    const o72 = d.organ72_evolve || {};
+    const sk56 = d.organ56_skills || {};
+    const vasiCrit = vasi.criteria || {};
+    const vasiDisc = vasiCrit['1_discovery_depth'] || {};
+    const vasiComp = vasiCrit['2_compounding_self_improvement'] || {};
+    const vasiCal = vasiCrit['3_epistemic_calibration'] || {};
+    const vasiChc = vasiCrit['4_chc_6pillar_balance'] || {};
+    const vasiPil = vasiChc.pillars || {};
+    const vasiLvl = String(vasi.level_code || 'LEVEL_2_COMPETENT');
+    const vasiPillCls = (vasiLvl === 'LEVEL_5_NARROW_VASI' || vasiLvl === 'LEVEL_4_VIRTUOSO' || vasiLvl === 'LEVEL_3_EXPERT') ? 'GREEN' : 'SPEED';
+    const vasiNextHtml = (vasi.next_graduation_requirements || []).slice(0, 3).map((g) =>
+      `<div style="font-family:var(--mono);font-size:10px;color:#cbd5e1">- ${escHtml(g)}</div>`
+    ).join('') || `<div style="font-family:var(--mono);font-size:10px;color:#86efac">All current graduation gates met.</div>`;
+    const vasiPilRows = [
+      ['Formal', vasiPil.formal_reasoning],
+      ['Memory', vasiPil.procedural_memory],
+      ['Vision', vasiPil.active_foveal_vision],
+      ['Plan 32K', vasiPil.context_planning],
+      ['Tools', vasiPil.tool_synthesis],
+      ['Calib', vasiPil.epistemic_calibration],
+    ].map(([lbl, val]) => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(val || 0) * 100)));
+      return `<div class="axis-mini-row"><span>${lbl}</span><div class="pulse-bar-track"><div class="pulse-bar-fill" style="width:${pct}%"></div></div><span>${pct}%</span></div>`;
+    }).join('');
     if (window.OrganismEventBus) {
       if (d.organ63_governor) window.OrganismEventBus.emit('bio:governor_pulse', d.organ63_governor);
       if (d.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', d.organ64_probe);
@@ -3527,6 +3552,14 @@ async function refreshPulseLens() {
       `<div style="font-family:var(--mono);font-size:10px;color:#94a3b8">- ${escHtml(x.organ)}: ${escHtml(x.why || '')}</div>`
     ).join('');
     body.innerHTML =
+      `<div class="pulse-card" id="pulseVasiCard">` +
+        `<h4><span>v48.0 Living V-ASI Scorecard (Organ 72 + 56)</span><span class="pill ${vasiPillCls}">${escHtml(vasiLvl.replace(/_/g, ' '))}</span></h4>` +
+        `<div><strong>${escHtml(vasi.level_label || 'Calibrated Cognitive OS')}</strong> | Ctx: <strong>${vasiComp.context_window_tokens ?? 32768}t</strong> | ECE: <strong>${vasiCal.ece_calibrated ?? '--'}</strong></div>` +
+        `<div>Organ 16 Sci: <strong>${vasiDisc.instruments_ready ?? 0}/7</strong> | O72 Discoveries: <strong>${o72.verified_discoveries ?? vasiDisc.organ72_verified_discoveries ?? 0}</strong> (Pareto ${o72.pareto_improvements ?? 0}) | O56 Skills: <strong>${sk56.verified_skills_total ?? vasiComp.procedural_skills_verified ?? 0}</strong> | Min CHC: <strong>${vasiChc.min_pillar ?? '--'}</strong></div>` +
+        `<div style="margin-top:4px">${vasiPilRows}</div>` +
+        `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.14)">${vasiNextHtml}</div>` +
+        `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px"><button type="button" class="ghost-btn" id="btnPulseIndexVault" style="padding:2px 8px;font-size:10px">Index Scientific Vault (OVIP + Skills)</button></div>` +
+      `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Organ 68 Routing Meta-Observer &amp; Decision Timeline</span><span class="pill ${o68Dr.active ? 'RED' : 'GREEN'}">${o68Dr.active ? escHtml(o68Dr.pair || 'DRIFT') : escHtml(o68Prov.kind || 'CALM')}</span></h4>` +
         `<div>Turns: <strong>${o68.turns_observed ?? 0}</strong> | Efficiency: <strong>${o68Lt.routing_efficiency ?? 1.0}</strong> | Provenance: <strong>${escHtml(o68Prov.label || 'Ready')}</strong> | Law38: <strong>${escHtml((o68Dial.law38 && o68Dial.law38.posture) || 'CALM_FLOW')}</strong></div>` +
@@ -3613,6 +3646,16 @@ async function refreshPulseLens() {
           await fetch('/api/rag/index', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
           refreshPulseLens();
         } catch (_) { idxRagBtn.textContent = 'Index Failed'; }
+      });
+    }
+    const idxVaultBtn = body.querySelector('#btnPulseIndexVault');
+    if (idxVaultBtn) {
+      idxVaultBtn.addEventListener('click', async () => {
+        idxVaultBtn.textContent = 'Indexing Vault...';
+        try {
+          await fetch('/api/vault/index', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          refreshPulseLens();
+        } catch (_) { idxVaultBtn.textContent = 'Vault Index Failed'; }
       });
     }
   } catch (e) {

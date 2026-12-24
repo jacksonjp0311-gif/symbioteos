@@ -173,6 +173,8 @@ from symbioteos.core.organ55_user_predictor import Organ55UserNextPredictor
 from symbioteos.core.organ56_sleep_consolidation import Organ56SleepConsolidationEngine
 from symbioteos.core.organ56_skill_compiler import Organ56ProceduralSkillCompiler
 from symbioteos.core.organ72_alphaevolve_search import Organ72AlphaEvolveSearch
+from symbioteos.core.organ72_frontier_templates import Organ72DeepJobRunner
+from symbioteos.core.cortex_sleep_gate import CortexSleepCommitLedger
 from symbioteos.core.vasi_scorecard import compute_vasi_scorecard
 from symbioteos.core.cognitive_bus_64d import (
     CORE_STATIC_SYSTEM_PROMPT,
@@ -377,6 +379,17 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             state_path=MEMORY_DIR / "organ72_alphaevolve_archive.json",
             timeout_sec=12.0,
         )
+        self.cortex_sleep_ledger = CortexSleepCommitLedger(
+            store_path=MEMORY_DIR / "cortex_sleep_commits.json",
+        )
+        self.organ72_jobs = Organ72DeepJobRunner(
+            organ72=self.organ72_evolve,
+            organ56_skills=self.organ56_skills,
+            jobs_path=MEMORY_DIR / "organ72_deep_jobs.json",
+            working_buffer_path=MEMORY_DIR / "working_buffer_verified.jsonl",
+            qwen4_complete_fn=lambda msgs, **kw: self.qwen4.complete_once(msgs, **kw) if (hasattr(self, "qwen4") and self.qwen4.available) else None,
+            record_dag_fn=self._record_dag_hop,
+        )
         self.organ57_foresight = Organ57TrajectoryForesight()
         self.organ58_missions = Organ58VerifiedMissionPlanner(MEMORY_DIR / "organ58_verified_missions.json")
         self.law38_sheaf_act = Law38ActuatedSheafController(lam_temp=0.45, tension_escalate_e=0.55)
@@ -471,6 +484,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             ovip_bundles_count=ovip_n,
             domain_gated_memory=True,
             relative_sheaf_active=True,
+            cortex_4bit_commits=len(self.cortex_sleep_ledger.promoted_commits) if hasattr(self, "cortex_sleep_ledger") else 0,
         )
 
     def _set_boot_stage(self, stage_id: str, status: str, detail: str, ms: float | None = None) -> None:
@@ -513,7 +527,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "48.0",
+                "version": "49.0",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -608,7 +622,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v48.0 The Compounding Scientist] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v49.0 Deep Frontier Researcher & Sleep-Buffer Bridge] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
@@ -632,7 +646,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v48.0 The Compounding Scientist] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v49.0 Deep Frontier Researcher & Sleep-Buffer Bridge] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

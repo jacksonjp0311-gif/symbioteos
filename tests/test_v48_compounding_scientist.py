@@ -182,7 +182,7 @@ def test_organ72_alphaevolve_falsifier_loop_and_organ56_skill_compiler() -> None
 
 
 def test_vasi_scorecard_honest_level3_graduation_and_v48_invariants() -> None:
-    assert symbioteos.__version__ == "48.0.0"
+    assert tuple(int(x) for x in symbioteos.__version__.split(".")[:2]) >= (48, 0)
     assert detect_explicit_named_organ("Invoke Organ72_AlphaEvolve right now") == ("Organ72_AlphaEvolve", "status")
 
     # Static system prompt stays strictly inside the 800-token Dynamic Prompt Diet ceiling!

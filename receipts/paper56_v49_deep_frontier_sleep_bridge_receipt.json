@@ -1,0 +1,85 @@
+{
+  "schema": "symbioteos.paper56.deep_frontier_sleep_bridge_receipt.v1",
+  "paper_id": "Paper LVI",
+  "ovip_bundle_number": 36,
+  "version": "49.0.0",
+  "codename": "Deep Frontier Researcher & Verified Sleep-Buffer Bridge",
+  "hardware_profile": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB unified VRAM, 50 TOPS XDNA 2 NPU)",
+  "python_gpu_vram_mb": 0.0,
+  "slot1_geometry_locked": true,
+  "sealed_utc": "2026-12-24T12:47:36Z",
+  "organ72_v3_deep_researcher": {
+    "audited_frontier_templates_count": 6,
+    "templates": [
+      "erdos_overlap",
+      "ramsey_r55",
+      "no_three_in_line",
+      "erdos_straus_mordell",
+      "golomb_ruler",
+      "max_cut_graph"
+    ],
+    "anti_reward_hacking_verifier_gate": true,
+    "numpy2_c_reductions_unlocked": true,
+    "prose_claim_combinatorics_c_nk_audit": true,
+    "live_deep_job_erdos_straus": {
+      "status": "COMPLETED",
+      "verified": false,
+      "best_fitness": 0.0,
+      "compiled_skill_id": null,
+      "best_metrics": [],
+      "elapsed_s": 235.28
+    },
+    "live_deep_job_no_three_in_line": {
+      "status": "COMPLETED",
+      "verified": true,
+      "best_fitness": 0.8795,
+      "evolutionary_gain": 0.3366,
+      "compiled_skill_id": "skill_math_9bc2b0d4af",
+      "best_metrics": [
+        "METRIC: n=6 placed=10/12 ratio=1.667n",
+        "METRIC: n=8 placed=13/16 ratio=1.625n",
+        "METRIC: n=10 placed=16/20 ratio=1.600n",
+        "METRIC: n=12 placed=20/24 ratio=1.667n",
+        "METRIC: ceiling_attainment=0.8198"
+      ],
+      "elapsed_s": 179.43
+    }
+  },
+  "organ56_v2_cortex_working_buffer": {
+    "ok": true,
+    "record_count": 4,
+    "domains": {
+      "CODE": 2,
+      "MATH": 2
+    },
+    "jsonl_filename": "working_buffer_verified.jsonl",
+    "bytes": 20249,
+    "working_buffer_sha256": "a5a60bc7a3f375b6638fd050db912bc00c1706b2d76be43fd3a28ec11a526ab3",
+    "cortex_ready": true
+  },
+  "cortex_post_sleep_survival_gate": {
+    "five_hard_invariants_enforced": true,
+    "human_sovereignty_lock": true,
+    "cli_pass_exit_code": 0,
+    "cli_reject_exit_code": 1,
+    "promoted_commits_still_zero": true
+  },
+  "vasi_scorecard_live": {
+    "level_code": "LEVEL_3_EXPERT",
+    "level_label": "Level 3: Expert Compounding Research Partner",
+    "organ72_verified_discoveries": 4,
+    "organ72_pareto_improvements": 4,
+    "procedural_skills_verified": 4,
+    "ece_calibrated": 0.0276,
+    "min_pillar": 0.833,
+    "mean_pillar": 0.954,
+    "pillars": {
+      "formal_reasoning": 1.0,
+      "procedural_memory": 0.833,
+      "active_foveal_vision": 0.9,
+      "context_planning": 1.0,
+      "tool_synthesis": 1.0,
+      "epistemic_calibration": 0.992
+    }
+  }
+}

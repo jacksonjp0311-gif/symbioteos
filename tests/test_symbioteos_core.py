@@ -3753,7 +3753,7 @@ def test_v37_1_transcript_fixes_no_distiller_leak_meta_turn_guard_and_self_manif
 
     # Fix 3: server.py injects verified self-manifest + PREV_TURN_DIAGNOSTIC + merges REFRAIN handoff (no consecutive user turns)
     srv = _read_server_bundle()
-    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv or "VERIFIED_SELF_MANIFEST_v39.5" in srv or "VERIFIED_SELF_MANIFEST_v40.0" in srv or "VERIFIED_SELF_MANIFEST_v41.0" in srv or "VERIFIED_SELF_MANIFEST_v42.0" in srv or "VERIFIED_SELF_MANIFEST_v43.0" in srv or "VERIFIED_SELF_MANIFEST_v44.0" in srv or "VERIFIED_SELF_MANIFEST_v45.0" in srv or "VERIFIED_SELF_MANIFEST_v46.0" in srv or "VERIFIED_SELF_MANIFEST_v47.0" in srv or "VERIFIED_SELF_MANIFEST_v48.0" in srv)
+    assert ("VERIFIED_SELF_MANIFEST_v37.0" in srv or "VERIFIED_SELF_MANIFEST_v38.0" in srv or "VERIFIED_SELF_MANIFEST_v39.0" in srv or "VERIFIED_SELF_MANIFEST_v39.5" in srv or "VERIFIED_SELF_MANIFEST_v40.0" in srv or "VERIFIED_SELF_MANIFEST_v41.0" in srv or "VERIFIED_SELF_MANIFEST_v42.0" in srv or "VERIFIED_SELF_MANIFEST_v43.0" in srv or "VERIFIED_SELF_MANIFEST_v44.0" in srv or "VERIFIED_SELF_MANIFEST_v45.0" in srv or "VERIFIED_SELF_MANIFEST_v46.0" in srv or "VERIFIED_SELF_MANIFEST_v47.0" in srv or "VERIFIED_SELF_MANIFEST_v48.0" in srv or "VERIFIED_SELF_MANIFEST_v49.0" in srv)
     assert "PREV_TURN_DIAGNOSTIC" in srv
     assert "kv_prefix_preserved" in srv
     assert 'handoff_msgs[-1]["content"] =' in srv

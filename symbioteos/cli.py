@@ -197,6 +197,28 @@ def cmd_container_probe(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_verify_sleep_candidate(args: argparse.Namespace) -> int:
+    from symbioteos.core.cortex_sleep_gate import evaluate_sleep_candidate_gate
+
+    verdict = evaluate_sleep_candidate_gate(
+        candidate_label=str(args.label),
+        gguf_path=args.gguf,
+        crucible_pass_rate=float(args.crucible),
+        ece_calibrated=float(args.ece),
+        calibration_monotonic=not bool(args.non_monotonic),
+        slot1_dim=int(args.slot1_dim),
+        ood_kl_delta=float(args.ood_kl),
+        shrunk_blocks=int(args.shrunk_blocks),
+        nonfinite_count=int(args.nonfinite),
+        heldout_skill_pass_rate=float(args.heldout_skill),
+        baseline_skill_pass_rate=float(args.baseline_skill),
+        working_buffer_sha256=str(args.working_buffer_sha or ""),
+        require_gguf_file=bool(args.gguf),
+    )
+    print(json.dumps(verdict, indent=2))
+    return 0 if verdict.get("passed_all_gates") else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="symbioteos", description=f"SymbioteOS v{__version__} Glass-Box Cognitive OS")
     parser.add_argument("--version", action="version", version=f"SymbioteOS {__version__}")
@@ -282,6 +304,21 @@ def main(argv: list[str] | None = None) -> int:
     p_cp = sub.add_parser("container-probe", help="Run Organ 67 Structured Container & Runtime Probe (0 MB GPU VRAM)")
     p_cp.add_argument("--port", type=int, default=8789)
     p_cp.set_defaults(func=cmd_container_probe)
+
+    p_vsc = sub.add_parser("verify-sleep-candidate", help="Evaluate a post-sleep CORTEX 4-bit .gguf candidate against all 5 survival gates (0 MB VRAM)")
+    p_vsc.add_argument("--gguf", default=None, help="Path to candidate 4-bit .gguf file")
+    p_vsc.add_argument("--label", default="cortex_sleep_candidate")
+    p_vsc.add_argument("--crucible", type=float, default=0.96, help="Measured 50-prompt Epistemic Crucible pass rate")
+    p_vsc.add_argument("--ece", type=float, default=0.022, help="Measured calibrated ECE")
+    p_vsc.add_argument("--non-monotonic", action="store_true", help="Flag if calibration bins are non-monotonic")
+    p_vsc.add_argument("--slot1-dim", type=int, default=2048)
+    p_vsc.add_argument("--ood-kl", type=float, default=0.005, help="Measured OOD KL delta")
+    p_vsc.add_argument("--shrunk-blocks", type=int, default=0)
+    p_vsc.add_argument("--nonfinite", type=int, default=0)
+    p_vsc.add_argument("--heldout-skill", type=float, default=0.90)
+    p_vsc.add_argument("--baseline-skill", type=float, default=0.80)
+    p_vsc.add_argument("--working-buffer-sha", default="")
+    p_vsc.set_defaults(func=cmd_verify_sleep_candidate)
 
     args = parser.parse_args(argv)
     if not args.cmd:

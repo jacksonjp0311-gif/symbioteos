@@ -317,6 +317,8 @@ class Organ72AlphaEvolveSearch:
         population_size: int = 3,
         run_falsifier: bool = True,
         domain: str = "MATH",
+        progress_cb: Callable[[dict[str, Any]], None] | None = None,
+        cancel_event: Any = None,
     ) -> dict[str, Any]:
         """
         Execute a verified AlphaEvolve evolutionary search loop:
@@ -327,10 +329,21 @@ class Organ72AlphaEvolveSearch:
         Returns complete glass-box lineage, best verified solution, and Organ 56 Skill candidate!
         """
         t0 = time.perf_counter()
-        n_gen = max(1, min(6, int(generations)))
+        n_gen = max(1, min(12, int(generations)))
         pop_k = max(1, min(5, int(population_size)))
         active_tests: list[dict[str, Any]] = [dict(tc) for tc in (test_cases or [])]
         is_opt = is_frontier_optimization_problem(problem)
+        matched_template_id = ""
+        if not active_tests and not verifier_code.strip():
+            try:
+                from symbioteos.core.organ72_frontier_templates import match_frontier_template
+                tpl = match_frontier_template(problem)
+                if tpl is not None and tpl.get("verifier_code"):
+                    verifier_code = str(tpl["verifier_code"]).strip()
+                    matched_template_id = str(tpl["template_id"])
+                    is_opt = True
+            except Exception:
+                pass
 
         def _try_ast_repair(code_s: str, *, is_verifier: bool = False) -> str:
             clean = extract_python_code(code_s)
@@ -533,6 +546,8 @@ class Organ72AlphaEvolveSearch:
         falsifier_notes: list[str] = []
 
         for g in range(n_gen):
+            if cancel_event is not None and callable(getattr(cancel_event, "is_set", None)) and cancel_event.is_set():
+                break
             feedback = ""
             ref_parent = best if (best is not None and best["fitness"] > 0.0) else best_verified_ever
             if ref_parent is not None:
@@ -557,6 +572,8 @@ class Organ72AlphaEvolveSearch:
 
             gen_cands: list[dict[str, Any]] = []
             for ci in range(pop_k):
+                if cancel_event is not None and callable(getattr(cancel_event, "is_set", None)) and cancel_event.is_set():
+                    break
                 strat = strategies[(g * pop_k + ci) % len(strategies)] if g == 0 else ("mutation_repair" if (best and not best["ok"]) else "frontier_gradient_climb")
                 raw_code = propose(problem, g, ci, strat, feedback)
                 if not str(raw_code or "").strip():
@@ -581,6 +598,20 @@ class Organ72AlphaEvolveSearch:
 
             if g == 0 and best is not None:
                 gen0_best_fit = float(best["fitness"])
+
+            if callable(progress_cb):
+                try:
+                    progress_cb({
+                        "gen": g,
+                        "total_gens": n_gen,
+                        "candidates_evaluated": len(archive),
+                        "best_fitness": float(best["fitness"]) if best is not None else 0.0,
+                        "best_ok": bool(best["ok"]) if best is not None else False,
+                        "best_stdout": str(best.get("stdout") or "") if best is not None else "",
+                        "template_id": matched_template_id or "custom",
+                    })
+                except Exception:
+                    pass
 
             # Adversarial Self-Falsifier whenever leader reaches verified ok
             if run_falsifier and best is not None and best["ok"]:

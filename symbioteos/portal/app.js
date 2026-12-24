@@ -3475,7 +3475,16 @@ async function refreshPulseLens() {
     const obs = d.state_observatory || o66.observatory || {};
     const vasi = d.vasi_scorecard || {};
     const o72 = d.organ72_evolve || {};
+    const o72Jobs = d.organ72_jobs || {};
     const sk56 = d.organ56_skills || {};
+    const cGate = d.cortex_sleep_gate || {};
+    const actJob = o72Jobs.active_job || null;
+    const lastJob = (o72Jobs.recent_jobs && o72Jobs.recent_jobs.length) ? o72Jobs.recent_jobs[o72Jobs.recent_jobs.length - 1] : null;
+    const jobStatusHtml = actJob
+      ? `<div style="margin-top:4px;font-family:var(--mono);font-size:10px;color:#38bdf8">DEEP JOB RUNNING: <strong>${escHtml(actJob.template_id)}</strong> | Gen ${actJob.current_gen}/${actJob.total_gens} | Best ${actJob.best_fitness} (${actJob.elapsed_s}s) <button type="button" class="ghost-btn" id="btnPulseCancelJob" data-jid="${escHtml(actJob.job_id)}" style="padding:1px 6px;font-size:9px;margin-left:4px">Cancel</button></div>`
+      : (lastJob
+        ? `<div style="margin-top:4px;font-family:var(--mono);font-size:10px;color:#94a3b8">Last Deep Job: <strong>${escHtml(lastJob.template_id)}</strong> (${escHtml(lastJob.status)}, fit=${lastJob.best_fitness}, verified=${lastJob.verified ? 'YES' : 'NO'}) | CORTEX Commits: ${cGate.promoted_commits_count ?? 0}</div>`
+        : `<div style="margin-top:4px;font-family:var(--mono);font-size:10px;color:#94a3b8">Deep Researcher ready (${o72Jobs.templates_available ?? 6} audited frontier templates) | CORTEX Commits: ${cGate.promoted_commits_count ?? 0}</div>`);
     const vasiCrit = vasi.criteria || {};
     const vasiDisc = vasiCrit['1_discovery_depth'] || {};
     const vasiComp = vasiCrit['2_compounding_self_improvement'] || {};
@@ -3553,12 +3562,25 @@ async function refreshPulseLens() {
     ).join('');
     body.innerHTML =
       `<div class="pulse-card" id="pulseVasiCard">` +
-        `<h4><span>v48.0 Living V-ASI Scorecard (Organ 72 + 56)</span><span class="pill ${vasiPillCls}">${escHtml(vasiLvl.replace(/_/g, ' '))}</span></h4>` +
+        `<h4><span>v49.0 Living V-ASI Scorecard (Organ 72 v3 + CORTEX Bridge)</span><span class="pill ${vasiPillCls}">${escHtml(vasiLvl.replace(/_/g, ' '))}</span></h4>` +
         `<div><strong>${escHtml(vasi.level_label || 'Calibrated Cognitive OS')}</strong> | Ctx: <strong>${vasiComp.context_window_tokens ?? 32768}t</strong> | ECE: <strong>${vasiCal.ece_calibrated ?? '--'}</strong></div>` +
         `<div>Organ 16 Sci: <strong>${vasiDisc.instruments_ready ?? 0}/7</strong> | O72 Discoveries: <strong>${o72.verified_discoveries ?? vasiDisc.organ72_verified_discoveries ?? 0}</strong> (Pareto ${o72.pareto_improvements ?? 0}) | O56 Skills: <strong>${sk56.verified_skills_total ?? vasiComp.procedural_skills_verified ?? 0}</strong> | Min CHC: <strong>${vasiChc.min_pillar ?? '--'}</strong></div>` +
         `<div style="margin-top:4px">${vasiPilRows}</div>` +
         `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.14)">${vasiNextHtml}</div>` +
-        `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px"><button type="button" class="ghost-btn" id="btnPulseIndexVault" style="padding:2px 8px;font-size:10px">Index Scientific Vault (OVIP + Skills)</button></div>` +
+        jobStatusHtml +
+        `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;align-items:center">` +
+          `<select id="selPulseFrontier" style="background:rgba(4,9,20,0.9);color:#e2e8f0;border:1px solid rgba(56,189,248,0.35);border-radius:6px;padding:2px 6px;font-size:10px;font-family:var(--mono)">` +
+            `<option value="no_three_in_line">No-Three-In-Line (1917)</option>` +
+            `<option value="erdos_overlap">Erdos Overlap (1955)</option>` +
+            `<option value="ramsey_r55">Ramsey R(5,5) K5-Free</option>` +
+            `<option value="erdos_straus_mordell">Erdos-Straus Mordell</option>` +
+            `<option value="golomb_ruler">Golomb Ruler (6/8/10)</option>` +
+            `<option value="max_cut_graph">Weighted Max-Cut</option>` +
+          `</select>` +
+          `<button type="button" class="ghost-btn" id="btnPulseDeepEvolve" style="padding:2px 8px;font-size:10px;border-color:rgba(0,245,196,0.45);color:#00f5c4" ${actJob ? 'disabled' : ''}>Deep Evolve (4g)</button>` +
+          `<button type="button" class="ghost-btn" id="btnPulseExportCortex" style="padding:2px 8px;font-size:10px">Export CORTEX Buffer</button>` +
+          `<button type="button" class="ghost-btn" id="btnPulseIndexVault" style="padding:2px 8px;font-size:10px">Index Vault</button>` +
+        `</div>` +
       `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Organ 68 Routing Meta-Observer &amp; Decision Timeline</span><span class="pill ${o68Dr.active ? 'RED' : 'GREEN'}">${o68Dr.active ? escHtml(o68Dr.pair || 'DRIFT') : escHtml(o68Prov.kind || 'CALM')}</span></h4>` +
@@ -3657,6 +3679,51 @@ async function refreshPulseLens() {
           refreshPulseLens();
         } catch (_) { idxVaultBtn.textContent = 'Vault Index Failed'; }
       });
+    }
+    const deepBtn = body.querySelector('#btnPulseDeepEvolve');
+    if (deepBtn) {
+      deepBtn.addEventListener('click', async () => {
+        const sel = body.querySelector('#selPulseFrontier');
+        const tid = sel ? sel.value : 'no_three_in_line';
+        deepBtn.textContent = 'Launching...';
+        deepBtn.disabled = true;
+        try {
+          await fetch('/api/evolve/job', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ template_id: tid, generations: 4, population_size: 2 }),
+          });
+          refreshPulseLens();
+        } catch (_) { deepBtn.textContent = 'Launch Failed'; deepBtn.disabled = false; }
+      });
+    }
+    const cancelBtn = body.querySelector('#btnPulseCancelJob');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', async () => {
+        cancelBtn.textContent = 'Stopping...';
+        try {
+          await fetch('/api/evolve/job/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ job_id: cancelBtn.dataset.jid || '' }),
+          });
+          setTimeout(refreshPulseLens, 500);
+        } catch (_) {}
+      });
+    }
+    const expBtn = body.querySelector('#btnPulseExportCortex');
+    if (expBtn) {
+      expBtn.addEventListener('click', async () => {
+        expBtn.textContent = 'Exporting...';
+        try {
+          const er = await fetch('/api/cortex/working_buffer/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          const ed = await er.json();
+          expBtn.textContent = ed && ed.ok ? `Exported ${ed.record_count} (${String(ed.working_buffer_sha256 || '').slice(0, 8)})` : 'Export Failed';
+        } catch (_) { expBtn.textContent = 'Export Failed'; }
+      });
+    }
+    if (actJob && pulseOpen) {
+      setTimeout(() => { if (pulseOpen) refreshPulseLens(); }, 4000);
     }
   } catch (e) {
     body.innerHTML = `<div class="pulse-card">Pulse telemetry error: ${escHtml(e.message || 'offline')}</div>`;

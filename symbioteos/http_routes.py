@@ -220,7 +220,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "48.0",
+                    "version": "49.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -228,7 +228,9 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
                     "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c {getattr(engine.qwen4, 'ctx_size', 32768)} -ctk q8_0 -ctv q8_0 -ub 2048 --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38/39)",
                     "organ72_evolve": engine.organ72_evolve.snapshot() if hasattr(engine, "organ72_evolve") else {},
+                    "organ72_jobs": engine.organ72_jobs.snapshot() if hasattr(engine, "organ72_jobs") else {},
                     "organ56_skills": engine.organ56_skills.snapshot() if hasattr(engine, "organ56_skills") else {},
+                    "cortex_sleep_gate": engine.cortex_sleep_ledger.snapshot() if hasattr(engine, "cortex_sleep_ledger") else {},
                     "vasi_scorecard": engine.compute_vasi_scorecard_live() if hasattr(engine, "compute_vasi_scorecard_live") else {},
                     "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} L2-FastScan BF16 48L + 64D Bus + Law 38-39 + Organ 57-63 Precision & Z13 Governor + PEGASUS Suite (0 MB GPU VRAM)",
                     "fast_mamba_scan": fast_mamba_scan_status(),
@@ -516,19 +518,42 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "48.0",
+                    "version": "49.0",
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                 })
                 return
             if self.path == "/api/vasi/scorecard":
                 self._send_json(200, engine.compute_vasi_scorecard_live())
                 return
+            if self.path == "/api/evolve/templates":
+                from symbioteos.core.organ72_frontier_templates import list_frontier_templates
+                self._send_json(200, {"ok": True, "version": "49.0", "templates": list_frontier_templates()})
+                return
+            if self.path == "/api/evolve/jobs":
+                self._send_json(200, {"ok": True, "version": "49.0", **engine.organ72_jobs.snapshot()})
+                return
+            if self.path == "/api/cortex/sleep_gate":
+                wb_p = MEMORY_DIR / "working_buffer_verified.jsonl"
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "49.0",
+                    "sleep_gate": engine.cortex_sleep_ledger.snapshot(),
+                    "working_buffer": {
+                        "exists": wb_p.is_file(),
+                        "filename": wb_p.name,
+                        "bytes": wb_p.stat().st_size if wb_p.is_file() else 0,
+                    },
+                    "cortex_handoff_manifest": engine.organ56_skills.export_cortex_working_buffer_manifest(),
+                })
+                return
             if self.path == "/api/evolve/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "48.0",
+                    "version": "49.0",
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
+                    "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),
+                    "cortex_sleep_gate": engine.cortex_sleep_ledger.snapshot(),
                     "cortex_handoff_manifest": engine.organ56_skills.export_cortex_working_buffer_manifest(),
                     "vasi_scorecard": engine.compute_vasi_scorecard_live(),
                 })
@@ -561,7 +586,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "48.0",
+                    "version": "49.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
@@ -569,7 +594,9 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ68_observer": engine.organ68_observer.snapshot(),
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
+                    "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),
+                    "cortex_sleep_gate": engine.cortex_sleep_ledger.snapshot(),
                     "vasi_scorecard": engine.compute_vasi_scorecard_live(),
                     "cognitive_bus": engine.cognitive_bus.snapshot(),
                     "foresight": engine.organ57_foresight.snapshot(),
@@ -1650,6 +1677,101 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     self._send_json(200, vres)
                 except Exception as e:
                     self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/evolve/job":
+                try:
+                    b = _read_json()
+                    jres = engine.organ72_jobs.start_job(
+                        template_id=str(b.get("template_id") or "").strip(),
+                        problem=str(b.get("problem") or "").strip(),
+                        entry_point=str(b.get("entry_point") or "").strip(),
+                        verifier_code=str(b.get("verifier_code") or ""),
+                        test_cases=b.get("test_cases") if isinstance(b.get("test_cases"), list) else None,
+                        generations=int(b["generations"]) if b.get("generations") is not None else None,
+                        population_size=int(b["population_size"]) if b.get("population_size") is not None else None,
+                        domain=str(b.get("domain") or "").strip(),
+                        run_falsifier=bool(b.get("run_falsifier", True)),
+                        auto_compile_skill=bool(b.get("auto_compile_skill", True)),
+                        run_sync=False,
+                    )
+                    self._send_json(200 if jres.get("ok") else 409, jres)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/evolve/job/cancel":
+                try:
+                    b = _read_json()
+                    cres = engine.organ72_jobs.cancel_job(str(b.get("job_id") or "").strip())
+                    self._send_json(200 if cres.get("ok") else 404, cres)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/cortex/working_buffer/export":
+                try:
+                    wb_path = MEMORY_DIR / "working_buffer_verified.jsonl"
+                    exp = engine.organ56_skills.export_verified_working_buffer_jsonl(
+                        wb_path,
+                        organ72_history=engine.organ72_evolve.history,
+                    )
+                    engine._record_dag_hop(
+                        "Organ56_CortexWorkingBuffer",
+                        f"records={exp['record_count']}",
+                        f"sha={exp['working_buffer_sha256'][:16]}",
+                        kind="MEMORY",
+                    )
+                    exp["dag_hops"] = engine.hop_counter
+                    self._send_json(200, exp)
+                except Exception as e:
+                    self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/cortex/sleep_gate/evaluate":
+                try:
+                    from symbioteos.core.cortex_sleep_gate import evaluate_sleep_candidate_gate
+                    b = _read_json()
+                    verdict = evaluate_sleep_candidate_gate(
+                        candidate_label=str(b.get("candidate_label") or "cortex_sleep_candidate"),
+                        gguf_path=b.get("gguf_path"),
+                        crucible_pass_rate=float(b.get("crucible_pass_rate", 0.0)),
+                        ece_calibrated=float(b.get("ece_calibrated", 1.0)),
+                        calibration_monotonic=bool(b.get("calibration_monotonic", True)),
+                        slot1_dim=int(b.get("slot1_dim", 2048)),
+                        ood_kl_delta=float(b.get("ood_kl_delta", 0.0)),
+                        shrunk_blocks=int(b.get("shrunk_blocks", 0)),
+                        nonfinite_count=int(b.get("nonfinite_count", 0)),
+                        heldout_skill_pass_rate=float(b.get("heldout_skill_pass_rate", 0.0)),
+                        baseline_skill_pass_rate=float(b.get("baseline_skill_pass_rate", 0.0)),
+                        working_buffer_sha256=str(b.get("working_buffer_sha256") or ""),
+                        require_gguf_file=bool(b.get("require_gguf_file", False)),
+                    )
+                    rec = engine.cortex_sleep_ledger.record_evaluation(verdict)
+                    engine._record_dag_hop(
+                        "CortexSleepSurvivalGate",
+                        str(verdict["candidate_label"])[:48],
+                        f"{verdict['status']} sha={verdict['verdict_sha256'][:12]}",
+                        kind="AUDIT",
+                    )
+                    self._send_json(200, {"ok": True, "record": rec, "verdict": verdict, "dag_hops": engine.hop_counter})
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/cortex/sleep_gate/promote":
+                try:
+                    b = _read_json()
+                    pres = engine.cortex_sleep_ledger.promote_commit(
+                        str(b.get("commit_id") or "").strip(),
+                        human_approved=bool(b.get("human_approved", False)),
+                    )
+                    if pres.get("ok"):
+                        engine._record_dag_hop(
+                            "CortexSleepPromoted",
+                            str(b.get("commit_id") or "")[:48],
+                            f"commits={pres['promoted_commits_count']}",
+                            kind="MEMORY",
+                        )
+                        pres["vasi_scorecard"] = engine.compute_vasi_scorecard_live()
+                    self._send_json(200 if pres.get("ok") else 403, pres)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
                 return
             if self.path == "/api/boot/retry":
                 self._send_json(200, engine.start_async_boot(force_retry=True))

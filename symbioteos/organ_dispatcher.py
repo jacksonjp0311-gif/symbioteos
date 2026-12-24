@@ -1401,12 +1401,12 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v48.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v49.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
             "O50=48L Mamba MRI + Token-Entropy MRI(Law 34/35/37), O51=Cymatics, O52=Recursive Self-Model, "
-            "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep + H_0 Persistent Homology + Replay-Verified Procedural Skill Compiler, "
+            "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep + H_0 Persistent Homology + Replay-Verified Procedural Skill Compiler + CORTEX Verified Working-Buffer JSONL Exporter & 5-Invariant Post-Sleep Survival Gate, "
             "O57=128t Trajectory Foresight, O58=Verified Missions (NOT self-model!), O59=Branch Pre-Warmer + Law 38 Sheaf Cooling, "
             "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
             "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi, Qwen4 -c 32768 Q8_0 KV), "
@@ -1418,7 +1418,7 @@ class OrganDispatcherMixin:
             "O69=Symbiote Imagine v4.5 Cybernetic Photonics (Dual-Hot Vulkan Slot A FLUX.2-4B + TAEF2, Slot B Z-Image-6B + TAEF1, Exact (-1)^(x+y) Nyquist Period-2 Critic, ECCV 2026 FDS Jerk Monitor, Sight-Guided FK-Flow, fast_sq/fast_wide/fast_tall Chat-in-Flow, CanvasDrift 2K, Wan 2.2 Video), "
             "O70=Symbiote Sight v2 (Co-Resident Local Qwen3-VL-4B-Instruct Q4_K_M + mmproj-Q8_0 on Port 18794, 0 MB Python VRAM, Slot-1 untouched: S-BOED Active Foveal Zoom + Conformal-Gated GRC/VCD + Multi-Subject <0.72 Heal Guard), "
             "O71=Decorrelated Tri-Species Sheaf & Named Split-Sign ICA Microscope (7-Cell Relative Sheaf H^1(X, A_GPU) + Goodfire 2x Split-Sign FastICA Named Concepts, 0 MB VRAM), "
-            "O72=AlphaEvolve Verifier-Guided Evolutionary Search + Adversarial Self-Falsifier + Living V-ASI Scorecard (0 MB Python VRAM). "
+            "O72=AlphaEvolve v3 Deep Frontier Researcher (6 Audited Un-Hackable Frontier Verifier Templates + Async Background Multi-Gen Campaigns + Anti-Reward-Hacking Verifier Gate + Living V-ASI Scorecard, 0 MB Python VRAM). "
             f"| {h1_line} | {c_line}"
         )
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None

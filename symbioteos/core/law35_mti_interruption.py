@@ -101,7 +101,7 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
                 return name, "status"
             m_ep = re.search(r"\b(?:def\s+)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(", txt)
             ep_name = m_ep.group(1) if (m_ep and m_ep.group(1).lower() not in ("organ72_alphaevolve", "organ72", "alphaevolve", "invoke", "run", "use")) else "solve"
-            dom72 = "CODE" if any(k in low for k in ("algorithm", "function", "dijkstra", "graph", "shortest", "sort", "interval", "tree", "list", "array", "string", "dp", "code")) else "MATH"
+            dom72 = "CODE" if any(k in low for k in ("algorithm", "function", "dijkstra", "graph", "shortest", "sort", "interval", "tree", "list", "array", "string", "dp", "code", "overlap", "ramsey", "coloring", "clique")) else "MATH"
             payload72 = json.dumps({
                 "problem": txt,
                 "entry_point": ep_name,

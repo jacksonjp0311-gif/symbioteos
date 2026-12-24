@@ -869,6 +869,7 @@ class OrganDispatcherMixin:
                     source="organ72_alphaevolve",
                 )
             best_c = ev72.get("best_candidate") or {}
+            best_out = str(best_c.get("stdout") or "").strip()[:500]
             val72 = (
                 f"verified={ev72['verified']} | fit={ev72['final_best_fitness']} (gain={ev72['evolutionary_gain']:+.4f}) | "
                 f"cands={ev72['candidates_evaluated']} | falsifier_catches={ev72['falsifier_catches']} | "
@@ -880,11 +881,12 @@ class OrganDispatcherMixin:
                 "verifier_status": "EXACT_VERIFIED" if ev72.get("verified") else "EXEC_FAIL",
                 "exact_value": val72,
                 "summary": (
-                    f"Organ 72 AlphaEvolve completed {ev72['generations_used']} gen(s) / {ev72['candidates_evaluated']} candidates "
+                    f"Organ 72 v2 AlphaEvolve completed {ev72['generations_used']} gen(s) / {ev72['candidates_evaluated']} candidates "
                     f"({ev72['elapsed_ms']}ms): verified={ev72['verified']}, fitness={ev72['final_best_fitness']} "
                     f"(gen0={ev72['gen0_best_fitness']}, gain={ev72['evolutionary_gain']:+.4f}), "
                     f"falsifier_survived={ev72['falsifier_survived']}, sha={best_c.get('code_sha16', '--')}.\n"
-                    f"Winning verified Python code:\n```python\n{str(best_c.get('code', ''))[:1600]}\n```"
+                    + (f"Verified execution stdout & measured metrics:\n{best_out}\n" if best_out else "")
+                    + f"Winning Python code:\n```python\n{str(best_c.get('code', ''))[:2000]}\n```"
                 ),
                 "organ72_result": ev72,
                 "compiled_skill": compiled_skill,

@@ -240,3 +240,82 @@ def test_organ72_explicit_chat_dispatch_distinguishes_status_vs_evolution() -> N
     assert spec["entry_point"] == "solve"
     assert spec["domain"] == "CODE"
     assert "Dijkstra" in spec["problem"]
+
+
+def test_organ72_v2_continuous_gradient_elitism_and_binomial_prose_audit() -> None:
+    from symbioteos.core.organ72_alphaevolve_search import is_frontier_optimization_problem
+    from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+
+    assert is_frontier_optimization_problem("Minimize exact Erdos overlap ratio pushing as close to 0.3809")
+    assert is_frontier_optimization_problem("Ramsey R(5,5) lower-bound K_5-free coloring")
+    assert not is_frontier_optimization_problem("Sort a list of integers ascending")
+
+    # Continuous ALPHA_FITNESS hill-climb + monotonic elitism when Gen 2 produces truncated broken code
+    with tempfile.TemporaryDirectory() as td:
+        o72 = Organ72AlphaEvolveSearch(state_path=Path(td) / "o72_opt.json", timeout_sec=6.0)
+        v_code = (
+            "val = solve(10)\n"
+            "assert isinstance(val, (int, float))\n"
+            "score = max(0.0, min(1.0, (0.50 - float(val)) / 0.12))\n"
+            "print(f'METRIC: ratio={val:.4f}')\n"
+            "print(f'ALPHA_FITNESS={score:.4f}')\n"
+        )
+
+        def _opt_proposer(prob: str, gen: int, idx: int, strat: str, feedback: str) -> str:
+            if gen == 0:
+                return "def solve(n):\n    return 0.45\n"
+            if gen == 1:
+                return "def solve(n):\n    return 0.40\n"
+            # Gen 2 simulates a truncated broken mutant -> monotonic elitism MUST keep Gen 1 elite!
+            return "def solve(n):\n    return ("
+
+        res = o72.run_evolution(
+            problem="Minimize overlap ratio beating naive 0.50 toward 0.3809 frontier.",
+            entry_point="solve",
+            verifier_code=v_code,
+            proposer_fn=_opt_proposer,
+            falsifier_fn=lambda p, c, ep: [{"assert_code": "assert 0.30 < solve(10) < 0.48"}],
+            generations=3,
+            population_size=1,
+            domain="CODE",
+        )
+        assert res["verified"] is True
+        assert res["final_best_fitness"] > res["gen0_best_fitness"]
+        assert "0.40" in res["best_candidate"]["code"]
+        assert "METRIC: ratio=0.4000" in res["best_candidate"]["stdout"]
+
+    # ProseClaimVerifier Section 4b: exact C(n, k) combinatorics audit
+    bad_prose = (
+        "For n=17, that is C(17,5) * 2 = 1,550,448 clauses over C(17,2) = 136 variables. "
+        "For n=37, expected count is C(37,5) / 2 \u2248 43 million."
+    )
+    audit = ProseClaimVerifier.audit_prose(bad_prose)
+    assert audit["contradiction_count"] == 2
+    kinds = [c["kind"] for c in audit["contradictions"]]
+    assert kinds == ["COMBINATORICS_BINOMIAL", "COMBINATORICS_BINOMIAL"]
+    details = " | ".join(c["detail"] for c in audit["contradictions"])
+    assert "12,376" in details
+    assert "217,948.5" in details
+    # Confirm C(17,2) = 136 passed cleanly!
+    ok_binom = [c for c in audit["checked"] if c["kind"] == "COMBINATORICS_BINOMIAL" and c["ok"]]
+    assert len(ok_binom) == 1 and "136" in ok_binom[0]["detail"]
+
+    # Anti-reward-hacking AST guard: strip_shadowed_entrypoint removes accidental `def solve` from verifier_code
+    from symbioteos.core.organ72_alphaevolve_search import strip_shadowed_entrypoint
+    bad_ver = "def solve(n):\n    return [1]\nres = solve(4)\nassert len(res) == 4\nprint('ALPHA_FITNESS=1.0')\n"
+    cleaned_ver, stripped = strip_shadowed_entrypoint(bad_ver, "solve")
+    assert stripped is True
+    assert "def solve" not in cleaned_ver
+    assert "res = solve(4)" in cleaned_ver
+
+    # NumPy 2.x C-level reductions (np.correlate().max(), .mean(), .std()) pass while direct user _core import stays AST-blocked!
+    org16 = SandboxedPythonExecCoprocessor(timeout_sec=8.0)
+    r_np = org16.execute_script(
+        "import numpy as np\n"
+        "a = np.array([1,0,1,0,1,0], dtype=np.int32)\n"
+        "b = 1 - a\n"
+        "print(int(np.correlate(a, b, mode='full').max()), round(float(a.mean()), 2))\n"
+    )
+    assert r_np["ok"] and r_np["stdout"].strip() == "3 0.5", f"NumPy 2.x reduction failed: {r_np}"
+    r_bad_np = org16.execute_script("import numpy._core._methods\n")
+    assert not r_bad_np["ok"] and "AST_BLOCKED" in str(r_bad_np.get("error", ""))

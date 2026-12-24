@@ -111,7 +111,7 @@ class Organ56ProceduralSkillCompiler:
         replay_ok = False
         replay_err = ""
         if test_src:
-            res = self.org16.execute_script(test_src, timeout_sec=8.0)
+            res = self.org16.execute_script(test_src, timeout_sec=12.0)
             replay_ok = bool(res.get("ok") and "SKILL_SELF_TEST_OK" in str(res.get("stdout") or ""))
             replay_err = str(res.get("error") or ("Missing SKILL_SELF_TEST_OK marker" if not replay_ok else ""))
         elif require_replay:

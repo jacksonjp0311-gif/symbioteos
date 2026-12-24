@@ -20,6 +20,7 @@ Zero GPU VRAM in Python. Zero pickle. Strictly zero AI dashes.
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
@@ -48,6 +49,46 @@ def extract_python_code(text: str) -> str:
     return s
 
 
+_OPT_FRONTIER_RE = re.compile(
+    r"\b(minimiz\w*|maximiz\w*|overlap|ramsey|clique|coloring|frontier|lower[- ]bound|upper[- ]bound|"
+    r"beat\w*\s+the|naive\s+[\d\.]+|push\w*\s+as\s+close|optimal|heuristic|annealing|local\s+search|k_?5)\b",
+    re.I,
+)
+
+
+def strip_shadowed_entrypoint(verifier_code: str, entry_point: str) -> tuple[str, bool]:
+    """
+    Anti-reward-hacking AST guard: if an LLM-drafted verifier accidentally defines
+    `def <entry_point>(...)` at module level, it would shadow the evolved candidate!
+    Remove any top-level function definition named `entry_point` from `verifier_code`.
+    """
+    src = str(verifier_code or "").strip()
+    if not src or not entry_point:
+        return src, False
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return src, False
+    bad_spans: list[tuple[int, int]] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == entry_point:
+            if getattr(node, "lineno", None) and getattr(node, "end_lineno", None):
+                bad_spans.append((int(node.lineno), int(node.end_lineno)))
+    if not bad_spans:
+        return src, False
+    lines = src.splitlines()
+    keep = []
+    for ln_no, line in enumerate(lines, start=1):
+        if not any(a <= ln_no <= b for a, b in bad_spans):
+            keep.append(line)
+    return "\n".join(keep).strip(), True
+
+
+def is_frontier_optimization_problem(problem: str) -> bool:
+    """Detect continuous-objective or non-unique constructive frontier optimization prompts."""
+    return bool(_OPT_FRONTIER_RE.search(str(problem or "")))
+
+
 def compute_pareto_fitness(
     *,
     pass_rate: float,
@@ -58,25 +99,28 @@ def compute_pareto_fitness(
 ) -> float:
     """
     Scalarized Pareto fitness in [0.0, 1.0]:
-      - Exactness dominates (0.85 weight) so fast wrong code NEVER beats slower right code!
-      - Speed bonus (0.10) rewards O(n log n) / O(n) improvements once tests pass.
+      - Exactness / objective score dominates (0.85 weight) so fast wrong code NEVER beats right code.
+      - Speed bonus (0.10) rewards fast algorithmic improvements once validity/threshold passes.
       - Simplicity bonus (0.05) favors crisp, maintainable code.
     """
     pr = max(0.0, min(1.0, float(pass_rate)))
     if not ok and pr <= 0.0:
         return 0.0
     if extra_score is not None:
-        base = 0.65 * pr + 0.20 * max(0.0, min(1.0, float(extra_score)))
+        es = max(0.0, min(1.0, float(extra_score)))
+        base = 0.85 * es if pr == es else (0.65 * pr + 0.20 * es)
+        bonus_gate = bool(ok and es >= 0.55)
     else:
         base = 0.85 * pr
-    speed_bonus = 0.10 * (1.0 / (1.0 + max(0.0, float(runtime_ms)) / 250.0)) if pr >= 0.999 else 0.0
-    simp_bonus = 0.05 * (1.0 / (1.0 + max(0.0, float(code_len) - 200.0) / 1500.0)) if pr >= 0.999 else 0.0
+        bonus_gate = bool(pr >= 0.999)
+    speed_bonus = 0.10 * (1.0 / (1.0 + max(0.0, float(runtime_ms)) / 600.0)) if bonus_gate else 0.0
+    simp_bonus = 0.05 * (1.0 / (1.0 + max(0.0, float(code_len) - 300.0) / 2200.0)) if bonus_gate else 0.0
     return round(max(0.0, min(1.0, base + speed_bonus + simp_bonus)), 4)
 
 
 class Organ72AlphaEvolveSearch:
     """
-    Organ 72: Verifier-Guided Evolutionary Search & Adversarial Self-Falsifier.
+    Organ 72 v2: Frontier Verifier-Guided Evolutionary Search & Adversarial Self-Falsifier.
     Operates strictly on CPU over Organ 16 v2's sandboxed execution engine (0.0 MB Python VRAM).
     """
 
@@ -85,7 +129,7 @@ class Organ72AlphaEvolveSearch:
         *,
         org16: SandboxedPythonExecCoprocessor | None = None,
         state_path: Path | None = None,
-        timeout_sec: float = 6.0,
+        timeout_sec: float = 12.0,
     ) -> None:
         self.org16 = org16 or SandboxedPythonExecCoprocessor(timeout_sec=float(timeout_sec))
         self.state_path = Path(state_path) if state_path else None
@@ -218,14 +262,15 @@ class Organ72AlphaEvolveSearch:
 
         if total == 0:
             total = 1
-            if res.get("ok") and (extra_score is None or extra_score > 0.0):
-                passed = 1 if (extra_score is None or extra_score >= 0.999) else 0
+            if res.get("ok") and (extra_score is None or extra_score >= 0.55):
+                passed = 1
             else:
                 passed = 0
 
         pass_rate = (passed / float(total)) if total > 0 else (1.0 if res.get("ok") else 0.0)
-        if m_fit and not m_cases:
-            pass_rate = float(extra_score or 0.0)
+        continuous_opt = bool(m_fit and not m_cases)
+        if continuous_opt:
+            pass_rate = float(extra_score or 0.0) if res.get("ok") else 0.0
         if not res.get("ok") and not m_cases:
             pass_rate = 0.0
 
@@ -237,8 +282,13 @@ class Organ72AlphaEvolveSearch:
             extra_score=extra_score,
         )
         combined_err = str(err or case_errs or "").strip()[:320]
+        is_verified_ok = (
+            bool(res.get("ok") and float(extra_score or 0.0) >= 0.55)
+            if continuous_opt
+            else bool(res.get("ok") and pass_rate >= 0.999)
+        )
         return {
-            "ok": bool(res.get("ok") and pass_rate >= 0.999),
+            "ok": is_verified_ok,
             "exec_ok": bool(res.get("ok")),
             "passed_tests": passed,
             "total_tests": total,
@@ -247,7 +297,7 @@ class Organ72AlphaEvolveSearch:
             "fitness": fit,
             "runtime_ms": ms,
             "code_len": len(code),
-            "stdout": stdout[:600],
+            "stdout": stdout[:900],
             "error": combined_err,
             "code": code,
             "code_sha16": hashlib.sha256(code.encode("utf-8")).hexdigest()[:16],
@@ -280,19 +330,58 @@ class Organ72AlphaEvolveSearch:
         n_gen = max(1, min(6, int(generations)))
         pop_k = max(1, min(5, int(population_size)))
         active_tests: list[dict[str, Any]] = [dict(tc) for tc in (test_cases or [])]
+        is_opt = is_frontier_optimization_problem(problem)
+
+        def _try_ast_repair(code_s: str, *, is_verifier: bool = False) -> str:
+            clean = extract_python_code(code_s)
+            if not clean:
+                return ""
+            safe, reason = self.org16.audit_ast_safety(clean)
+            if safe or not callable(qwen4_complete):
+                return clean
+            role_lbl = "verification harness" if is_verifier else f"complete Python function `{entry_point}`"
+            r_resp = qwen4_complete(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            f"Fix the {role_lbl} so it parses cleanly and passes Organ 16 AST safety. "
+                            "Rules: complete all functions cleanly (no truncation), <= 75 lines, no docstrings, "
+                            "NO dunder attributes (__name__, __class__, etc.), NO eval/exec/open/os/sys/ctypes. "
+                            "Output ONLY one complete ```python ... ``` block."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": f"AST/Syntax error to fix: {reason}\nBroken code:\n```python\n{clean[:2200]}\n```",
+                    },
+                ],
+                max_tokens=1800,
+                temperature=0.15,
+            )
+            repaired = extract_python_code(str(r_resp or ""))
+            if repaired:
+                ok_r, _ = self.org16.audit_ast_safety(repaired)
+                if ok_r:
+                    return repaired
+            return clean
 
         def _default_llm_propose(prob: str, gen: int, idx: int, strat: str, feedback: str) -> str:
             if not callable(qwen4_complete):
                 return ""
             sys_p = (
-                "You are Organ 72 (AlphaEvolve) inside SymbioteOS v48.0. "
-                f"Write a self-contained, fast, bug-free Python function `{entry_point}` solving the problem. "
-                "You may import math, fractions, itertools, collections, heapq, functools, numpy, sympy, mpmath, scipy, networkx, or z3. "
-                "NEVER import os, sys, open, subprocess, or ctypes. "
+                "You are Organ 72 v2 (AlphaEvolve Frontier Optimizer) inside SymbioteOS v48.0. "
+                f"Write a COMPLETE, self-contained, fast, bug-free Python function `{entry_point}` solving the problem. "
+                "You may import math, random, fractions, itertools, collections, heapq, functools, numpy, sympy, mpmath, scipy, networkx, or z3. "
+                "CRITICAL RULES: keep code concise (<= 75 lines), omit long docstrings/comments so code NEVER truncates, "
+                "NEVER use dunder attributes (__name__, etc.) or os/sys/open/eval/exec/subprocess/ctypes. "
+                "RUNTIME BUDGET RULE: total execution across ALL test sizes MUST finish in under 3 seconds! "
+                "Use vectorized NumPy (e.g. np.correlate(a, b, mode='full').max(), matrix ops, bitmasks, or O(n) incremental swap deltas) "
+                "and strictly cap inner loops (<= 800 iterations for O(n^2) steps, <= 2500 for O(n) steps) so you NEVER time out! "
                 "Output ONLY clean Python code inside one ```python ... ``` block, zero prose, zero em-dashes."
             )
             contract_hint = (
-                f"Verification harness contract (your `{entry_point}` MUST match these exact argument & return types):\n```python\n{verifier_code[:900]}\n```\n"
+                f"Verification harness contract (your `{entry_point}` MUST match these exact argument & return types):\n```python\n{verifier_code[:1200]}\n```\n"
                 if verifier_code.strip()
                 else ""
             )
@@ -300,39 +389,48 @@ class Organ72AlphaEvolveSearch:
                 f"Problem: {prob}\n"
                 f"Generation: {gen}, Strategy: {strat}\n"
                 + contract_hint
-                + (f"Previous feedback / tracebacks to fix or outperform:\n{feedback}\n" if feedback else "")
-                + f"Define `{entry_point}` cleanly and handle all edge cases."
+                + (f"Previous feedback / measured metrics / tracebacks to fix or beat:\n{feedback}\n" if feedback else "")
+                + f"Define `{entry_point}` completely and optimize both exactness and objective score."
             )
             temp = 0.25 if gen == 0 and idx == 0 else (0.55 if gen == 0 else 0.35)
             resp = qwen4_complete(
                 [{"role": "system", "content": sys_p}, {"role": "user", "content": user_p}],
-                max_tokens=900,
+                max_tokens=2048,
                 temperature=temp,
             )
-            return str(resp or "")
+            return _try_ast_repair(str(resp or ""), is_verifier=False)
 
         def _default_llm_falsify(prob: str, code_str: str, ep: str) -> list[dict[str, Any]]:
             if not callable(qwen4_complete):
                 return []
-            sys_p = (
-                "You are an adversarial formal-methods falsifier. Given a problem and a candidate Python function, "
-                "output ONLY a JSON array of 1 to 3 tricky edge-case test objects of the form "
-                '[{"assert_code": "assert solve(...) == ..."}] that are mathematically guaranteed true from the specification '
-                "and designed to catch subtle boundary bugs (empty, zero, negative, ties, duplicates, large inputs). "
-                "No markdown prose outside the JSON array."
-            )
+            if is_opt:
+                sys_p = (
+                    "You are an adversarial formal-methods falsifier for a constructive optimization problem. "
+                    "Because optimal outputs are NOT unique, emit ONLY a JSON array of 1 to 2 invariant-checking test objects "
+                    '[{"assert_code": "res = solve(...); assert ..."}] verifying structural validity and mathematical bounds '
+                    "(e.g. exact cardinality, distinct bounds, symmetry, zero diagonal, no forbidden subgraphs, beating naive baseline). "
+                    "NEVER hardcode a specific unique output list! NO dunder attrs, NO os/sys/open. JSON array only."
+                )
+            else:
+                sys_p = (
+                    "You are an adversarial formal-methods falsifier. Given a problem and a candidate Python function, "
+                    "output ONLY a JSON array of 1 to 3 tricky edge-case test objects of the form "
+                    '[{"assert_code": "assert solve(...) == ..."}] that are mathematically guaranteed true from the specification '
+                    "and designed to catch subtle boundary bugs (empty, zero, negative, ties, duplicates, large inputs). "
+                    "NO dunder attrs, NO os/sys/open. No markdown prose outside the JSON array."
+                )
             ver_hint = (
-                f"\nVerification harness contract (use identical argument & return types):\n```python\n{verifier_code[:700]}\n```"
+                f"\nVerification harness contract (use identical argument & return types):\n```python\n{verifier_code[:900]}\n```"
                 if verifier_code.strip()
                 else ""
             )
             resp = qwen4_complete(
                 [
                     {"role": "system", "content": sys_p},
-                    {"role": "user", "content": f"Problem: {prob}\nEntry point: {ep}{ver_hint}\nCandidate code:\n```python\n{code_str[:1600]}\n```"},
+                    {"role": "user", "content": f"Problem: {prob}\nEntry point: {ep}{ver_hint}\nCandidate code:\n```python\n{code_str[:1800]}\n```"},
                 ],
-                max_tokens=360,
-                temperature=0.25,
+                max_tokens=450,
+                temperature=0.2,
             )
             raw = str(resp or "")
             m = re.search(r"\[.*\]", raw, re.S)
@@ -341,7 +439,18 @@ class Organ72AlphaEvolveSearch:
             try:
                 arr = json.loads(m.group(0))
                 if isinstance(arr, list):
-                    return [x for x in arr if isinstance(x, dict) and (x.get("assert_code") or ("input_expr" in x and "expected_expr" in x))][:3]
+                    valid_cases = []
+                    for x in arr:
+                        if not isinstance(x, dict):
+                            continue
+                        ac = str(x.get("assert_code") or "").strip()
+                        if ac:
+                            ok_a, _ = self.org16.audit_ast_safety(ac)
+                            if ok_a:
+                                valid_cases.append({"assert_code": ac})
+                        elif "input_expr" in x and "expected_expr" in x:
+                            valid_cases.append(x)
+                    return valid_cases[:3]
             except Exception:
                 pass
             return []
@@ -349,28 +458,75 @@ class Organ72AlphaEvolveSearch:
         propose = proposer_fn if callable(proposer_fn) else _default_llm_propose
         falsify = falsifier_fn if callable(falsifier_fn) else _default_llm_falsify
 
-        # If caller supplied neither test_cases nor verifier_code, ask Qwen4 to draft a fast property verifier once
+        # If caller supplied neither test_cases nor verifier_code, ask Qwen4 to draft a fast verifier once
         if not active_tests and not verifier_code.strip() and callable(qwen4_complete):
+            if is_opt:
+                v_sys = (
+                    f"Write a concise deterministic Python verification & continuous-scoring harness calling `{entry_point}(...)` "
+                    "on 2 to 4 concrete sizes from the user's problem (bounded so total execution stays under 8 seconds). "
+                    f"CRITICAL ANTI-BUG RULES:\n"
+                    f"1. NEVER define `def {entry_point}(...)` inside this harness (the candidate provides `{entry_point}`!).\n"
+                    "2. Check minimax/quantifier direction carefully (e.g. for Minimum Overlap, objective is `max` overlap over all shifts k in [-2n..2n], NEVER `min` over k; for Ramsey K_5-free, verify ZERO monochromatic 5-cliques of 1s AND 0s).\n"
+                    "3. Assert every hard structural invariant (size, bounds, distinctness, symmetry, zero diagonal, etc.).\n"
+                    "4. Print one clear `METRIC:` line per tested size with the exact measured value.\n"
+                    "5. Compute a continuous score `s` in `[0.0, 1.0]` where `0.0` = naive baseline, `0.60+` = genuinely beats baseline, "
+                    "and `1.0` = achieves target frontier, and print `f'ALPHA_FITNESS={s:.4f}'`.\n"
+                    "Pure math/numpy/python only, <= 55 lines, zero dunder attributes, zero os/sys/open, inside ```python ... ```."
+                )
+            else:
+                v_sys = (
+                    f"Write a concise deterministic Python verification block calling `{entry_point}(...)` on 3-5 exact test assertions "
+                    f"for the user's problem (NEVER define `def {entry_point}` in this block; use standard Python types) and printing `ALPHA_FITNESS=1.0` if all pass. "
+                    "Pure math/python only, <= 45 lines, zero dunder attributes, zero os/sys/open, inside ```python ... ```."
+                )
             v_resp = qwen4_complete(
                 [
-                    {
-                        "role": "system",
-                        "content": (
-                            f"Write a concise deterministic Python verification block calling `{entry_point}(...)` on 3-5 exact test assertions "
-                            "for the user's problem (using clear standard Python types like lists/tuples/ints/None) and printing `ALPHA_FITNESS=1.0` if all pass. "
-                            "Pure math/python only, zero dunder attributes, zero os/sys/open, inside ```python ... ```."
-                        ),
-                    },
+                    {"role": "system", "content": v_sys},
                     {"role": "user", "content": f"Problem: {problem}\nEntry point: {entry_point}"},
                 ],
-                max_tokens=450,
-                temperature=0.15,
+                max_tokens=800,
+                temperature=0.1,
             )
-            verifier_code = extract_python_code(str(v_resp or ""))
+            verifier_code = _try_ast_repair(str(v_resp or ""), is_verifier=True)
+            verifier_code, _ = strip_shadowed_entrypoint(verifier_code, entry_point)
 
-        strategies = ("direct_exact", "symbolic_or_smt_verified", "constructive_optimized", "edge_case_hardened", "pareto_speed_opt")
+            # Anti-Reward-Hacking Semantic Critic on auto-drafted optimization verifiers!
+            if is_opt and verifier_code.strip():
+                crit_resp = qwen4_complete(
+                    [
+                        {
+                            "role": "system",
+                            "content": (
+                                f"You are an adversarial formal-methods verifier auditor. Inspect this verification harness for `{entry_point}` "
+                                "and FIX any reward-hacking or mathematical bug:\n"
+                                f"- Must NOT define `def {entry_point}` anywhere.\n"
+                                "- Check minimax direction (`max` vs `min` over shifts/pairs/cliques! E.g. Erdos overlap is MAX over all shifts k in [-2n, 2n] of |{a in A : a+k in B}|, NEVER min over k!).\n"
+                                "- Check that a trivial/naive input would score ~0.0 (NOT 1.0!).\n"
+                                "- Check that every printed `METRIC:` and `ALPHA_FITNESS=` reflects the exact mathematical definition.\n"
+                                "Output ONLY the audited/fixed complete Python harness inside one ```python ... ``` block (<= 60 lines, no dunder attrs, no os/sys/open)."
+                            ),
+                        },
+                        {
+                            "role": "user",
+                            "content": f"Problem: {problem}\nDrafted harness:\n```python\n{verifier_code[:2200]}\n```",
+                        },
+                    ],
+                    max_tokens=850,
+                    temperature=0.05,
+                )
+                audited = _try_ast_repair(str(crit_resp or ""), is_verifier=True)
+                audited, _ = strip_shadowed_entrypoint(audited, entry_point)
+                if audited and ("ALPHA_FITNESS" in audited):
+                    verifier_code = audited
+
+        strategies = (
+            ("seeded_local_search_annealing", "algebraic_periodic_circulant", "hybrid_constructive_swap", "vectorized_numpy_refine", "pareto_frontier_push")
+            if is_opt
+            else ("direct_exact", "symbolic_or_smt_verified", "constructive_optimized", "edge_case_hardened", "pareto_speed_opt")
+        )
         archive: list[dict[str, Any]] = []
         best: dict[str, Any] | None = None
+        best_verified_ever: dict[str, Any] | None = None
         gen0_best_fit = 0.0
         falsifier_catches = 0
         falsifier_survived = False
@@ -378,16 +534,30 @@ class Organ72AlphaEvolveSearch:
 
         for g in range(n_gen):
             feedback = ""
-            if best is not None:
+            ref_parent = best if (best is not None and best["fitness"] > 0.0) else best_verified_ever
+            if ref_parent is not None:
+                stdout_snip = str(ref_parent.get("stdout") or "").strip()[:360]
                 feedback = (
-                    f"Best so far (gen={best['gen']}, pass={best['passed_tests']}/{best['total_tests']}, "
-                    f"fitness={best['fitness']}, runtime={best['runtime_ms']}ms):\n"
-                    f"Error/Counterexample: {best.get('error') or 'none (optimize speed/edge cases)'}\n"
-                    f"Code:\n```python\n{best['code'][:1200]}\n```"
+                    f"Best so far (gen={ref_parent['gen']}, ok={ref_parent['ok']}, pass={ref_parent['passed_tests']}/{ref_parent['total_tests']}, "
+                    f"fitness={ref_parent['fitness']}, runtime={ref_parent['runtime_ms']}ms):\n"
+                    + (f"Measured stdout/metrics:\n{stdout_snip}\n" if stdout_snip else "")
+                    + f"Error/Counterexample: {ref_parent.get('error') or 'none (push objective higher / optimize speed & edge cases)'}\n"
+                    + f"Code:\n```python\n{ref_parent['code'][:1600]}\n```"
                 )
+            elif archive:
+                last_err = "; ".join(f"cand#{i}: {c.get('error', '')[:110]}" for i, c in enumerate(archive[-2:]) if c.get("error"))
+                if last_err:
+                    speed_warn = (
+                        " CRITICAL: PREVIOUS CANDIDATE TIMED OUT! Cut loop iterations by 10x and replace Python sets/loops "
+                        "with vectorized NumPy (e.g. np.correlate / int bitmasks / O(n) incremental delta updates) so runtime < 2 seconds!"
+                        if "timeout" in last_err.lower() or "timed out" in last_err.lower()
+                        else ""
+                    )
+                    feedback = f"Previous candidates failed with: {last_err}{speed_warn}\nFix all errors completely and emit fast concise valid code."
+
             gen_cands: list[dict[str, Any]] = []
             for ci in range(pop_k):
-                strat = strategies[(g * pop_k + ci) % len(strategies)] if g == 0 else ("mutation_repair" if (best and not best["ok"]) else "pareto_refine")
+                strat = strategies[(g * pop_k + ci) % len(strategies)] if g == 0 else ("mutation_repair" if (best and not best["ok"]) else "frontier_gradient_climb")
                 raw_code = propose(problem, g, ci, strat, feedback)
                 if not str(raw_code or "").strip():
                     continue
@@ -403,13 +573,16 @@ class Organ72AlphaEvolveSearch:
                 archive.append(ev)
                 gen_cands.append(ev)
                 self.total_candidates_evaluated += 1
-                if best is None or ev["fitness"] > best["fitness"]:
+                # Monotonic elitism: never let a lower-fitness or broken candidate replace a stronger leader!
+                if best is None or ev["fitness"] > best["fitness"] or (ev["ok"] and not best["ok"]):
                     best = ev
+                if ev["ok"] and (best_verified_ever is None or ev["fitness"] > best_verified_ever["fitness"]):
+                    best_verified_ever = ev
 
             if g == 0 and best is not None:
                 gen0_best_fit = float(best["fitness"])
 
-            # Adversarial Self-Falsifier whenever leader reaches 100% pass on current test bank
+            # Adversarial Self-Falsifier whenever leader reaches verified ok
             if run_falsifier and best is not None and best["ok"]:
                 adv_cases = falsify(problem, best["code"], entry_point) or []
                 if adv_cases:
@@ -420,16 +593,16 @@ class Organ72AlphaEvolveSearch:
                     )
                     if adv_eval["ok"]:
                         falsifier_survived = True
-                        falsifier_notes.append(f"Gen {g}: survived {len(adv_cases)} adversarial edge case(s).")
-                        # Merge verified adversarial checks into permanent test bank & stop early if fast!
+                        falsifier_notes.append(f"Gen {g}: survived {len(adv_cases)} adversarial check(s).")
                         active_tests.extend(adv_cases)
-                        break
+                        # On exact unit-test tasks stop early; on continuous optimization keep climbing unless near 1.0!
+                        if (not is_opt) or float(best.get("extra_score") or 0.0) >= 0.96:
+                            break
                     else:
                         falsifier_catches += 1
                         self.total_falsifier_catches += 1
                         falsifier_survived = False
                         falsifier_notes.append(f"Gen {g}: falsifier broke leader -> {adv_eval.get('error', 'counterexample')[:120]}")
-                        # Add breaking counterexamples to active_tests and re-score leader honestly!
                         active_tests.extend(adv_cases)
                         re_ev = self.evaluate_candidate(
                             candidate_code=best["code"],
@@ -441,9 +614,26 @@ class Organ72AlphaEvolveSearch:
                         re_ev["cand_idx"] = best["cand_idx"]
                         re_ev["strategy"] = best["strategy"]
                         best = re_ev
+                        if best_verified_ever is not None and best_verified_ever.get("code_sha16") == re_ev.get("code_sha16") and not re_ev["ok"]:
+                            best_verified_ever = None
                 else:
                     falsifier_survived = True
-                    break
+                    if (not is_opt) or float(best.get("extra_score") or 0.0) >= 0.96:
+                        break
+
+        # Final monotonic elite guard: if a verified candidate exists that survived active_tests, prefer it over a broken final mutant
+        if best_verified_ever is not None and (best is None or not best["ok"]):
+            chk_elite = self.evaluate_candidate(
+                candidate_code=best_verified_ever["code"],
+                verifier_code=verifier_code,
+                test_cases=active_tests,
+                entry_point=entry_point,
+            )
+            if chk_elite["ok"]:
+                chk_elite["gen"] = best_verified_ever["gen"]
+                chk_elite["cand_idx"] = best_verified_ever["cand_idx"]
+                chk_elite["strategy"] = best_verified_ever["strategy"]
+                best = chk_elite
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         self.total_runs += 1

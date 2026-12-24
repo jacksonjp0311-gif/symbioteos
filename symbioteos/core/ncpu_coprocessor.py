@@ -435,7 +435,18 @@ def _run_sandbox():
             PRELOADED[_sm] = _px
             _sci_active.add(_sm)
             # Pre-warm lazy internal decorators/submodules BEFORE arming the unconditional audit hook!
-            if _sm == "sympy":
+            if _sm == "numpy":
+                try:
+                    _na = _raw_s.array([1, 0, 1, 0], dtype=_raw_s.int32)
+                    _nb = 1 - _na
+                    int(_raw_s.correlate(_na, _nb, mode="full").max())
+                    float(_na.mean())
+                    float(_na.std())
+                    _raw_s.fft.rfft(_na.astype(_raw_s.float64))
+                    _raw_s.random.default_rng(0).integers(0, 2, size=4)
+                except Exception:
+                    pass
+            elif _sm == "sympy":
                 try:
                     _sx = _raw_s.Symbol("_w")
                     _raw_s.integrate(_sx**2 * _raw_s.exp(_sx), _sx)
@@ -483,6 +494,10 @@ def _run_sandbox():
         mod = PRELOADED[root]
         if name != root:
             parts = str(name).split(".")[1:]
+            # Allow already-preloaded internal C-hooks (e.g. numpy._core._methods invoked by C ndarray.max/mean/sum);
+            # user code is already prevented from importing underscore submodules by Layer-1 AST validation.
+            if root in _sci_active and name in sys.modules and name.startswith(("numpy._core.", "numpy.core.", "scipy.", "sympy.")):
+                return sys.modules[name]
             cur = mod
             for part in parts:
                 if part.startswith("_") or part in BLOCKED_MOD_ATTRS or not hasattr(cur, part):

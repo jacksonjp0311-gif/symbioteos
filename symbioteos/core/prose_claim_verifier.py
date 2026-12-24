@@ -296,6 +296,14 @@ _EXACT_EQ_RE = re.compile(
     r"(?<![A-Za-z0-9_~≈\.\u00b7\u22c5])(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7\u00b7\u22c5]\s*\d+(?:,\d{3})*)+)\s*=\s*(\d+(?:,\d{3})*(?:\s*[\+\-\*/\^\u00d7\u00b7\u22c5]\s*\d+(?:,\d{3})*)*)(?![A-Za-z0-9_%/\^\+\-\*\u00b7\u22c5,\{]|\.\d)"
 )
 
+_BINOM_CLAIM_RE = re.compile(
+    r"(?:\b(?:C|comb|binom)\s*\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)|\\binom\{\s*(\d{1,3})\s*\}\{\s*(\d{1,3})\s*\})"
+    r"(?:\s*([\*\/\u00d7\u00b7])\s*(\d+(?:,\d{3})*(?:\.\d+)?))?"
+    r"\s*(=|\u2248|~|approx\.?|equals)\s*"
+    r"(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s*(thousand|million|billion))?",
+    re.I,
+)
+
 
 class ProseClaimVerifier:
     """
@@ -498,6 +506,56 @@ class ProseClaimVerifier:
                     f"Verified exact equality {lhs_s} = {rhs_v}."
                     if ok
                     else f"Claimed {lhs_s} = {rhs_s}, but exact value of {lhs_s} is {lhs_v} (diff = {lhs_v - rhs_v})."
+                ),
+            }
+            checked.append(rec)
+            if not ok:
+                contradictions.append(rec)
+
+        # 4b. Exact binomial / combinatorics checks (catches mental slips like C(17,5)*2 = 1,550,448 or C(37,5)/2 ~ 43 million)
+        _scale_map = {"thousand": 1e3, "million": 1e6, "billion": 1e9}
+        for m in _BINOM_CLAIM_RE.finditer(txt):
+            if len(checked) >= max_claims:
+                break
+            n_s = m.group(1) or m.group(3)
+            k_s = m.group(2) or m.group(4)
+            if not n_s or not k_s:
+                continue
+            n_v, k_v = int(n_s), int(k_s)
+            if n_v < 0 or k_v < 0 or k_v > n_v or n_v > 500:
+                continue
+            exact_val = float(math.comb(n_v, k_v))
+            op = m.group(5)
+            mod_s = m.group(6)
+            if op and mod_s:
+                mod_f = float(mod_s.replace(",", ""))
+                if op == "/":
+                    if abs(mod_f) < 1e-12:
+                        continue
+                    exact_val = exact_val / mod_f
+                else:
+                    exact_val = exact_val * mod_f
+            eq_sym = str(m.group(7) or "=").strip().lower()
+            claimed_f = float(m.group(8).replace(",", ""))
+            scale_w = str(m.group(9) or "").strip().lower()
+            if scale_w in _scale_map:
+                claimed_f *= _scale_map[scale_w]
+            key = f"binom:{n_v}:{k_v}:{op}:{mod_s}:{claimed_f}"
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            is_approx = eq_sym not in ("=", "equals") or bool(scale_w)
+            rel_err = abs(exact_val - claimed_f) / max(1.0, abs(exact_val))
+            ok = (rel_err <= 0.05) if is_approx else (abs(exact_val - claimed_f) <= 1e-6)
+            exact_disp = f"{int(round(exact_val)):,}" if abs(exact_val - round(exact_val)) < 1e-9 else f"{exact_val:,.4f}"
+            rec = {
+                "kind": "COMBINATORICS_BINOMIAL",
+                "claim": m.group(0)[:120],
+                "ok": ok,
+                "detail": (
+                    f"Verified {m.group(0)[:80]} (exact = {exact_disp})."
+                    if ok
+                    else f"Claimed {m.group(0)[:80]}, but exact combinatorial value is {exact_disp}."
                 ),
             }
             checked.append(rec)

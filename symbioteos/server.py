@@ -375,7 +375,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.organ72_evolve = Organ72AlphaEvolveSearch(
             org16=self.org16,
             state_path=MEMORY_DIR / "organ72_alphaevolve_archive.json",
-            timeout_sec=8.0,
+            timeout_sec=12.0,
         )
         self.organ57_foresight = Organ57TrajectoryForesight()
         self.organ58_missions = Organ58VerifiedMissionPlanner(MEMORY_DIR / "organ58_verified_missions.json")

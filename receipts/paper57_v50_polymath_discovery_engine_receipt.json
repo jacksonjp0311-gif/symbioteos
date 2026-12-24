@@ -1,0 +1,115 @@
+{
+  "schema": "symbioteos.paper57.v50.polymath_receipt.v1",
+  "version": "50.0.0",
+  "codename": "The Polymath Discovery Engine",
+  "created_utc": "2026-12-24T15:00:44Z",
+  "hardware": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, Windows 11)",
+  "gpu_vram_mb_python": 0.0,
+  "main_window_handles_zero": true,
+  "installed_binary_wheels": [
+    "rdkit-2026.9.3",
+    "biopython-1.89",
+    "qutip-5.4.0",
+    "Pint-0.26.2",
+    "hypothesis-6.178.0",
+    "numba-0.68.1",
+    "cvxpy-1.10.0",
+    "pysindy-2.1.0",
+    "statsmodels-0.15.0",
+    "nashpy-0.0.43"
+  ],
+  "live_6domain_gauntlet_verified": {
+    "organ73_chemlab_aspirin": {
+      "formula": "C9H8O4",
+      "mw_da": 180.159,
+      "logp": 1.3101,
+      "tpsa": 63.6,
+      "qed": 0.5501,
+      "lipinski_pass": true,
+      "pains_alerts": 0,
+      "mmff94_kcal_mol": 18.91,
+      "elapsed_ms": 532.62
+    },
+    "organ74_bioengine_gfp66": {
+      "length_nt": 66,
+      "crispr_spcas9_pam_hits": 8,
+      "top_guide_quality": 0.846,
+      "elapsed_ms": 53.02
+    },
+    "organ75_quantumlab_bell_lindblad": {
+      "t1": 40.0,
+      "t2": 25.0,
+      "noise_time": 5.0,
+      "unitarity_error": 0.0,
+      "trace_rho": 1.0,
+      "purity": 0.902876,
+      "entanglement_entropy_bits": 0.99956,
+      "chsh_s": 2.6516,
+      "lindblad_fidelity": 0.9495
+    },
+    "organ76_formal_pysindy_and_pint": {
+      "pysindy_harmonic_r2": 1.0,
+      "pysindy_equations": [
+        "d(x)/dt =  0.9997 v",
+        "d(v)/dt = -3.9990 x"
+      ],
+      "pint_kinetic_energy_joule": 45.0,
+      "pint_unit_mismatch_caught": true
+    },
+    "organ77_causal_simpson_paradox": {
+      "backdoor_set": [
+        "Severity"
+      ],
+      "naive_observational_diff": -0.0457,
+      "causal_ate_do": 0.0537,
+      "simpson_paradox_reversal": true
+    },
+    "organ78_falsification_isomorphism": {
+      "top_bridge": "Cellular Sheaf H^1 Obstruction <-> Quantum Contextuality <-> Causal Confounding",
+      "exclusions_total": 5,
+      "chain_valid": true,
+      "isomorphism_bridges": 7,
+      "elapsed_ms": 0.17
+    },
+    "organ72_v4_quantum_vqe_discovery": {
+      "template_id": "quantum_bell_vqe_circuit",
+      "verified": true,
+      "falsifier_survived": true,
+      "alpha_fitness": 0.9995,
+      "composite_fitness": 0.8866,
+      "code_sha16": "fe58f13b537766a6",
+      "vqe_vs_exact": {
+        "J1.0_h0.4": {
+          "vqe": -2.24812,
+          "exact": -2.25306,
+          "err": 0.00495
+        },
+        "J1.0_h1.0": {
+          "vqe": -3.49282,
+          "exact": -3.49396,
+          "err": 0.00114
+        },
+        "J0.5_h1.5": {
+          "vqe": -4.58173,
+          "exact": -4.58332,
+          "err": 0.00158
+        }
+      }
+    }
+  },
+  "vasi_scorecard_live": {
+    "level_code": "LEVEL_3_EXPERT",
+    "ece_calibrated": 0.0262,
+    "organ72_verified_discoveries": 5,
+    "organ56_verified_skills": 5,
+    "min_chc_pillar": 0.833,
+    "polymath_kernels_ready": "6/6",
+    "frontier_templates_total": 9
+  },
+  "browser_audit": {
+    "origin": "http://127.0.0.1:8789",
+    "console_errors": 0,
+    "polymath_card_visible": true,
+    "frontier_dropdown_count": 9
+  }
+}

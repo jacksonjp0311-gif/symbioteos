@@ -19,6 +19,7 @@ from symbioteos.core.law35_mti_interruption import (
     build_mti_repair_messages,
     detect_explicit_named_organ,
     detect_followup_offered_organ,
+    detect_polymath_science_pre_dispatch,
     extract_mti_organ_call,
     is_computational_prompt,
 )
@@ -129,6 +130,15 @@ class ChatOrchestratorMixin:
                 or self._try_organ17_csp(user_message)
                 or self._try_organ16_python(user_message)
             )
+        if organ_res is None:
+            exp_hit = detect_explicit_named_organ(user_message)
+            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78")):
+                organ_res = self._dispatch_native_organ_call(exp_hit[0], exp_hit[1])
+        if organ_res is None:
+            poly_hit = detect_polymath_science_pre_dispatch(user_message)
+            if poly_hit is not None:
+                p_org, p_body = poly_hit
+                organ_res = self._dispatch_native_organ_call(p_org, p_body)
         slot = organ_res["organ"] if organ_res else "GeneralChat"
         vstatus = organ_res["verifier_status"] if organ_res else "NONE"
         raw_m = float(sense["qwen55b"]["raw_cos_margin"])
@@ -612,9 +622,18 @@ class ChatOrchestratorMixin:
         reasoning_budget, compute_mode = self._apply_organ66_adaptive_compute(
             v395_pre=v395_pre, thinking_mode=thinking_mode, reasoning_budget=reasoning_budget, compute_mode=compute_mode, is_formal=is_formal_domain_pre, is_clean_casual=is_clean_casual,
         )
-        # Visual synthesis & pixel inspection turns already have verified Organ 69/70 receipts:
+        # Visual synthesis, pixel inspection & exact Polymath domain receipts already have verified CPU results:
         # skip wasted internal monologue (prevents 256t REFRAIN stalls & saves 15-25s latency!)
-        if organ_res is not None and organ_res.get("organ") in ("Organ69_Imagine", "Organ70_SymbioteSight") and thinking_mode != "deep":
+        if organ_res is not None and organ_res.get("organ") in (
+            "Organ69_Imagine",
+            "Organ70_SymbioteSight",
+            "Organ73_ChemLab",
+            "Organ74_BioEngine",
+            "Organ75_QuantumLab",
+            "Organ76_FormalCodePhysics",
+            "Organ77_CausalStrategy",
+            "Organ78_FalsificationIsomorphism",
+        ) and thinking_mode != "deep":
             reasoning_budget = 0
             use_thinking = False
         if (v395_pre.get("paradox_noise") or {}).get("flagged"):
@@ -773,7 +792,17 @@ class ChatOrchestratorMixin:
             for _ev_k, _ev_p in self.imagine_studio.stream_chat_organ(organ_res["streaming_req"], session_id=str(getattr(self, "_active_session_id", "default"))):
                 if _ev_k == "__final__": organ_res = _ev_p; epistemic_badge = "VERIFIED" if organ_res.get("verifier_status") == "EXACT_VERIFIED" else epistemic_badge
                 else: yield (_ev_k, _ev_p)
-        if organ_res is not None and organ_res["verifier_status"] == "EXACT_VERIFIED":
+        if organ_res is not None and (
+            organ_res["verifier_status"] == "EXACT_VERIFIED"
+            or organ_res.get("organ") in (
+                "Organ73_ChemLab",
+                "Organ74_BioEngine",
+                "Organ75_QuantumLab",
+                "Organ76_FormalCodePhysics",
+                "Organ77_CausalStrategy",
+                "Organ78_FalsificationIsomorphism",
+            )
+        ):
             yield ("organ_result", {
                 "hop": 0,
                 "organ": organ_res["organ"],
@@ -947,7 +976,7 @@ class ChatOrchestratorMixin:
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v45.0 Cybernetic Photonics + Organ 66/67/68/69 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v50.0 Polymath Discovery Engine + Organs 66-78 | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
@@ -1015,7 +1044,7 @@ class ChatOrchestratorMixin:
             parts.append(
                 "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
                 "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v48.0."
+                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v50.0."
             )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))
@@ -1057,6 +1086,14 @@ class ChatOrchestratorMixin:
                 for s in recalled_skills
             )
             parts.append(f"[ORGAN 56 REPLAY-VERIFIED PROCEDURAL SKILLS]:\n{sk_lines}")
+        if (is_formal_domain or (organ_res is not None and str(organ_res.get("organ", "")).startswith("Organ7"))) and hasattr(self, "organ78_meta"):
+            ex78 = self.organ78_meta.recall_exclusions(user_message, top_k=2)
+            if ex78:
+                ex_lines = "\n".join(
+                    f"- [{e['domain']} {e['id']}]: {e['avoidance_rule']}"
+                    for e in ex78
+                )
+                parts.append(f"[ORGAN 78 PROVEN EXCLUSION THEOREMS (Avoid Dead Ends)]:\n{ex_lines}")
         if organ_res is not None:
             dedup_note = (
                 f" NOTE: {organ_res['organ']} has ALREADY been executed and sealed fresh for this turn; do NOT emit a duplicate `<organ_call>`."

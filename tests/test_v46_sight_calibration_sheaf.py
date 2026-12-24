@@ -208,4 +208,4 @@ def test_v46_track3_h0_persistent_homology_and_hybrid_rag_rrf():
 
     # Organ 65 Hybrid BM25 + Dense RRF wake-up wired cleanly in organ_dispatcher.py
     od = (REPO_ROOT / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
-    assert "rrf_floor" in od and "VERIFIED_SELF_MANIFEST_v4" in od and "Organ70_SymbioteSight" in od
+    assert "rrf_floor" in od and "VERIFIED_SELF_MANIFEST_v" in od and "Organ70_SymbioteSight" in od

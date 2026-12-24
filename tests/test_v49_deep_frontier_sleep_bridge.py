@@ -39,7 +39,7 @@ from symbioteos.core.vasi_scorecard import compute_vasi_scorecard
 
 def test_v49_all_six_frontier_templates_ast_safe_and_auto_matched() -> None:
     tpls = list_frontier_templates()
-    assert len(tpls) == 6
+    assert len(tpls) >= 6
     org16 = SandboxedPythonExecCoprocessor(timeout_sec=8.0)
     for tid, tpl in FRONTIER_TEMPLATES.items():
         ok, reason = org16.audit_ast_safety(tpl["verifier_code"])
@@ -204,7 +204,7 @@ def test_v49_cortex_post_sleep_survival_gate_and_human_sovereignty() -> None:
 
 
 def test_v49_version_prompt_diet_and_zero_ai_dashes() -> None:
-    assert symbioteos.__version__ == "49.0.0"
+    assert int(symbioteos.__version__.split(".")[0]) >= 49
     toks = DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT)
     assert 200 <= toks <= 800, f"CORE_STATIC_SYSTEM_PROMPT exceeded 800 token diet: {toks}"
 

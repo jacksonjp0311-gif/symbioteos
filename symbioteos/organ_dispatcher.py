@@ -876,6 +876,18 @@ class OrganDispatcherMixin:
                 f"skill_compiled={bool(compiled_skill and compiled_skill.get('ok'))}"
             )
             self._record_dag_hop("Organ72_AlphaEvolve", prob[:56], val72[:84], kind="ORGAN")
+            if (not ev72.get("verified")) and hasattr(self, "organ78_meta") and self.organ78_meta is not None:
+                try:
+                    self.organ78_meta.record_exclusion(
+                        domain=dom72,
+                        organ_source="Organ72_AlphaEvolve",
+                        hypothesis=prob[:180],
+                        reason=f"AlphaEvolve failed verification (fitness={ev72['final_best_fitness']}, falsifier_catches={ev72['falsifier_catches']})",
+                        avoidance_rule=f"Avoid stalled strategy on '{prob[:90]}'; revise construction before retrying.",
+                        counterexample=best_out[:120],
+                    )
+                except Exception:
+                    pass
             return {
                 "organ": "Organ72_AlphaEvolve",
                 "verifier_status": "EXACT_VERIFIED" if ev72.get("verified") else "EXEC_FAIL",
@@ -891,6 +903,64 @@ class OrganDispatcherMixin:
                 "organ72_result": ev72,
                 "compiled_skill": compiled_skill,
             }
+
+        if low in ("organ73", "organ73_chemlab", "chemlab", "chemistry", "rdkit", "molecule"):
+            rcpt = self.organ73_chem.execute(body)
+            self._record_dag_hop("Organ73_ChemLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            if rcpt.get("verifier_status") == "EXEC_FAIL" and hasattr(self, "organ78_meta"):
+                try:
+                    self.organ78_meta.record_exclusion(
+                        domain="CHEMISTRY",
+                        organ_source="Organ73_ChemLab",
+                        hypothesis=f"Chemical input: {body[:140]}",
+                        reason=str(rcpt.get("exact_value", "invalid molecule"))[:200],
+                        avoidance_rule="Reject valence/stoichiometry violations caught by Organ73_ChemLab before synthesis.",
+                    )
+                except Exception:
+                    pass
+            return rcpt
+
+        if low in ("organ74", "organ74_bioengine", "bioengine", "biology", "genomics", "crispr", "biopython"):
+            rcpt = self.organ74_bio.execute(body)
+            self._record_dag_hop("Organ74_BioEngine", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ75", "organ75_quantumlab", "quantumlab", "quantum", "qutip", "bloch"):
+            rcpt = self.organ75_quantum.execute(body)
+            self._record_dag_hop("Organ75_QuantumLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ76", "organ76_formalcodephysics", "formal_code_physics", "formal_logic", "pysindy", "pint_units", "code_fuzzer"):
+            rcpt = self.organ76_formal.execute(body)
+            self._record_dag_hop("Organ76_FormalCodePhysics", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            fres = rcpt.get("formal_result") if isinstance(rcpt.get("formal_result"), dict) else {}
+            if hasattr(self, "organ78_meta") and (
+                fres.get("verdict") in ("CONTRADICTION", "REFUTED_COUNTEREXAMPLE")
+                or fres.get("dimensionally_valid") is False
+                or fres.get("property_passed") is False
+            ):
+                try:
+                    self.organ78_meta.record_exclusion(
+                        domain="FORMAL_PHYSICS",
+                        organ_source="Organ76_FormalCodePhysics",
+                        hypothesis=body[:160],
+                        reason=str(rcpt.get("exact_value", "formal falsification"))[:220],
+                        avoidance_rule="Check Z3 consistency, Pint units, and Hypothesis invariants before trusting claim/code.",
+                        counterexample=fres.get("unsat_core") or fres.get("counterexample") or fres.get("counterexample_model"),
+                    )
+                except Exception:
+                    pass
+            return rcpt
+
+        if low in ("organ77", "organ77_causalstrategy", "causal_strategy", "causal", "do_calculus", "nash", "bayesian", "cvxpy"):
+            rcpt = self.organ77_causal.execute(body)
+            self._record_dag_hop("Organ77_CausalStrategy", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ78", "organ78_falsificationisomorphism", "falsification", "exclusion_memory", "isomorphism", "analogizer"):
+            rcpt = self.organ78_meta.execute(body)
+            self._record_dag_hop("Organ78_FalsificationIsomorphism", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1401,7 +1471,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v49.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v50.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1415,10 +1485,16 @@ class OrganDispatcherMixin:
             "O66=Closed-Loop Tension-Gated Critic (Metric Epsilon-Sheaf H^1 + Domain-Adaptive Chentsov Fisher-Rao + Correlation-Safe Convex E-Values + 56D Active-Inference + Conformal Meta-Router + State Trace Observatory), "
             "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell/portal-files invariants, 0 MB VRAM), "
             "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, Relative Sheaf + Named ICA Concepts, rolling E-pair drift, Law 38 hysteresis [0.46,0.50], Stratum Isotonic PAVA Calibration Dial & Provenance, 0 MB VRAM), "
-            "O69=Symbiote Imagine v4.5 Cybernetic Photonics (Dual-Hot Vulkan Slot A FLUX.2-4B + TAEF2, Slot B Z-Image-6B + TAEF1, Exact (-1)^(x+y) Nyquist Period-2 Critic, ECCV 2026 FDS Jerk Monitor, Sight-Guided FK-Flow, fast_sq/fast_wide/fast_tall Chat-in-Flow, CanvasDrift 2K, Wan 2.2 Video), "
-            "O70=Symbiote Sight v2 (Co-Resident Local Qwen3-VL-4B-Instruct Q4_K_M + mmproj-Q8_0 on Port 18794, 0 MB Python VRAM, Slot-1 untouched: S-BOED Active Foveal Zoom + Conformal-Gated GRC/VCD + Multi-Subject <0.72 Heal Guard), "
-            "O71=Decorrelated Tri-Species Sheaf & Named Split-Sign ICA Microscope (7-Cell Relative Sheaf H^1(X, A_GPU) + Goodfire 2x Split-Sign FastICA Named Concepts, 0 MB VRAM), "
-            "O72=AlphaEvolve v3 Deep Frontier Researcher (6 Audited Un-Hackable Frontier Verifier Templates + Async Background Multi-Gen Campaigns + Anti-Reward-Hacking Verifier Gate + Living V-ASI Scorecard, 0 MB Python VRAM). "
+            "O69=Symbiote Imagine v4.5 Anatomy-Locked Photonics (Dual-Hot Vulkan Slot A FLUX.2-4B + TAEF2, Slot B Z-Image-6B res_multistep+bong_tangent 0-Skip 832x1024 + TAEF1, Persistent Anatomy Lessons, CanvasDrift 2K, Wan 2.2 Video), "
+            "O70=Symbiote Sight v3 (Co-Resident Qwen3-VL-4B on Port 18794, 0 MB Python VRAM, Slot-1 untouched: PBD-CoL v2 Forensic Limb Audit + S-BOED Active Foveal Zoom + GRC/VCD + Vision-to-Science Handoff), "
+            "O71=Decorrelated Tri-Species Sheaf & Named Split-Sign ICA Microscope, "
+            "O72=AlphaEvolve v4 Polymath Researcher (9 Un-Hackable Templates: 6 Pure Math/CS + Quantum Ising VQE + Bio Synonymous Codon + Chem Molecular Graph Optimizer + Async Multi-Gen Runner + Living V-ASI Scorecard), "
+            "O73=ChemLab (RDKit exact valence/QED/Lipinski/PAINS/MMFF94 3D + SymPy stoichiometry + Pint Gibbs + 2D SVG, 0 MB VRAM), "
+            "O74=BioEngine (Biopython 6-frame ORF/SantaLucia Tm/CRISPR Cas9+Cas12a/Alignment + SciPy Michaelis-Menten ODE & HiGHS FBA + SVG, 0 MB VRAM), "
+            "O75=QuantumLab (QuTiP exact Hilbert circuit/unitarity/Bell-CHSH/von Neumann entropy/Ising Hamiltonian/Lindblad T1+T2 + Bloch SVG, 0 MB VRAM), "
+            "O76=FormalCodePhysics (Z3 SMT unsat-core logic/contract prover + Hypothesis/AST-Mutation code oracle + Pint dimensional firewall + PySINDy ODE discovery + Numba JIT, 0 MB VRAM), "
+            "O77=CausalStrategy (NetworkX Pearl backdoor do-calculus/Simpson's Paradox DAG + Bayesian updater + Nashpy game equilibria + CVXPY convex optimizer + DAG SVG, 0 MB VRAM), "
+            "O78=Falsification & Cross-Domain Structural Isomorphism Engine (SHA-256 hash-chained Exclusion Memory + 7 Polymath Isomorphism Bridges, 0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None

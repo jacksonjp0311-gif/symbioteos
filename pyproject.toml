@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "49.0.0"
-description = "SymbioteOS v49.0: Deep Frontier Researcher & Verified Sleep-Buffer Bridge (Organ 72 v3 Audited Frontier Templates + Async Deep Campaigns, Organ 56 v2 CORTEX Working-Buffer JSONL Exporter, 5-Invariant Post-Sleep .gguf Survival Gate, Organ 16 v2 Scientific/SMT Sandbox & Living V-ASI Scorecard)."
+version = "50.0.0"
+description = "SymbioteOS v50.0: The Polymath Discovery Engine (Organs 73-78 Exact Chemistry/Biology/Quantum/Formal-Logic-Code-Physics/Causal-Game-Theory/Falsification-Isomorphism Kernels, Organ 72 v4 Scientific AlphaEvolve, Organ 70 v3 PBD-CoL Forensics & Vision-to-Science, Organ 69 Anatomy-Locked Photonics)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

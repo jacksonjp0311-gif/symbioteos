@@ -41,6 +41,12 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ78_FalsificationIsomorphism", "status", re.compile(r"\bOrgan[_\s]*78(?:_FalsificationIsomorphism|_Falsification|_Isomorphism)?\b", re.I)),
+    ("Organ77_CausalStrategy", "status", re.compile(r"\bOrgan[_\s]*77(?:_CausalStrategy|_Causal)?\b", re.I)),
+    ("Organ76_FormalCodePhysics", "status", re.compile(r"\bOrgan[_\s]*76(?:_FormalCodePhysics|_Formal)?\b", re.I)),
+    ("Organ75_QuantumLab", "status", re.compile(r"\bOrgan[_\s]*75(?:_QuantumLab|_Quantum)?\b", re.I)),
+    ("Organ74_BioEngine", "status", re.compile(r"\bOrgan[_\s]*74(?:_BioEngine|_Bio)?\b", re.I)),
+    ("Organ73_ChemLab", "status", re.compile(r"\bOrgan[_\s]*73(?:_ChemLab|_Chem)?\b", re.I)),
     ("Organ72_AlphaEvolve", "status", re.compile(r"\bOrgan[_\s]*72(?:_AlphaEvolve)?\b", re.I)),
     ("Organ69_Imagine", "status", re.compile(r"\bOrgan[_\s]*69(?:_Imagine)?\b", re.I)),
     ("Organ68_RoutingMetaObserver", "status", re.compile(r"\bOrgan[_\s]*68(?:_RoutingMetaObserver)?\b", re.I)),
@@ -89,6 +95,19 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
                 best_match = (pos, name, default_payload)
     if best_match is not None:
         _, name, default_payload = best_match
+        if name in (
+            "Organ73_ChemLab",
+            "Organ74_BioEngine",
+            "Organ75_QuantumLab",
+            "Organ76_FormalCodePhysics",
+            "Organ77_CausalStrategy",
+            "Organ78_FalsificationIsomorphism",
+        ):
+            is_status_only = len(txt) < 38 or (
+                any(k in low for k in ("status", "summary", "health"))
+                and not any(k in low for k in ("smiles", "aspirin", "caffeine", "balance", "->", "gibbs", "dna", "rna", "crispr", "michaelis", "bell", "chsh", "ghz", "ising", "lindblad", "t1", "z3", "clause", "contradiction", "sindy", "pint", "simpson", "backdoor", "nash", "prisoner", "bayes", "isomorph", "exclusion", "{"))
+            )
+            return name, ("status" if is_status_only else txt)
         if name == "Organ72_AlphaEvolve":
             is_status_only = (
                 len(txt) < 48
@@ -120,6 +139,62 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
             if "prime" in low or "cramer" in low:
                 return name, "prime_gap_cramer_ratio"
         return name, default_payload
+    return None
+
+
+def detect_polymath_science_pre_dispatch(prompt: str) -> tuple[str, str] | None:
+    """
+    Zero-VRAM (< 0.2ms) natural-language auto-dispatcher for v50.0 Polymath Scientific Organs
+    (Organs 73-78) so concrete Chemistry, Biology, Quantum, Formal Logic/SINDy/Pint, Causal/Nash,
+    and Structural Isomorphism requests execute exact domain verifiers at Hop #0 automatically!
+    """
+    txt = str(prompt or "").strip()
+    if len(txt) < 10:
+        return None
+    low = txt.lower()
+    # Never hijack pure greetings, image requests, or explicit Organ 16/69/72 requests
+    if _CASUAL_BLOCK_RE.search(txt):
+        return None
+    # Explicit named organ calls (Organ16..Organ78) belong to detect_explicit_named_organ, never hijacked!
+    if re.search(r"\b(?:organ[_\s]*(?:16|17|19|20|30|31|5\d|6\d|7\d)(?:_[A-Za-z0-9_]+)?|make me a (?:pic|picture|photo|image)|create a (?:pic|picture|photo|image))\b", low):
+        return None
+
+    # Organ 73 ChemLab: explicit SMILES, stoichiometry reaction arrow, or known molecule + chem audit words
+    if re.search(r"\bsmiles\b", low) or (re.search(r"\bbalance\b", low) and "->" in txt and "+" in txt):
+        return ("Organ73_ChemLab", txt)
+    if any(k in low for k in ("lipinski", "qed", "mmff94", "pains", "drug-likeness", "molecular weight", "gibbs free energy", "delta g")) and any(
+        m in low for m in ("aspirin", "caffeine", "ibuprofen", "acetaminophen", "paracetamol", "dopamine", "serotonin", "melatonin", "glucose", "benzene", "metformin", "resveratrol", "curcumin", "smiles", "kj/mol")
+    ):
+        return ("Organ73_ChemLab", txt)
+
+    # Organ 74 BioEngine: explicit DNA/RNA sequence (>= 15 nt), CRISPR PAM scan, or Michaelis-Menten ODE
+    if re.search(r"\b[ACGTU]{15,}\b", txt) and any(k in low for k in ("dna", "rna", "orf", "translat", "primer", "tm", "santalucia", "crispr", "pam", "gc", "hairpin", "restriction", "sequence")):
+        return ("Organ74_BioEngine", txt)
+    if "michaelis-menten" in low or ("michaelis" in low and ("vmax" in low or "kinetics" in low)):
+        return ("Organ74_BioEngine", txt)
+
+    # Organ 75 QuantumLab: Bell/CHSH/GHZ/Lindblad/Ising exact quantum verification
+    if any(k in low for k in ("bell state", "chsh", "lindblad", "ghz state", "transverse-field ising", "bloch sphere", "von neumann entropy")) and any(
+        v in low for v in ("simulat", "comput", "verif", "calculat", "run", "check", "solve", "exact", "t1", "t2", "decoher", "eigen")
+    ):
+        return ("Organ75_QuantumLab", txt)
+
+    # Organ 76 FormalCodePhysics: PySINDy ODE discovery, Pint dimensional check, or explicit Z3 unsat core
+    if "pysindy" in low or ("sindy" in low and any(k in low for k in ("discover", "equation", "ode", "run"))):
+        return ("Organ76_FormalCodePhysics", txt)
+    if ("pint" in low and any(k in low for k in ("unit", "dimension", "check", "convert"))) or re.search(r"\bdimensional\s+(?:consistency|check|firewall)\b", low):
+        return ("Organ76_FormalCodePhysics", txt)
+
+    # Organ 77 CausalStrategy: Simpson's paradox do-calculus or Nash equilibrium
+    if ("simpson" in low and any(k in low for k in ("paradox", "do-calculus", "backdoor", "causal"))) or ("backdoor" in low and "causal" in low):
+        return ("Organ77_CausalStrategy", txt)
+    if "nash equilibrium" in low and any(k in low for k in ("prisoner", "matching pennies", "payoff", "compute", "solve", "find")):
+        return ("Organ77_CausalStrategy", txt)
+
+    # Organ 78 Falsification & Structural Isomorphism
+    if any(k in low for k in ("structural isomorphism", "cross-domain isomorphism", "exclusion memory", "falsification memory")):
+        return ("Organ78_FalsificationIsomorphism", txt)
+
     return None
 
 

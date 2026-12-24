@@ -306,6 +306,165 @@ FRONTIER_TEMPLATES: dict[str, dict[str, Any]] = {
         ),
         "match_keywords": ("max-cut", "max cut", "goemans-williamson"),
     },
+    "quantum_bell_vqe_circuit": {
+        "template_id": "quantum_bell_vqe_circuit",
+        "title": "3-Qubit Transverse-Field Ising VQE Ansatz",
+        "domain": "QUANTUM",
+        "entry_point": "solve",
+        "frontier_status": "FRONTIER (Variational Quantum Eigensolver across quantum critical phase J=h)",
+        "default_generations": 3,
+        "default_population": 2,
+        "problem": (
+            "Quantum VQE Ground-State Discovery: write solve(J, h) returning a list of 9 real angles "
+            "[t0, t1, t2, t3, t4, t5, t6, t7, t8] parameterizing a 3-qubit hardware-efficient ansatz: "
+            "Layer 1 RY(t0,t1,t2) -> CNOT(0,1), CNOT(1,2) -> Layer 2 RY(t3,t4,t5) -> CNOT(0,1), CNOT(1,2) -> "
+            "Layer 3 RY(t6,t7,t8), minimizing exact expectation <psi(theta)|H|psi(theta)> for the 3-qubit "
+            "Transverse-Field Ising Hamiltonian H = -J*(Z0*Z1 + Z1*Z2) - h*(X0 + X1 + X2) across "
+            "(J,h) = (1.0, 0.4), (1.0, 1.0) [quantum critical], and (0.5, 1.5). Use scipy.optimize.minimize "
+            "or multi-start coordinate/Nelder-Mead search on exact 8x8 numpy statevectors within 3s total."
+        ),
+        "verifier_code": (
+            "import numpy as _np\n"
+            "_I = _np.eye(2, dtype=_np.complex128)\n"
+            "_X = _np.array([[0,1],[1,0]], dtype=_np.complex128)\n"
+            "_Z = _np.array([[1,0],[0,-1]], dtype=_np.complex128)\n"
+            "def _k3(a,b,c): return _np.kron(_np.kron(a,b),c)\n"
+            "def _ry(th): c,s = _np.cos(th/2.0), _np.sin(th/2.0); return _np.array([[c,-s],[s,c]], dtype=_np.complex128)\n"
+            "_P0 = _np.array([[1,0],[0,0]], dtype=_np.complex128); _P1 = _np.array([[0,0],[0,1]], dtype=_np.complex128)\n"
+            "_CN01 = _k3(_P0,_I,_I) + _k3(_P1,_X,_I)\n"
+            "_CN12 = _k3(_I,_P0,_I) + _k3(_I,_P1,_X)\n"
+            "_ENT = _CN12 @ _CN01\n"
+            "def _eval_vqe(J, h, th):\n"
+            "    assert isinstance(th, (list, tuple)) and len(th) == 9, 'need 9 angles'\n"
+            "    t = [float(x) for x in th]\n"
+            "    H = -J*(_k3(_Z,_Z,_I) + _k3(_I,_Z,_Z)) - h*(_k3(_X,_I,_I) + _k3(_I,_X,_I) + _k3(_I,_I,_X))\n"
+            "    evals = _np.linalg.eigvalsh(H)\n"
+            "    e0, emax = float(evals[0]), float(evals[-1])\n"
+            "    U1 = _k3(_ry(t[0]), _ry(t[1]), _ry(t[2]))\n"
+            "    U2 = _k3(_ry(t[3]), _ry(t[4]), _ry(t[5]))\n"
+            "    U3 = _k3(_ry(t[6]), _ry(t[7]), _ry(t[8]))\n"
+            "    U = U3 @ _ENT @ U2 @ _ENT @ U1\n"
+            "    assert float(_np.linalg.norm(U.conj().T @ U - _np.eye(8))) < 1e-9, 'non-unitary'\n"
+            "    psi = U[:, 0]\n"
+            "    ev = float(_np.real(_np.vdot(psi, H @ psi)))\n"
+            "    assert ev >= e0 - 1e-7, 'variational violation'\n"
+            "    gap = max(1e-6, emax - e0)\n"
+            "    return ev, e0, max(0.0, min(1.0, 1.0 - (ev - e0) / gap))\n"
+            "_scs = []\n"
+            "for _J, _h in ((1.0, 0.4), (1.0, 1.0), (0.5, 1.5)):\n"
+            "    _ev, _e0, _s = _eval_vqe(_J, _h, solve(_J, _h))\n"
+            "    _scs.append(_s)\n"
+            "    print(f'METRIC: J={_J} h={_h} E_vqe={_ev:.5f} E_exact={_e0:.5f} err={_ev-_e0:.5f}')\n"
+            "print(f'ALPHA_FITNESS={sum(_scs)/len(_scs):.4f}')\n"
+        ),
+        "match_keywords": ("vqe", "ising", "quantum circuit", "quantum ansatz", "transverse-field", "hamiltonian ground"),
+    },
+    "bio_codon_primer_design": {
+        "template_id": "bio_codon_primer_design",
+        "title": "Synonymous Codon & Restriction-Free DNA Optimizer",
+        "domain": "BIOLOGY",
+        "entry_point": "solve",
+        "frontier_status": "BIODESIGN (Exact genetic-code invariant + GC/homopolymer/hairpin/RE optimization)",
+        "default_generations": 3,
+        "default_population": 2,
+        "problem": (
+            "Synthetic Biology Codon Optimization: write solve(protein_seq) taking an amino-acid string "
+            "(standard 20 letters, e.g. 'MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQ') and returning a valid DNA "
+            "coding sequence (A/C/G/T, length 3*len(protein_seq)) that: (1) translates 100% identically "
+            "to protein_seq under the standard genetic code, (2) avoids EcoRI (GAATTC), BamHI (GGATCC), "
+            "HindIII (AAGCTT), and BsaI (GGTCTC/GAGACC) restriction sites, (3) hits optimal GC% near 52%, "
+            "and (4) minimizes homopolymer runs (<=3) and inverted-repeat hairpin stems."
+        ),
+        "verifier_code": (
+            "_GCODE = {\n"
+            "    'TTT':'F','TTC':'F','TTA':'L','TTG':'L','CTT':'L','CTC':'L','CTA':'L','CTG':'L',\n"
+            "    'ATT':'I','ATC':'I','ATA':'I','ATG':'M','GTT':'V','GTC':'V','GTA':'V','GTG':'V',\n"
+            "    'TCT':'S','TCC':'S','TCA':'S','TCG':'S','AGT':'S','AGC':'S','CCT':'P','CCC':'P',\n"
+            "    'CCA':'P','CCG':'P','ACT':'T','ACC':'T','ACA':'T','ACG':'T','GCT':'A','GCC':'A',\n"
+            "    'GCA':'A','GCG':'A','TAT':'Y','TAC':'Y','CAT':'H','CAC':'H','CAA':'Q','CAG':'Q',\n"
+            "    'AAT':'N','AAC':'N','AAA':'K','AAG':'K','GAT':'D','GAC':'D','GAA':'E','GAG':'E',\n"
+            "    'TGT':'C','TGC':'C','TGG':'W','CGT':'R','CGC':'R','CGA':'R','CGG':'R','AGA':'R',\n"
+            "    'AGG':'R','GGT':'G','GGC':'G','GGA':'G','GGG':'G',\n"
+            "}\n"
+            "_FORB = ('GAATTC','GGATCC','AAGCTT','GGTCTC','GAGACC')\n"
+            "def _eval_dna(prot, dna):\n"
+            "    dna = str(dna).strip().upper()\n"
+            "    assert len(dna) == 3 * len(prot) and set(dna) <= {'A','C','G','T'}, 'bad DNA length/chars'\n"
+            "    tr = ''.join(_GCODE.get(dna[i:i+3], '*') for i in range(0, len(dna), 3))\n"
+            "    assert tr == prot, f'translation mismatch: {tr[:16]} != {prot[:16]}'\n"
+            "    re_hits = sum(dna.count(m) for m in _FORB)\n"
+            "    gc = (dna.count('G') + dna.count('C')) / float(len(dna))\n"
+            "    mx_hp, cur, pv = 0, 0, ''\n"
+            "    for ch in dna:\n"
+            "        cur = cur + 1 if ch == pv else 1; pv = ch; mx_hp = max(mx_hp, cur)\n"
+            "    s = 1.0 - min(0.5, abs(gc - 0.52) * 3.0) - min(0.35, re_hits * 0.25) - max(0, mx_hp - 3) * 0.12\n"
+            "    return max(0.0, min(1.0, s)), gc, re_hits, mx_hp\n"
+            "_prots = ['MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQ', 'MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPL', 'MGSSHHHHHHSSGLVPRGSHMASMTGGQQMGR']\n"
+            "_scs = []\n"
+            "for _idx, _p in enumerate(_prots, 1):\n"
+            "    _s, _gc, _rh, _hp = _eval_dna(_p, solve(_p))\n"
+            "    _scs.append(_s)\n"
+            "    print(f'METRIC: seq={_idx} len={len(_p)*3}nt GC={_gc*100:.1f}% RE_hits={_rh} max_hp={_hp} score={_s:.4f}')\n"
+            "print(f'ALPHA_FITNESS={sum(_scs)/len(_scs):.4f}')\n"
+        ),
+        "match_keywords": ("codon", "synonymous dna", "restriction-free", "primer design", "bio_codon"),
+    },
+    "chem_qed_lead_design": {
+        "template_id": "chem_qed_lead_design",
+        "title": "Valence-Locked Drug-Like Molecular Graph Optimizer",
+        "domain": "CHEMISTRY",
+        "entry_point": "solve",
+        "frontier_status": "CHEMINFORMATICS (Strict covalent valence + Lipinski/TPSA/LogP lead optimization)",
+        "default_generations": 3,
+        "default_population": 2,
+        "problem": (
+            "Molecular Lead Graph Discovery: write solve(target_logp, target_mw, target_tpsa) returning a "
+            "connected, valence-valid organic molecular graph dict {'atoms': ['C','C',...], 'bonds': [(u,v,order), ...]} "
+            "using elements from {'C','N','O','F','S'} with bond orders in {1,2,3}, strictly satisfying neutral "
+            "covalent valence bounds (C<=4, N<=3, O<=2, F<=1, S<=2; implicit H fills remaining valence), "
+            "between 10 and 28 heavy atoms, matching target LogP, MW, and TPSA within Lipinski Rule of 5 bounds."
+        ),
+        "verifier_code": (
+            "_VAL = {'C':4,'N':3,'O':2,'F':1,'S':2}\n"
+            "_MW = {'C':12.011,'N':14.007,'O':15.999,'F':18.998,'S':32.06,'H':1.008}\n"
+            "_LP = {'C':0.35,'N':-0.55,'O':-0.65,'F':0.22,'S':0.45}\n"
+            "_TP = {'C':0.0,'N':20.0,'O':18.5,'F':0.0,'S':25.3}\n"
+            "def _eval_mol(g, t_lp, t_mw, t_tp):\n"
+            "    assert isinstance(g, dict) and 'atoms' in g and 'bonds' in g, 'bad graph dict'\n"
+            "    atoms = [str(a).upper() for a in g['atoms']]\n"
+            "    n = len(atoms)\n"
+            "    assert 10 <= n <= 28 and all(a in _VAL for a in atoms), 'bad atom count/types'\n"
+            "    deg = [0]*n; adj = [set() for _ in range(n)]; seen = set()\n"
+            "    for u, v, o in g['bonds']:\n"
+            "        u, v, o = int(u), int(v), int(o)\n"
+            "        assert 0 <= u < n and 0 <= v < n and u != v and o in (1,2,3), 'bad bond'\n"
+            "        key = (min(u,v), max(u,v))\n"
+            "        assert key not in seen, 'duplicate bond'\n"
+            "        seen.add(key); deg[u] += o; deg[v] += o; adj[u].add(v); adj[v].add(u)\n"
+            "    for i, a in enumerate(atoms):\n"
+            "        assert deg[i] <= _VAL[a], f'valence overflow at atom {i} ({a}): {deg[i]} > {_VAL[a]}'\n"
+            "    vis = {0}; stk = [0]\n"
+            "    while stk:\n"
+            "        c = stk.pop()\n"
+            "        for nb in adj[c]:\n"
+            "            if nb not in vis: vis.add(nb); stk.append(nb)\n"
+            "    assert len(vis) == n, 'disconnected molecular graph'\n"
+            "    hs = sum(_VAL[a] - deg[i] for i, a in enumerate(atoms))\n"
+            "    mw = sum(_MW[a] for a in atoms) + hs * _MW['H']\n"
+            "    lp = sum(_LP[a] for a in atoms) + 0.04 * hs\n"
+            "    tp = sum(_TP[a] for a in atoms)\n"
+            "    err = abs(lp - t_lp)/2.5 + abs(mw - t_mw)/120.0 + abs(tp - t_tp)/55.0\n"
+            "    return max(0.0, min(1.0, 1.0 - err/2.5)), mw, lp, tp\n"
+            "_targets = [(2.2, 240.0, 55.0), (1.4, 195.0, 72.0), (3.0, 310.0, 40.0)]\n"
+            "_scs = []\n"
+            "for _idx, (_lp, _mw, _tp) in enumerate(_targets, 1):\n"
+            "    _s, _rmw, _rlp, _rtp = _eval_mol(solve(_lp, _mw, _tp), _lp, _mw, _tp)\n"
+            "    _scs.append(_s)\n"
+            "    print(f'METRIC: lead={_idx} MW={_rmw:.1f}/{_mw:.0f} LogP={_rlp:.2f}/{_lp:.1f} TPSA={_rtp:.1f}/{_tp:.0f} score={_s:.4f}')\n"
+            "print(f'ALPHA_FITNESS={sum(_scs)/len(_scs):.4f}')\n"
+        ),
+        "match_keywords": ("drug-like", "qed lead", "molecular graph", "chem_qed", "lead optimization"),
+    },
 }
 
 

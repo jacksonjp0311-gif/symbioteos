@@ -3478,6 +3478,15 @@ async function refreshPulseLens() {
     const o72Jobs = d.organ72_jobs || {};
     const sk56 = d.organ56_skills || {};
     const cGate = d.cortex_sleep_gate || {};
+    const poly = d.polymath_organs || {};
+    const p73 = poly.organ73_chem || {};
+    const p74 = poly.organ74_bio || {};
+    const p75 = poly.organ75_quantum || {};
+    const p76 = poly.organ76_formal || {};
+    const p77 = poly.organ77_causal || {};
+    const p78 = poly.organ78_meta || {};
+    const polyReadyCount = [p73, p74, p75, p76, p77, p78].filter((x) => x.ready).length;
+    const polyCallsTotal = [p73, p74, p75, p76, p77].reduce((acc, x) => acc + Number(x.calls_total || 0), 0);
     const actJob = o72Jobs.active_job || null;
     const lastJob = (o72Jobs.recent_jobs && o72Jobs.recent_jobs.length) ? o72Jobs.recent_jobs[o72Jobs.recent_jobs.length - 1] : null;
     const jobStatusHtml = actJob
@@ -3562,7 +3571,7 @@ async function refreshPulseLens() {
     ).join('');
     body.innerHTML =
       `<div class="pulse-card" id="pulseVasiCard">` +
-        `<h4><span>v49.0 Living V-ASI Scorecard (Organ 72 v3 + CORTEX Bridge)</span><span class="pill ${vasiPillCls}">${escHtml(vasiLvl.replace(/_/g, ' '))}</span></h4>` +
+        `<h4><span>v50.0 Living V-ASI Scorecard (Polymath Discovery Engine)</span><span class="pill ${vasiPillCls}">${escHtml(vasiLvl.replace(/_/g, ' '))}</span></h4>` +
         `<div><strong>${escHtml(vasi.level_label || 'Calibrated Cognitive OS')}</strong> | Ctx: <strong>${vasiComp.context_window_tokens ?? 32768}t</strong> | ECE: <strong>${vasiCal.ece_calibrated ?? '--'}</strong></div>` +
         `<div>Organ 16 Sci: <strong>${vasiDisc.instruments_ready ?? 0}/7</strong> | O72 Discoveries: <strong>${o72.verified_discoveries ?? vasiDisc.organ72_verified_discoveries ?? 0}</strong> (Pareto ${o72.pareto_improvements ?? 0}) | O56 Skills: <strong>${sk56.verified_skills_total ?? vasiComp.procedural_skills_verified ?? 0}</strong> | Min CHC: <strong>${vasiChc.min_pillar ?? '--'}</strong></div>` +
         `<div style="margin-top:4px">${vasiPilRows}</div>` +
@@ -3570,6 +3579,9 @@ async function refreshPulseLens() {
         jobStatusHtml +
         `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;align-items:center">` +
           `<select id="selPulseFrontier" style="background:rgba(4,9,20,0.9);color:#e2e8f0;border:1px solid rgba(56,189,248,0.35);border-radius:6px;padding:2px 6px;font-size:10px;font-family:var(--mono)">` +
+            `<option value="quantum_bell_vqe_circuit">Quantum 3q Ising VQE (Sci)</option>` +
+            `<option value="bio_codon_primer_design">Bio Synonymous Codon (Sci)</option>` +
+            `<option value="chem_qed_lead_design">Chem Valence-Locked Lead (Sci)</option>` +
             `<option value="no_three_in_line">No-Three-In-Line (1917)</option>` +
             `<option value="erdos_overlap">Erdos Overlap (1955)</option>` +
             `<option value="ramsey_r55">Ramsey R(5,5) K5-Free</option>` +
@@ -3581,6 +3593,12 @@ async function refreshPulseLens() {
           `<button type="button" class="ghost-btn" id="btnPulseExportCortex" style="padding:2px 8px;font-size:10px">Export CORTEX Buffer</button>` +
           `<button type="button" class="ghost-btn" id="btnPulseIndexVault" style="padding:2px 8px;font-size:10px">Index Vault</button>` +
         `</div>` +
+      `</div>` +
+      `<div class="pulse-card" id="pulsePolymathCard">` +
+        `<h4><span>v50.0 Polymath Scientific Kernels (Organs 73-78 · 0 MB VRAM)</span><span class="pill ${polyReadyCount === 6 ? 'GREEN' : 'YELLOW'}">${polyReadyCount}/6 READY</span></h4>` +
+        `<div style="font-family:var(--mono);font-size:10px;color:#cbd5e1">O73 Chem (RDKit): <strong>${p73.ready ? 'ON' : 'OFF'}</strong> (${p73.molecules_verified ?? 0} mol) · O74 Bio (Biopython): <strong>${p74.ready ? 'ON' : 'OFF'}</strong> (${p74.sequences_verified ?? 0} seq) · O75 Quantum (QuTiP): <strong>${p75.ready ? 'ON' : 'OFF'}</strong> (${p75.circuits_simulated ?? 0} circ)</div>` +
+        `<div style="font-family:var(--mono);font-size:10px;color:#cbd5e1">O76 Formal (Z3/Hyp/Pint/SINDy/Numba): <strong>${p76.ready ? 'ON' : 'OFF'}</strong> · O77 Causal/Nash/CVXPY: <strong>${p77.ready ? 'ON' : 'OFF'}</strong> · Total Runs: <strong>${polyCallsTotal}</strong></div>` +
+        `<div style="font-family:var(--mono);font-size:10px;color:#86efac">O78 Exclusion Memory: <strong>${p78.exclusions_total ?? 0} theorems</strong> (SHA chain ${p78.chain_valid ? 'VALID' : 'CHECK'}) · Isomorphism Bridges: <strong>${p78.isomorphism_bridges ?? 7}</strong></div>` +
       `</div>` +
       `<div class="pulse-card">` +
         `<h4><span>Organ 68 Routing Meta-Observer &amp; Decision Timeline</span><span class="pill ${o68Dr.active ? 'RED' : 'GREEN'}">${o68Dr.active ? escHtml(o68Dr.pair || 'DRIFT') : escHtml(o68Prov.kind || 'CALM')}</span></h4>` +

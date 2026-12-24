@@ -220,7 +220,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "49.0",
+                    "version": "50.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -258,6 +258,14 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "state_observatory": engine.organ66_critic.observatory.snapshot(),
                     "organ68_observer": engine.organ68_observer.snapshot(),
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
+                    "polymath_organs": {
+                        "organ73_chem": engine.organ73_chem.status_snapshot(),
+                        "organ74_bio": engine.organ74_bio.status_snapshot(),
+                        "organ75_quantum": engine.organ75_quantum.status_snapshot(),
+                        "organ76_formal": engine.organ76_formal.status_snapshot(),
+                        "organ77_causal": engine.organ77_causal.status_snapshot(),
+                        "organ78_meta": engine.organ78_meta.status_snapshot(),
+                    },
                     "last_mamba_ms": engine.last_mamba_ms,
                     "history_distill": engine.last_history_distill,
                     "law33_unknown_shift": engine.law33_eproc.snapshot(),
@@ -518,8 +526,16 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "49.0",
+                    "version": "50.0",
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
+                    "polymath_organs": {
+                        "organ73_chem": engine.organ73_chem.status_snapshot(),
+                        "organ74_bio": engine.organ74_bio.status_snapshot(),
+                        "organ75_quantum": engine.organ75_quantum.status_snapshot(),
+                        "organ76_formal": engine.organ76_formal.status_snapshot(),
+                        "organ77_causal": engine.organ77_causal.status_snapshot(),
+                        "organ78_meta": engine.organ78_meta.status_snapshot(),
+                    },
                 })
                 return
             if self.path == "/api/vasi/scorecard":
@@ -527,16 +543,16 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 return
             if self.path == "/api/evolve/templates":
                 from symbioteos.core.organ72_frontier_templates import list_frontier_templates
-                self._send_json(200, {"ok": True, "version": "49.0", "templates": list_frontier_templates()})
+                self._send_json(200, {"ok": True, "version": "50.0", "templates": list_frontier_templates()})
                 return
             if self.path == "/api/evolve/jobs":
-                self._send_json(200, {"ok": True, "version": "49.0", **engine.organ72_jobs.snapshot()})
+                self._send_json(200, {"ok": True, "version": "50.0", **engine.organ72_jobs.snapshot()})
                 return
             if self.path == "/api/cortex/sleep_gate":
                 wb_p = MEMORY_DIR / "working_buffer_verified.jsonl"
                 self._send_json(200, {
                     "ok": True,
-                    "version": "49.0",
+                    "version": "50.0",
                     "sleep_gate": engine.cortex_sleep_ledger.snapshot(),
                     "working_buffer": {
                         "exists": wb_p.is_file(),
@@ -549,7 +565,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/evolve/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "49.0",
+                    "version": "50.0",
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
                     "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),
@@ -586,13 +602,21 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "49.0",
+                    "version": "50.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
                     "state_observatory": engine.organ66_critic.observatory.snapshot(),
                     "organ68_observer": engine.organ68_observer.snapshot(),
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
+                    "polymath_organs": {
+                        "organ73_chem": engine.organ73_chem.status_snapshot(),
+                        "organ74_bio": engine.organ74_bio.status_snapshot(),
+                        "organ75_quantum": engine.organ75_quantum.status_snapshot(),
+                        "organ76_formal": engine.organ76_formal.status_snapshot(),
+                        "organ77_causal": engine.organ77_causal.status_snapshot(),
+                        "organ78_meta": engine.organ78_meta.status_snapshot(),
+                    },
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
                     "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),

@@ -135,6 +135,26 @@ def _user_requested_text(user_prompt: str) -> bool:
     return bool(_USER_WANTS_TEXT_RE.search(str(user_prompt or "")))
 
 
+def _detect_scientific_handoff(observed_scene: str, user_question: str = "") -> dict[str, Any]:
+    """
+    Vision-to-Science Bridge (v50.0): detects whether a dropped screenshot/photo depicts
+    a chemical structure, DNA/RNA sequence, quantum circuit/Bloch sphere, physical equation,
+    or causal/contract diagram and recommends the exact Organ 73-77 formal verifier.
+    """
+    blob = f"{observed_scene} {user_question}".lower()
+    if any(k in blob for k in ("molecule", "chemical structure", "benzene", "ring structure", "smiles", "reaction equation", "covalent", "formula", "aspirin", "caffeine")):
+        return {"detected": True, "domain": "CHEMISTRY", "recommended_organ": "Organ73_ChemLab", "hint": "Verify SMILES valence, MW, LogP, QED, and MMFF94 energy via Organ73_ChemLab."}
+    if any(k in blob for k in ("dna", "rna", "crispr", "codon", "gel electrophoresis", "nucleotide", "protein sequence", "amino acid", "michaelis")):
+        return {"detected": True, "domain": "BIOLOGY", "recommended_organ": "Organ74_BioEngine", "hint": "Verify sequence ORFs, SantaLucia Tm, CRISPR PAMs, or kinetics via Organ74_BioEngine."}
+    if any(k in blob for k in ("quantum circuit", "qubit", "bloch sphere", "hadamard", "cnot", "bell state", "hamiltonian", "density matrix", "entanglement")):
+        return {"detected": True, "domain": "QUANTUM", "recommended_organ": "Organ75_QuantumLab", "hint": "Simulate exact Hilbert state, unitarity, and CHSH/Lindblad metrics via Organ75_QuantumLab."}
+    if any(k in blob for k in ("causal graph", "dag", "simpson", "payoff matrix", "nash equilibrium", "bayes", "posterior")):
+        return {"detected": True, "domain": "CAUSALITY", "recommended_organ": "Organ77_CausalStrategy", "hint": "Run Pearl backdoor d-separation, Bayesian update, or Nash solver via Organ77_CausalStrategy."}
+    if any(k in blob for k in ("equation", "differential equation", "clause", "contract", "theorem", "unit conversion", "joule", "kelvin", "newton", "code snippet")):
+        return {"detected": True, "domain": "FORMAL_PHYSICS", "recommended_organ": "Organ76_FormalCodePhysics", "hint": "Verify Z3 logic consistency, Pint physical units, Hypothesis fuzzing, or PySINDy ODE via Organ76_FormalCodePhysics."}
+    return {"detected": False, "domain": "GENERAL", "recommended_organ": None, "hint": ""}
+
+
 class Organ70SymbioteSight:
     """Dedicated co-resident local VLM sight organ (Port 18794, 0.0 MB Python VRAM)."""
 
@@ -468,6 +488,7 @@ class Organ70SymbioteSight:
             self.inspections_total += 1
             self.last_inspect_ms = ms
             self.last_used_ts = time.time()
+            sci_handoff = _detect_scientific_handoff(obs_final, question)
             out = {
                 "ok": True,
                 "organ": "Organ70_SymbioteSight",
@@ -475,6 +496,7 @@ class Organ70SymbioteSight:
                 "image_sha16": img_sha,
                 "observed_scene": obs_final,
                 "global_observation": obs_global,
+                "scientific_handoff": sci_handoff,
                 "foveal_zoom": foveal_meta,
                 "grc": grc_meta,
                 "conformal_gate": gate,

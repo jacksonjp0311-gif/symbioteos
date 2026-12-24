@@ -213,6 +213,12 @@ from symbioteos.core.organ64_activation_probe import (
     extract_organ64_invariants,
 )
 from symbioteos.core.organ70_symbiote_sight import Organ70SymbioteSight
+from symbioteos.core.organ73_chemlab import Organ73ChemLab
+from symbioteos.core.organ74_bio_engine import Organ74BioEngine
+from symbioteos.core.organ75_quantum_lab import Organ75QuantumLab
+from symbioteos.core.organ76_formal_code_physics import Organ76FormalCodePhysics
+from symbioteos.core.organ77_causal_strategy import Organ77CausalStrategy
+from symbioteos.core.organ78_falsification_isomorphism import Organ78FalsificationIsomorphism
 from symbioteos.core.organ_lifecycle_v38 import DormantOnDemandLifecycleManager
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
@@ -401,6 +407,12 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.organ63_governor = Organ63HardwareGovernor()
         self.organ64_probe = Organ64ActivationRelationalProbe(MEMORY_DIR / "organ64_activation_probe.json")
         self.organ70_sight = Organ70SymbioteSight()
+        self.organ73_chem = Organ73ChemLab(media_dir=MEDIA_DIR)
+        self.organ74_bio = Organ74BioEngine(media_dir=MEDIA_DIR)
+        self.organ75_quantum = Organ75QuantumLab(media_dir=MEDIA_DIR)
+        self.organ76_formal = Organ76FormalCodePhysics()
+        self.organ77_causal = Organ77CausalStrategy(media_dir=MEDIA_DIR)
+        self.organ78_meta = Organ78FalsificationIsomorphism(store_path=MEMORY_DIR / "falsification_exclusions.jsonl")
         self.organ_lifecycle = DormantOnDemandLifecycleManager(MEMORY_DIR / "organ_lifecycle_registry.json"); self._init_tri_species_npu(ws_root)
         self.fast_mamba_info: dict[str, Any] = {}
         self.last_history_distill: dict[str, Any] = {}
@@ -527,7 +539,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "49.0",
+                "version": "50.0",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -622,7 +634,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v49.0 Deep Frontier Researcher & Sleep-Buffer Bridge] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v50.0 Polymath Discovery Engine] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
@@ -646,7 +658,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v49.0 Deep Frontier Researcher & Sleep-Buffer Bridge] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v50.0 Polymath Discovery Engine] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

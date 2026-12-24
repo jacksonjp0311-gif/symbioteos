@@ -222,3 +222,21 @@ def test_vasi_scorecard_honest_level3_graduation_and_v48_invariants() -> None:
     ):
         txt = fp.read_text(encoding="utf-8")
         assert "\u2014" not in txt and "\u2013" not in txt, f"AI dash found in {fp}"
+
+
+def test_organ72_explicit_chat_dispatch_distinguishes_status_vs_evolution() -> None:
+    import json as _json
+    from symbioteos.core.law35_mti_interruption import detect_explicit_named_organ
+
+    st_hit = detect_explicit_named_organ("Invoke Organ72_AlphaEvolve status")
+    assert st_hit == ("Organ72_AlphaEvolve", "status")
+
+    ev_hit = detect_explicit_named_organ(
+        "Invoke Organ72_AlphaEvolve to evolve and falsifier-verify a fast solve(edges, start, end) shortest-path function using Dijkstra."
+    )
+    assert ev_hit is not None
+    assert ev_hit[0] == "Organ72_AlphaEvolve"
+    spec = _json.loads(ev_hit[1])
+    assert spec["entry_point"] == "solve"
+    assert spec["domain"] == "CODE"
+    assert "Dijkstra" in spec["problem"]

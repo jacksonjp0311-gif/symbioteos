@@ -291,9 +291,15 @@ class Organ72AlphaEvolveSearch:
                 "NEVER import os, sys, open, subprocess, or ctypes. "
                 "Output ONLY clean Python code inside one ```python ... ``` block, zero prose, zero em-dashes."
             )
+            contract_hint = (
+                f"Verification harness contract (your `{entry_point}` MUST match these exact argument & return types):\n```python\n{verifier_code[:900]}\n```\n"
+                if verifier_code.strip()
+                else ""
+            )
             user_p = (
                 f"Problem: {prob}\n"
                 f"Generation: {gen}, Strategy: {strat}\n"
+                + contract_hint
                 + (f"Previous feedback / tracebacks to fix or outperform:\n{feedback}\n" if feedback else "")
                 + f"Define `{entry_point}` cleanly and handle all edge cases."
             )
@@ -315,10 +321,15 @@ class Organ72AlphaEvolveSearch:
                 "and designed to catch subtle boundary bugs (empty, zero, negative, ties, duplicates, large inputs). "
                 "No markdown prose outside the JSON array."
             )
+            ver_hint = (
+                f"\nVerification harness contract (use identical argument & return types):\n```python\n{verifier_code[:700]}\n```"
+                if verifier_code.strip()
+                else ""
+            )
             resp = qwen4_complete(
                 [
                     {"role": "system", "content": sys_p},
-                    {"role": "user", "content": f"Problem: {prob}\nEntry point: {ep}\nCandidate code:\n```python\n{code_str[:1600]}\n```"},
+                    {"role": "user", "content": f"Problem: {prob}\nEntry point: {ep}{ver_hint}\nCandidate code:\n```python\n{code_str[:1600]}\n```"},
                 ],
                 max_tokens=360,
                 temperature=0.25,
@@ -345,8 +356,9 @@ class Organ72AlphaEvolveSearch:
                     {
                         "role": "system",
                         "content": (
-                            "Write a concise deterministic Python verification block calling `solve(...)` on 3-5 exact test assertions "
-                            "for the user's problem and printing `ALPHA_FITNESS=1.0` if all pass. Pure math/python only, inside ```python ... ```."
+                            f"Write a concise deterministic Python verification block calling `{entry_point}(...)` on 3-5 exact test assertions "
+                            "for the user's problem (using clear standard Python types like lists/tuples/ints/None) and printing `ALPHA_FITNESS=1.0` if all pass. "
+                            "Pure math/python only, zero dunder attributes, zero os/sys/open, inside ```python ... ```."
                         ),
                     },
                     {"role": "user", "content": f"Problem: {problem}\nEntry point: {entry_point}"},

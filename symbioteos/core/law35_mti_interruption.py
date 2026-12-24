@@ -19,6 +19,7 @@ Design invariants:
 from __future__ import annotations
 
 from collections import deque
+import json
 import re
 from typing import Any
 
@@ -88,6 +89,28 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
                 best_match = (pos, name, default_payload)
     if best_match is not None:
         _, name, default_payload = best_match
+        if name == "Organ72_AlphaEvolve":
+            is_status_only = (
+                len(txt) < 48
+                or (
+                    any(k in low for k in ("status", "scorecard", "summary", "archive", "report"))
+                    and not any(k in low for k in ("evolve", "discover", "optimize", "solve(", "def ", "function", "algorithm", "verifier", "falsifier"))
+                )
+            )
+            if is_status_only:
+                return name, "status"
+            m_ep = re.search(r"\b(?:def\s+)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(", txt)
+            ep_name = m_ep.group(1) if (m_ep and m_ep.group(1).lower() not in ("organ72_alphaevolve", "organ72", "alphaevolve", "invoke", "run", "use")) else "solve"
+            dom72 = "CODE" if any(k in low for k in ("algorithm", "function", "dijkstra", "graph", "shortest", "sort", "interval", "tree", "list", "array", "string", "dp", "code")) else "MATH"
+            payload72 = json.dumps({
+                "problem": txt,
+                "entry_point": ep_name,
+                "generations": 2,
+                "population_size": 2,
+                "run_falsifier": True,
+                "domain": dom72,
+            })
+            return name, payload72
         if name == "Organ62_DiscoveryLab":
             for tid in ("prime_gap_cramer_ratio", "collatz_convergent_resonances", "odd_spoof_gap_scan"):
                 if tid in low:

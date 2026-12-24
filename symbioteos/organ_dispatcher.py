@@ -89,6 +89,10 @@ class OrganDispatcherMixin:
                 "exact_value": "Streaming live into Organ 69 Visual Synthesis Buffer...",
                 "summary": "",
             }
+        # Natural Session Visual Memory ("analyze the pictures", "look at the last image", "compare those renders")
+        sight_pre = self._try_organ70_sight_pre_dispatch(stripped)
+        if sight_pre is not None:
+            return sight_pre
         low = text.lower()
         if any(k in low for k in (
             "organ 30", "organ30", "audit your own live telemetry", "audit your telemetry",
@@ -124,6 +128,68 @@ class OrganDispatcherMixin:
                 ),
             }
         return None
+
+    def _try_organ70_sight_pre_dispatch(self, text: str) -> dict[str, Any] | None:
+        """
+        Session Visual Memory bridge: when the user asks to analyze, inspect, compare,
+        or critique the recent picture(s) / image(s) / render(s), automatically load
+        the 1-3 most recent Imagine gallery images through Organ 70 Symbiote Sight so
+        Qwen4 answers strictly from verified pixels instead of claiming blindness!
+        """
+        raw = str(text or "").strip()
+        if not raw or len(raw) > 400:
+            return None
+        low = raw.lower()
+        # Must explicitly reference pictures/images/photos/renders with an inspection/analysis verb
+        wants_visual_analysis = bool(re.search(
+            r"\b(analyze|analyse|inspect|look\s+at|examine|critique|review|compare|rate|evaluate|"
+            r"describe|what\s+do\s+you\s+see\s+in|check|tell\s+me\s+about)\b[^.!?\n]{0,42}"
+            r"\b(picture|pictures|pic|pics|image|images|photo|photos|render|renders|artwork|shots?)\b",
+            low,
+        ))
+        if not wants_visual_analysis:
+            return None
+        sight = getattr(self, "organ70_sight", None)
+        if sight is None or not hasattr(sight, "analyze_recent_gallery"):
+            return None
+        try:
+            gal = list(getattr(self.imagine_studio.imagine, "gallery", []) or [])[:6]
+        except Exception:
+            return None
+        if not gal:
+            return None
+        plural = bool(re.search(r"\b(pictures|pics|images|photos|renders|shots|compare|all|them|those|these)\b", low))
+        max_n = 3 if plural else 1
+        res = sight.analyze_recent_gallery(
+            media_dir=self.imagine_studio.imagine.media_dir,
+            gallery_items=gal,
+            user_question=raw,
+            max_images=max_n,
+        )
+        if not res.get("ok"):
+            return None
+        reps = res.get("reports") or []
+        lines = []
+        for r in reps:
+            pm = f", sight_match={r['prompt_match_score']}" if r.get("prompt_match_score") is not None else ""
+            lines.append(
+                f"Image #{r['index']} `{r['filename']}` (prompt='{r['raw_prompt']}', {r['size']}, {r['total_s']}s, "
+                f"Q={r.get('quality_score')}, Sharp={r.get('sharpness')}{pm}): "
+                f"Literally observed pixels: {r['observed_scene']}"
+            )
+        val = f"analyzed={len(reps)} recent image(s) | {res['elapsed_ms']}ms | py_vram=0.0MB"
+        self._record_dag_hop("Organ70_SymbioteSight", raw[:56], val[:84], kind="ORGAN")
+        return {
+            "organ": "Organ70_SymbioteSight",
+            "verifier_status": "EXACT_VERIFIED",
+            "exact_value": val,
+            "summary": (
+                f"Organ 70 Symbiote Sight directly inspected the {len(reps)} most recent local render(s) "
+                f"({res['elapsed_ms']}ms, 0.0 MB Python VRAM). Use ONLY these verified pixel observations:\n"
+                + "\n".join(lines)
+            ),
+            "organ70_multi_sight": res,
+        }
 
     def _try_organ19_graph(self, text: str) -> dict[str, Any] | None:
         edges_raw = re.findall(r"([A-Za-z0-9_]+)\s*->\s*([A-Za-z0-9_]+)\s*\(\s*(?:cost|weight)?\s*(\d+)\s*\)", text, flags=re.I)
@@ -1098,9 +1164,12 @@ class OrganDispatcherMixin:
         register: str,
         is_formal: bool,
         is_audit: bool,
+        qwen_emb: Any = None,
+        mamba_emb: Any = None,
     ) -> dict[str, Any]:
-        """Run Organ 66 Pre-Turn Closed-Loop Critic (Typed H^1 + 56D AI Surprise + Conformal Route) + Organ 67 Container Probe."""
+        """Run Organ 66 Pre-Turn Closed-Loop Critic (Decorrelated Typed H^1 + Organ 71 ICA + 56D AI Surprise) + Organ 67 Probe."""
         c_snap = self.container_probe.snapshot(engine=self, probe_llama=False)
+        npu_emb = (npu_screen or {}).get("npu_query_emb")
         pre = self.organ66_critic.evaluate_pre_turn(
             user_message=user_message,
             qwen_open_p=qwen_open_p,
@@ -1116,6 +1185,9 @@ class OrganDispatcherMixin:
             register=register,
             is_formal=is_formal,
             is_audit=is_audit,
+            qwen_emb=qwen_emb,
+            mamba_emb=mamba_emb,
+            npu_emb=npu_emb,
         )
         pre["container_probe"] = c_snap
         self.last_v395_pre = pre
@@ -1226,8 +1298,10 @@ class OrganDispatcherMixin:
         ai = v395_pre.get("active_inference") or {}
         rt = v395_pre.get("conformal_route") or {}
         pn = v395_pre.get("paradox_noise") or {}
+        rel = h1.get("relative_sheaf") or {}
         h1_line = (
-            f"TYPED_H1_O66(class={h1.get('h1_class', 'HARMONIC')}, edge={h1.get('dominant_edge', 'NONE')}, "
+            f"TYPED_H1_O66(class={h1.get('h1_class', 'HARMONIC')}, rel_H1={rel.get('relative_regime', 'HARMONIC_GROUNDED')}[E_rel={rel.get('e_rel_ratio', 0.0)}], "
+            f"edge={h1.get('dominant_edge', 'NONE')}, dom={h1.get('domain', 'GENERAL_ANALYTICAL')}, "
             f"E_pairs={h1.get('pairwise_energies', {})}, weights={h1.get('species_weights', {})}, H0={h1.get('h0_consensus', 1.0)}, "
             f"AI_56D_surprise={ai.get('surprise', 0.0)}, conf_route={rt.get('route_action', 'FAST_PASS')}, "
             f"paradox_noise={pn.get('kind', 'NONE')})"
@@ -1241,7 +1315,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v46.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v47.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec CAS(int det_exact+256KB cap), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1252,11 +1326,12 @@ class OrganDispatcherMixin:
             "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi), "
             "O64=56D Activation Probe (held-out Temporal AUROC=0.7895, N>=40 gate; separate from the 50-Prompt Epistemic Crucible benchmark which scored 48/50=96%), "
             "O65=XDNA 2 NPU Sidecar(VitisAI AIE2P + 384-d Hybrid BM25/Dense RRF RAG + Local Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-            "O66=Closed-Loop Tension-Gated Critic (Metric Epsilon-Sheaf H^1 + Chentsov Fisher-Rao + Correlation-Safe Convex E-Values + 56D Active-Inference + Conformal Meta-Router + State Trace Observatory), "
+            "O66=Closed-Loop Tension-Gated Critic (Metric Epsilon-Sheaf H^1 + Domain-Adaptive Chentsov Fisher-Rao + Correlation-Safe Convex E-Values + 56D Active-Inference + Conformal Meta-Router + State Trace Observatory), "
             "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell/portal-files invariants, 0 MB VRAM), "
-            "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, rolling E-pair drift trajectory, Law 38 hysteresis [0.46,0.50], Stratum Isotonic PAVA Calibration Dial & Provenance, 0 MB VRAM), "
-            "O69=Symbiote Imagine v4.0 Cybernetic Photonics (Dual-Hot Vulkan Slot A FLUX.2-4B + TAEF2, Slot B Z-Image-6B + TAEF1 at 75ms live streaming, Domain-Aware Space/Optics Director + Subject Lock, FK-Steer SMC, Fourier Split, CanvasDrift 2K, Wan 2.2 Video), "
-            "O70=Symbiote Sight (Co-Resident Local Qwen3-VL-4B-Instruct Q4_K_M + mmproj-Q8_0 on Port 18794, 0 MB Python VRAM, Slot-1 geometry untouched: powers Chat image dropzone sight and Closed-Loop O69<->O70 visual verification & 1-hop auto-heal). "
+            "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, Relative Sheaf + Named ICA Concepts, rolling E-pair drift, Law 38 hysteresis [0.46,0.50], Stratum Isotonic PAVA Calibration Dial & Provenance, 0 MB VRAM), "
+            "O69=Symbiote Imagine v4.5 Cybernetic Photonics (Dual-Hot Vulkan Slot A FLUX.2-4B + TAEF2, Slot B Z-Image-6B + TAEF1, Exact (-1)^(x+y) Nyquist Period-2 Critic, ECCV 2026 FDS Jerk Monitor, Sight-Guided FK-Flow, fast_sq/fast_wide/fast_tall Chat-in-Flow, CanvasDrift 2K, Wan 2.2 Video), "
+            "O70=Symbiote Sight v2 (Co-Resident Local Qwen3-VL-4B-Instruct Q4_K_M + mmproj-Q8_0 on Port 18794, 0 MB Python VRAM, Slot-1 untouched: S-BOED Active Foveal Zoom + Conformal-Gated GRC/VCD Counterfactual Pixel Grounding + Closed-Loop O69<->O70 audit/heal), "
+            "O71=Decorrelated Tri-Species Sheaf & Named Split-Sign ICA Microscope (Stiefel-orthonormal Qwen4/Mamba/NPU restriction maps, 7-Cell Relative Cellular Sheaf H^1(X, A_GPU) separating confident hallucination from creative exploration, Goodfire 2x Split-Sign FastICA with freeze_k_pin & named concept attribution, 0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )
         prev_t = self.turn_history[-2] if len(self.turn_history) >= 2 else None
@@ -1401,6 +1476,15 @@ class OrganDispatcherMixin:
                 rag_hits=rag_hits,
                 run_dpu_pulse=self.xdna2_npu.dpu_active,
             )
+            # Extract 384-d NPU BGE query vector (0 MB GPU VRAM, ~2 ms) so GPU_NPU Sheaf edge is genuinely non-degenerate!
+            npu_q_emb = None
+            try:
+                if user_message and hasattr(self.xdna2_npu, "embed_one"):
+                    qv, _ = self.xdna2_npu.embed_one(user_message)
+                    if qv is not None and len(qv) > 0:
+                        npu_q_emb = qv
+            except Exception:
+                npu_q_emb = None
             out = {
                 "status": self.xdna2_npu.status_snapshot(),
                 "witness": wit,
@@ -1411,8 +1495,9 @@ class OrganDispatcherMixin:
                 "rag_top_cos_raw": round(top_cos_raw, 4),
                 "rag_suppressed_reason": suppressed_reason,
                 "whisper": self.whisper_stt.snapshot(),
+                "npu_query_emb": npu_q_emb,
             }
-            self.last_npu_screen = out
+            self.last_npu_screen = {k: v for k, v in out.items() if k != "npu_query_emb"}
             return out
         except Exception as e:
             return {

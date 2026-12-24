@@ -333,7 +333,7 @@ def test_organ69_chat_routing_and_monolith_ceilings() -> None:
     r_pic = Organ69ImagineStudio.detect_natural_imagine_request("Make me a picture of a glowing glass owl on a neon rooftop")
     assert r_pic is not None and r_pic["mode"] == "image" and "glass owl" in r_pic["prompt"]
     r_gfx = Organ69ImagineStudio.detect_natural_imagine_request("Can you create a wide graphic of a tri-species quantum core?")
-    assert r_gfx is not None and r_gfx["mode"] == "image" and r_gfx["aspect"] == "16:9"
+    assert r_gfx is not None and r_gfx["mode"] == "image" and r_gfx["aspect"] in ("16:9", "fast_wide")
     r_vid = Organ69ImagineStudio.detect_natural_imagine_request("Animate that with a slow dolly-in")
     assert r_vid is not None and r_vid["mode"] == "animate"
     r_ed = Organ69ImagineStudio.detect_natural_imagine_request("Edit that image to golden sunset", has_session_image=True)

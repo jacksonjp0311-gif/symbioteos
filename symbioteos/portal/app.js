@@ -3827,14 +3827,38 @@ async function inspectDroppedImageInline(file) {
     const res = await r.json();
     const ok = !!res.ok;
     if (!ok) card.classList.add('flag-danger');
+    const fov = res.foveal_zoom || {};
+    const grc = res.grc || {};
+    const fovCrop = (fov.crops && fov.crops[0]) ? fov.crops[0] : null;
+    const fovBadge = fov.used
+      ? `<span class="pill ORGAN" title="S-BOED Active Foveal Crop EIG=${fovCrop ? fovCrop.eig : '--'}">FOVEAL ZOOM</span>`
+      : '';
+    let grcBadge = '';
+    if (grc.used) {
+      const cert = String(grc.certificate || 'GRC_SIGHT_CERTIFIED');
+      const gCls = cert === 'GRC_SIGHT_CERTIFIED' ? 'GREEN' : (cert === 'PRIOR_HALLUCINATION_WARNING' ? 'RED' : 'AMBER');
+      const gLbl = cert === 'GRC_SIGHT_CERTIFIED'
+        ? `GRC ${Number(grc.g_vcd || 0).toFixed(2)}`
+        : (cert === 'PRIOR_HALLUCINATION_WARNING' ? `PRIOR WARN (${Number(grc.g_vcd || 0).toFixed(2)})` : `GRC PARTIAL (${Number(grc.g_vcd || 0).toFixed(2)})`);
+      grcBadge = `<span class="pill ${gCls}" title="Visual Contrastive Grounding G_VCD">${gLbl}</span>`;
+    }
+    const cropOverlay = (fov.used && fovCrop && Array.isArray(fovCrop.norm_box) && fovCrop.norm_box.length === 4)
+      ? `<div style="position:absolute;top:${(fovCrop.norm_box[0] * 100).toFixed(1)}%;left:${(fovCrop.norm_box[1] * 100).toFixed(1)}%;height:${((fovCrop.norm_box[2] - fovCrop.norm_box[0]) * 100).toFixed(1)}%;width:${((fovCrop.norm_box[3] - fovCrop.norm_box[1]) * 100).toFixed(1)}%;border:1.5px solid #22d3ee;box-shadow:0 0 8px rgba(34,211,238,0.65);border-radius:4px;pointer-events:none"></div>`
+      : '';
+    const fovDetailHtml = (fov.used && fovCrop)
+      ? `<details style="margin-top:6px;font-size:11px;color:var(--muted)"><summary style="cursor:pointer;color:#67e8f9">S-BOED Foveal Crop (EIG ${fovCrop.eig}, ${fovCrop.crop_size ? fovCrop.crop_size.join('x') : '--'}px)${grc.used ? ` · ${escHtml(grc.certificate)}` : ''}</summary><div style="margin-top:4px;line-height:1.4">Box: [${fovCrop.norm_box.join(', ')}] · Bandwidth Score: ${fov.bandwidth_bottleneck_score ?? '--'}${fov.foveal_observation ? `<br>Zoom Read: ${escHtml(fov.foveal_observation)}` : ''}</div></details>`
+      : '';
     card.innerHTML =
       `<div class="truth-head">` +
         `<span class="truth-title">Organ 70 Symbiote Sight · ${escHtml(name)}</span>` +
-        `<span class="pill ${ok ? 'GREEN' : 'RED'}">${ok ? `SIGHT VERIFIED (${res.elapsed_ms || 0}ms)` : 'SIGHT UNAVAILABLE'}</span>` +
+        `<span style="display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap">${fovBadge}${grcBadge}<span class="pill ${ok ? 'GREEN' : 'RED'}">${ok ? `SIGHT VERIFIED (${res.elapsed_ms || 0}ms)` : 'SIGHT UNAVAILABLE'}</span></span>` +
       `</div>` +
       `<div style="display:flex;gap:12px;align-items:flex-start;margin-top:8px">` +
-        `<img src="${dataUrl}" alt="${escHtml(name)}" style="max-width:180px;max-height:140px;border-radius:8px;border:1px solid rgba(16,185,129,0.25);object-fit:contain;flex-shrink:0" />` +
-        `<div style="font-size:13px;line-height:1.45">${escHtml(ok ? res.observed_scene : (res.error || 'Vision model unavailable'))}</div>` +
+        `<div style="position:relative;flex-shrink:0;display:inline-block">` +
+          `<img src="${dataUrl}" alt="${escHtml(name)}" style="max-width:180px;max-height:140px;border-radius:8px;border:1px solid rgba(16,185,129,0.25);object-fit:contain;display:block" />` +
+          cropOverlay +
+        `</div>` +
+        `<div style="font-size:13px;line-height:1.45">${escHtml(ok ? res.observed_scene : (res.error || 'Vision model unavailable'))}${fovDetailHtml}</div>` +
       `</div>` +
       `<div class="truth-meta"><span>Model: ${escHtml(res.model || 'Qwen3-VL-4B')}</span><span>SHA: ${escHtml(res.image_sha16 || '--')}</span><span>Python VRAM: 0.0 MB</span></div>`;
     if (ok && inputEl) {

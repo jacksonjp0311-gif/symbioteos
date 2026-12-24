@@ -594,11 +594,20 @@ class ChatOrchestratorMixin:
             ssm_shift=float(ssm_sh), h16_geodesic=float(hyp_probe.get("geodesic_dist", 0.35)), law26_margin=float(law26_m),
             o64_pred=o64_pred, o64_invariants=o64_invariants, npu_screen=npu_screen,
             register=str(register_info.get("register", "ANALYTICAL")), is_formal=is_formal_domain_pre, is_audit=is_audit_pre,
+            qwen_emb=q4_emb, mamba_emb=mamba_emb,
         )
+        # Strip non-JSON numpy embedding before SSE serialization
+        if isinstance(npu_screen, dict) and "npu_query_emb" in npu_screen:
+            npu_screen = {k: v for k, v in npu_screen.items() if k != "npu_query_emb"}
         cal_p = round(min(cal_p, float(v395_pre.get("cal_p_cap", 1.0))), 4)
         reasoning_budget, compute_mode = self._apply_organ66_adaptive_compute(
             v395_pre=v395_pre, thinking_mode=thinking_mode, reasoning_budget=reasoning_budget, compute_mode=compute_mode, is_formal=is_formal_domain_pre, is_clean_casual=is_clean_casual,
         )
+        # Visual synthesis & pixel inspection turns already have verified Organ 69/70 receipts:
+        # skip wasted internal monologue (prevents 256t REFRAIN stalls & saves 15-25s latency!)
+        if organ_res is not None and organ_res.get("organ") in ("Organ69_Imagine", "Organ70_SymbioteSight") and thinking_mode != "deep":
+            reasoning_budget = 0
+            use_thinking = False
         if (v395_pre.get("paradox_noise") or {}).get("flagged"):
             soft_warnings.append(f"ORGAN66_{v395_pre['paradox_noise']['kind']}")
         telemetry = {
@@ -997,7 +1006,7 @@ class ChatOrchestratorMixin:
             parts.append(
                 "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
                 "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v46.0."
+                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v47.0."
             )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))

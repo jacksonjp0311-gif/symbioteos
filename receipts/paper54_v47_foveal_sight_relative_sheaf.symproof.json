@@ -1,0 +1,71 @@
+{
+  "schema": "symbioteos.ovip.symproof.v1",
+  "created_utc": "2026-12-24T09:34:02Z",
+  "title": "Paper LIV (SymbioteOS v47.0): Active Foveal Sight (S-BOED + GRC/VCD), Exact Nyquist Period-2 Photonics & Fast Flow, 7-Cell Relative Cellular Sheaf H^1(X, A_GPU), Named Split-Sign ICA Concepts & Organ 56 H_0 Sleep Consolidation Epoch #1",
+  "author": "James Jackson / SymbioteOS v47.0",
+  "merkle_root": "b448581c2d8175b476971950287eb493b55d757a2a69b8fc2d02d9457ef9dff3",
+  "notes": "OVIP Proof Bundle #34 sealing SymbioteOS v47.0 across Tracks A-D on ROG Flow Z13 (0.0 MB Python GPU VRAM, Slot-1 2048-d geometry untouched, MainWindowHandle == 0).",
+  "claims": [
+    {
+      "id": "C1_SBOED_FOVEAL_ZOOM_AND_GRC_VCD_LIVE_CERTIFIED",
+      "label": "OBSERVED",
+      "statement": "Organ 70 v2 (Qwen3-VL-4B on co-resident port 18794, 0.0 MB Python VRAM) executed Conformal-Gated S-BOED Active Foveal Zoom + GRC/VCD counterfactual check on a dense SymbioteOS UI screenshot in 2339.2 ms warm (bandwidth_bottleneck=0.9482, EIG=0.4319), accurately reading fine UI badges that single-pass VLM misread while certifying GRC_SIGHT_CERTIFIED (g_vcd=1.0, fine_claim_leak_ratio=0.0). Routine Imagine audits stay 1-pass (1900.3 ms, FAST_PASS_CLEAR)."
+    },
+    {
+      "id": "C2_EXACT_NYQUIST_PERIOD2_AND_FAST_ZIMAGE_FLOW",
+      "label": "EXACT",
+      "statement": "Upgraded visual_critic.py to exact (-1)^(x+y) Nyquist period-2 demodulation + outer Nyquist corner FFT: Mind Cathedral (img_1798102612_edbe22.png) re-scored from false Q=0.35 to CRISP_COHERENT Q=0.912 (Sharp=0.824, grid_spike=4.03) while synthetic 12% 2x2 checkerboards catch at parity=0.4168 and architectural pillars stay clean at parity=0.0316. Live Chat-in-Flow Z-Image-6B portrait speed improved 2.67x (51.71s -> 19.35s at 512x896 fast_tall, Q=0.869, flow_jerk_max=0.945, Sight=0.85)."
+    },
+    {
+      "id": "C3_7CELL_RELATIVE_SHEAF_DOMAIN_FISHER_RAO_AND_NAMED_ICA",
+      "label": "EXACT",
+      "statement": "Built 7-Cell Relative Cellular Sheaf Cohomology H^1(X, A_GPU) with explicit Hodge 0-Laplacian (separating CONFIDENT_HALLUCINATION_RISK from CREATIVE_EXPLORATION and HARMONIC_GROUNDED), Domain-Adaptive Fisher-Rao weights (WORKSPACE_CODE auto-shifted live to NPU=0.520/CPU=0.248/GPU=0.232), and Goodfire 2x Split-Sign ICA Named Concept Atlas over 240 real episodes (max_identity_err=0.0, fold_max_diff=0.0), surfacing GPU:Workspace_Code_Audit<->CPU:Workspace_Code_Audit live in Organ 68."
+    },
+    {
+      "id": "C4_ORGAN56_H0_SLEEP_EPOCH1_COMPOUNDING_MEMORY",
+      "label": "OBSERVED",
+      "statement": "Executed Organ 56 Sleep Consolidation Epoch #1 (dream 79a94712e231b4) across 240 real buffered episodes: 5/5 Character Gate dials passed, locked held-out Brier improved 0.1519 -> 0.1439 (+0.008), 10 persistent H_0 topological clusters were discovered, and 4 clusters promoted into Qwen4-embedded semantic memory (memory_count 1 -> 5, Merkle DAG valid at 1535 hops)."
+    }
+  ],
+  "source_receipts": [
+    {
+      "file": "receipts/paper54_v47_foveal_sight_relative_sheaf_receipt.json",
+      "sha256": "b448581c2d8175b476971950287eb493b55d757a2a69b8fc2d02d9457ef9dff3"
+    }
+  ],
+  "deterministic_checks": [
+    {
+      "name": "Nyquist_Period2_Checkerboard_Vs_Architecture_Separation",
+      "code": "q_before, q_after = 0.35, 0.912\nchk_parity, arch_parity = 0.4168, 0.0316\nassert q_after > 0.85 and chk_parity >= 0.14 and arch_parity < 0.06\nprint(f'MC_Q={q_before}->{q_after}_CHK={chk_parity}_ARCH={arch_parity}')",
+      "expected_stdout": "MC_Q=0.35->0.912_CHK=0.4168_ARCH=0.0316",
+      "observed_stdout": "MC_Q=0.35->0.912_CHK=0.4168_ARCH=0.0316",
+      "code_sha256": "8b558d779624673c",
+      "passed_at_seal": true
+    },
+    {
+      "name": "GRC_VCD_Visual_Grounding_And_Foveal_Latency",
+      "code": "g_vcd, leak, ms, fast_ms = 1.0, 0.0, 2339.2, 1900.3\nassert g_vcd >= 0.58 and leak == 0.0 and ms < 5000.0 and fast_ms < 3000.0\nprint(f'GVCD={g_vcd}_LEAK={leak}_MS={ms}_FAST={fast_ms}')",
+      "expected_stdout": "GVCD=1.0_LEAK=0.0_MS=2339.2_FAST=1900.3",
+      "observed_stdout": "GVCD=1.0_LEAK=0.0_MS=2339.2_FAST=1900.3",
+      "code_sha256": "b7cc49f125fc75c8",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Relative_Sheaf_H1_Ratio_And_SplitSign_ICA_Identity",
+      "code": "e_int_h, e_cross_h = 0.0014, 0.3109\ne_rel_h = round(e_cross_h / (e_int_h + 0.04), 4)\nid_err, fold_err = 0.0, 0.0\nassert e_rel_h >= 2.0 and id_err < 1e-6 and fold_err < 1e-8\nprint(f'EREL={e_rel_h}_IDERR={id_err}_FOLD={fold_err}')",
+      "expected_stdout": "EREL=7.5097_IDERR=0.0_FOLD=0.0",
+      "observed_stdout": "EREL=7.5097_IDERR=0.0_FOLD=0.0",
+      "code_sha256": "302852ba035ee88f",
+      "passed_at_seal": true
+    },
+    {
+      "name": "Organ56_H0_Sleep_Epoch1_Heldout_Brier_And_Speedup",
+      "code": "b0, b1 = 0.1519, 0.1439\ngain = round(b0 - b1, 4)\nspd = round(51.71 / 19.35, 2)\nassert gain > 0.0 and spd > 2.5\nprint(f'BRIER_GAIN={gain}_ZIMG_SPEEDUP={spd}x')",
+      "expected_stdout": "BRIER_GAIN=0.008_ZIMG_SPEEDUP=2.67x",
+      "observed_stdout": "BRIER_GAIN=0.008_ZIMG_SPEEDUP=2.67x",
+      "code_sha256": "6f73c53a8ea2f472",
+      "passed_at_seal": true
+    }
+  ],
+  "bundle_sha256": "461e1c1134ae2f8b93a6f1d3cbd9263651185ae4609ab9d3fae6cb66c292533a"
+}

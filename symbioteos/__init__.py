@@ -1,4 +1,4 @@
-"""SymbioteOS v46.0: Awakened Sight, Calibrated Mind & Compounding Memory (Organ 70 Local Qwen3-VL-4B Sight, Stratum Isotonic PAVA Recalibrator, Metric Epsilon-Sheaf, Fisher-Rao Geodesic, Convex E-Value Merging, Organ 47 Prose-Citation Guard, Domain-Aware Space Director, Organ 65 Hybrid BM25+Dense RRF RAG, Organ 56 H_0 Persistent Homology Sleep Consolidation)."""
+"""SymbioteOS v47.0: Foveal Sight, Relative Sheaf & Flow-Guided Photonics (Organ 70 v2 S-BOED Active Foveal Zoom + Conformal-Gated GRC/VCD, Organ 71 Decorrelated Tri-Species Restriction Maps + 7-Cell Relative Sheaf H^1(X, A_GPU) + Named Split-Sign ICA Concepts, Domain-Adaptive Fisher-Rao, Organ 69 v4.5 Exact Nyquist Period-2 Critic + FDS Jerk + Sight-Guided FK-Flow, Stratum Isotonic PAVA Recalibrator & Organ 56 H_0 Sleep Memory)."""
 
-__version__ = "46.0.0"
+__version__ = "47.0.0"
 __all__ = ["__version__"]

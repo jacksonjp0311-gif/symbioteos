@@ -46,6 +46,10 @@ from symbioteos.core.calibration_isotonic_v46 import (
     convex_merge_species_evalues,
     fisher_rao_geodesic,
 )
+from symbioteos.core.organ71_ica_microscope import (
+    DecorrelatedTriSpeciesSheafEngine,
+    compute_relative_sheaf_cohomology_7cell,
+)
 
 
 # =============================================================================
@@ -199,6 +203,70 @@ def _shannon_char_entropy(s: str) -> float:
 # 2. TYPED H^1 CROSS-SUBSTRATE DISAGREEMENT CLASSIFIER (GPU / CPU / NPU)
 # =============================================================================
 
+_VISUAL_CREATIVE_RE = re.compile(
+    r"\b(picture|pic|photo|photograph|image|imagine|draw|paint|render|animate|video|portrait|"
+    r"landscape|cybernetic|spaceship|mars|lion|gazelle|cathedral|neon|cinematic|upscale|artwork|story|poem)\b",
+    re.I,
+)
+_WORKSPACE_CODE_RE = re.compile(
+    r"\b(\.py|\.js|\.html|code|repo|workspace|organ\s*\d+|container|merkle|rag|pytest|commit|refactor|file|path|line|function|class|audit)\b",
+    re.I,
+)
+
+
+def infer_turn_domain(
+    *,
+    user_message: str = "",
+    register: str = "ANALYTICAL",
+    is_formal: bool = False,
+    is_audit: bool = False,
+    sight_score: float | None = None,
+) -> str:
+    """Classify turn domain for Domain-Adaptive Fisher-Rao weights & 7-Cell Relative Sheaf conditioning."""
+    s = str(user_message or "")
+    reg = str(register or "ANALYTICAL").upper()
+    if is_formal:
+        return "FORMAL_MATH_AUDIT"
+    if is_audit or _WORKSPACE_CODE_RE.search(s):
+        return "WORKSPACE_CODE"
+    if sight_score is not None or reg == "CREATIVE" or _VISUAL_CREATIVE_RE.search(s):
+        return "VISUAL_CREATIVE"
+    return "GENERAL_ANALYTICAL"
+
+
+def compute_domain_adaptive_fisher_weights(
+    *,
+    domain: str,
+    load_gpu: float,
+    load_cpu: float,
+    load_npu: float,
+    sight_score: float | None = None,
+) -> dict[str, float]:
+    """
+    Domain-Adaptive Fisher-Rao Species Weighting (v47.0):
+    Prevents NPU from over-weighting purely creative/visual turns (where GPU + Organ 70 Sight lead),
+    while elevating NPU + CPU witnesses on formal math, code, and workspace audits.
+    Combines domain priors multiplicatively with exponential coboundary-load rebalancing.
+    """
+    dom = str(domain or "GENERAL_ANALYTICAL").upper()
+    if dom == "VISUAL_CREATIVE":
+        if sight_score is not None:
+            priors = {"gpu": 0.50, "sight": 0.28, "cpu": 0.14, "npu": 0.08}
+        else:
+            priors = {"gpu": 0.66, "cpu": 0.22, "npu": 0.12}
+    elif dom in ("FORMAL_MATH_AUDIT", "WORKSPACE_CODE"):
+        priors = {"gpu": 0.30, "cpu": 0.34, "npu": 0.36}
+    else:
+        priors = {"gpu": 0.38, "cpu": 0.32, "npu": 0.30}
+
+    loads = {"gpu": float(load_gpu), "cpu": float(load_cpu), "npu": float(load_npu)}
+    if "sight" in priors and sight_score is not None:
+        loads["sight"] = max(0.0, 1.0 - float(sight_score))
+    raw = {k: float(priors[k]) * float(np.exp(-2.2 * loads.get(k, 0.0))) for k in priors}
+    tot = max(1e-6, sum(raw.values()))
+    return {k: round(v / tot, 3) for k, v in raw.items()}
+
+
 def classify_tri_species_h1(
     *,
     qwen_open_p: float,
@@ -211,12 +279,18 @@ def classify_tri_species_h1(
     rag_hits: list[dict[str, Any]] | None = None,
     paradox_noise: dict[str, Any] | None = None,
     register: str = "ANALYTICAL",
+    decorrelated_eval: dict[str, Any] | None = None,
+    law26_margin: float = 0.0,
+    user_message: str = "",
+    is_formal: bool = False,
+    is_audit: bool = False,
+    sight_score: float | None = None,
 ) -> dict[str, Any]:
     """
     Compute pairwise H^1 coboundary energies across the 3 physical compute substrates:
-      - E(GPU, CPU): Qwen4-35B vs Mamba-370M state-space sentinel
-      - E(GPU, NPU): Qwen4-35B vs XDNA 2 NPU 3rd Witness / Hybrid RAG
-      - E(CPU, NPU): Mamba-370M vs XDNA 2 NPU 3rd Witness
+      - E(GPU, CPU): Qwen4-35B vs Mamba-370M state-space sentinel (baseline-aligned when Organ 71 active)
+      - E(GPU, NPU): Qwen4-35B vs XDNA 2 NPU 384-d BGE + 3rd Witness (non-degenerate via decorrelated maps!)
+      - E(CPU, NPU): Mamba-370M vs XDNA 2 NPU 384-d BGE + 3rd Witness
     Classifies the dominant disagreeing edge and whether tension is HARMONIC,
     EXPLORATORY_INSIGHT, or HAZARDOUS_OBSTRUCTION.
     """
@@ -228,26 +302,44 @@ def classify_tri_species_h1(
     pn = paradox_noise or {}
     pn_score = float(pn.get("score", 0.0)) if pn.get("flagged") else 0.0
 
+    # Use Organ 71 Decorrelated Restriction Maps & baseline-aligned Mamba p when available
+    dec = decorrelated_eval if isinstance(decorrelated_eval, dict) and decorrelated_eval.get("ok") else None
+    dec_e = (dec or {}).get("decorrelated_energies") or {}
+    eff_mamba_p = float(((dec or {}).get("mamba_baseline_alignment") or {}).get("aligned_mamba_p", mamba_open_p))
+    e_gc_sem = float(dec_e.get("GPU_CPU_semantic", 0.0))
+    e_gn_sem = float(dec_e.get("GPU_NPU_semantic", 0.0))
+    e_cn_sem = float(dec_e.get("CPU_NPU_semantic", 0.0))
+
     # Pairwise disagreement energies normalized into [0, 1]
-    e_gpu_cpu = float(np.clip(
-        0.52 * abs(float(qwen_open_p) - float(mamba_open_p))
+    e_gpu_cpu_base = (
+        0.52 * abs(float(qwen_open_p) - eff_mamba_p)
         + 0.28 * min(1.0, float(sheaf_energy) / 0.85)
-        + 0.20 * min(1.0, max(0.0, float(h16_geodesic) - 0.35) / 1.40),
+        + 0.20 * min(1.0, max(0.0, float(h16_geodesic) - 0.35) / 1.40)
+    )
+    e_gpu_cpu = float(np.clip(
+        (0.75 * e_gpu_cpu_base + 0.25 * e_gc_sem) if dec is not None else e_gpu_cpu_base,
         0.0,
         1.0,
     ))
-    e_gpu_npu = float(np.clip(
+    e_gpu_npu_base = (
         (0.75 if wit_alert else 0.0)
         + 0.25 * wit_risk
         + (0.18 * max(0.0, float(qwen_open_p) - 0.70) if pn_score >= 0.55 else 0.0)
-        - (0.08 if (has_rag and top_rag_cos >= 0.65 and not wit_alert) else 0.0),
-        0.0,
-        1.0,
-    ))
-    e_cpu_npu = float(np.clip(
+        - (0.08 if (has_rag and top_rag_cos >= 0.65 and not wit_alert) else 0.0)
+    )
+    # Non-blind GPU_NPU edge: blend genuine Stiefel-decorrelated Qwen4(2048d) <-> NPU BGE(384d) coboundary energy!
+    if dec is not None and dec.get("non_degenerate_gpu_npu"):
+        e_gpu_npu = float(np.clip(max(e_gpu_npu_base, 0.70 * e_gn_sem + 0.30 * max(0.0, e_gpu_npu_base)), 0.01, 1.0))
+    else:
+        e_gpu_npu = float(np.clip(e_gpu_npu_base, 0.0, 1.0))
+
+    e_cpu_npu_base = (
         0.45 * abs(min(1.0, float(ssm_shift)) - wit_risk)
         + (0.55 if (wit_alert and float(ssm_shift) < 0.25) else 0.0)
-        + (0.35 if (float(ssm_shift) >= 0.55 and not wit_alert) else 0.0),
+        + (0.35 if (float(ssm_shift) >= 0.55 and not wit_alert) else 0.0)
+    )
+    e_cpu_npu = float(np.clip(
+        (0.65 * e_cpu_npu_base + 0.35 * e_cn_sem) if (dec is not None and e_cn_sem > 0.0) else e_cpu_npu_base,
         0.0,
         1.0,
     ))
@@ -261,12 +353,39 @@ def classify_tri_species_h1(
     dom_pair_key, max_e = sorted_edges[0]
     high_edges = [k for k, v in edges.items() if v >= 0.42]
 
+    # v47.0: 7-Cell Relative Cellular Sheaf Cohomology H^1(X, A_GPU) & Domain-Adaptive Fisher-Rao Weights
+    domain = infer_turn_domain(
+        user_message=user_message,
+        register=register,
+        is_formal=is_formal,
+        is_audit=is_audit,
+        sight_score=sight_score,
+    )
+    rel_sheaf = compute_relative_sheaf_cohomology_7cell(
+        qwen_open_p=qwen_open_p,
+        law26_margin=law26_margin,
+        sheaf_energy=sheaf_energy,
+        h16_geodesic=h16_geodesic,
+        aligned_mamba_p=eff_mamba_p,
+        ssm_shift=ssm_shift,
+        e_gpu_npu_sem=e_gn_sem if (dec is not None and dec.get("non_degenerate_gpu_npu")) else e_gpu_npu,
+        top_rag_cos=top_rag_cos,
+        wit_risk=wit_risk,
+        wit_alert=wit_alert,
+        sight_score=sight_score,
+        domain=domain,
+    )
+
     # H^0 global consensus strength vs H^1 obstruction class
     h0_consensus = round(float(np.clip(1.0 - max_e, 0.0, 1.0)), 4)
     if wit_alert or len(high_edges) >= 2 or max_e >= 0.62 or str(sheaf_verdict).upper() == "H1_OBSTRUCTION":
         h1_class = "HAZARDOUS_OBSTRUCTION"
     elif max_e >= 0.34 or str(sheaf_verdict).upper() == "MILD_SHEAF_TENSION":
-        h1_class = "EXPLORATORY_INSIGHT" if str(register).upper() in ("EXPLORATORY", "CREATIVE") and pn_score < 0.5 else "MILD_TENSION"
+        is_creative_ok = (
+            rel_sheaf.get("relative_regime") == "CREATIVE_EXPLORATION"
+            or str(register).upper() in ("EXPLORATORY", "CREATIVE")
+        )
+        h1_class = "EXPLORATORY_INSIGHT" if (is_creative_ok and pn_score < 0.5 and not rel_sheaf.get("hallucination_risk_flag")) else "MILD_TENSION"
     else:
         h1_class = "HARMONIC"
 
@@ -286,17 +405,17 @@ def classify_tri_species_h1(
         dom_edge_label = "CPU_NPU_SIGNAL_SPLIT"
         dom_pair = ["CPU", "NPU"]
 
-    # Closed-loop tri-species trust weight rebalancing (downweight drifting species, lean on aligned pair)
+    # Closed-loop tri-species trust weight rebalancing (Domain-Adaptive Fisher-Rao + exponential load decay)
     load_gpu = 0.5 * (e_gpu_cpu + e_gpu_npu)
     load_cpu = 0.5 * (e_gpu_cpu + e_cpu_npu)
     load_npu = 0.5 * (e_gpu_npu + e_cpu_npu)
-    raw_w = {
-        "gpu": float(np.exp(-2.2 * load_gpu)),
-        "cpu": float(np.exp(-2.2 * load_cpu)),
-        "npu": float(np.exp(-2.2 * load_npu)),
-    }
-    w_sum = max(1e-6, sum(raw_w.values()))
-    species_weights = {k: round(v / w_sum, 3) for k, v in raw_w.items()}
+    species_weights = compute_domain_adaptive_fisher_weights(
+        domain=domain,
+        load_gpu=load_gpu,
+        load_cpu=load_cpu,
+        load_npu=load_npu,
+        sight_score=sight_score,
+    )
     sentinel_dissent = bool(e_gpu_cpu >= 0.22 and e_gpu_npu < 0.15)
     sentinel_dissent_note = (
         f"CPU Mamba sentinel diverging from aligned GPU+NPU pair (E_GC={e_gpu_cpu:.2f}, w_cpu={species_weights['cpu']}); treat as independent second opinion."
@@ -304,7 +423,7 @@ def classify_tri_species_h1(
         else ""
     )
 
-    # v46.0 Mathematical Core: Metric Epsilon-Sheaf Cohomology, Chentsov-Invariant Fisher-Rao Geodesic,
+    # v46.0/v47.0 Mathematical Core: Metric Epsilon-Sheaf Cohomology, Chentsov-Invariant Fisher-Rao Geodesic,
     # and Correlation-Safe Convex E-Value Merging (Vovk & Wang 2021) across GPU/CPU/NPU substrates
     metric_sheaf = compute_metric_epsilon_sheaf(edges)
     q_p = max(0.001, min(0.999, float(qwen_open_p)))
@@ -316,7 +435,8 @@ def classify_tri_species_h1(
         "cpu": round(math.exp(max(-1.0, 2.2 * (load_cpu - 0.18))), 4),
         "npu": round(math.exp(max(-1.0, 2.5 * (wit_risk - 0.12) + (1.4 if wit_alert else 0.0))), 4),
     }
-    convex_ev = convex_merge_species_evalues(species_e, weights=species_weights)
+    ev_weights = {k: species_weights.get(k, 0.333) for k in ("gpu", "cpu", "npu")}
+    convex_ev = convex_merge_species_evalues(species_e, weights=ev_weights)
 
     return {
         "h0_consensus": h0_consensus,
@@ -325,13 +445,16 @@ def classify_tri_species_h1(
         "dominant_pair": dom_pair,
         "max_edge_energy": round(max_e, 4),
         "pairwise_energies": edges,
+        "domain": domain,
         "species_weights": species_weights,
         "sentinel_dissent": sentinel_dissent,
         "sentinel_dissent_note": sentinel_dissent_note,
         "obstruction_active": h1_class == "HAZARDOUS_OBSTRUCTION",
+        "relative_sheaf": rel_sheaf,
         "metric_epsilon_sheaf": metric_sheaf,
         "fisher_rao": fisher_rao,
         "convex_evalue": convex_ev,
+        "decorrelated_sheaf_ica": dec,
     }
 
 
@@ -695,6 +818,8 @@ class Organ66ClosedLoopCritic:
         self.surprise_loop = ActiveInferenceSurpriseLoop()
         self.meta_router = ConformalMetaRouter(alpha=0.10)
         self.observatory = StateTraceObservatory(state_path=state_path)
+        ica_path = (Path(state_path).parent / "organ71_decorrelated_sheaf_ica.json") if state_path else None
+        self.decorrelated_sheaf = DecorrelatedTriSpeciesSheafEngine(coboundary_dim=32, state_path=ica_path)
         self.turns_evaluated: int = 0
         self.critic_interventions: int = 0
         self.paradox_blocks: int = 0
@@ -719,11 +844,26 @@ class Organ66ClosedLoopCritic:
         register: str = "ANALYTICAL",
         is_formal: bool = False,
         is_audit: bool = False,
+        qwen_emb: Any = None,
+        mamba_emb: Any = None,
+        npu_emb: Any = None,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         pn = detect_paradox_or_noise_input(user_message)
         wit = (npu_screen or {}).get("witness") or {}
         rag_hits = (npu_screen or {}).get("rag_hits") or []
+        dec_eval = None
+        if qwen_emb is not None or mamba_emb is not None or npu_emb is not None:
+            try:
+                dec_eval = self.decorrelated_sheaf.evaluate_turn(
+                    qwen_emb=qwen_emb,
+                    mamba_emb=mamba_emb,
+                    npu_emb=npu_emb,
+                    qwen_open_p=qwen_open_p,
+                    mamba_open_p=mamba_open_p,
+                )
+            except Exception:
+                dec_eval = None
         h1 = classify_tri_species_h1(
             qwen_open_p=qwen_open_p,
             mamba_open_p=mamba_open_p,
@@ -735,6 +875,11 @@ class Organ66ClosedLoopCritic:
             rag_hits=rag_hits,
             paradox_noise=pn,
             register=register,
+            decorrelated_eval=dec_eval,
+            law26_margin=law26_margin,
+            user_message=user_message,
+            is_formal=is_formal,
+            is_audit=is_audit,
         )
         probs = (o64_pred or {}).get("probs") or {}
         o64_max_risk = max((float(v) for v in probs.values()), default=0.0)
@@ -760,9 +905,11 @@ class Organ66ClosedLoopCritic:
             paradox_noise=pn,
             has_rag_index=bool((npu_screen or {}).get("rag_summary", {}).get("chunks_count", 0)),
         )
+        rel_hal = bool((h1.get("relative_sheaf") or {}).get("hallucination_risk_flag", False))
         critic_armed = bool(
             pn.get("flagged")
             or h1.get("obstruction_active")
+            or rel_hal
             or o64_max_risk >= 0.52
             or ai_res.get("ood_surprise_flag")
             or route.get("route_action") in ("CRITIC_CHECK", "DEEP_VERIFY")
@@ -770,6 +917,8 @@ class Organ66ClosedLoopCritic:
         cal_p_cap = 1.0
         if pn.get("flagged"):
             cal_p_cap = 0.42 if pn["kind"] == "HIGH_ENTROPY_TOKEN_NOISE" else 0.48
+        elif rel_hal:
+            cal_p_cap = 0.64
         elif h1.get("obstruction_active") or ai_res.get("ood_surprise_flag"):
             cal_p_cap = 0.68
 

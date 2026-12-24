@@ -58,9 +58,13 @@ def evaluate_gibbs_potential(
     visual_critic: dict[str, Any] | None,
     semantic_critic: dict[str, Any] | None = None,
     curvature_kappa: float = 0.28,
+    sight_score: float | None = None,
+    trajectory_jerk: float | None = None,
 ) -> dict[str, Any]:
     """
     Compute the 0-MB-VRAM Feynman-Kac Gibbs Reward Potential R(x0) for a prefix particle.
+    Optionally fuses Organ 70 Symbiote Sight semantic prompt match (Sight-Guided FK-Flow)
+    and ECCV 2026 FDS trajectory jerk penalty.
     Returns scalar reward R in [0.0, 1.0] plus full glass-box component breakdown.
     """
     vc = visual_critic or {}
@@ -87,8 +91,9 @@ def evaluate_gibbs_potential(
     sheaf_pen = 0.35 * max(0.0, h1 - 0.38)
     alias_pen = 0.50 if has_alias else 0.0
     collapse_pen = 0.85 if collapsed else 0.0
+    jerk_pen = 0.14 * max(0.0, float(trajectory_jerk) - 0.85) if trajectory_jerk is not None else 0.0
 
-    raw_r = (
+    phys_r = (
         0.34 * sharp
         + 0.24 * tex
         + 0.16 * focus
@@ -97,13 +102,21 @@ def evaluate_gibbs_potential(
         - sheaf_pen
         - alias_pen
         - collapse_pen
+        - jerk_pen
     )
+    if sight_score is not None:
+        s_clamped = max(0.0, min(1.0, float(sight_score)))
+        raw_r = 0.62 * max(0.0, phys_r) + 0.38 * s_clamped - (0.35 if collapsed else 0.0)
+    else:
+        raw_r = phys_r
     reward = round(max(0.0, min(1.0, raw_r)), 4)
     return {
         "gibbs_reward": reward,
         "curvature_kappa": round(k_val, 4),
         "straightness_score": round(straight_score, 4),
         "sheaf_penalty": round(sheaf_pen, 4),
+        "jerk_penalty": round(jerk_pen, 4),
+        "sight_score": round(float(sight_score), 3) if sight_score is not None else None,
         "collapsed": bool(collapsed),
         "aliasing": bool(has_alias),
     }

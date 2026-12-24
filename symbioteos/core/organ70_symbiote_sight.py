@@ -1,6 +1,6 @@
 """
-SymbioteOS v46.0 Core Module: Organ 70 Symbiote Sight (Local Co-Resident VLM Eyes)
-==================================================================================
+SymbioteOS v47.0 Core Module: Organ 70 Symbiote Sight (Active Foveal VLM + GRC/VCD)
+====================================================================================
 Gives SymbioteOS real semantic vision strictly locally on the ROG Flow Z13 without
 ever touching Qwen4-CORTEX-v2's locked Slot-1 (2048-d) hidden-state geometry:
   - Runs SHA-256-verified Qwen3-VL-4B-Instruct (Q4_K_M, 2.50 GB) + mmproj-Q8_0 (0.45 GB)
@@ -8,12 +8,15 @@ ever touching Qwen4-CORTEX-v2's locked Slot-1 (2048-d) hidden-state geometry:
     (~3.4 GB VRAM co-resident in 64 GB unified VRAM, lazy-loaded with 10-min idle TTL).
   - Strictly 0.0 MB Python GPU VRAM (clears HIP/CUDA/ROCR masks only in native C++ child).
   - Strictly CREATE_NO_WINDOW (0x08000000), MainWindowHandle == 0, Job Object cleanup.
-  - Powers TWO closed-loop visual capabilities:
-      1. Chat Multimodal Sight: inspect user-dropped screenshots, charts, whiteboards,
-         UI bugs, or photos and return grounded visual receipts to Qwen4 + Sheaf.
-      2. Closed-Loop Organ 69 <-> Organ 70 Visual Critic: inspect freshly rendered
-         Symbiote Imagine frames (~1.2s) to verify prompt fidelity (`prompt_match_score`),
-         describe what is ACTUALLY in the image honestly, and flag/auto-heal prompt misses!
+  - v47.0 Frontier Mathematical Upgrades (100% training-free, pure CPU NumPy):
+      1. S-BOED Active Foveal Zoom (arXiv:2605.01345 / ICML 2026): ranks candidate
+         high-res crops by Expected Information Gain to break the VLM perceptual
+         bandwidth bottleneck on dense UI screenshots, charts, code, and tiny text.
+      2. Geometric Risk Control (GRC) & Visual Contrastive Grounding (arXiv:2603.19790):
+         contrasts clean image v against heavily blurred counterfactual v' to certify
+         `GRC_SIGHT_CERTIFIED` vs `PRIOR_HALLUCINATION_WARNING` under conformal gating.
+      3. Closed-Loop Organ 69 <-> Organ 70 Visual Critic: verifies Imagine renders
+         (~2.4s fast pass, conformal-gated foveal+GRC on uncertain [0.45, 0.78] renders).
 
 Strictly zero pickle weights (.gguf only). Strictly zero AI dashes.
 """
@@ -32,6 +35,14 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from symbioteos.core.vision_foveal_grc import (
+    compute_visual_grounding_vcd,
+    encode_rgb_to_data_url,
+    load_rgb_image,
+    make_counterfactual_degraded_rgb,
+    select_foveal_crops_eig,
+    should_trigger_foveal_or_grc,
+)
 from symbioteos.local_security import (
     attach_kill_on_close_job,
     close_job_handle,
@@ -69,6 +80,25 @@ def _native_gpu_child_env() -> dict[str, str]:
     return env
 
 
+_ABSTRACT_MOOD_RE = re.compile(
+    r"\b(nightmare|dream|horror|scary|terror|dread|fear|eerie|creepy|haunting|surreal|"
+    r"chaos|loneliness|melancholy|hope|destiny|madness|anxiety|abstract|utopia|dystopia|"
+    r"emotion|feeling|mood|vibe|soul|eternity|infinity)\b",
+    re.I,
+)
+_CONCRETE_OBJECT_RE = re.compile(
+    r"\b(spaceship|spacecraft|rocket|car|supercar|cat|dog|owl|troll|dragon|person|woman|man|"
+    r"astronaut|robot|city|mountain|castle|ocean|planet|mars|tree|forest|sword|guitar|bridge|"
+    r"house|building|train|plane|ship|bird|wolf|lion|skull|monster|ghost|demon|alien)\b",
+    re.I,
+)
+
+
+def _is_abstract_mood_prompt(prompt: str) -> bool:
+    p = str(prompt or "").strip()
+    return bool(_ABSTRACT_MOOD_RE.search(p) and not _CONCRETE_OBJECT_RE.search(p))
+
+
 class Organ70SymbioteSight:
     """Dedicated co-resident local VLM sight organ (Port 18794, 0.0 MB Python VRAM)."""
 
@@ -97,6 +127,9 @@ class Organ70SymbioteSight:
         self.inspections_total: int = 0
         self.imagine_audits_total: int = 0
         self.heals_recommended_total: int = 0
+        self.foveal_zooms_total: int = 0
+        self.grc_checks_total: int = 0
+        self.prior_warnings_total: int = 0
         self.last_inspect_ms: float = 0.0
         self.last_observation: dict[str, Any] | None = None
 
@@ -272,8 +305,14 @@ class Organ70SymbioteSight:
         image_path: Path | None = None,
         image_b64: str | None = None,
         question: str = "Describe exactly what is visible in this image: main subject, setting, notable text/numbers, lighting, and any visual artifacts. Be strictly factual and concise.",
+        force_foveal: bool = False,
+        strict_grc: bool = False,
+        max_foveal_crops: int = 1,
     ) -> dict[str, Any]:
-        """Inspect any image (screenshot, chart, photo, render) via local Qwen3-VL-4B."""
+        """
+        Inspect any image (screenshot, chart, photo, render) via local Qwen3-VL-4B with
+        Conformal-Gated S-BOED Active Foveal Zoom and GRC/VCD Counterfactual Grounding.
+        """
         t0 = time.perf_counter()
         if not self.ensure_warm():
             return {
@@ -284,12 +323,97 @@ class Organ70SymbioteSight:
             }
         try:
             data_url, img_sha = self._encode_image_data_url(image_path=image_path, image_b64=image_b64)
+            rgb = load_rgb_image(image_path=image_path, image_b64=image_b64, max_side=1280)
+            foveal_plan = (
+                select_foveal_crops_eig(rgb, question=question, max_crops=max_foveal_crops)
+                if rgb is not None
+                else None
+            )
+            bw_score = float((foveal_plan or {}).get("bandwidth_bottleneck_score", 0.0))
+            gate = should_trigger_foveal_or_grc(
+                bandwidth_bottleneck_score=bw_score,
+                question=question,
+                mode="inspect",
+                force_foveal=force_foveal,
+                strict_grc=strict_grc,
+            )
+
             sys_p = (
                 "You are Organ 70 (Symbiote Sight), a strictly factual local vision sensor. "
                 "Report ONLY what is literally visible in the image pixels. Never guess or invent hidden context. "
                 "Keep responses concise (2-5 sentences), zero em-dashes."
             )
-            obs = self._chat_vlm(data_url, sys_p, question, max_tokens=260, temperature=0.15)
+            obs_global = self._chat_vlm(data_url, sys_p, question, max_tokens=260, temperature=0.15)
+            obs_final = obs_global
+
+            # Pass 2 (Conformal-Gated): S-BOED Active Foveal Zoom on top EIG crop
+            foveal_meta: dict[str, Any] = {
+                "used": False,
+                "bandwidth_bottleneck_score": round(bw_score, 4),
+                "crops": [],
+                "foveal_observation": "",
+            }
+            foveal_obs = ""
+            if gate["run_foveal"] and foveal_plan and foveal_plan.get("crops"):
+                top_crop = foveal_plan["crops"][0]
+                crop_url = encode_rgb_to_data_url(top_crop["rgb"])
+                fov_q = (
+                    f"This is a native-resolution zoomed foveal crop (box {top_crop['norm_box']}) "
+                    f"selected by high information density. Read ONLY exact visible text, numbers, "
+                    f"labels, UI telemetry, or fine physical details in this patch. "
+                    f"User question: {str(question or '')[:180]}. Be strictly literal (1-3 sentences)."
+                )
+                foveal_obs = self._chat_vlm(crop_url, sys_p, fov_q, max_tokens=180, temperature=0.1)
+                self.foveal_zooms_total += 1
+                foveal_meta = {
+                    "used": True,
+                    "bandwidth_bottleneck_score": round(bw_score, 4),
+                    "crops": [
+                        {
+                            "index": c["index"],
+                            "eig": c["eig"],
+                            "norm_box": c["norm_box"],
+                            "pixel_box": c["pixel_box"],
+                            "crop_size": c["crop_size"],
+                            "text_density": c["text_density"],
+                        }
+                        for c in foveal_plan["crops"]
+                    ],
+                    "foveal_observation": foveal_obs,
+                }
+                if foveal_obs and foveal_obs.lower() not in obs_global.lower():
+                    obs_final = f"{obs_global} Foveal zoom detail: {foveal_obs}"
+
+            # Pass 3 (Conformal-Gated): GRC / VCD Counterfactual Degraded Grounding Check (v')
+            grc_meta: dict[str, Any] = {
+                "used": False,
+                "certificate": "FAST_PASS_SKIPPED",
+                "g_vcd": None,
+            }
+            if gate["run_grc"] and rgb is not None:
+                deg_rgb = make_counterfactual_degraded_rgb(rgb, downsample_factor=12, blur_passes=3)
+                deg_url = encode_rgb_to_data_url(deg_rgb)
+                deg_sys = (
+                    "You are a strictly honest pixel-only vision verifier. "
+                    "Report ONLY details that are genuinely legible in this image. "
+                    "If text, numbers, or fine details are blurry or unreadable, say explicitly that they are unreadable. "
+                    "Never guess from context. Zero em-dashes."
+                )
+                deg_obs = self._chat_vlm(deg_url, deg_sys, question, max_tokens=150, temperature=0.1)
+                vcd = compute_visual_grounding_vcd(
+                    clean_text=obs_global,
+                    degraded_text=deg_obs,
+                    foveal_text=foveal_obs,
+                )
+                self.grc_checks_total += 1
+                if vcd["certificate"] == "PRIOR_HALLUCINATION_WARNING":
+                    self.prior_warnings_total += 1
+                grc_meta = {
+                    "used": True,
+                    **vcd,
+                    "degraded_preview_note": deg_obs[:180],
+                }
+
             ms = round((time.perf_counter() - t0) * 1000.0, 1)
             self.inspections_total += 1
             self.last_inspect_ms = ms
@@ -299,7 +423,11 @@ class Organ70SymbioteSight:
                 "organ": "Organ70_SymbioteSight",
                 "model": "Qwen3-VL-4B-Instruct-Q4_K_M",
                 "image_sha16": img_sha,
-                "observed_scene": obs,
+                "observed_scene": obs_final,
+                "global_observation": obs_global,
+                "foveal_zoom": foveal_meta,
+                "grc": grc_meta,
+                "conformal_gate": gate,
                 "elapsed_ms": ms,
                 "gpu_vram_mb_python": 0.0,
                 "slot1_geometry_untouched": True,
@@ -319,24 +447,35 @@ class Organ70SymbioteSight:
         *,
         image_path: Path,
         user_prompt: str,
+        strict_grc: bool = False,
     ) -> dict[str, Any]:
         """
         Closed-loop Organ 69 <-> Organ 70 Semantic Visual Verification:
         Literally inspects the rendered pixels to score prompt match [0..1], describe what
         actually rendered, list visible defects, and propose a clean corrective prompt if missed!
+        Under v47.0 Conformal Gating, routine clear renders stay 1 pass (~2.4s), while uncertain
+        scores in [0.45, 0.78] (or strict_grc=True) run S-BOED Foveal Zoom + GRC/VCD verification.
         """
         t0 = time.perf_counter()
         if not self.ensure_warm():
             return {"ok": False, "skipped": True, "reason": self.status_detail}
         try:
             data_url, img_sha = self._encode_image_data_url(image_path=image_path)
+            is_abstract = _is_abstract_mood_prompt(user_prompt)
+            abstract_note = (
+                " IMPORTANT: The requested prompt is an ABSTRACT / MOOD / SURREAL concept (no single mandatory literal object). "
+                "If the image delivers eerie, haunting, dark, symbolic, or atmospheric visuals fitting that mood, score 0.72 to 0.92 and do NOT mark subject_missing!"
+                if is_abstract
+                else ""
+            )
             sys_p = (
                 "You are Organ 70, a fair and strictly factual visual auditor. "
                 "Step 1: Look at the pixels and write `observed_scene` (1-2 literal sentences describing ONLY what is actually visible). "
                 "Step 2: Compare `observed_scene` against the Requested prompt and assign `prompt_match_score` (0.0 to 1.0): "
                 "use 0.80 to 1.00 if the main requested subject and setting are clearly present (synonyms like rocket/spaceship or red planet/Mars count as full matches!); "
                 "use 0.65 to 0.79 if mostly right with minor flaws; "
-                "use 0.00 to 0.60 ONLY if the main requested subject is missing, obscured, or replaced by the wrong scene. "
+                "use 0.00 to 0.60 ONLY if the main requested subject is missing, obscured, or replaced by an unrelated scene."
+                f"{abstract_note} "
                 "Step 3: Output `defects` as an empty array [] whenever score >= 0.70, else 1-2 short factual flaws. "
                 "Step 4: Output `corrective_prompt` as an empty string \"\" whenever score >= 0.65; ONLY when score < 0.65, "
                 "write a fresh 25-word concrete prompt depicting the user's requested subject clearly WITHOUT repeating any mistake from the bad image. "
@@ -356,11 +495,66 @@ class Organ70SymbioteSight:
             observed = str(parsed.get("observed_scene") or raw[:260]).strip()
             defects = [str(d)[:64] for d in (parsed.get("defects") or []) if str(d).strip()]
             corr = str(parsed.get("corrective_prompt") or "").strip()
-            missing_subj = any(
+
+            # Conformal-Gated S-BOED Foveal Zoom + GRC/VCD only on uncertain band [0.45, 0.78] or strict_grc
+            foveal_meta: dict[str, Any] = {"used": False, "crops": [], "foveal_observation": ""}
+            grc_meta: dict[str, Any] = {"used": False, "certificate": "FAST_PASS_CLEAR", "g_vcd": None}
+            gate = should_trigger_foveal_or_grc(
+                bandwidth_bottleneck_score=0.0,
+                question=user_prompt,
+                pass1_match_score=score,
+                mode="imagine_audit",
+                strict_grc=strict_grc,
+            )
+            if gate["run_foveal"] or gate["run_grc"]:
+                rgb = load_rgb_image(image_path=image_path, max_side=1024)
+                if rgb is not None:
+                    fov_obs = ""
+                    if gate["run_foveal"]:
+                        fplan = select_foveal_crops_eig(rgb, question=user_prompt, max_crops=1)
+                        if fplan.get("crops"):
+                            tc = fplan["crops"][0]
+                            crop_url = encode_rgb_to_data_url(tc["rgb"])
+                            fov_obs = self._chat_vlm(
+                                crop_url,
+                                "You are Organ 70 inspecting a high-res zoomed crop. State strictly what subject details, text, or defects appear here in 1-2 short sentences. Zero em-dashes.",
+                                f"Verify details for prompt: {str(user_prompt or '')[:160]}",
+                                max_tokens=120,
+                                temperature=0.1,
+                            )
+                            self.foveal_zooms_total += 1
+                            foveal_meta = {
+                                "used": True,
+                                "crops": [{"eig": tc["eig"], "norm_box": tc["norm_box"], "crop_size": tc["crop_size"]}],
+                                "foveal_observation": fov_obs,
+                            }
+                    if gate["run_grc"]:
+                        deg_rgb = make_counterfactual_degraded_rgb(rgb, downsample_factor=12, blur_passes=3)
+                        deg_url = encode_rgb_to_data_url(deg_rgb)
+                        deg_obs = self._chat_vlm(
+                            deg_url,
+                            "Report ONLY what is actually legible in this image. If fine details are blurred or unreadable, state they are unreadable. Zero em-dashes.",
+                            f"What is clearly visible for prompt: {str(user_prompt or '')[:140]}",
+                            max_tokens=100,
+                            temperature=0.1,
+                        )
+                        vcd = compute_visual_grounding_vcd(
+                            clean_text=observed,
+                            degraded_text=deg_obs,
+                            foveal_text=fov_obs,
+                        )
+                        self.grc_checks_total += 1
+                        if vcd["certificate"] == "PRIOR_HALLUCINATION_WARNING":
+                            self.prior_warnings_total += 1
+                            if "prior_hallucination_risk" not in defects:
+                                defects.append("prior_hallucination_risk")
+                        grc_meta = {"used": True, **vcd}
+
+            missing_subj = (not is_abstract) and any(
                 re.search(r"\b(?:no\s+visible|missing|not\s+visible|absent|subject_missing|bokeh_only)\b", d, re.I)
                 for d in defects
             )
-            needs_heal = bool(score < 0.65 or (missing_subj and score <= 0.68))
+            needs_heal = bool((score < 0.55 if is_abstract else score < 0.65) or (missing_subj and score <= 0.68))
             if needs_heal:
                 try:
                     from symbioteos.imagine_engine.router import verify_director_subject_lock
@@ -386,6 +580,9 @@ class Organ70SymbioteSight:
                 "defects": defects,
                 "needs_heal": needs_heal,
                 "corrective_prompt": corr if needs_heal else "",
+                "foveal_zoom": foveal_meta,
+                "grc": grc_meta,
+                "conformal_gate": gate,
                 "elapsed_ms": ms,
                 "gpu_vram_mb_python": 0.0,
             }
@@ -393,6 +590,82 @@ class Organ70SymbioteSight:
             return out
         except Exception as exc:
             return {"ok": False, "error": str(exc)[:180], "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1)}
+
+    def analyze_recent_gallery(
+        self,
+        *,
+        media_dir: Path,
+        gallery_items: list[dict[str, Any]],
+        user_question: str,
+        max_images: int = 3,
+    ) -> dict[str, Any]:
+        """
+        Inspect the 1-3 most recent session renders via Organ 70 Symbiote Sight so natural
+        follow-ups like 'analyze the pictures' or 'compare the images we just made' are
+        grounded directly in real pixels instead of claiming blindness!
+        """
+        t0 = time.perf_counter()
+        imgs = [
+            it for it in (gallery_items or [])
+            if isinstance(it, dict) and str(it.get("kind", "image")) in ("image", "edit", "upscale") and it.get("filename")
+        ][:max(1, int(max_images))]
+        if not imgs:
+            return {"ok": False, "error": "No recent generated images found in the local gallery."}
+
+        reports: list[dict[str, Any]] = []
+        for idx, it in enumerate(imgs, start=1):
+            fn = str(it.get("filename"))
+            ip = Path(media_dir) / fn
+            if not ip.is_file():
+                continue
+            cached = it.get("organ70_sight") if isinstance(it.get("organ70_sight"), dict) else None
+            if cached is None and it.get("id"):
+                try:
+                    pp = Path(media_dir) / f"{it['id']}.provenance.json"
+                    if pp.is_file():
+                        pd = json.loads(pp.read_text(encoding="utf-8"))
+                        if isinstance(pd.get("organ70_sight"), dict):
+                            cached = pd["organ70_sight"]
+                except Exception:
+                    pass
+            obs_text = str((cached or {}).get("observed_scene") or "").strip()
+            p_match = (cached or {}).get("prompt_match_score")
+            # Always run a focused live Organ 70 pixel read if no cached observation exists or user asks a specific visual question
+            wants_deep_read = len(str(user_question or "").split()) >= 5 or not obs_text
+            if wants_deep_read and self.weights_ready():
+                live_q = (
+                    f"Image #{idx} (prompt was '{str(it.get('raw_prompt') or '')[:120]}'). "
+                    f"User asks: {str(user_question or 'analyze composition, lighting, fidelity, and flaws')[:200]}. "
+                    "Describe strictly what is literally visible in the pixels, strengths, and any visual artifacts in 2-3 concise sentences."
+                )
+                sres = self.see_image(image_path=ip, question=live_q)
+                if sres.get("ok"):
+                    obs_text = str(sres.get("observed_scene") or obs_text)
+            vc = it.get("visual_critic") if isinstance(it.get("visual_critic"), dict) else {}
+            reports.append({
+                "index": idx,
+                "filename": fn,
+                "raw_prompt": str(it.get("raw_prompt") or "")[:140],
+                "pack_id": str(it.get("pack_id") or ""),
+                "size": f"{it.get('width', '?')}x{it.get('height', '?')}",
+                "total_s": round(float(it.get("total_ms") or 0.0) / 1000.0, 2),
+                "quality_score": vc.get("quality_score"),
+                "sharpness": vc.get("sharpness"),
+                "h1_vis": vc.get("sheaf_h1_vis"),
+                "prompt_match_score": p_match,
+                "observed_scene": obs_text or "(pixel read unavailable)",
+            })
+
+        if not reports:
+            return {"ok": False, "error": "Recent image files were not readable on disk."}
+        return {
+            "ok": True,
+            "organ": "Organ70_SymbioteSight",
+            "images_analyzed": len(reports),
+            "reports": reports,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            "gpu_vram_mb_python": 0.0,
+        }
 
     def status_snapshot(self) -> dict[str, Any]:
         return {
@@ -406,6 +679,10 @@ class Organ70SymbioteSight:
             "inspections_total": self.inspections_total,
             "imagine_audits_total": self.imagine_audits_total,
             "heals_recommended_total": self.heals_recommended_total,
+            "foveal_zooms_total": self.foveal_zooms_total,
+            "grc_checks_total": self.grc_checks_total,
+            "prior_warnings_total": self.prior_warnings_total,
+            "capabilities": ["S-BOED_Active_Foveal_Zoom", "GRC_VCD_Counterfactual", "Conformal_Gated"],
             "last_inspect_ms": self.last_inspect_ms,
             "gpu_vram_mb_python": 0.0,
             "slot1_geometry_untouched": True,

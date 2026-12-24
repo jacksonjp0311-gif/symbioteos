@@ -69,6 +69,8 @@ _STEP_RE = re.compile(r"(\d+)\s*/\s*(\d+)")
 ASPECT_PRESETS: dict[str, tuple[int, int]] = {
     "draft_sq": (512, 512),
     "fast_sq": (768, 768),
+    "fast_wide": (896, 512),
+    "fast_tall": (512, 896),
     "1:1": (1024, 1024),
     "16:9": (1280, 720),
     "9:16": (720, 1280),
@@ -750,6 +752,8 @@ class ImagineEngine:
         fk_steering_meta: dict[str, Any] | None = None
         canvasdrift_meta: dict[str, Any] | None = None
         auto_reseeded_from: int | None = None
+        flow_jerk_max: float = 0.0
+        flow_divergence_events: int = 0
         vid_tae_path = self.registry.find_tae_model("wan22") if want_vid_tae_fast else None
 
         try:
@@ -856,6 +860,25 @@ class ImagineEngine:
                 if not particles:
                     yield {"event": "error", "error": "Feynman-Kac SMC produced no particles."}
                     return
+                # v47.0 Sight-Guided Feynman-Kac-Flow: score top-2 candidate particles with Organ 70 Symbiote Sight
+                # when available so Boltzmann resampling incorporates true semantic prompt fidelity!
+                sight_scorer = getattr(self.host, "score_image_sight", None)
+                if callable(sight_scorer) and req.get("fk_sight_guided", True) and len(particles) >= 2:
+                    pre_ranked = sorted(particles, key=lambda x: float(x.get("gibbs_reward", 0.0)), reverse=True)
+                    for cand in pre_ranked[:2]:
+                        cp = safe_resolve_under(self.media_dir, str(cand["filename"]))
+                        if cp.is_file():
+                            sres = sight_scorer(cp, raw_prompt)
+                            if isinstance(sres, dict) and sres.get("ok"):
+                                s_match = float(sres.get("prompt_match_score", 0.7))
+                                new_g = evaluate_gibbs_potential(
+                                    visual_critic=cand.get("visual_critic"),
+                                    semantic_critic=cand.get("semantic_critic"),
+                                    curvature_kappa=float(cand.get("curvature_kappa", 0.28)),
+                                    sight_score=s_match,
+                                )
+                                cand.update(new_g)
+                                cand["sight_observed"] = str(sres.get("observed_scene") or "")[:160]
                 fk_res = boltzmann_resample_particles(particles, beta=8.0)
                 win_p = fk_res["winner"]
                 seed = int(win_p["seed"])
@@ -1321,6 +1344,7 @@ class ImagineEngine:
                 for attempt_idx in range(2):
                     cur_seed = seed if attempt_idx == 0 else ((seed + 1337) % 2_147_483_000)
                     prev_lum = None
+                    prev_prev_lum = None
                     need_reseed = False
                     for aev in srv.stream_async_img_gen(
                         prompt=hot_prompt,
@@ -1362,12 +1386,21 @@ class ImagineEngine:
                                 step_c = analyze_preview_step_fast(
                                     raw_pv,
                                     prev_lum=prev_lum,
+                                    prev_prev_lum=prev_prev_lum,
                                     stage=f"step_{aev.get('step', 0)}",
                                     ffmpeg_path=self.registry.find_binary("ffmpeg.exe"),
                                 )
-                                prev_lum = step_c.pop("lum_grid", prev_lum)
+                                new_lum = step_c.pop("lum_grid", prev_lum)
+                                prev_prev_lum = prev_lum
+                                prev_lum = new_lum
                                 aev["critic"] = step_c
                                 aev["delta_k"] = step_c.get("delta_k")
+                                aev["trajectory_jerk"] = step_c.get("trajectory_jerk")
+                                aev["flow_divergence_flag"] = bool(step_c.get("flow_divergence_flag", False))
+                                if step_c.get("trajectory_jerk") is not None:
+                                    flow_jerk_max = max(flow_jerk_max, float(step_c["trajectory_jerk"]))
+                                if step_c.get("flow_divergence_flag"):
+                                    flow_divergence_events += 1
                                 if attempt_idx == 0 and int(aev.get("step") or 0) >= 2 and step_c.get("should_abort"):
                                     need_reseed = True
                                     auto_reseeded_from = seed
@@ -1693,6 +1726,8 @@ class ImagineEngine:
             "fk_steering": fk_steering_meta,
             "canvasdrift": canvasdrift_meta,
             "auto_reseeded_from": auto_reseeded_from,
+            "flow_jerk_max": round(flow_jerk_max, 4),
+            "flow_divergence_events": flow_divergence_events,
             "bandit_recommendation": bandit_rec,
             "grid_candidates": grid_candidates_meta,
             "width": width,

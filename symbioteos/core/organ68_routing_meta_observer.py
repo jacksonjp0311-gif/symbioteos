@@ -190,7 +190,7 @@ class Organ68RoutingMetaObserver:
                 "why": f"Suppressed (draft passed all 6 invariants; H^0={h0:.2f}, S={ai_surprise:.2f})",
             })
 
-        # 5. Record Law 39 Inquiry Posture
+        # 5. Record Law 39 Inquiry Posture & Organ 71 7-Cell Relative Sheaf / Split-Sign ICA Concepts
         if law39_suppressed_hop0:
             suppressed.append({
                 "organ": "Law39_IntentClarify",
@@ -201,6 +201,38 @@ class Organ68RoutingMetaObserver:
                 "organ": "Organ60_Law39Inquiry",
                 "why": f"Posture {law39_action} active",
                 "status": law39_action,
+            })
+
+        rel_sheaf = (typed_h1 or {}).get("relative_sheaf") or {}
+        dec_ica = ((typed_h1 or {}).get("decorrelated_sheaf_ica") or {}).get("ica_microscope") or {}
+        gc_bilin = dec_ica.get("bilinear_gpu_cpu") or {}
+        gn_bilin = dec_ica.get("bilinear_gpu_npu") or {}
+        top_named_conflicts = [
+            p.get("named_pair") or p.get("pair")
+            for p in ((gc_bilin.get("top_conflicts") or [])[:2] + (gn_bilin.get("top_conflicts") or [])[:1])
+            if isinstance(p, dict)
+        ]
+        top_named_harmonics = [
+            p.get("named_pair") or p.get("pair")
+            for p in ((gc_bilin.get("top_harmonics") or [])[:2] + (gn_bilin.get("top_harmonics") or [])[:1])
+            if isinstance(p, dict)
+        ]
+        if rel_sheaf:
+            reg_rel = str(rel_sheaf.get("relative_regime", "HARMONIC_GROUNDED"))
+            e_rel = float(rel_sheaf.get("e_rel_ratio", 0.0))
+            pair_note = (
+                f" | Conflicts: {', '.join(top_named_conflicts[:2])}"
+                if top_named_conflicts
+                else (f" | Harmonics: {', '.join(top_named_harmonics[:2])}" if top_named_harmonics else "")
+            )
+            fired.append({
+                "organ": "Organ71_RelativeSheaf_ICA",
+                "why": (
+                    f"7-Cell H^1(X, A_GPU)={reg_rel} (E_rel={e_rel:.2f}, "
+                    f"E_int={rel_sheaf.get('e_internal_gpu', 0):.3f}, E_cross={rel_sheaf.get('e_cross_boundary', 0):.3f}, "
+                    f"dom={rel_sheaf.get('domain', 'GEN')}){pair_note}"
+                ),
+                "status": "WARN" if rel_sheaf.get("hallucination_risk_flag") else "ACTIVE",
             })
 
         # 6. Provenance classification (Organ-Verified vs RAG-Grounded vs Training Memory)
@@ -282,18 +314,22 @@ class Organ68RoutingMetaObserver:
         sw = (typed_h1 or {}).get("species_weights") or {"gpu": 0.333, "cpu": 0.333, "npu": 0.333}
         sd_flag = bool((typed_h1 or {}).get("sentinel_dissent", False))
         sd_note = str((typed_h1 or {}).get("sentinel_dissent_note", ""))
+        rel_lbl = str(rel_sheaf.get("relative_regime", "HARMONIC_GROUNDED")) if rel_sheaf else "HARMONIC_GROUNDED"
         flow_ribbon = {
             "h0": h0,
             "h1_class": str((typed_h1 or {}).get("h1_class", "HARMONIC")),
+            "relative_regime": rel_lbl,
+            "e_rel_ratio": float(rel_sheaf.get("e_rel_ratio", 0.0)) if rel_sheaf else 0.0,
+            "domain": str((typed_h1 or {}).get("domain", "GENERAL_ANALYTICAL")),
             "dominant_edge": str((typed_h1 or {}).get("dominant_edge", "NONE")),
             "e_pairs": {"GPU_CPU": e_gc, "GPU_NPU": e_gn, "CPU_NPU": e_cn},
             "species_weights": sw,
             "sentinel_dissent": sd_flag,
             "sentinel_dissent_note": sd_note,
             "tooltip": (
-                f"Sheaf {typed_h1.get('h1_class', 'HARMONIC')} (H^0={h0:.2f}) | "
+                f"Sheaf {typed_h1.get('h1_class', 'HARMONIC')} / {rel_lbl} (H^0={h0:.2f}) | "
                 f"GPU-CPU={e_gc:.2f} · GPU-NPU={e_gn:.2f} · CPU-NPU={e_cn:.2f} | "
-                f"Weights G={sw.get('gpu', 0.33)}/C={sw.get('cpu', 0.33)}/N={sw.get('npu', 0.33)} | "
+                f"Weights G={sw.get('gpu', 0.33)}/C={sw.get('cpu', 0.33)}/N={sw.get('npu', 0.33)} ({(typed_h1 or {}).get('domain', 'GEN')}) | "
                 f"Route={conformal_route} · Law38={hyst['posture']}"
             ),
         }
@@ -308,6 +344,11 @@ class Organ68RoutingMetaObserver:
             "provenance": provenance,
             "calibration_dial": cal_dial,
             "flow_ribbon": flow_ribbon,
+            "relative_sheaf": rel_sheaf or None,
+            "ica_concept_pairs": {
+                "top_conflicts": top_named_conflicts,
+                "top_harmonics": top_named_harmonics,
+            },
             "drift_alert": drift_alert,
             "routing_efficiency": eff_score,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),

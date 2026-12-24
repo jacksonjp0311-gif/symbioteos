@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "46.0.0"
-description = "SymbioteOS v46.0: Awakened Sight (Organ 70 Qwen3-VL-4B), Stratum Isotonic Calibration, Metric Epsilon-Sheaf, Fisher-Rao Geodesic, Organ 47 Prose-Citation Guard, Imagine v4.0 Cybernetic Photonics & Compounding H_0 Sleep Memory."
+version = "47.0.0"
+description = "SymbioteOS v47.0: Foveal Sight (Organ 70 v2 S-BOED + GRC/VCD), 7-Cell Relative Cellular Sheaf H^1(X, A_GPU) & Named Split-Sign ICA (Organ 71), Exact Nyquist Period-2 Photonics & Sight-Guided FK-Flow (Organ 69 v4.5), Stratum Isotonic Calibration & Compounding H_0 Sleep Memory."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

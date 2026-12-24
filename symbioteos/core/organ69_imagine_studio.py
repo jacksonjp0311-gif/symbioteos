@@ -120,6 +120,19 @@ class SymbioteEngineHostAdapter:
                 pass
         return {"recorded": False}
 
+    def score_image_sight(self, image_path: Path, prompt: str) -> dict[str, Any] | None:
+        """Optional semantic Organ 70 Symbiote Sight scorer for Sight-Guided Feynman-Kac-Flow."""
+        sight = getattr(self.engine, "organ70_sight", None)
+        if sight is None or not hasattr(sight, "weights_ready") or not sight.weights_ready():
+            return None
+        try:
+            res = sight.verify_generated_image(image_path=Path(image_path), user_prompt=str(prompt or ""))
+            if isinstance(res, dict) and res.get("ok"):
+                return res
+        except Exception:
+            pass
+        return None
+
 
 class Organ69ImagineStudio:
     """Organ 69 facade exposing Symbiote Imagine both to HTTP/Studio and Chat-in-Flow."""
@@ -193,21 +206,24 @@ class Organ69ImagineStudio:
             if m_edit:
                 return {"mode": "edit", "prompt": raw, "aspect": Organ69ImagineStudio._infer_aspect(raw, "edit")}
 
-        # 4. Natural image / picture / graphic / artwork / illustration creation
+        # 4. Natural image / picture / graphic / artwork / illustration creation (typo- & duplicate-article tolerant!)
         m_img = re.match(
-            r"^(?:please\s+|can you\s+|could you\s+|hey\s+|go ahead and\s+)?(?:make|create|generate|draw|paint|render|design|produce|craft|show|give)\s+(?:me\s+)?(?:a|an|some)?\s*(?:[\w-]+\s+){0,3}(?:picture|pic|photo|photograph|image|graphic|artwork|art|illustration|poster|wallpaper|portrait|scene|visual|concept\s+art|logo|icon|banner|card)\s+(?:of|showing|with|depicting|about|featuring|for|saying|reading|titled)\s+(.+)$",
+            r"^(?:please\s+|can you\s+|could you\s+|hey\s+|go ahead and\s+)?(?:make|create|generate|draw|paint|render|design|produce|craft|show|give)\s+"
+            r"(?:me\s+)?(?:(?:a|an|some)\s+){0,2}(?:[\w-]+\s+){0,3}"
+            r"(?:picture|pic|photo|photograph|image|imagine|graphic|artwork|art|illustration|poster|wallpaper|portrait|scene|visual|concept\s+art|logo|icon|banner|card)\s+"
+            r"(?:(?:of|showing|with|depicting|about|featuring|for|saying|reading|titled|where)\s+|(?:a|an)\s+(?:(?:a|an)\s+)?)(.+)$",
             raw,
             re.I | re.S,
         )
         if m_img:
-            pi = m_img.group(1).strip()
+            pi = re.sub(r"^(?:a|an)\s+(?=(?:a|an)\s+)", "", m_img.group(1).strip(), flags=re.I)
             # Keep numeric data charts/bar plots routed to Organ38_ChartPlotter
             if re.search(r"\b(?:bar chart|line chart|pie chart|scatter plot|histogram|heatmap|flowchart|architecture diagram)\b", low):
                 return None
             return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
 
         m_draw = re.match(
-            r"^(?:please\s+|can you\s+|could you\s+)?(?:draw|paint|illustrate|visualize|imagine)\s+(?:me\s+)?(?:a|an|the)\s+(.+)$",
+            r"^(?:please\s+|can you\s+|could you\s+)?(?:draw|paint|illustrate|visualize|imagine)\s+(?:me\s+)?(?:(?:a|an|the)\s+){1,2}(.+)$",
             raw,
             re.I | re.S,
         )
@@ -217,7 +233,7 @@ class Organ69ImagineStudio:
 
         # 5. Conversational follow-up image request ("now a pic where...", "another picture of...")
         m_now = re.match(
-            r"^(?:now\s+|next\s+|how about\s+|another\s+)(?:a|an)?\s*(?:pic|picture|photo|image|graphic|shot|render)\s+(?:of|where|with|showing)\s+(.+)$",
+            r"^(?:now\s+|next\s+|how about\s+|another\s+)(?:(?:a|an)\s+)?(?:pic|picture|photo|image|imagine|graphic|shot|render)\s+(?:of|where|with|showing)\s+(.+)$",
             raw,
             re.I | re.S,
         )
@@ -230,6 +246,7 @@ class Organ69ImagineStudio:
     @staticmethod
     def _infer_aspect(text: str, mode: str) -> str:
         low = str(text or "").lower()
+        wants_hires = any(k in low for k in ("1024", "1280", "high res", "high-res", "hd", "4k", "print", "full res"))
         if mode in ("video", "i2v", "t2v", "animate", "cinema"):
             if any(k in low for k in ("vertical", "portrait", "9:16", "phone", "tiktok", "reel")):
                 return "9:16"
@@ -237,16 +254,16 @@ class Organ69ImagineStudio:
                 return "1:1"
             return "16:9"
         if any(k in low for k in ("wide", "widescreen", "landscape", "16:9", "banner", "wallpaper", "desktop")):
-            return "16:9"
+            return "16:9" if wants_hires else "fast_wide"
         if any(k in low for k in ("ultrawide", "21:9", "cinemascope")):
             return "21:9"
         if any(k in low for k in ("vertical", "portrait", "9:16", "phone")):
-            return "9:16"
+            return "9:16" if wants_hires else "fast_tall"
         if any(k in low for k in ("draft", "quick", "512", "fast preview")):
             return "draft_sq"
-        if any(k in low for k in ("1024", "high res", "high-res", "hd", "4k", "print")):
+        if wants_hires:
             return "1:1"
-        # Fast crisp 768x768 default in Chat-in-Flow (~10s hot on Radeon 8060S, 1-click 2x upscale to 1536px!)
+        # Fast crisp 768x768 default in Chat-in-Flow (~15-18s on Z-Image-6B, ~6-8s on FLUX.2-4B, 1-click 2x upscale!)
         return "fast_sq"
 
     @staticmethod
@@ -294,6 +311,17 @@ class Organ69ImagineStudio:
             res = sight.verify_generated_image(image_path=img_p, user_prompt=user_prompt)
             if isinstance(res, dict) and res.get("ok"):
                 asset["organ70_sight"] = res
+                # Persist sight observation onto the on-disk provenance JSON so future turns ("analyze the pictures") can recall it immediately!
+                try:
+                    aid = str(asset.get("id") or "")
+                    if aid:
+                        prov_p = self.imagine.media_dir / f"{aid}.provenance.json"
+                        if prov_p.is_file():
+                            pdata = json.loads(prov_p.read_text(encoding="utf-8"))
+                            pdata["organ70_sight"] = res
+                            prov_p.write_text(json.dumps(pdata, indent=2), encoding="utf-8")
+                except Exception:
+                    pass
                 return res
         except Exception:
             pass
@@ -328,6 +356,12 @@ class Organ69ImagineStudio:
 
         final_asset = None
         last_err = None
+        will_sight_verify = bool(
+            mode in ("image", "t2i", "edit", "img2img")
+            and not req.get("skip_sight_verify")
+            and getattr(self.host_adapter.engine, "organ70_sight", None) is not None
+            and self.host_adapter.engine.organ70_sight.weights_ready()
+        )
         for ev in self.imagine.generate_stream(req):
             ek = ev.get("event")
             if ek == "director":
@@ -338,14 +372,19 @@ class Organ69ImagineStudio:
                 yield ("imagine_preview", ev)
             elif ek == "complete":
                 final_asset = ev.get("asset")
-                if final_asset:
+                if final_asset and not will_sight_verify:
                     yield ("imagine_ready", {"asset": final_asset})
             elif ek == "error":
                 last_err = ev
                 yield ("imagine_error", ev)
 
-        # Closed-loop Organ 70 Symbiote Sight verification + 1-hop auto-heal when prompt missed!
-        if final_asset is not None and mode in ("image", "t2i", "edit", "img2img") and not req.get("skip_sight_verify"):
+        # Closed-loop Organ 70 Symbiote Sight verification + 1-hop auto-heal BEFORE sealing final card!
+        # Guarantees EVERY card carries its SIGHT pill cleanly and zero duplicate unhealed cards appear!
+        if final_asset is not None and will_sight_verify:
+            yield ("imagine_step", {
+                "phase": "SIGHT_AUDIT",
+                "detail": "Organ 70 Symbiote Sight inspecting rendered pixels...",
+            })
             sight_res = self._run_sight_verify(final_asset, raw_prompt)
             if sight_res is not None:
                 yield ("imagine_sight", sight_res)
@@ -378,10 +417,14 @@ class Organ69ImagineStudio:
                             "initial_score": sight_res.get("prompt_match_score"),
                             "initial_observed": sight_res.get("observed_scene"),
                         }
-                        final_asset = healed_asset
-                        if healed_sight is not None:
-                            yield ("imagine_sight", healed_sight)
-                        yield ("imagine_ready", {"asset": final_asset})
+                        # Keep whichever render scored higher so auto-heal NEVER regresses quality!
+                        h_score = float((healed_sight or {}).get("prompt_match_score", 0.0))
+                        i_score = float(sight_res.get("prompt_match_score", 0.0))
+                        if h_score >= i_score:
+                            final_asset = healed_asset
+                            if healed_sight is not None:
+                                yield ("imagine_sight", healed_sight)
+            yield ("imagine_ready", {"asset": final_asset})
 
         if final_asset is not None:
             yield ("__final__", self._asset_to_organ_receipt(final_asset))

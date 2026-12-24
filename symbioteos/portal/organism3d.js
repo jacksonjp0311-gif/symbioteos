@@ -810,13 +810,25 @@ function inspectTurnTimeline(o68Snap) {
     ? `Cal ${Math.round(dial.cal_p * 100)}% vs Raw ${Math.round((dial.raw_p ?? dial.cal_p) * 100)}% (gap ${Number(dial.overconf_gap || 0) >= 0 ? '+' : ''}${Math.round((dial.overconf_gap || 0) * 100)}%) | L38: ${l38.posture || 'CALM_FLOW'} (T=${l38.actuated_temp ?? '--'})`
     : 'Awaiting first turn calibration dial.';
   const swLine = sw.gpu != null
-    ? `WEIGHTS: GPU=${sw.gpu} · CPU=${sw.cpu} · NPU=${sw.npu}${fr.sentinel_dissent ? ' [SENTINEL DISSENT]' : ''}`
+    ? `WEIGHTS (${fr.domain || 'GEN'}): GPU=${sw.gpu} · CPU=${sw.cpu} · NPU=${sw.npu}${sw.sight != null ? ` · SIGHT=${sw.sight}` : ''}${fr.sentinel_dissent ? ' [SENTINEL DISSENT]' : ''}`
     : `E-PAIR DRIFT: ${dr.active ? `${dr.pair} ALERT (mean=${dr.recent_mean}, slope=${dr.slope})` : 'CALM'}`;
+  const rel = lt.relative_sheaf || null;
+  const relLine = rel
+    ? `RELATIVE SHEAF H^1(X, A_GPU): ${rel.relative_regime} (E_rel=${rel.e_rel_ratio}, E_int=${rel.e_internal_gpu}, E_cross=${rel.e_cross_boundary}, lambda2=${rel.hodge_lambda2})\n`
+    : '';
+  const icaP = lt.ica_concept_pairs || {};
+  const icaConf = Array.isArray(icaP.top_conflicts) && icaP.top_conflicts.length ? icaP.top_conflicts.join(', ') : '';
+  const icaHarm = Array.isArray(icaP.top_harmonics) && icaP.top_harmonics.length ? icaP.top_harmonics.join(', ') : '';
+  const icaLine = (icaConf || icaHarm)
+    ? `ICA CONCEPTS (Organ 71): ${icaConf ? `Conflicts [${icaConf}]` : 'No conflict'}${icaHarm ? ` | Harmonics [${icaHarm}]` : ''}\n`
+    : '';
   openBioActuator(
     `Organ 68 · Decision Timeline (Turn #${lt.turn ?? o68.turns_observed ?? 0})`,
     `PROVENANCE: ${prov.label || 'Ready'} (${prov.kind || 'IDLE'}, sha=${prov.sha || '--'})\n` +
     `CALIBRATION: ${dialStr}\n` +
     `${swLine} | DRIFT: ${dr.active ? `${dr.pair} ALERT` : 'CALM'}\n` +
+    relLine +
+    icaLine +
     `FIRED (${fired.length}):\n${fLines}\n` +
     `SUPPRESSED (${supp.length}):\n${sLines}`,
     [

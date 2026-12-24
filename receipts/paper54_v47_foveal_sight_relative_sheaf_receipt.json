@@ -1,0 +1,107 @@
+{
+  "schema": "symbioteos.paper54.v47_foveal_sight_relative_sheaf.v1",
+  "version": "47.0.0",
+  "created_utc": "2026-12-24T09:34:02Z",
+  "hardware": "ROG Flow Z13 (AMD Ryzen AI MAX+ 395, Radeon 8060S 64 GB VRAM, 50 TOPS XDNA 2 NPU, AC_TURBO)",
+  "gpu_vram_mb_python": 0.0,
+  "slot1_geometry_untouched": true,
+  "track_a_organ70_foveal_grc": {
+    "ui_screenshot_elapsed_ms": 2339.2,
+    "bandwidth_bottleneck_score": 0.9482,
+    "foveal_used": true,
+    "foveal_top_eig": 0.4319,
+    "grc_certificate": "GRC_SIGHT_CERTIFIED",
+    "g_vcd": 1.0,
+    "fine_claim_leak_ratio": 0.0,
+    "degraded_abstained": true,
+    "conformal_fast_pass_imagine_ms": 1900.3,
+    "conformal_fast_pass_score": 0.85
+  },
+  "track_b_organ69_nyquist_fast_flow": {
+    "mind_cathedral_rescore_before_q": 0.35,
+    "mind_cathedral_rescore_after_q": 0.912,
+    "mind_cathedral_verdict": "CRISP_COHERENT",
+    "mind_cathedral_sharpness": 0.824,
+    "mind_cathedral_grid_spike": 4.03,
+    "synth_2x2_checkerboard_parity_ratio": 0.4168,
+    "synth_2x2_checkerboard_detected": true,
+    "synth_arch_pillars_parity_ratio": 0.0316,
+    "synth_arch_pillars_detected": false,
+    "live_zimage_portrait_before_s": 51.71,
+    "live_zimage_portrait_after_s": 19.35,
+    "live_zimage_gen_s": 16.42,
+    "live_zimage_size": "512x896",
+    "live_zimage_quality": 0.869,
+    "live_zimage_grid_spike": 2.11,
+    "live_zimage_flow_jerk_max": 0.945,
+    "live_zimage_cards_count": 1
+  },
+  "track_c_organ66_68_71_relative_sheaf_ica": {
+    "real_episodes_ica_atlas": 240,
+    "ica_neurons": 24,
+    "ica_max_identity_err": 0.0,
+    "ica_fold_max_diff": 0.0,
+    "top_concept_lift": 6.263,
+    "live_domain": "WORKSPACE_CODE",
+    "live_pairwise_energies": {
+      "GPU_CPU": 0.653,
+      "GPU_NPU": 0.0337,
+      "CPU_NPU": 0.084
+    },
+    "live_species_weights": {
+      "gpu": 0.232,
+      "cpu": 0.248,
+      "npu": 0.52
+    },
+    "live_relative_sheaf": {
+      "ok": true,
+      "cells": {
+        "GPU_Decoder_OpenP": 0.02,
+        "GPU_L26_Margin": 0.5195,
+        "GPU_TokenMRI_Stability": 0.3435,
+        "CPU_Mamba_L46": 0.7404,
+        "NPU_RAG_Ground": 0.98,
+        "NPU_Witness": 0.95
+      },
+      "active_cell_count": 6,
+      "domain": "WORKSPACE_CODE",
+      "e_internal_gpu": 0.1377,
+      "e_cross_boundary": 0.5427,
+      "e_external_witness": 0.0336,
+      "e_rel_ratio": 3.0544,
+      "hodge_lambda2": 2.3351,
+      "total_dirichlet_energy": 3.3306,
+      "relative_regime": "HARMONIC_GROUNDED",
+      "hallucination_risk_flag": false
+    },
+    "live_top_harmonics": [
+      "GPU:Workspace_Code_Audit<->CPU:Workspace_Code_Audit",
+      "GPU:Logic_Proof_Check<->CPU:Workspace_Code_Audit",
+      "GPU:Logic_Proof_Check<->NPU:Logic_Proof_Check"
+    ],
+    "live_fired_organs": [
+      "TriSpecies_PreFlight",
+      "Pegasus_CodeMap",
+      "Organ65_HybridRAG",
+      "Organ60_Law39Inquiry",
+      "Organ71_RelativeSheaf_ICA"
+    ]
+  },
+  "track_d_organ56_h0_sleep_epoch1": {
+    "dream_id": "79a94712e231b4",
+    "epoch_id": 1,
+    "episodes_scanned": 240,
+    "character_gate_dials_passed": "5/5",
+    "brier_select_before": 0.1703,
+    "brier_select_after": 0.1568,
+    "brier_heldout_before": 0.1519,
+    "brier_heldout_after": 0.1439,
+    "heldout_brier_gain": 0.008,
+    "h0_clusters_discovered": 10,
+    "h0_clusters_promoted": 4,
+    "memory_count_before": 1,
+    "memory_count_after": 5,
+    "dag_hops": 1535,
+    "dag_valid": true
+  }
+}

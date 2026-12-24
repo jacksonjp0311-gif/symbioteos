@@ -220,7 +220,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "46.0",
+                    "version": "47.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -491,7 +491,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/npu/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "46.0",
+                    "version": "47.0",
                     "xdna2_npu": engine.xdna2_npu.status_snapshot(),
                     "organ65_rag": engine.organ65_rag.snapshot(),
                     "organ65_witness": engine.organ65_witness.snapshot(),
@@ -513,7 +513,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "46.0",
+                    "version": "47.0",
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                 })
                 return
@@ -545,7 +545,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "46.0",
+                    "version": "47.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
@@ -1508,6 +1508,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     fname = str(b.get("filename") or "").strip()
                     question = str(b.get("question") or "").strip()
                     verify_prompt = str(b.get("verify_prompt") or "").strip()
+                    force_foveal = bool(b.get("force_foveal", False))
+                    strict_grc = bool(b.get("strict_grc", False))
                     img_path = None
                     if not img_b64 and fname:
                         for cand_root in (engine.imagine_studio.imagine.media_dir, MEDIA_DIR):
@@ -1522,9 +1524,18 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         self._send_json(400, {"ok": False, "error": "Provide image_b64 or filename."})
                         return
                     if verify_prompt and img_path is not None:
-                        res70 = engine.organ70_sight.verify_generated_image(image_path=img_path, user_prompt=verify_prompt)
+                        res70 = engine.organ70_sight.verify_generated_image(
+                            image_path=img_path,
+                            user_prompt=verify_prompt,
+                            strict_grc=strict_grc,
+                        )
                     else:
-                        kw70: dict[str, Any] = {"image_path": img_path, "image_b64": img_b64 or None}
+                        kw70: dict[str, Any] = {
+                            "image_path": img_path,
+                            "image_b64": img_b64 or None,
+                            "force_foveal": force_foveal,
+                            "strict_grc": strict_grc,
+                        }
                         if question:
                             kw70["question"] = question
                         res70 = engine.organ70_sight.see_image(**kw70)

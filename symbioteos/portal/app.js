@@ -3198,23 +3198,83 @@ async function runOvernightLabAudit() {
   } finally { btn.disabled = false; btn.textContent = 'Overnight Lab Audit'; }
 }
 
+let _lbZoomFactor = 0; // 0 = fullscreen fit, >0 = explicit zoom multiplier (0.5 .. 3.5)
+
+function setLightboxZoom(factor) {
+  const body = document.getElementById('lbBody');
+  const ro = document.getElementById('lbZoomReadout');
+  if (!body) return;
+  const img = body.querySelector('img.lb-media');
+  if (!img) {
+    _lbZoomFactor = 0;
+    if (ro) ro.textContent = 'FIT';
+    return;
+  }
+  const f = Number(factor || 0);
+  if (!f || f <= 0) {
+    _lbZoomFactor = 0;
+    body.classList.remove('zoomed');
+    img.style.width = '';
+    img.style.height = '';
+    if (ro) ro.textContent = 'FIT';
+    return;
+  }
+  _lbZoomFactor = Math.max(0.5, Math.min(3.5, Math.round(f * 100) / 100));
+  body.classList.add('zoomed');
+  const baseW = Math.max(body.clientWidth - 28, 720);
+  img.style.width = `${Math.round(baseW * _lbZoomFactor)}px`;
+  img.style.height = 'auto';
+  if (ro) ro.textContent = `${Math.round(_lbZoomFactor * 100)}%`;
+}
+
+function stepLightboxZoom(delta) {
+  const cur = _lbZoomFactor > 0 ? _lbZoomFactor : 1.0;
+  const next = cur + Number(delta || 0);
+  if (next <= 1.02 && delta < 0 && _lbZoomFactor <= 1.05) {
+    setLightboxZoom(0);
+  } else {
+    setLightboxZoom(next);
+  }
+}
+
 function openMediaLightbox(title, url, kind, svgMarkup) {
   const lb = document.getElementById('mediaLightbox');
   const body = document.getElementById('lbBody');
+  const zBar = document.getElementById('lbZoomBar');
   document.getElementById('lbTitle').textContent = title || 'Visual Preview';
   const dl = document.getElementById('lbDownload');
   dl.href = url || '#';
   dl.download = (url || 'visual').split('/').pop();
-  if (kind === 'video' || /\.(mp4|webm)(\?|$)/i.test(String(url || ''))) {
-    body.innerHTML = `<video src="${escHtml(url)}" controls autoplay loop playsinline style="max-width:100%;max-height:78vh"></video>`;
+  const isVid = kind === 'video' || /\.(mp4|webm)(\?|$)/i.test(String(url || ''));
+  const isSvg = kind === 'svg' || kind === 'vector_svg' || /\.svg(\?|$)/i.test(String(url || ''));
+  if (zBar) zBar.style.display = isVid ? 'none' : 'inline-flex';
+  _lbZoomFactor = 0;
+  body.classList.remove('zoomed');
+  if (isVid) {
+    body.innerHTML = `<video src="${escHtml(url)}" controls autoplay loop playsinline style="max-width:93vw;max-height:85vh;object-fit:contain;border-radius:8px"></video>`;
   } else {
-    body.innerHTML = `<img src="${escHtml(url)}" alt="${escHtml(title || 'Visual')}" />`;
+    const cls = isSvg ? 'lb-media lb-svg' : 'lb-media lb-photo';
+    body.innerHTML = `<img class="${cls}" src="${escHtml(url)}" alt="${escHtml(title || 'Visual')}" title="Click to toggle 175% inspection zoom (or scroll wheel)" />`;
+    const im = body.querySelector('img.lb-media');
+    if (im) {
+      im.onclick = () => setLightboxZoom(_lbZoomFactor > 0 ? 0 : 1.75);
+      im.onwheel = (ev) => {
+        ev.preventDefault();
+        stepLightboxZoom(ev.deltaY < 0 ? 0.25 : -0.25);
+      };
+    }
   }
+  const ro = document.getElementById('lbZoomReadout');
+  if (ro) ro.textContent = 'FIT';
   lb.classList.add('open');
 }
 function closeMediaLightbox() {
+  _lbZoomFactor = 0;
+  document.getElementById('lbBody')?.classList.remove('zoomed');
   document.getElementById('mediaLightbox')?.classList.remove('open');
 }
+window.setLightboxZoom = setLightboxZoom;
+window.stepLightboxZoom = stepLightboxZoom;
 
 function appendVisualCard(container, v, organName) {
   if (!container || !v) return;

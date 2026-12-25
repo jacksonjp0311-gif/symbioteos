@@ -618,17 +618,32 @@
   @keyframes caretPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.22; } }
 
   .lightbox-overlay {
-    position: fixed; inset: 0; background: rgba(2, 5, 12, 0.86); backdrop-filter: blur(12px);
-    z-index: 95; display: none; align-items: center; justify-content: center; padding: 24px;
+    position: fixed; inset: 0; background: rgba(2, 5, 12, 0.90); backdrop-filter: blur(14px);
+    z-index: 95; display: none; align-items: center; justify-content: center; padding: 10px;
   }
   .lightbox-overlay.open { display: flex; animation: tabIn 0.16s var(--ease); }
   .lightbox-box {
-    max-width: 92vw; max-height: 90vh; background: var(--surface-solid);
-    border: 1px solid var(--border-hi); border-radius: 16px; overflow: hidden;
-    display: flex; flex-direction: column; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85);
+    width: 96vw; height: 94vh; max-width: 96vw; max-height: 94vh; background: var(--surface-solid);
+    border: 1px solid var(--border-hi); border-radius: 14px; overflow: hidden;
+    display: flex; flex-direction: column; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.88);
   }
-  .lightbox-body { padding: 14px; overflow: auto; display: flex; justify-content: center; align-items: center; background: #040710; }
-  .lightbox-body img, .lightbox-body svg { max-width: 86vw; max-height: 74vh; height: auto; border-radius: 8px; }
+  .lightbox-body {
+    flex: 1 1 0; min-height: 0; padding: 14px; overflow: auto;
+    display: flex; justify-content: center; align-items: center; background: #040710;
+  }
+  .lightbox-body.zoomed { justify-content: flex-start; align-items: flex-start; }
+  .lightbox-body img.lb-media, .lightbox-body svg.lb-media {
+    max-width: 93vw; max-height: 85vh; width: auto; height: auto;
+    object-fit: contain; border-radius: 8px; cursor: zoom-in; flex: 0 0 auto;
+    transition: width 0.14s ease, max-width 0.14s ease;
+  }
+  .lightbox-body img.lb-media.lb-svg {
+    width: min(92vw, 1800px); height: auto; max-height: 85vh;
+  }
+  .lightbox-body.zoomed img.lb-media {
+    max-width: none; max-height: none; cursor: zoom-out;
+  }
+  .lb-zbtn { padding: 4px 8px !important; font-size: 11px !important; font-family: var(--mono); min-width: 30px; }
   .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 10px; }
   .media-tile {
     background: rgba(6, 10, 20, 0.85); border: 1px solid var(--border); border-radius: 11px;

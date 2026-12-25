@@ -34,6 +34,11 @@ class HostilePeerReviewCouncil:
         txt = str(prose_text or "")
         low = txt.lower()
         findings: list[dict[str, str]] = []
+        succeeded_organs = {
+            str(r.get("organ") or "")
+            for r in (receipts or [])
+            if isinstance(r, dict) and str(r.get("verifier_status") or "") == "EXACT_VERIFIED"
+        }
 
         for r in (receipts or []):
             if not isinstance(r, dict):
@@ -70,8 +75,8 @@ class HostilePeerReviewCouncil:
                         "detail": "Organ 86 computed a 1D diatomic chain phononic gap (7.38-11.27 THz), NOT a 2D square-lattice phononic crystal. Use Organ93_FieldPDE for actual 2D Penrose/square wave eigenmodes.",
                     })
 
-            # 4. EXEC_FAIL misrepresented without mentioning error/rejection
-            if status == "EXEC_FAIL" and org:
+            # 4. EXEC_FAIL misrepresented without mentioning error/rejection (skip if organ self-healed to EXACT_VERIFIED later in same turn!)
+            if status == "EXEC_FAIL" and org and org not in succeeded_organs:
                 org_short = org.split("_")[0].lower()
                 if re.search(rf"{re.escape(org_short)}[^.\n]{{0,35}}(?:verified|confirmed|proved)", low) and not any(
                     w in low for w in ("fail", "error", "mismatch", "reject", "not run", "did not", "unverified")

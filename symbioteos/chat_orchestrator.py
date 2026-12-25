@@ -1894,6 +1894,7 @@ class ChatOrchestratorMixin:
                 yield ("token", {"text": corr_note})
 
         # v61.0 Hostile Peer-Review Council: always run <1ms deterministic receipt-alignment check + optional Two-Pass LLM review
+        pr_det: dict[str, Any] = {"ok": True, "findings_count": 0, "findings": []}
         if full_reply_draft and turn_receipts_raw and register_info.get("register") != "CASUAL":
             pr_det = HostilePeerReviewCouncil.audit_against_receipts(full_reply_draft, turn_receipts_raw)
             if pr_det.get("findings_count", 0) > 0:
@@ -2103,6 +2104,22 @@ class ChatOrchestratorMixin:
             agree_js=float(sense.get("graded_agree", 1.0)), mean_entropy_bits=float(tok_summary.get("mean_entropy_bits", 0.0)), ssm_shift=float(ssm_sh),
         )
         turn_entry["p_correct"] = float(v395_post.get("adjusted_cal_p", turn_entry.get("p_correct", cal_p)))
+        if hasattr(self, "organ92_telemetry"):
+            try:
+                self.organ92_telemetry.record_turn_telemetry(
+                    prompt_domain=prompt_domain,
+                    register=str(register_info.get("register", "ANALYTICAL")),
+                    receipts=turn_receipts_raw,
+                    claim_audit=claim_audit,
+                    peer_review=pr_det,
+                    sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+                    wall_s=round(lat_ms / 1000.0, 3),
+                    tok_s=float(tok_s),
+                    epistemic_badge=str(turn_entry.get("epistemic_badge", epistemic_badge)),
+                    prompt_snippet=user_message,
+                )
+            except Exception:
+                pass
         if v395_post.get("modulation_addendum"):
             yield ("token", {"text": v395_post["modulation_addendum"]})
         yield ("done", {

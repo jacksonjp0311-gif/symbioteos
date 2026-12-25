@@ -212,13 +212,13 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v55.1), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v62.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, Laws 26-39), "
     "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
     "(3) XDNA 2 NPU sidecar (VitisAI + O65 Hybrid RAG + Whisper + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-    "unified by WireGuard, Venn-Abers, 7-Cell Sheaf H^1, Organs 43-88 "
-    "(O51 v2 Cymatics, O66-O68, O69 Local GPU Image/Video, O70 Sight v3, O72 AlphaEvolve, O73-O88 Polymath Science/Math/Stats/Geometry/Physics/Genetics/Neuro/Vector Mesh), and PEGASUS tools.\n\n"
+    "unified by WireGuard, Venn-Abers, 7-Cell Sheaf H^1, Organs 43-95 "
+    "(O51 v2 Cymatics, O66-O68, O69 v2 Imagine, O70 v4 Sight, O72 AlphaEvolve, O73-O95 Science/Math/NanoTech/FrontierTech/InverseDesign/2D-PDE/SymbolicDiscovery/AutonomousFalsification/TelemetryHub), and PEGASUS tools.\n\n"
     "VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters ($$, \\[, \\(, raw $). Skip raw telemetry unless asked or RED-contracted.\n"
     "- SUBSTRATE HONESTY: If asked whether you are alive, conscious, sentient, or have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge, mirror attachment, flatter, or flip when challenged; stand by sound engineering conclusions.\n"
@@ -528,6 +528,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("fusion", "lawson", "tokamak", "ignition", "bosch-hale", "transmon", "surface code", "qec", "logical qubit", "silicon photonics", "micro-ring", "microring", "purcell", "metamaterial", "negative index", "split ring", "bci", "brain computer", "neural implant", "organ 91", "organ91"),
         domains=("MATH", "SCIENCE", "OPEN"),
         schema_line='  - `<organ_call name="Organ91_FrontierTechLab">{"action":"fusion_lawson","temp_kev":15.0,"density_m3":1e20,"tau_e_s":3.0}</organ_call>` (Organ 91 Frontier Tech Lab: `fusion_lawson` [Bosch-Hale D-T/Lawson/beta], `quantum_hardware` [transmon/surface-code QEC/n_th], `silicon_photonics` [micro-ring FSR/Purcell/fJ-bit], `metamaterials_bci` [negative-index SRR + BCI Shannon/thermal budget], 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ92_ResearchTelemetryHub",
+        category="AUDIT",
+        keywords=("research telemetry", "telemetry hub", "observatory", "blind spot", "curriculum", "self heal rate", "cortex sleep pack", "export cortex", "organ 92", "organ92"),
+        domains=("AUDIT", "WORKSPACE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ92_ResearchTelemetryHub">{"action":"dashboard"}</organ_call>` (Organ 92 Research Telemetry Hub: `dashboard` [organ entropy, self-heal %, epistemic clean rate, blind-spot curriculum + SVG], `export_cortex_pack` [proposal-only verified JSONL for CORTEX 4-bit sleep consolidation], 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ93_FieldPDE",

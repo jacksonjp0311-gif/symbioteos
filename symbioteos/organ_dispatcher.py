@@ -966,6 +966,11 @@ class OrganDispatcherMixin:
             self._record_dag_hop("Organ78_FalsificationIsomorphism", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
 
+        if low in ("organ87", "organ87_vectorstudio", "vector_studio", "schematic", "blueprint", "scientific_plot"):
+            rcpt = self.organ87_vector.execute(body)
+            self._record_dag_hop("Organ87_VectorStudio", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="VISUAL")
+            return rcpt
+
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
                 rcpt = self.organ62_lab.render_organ_receipt()
@@ -1499,6 +1504,7 @@ class OrganDispatcherMixin:
             "O76=FormalCodePhysics (Z3 SMT unsat-core logic/contract prover + Hypothesis/AST-Mutation code oracle + Pint dimensional firewall + PySINDy ODE discovery + Numba JIT, 0 MB VRAM), "
             "O77=CausalStrategy (NetworkX Pearl backdoor do-calculus/Simpson's Paradox DAG + Bayesian updater + Nashpy game equilibria + CVXPY convex optimizer + DAG SVG, 0 MB VRAM), "
             "O78=Falsification & Cross-Domain Structural Isomorphism Engine (SHA-256 hash-chained Exclusion Memory + 7 Polymath Isomorphism Bridges, 0 MB VRAM), "
+            "O87=Vector Schematic & Scientific Plot Studio (exact SVG apparatus blueprints & multi-curve plots with zero garbled diffusion text, 0 MB VRAM), "
             "plus TypedTurnBlackboard (cross-hop & cross-turn SHA-pinned verified receipt memory, 0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

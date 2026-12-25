@@ -87,7 +87,7 @@ class TypedTurnBlackboard:
             return "quantum"
         if "organ77" in org or "causal" in org:
             return "causal"
-        if "organ69" in org or "imagine" in org or "organ70" in org or "sight" in org:
+        if "organ69" in org or "imagine" in org or "organ70" in org or "sight" in org or "organ87" in org or "vector" in org:
             return "visual"
         if "organ78" in org or "isomorph" in org or "exclusion" in org:
             return "meta_science"

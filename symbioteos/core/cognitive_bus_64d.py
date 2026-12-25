@@ -405,9 +405,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ73_ChemLab",
         category="SCIENCE",
-        keywords=("chemistry", "molecule", "smiles", "rdkit", "lipinski", "qed", "mmff94", "pains", "stoichiometry", "balance", "reaction", "gibbs", "enthalpy", "aspirin", "caffeine", "lattice", "crystal", "bcc", "fcc", "hcp", "interstitial", "organ 73", "organ73"),
+        keywords=("chemistry", "molecule", "smiles", "rdkit", "lipinski", "qed", "mmff94", "pains", "stoichiometry", "balance", "reaction", "gibbs", "enthalpy", "aspirin", "caffeine", "lattice", "crystal", "bcc", "fcc", "hcp", "interstitial", "isotope", "m/z", "mass spec", "kinetics", "arrhenius", "eyring", "bond enthalpy", "half-life", "organ 73", "organ73"),
         domains=("MATH", "OPEN", "SCIENCE"),
-        schema_line='  - `<organ_call name="Organ73_ChemLab">{"action":"molecule","smiles":"CC(=O)OC1=CC=CC=C1C(=O)O"}</organ_call>` (Organ 73 ChemLab: RDKit molecule/3D MMFF94 + 2D SVG, SymPy stoichiometry `action:"balance"`, Pint Gibbs `action:"gibbs"`, exact crystallography `action:"lattice"` for BCC/FCC/HCP/Diamond, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ73_ChemLab">{"action":"molecule","smiles":"CC(=O)OC1=CC=CC=C1C(=O)O"}</organ_call>` (Organ 73 ChemLab v2: RDKit molecule/3D MMFF94 + exotic strained-cage guard + 2D SVG, exact IUPAC isotope mass-spec `action:"isotope_mz"`, bond-enthalpy/Eyring/WKB kinetics `action:"thermo_kinetics"`, SymPy stoichiometry `action:"balance"`, Pint Gibbs `action:"gibbs"`, crystallography `action:"lattice"`, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ74_BioEngine",
@@ -426,9 +426,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ76_FormalCodePhysics",
         category="MATH",
-        keywords=("z3", "smt", "unsat", "contract", "clause", "contradiction", "hypothesis", "fuzz", "mutation", "pint", "dimension", "unit", "sindy", "pysindy", "governing equation", "ode discovery", "numba", "organ 76", "organ76"),
+        keywords=("z3", "smt", "unsat", "contract", "clause", "contradiction", "hypothesis", "fuzz", "mutation", "pint", "dimension", "unit", "sindy", "pysindy", "governing equation", "ode discovery", "numba", "apparatus", "paul trap", "quadrupole", "mass filter", "cryostat", "physics audit", "organ 76", "organ76"),
         domains=("MATH", "CODE", "AUDIT", "SCIENCE"),
-        schema_line='  - `<organ_call name="Organ76_FormalCodePhysics">{"action":"logic","clauses":[{"id":"C1","expr":"Implies(A, B)"}]}</organ_call>` (Organ 76 FormalCodePhysics: Z3 unsat-core logic/contract prover `action:"logic"`, Hypothesis+Mutation code oracle `action:"code"`, Pint dimensional firewall `action:"units"`, PySINDy ODE discovery `action:"sindy"`, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ76_FormalCodePhysics">{"action":"apparatus","species":"15N4+","charge":1,"filter_mz":60,"stages":["Laser Ablation","Electron Ionizer","Quadrupole Mass Filter"]}</organ_call>` (Organ 76 FormalCodePhysics v2: Z3 logic prover `action:"logic"`, Hypothesis+Mutation code oracle `action:"code"`, Pint unit firewall `action:"units"`, PySINDy ODE `action:"sindy"`, Experimental Apparatus Conservation-Law Auditor `action:"apparatus"`, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ77_CausalStrategy",
@@ -443,6 +443,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("exclusion", "dead end", "falsification", "isomorphism", "analog", "cross-domain", "transfer", "polymath", "organ 78", "organ78"),
         domains=("MATH", "AUDIT", "OPEN", "SCIENCE"),
         schema_line='  - `<organ_call name="Organ78_FalsificationIsomorphism">{"action":"isomorphism","query":"sheaf quantum causality"}</organ_call>` (Organ 78 Falsification & Structural Isomorphism Engine: SHA-256 hash-chained Exclusion Memory + 7 Cross-Domain Polymath Bridges, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ87_VectorStudio",
+        category="CREATIVE",
+        keywords=("schematic", "blueprint", "process diagram", "equipment diagram", "apparatus diagram", "block diagram", "flowchart", "scientific plot", "vector studio", "labeled diagram", "organ 87", "organ87"),
+        domains=("CREATIVE", "SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ87_VectorStudio">{"action":"schematic","title":"Process Blueprint","stages":[{"name":"Stage 1","kind":"source","params":["param"]}],"flows":["beam"]}</organ_call>` (Organ 87 Vector Studio: crisp dark-glass SVG apparatus schematics & scientific plots `action:"plot"` with exact typography and ZERO garbled AI text; use this instead of Organ69 whenever labeled diagrams/blueprints/schematics are needed, 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

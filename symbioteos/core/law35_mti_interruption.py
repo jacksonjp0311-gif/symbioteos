@@ -41,6 +41,7 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ87_VectorStudio", "status", re.compile(r"\bOrgan[_\s]*87(?:_VectorStudio|_Vector)?\b", re.I)),
     ("Organ78_FalsificationIsomorphism", "status", re.compile(r"\bOrgan[_\s]*78(?:_FalsificationIsomorphism|_Falsification|_Isomorphism)?\b", re.I)),
     ("Organ77_CausalStrategy", "status", re.compile(r"\bOrgan[_\s]*77(?:_CausalStrategy|_Causal)?\b", re.I)),
     ("Organ76_FormalCodePhysics", "status", re.compile(r"\bOrgan[_\s]*76(?:_FormalCodePhysics|_Formal)?\b", re.I)),
@@ -102,10 +103,11 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
             "Organ76_FormalCodePhysics",
             "Organ77_CausalStrategy",
             "Organ78_FalsificationIsomorphism",
+            "Organ87_VectorStudio",
         ):
             is_status_only = len(txt) < 38 or (
                 any(k in low for k in ("status", "summary", "health"))
-                and not any(k in low for k in ("smiles", "aspirin", "caffeine", "balance", "->", "gibbs", "lattice", "bcc", "fcc", "hcp", "crystal", "dna", "rna", "crispr", "michaelis", "bell", "chsh", "ghz", "ising", "lindblad", "t1", "z3", "clause", "contradiction", "sindy", "pint", "simpson", "backdoor", "nash", "prisoner", "bayes", "isomorph", "exclusion", "{"))
+                and not any(k in low for k in ("smiles", "aspirin", "caffeine", "balance", "->", "gibbs", "lattice", "bcc", "fcc", "hcp", "crystal", "isotope", "m/z", "dna", "rna", "crispr", "michaelis", "bell", "chsh", "ghz", "ising", "lindblad", "t1", "z3", "clause", "contradiction", "sindy", "pint", "apparatus", "simpson", "backdoor", "nash", "prisoner", "bayes", "isomorph", "exclusion", "schematic", "plot", "{"))
             )
             return name, ("status" if is_status_only else txt)
         if name == "Organ72_AlphaEvolve":
@@ -155,12 +157,14 @@ def detect_polymath_science_pre_dispatch(prompt: str) -> tuple[str, str] | None:
     # Never hijack pure greetings, image requests, or explicit Organ 16/69/72 requests
     if _CASUAL_BLOCK_RE.search(txt):
         return None
-    # Explicit named organ calls (Organ16..Organ78) belong to detect_explicit_named_organ, never hijacked!
-    if re.search(r"\b(?:organ[_\s]*(?:16|17|19|20|30|31|5\d|6\d|7\d)(?:_[A-Za-z0-9_]+)?|make me a (?:pic|picture|photo|image)|create a (?:pic|picture|photo|image))\b", low):
+    # Explicit named organ calls (Organ16..Organ89) belong to detect_explicit_named_organ, never hijacked!
+    if re.search(r"\b(?:organ[_\s]*(?:16|17|19|20|30|31|5\d|6\d|7\d|8\d)(?:_[A-Za-z0-9_]+)?|make me a (?:pic|picture|photo|image)|create a (?:pic|picture|photo|image))\b", low):
         return None
 
-    # Organ 73 ChemLab: explicit SMILES, stoichiometry reaction arrow, crystal lattice geometry, or known molecule + chem audit words
+    # Organ 73 ChemLab: explicit SMILES, stoichiometry reaction arrow, exact isotope m/z, crystal lattice geometry, or known molecule + chem audit words
     if re.search(r"\bsmiles\b", low) or (re.search(r"\bbalance\b", low) and "->" in txt and "+" in txt):
+        return ("Organ73_ChemLab", txt)
+    if re.search(r"\b(?:isotope|monoisotopic|m/z)\b", low) and re.search(r"(?:\d+[A-Z][a-z]?\d*|[A-Z][a-z]?\d+)", txt):
         return ("Organ73_ChemLab", txt)
     if re.search(r"\b(bcc|fcc|hcp|crystal\s+lattice|lattice\s+geometry|packing\s+factor|interstitial\s+void)\b", low) and any(
         v in low for v in ("comput", "calculat", "exact", "geometry", "packing", "radius", "void", "strain", "coord", "ratio", "analyz")

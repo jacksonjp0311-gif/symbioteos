@@ -530,6 +530,136 @@ class Organ76FormalCodePhysics:
             "gpu_vram_mb": 0.0,
         }
 
+    def audit_apparatus_physics(self, spec: dict[str, Any]) -> dict[str, Any]:
+        """
+        Deterministic Experimental Apparatus Conservation-Law Auditor (v51.3):
+          1. Electromagnetic Trap / Mass-Filter Charge Law: catches neutral species (charge=0)
+             placed inside quadrupoles, Paul/Penning traps, or electrostatic octupoles without
+             upstream ionization.
+          2. Isotope m/z Conservation: cross-checks specified isotopic formula (e.g. 15N4) against
+             claimed mass-filter m/z (catching 15N4 -> 60 vs 56 immediately).
+          3. Cryogenic Thermal Energy k_B*T & Light-Atom Tunneling Check.
+        """
+        t0 = time.perf_counter()
+        self.calls_total += 1
+        from symbioteos.core.organ73_chemlab import Organ73ChemLab
+
+        species = str(spec.get("species") or spec.get("isotope_formula") or "").strip()
+        charge = spec.get("charge")
+        if charge is None:
+            if species.endswith("+"):
+                charge = 1
+            elif species.endswith("-"):
+                charge = -1
+            else:
+                charge = 0
+        charge = int(charge)
+        stages = [str(s) for s in (spec.get("stages") or spec.get("modules") or [])]
+        desc_all = " ".join(stages + [str(spec.get("description") or "")]).lower()
+        filter_mz = spec.get("filter_mz")
+        temp_k = spec.get("temperature_k")
+        barrier_kj = spec.get("barrier_kj_mol")
+
+        violations: list[dict[str, Any]] = []
+        warnings: list[str] = []
+        remediations: list[str] = []
+        exact_checks: dict[str, Any] = {"species": species, "charge": charge}
+
+        # 1. EM Ion-Trap / Mass-Filter Charge Law
+        em_terms = ("quadrupole", "paul trap", "penning trap", "rf trap", "ion trap", "electrostatic octupole", "mass filter", "wien filter")
+        ionizer_terms = ("ioniz", "electron impact", "photoioniz", "vuv ion", "esi", "maldi", "plasma ion", "charge-exchange")
+        found_em = [t for t in em_terms if t in desc_all]
+        has_upstream_ionizer = False
+        if stages:
+            first_em_idx = len(stages)
+            first_ion_idx = len(stages)
+            for idx, st in enumerate(stages):
+                sl = st.lower()
+                if any(t in sl for t in em_terms) and idx < first_em_idx:
+                    first_em_idx = idx
+                if any(t in sl for t in ionizer_terms) and idx < first_ion_idx:
+                    first_ion_idx = idx
+            has_upstream_ionizer = first_ion_idx < first_em_idx
+        elif any(t in desc_all for t in ionizer_terms):
+            has_upstream_ionizer = bool(spec.get("ionized_before_filter", False))
+
+        if found_em and charge == 0 and not has_upstream_ionizer:
+            violations.append({
+                "law": "EM_TRAP_REQUIRES_CHARGE",
+                "detail": (
+                    f"Neutral species (charge=0) cannot be mass-selected or confined by electromagnetic "
+                    f"ion optics ({', '.join(found_em)}): Lorentz force F = q(E + v x B) = 0 when q = 0."
+                ),
+            })
+            remediations.append(
+                "Add a gentle upstream ionizer (forming the +1 cation) before the quadrupole mass filter "
+                "and Paul trap, then either neutralize downstream via charge-exchange gas (NRMS) or trap "
+                "the singly charged ion inside charged helium nanodroplets."
+            )
+
+        # 2. Exact Isotope m/z Conservation
+        if species:
+            chem_tmp = Organ73ChemLab()
+            eff_charge = charge if charge != 0 else 1
+            iso_res = chem_tmp.compute_isotope_mz(species, charge=eff_charge)
+            if iso_res.get("ok"):
+                exact_checks["exact_monoisotopic_mass_da"] = iso_res["exact_neutral_mass_da"]
+                exact_checks["nominal_mass"] = iso_res["nominal_mass"]
+                exact_checks["expected_mz_for_z"] = iso_res["mz"]
+                exact_checks["expected_nominal_mz"] = iso_res["nominal_mz"]
+                if filter_mz is not None:
+                    f_mz = float(filter_mz)
+                    exp_mz = float(iso_res["mz"])
+                    diff = abs(f_mz - exp_mz)
+                    exact_checks["claimed_filter_mz"] = f_mz
+                    exact_checks["mz_discrepancy"] = round(diff, 4)
+                    if diff > 0.5:
+                        violations.append({
+                            "law": "ISOTOPE_MZ_MISMATCH",
+                            "detail": (
+                                f"Mass filter set to m/z={f_mz}, but `{species}` at |z|={abs(eff_charge)} "
+                                f"has exact m/z={exp_mz:.4f} (nominal {iso_res['nominal_mz']})."
+                            ),
+                        })
+                        remediations.append(
+                            f"Retune mass filter from m/z={f_mz} to m/z={iso_res['nominal_mz']} "
+                            f"(exact {exp_mz:.4f}) to match `{species}`."
+                        )
+
+        # 3. Cryogenic k_B*T and Tunneling Check
+        if temp_k is not None:
+            tk = float(temp_k)
+            if tk <= 0.0:
+                violations.append({"law": "THIRD_LAW_THERMODYNAMICS", "detail": f"Temperature {tk} K violates T > 0 K."})
+            else:
+                r_gas_kj = 8.314462618e-3
+                kt_kj = r_gas_kj * tk
+                exact_checks["temperature_k"] = tk
+                exact_checks["kt_kj_mol"] = round(kt_kj, 6)
+                if barrier_kj is not None:
+                    exact_checks["barrier_over_kt"] = round(float(barrier_kj) / max(kt_kj, 1e-12), 2)
+                if tk <= 20.0:
+                    warnings.append(
+                        f"CRYOGENIC_TUNNELING_REGIME (T={tk} K, k_B*T={kt_kj:.5f} kJ/mol): classical thermal "
+                        "activation is suppressed, so metastable lifetime is governed by quantum tunneling."
+                    )
+
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        apparatus_valid = len(violations) == 0
+        return {
+            "ok": True,
+            "verdict": "APPARATUS_CONSISTENT" if apparatus_valid else "REFUTED_COUNTEREXAMPLE",
+            "apparatus_valid": apparatus_valid,
+            "violations": violations,
+            "warnings": warnings,
+            "remediations": remediations,
+            "exact_checks": exact_checks,
+            "counterexample": violations[0] if violations else None,
+            "elapsed_ms": ms,
+            "gpu_vram_mb": 0.0,
+        }
+
     def execute(self, raw_body: str) -> dict[str, Any]:
         """Unified Chat / Organ dispatcher entrypoint."""
         txt = str(raw_body or "").strip()
@@ -563,7 +693,11 @@ class Organ76FormalCodePhysics:
 
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            if "clauses" in req or any(k in low for k in ("contradiction", "unsat", "clause", "contract", "implies", "valid logic")):
+            if any(k in req for k in ("stages", "modules", "filter_mz", "isotope_formula")) or any(
+                k in low for k in ("apparatus", "paul trap", "quadrupole", "mass filter", "cryostat", "hardware audit")
+            ):
+                action = "apparatus"
+            elif "clauses" in req or any(k in low for k in ("contradiction", "unsat", "clause", "contract", "implies", "valid logic")):
                 action = "logic"
             elif "code" in req or any(k in low for k in ("fuzz", "hypothesis", "mutation", "property-based")):
                 action = "code"
@@ -571,6 +705,24 @@ class Organ76FormalCodePhysics:
                 action = "sindy"
             else:
                 action = "units"
+
+        if action in ("apparatus", "physics_audit", "hardware_audit"):
+            spec_a = dict(req) if req else {"description": txt}
+            res = self.audit_apparatus_physics(spec_a)
+            n_v = len(res["violations"])
+            v_laws = ", ".join(v["law"] for v in res["violations"]) if n_v else "NONE"
+            val = f"valid={res['apparatus_valid']} | violations={n_v} [{v_laws}]"
+            return {
+                "organ": "Organ76_FormalCodePhysics",
+                "verifier_status": "EXACT_VERIFIED" if res["apparatus_valid"] else "EXEC_FAIL",
+                "exact_value": val[:180],
+                "summary": (
+                    f"Organ 76 Experimental Apparatus Physics Auditor ({res['elapsed_ms']}ms, 0.0 MB VRAM): "
+                    f"apparatus_valid={res['apparatus_valid']} ({n_v} violation(s): {v_laws}). "
+                    f"Checks={res['exact_checks']}. Violations={res['violations']}. Remediations={res['remediations']}."
+                ),
+                "formal_result": res,
+            }
 
         if action in ("logic", "z3", "contract"):
             clauses = req.get("clauses")

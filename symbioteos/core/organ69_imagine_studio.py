@@ -196,6 +196,68 @@ class Organ69ImagineStudio:
         return p
 
     @staticmethod
+    def _is_anaphoric_visual_prompt(prompt: str) -> bool:
+        """
+        Return True when an extracted visual prompt relies on back-references to prior turns
+        (e.g. 'this process and equipment', 'that apparatus', 'the molecule we just built')
+        rather than naming a concrete standalone visual subject. Deferring to Qwen4 Hop 1
+        prevents blind Hop-0 renders of unrelated generic scenes.
+        """
+        low = str(prompt or "").strip().lower()
+        if not low:
+            return True
+        if low in ("that", "this", "it", "them", "those", "these", "one", "something", "same", "above"):
+            return True
+        if re.match(
+            r"^(?:this|that|these|those|the\s+(?:same|above|previous|last|whole|entire|full))\s+"
+            r"(?:process|equipment|apparatus|machine|device|setup|system|design|model|blueprint|"
+            r"protocol|experiment|molecule|compound|structure|mechanism|pipeline|circuit|trap|"
+            r"concept|idea|plan|architecture|workflow|method|thing|one)\b",
+            low,
+        ):
+            return True
+        if re.match(
+            r"^the\s+(?:process|equipment|apparatus|setup|system|design|protocol|molecule|compound|trap)\s*"
+            r"(?:and\s+(?:equipment|process|apparatus|setup|system|steps|modules|hardware))?$",
+            low,
+        ):
+            return True
+        if re.search(r"\b(?:we\s+just|you\s+just|above|mentioned\s+earlier|from\s+earlier|just\s+designed|just\s+built)\b", low):
+            return True
+        return False
+
+    @staticmethod
+    def _apply_scientific_prompt_hygiene(prompt: str, mode: str = "image") -> str:
+        """
+        For scientific hardware, laboratory apparatus, and molecular renders (without an explicit
+        typography/poster/sign request), steer diffusion strictly away from baked-in infographic
+        labels so FLUX/Z-Image produces clean photorealistic hardware with zero garbled AI text.
+        """
+        txt = str(prompt or "").strip()
+        if not txt or mode not in ("image", "t2i", "edit", "img2img"):
+            return txt
+        low = txt.lower()
+        if re.search(r"\b(?:poster|logo|banner|billboard|sign\s+saying|text\s+reading|titled|typography|cover\s+art|wordmark)\b", low):
+            return txt
+        if "no embedded text" in low or "zero text" in low:
+            return txt
+        is_sci_hardware = bool(re.search(
+            r"\b(?:cryostat|cryogenic|laser\s+ablation|vacuum\s+chamber|uhv|quadrupole|paul\s+trap|"
+            r"ion\s+trap|mass\s+spectrometer|nanodroplet|apparatus|laboratory\s+equipment|"
+            r"scientific\s+equipment|scientific\s+apparatus|experimental\s+setup|diamond\s+anvil|"
+            r"optical\s+bench|particle\s+beam|reactor\s+chamber|molecule|molecular\s+cage|"
+            r"tetrahedral|crystal\s+lattice|cryo|spectrometer|interferometer|tokamak|bioreactor)\b",
+            low,
+        ))
+        if not is_sci_hardware:
+            return txt
+        return (
+            f"{txt}. Clean photorealistic studio cutaway of physical laboratory hardware, "
+            "crisp glass and machined metal surfaces, dramatic scientific lighting, "
+            "strictly no embedded text, no labels, no callouts, no diagrams, no watermarks, no letters"
+        )
+
+    @staticmethod
     def detect_natural_imagine_request(
         text: str,
         *,
@@ -246,17 +308,18 @@ class Organ69ImagineStudio:
         ):
             return None
 
-        # Never hijack data charts, formal diagrams, or scientific SVG structure prompts (Organs 38/39/73-77)
+        # Never hijack data charts, formal diagrams, labeled blueprints, or scientific SVG structure prompts (Organs 38/39/73-88)
         if re.search(
             r"\b(?:bar\s+chart|line\s+chart|pie\s+chart|scatter\s+plot|histogram|heatmap|radar\s+chart|"
-            r"flowchart|architecture\s+diagram|venn\s+diagram|circuit\s+diagram|causal\s+dag|2d\s+molecular|"
-            r"molecular\s+structure|bloch\s+sphere|michaelis[- ]menten|uml|erd)\b",
+            r"flowchart|architecture\s+diagram|process\s+diagram|block\s+diagram|schematic|blueprint|"
+            r"venn\s+diagram|circuit\s+diagram|causal\s+dag|2d\s+molecular|labeled\s+diagram|"
+            r"molecular\s+structure|bloch\s+sphere|michaelis[- ]menten|uml|erd|chladni|sacred\s+geometry)\b",
             low,
         ):
             return None
 
         # Never hijack explicit non-69 organ / system / math / code audit prompts
-        if re.search(r"\b(?:organ[_\s]*(?:1[6-9]|20|3[0189]|4\d|5\d|6[0-8]|7[0-8])|pythonexec|symproof|pytest|merkle|container|smiles)\b", low):
+        if re.search(r"\b(?:organ[_\s]*(?:1[6-9]|20|3[0189]|4\d|5\d|6[0-8]|7[0-9]|8[0-9])|pythonexec|symproof|pytest|merkle|container|smiles)\b", low):
             return None
         # Explicit Organ 69 status checks belong to status mode, not image generation
         if re.search(r"\borgan[_\s]*69(?:_imagine)?\b", low) and re.search(r"\b(?:status|health|packs|models|summary|check)\b", low):
@@ -372,8 +435,8 @@ class Organ69ImagineStudio:
                 len(body_raw) > 180
                 or bool(re.search(r"\b(?:is|are|was|were|has|have|had|can|could|will|would|should|shows|means|represents|proves)\b", pi, re.I))
             )
-            # If the user said "a picture of that/it/this", defer to Qwen4 with Organ69 schema so history resolves "that"!
-            if (not is_declarative) and pi.lower() not in ("that", "this", "it", "them", "those", "one", "something") and len(pi) >= 3:
+            # If the user said "a picture of that/this process and equipment", defer to Qwen4 Hop 1 so history resolves it!
+            if (not is_declarative) and (not Organ69ImagineStudio._is_anaphoric_visual_prompt(pi)) and len(pi) >= 3:
                 return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
 
         # 4b. Natural creation with visual noun AT THE END ("I want a neon sports car graphic", "make me a dark fantasy castle wallpaper", "give me a cybernetic phoenix photo")
@@ -401,9 +464,9 @@ class Organ69ImagineStudio:
             body_raw,
             re.I | re.S,
         )
-        if m_draw and not re.search(r"\b(?:diagram|flowchart|graph|chart|circuit|equation|matrix|dag|molecule|molecular|spectrum|plot|histogram|code|html|svg)\b", low):
+        if m_draw and not re.search(r"\b(?:diagram|flowchart|graph|chart|circuit|equation|matrix|dag|molecule|molecular|spectrum|plot|histogram|code|html|svg|schematic|blueprint)\b", low):
             pi = Organ69ImagineStudio._clean_extracted_visual_prompt(m_draw.group(1))
-            if pi.lower() not in ("that", "this", "it", "them") and len(pi) >= 3:
+            if (not Organ69ImagineStudio._is_anaphoric_visual_prompt(pi)) and len(pi) >= 3:
                 return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
 
         # 4d. Natural visual curiosity ("show me what <scene> looks like" / "show me what <scene> would look like")
@@ -414,7 +477,7 @@ class Organ69ImagineStudio:
         )
         if m_look and not re.search(r"\b(?:code|script|json|yaml|sql|html|css|table|chart|graph|output|error|log|formula|equation|matrix|diff|patch|regex|syntax|telemetry|status|api|request|response)\b", low):
             pi = Organ69ImagineStudio._clean_extracted_visual_prompt(m_look.group(1))
-            if len(pi) >= 4 and pi.lower() not in ("it", "that", "this", "they"):
+            if len(pi) >= 4 and not Organ69ImagineStudio._is_anaphoric_visual_prompt(pi):
                 return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
 
         # 5. Conversational follow-up image request ("now a pic where...", "another picture of...", "how about a photo of...")
@@ -425,7 +488,7 @@ class Organ69ImagineStudio:
         )
         if m_now:
             pi = Organ69ImagineStudio._clean_extracted_visual_prompt(m_now.group(1))
-            if pi.lower() not in ("that", "this", "it", "them") and len(pi) >= 3:
+            if (not Organ69ImagineStudio._is_anaphoric_visual_prompt(pi)) and len(pi) >= 3:
                 return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
 
         return None
@@ -591,7 +654,8 @@ class Organ69ImagineStudio:
             yield ("__final__", self.execute_chat_organ(json.dumps(req), session_id=session_id))
             return
 
-        raw_prompt = str(req.get("prompt") or "")
+        raw_prompt = self._apply_scientific_prompt_hygiene(str(req.get("prompt") or ""), mode=mode)
+        req["prompt"] = raw_prompt
         req["session_id"] = session_id
         # Chat-in-Flow fast base resolution (`fast_sq` = 768x768, ~12-18s even on Z-Image-6B vs 70s at 1024px!)
         req.setdefault("aspect", self._infer_aspect(raw_prompt, mode))
@@ -789,7 +853,8 @@ class Organ69ImagineStudio:
             meta = self.imagine.upscale_asset(target_id, scale=int(req.get("scale") or 2), session_id=session_id)
             return self._asset_to_organ_receipt(meta)
 
-        raw_prompt = str(req.get("prompt") or "")
+        raw_prompt = self._apply_scientific_prompt_hygiene(str(req.get("prompt") or ""), mode=mode)
+        req["prompt"] = raw_prompt
         req["session_id"] = session_id
         inferred_aspect = self._infer_aspect(raw_prompt, mode)
         # Keep Chat-in-Flow fast (768x768) unless user explicitly requested 1024/high-res/wide/portrait

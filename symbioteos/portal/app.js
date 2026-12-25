@@ -2309,9 +2309,9 @@ async function sendMessage() {
           if (payload.verifier_status === 'EXACT_VERIFIED') {
             turnReceipts.push(`${payload.organ}=${String(payload.exact_value || '').slice(0, 80)}`);
             if (cogBox) cogBox.classList.add('verified');
-            // v37.0: Auto-resolve any stale Law 39 GROUNDING_VERIFY banner once exact CPU verification succeeds!
+            // v37.0 + v51.3: Auto-resolve any stale Law 39 GROUNDING_VERIFY or INTENT_CLARIFY banner once exact CPU verification succeeds!
             if (visualSlot) {
-              visualSlot.querySelectorAll('.inquiry-card[data-action="GROUNDING_VERIFY"]').forEach((ic) => {
+              visualSlot.querySelectorAll('.inquiry-card[data-action="GROUNDING_VERIFY"], .inquiry-card[data-action="INTENT_CLARIFY"]').forEach((ic) => {
                 ic.style.opacity = '0.72';
                 ic.style.borderColor = 'rgba(0, 255, 157, 0.32)';
                 const badge = ic.querySelector('.inquiry-head .pill');

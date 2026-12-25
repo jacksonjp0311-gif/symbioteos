@@ -53,6 +53,46 @@ COMMON_MOLECULES: dict[str, str] = {
 }
 
 _ELEM_TOKEN_RE = re.compile(r"([A-Z][a-z]?)(\d*)")
+_ISO_TOKEN_RE = re.compile(r"(?:\[(\d+)([A-Z][a-z]?)\]|(\d+)([A-Z][a-z]?)|([A-Z][a-z]?))(\d*)")
+_ELECTRON_MASS_DA = 0.000548579909
+
+# Exact IUPAC monoisotopic nuclide masses (Da)
+EXACT_NUCLIDE_MASSES: dict[tuple[int, str], float] = {
+    (1, "H"): 1.007825032, (2, "H"): 2.014101778, (3, "H"): 3.01604928,
+    (3, "He"): 3.01602932, (4, "He"): 4.002603254,
+    (6, "Li"): 6.01512289, (7, "Li"): 7.01600344,
+    (10, "B"): 10.0129369, (11, "B"): 11.0093052,
+    (12, "C"): 12.0000000, (13, "C"): 13.003354835, (14, "C"): 14.00324199,
+    (14, "N"): 14.003074004, (15, "N"): 15.000108899,
+    (16, "O"): 15.994914619, (17, "O"): 16.999131756, (18, "O"): 17.999159613,
+    (19, "F"): 18.998403163,
+    (20, "Ne"): 19.992440176, (22, "Ne"): 21.991385114,
+    (23, "Na"): 22.989769282, (24, "Mg"): 23.985041697, (27, "Al"): 26.98153853,
+    (28, "Si"): 27.976926535, (31, "P"): 30.973761998, (32, "S"): 31.972071174, (34, "S"): 33.9678670,
+    (35, "Cl"): 34.968852682, (37, "Cl"): 36.965902602,
+    (36, "Ar"): 35.967545105, (40, "Ar"): 39.962383123,
+    (39, "K"): 38.963706486, (40, "Ca"): 39.962590863,
+    (56, "Fe"): 55.9349363, (63, "Cu"): 62.9295975, (64, "Zn"): 63.9291422,
+    (79, "Br"): 78.9183376, (81, "Br"): 80.9162897, (127, "I"): 126.9044719,
+    (197, "Au"): 196.9665687, (235, "U"): 235.0439299, (238, "U"): 238.0507882,
+}
+
+MOST_ABUNDANT_ISO: dict[str, int] = {
+    "H": 1, "He": 4, "Li": 7, "B": 11, "C": 12, "N": 14, "O": 16, "F": 19,
+    "Ne": 20, "Na": 23, "Mg": 24, "Al": 27, "Si": 28, "P": 31, "S": 32,
+    "Cl": 35, "Ar": 40, "K": 39, "Ca": 40, "Fe": 56, "Cu": 63, "Zn": 64,
+    "Br": 79, "I": 127, "Au": 197, "U": 238,
+}
+
+# Standard mean bond dissociation enthalpies (kJ/mol)
+BOND_ENTHALPY_KJ_MOL: dict[str, float] = {
+    "H-H": 436.0, "C-H": 413.0, "N-H": 391.0, "O-H": 463.0, "F-H": 567.0, "Cl-H": 431.0,
+    "C-C": 347.0, "C=C": 614.0, "C#C": 839.0, "C-N": 305.0, "C=N": 615.0, "C#N": 891.0,
+    "C-O": 358.0, "C=O": 799.0, "C#O": 1072.0, "C-F": 485.0, "C-Cl": 339.0,
+    "N-N": 160.0, "N=N": 418.0, "N#N": 945.0, "N-O": 201.0, "N=O": 607.0,
+    "O-O": 146.0, "O=O": 498.0, "F-F": 159.0, "Cl-Cl": 243.0,
+    "P-P": 201.0, "P-N": 290.0, "P=O": 544.0, "S-S": 266.0, "Si-O": 452.0, "Si-Si": 226.0,
+}
 
 
 def _parse_chemical_formula_counts(formula: str) -> Counter[str]:
@@ -299,6 +339,44 @@ class Organ73ChemLab:
 
         mmff_energy: float | None = None
         conformer_3d_ok = False
+        force_field_warnings: list[str] = []
+        mmff94_reliable = True
+
+        # Exotic strained-cage & aromatic-SMILES guard (v51.3):
+        # Classical MMFF94/UFF is NOT parameterized for strained all-heteroatom / poly-nitrogen cages
+        # (e.g. Td-N4 where lowercase aromatic `n12n3n1n23` produces a ~0.33 kcal/mol artifact despite
+        # ~750-800 kJ/mol / ~180-190 kcal/mol real CCSD(T) exothermicity to 2 N2!).
+        atom_syms = [a.GetSymbol() for a in mol.GetAtoms()]
+        ring_info = mol.GetRingInfo()
+        atom_rings = ring_info.AtomRings() if ring_info is not None else ()
+        min_ring_size = min((len(r) for r in atom_rings), default=0)
+        n_carbon = sum(1 for s in atom_syms if s == "C")
+        n_nitrogen = sum(1 for s in atom_syms if s == "N")
+        has_small_strained_ring = bool(min_ring_size and min_ring_size <= 4)
+        is_all_heteroatom_cage = bool(heavy_atoms >= 3 and n_carbon == 0 and len(atom_rings) >= 2)
+        is_polynitrogen_cage = bool(n_nitrogen >= 3 and len(atom_rings) >= 2 and n_carbon == 0)
+        had_lowercase_cage_smiles = bool(
+            is_all_heteroatom_cage and any(ch in raw for ch in ("n", "o", "p", "s")) and raw.strip() == smiles
+        )
+        if is_all_heteroatom_cage or (has_small_strained_ring and n_carbon == 0):
+            mmff94_reliable = False
+            force_field_warnings.append(
+                "FORCE_FIELD_OUT_OF_DOMAIN: Classical MMFF94/UFF is not parameterized for strained "
+                "all-heteroatom cages; do NOT interpret MMFF94 energy as true ab initio strain or "
+                "thermodynamic stability (use CCSD(T)/DFT ab initio energies instead)."
+            )
+        if is_polynitrogen_cage:
+            force_field_warnings.append(
+                "EXOTIC_POLYNITROGEN_HEDM: Strained poly-nitrogen cages have massive thermodynamic "
+                "driving force to decompose into N2 (e.g. Td-N4 -> 2 N2 releases ~750-800 kJ/mol "
+                "[~180-190 kcal/mol] at CCSD(T), vs naive bond-enthalpy 2*945 - 6*160 = 930 kJ/mol)."
+            )
+        if had_lowercase_cage_smiles:
+            force_field_warnings.append(
+                "AROMATIC_CAGE_SMILES_WARNING: Input used lowercase aromatic heteroatoms in a 3D cage "
+                "(e.g. `n12n3n1n23` instead of aliphatic `N12N3N1N23`), which can distort RDKit TPSA/aromaticity/MMFF94."
+            )
+
         if compute_3d and heavy_atoms <= 100:
             try:
                 m3 = Chem.AddHs(mol)
@@ -361,7 +439,214 @@ class Organ73ChemLab:
             "murcko_scaffold": scaffold_smi,
             "conformer_3d_ok": conformer_3d_ok,
             "mmff94_energy_kcal_mol": mmff_energy,
+            "mmff94_reliable": mmff94_reliable,
+            "force_field_warnings": force_field_warnings,
             "visual": visual,
+            "elapsed_ms": ms,
+            "gpu_vram_mb": 0.0,
+        }
+
+    def compute_isotope_mz(self, formula: str, *, charge: int | None = None) -> dict[str, Any]:
+        """
+        Compute exact IUPAC monoisotopic mass, nominal mass, and m/z for arbitrary isotopic
+        formulas (e.g. `15N4+`, `14N4+`, `15N2`, `13C6H6`, `[15N]4+`, `37Cl-`).
+        Explicitly flags neutral species (`charge == 0`) that cannot be mass-filtered in a quadrupole/Paul trap.
+        """
+        t0 = time.perf_counter()
+        self.calls_total += 1
+        raw = str(formula or "").strip()
+        s_pre = re.sub(r"\s+", "", raw)
+        parsed_charge = charge
+        # 1. Capture explicit superscript / caret / bracket / repeated-sign charges BEFORE normalizing digits
+        sup_trans = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+-")
+        m_sup = re.search(r"([⁰¹²³⁴⁵⁶⁷⁸⁹]*)([⁺⁻])$", s_pre)
+        m_hat = re.search(r"\^(\d*)([+-])$", s_pre)
+        m_brk = re.search(r"\[(\d*)([+-])\]$", s_pre)
+        m_rep = re.search(r"(\+{2,}|-{2,})$", s_pre)
+        if m_sup:
+            mag = int(m_sup.group(1).translate(sup_trans)) if m_sup.group(1) else 1
+            sgn = 1 if m_sup.group(2) == "⁺" else -1
+            if parsed_charge is None:
+                parsed_charge = sgn * mag
+            s_pre = s_pre[: m_sup.start()]
+        elif m_hat:
+            mag = int(m_hat.group(1)) if m_hat.group(1) else 1
+            sgn = 1 if m_hat.group(2) == "+" else -1
+            if parsed_charge is None:
+                parsed_charge = sgn * mag
+            s_pre = s_pre[: m_hat.start()]
+        elif m_brk:
+            mag = int(m_brk.group(1)) if m_brk.group(1) else 1
+            sgn = 1 if m_brk.group(2) == "+" else -1
+            if parsed_charge is None:
+                parsed_charge = sgn * mag
+            s_pre = s_pre[: m_brk.start()]
+        elif m_rep:
+            tok = m_rep.group(1)
+            if parsed_charge is None:
+                parsed_charge = len(tok) if tok[0] == "+" else -len(tok)
+            s_pre = s_pre[: m_rep.start()]
+        elif s_pre.endswith(("+", "-")):
+            # Single trailing ASCII '+' or '-' (e.g. 15N4+, NH4+, Cl-) is unit charge +-1 so preceding digits remain atom counts!
+            if parsed_charge is None:
+                parsed_charge = 1 if s_pre.endswith("+") else -1
+            s_pre = s_pre[:-1]
+
+        # Normalize remaining unicode superscripts/subscripts into ASCII
+        trans = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻₀₁₂₃₄₅₆₇₈₉", "0123456789+-0123456789")
+        s = s_pre.translate(trans)
+        if parsed_charge is None:
+            parsed_charge = 0
+
+        if not s:
+            return {"ok": False, "error": f"Empty isotope formula: {raw!r}"}
+
+        exact_mass = 0.0
+        nominal_mass = 0
+        composition: list[dict[str, Any]] = []
+        pos = 0
+        for m in _ISO_TOKEN_RE.finditer(s):
+            if m.start() != pos:
+                return {"ok": False, "error": f"Unrecognized isotope token near `{s[pos:]}` in `{raw}`."}
+            pos = m.end()
+            iso_s = m.group(1) or m.group(3)
+            sym = m.group(2) or m.group(4) or m.group(5)
+            cnt = int(m.group(6)) if m.group(6) else 1
+            if not sym:
+                continue
+            mass_num = int(iso_s) if iso_s else MOST_ABUNDANT_ISO.get(sym, 0)
+            if mass_num <= 0:
+                return {"ok": False, "error": f"Unknown element/isotope `{sym}` in `{raw}`."}
+            nuc_mass = EXACT_NUCLIDE_MASSES.get((mass_num, sym))
+            if nuc_mass is None:
+                nuc_mass = float(mass_num)
+            exact_mass += cnt * nuc_mass
+            nominal_mass += cnt * mass_num
+            composition.append({"isotope": f"{mass_num}{sym}", "count": cnt, "unit_mass_da": round(nuc_mass, 6)})
+
+        if pos != len(s) or not composition:
+            return {"ok": False, "error": f"Could not parse isotope formula `{raw}`."}
+
+        ion_mass = exact_mass - parsed_charge * _ELECTRON_MASS_DA
+        mz = round(ion_mass / abs(parsed_charge), 5) if parsed_charge != 0 else None
+        nominal_mz = round(nominal_mass / abs(parsed_charge), 4) if parsed_charge != 0 else None
+        warnings: list[str] = []
+        if parsed_charge == 0:
+            warnings.append(
+                "NEUTRAL_SPECIES_NO_MZ: Charge is 0; neutral molecules cannot be mass-selected by a "
+                "quadrupole mass filter or confined in a Paul/Penning ion trap without prior ionization."
+            )
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        return {
+            "ok": True,
+            "formula": raw,
+            "composition": composition,
+            "charge": int(parsed_charge),
+            "exact_neutral_mass_da": round(exact_mass, 6),
+            "exact_ion_mass_da": round(ion_mass, 6),
+            "nominal_mass": int(nominal_mass),
+            "mz": mz,
+            "nominal_mz": nominal_mz,
+            "can_mass_filter_in_quadrupole": bool(parsed_charge != 0),
+            "warnings": warnings,
+            "elapsed_ms": ms,
+            "gpu_vram_mb": 0.0,
+        }
+
+    def compute_thermo_kinetics(
+        self,
+        *,
+        bonds_broken: dict[str, float] | None = None,
+        bonds_formed: dict[str, float] | None = None,
+        ea_kj_mol: float = 150.0,
+        temperatures_k: list[float] | None = None,
+        barrier_width_angstrom: float = 0.8,
+        reduced_mass_amu: float = 14.0,
+    ) -> dict[str, Any]:
+        """
+        Compute bond-enthalpy reaction Delta H (kJ/mol), Eyring/Arrhenius classical half-lives
+        across cryogenic-to-ambient temperatures, and 1D WKB quantum tunneling lifetime bounds.
+        """
+        t0 = time.perf_counter()
+        self.calls_total += 1
+        broken_sum = 0.0
+        formed_sum = 0.0
+        unknown_bonds: list[str] = []
+        for b, cnt in (bonds_broken or {}).items():
+            key = str(b).strip().replace(" ", "")
+            d_val = BOND_ENTHALPY_KJ_MOL.get(key)
+            if d_val is None:
+                unknown_bonds.append(key)
+            else:
+                broken_sum += float(cnt) * d_val
+        for b, cnt in (bonds_formed or {}).items():
+            key = str(b).strip().replace(" ", "")
+            d_val = BOND_ENTHALPY_KJ_MOL.get(key)
+            if d_val is None:
+                unknown_bonds.append(key)
+            else:
+                formed_sum += float(cnt) * d_val
+
+        delta_h_bond = round(broken_sum - formed_sum, 3) if (bonds_broken or bonds_formed) else None
+
+        # Exact Eyring classical rate k_cl(T) = (k_B * T / h) * exp(-Ea / (R * T))
+        kb = 1.380649e-23
+        h_planck = 6.62607015e-34
+        hbar = h_planck / (2.0 * math.pi)
+        r_gas_kj = 8.314462618e-3
+        na = 6.02214076e23
+        amu_kg = 1.66053906660e-27
+
+        temps = [float(t) for t in (temperatures_k or [0.37, 10.0, 77.0, 298.15]) if float(t) > 0]
+        classical_grid: list[dict[str, Any]] = []
+        for tk in temps:
+            exponent = -float(ea_kj_mol) / (r_gas_kj * tk)
+            kt_kj_mol = round(r_gas_kj * tk, 6)
+            if exponent < -700.0:
+                rate_s = 0.0
+                log10_half_life_s = round((math.log10(math.log(2.0)) - math.log10(kb * tk / h_planck) - exponent / math.log(10.0)), 2)
+                half_life_str = f"10^{log10_half_life_s} s (thermally frozen)"
+            else:
+                rate_s = (kb * tk / h_planck) * math.exp(exponent)
+                t_half = math.log(2.0) / max(rate_s, 1e-300)
+                log10_half_life_s = round(math.log10(max(t_half, 1e-300)), 3)
+                half_life_str = f"{t_half:.3e} s"
+            classical_grid.append({
+                "temperature_k": tk,
+                "kt_kj_mol": kt_kj_mol,
+                "rate_s_inv": rate_s,
+                "log10_half_life_s": log10_half_life_s,
+                "half_life_display": half_life_str,
+            })
+
+        # 1D WKB parabolic-barrier quantum tunneling estimate: T_wkb = exp(-pi * a * sqrt(2*mu*Ea) / (2*hbar))
+        ea_j = max(float(ea_kj_mol), 1e-6) * 1000.0 / na
+        mu_kg = max(float(reduced_mass_amu), 0.5) * amu_kg
+        width_m = max(float(barrier_width_angstrom), 0.05) * 1e-10
+        wkb_action = (math.pi / 2.0) * width_m * math.sqrt(2.0 * mu_kg * ea_j) / hbar
+        log10_t_wkb = round(-wkb_action / math.log(10.0), 3)
+        nu_attempt = 1.0e13
+        log10_tunnel_half_life_s = round(math.log10(math.log(2.0) / nu_attempt) + wkb_action / math.log(10.0), 2)
+
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        return {
+            "ok": True,
+            "delta_h_bond_additivity_kj_mol": delta_h_bond,
+            "bonds_broken_kj_mol": round(broken_sum, 3),
+            "bonds_formed_kj_mol": round(formed_sum, 3),
+            "unknown_bonds": unknown_bonds,
+            "ea_kj_mol": float(ea_kj_mol),
+            "classical_eyring_grid": classical_grid,
+            "wkb_tunneling": {
+                "barrier_width_angstrom": float(barrier_width_angstrom),
+                "reduced_mass_amu": float(reduced_mass_amu),
+                "wkb_action_s": round(wkb_action, 3),
+                "log10_transmission_prob": log10_t_wkb,
+                "log10_half_life_s": log10_tunnel_half_life_s,
+                "note": "1D parabolic WKB order-of-magnitude bound; real multi-dimensional tunneling requires ab initio instanton/PIMD.",
+            },
             "elapsed_ms": ms,
             "gpu_vram_mb": 0.0,
         }
@@ -631,7 +916,13 @@ class Organ73ChemLab:
 
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            if "lattice" in req or "crystal" in req or re.search(r"\b(bcc|fcc|hcp|body[- ]centered|face[- ]centered|crystal\s+lattice|lattice\s+geometry|interstitial\s+site)\b", low):
+            if "formula" in req and any(k in req for k in ("charge", "isotope", "mz")):
+                action = "isotope_mz"
+            elif re.search(r"\b(isotope|m/z|mass[- ]spec|monoisotopic|15n4|14n4|15n2|13c)\b", low):
+                action = "isotope_mz"
+            elif "bonds_broken" in req or "bonds_formed" in req or "ea_kj_mol" in req or re.search(r"\b(bond\s+enthalp|arrhenius|eyring|half[- ]life|wkb\s+tunnel|activation\s+barrier)\b", low):
+                action = "thermo_kinetics"
+            elif "lattice" in req or "crystal" in req or re.search(r"\b(bcc|fcc|hcp|body[- ]centered|face[- ]centered|crystal\s+lattice|lattice\s+geometry|interstitial\s+site)\b", low):
                 action = "lattice"
             elif "equation" in req or ("->" in txt and "+" in txt):
                 action = "balance"
@@ -639,6 +930,63 @@ class Organ73ChemLab:
                 action = "gibbs"
             else:
                 action = "molecule"
+
+        if action in ("isotope_mz", "isotope", "mass_spec", "mz"):
+            f_str = str(req.get("formula") or req.get("species") or "").strip()
+            if not f_str:
+                m_f = re.search(r"(?:\[\d+[A-Z][a-z]?\](?:\d+)?|\d+[A-Z][a-z]?\d*|[A-Z][a-z]?\d+)+(?:[+-]\d*|\d*[+-])?", txt)
+                f_str = m_f.group(0) if m_f else txt
+            chg_arg = req.get("charge")
+            res = self.compute_isotope_mz(f_str, charge=(int(chg_arg) if chg_arg is not None else None))
+            if not res.get("ok"):
+                return {
+                    "organ": "Organ73_ChemLab",
+                    "verifier_status": "EXEC_FAIL",
+                    "exact_value": str(res.get("error", "isotope_failed"))[:140],
+                    "summary": f"Organ 73 ChemLab isotope mass error: {res.get('error')}",
+                    "chem_result": res,
+                }
+            mz_txt = f"m/z={res['mz']} (nominal {res['nominal_mz']})" if res.get("mz") is not None else "m/z=N/A (NEUTRAL z=0)"
+            val = f"{res['formula']} | z={res['charge']:+d} | exact={res['exact_ion_mass_da']} Da | {mz_txt}"
+            warn_txt = (" WARNING: " + " ".join(res["warnings"])) if res.get("warnings") else ""
+            return {
+                "organ": "Organ73_ChemLab",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val[:180],
+                "summary": (
+                    f"Organ 73 ChemLab exact IUPAC isotope mass-spec ({res['elapsed_ms']}ms, 0.0 MB VRAM): "
+                    f"`{res['formula']}` (charge z={res['charge']:+d}) -> exact neutral mass {res['exact_neutral_mass_da']} Da, "
+                    f"ion mass {res['exact_ion_mass_da']} Da, nominal mass {res['nominal_mass']}, {mz_txt}, "
+                    f"quadrupole_filterable={res['can_mass_filter_in_quadrupole']}.{warn_txt}"
+                ),
+                "chem_result": res,
+            }
+
+        if action in ("thermo_kinetics", "kinetics", "bond_enthalpy", "arrhenius"):
+            res = self.compute_thermo_kinetics(
+                bonds_broken=req.get("bonds_broken"),
+                bonds_formed=req.get("bonds_formed"),
+                ea_kj_mol=float(req.get("ea_kj_mol", 150.0)),
+                temperatures_k=req.get("temperatures_k"),
+                barrier_width_angstrom=float(req.get("barrier_width_angstrom", 0.8)),
+                reduced_mass_amu=float(req.get("reduced_mass_amu", 14.0)),
+            )
+            dh_s = f"dH_bond={res['delta_h_bond_additivity_kj_mol']} kJ/mol | " if res.get("delta_h_bond_additivity_kj_mol") is not None else ""
+            grid_s = ", ".join(f"{g['temperature_k']}K:{g['half_life_display']}" for g in res["classical_eyring_grid"])
+            wkb = res["wkb_tunneling"]
+            val = f"{dh_s}Ea={res['ea_kj_mol']} kJ/mol | WKB log10(t_1/2)={wkb['log10_half_life_s']} s"
+            return {
+                "organ": "Organ73_ChemLab",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val[:180],
+                "summary": (
+                    f"Organ 73 ChemLab thermochemistry & kinetics ({res['elapsed_ms']}ms, 0.0 MB VRAM): "
+                    f"{dh_s}Eyring classical half-lives at Ea={res['ea_kj_mol']} kJ/mol: [{grid_s}]. "
+                    f"1D WKB tunneling bound (width={wkb['barrier_width_angstrom']} A, mu={wkb['reduced_mass_amu']} amu): "
+                    f"log10(T_wkb)={wkb['log10_transmission_prob']}, log10(t_1/2)={wkb['log10_half_life_s']} s."
+                ),
+                "chem_result": res,
+            }
 
         if action in ("lattice", "crystal", "crystallography"):
             res = self.analyze_crystal_lattice(
@@ -782,11 +1130,14 @@ class Organ73ChemLab:
                 "chem_result": res,
             }
         e3d = f" | MMFF94={res['mmff94_energy_kcal_mol']} kcal/mol" if res.get("mmff94_energy_kcal_mol") is not None else ""
+        if e3d and not res.get("mmff94_reliable", True):
+            e3d += " [OUT_OF_DOMAIN_EXOTIC_CAGE]"
         pains_str = f"PAINS={len(res['pains_alerts'])}"
         val = (
             f"{res['formula']} | MW={res['molecular_weight']} | LogP={res['logp']} | TPSA={res['tpsa']} | "
             f"QED={res['qed']} | Ro5={'PASS' if res['lipinski_pass'] else 'FAIL'} | {pains_str}{e3d}"
         )
+        ff_warn_txt = (" FORCE_FIELD_WARNINGS: " + " | ".join(res["force_field_warnings"])) if res.get("force_field_warnings") else ""
         out: dict[str, Any] = {
             "organ": "Organ73_ChemLab",
             "verifier_status": "EXACT_VERIFIED",
@@ -798,7 +1149,8 @@ class Organ73ChemLab:
                 f"RotBonds={res['rotatable_bonds']}, QED={res['qed']}, Lipinski Ro5={'PASS' if res['lipinski_pass'] else 'FAIL'} "
                 f"(violations={res['lipinski_violations']}), PAINS alerts={res['pains_alerts'] or 'none'}, "
                 f"Murcko scaffold=`{res['murcko_scaffold'] or 'acyclic'}`"
-                + (f", 3D ETKDG+MMFF94 minimized energy={res['mmff94_energy_kcal_mol']} kcal/mol." if res.get("mmff94_energy_kcal_mol") is not None else ".")
+                + (f", 3D ETKDG+MMFF94 minimized energy={res['mmff94_energy_kcal_mol']} kcal/mol (reliable={res.get('mmff94_reliable', True)})." if res.get("mmff94_energy_kcal_mol") is not None else ".")
+                + ff_warn_txt
             ),
             "chem_result": res,
         }

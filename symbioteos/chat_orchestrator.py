@@ -135,7 +135,7 @@ class ChatOrchestratorMixin:
             )
         if organ_res is None:
             exp_hit = detect_explicit_named_organ(user_message)
-            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78")):
+            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78", "Organ79", "Organ80", "Organ81", "Organ82", "Organ83", "Organ84", "Organ85", "Organ86", "Organ87", "Organ88")):
                 organ_res = self._dispatch_native_organ_call(exp_hit[0], exp_hit[1])
         if organ_res is None:
             poly_hit = detect_polymath_science_pre_dispatch(user_message)
@@ -641,6 +641,16 @@ class ChatOrchestratorMixin:
             "Organ76_FormalCodePhysics",
             "Organ77_CausalStrategy",
             "Organ78_FalsificationIsomorphism",
+            "Organ79_MathAnalysis",
+            "Organ80_StatsLab",
+            "Organ81_SacredGeometry",
+            "Organ82_PhysicsLab",
+            "Organ83_SignalsControl",
+            "Organ84_OpticsPhotonics",
+            "Organ85_Astrophysics",
+            "Organ86_MaterialsLab",
+            "Organ87_VectorStudio",
+            "Organ88_NeuroLab",
         ) and thinking_mode != "deep":
             reasoning_budget = 0
             use_thinking = False
@@ -809,6 +819,16 @@ class ChatOrchestratorMixin:
                 "Organ76_FormalCodePhysics",
                 "Organ77_CausalStrategy",
                 "Organ78_FalsificationIsomorphism",
+                "Organ79_MathAnalysis",
+                "Organ80_StatsLab",
+                "Organ81_SacredGeometry",
+                "Organ82_PhysicsLab",
+                "Organ83_SignalsControl",
+                "Organ84_OpticsPhotonics",
+                "Organ85_Astrophysics",
+                "Organ86_MaterialsLab",
+                "Organ87_VectorStudio",
+                "Organ88_NeuroLab",
             )
         ):
             if hasattr(self, "turn_blackboard"):

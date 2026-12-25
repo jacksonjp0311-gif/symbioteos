@@ -42,6 +42,8 @@ _CASUAL_BLOCK_RE = re.compile(
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("Organ87_VectorStudio", "status", re.compile(r"\bOrgan[_\s]*87(?:_VectorStudio|_Vector)?\b", re.I)),
+    ("Organ80_StatsLab", "status", re.compile(r"\bOrgan[_\s]*80(?:_StatsLab|_Stats)?\b", re.I)),
+    ("Organ79_MathAnalysis", "status", re.compile(r"\bOrgan[_\s]*79(?:_MathAnalysis|_Math)?\b", re.I)),
     ("Organ78_FalsificationIsomorphism", "status", re.compile(r"\bOrgan[_\s]*78(?:_FalsificationIsomorphism|_Falsification|_Isomorphism)?\b", re.I)),
     ("Organ77_CausalStrategy", "status", re.compile(r"\bOrgan[_\s]*77(?:_CausalStrategy|_Causal)?\b", re.I)),
     ("Organ76_FormalCodePhysics", "status", re.compile(r"\bOrgan[_\s]*76(?:_FormalCodePhysics|_Formal)?\b", re.I)),
@@ -103,6 +105,8 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
             "Organ76_FormalCodePhysics",
             "Organ77_CausalStrategy",
             "Organ78_FalsificationIsomorphism",
+            "Organ79_MathAnalysis",
+            "Organ80_StatsLab",
             "Organ87_VectorStudio",
         ):
             is_status_only = len(txt) < 38 or (

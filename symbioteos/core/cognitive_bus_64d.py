@@ -445,6 +445,20 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         schema_line='  - `<organ_call name="Organ78_FalsificationIsomorphism">{"action":"isomorphism","query":"sheaf quantum causality"}</organ_call>` (Organ 78 Falsification & Structural Isomorphism Engine: SHA-256 hash-chained Exclusion Memory + 7 Cross-Domain Polymath Bridges, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
+        name="Organ79_MathAnalysis",
+        category="MATH",
+        keywords=("calculus", "derivative", "differentiate", "integral", "integrate", "limit", "taylor", "series", "laplace", "gradient", "hessian", "trigonometry", "trig", "identity", "spherical", "great-circle", "eigenvalue", "svd", "determinant", "matrix", "totient", "modular inverse", "organ 79", "organ79"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ79_MathAnalysis">{"action":"calculus","operation":"integrate","expr":"x^2 * exp(-x)","lower":0,"upper":"oo"}</organ_call>` (Organ 79 Math/Calc/Trig/Analysis: symbolic `calculus` [diff/integrate/limit/series/laplace/gradient/hessian/extrema], `trig` [identity prover/exact radical/triangle/spherical], `linalg` [eigen/SVD/det/Ax=b], `number_theory`, + SVG plot, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ80_StatsLab",
+        category="MATH",
+        keywords=("statistics", "stats", "t-test", "welch", "anova", "chi-square", "fisher", "mann-whitney", "p-value", "fdr", "benjamini", "holm", "power", "sample size", "cohen", "regression", "ols", "hc3", "credible interval", "bayes factor", "bootstrap", "permutation", "confidence interval", "organ 80", "organ80"),
+        domains=("MATH", "SCIENCE", "AUDIT", "OPEN"),
+        schema_line='  - `<organ_call name="Organ80_StatsLab">{"action":"hypothesis","test":"welch_t","sample_a":[1,2,3],"sample_b":[4,5,6]}</organ_call>` (Organ 80 StatsLab: `hypothesis` [Welch/ANOVA/chi2/Fisher/FDR/Holm], `power` [sample size], `regression` [HC3 OLS + SVG], `bayes` [Beta-Binomial + BF10 + SVG], `resample` [Bootstrap/Permutation], 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
         name="Organ87_VectorStudio",
         category="CREATIVE",
         keywords=("schematic", "blueprint", "process diagram", "equipment diagram", "apparatus diagram", "block diagram", "flowchart", "scientific plot", "vector studio", "labeled diagram", "organ 87", "organ87"),

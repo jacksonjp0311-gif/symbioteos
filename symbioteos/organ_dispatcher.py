@@ -966,6 +966,16 @@ class OrganDispatcherMixin:
             self._record_dag_hop("Organ78_FalsificationIsomorphism", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
 
+        if low in ("organ79", "organ79_mathanalysis", "math_analysis", "calculus", "trigonometry", "trig", "linalg", "exact_math"):
+            rcpt = self.organ79_math.execute(body)
+            self._record_dag_hop("Organ79_MathAnalysis", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ80", "organ80_statslab", "stats_lab", "statistics", "hypothesis_test", "power_analysis", "regression", "bootstrap"):
+            rcpt = self.organ80_stats.execute(body)
+            self._record_dag_hop("Organ80_StatsLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
         if low in ("organ87", "organ87_vectorstudio", "vector_studio", "schematic", "blueprint", "scientific_plot"):
             rcpt = self.organ87_vector.execute(body)
             self._record_dag_hop("Organ87_VectorStudio", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="VISUAL")
@@ -1504,6 +1514,8 @@ class OrganDispatcherMixin:
             "O76=FormalCodePhysics (Z3 SMT unsat-core logic/contract prover + Hypothesis/AST-Mutation code oracle + Pint dimensional firewall + PySINDy ODE discovery + Numba JIT, 0 MB VRAM), "
             "O77=CausalStrategy (NetworkX Pearl backdoor do-calculus/Simpson's Paradox DAG + Bayesian updater + Nashpy game equilibria + CVXPY convex optimizer + DAG SVG, 0 MB VRAM), "
             "O78=Falsification & Cross-Domain Structural Isomorphism Engine (SHA-256 hash-chained Exclusion Memory + 7 Polymath Isomorphism Bridges, 0 MB VRAM), "
+            "O79=Math, Calculus, Trig & Exact Analysis Lab (SymPy/mpmath/SciPy symbolic diff/integrate/limit/series/Laplace/trig-prover/spherical/linalg/number-theory + SVG, 0 MB VRAM), "
+            "O80=Statistics, Probability & Experimental Design Lab (SciPy/statsmodels hypothesis/FDR/power/HC3-OLS/Bayesian/bootstrap/permutation + SVG, 0 MB VRAM), "
             "O87=Vector Schematic & Scientific Plot Studio (exact SVG apparatus blueprints & multi-curve plots with zero garbled diffusion text, 0 MB VRAM), "
             "plus TypedTurnBlackboard (cross-hop & cross-turn SHA-pinned verified receipt memory, 0 MB VRAM). "
             f"| {h1_line} | {c_line}"

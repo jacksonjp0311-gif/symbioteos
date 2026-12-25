@@ -248,7 +248,8 @@ class Organ69ImagineStudio:
             r"optical\s+bench|particle\s+beam|reactor\s+chamber|molecule|molecular\s+cage|"
             r"tetrahedral|crystal\s+lattice|cryo|spectrometer|interferometer|tokamak|bioreactor|"
             r"pyrolytic|pyrolysis|ionization\s+zone|reflectron|superconducting\s+cavity|"
-            r"quantum\s+well|biosensor|transducer|technical\s+diagram|engineering\s+schematic)\b",
+            r"quantum\s+well|biosensor|transducer|technical\s+diagram|engineering\s+schematic|"
+            r"nanotube|quantum\s+dot|mems|photonic\s+chip|transmon|fusion|nanoparticle)\b",
             low,
         ))
         if not is_sci_hardware:
@@ -269,8 +270,28 @@ class Organ69ImagineStudio:
         clean_txt = re.sub(r"\s{2,}", " ", clean_txt).strip(" ,.;:")
         return (
             f"{clean_txt}. Clean photorealistic studio cutaway of physical laboratory hardware, "
-            "crisp glass and machined metal surfaces, dramatic scientific lighting, "
+            "crisp glass and machined metal surfaces, volumetric scientific rim lighting, macro PBR detail, "
             "strictly no embedded text, no labels, no callouts, no diagrams, no watermarks, no letters"
+        )
+
+    @staticmethod
+    def _compose_dynamic_prompt(prompt: str, mode: str = "image") -> str:
+        """
+        v59.0 Dynamic Scene & Composition Director: elevates concise creative prompts into
+        cinematic multi-plane visual compositions (depth, lighting, PBR realism, kinetic energy)
+        while respecting already-detailed prompts and explicit typography/poster requests.
+        """
+        txt = Organ69ImagineStudio._apply_scientific_prompt_hygiene(prompt, mode=mode)
+        if not txt or mode not in ("image", "t2i", "video", "t2v"):
+            return txt
+        if len(txt) >= 180 or "no embedded text" in txt.lower():
+            return txt
+        low = txt.lower()
+        if re.search(r"\b(?:poster|logo|banner|sign\s+saying|text\s+reading|wordmark|minimalist\s+flat)\b", low):
+            return txt
+        return (
+            f"{txt}, dynamic multi-plane depth composition, volumetric atmospheric lighting, "
+            "cinematic rim highlights, crisp PBR surface micro-detail, vivid depth of field"
         )
 
     @staticmethod
@@ -670,7 +691,7 @@ class Organ69ImagineStudio:
             yield ("__final__", self.execute_chat_organ(json.dumps(req), session_id=session_id))
             return
 
-        raw_prompt = self._apply_scientific_prompt_hygiene(str(req.get("prompt") or ""), mode=mode)
+        raw_prompt = self._compose_dynamic_prompt(str(req.get("prompt") or ""), mode=mode)
         req["prompt"] = raw_prompt
         req["session_id"] = session_id
         # Chat-in-Flow fast base resolution (`fast_sq` = 768x768, ~12-18s even on Z-Image-6B vs 70s at 1024px!)
@@ -869,7 +890,7 @@ class Organ69ImagineStudio:
             meta = self.imagine.upscale_asset(target_id, scale=int(req.get("scale") or 2), session_id=session_id)
             return self._asset_to_organ_receipt(meta)
 
-        raw_prompt = self._apply_scientific_prompt_hygiene(str(req.get("prompt") or ""), mode=mode)
+        raw_prompt = self._compose_dynamic_prompt(str(req.get("prompt") or ""), mode=mode)
         req["prompt"] = raw_prompt
         req["session_id"] = session_id
         inferred_aspect = self._infer_aspect(raw_prompt, mode)

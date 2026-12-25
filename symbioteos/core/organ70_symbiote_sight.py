@@ -950,6 +950,7 @@ class Organ70SymbioteSight:
                 if sres.get("ok"):
                     obs_text = str(sres.get("observed_scene") or obs_text)
             vc = it.get("visual_critic") if isinstance(it.get("visual_critic"), dict) else {}
+            vt = self.compute_visual_telemetry(ip)
             reports.append({
                 "index": idx,
                 "filename": fn,
@@ -961,6 +962,7 @@ class Organ70SymbioteSight:
                 "sharpness": vc.get("sharpness"),
                 "h1_vis": vc.get("sheaf_h1_vis"),
                 "prompt_match_score": p_match,
+                "visual_telemetry": vt if vt.get("ok") else None,
                 "observed_scene": obs_text or "(pixel read unavailable)",
             })
 
@@ -974,6 +976,87 @@ class Organ70SymbioteSight:
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             "gpu_vram_mb_python": 0.0,
         }
+
+    @staticmethod
+    def compute_visual_telemetry(image_path: str | Path) -> dict[str, Any]:
+        """
+        v59.0 Pure-CPU Quantitative Visual Telemetry & Baked-Text Artifact Risk Auditor (0.0 MB VRAM).
+        Computes Shannon spatial entropy, RMS/Michelson contrast, Laplacian sharpness, clipping %,
+        color saturation, and high-frequency horizontal text-box artifact risk directly from pixels.
+        """
+        t0 = time.perf_counter()
+        p = Path(image_path)
+        if not p.is_file():
+            return {"ok": False, "error": f"Image file not found: {p}"}
+        try:
+            import math
+            import numpy as np
+            from PIL import Image
+
+            with Image.open(p) as im:
+                rgb = np.asarray(im.convert("RGB"), dtype=np.float32) / 255.0
+            h_px, w_px = rgb.shape[:2]
+            lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
+
+            # 1. Shannon spatial entropy of luminance (256 bins)
+            hist, _ = np.histogram(lum, bins=256, range=(0.0, 1.0))
+            probs = hist[hist > 0].astype(np.float64) / float(lum.size)
+            entropy_bits = float(-np.sum(probs * np.log2(probs)))
+
+            # 2. Contrast & clipping
+            rms_contrast = float(np.std(lum))
+            p02, p98 = float(np.percentile(lum, 2)), float(np.percentile(lum, 98))
+            michelson = (p98 - p02) / max(p98 + p02, 1e-6)
+            shadow_clip_pct = float(np.mean(lum <= 0.01) * 100.0)
+            highlight_clip_pct = float(np.mean(lum >= 0.99) * 100.0)
+
+            # 3. Discrete 2D Laplacian sharpness (resize max 512px for sub-25ms speed)
+            step = max(1, max(h_px, w_px) // 512)
+            ls = lum[::step, ::step]
+            lap = (
+                -4.0 * ls[1:-1, 1:-1]
+                + ls[:-2, 1:-1] + ls[2:, 1:-1]
+                + ls[1:-1, :-2] + ls[1:-1, 2:]
+            )
+            sharpness = float(np.var(lap))
+
+            # 4. Saturation & color balance
+            c_max = np.max(rgb[::step, ::step], axis=2)
+            c_min = np.min(rgb[::step, ::step], axis=2)
+            sat = float(np.mean((c_max - c_min) / np.maximum(c_max, 1e-4)))
+
+            # 5. High-contrast baked-text pill/stroke heuristic (bright high-gradient micro-clusters on dark rows)
+            gx = np.abs(ls[:, 1:] - ls[:, :-1])
+            gy = np.abs(ls[1:, :] - ls[:-1, :])
+            bright_stroke = (ls[:-1, :-1] > 0.72) & ((gx[:-1, :] > 0.22) | (gy[:, :-1] > 0.22))
+            row_stroke_frac = np.mean(bright_stroke, axis=1)
+            text_band_rows = float(np.mean(row_stroke_frac > 0.035))
+            baked_text_risk = min(1.0, round(text_band_rows * 3.5, 4))
+
+            # Composite dynamic visual score (0..1)
+            score_ent = min(1.0, entropy_bits / 7.2)
+            score_con = min(1.0, rms_contrast / 0.24)
+            score_shp = min(1.0, math.log1p(sharpness * 1000.0) / 3.5)
+            dyn_score = max(0.0, min(1.0, 0.35 * score_ent + 0.30 * score_con + 0.35 * score_shp - 0.15 * baked_text_risk))
+
+            return {
+                "ok": True,
+                "width": w_px,
+                "height": h_px,
+                "shannon_entropy_bits": round(entropy_bits, 4),
+                "rms_contrast": round(rms_contrast, 4),
+                "michelson_contrast": round(michelson, 4),
+                "laplacian_sharpness": round(sharpness, 6),
+                "shadow_clip_pct": round(shadow_clip_pct, 2),
+                "highlight_clip_pct": round(highlight_clip_pct, 2),
+                "color_saturation_mean": round(sat, 4),
+                "baked_text_artifact_risk": baked_text_risk,
+                "dynamic_visual_score": round(dyn_score, 4),
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                "gpu_vram_mb": 0.0,
+            }
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def status_snapshot(self, *, probe_network: bool = False) -> dict[str, Any]:
         return {
@@ -999,6 +1082,7 @@ class Organ70SymbioteSight:
                 "GRC_VCD_Counterfactual",
                 "PBD_CoL_Anatomy_Forensics",
                 "Conformal_Gated",
+                "CPU_Quantitative_Visual_Telemetry_v4",
             ],
             "last_inspect_ms": self.last_inspect_ms,
             "gpu_vram_mb_python": 0.0,

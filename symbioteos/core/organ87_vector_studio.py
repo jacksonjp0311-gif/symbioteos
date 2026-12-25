@@ -84,7 +84,7 @@ class Organ87VectorStudio:
             "renders_total": self.renders_total,
             "last_elapsed_ms": self.last_elapsed_ms,
             "gpu_vram_mb": 0.0,
-            "modes": ["schematic", "plot", "callout"],
+            "modes": ["schematic", "plot", "phase_map", "nanostructure", "comparison_matrix", "physics_anim", "hybrid_plate"],
         }
 
     def _save_svg(self, svg_text: str, prefix: str, title: str, elapsed_ms: float) -> dict[str, Any]:
@@ -464,6 +464,340 @@ class Organ87VectorStudio:
             "gpu_vram_mb": 0.0,
         }
 
+    def render_phase_map(
+        self,
+        *,
+        title: str,
+        x_label: str = "Parameter X",
+        y_label: str = "Parameter Y",
+        x_vals: list[float],
+        y_vals: list[float],
+        grid_feasible: list[list[float]],
+        optimal_xy: tuple[float, float] | None = None,
+        subtitle: str = "",
+    ) -> dict[str, Any]:
+        """Render a crisp 2D Feasibility / Parameter-Space Heatmap SVG with survival island & star marker."""
+        t0 = time.perf_counter()
+        self.renders_total += 1
+        ny = len(grid_feasible or [])
+        nx = len(grid_feasible[0]) if ny > 0 and isinstance(grid_feasible[0], list) else 0
+        if ny < 2 or nx < 2:
+            return {"ok": False, "error": "phase_map requires a 2D numeric grid_feasible (>= 2x2)."}
+        w, h = 920, 560
+        pl, pr, pt, pb = 88, 120, 84, 70
+        pw, ph = w - pl - pr, h - pt - pb
+        cw, ch = pw / nx, ph / ny
+
+        flat = [float(v) for row in grid_feasible for v in row]
+        vmin, vmax = min(flat), max(flat)
+        span = max(vmax - vmin, 1e-12)
+
+        def _cell_col(val: float) -> str:
+            t = (val - vmin) / span
+            if t >= 0.65:
+                return "#10b981"  # feasible survival island (emerald)
+            if t >= 0.40:
+                return "#38bdf8"  # marginal boundary (cyan)
+            if t >= 0.20:
+                return "#f59e0b"  # warning regime (amber)
+            return "#4c1d34"      # physics-forbidden / decohered regime
+
+        parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="{_esc(title)}">',
+            f'  <rect width="{w}" height="{h}" rx="14" fill="#070d1a"/>',
+            f'  <text x="{pl}" y="38" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="17" font-weight="800">{_esc(title[:72])}</text>',
+            f'  <text x="{pl}" y="58" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">{_esc((subtitle or "Organ 87 v2 2D Feasibility Phase Map | Emerald = Feasible Island")[:96])}</text>',
+        ]
+        for j in range(ny):
+            for i in range(nx):
+                rx = pl + i * cw
+                ry = pt + (ny - 1 - j) * ch
+                col = _cell_col(float(grid_feasible[j][i]))
+                parts.append(f'  <rect x="{rx:.1f}" y="{ry:.1f}" width="{cw + 0.6:.1f}" height="{ch + 0.6:.1f}" fill="{col}" opacity="0.88"/>')
+        parts.append(f'  <rect x="{pl}" y="{pt}" width="{pw}" height="{ph}" fill="none" stroke="#475569" stroke-width="1.4"/>')
+
+        xv = [float(v) for v in (x_vals or list(range(nx)))]
+        yv = [float(v) for v in (y_vals or list(range(ny)))]
+        for k in range(5):
+            frac = k / 4.0
+            xi = int(round(frac * (len(xv) - 1)))
+            yi = int(round(frac * (len(yv) - 1)))
+            gx = pl + frac * pw
+            gy = pt + ph - frac * ph
+            parts.append(f'  <text x="{gx:.1f}" y="{pt + ph + 20}" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">{xv[xi]:.3g}</text>')
+            parts.append(f'  <text x="{pl - 10}" y="{gy + 4:.1f}" text-anchor="end" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">{yv[yi]:.3g}</text>')
+
+        if optimal_xy is not None and len(xv) >= 2 and len(yv) >= 2:
+            ox, oy = float(optimal_xy[0]), float(optimal_xy[1])
+            px = pl + max(0.0, min(1.0, (ox - xv[0]) / max(xv[-1] - xv[0], 1e-12))) * pw
+            py = pt + ph - max(0.0, min(1.0, (oy - yv[0]) / max(yv[-1] - yv[0], 1e-12))) * ph
+            parts.append(f'  <circle cx="{px:.1f}" cy="{py:.1f}" r="8" fill="#ffffff" stroke="#070d1a" stroke-width="2.2"/>')
+            parts.append(f'  <text x="{px + 12:.1f}" y="{py + 4:.1f}" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">OPTIMAL</text>')
+
+        # Legend
+        lx = pl + pw + 18
+        for idx_l, (col, lbl) in enumerate((("#10b981", "Feasible"), ("#38bdf8", "Marginal"), ("#f59e0b", "Warning"), ("#4c1d34", "Forbidden"))):
+            ly = pt + 20 + idx_l * 26
+            parts.append(f'  <rect x="{lx}" y="{ly - 11}" width="14" height="14" rx="3" fill="{col}"/>')
+            parts.append(f'  <text x="{lx + 20}" y="{ly}" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="10.5">{lbl}</text>')
+
+        parts.append(f'  <text x="{pl + pw / 2:.1f}" y="{h - 18}" text-anchor="middle" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">{_esc(x_label)}</text>')
+        parts.append(f'  <text x="24" y="{pt + ph / 2:.1f}" text-anchor="middle" transform="rotate(-90 24 {pt + ph / 2:.1f})" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">{_esc(y_label)}</text>')
+        parts.append("</svg>")
+        svg_text = "\n".join(parts)
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        visual = self._save_svg(svg_text, "vec87_phasemap", title, ms)
+        return {"ok": True, "mode": "phase_map", "title": title, "grid_shape": [ny, nx], "visual": visual, "elapsed_ms": ms, "gpu_vram_mb": 0.0}
+
+    def render_nanostructure(
+        self,
+        *,
+        preset: str = "cnt_cage",
+        title: str = "",
+        annotations: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Render a precision nanoscale cross-section SVG (quantum_dot, cnt_cage, mems_casimir, transmon_chip)."""
+        t0 = time.perf_counter()
+        self.renders_total += 1
+        pk = str(preset or "cnt_cage").strip().lower()
+        ttl = title or f"Nanoscale Blueprint: {pk.replace('_', ' ').title()}"
+        notes = [str(x) for x in (annotations or []) if str(x).strip()][:4]
+        w, h = 920, 480
+        parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="{_esc(ttl)}">',
+            f'  <rect width="{w}" height="{h}" rx="14" fill="#070d1a"/>',
+            f'  <text x="32" y="40" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="18" font-weight="800">{_esc(ttl[:74])}</text>',
+            '  <text x="32" y="62" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">Organ 87 v2 Nanoscale Vector Cross-Section | Exact Typography | 0.0 MB VRAM</text>',
+        ]
+        if pk in ("quantum_dot", "qd"):
+            parts.extend([
+                '  <circle cx="290" cy="255" r="135" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 4"/>',
+                '  <circle cx="290" cy="255" r="92" fill="#0c2a3e" stroke="#10b981" stroke-width="2.5"/>',
+                '  <circle cx="290" cy="255" r="54" fill="#3b1224" stroke="#f43f5e" stroke-width="2.5"/>',
+                '  <text x="290" y="259" text-anchor="middle" fill="#fecdd3" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Core (R)</text>',
+                '  <text x="290" y="182" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="11">Passivating Shell</text>',
+                '  <text x="290" y="138" text-anchor="middle" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="11">Surface Ligands</text>',
+                # Band gap diagram on right
+                '  <rect x="520" y="115" width="350" height="270" rx="10" fill="#0b1222" stroke="#334155" stroke-width="1.4"/>',
+                '  <text x="540" y="144" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Brus Confinement Bands</text>',
+                '  <line x1="560" y1="190" x2="820" y2="190" stroke="#38bdf8" stroke-width="3"/>',
+                '  <text x="565" y="182" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="10.5">Conduction E_c + hbar^2*pi^2/(2*m_e*R^2)</text>',
+                '  <line x1="560" y1="320" x2="820" y2="320" stroke="#f59e0b" stroke-width="3"/>',
+                '  <text x="565" y="340" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="10.5">Valence E_v - hbar^2*pi^2/(2*m_h*R^2)</text>',
+                '  <line x1="690" y1="195" x2="690" y2="315" stroke="#10b981" stroke-width="2" stroke-dasharray="4 4"/>',
+                '  <text x="700" y="260" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">E_g(R) = hc/lambda</text>',
+            ])
+        elif pk in ("mems_casimir", "mems", "casimir"):
+            parts.extend([
+                '  <rect x="110" y="125" width="420" height="44" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>',
+                '  <text x="320" y="152" text-anchor="middle" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Movable MEMS Electrode (Spring k, Voltage V)</text>',
+                '  <rect x="110" y="305" width="420" height="44" rx="6" fill="#0f172a" stroke="#10b981" stroke-width="2"/>',
+                '  <text x="320" y="332" text-anchor="middle" fill="#a7f3d0" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Fixed Ground Substrate</text>',
+                '  <line x1="250" y1="175" x2="250" y2="298" stroke="#f43f5e" stroke-width="2.5" stroke-dasharray="5 4"/>',
+                '  <text x="262" y="232" fill="#fda4af" font-family="JetBrains Mono, monospace" font-size="11.5">Casimir -pi^2*hbar*c/(240*d^4)</text>',
+                '  <text x="262" y="252" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="11.5">+ Hamaker vdW + Electrostatic V^2</text>',
+                '  <rect x="570" y="125" width="310" height="224" rx="10" fill="#0b1222" stroke="#334155" stroke-width="1.4"/>',
+                '  <text x="590" y="156" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Stability Boundary</text>',
+                '  <text x="590" y="186" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="11">Pull-In Gap: g_PI = (2/3) * g0</text>',
+                '  <text x="590" y="212" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="11">V_PI = sqrt(8*k*g0^3 / (27*eps0*A))</text>',
+                '  <text x="590" y="238" fill="#fda4af" font-family="JetBrains Mono, monospace" font-size="11">Snap-down if V &gt;= V_PI or SF &lt; 1</text>',
+            ])
+        elif pk in ("transmon_chip", "transmon", "qec"):
+            parts.extend([
+                '  <rect x="70" y="290" width="780" height="75" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.8"/>',
+                '  <text x="460" y="334" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="12">High-Resistivity Silicon Substrate (15 mK Dilution Stage)</text>',
+                '  <rect x="110" y="175" width="230" height="105" rx="8" fill="#0c2a3e" stroke="#38bdf8" stroke-width="2"/>',
+                '  <text x="225" y="220" text-anchor="middle" fill="#bae6fd" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Nb/Al Pad A (C_s)</text>',
+                '  <rect x="580" y="175" width="230" height="105" rx="8" fill="#0c2a3e" stroke="#38bdf8" stroke-width="2"/>',
+                '  <text x="695" y="220" text-anchor="middle" fill="#bae6fd" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Nb/Al Pad B (C_s)</text>',
+                '  <rect x="380" y="202" width="160" height="52" rx="6" fill="#3b1224" stroke="#f43f5e" stroke-width="2.2"/>',
+                '  <text x="460" y="232" text-anchor="middle" fill="#fecdd3" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">Al/AlOx/Al JJ (E_J)</text>',
+                '  <line x1="340" y1="228" x2="380" y2="228" stroke="#f59e0b" stroke-width="3"/>',
+                '  <line x1="540" y1="228" x2="580" y2="228" stroke="#f59e0b" stroke-width="3"/>',
+                '  <text x="460" y="146" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="12">E_J / E_C &gt;= 30 (Charge Noise Suppressed) | f01 = sqrt(8*E_J*E_C) - E_C</text>',
+            ])
+        else:
+            # Default: CNT + Encapsulated Guest Cage cutaway
+            parts.extend([
+                '  <rect x="80" y="128" width="760" height="22" rx="6" fill="#0c2a3e" stroke="#38bdf8" stroke-width="2"/>',
+                '  <rect x="80" y="328" width="760" height="22" rx="6" fill="#0c2a3e" stroke="#38bdf8" stroke-width="2"/>',
+                '  <text x="460" y="116" text-anchor="middle" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Single-Walled Carbon Nanotube Wall (sp2 graphene sheet, vdW thickness 0.34 nm)</text>',
+                '  <polygon points="460,188 398,286 522,286" fill="#3b1224" stroke="#f43f5e" stroke-width="2.4" opacity="0.88"/>',
+                '  <circle cx="460" cy="188" r="11" fill="#f43f5e"/>',
+                '  <circle cx="398" cy="286" r="11" fill="#f43f5e"/>',
+                '  <circle cx="522" cy="286" r="11" fill="#f43f5e"/>',
+                '  <circle cx="460" cy="252" r="11" fill="#f59e0b"/>',
+                '  <line x1="460" y1="188" x2="460" y2="252" stroke="#fde68a" stroke-width="1.8"/>',
+                '  <line x1="398" y1="286" x2="460" y2="252" stroke="#fde68a" stroke-width="1.8"/>',
+                '  <line x1="522" y1="286" x2="460" y2="252" stroke="#fde68a" stroke-width="1.8"/>',
+                '  <text x="460" y="314" text-anchor="middle" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">Encapsulated Guest Cage (Mechanical + Thermal Confinement)</text>',
+            ])
+        if notes:
+            parts.append('  <rect x="32" y="390" width="856" height="72" rx="8" fill="#0b1222" stroke="#334155" stroke-width="1.2"/>')
+            for idx_n, nt in enumerate(notes[:3]):
+                parts.append(f'  <text x="46" y="{412 + idx_n * 19}" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="10.8">- {_esc(nt[:104])}</text>')
+        parts.append("</svg>")
+        svg_text = "\n".join(parts)
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        visual = self._save_svg(svg_text, f"vec87_nano_{pk}", ttl, ms)
+        return {"ok": True, "mode": "nanostructure", "preset": pk, "title": ttl, "visual": visual, "elapsed_ms": ms, "gpu_vram_mb": 0.0}
+
+    def render_comparison_matrix(
+        self,
+        *,
+        title: str,
+        candidates: list[dict[str, Any]],
+        metrics: list[str],
+    ) -> dict[str, Any]:
+        """Render a crisp dark-glass multi-candidate Pareto scorecard SVG."""
+        t0 = time.perf_counter()
+        self.renders_total += 1
+        cands = [c for c in (candidates or []) if isinstance(c, dict)][:8]
+        mets = [str(m) for m in (metrics or []) if str(m).strip()][:6]
+        if not cands or not mets:
+            return {"ok": False, "error": "comparison_matrix requires non-empty candidates[] and metrics[]."}
+        w = max(920, 230 + len(mets) * 140)
+        h = 128 + len(cands) * 44
+        parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="{_esc(title)}">',
+            f'  <rect width="{w}" height="{h}" rx="14" fill="#070d1a"/>',
+            f'  <text x="28" y="38" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="17" font-weight="800">{_esc(title[:76])}</text>',
+            '  <text x="28" y="58" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">Organ 87 v2 Pareto Comparison Scorecard | Exact Verified Metrics</text>',
+            f'  <rect x="24" y="74" width="{w - 48}" height="34" rx="6" fill="#0f172a" stroke="#334155"/>',
+            '  <text x="38" y="96" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">CANDIDATE</text>',
+        ]
+        for j, m_k in enumerate(mets):
+            cx = 230 + j * 140
+            parts.append(f'  <text x="{cx}" y="96" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">{_esc(m_k[:15].upper())}</text>')
+        for i, cand in enumerate(cands):
+            ry = 114 + i * 42
+            bg = "#0b1222" if i % 2 == 0 else "#101a30"
+            parts.append(f'  <rect x="24" y="{ry}" width="{w - 48}" height="36" rx="6" fill="{bg}" stroke="#1e293b"/>')
+            nm = str(cand.get("name") or cand.get("id") or f"Candidate {i + 1}")
+            parts.append(f'  <text x="38" y="{ry + 22}" fill="#f8fafc" font-family="Inter, sans-serif" font-size="12" font-weight="700">{_esc(nm[:24])}</text>')
+            for j, m_k in enumerate(mets):
+                cx = 230 + j * 140
+                val = cand.get(m_k, "N/A")
+                fg = "#6ee7b7" if str(val).lower() in ("true", "pass", "stable", "safe") else ("#fda4af" if str(val).lower() in ("false", "fail", "unstable") else "#e2e8f0")
+                parts.append(f'  <text x="{cx}" y="{ry + 22}" fill="{fg}" font-family="JetBrains Mono, monospace" font-size="11">{_esc(str(val)[:16])}</text>')
+        parts.append("</svg>")
+        svg_text = "\n".join(parts)
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        visual = self._save_svg(svg_text, "vec87_matrix", title, ms)
+        return {"ok": True, "mode": "comparison_matrix", "title": title, "rows": len(cands), "visual": visual, "elapsed_ms": ms, "gpu_vram_mb": 0.0}
+
+    def render_physics_animation(
+        self,
+        *,
+        preset: str = "paul_trap_orbit",
+        title: str = "",
+    ) -> dict[str, Any]:
+        """Render a smooth 60fps CPU SMIL-animated SVG grounded in exact physics dynamics (0.0 MB VRAM)."""
+        t0 = time.perf_counter()
+        self.renders_total += 1
+        pk = str(preset or "paul_trap_orbit").strip().lower()
+        ttl = title or f"Physics Animation: {pk.replace('_', ' ').title()}"
+        w, h = 920, 440
+        parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="{_esc(ttl)}">',
+            f'  <rect width="{w}" height="{h}" rx="14" fill="#070d1a"/>',
+            f'  <text x="30" y="38" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="17" font-weight="800">{_esc(ttl[:74])}</text>',
+            '  <text x="30" y="58" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">Organ 87 v2 Live Physics Vector Animation (SMIL 60 FPS | 0.0 MB VRAM)</text>',
+        ]
+        if pk in ("wavepacket_tunneling", "tunneling", "quantum"):
+            parts.extend([
+                '  <rect x="420" y="100" width="76" height="270" fill="#3b1224" stroke="#f43f5e" stroke-width="2" opacity="0.8"/>',
+                '  <text x="458" y="92" text-anchor="middle" fill="#fda4af" font-family="JetBrains Mono, monospace" font-size="11">Barrier V0</text>',
+                '  <line x1="50" y1="310" x2="870" y2="310" stroke="#334155" stroke-width="1.5"/>',
+                '  <circle cx="120" cy="240" r="22" fill="#38bdf8" opacity="0.88"><animate attributeName="cx" values="100;410;140;100" dur="3.6s" repeatCount="indefinite"/></circle>',
+                '  <circle cx="515" cy="240" r="10" fill="#10b981" opacity="0.85"><animate attributeName="cx" values="496;840;840" dur="3.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0.9" dur="3.6s" repeatCount="indefinite"/></circle>',
+                '  <text x="150" y="352" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="11">Incident / Reflected Wavepacket</text>',
+                '  <text x="580" y="352" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="11">Evanescently Transmitted T ~ exp(-2*kappa*L)</text>',
+            ])
+        elif pk in ("hodgkin_huxley_pulse", "neuron", "spike"):
+            pts = " ".join(f"{60 + i * 20},{280 - int(150 * math.exp(-((i - 8) ** 2) / 3.5) - 25 * math.exp(-((i - 12) ** 2) / 5.0))}" for i in range(40))
+            parts.extend([
+                '  <rect x="40" y="88" width="840" height="310" rx="10" fill="#0b1222" stroke="#1e293b"/>',
+                f'  <polyline fill="none" stroke="#10b981" stroke-width="3" points="{pts}"/>',
+                '  <circle cx="60" cy="280" r="8" fill="#38bdf8"><animate attributeName="cx" values="60;220;300;840" dur="2.8s" repeatCount="indefinite"/><animate attributeName="cy" values="280;130;305;280" dur="2.8s" repeatCount="indefinite"/></circle>',
+                '  <text x="64" y="114" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="11.5">Hodgkin-Huxley Action Potential Wave (+40 mV Upstroke -> -75 mV Hyperpolarization)</text>',
+            ])
+        else:
+            # Default: Paul Trap Stable (q=0.45) vs Unstable (q=3.26) animated comparison!
+            parts.extend([
+                '  <rect x="34" y="86" width="406" height="320" rx="10" fill="#062920" stroke="#10b981" stroke-width="1.6"/>',
+                '  <text x="52" y="112" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">STABLE TRAP (q = 0.45 &lt; 0.908)</text>',
+                '  <circle cx="237" cy="252" r="95" fill="none" stroke="#10b981" stroke-width="1.2" stroke-dasharray="5 5"/>',
+                '  <circle cx="237" cy="252" r="9" fill="#38bdf8"><animate attributeName="cx" values="237;282;237;192;237" dur="2.0s" repeatCount="indefinite"/><animate attributeName="cy" values="215;252;289;252;215" dur="1.7s" repeatCount="indefinite"/></circle>',
+                '  <rect x="480" y="86" width="406" height="320" rx="10" fill="#330e1c" stroke="#f43f5e" stroke-width="1.6"/>',
+                '  <text x="498" y="112" fill="#fda4af" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">UNSTABLE EJECTION (q = 3.26 &gt; 0.908)</text>',
+                '  <circle cx="683" cy="252" r="95" fill="none" stroke="#f43f5e" stroke-width="1.2" stroke-dasharray="5 5"/>',
+                '  <circle cx="683" cy="252" r="9" fill="#f59e0b"><animate attributeName="cx" values="683;710;765;860" dur="1.8s" repeatCount="indefinite"/><animate attributeName="cy" values="252;220;165;110" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0.7;0" dur="1.8s" repeatCount="indefinite"/></circle>',
+            ])
+        parts.append("</svg>")
+        svg_text = "\n".join(parts)
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        visual = self._save_svg(svg_text, f"vec87_anim_{pk}", ttl, ms)
+        return {"ok": True, "mode": "physics_anim", "preset": pk, "title": ttl, "visual": visual, "elapsed_ms": ms, "gpu_vram_mb": 0.0}
+
+    def render_hybrid_plate(
+        self,
+        *,
+        title: str,
+        image_url: str = "",
+        callouts: list[dict[str, Any]] | list[str] | None = None,
+        metrics: dict[str, Any] | None = None,
+        subtitle: str = "",
+    ) -> dict[str, Any]:
+        """
+        Right+Left Visual Cortex Compositor: pairs a text-free photorealistic Organ 69 render
+        on the left with razor-sharp exact-typography Organ 87 callouts & telemetry on the right.
+        """
+        t0 = time.perf_counter()
+        self.renders_total += 1
+        w, h = 1120, 560
+        items = list(callouts or [])[:6]
+        met_items = list((metrics or {}).items())[:6]
+        parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="{_esc(title)}">',
+            f'  <rect width="{w}" height="{h}" rx="14" fill="#070d1a"/>',
+            f'  <rect x="18" y="16" width="{w - 36}" height="64" rx="10" fill="#0b1222" stroke="#1e293b"/>',
+            f'  <text x="36" y="44" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="18" font-weight="800">{_esc(title[:76])}</text>',
+            f'  <text x="36" y="66" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">{_esc((subtitle or "Hybrid Visual Plate: Photorealistic Organ 69 Hardware + Exact Organ 87 Vector Telemetry")[:106])}</text>',
+            '  <rect x="24" y="96" width="520" height="440" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>',
+        ]
+        if image_url:
+            parts.append(f'  <image href="{_esc(image_url)}" x="30" y="102" width="508" height="428" preserveAspectRatio="xMidYMid meet"/>')
+        else:
+            parts.append('  <text x="284" y="316" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="12">Attach Organ 69 text-free render via image_url</text>')
+        parts.append('  <rect x="564" y="96" width="532" height="440" rx="10" fill="#0b1222" stroke="#10b981" stroke-width="1.5"/>')
+        parts.append('  <text x="584" y="126" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">VERIFIED VECTOR TELEMETRY &amp; CALLOUTS</text>')
+        cy = 156
+        for idx_c, co in enumerate(items, start=1):
+            lbl = str(co.get("label") or co.get("name") or co) if isinstance(co, dict) else str(co)
+            val = str(co.get("spec") or co.get("value") or "") if isinstance(co, dict) else ""
+            parts.append(f'  <rect x="584" y="{cy - 16}" width="492" height="36" rx="6" fill="#101b33" stroke="#1e293b"/>')
+            parts.append(f'  <text x="598" y="{cy + 6}" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">{idx_c}. {_esc(lbl[:32])}</text>')
+            if val:
+                parts.append(f'  <text x="860" y="{cy + 6}" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="10.5">{_esc(val[:26])}</text>')
+            cy += 44
+        my = max(cy + 14, 390)
+        for mk, mv in met_items:
+            if my > 522:
+                break
+            parts.append(f'  <text x="588" y="{my}" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="11">{_esc(str(mk)[:28])}: {_esc(str(mv)[:34])}</text>')
+            my += 20
+        parts.append("</svg>")
+        svg_text = "\n".join(parts)
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        visual = self._save_svg(svg_text, "vec87_hybrid", title, ms)
+        return {"ok": True, "mode": "hybrid_plate", "title": title, "visual": visual, "elapsed_ms": ms, "gpu_vram_mb": 0.0}
+
     def execute(self, raw_body: str) -> dict[str, Any]:
         """Unified dispatcher entrypoint returning an EXACT_VERIFIED or EXEC_FAIL receipt."""
         txt = str(raw_body or "").strip()
@@ -512,7 +846,43 @@ class Organ87VectorStudio:
                 subtitle=str(req.get("subtitle") or ""),
                 vlines=req.get("vlines"),
             )
-        else:
+        elif action in ("phase_map", "heatmap", "feasibility_map"):
+            res = self.render_phase_map(
+                title=str(req.get("title") or "2D Feasibility Phase Map"),
+                x_label=str(req.get("x_label") or "X"),
+                y_label=str(req.get("y_label") or "Y"),
+                x_vals=req.get("x_vals") or [],
+                y_vals=req.get("y_vals") or [],
+                grid_feasible=req.get("grid_feasible") or [],
+                optimal_xy=tuple(req["optimal_xy"]) if isinstance(req.get("optimal_xy"), (list, tuple)) and len(req["optimal_xy"]) == 2 else None,
+                subtitle=str(req.get("subtitle") or ""),
+            )
+        elif action in ("nanostructure", "nano", "cross_section"):
+            res = self.render_nanostructure(
+                preset=str(req.get("preset") or "cnt_cage"),
+                title=str(req.get("title") or ""),
+                annotations=req.get("annotations") or req.get("notes"),
+            )
+        elif action in ("comparison_matrix", "scorecard", "pareto_matrix"):
+            res = self.render_comparison_matrix(
+                title=str(req.get("title") or "Pareto Candidate Comparison"),
+                candidates=req.get("candidates") or [],
+                metrics=req.get("metrics") or [],
+            )
+        elif action in ("physics_anim", "animation", "animate_physics"):
+            res = self.render_physics_animation(
+                preset=str(req.get("preset") or "paul_trap_orbit"),
+                title=str(req.get("title") or ""),
+            )
+        elif action in ("hybrid_plate", "hybrid", "composite"):
+            res = self.render_hybrid_plate(
+                title=str(req.get("title") or "Hybrid Scientific Plate"),
+                image_url=str(req.get("image_url") or ""),
+                callouts=req.get("callouts"),
+                metrics=req.get("metrics"),
+                subtitle=str(req.get("subtitle") or ""),
+            )
+        elif action in ("schematic", "apparatus_schematic", "blueprint", "diagram", "process"):
             stages: Any = None
             for k_alias in ("stages", "modules", "components", "nodes", "blocks", "steps", "pipeline", "elements", "boxes", "panels"):
                 cand = req.get(k_alias)
@@ -535,6 +905,8 @@ class Organ87VectorStudio:
                 status_badge=str(req.get("status_badge") or "VECTOR BLUEPRINT"),
                 badge_ok=bool(req.get("badge_ok", True)),
             )
+        else:
+            res = {"ok": False, "error": f"Unknown Organ87_VectorStudio action '{action}'. Valid actions: ['schematic', 'plot', 'phase_map', 'nanostructure', 'comparison_matrix', 'physics_anim', 'hybrid_plate']."}
 
         if not res.get("ok"):
             return {

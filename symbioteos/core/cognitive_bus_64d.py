@@ -497,9 +497,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ87_VectorStudio",
         category="CREATIVE",
-        keywords=("schematic", "blueprint", "process diagram", "equipment diagram", "apparatus diagram", "block diagram", "flowchart", "scientific plot", "vector studio", "labeled diagram", "organ 87", "organ87"),
+        keywords=("schematic", "blueprint", "process diagram", "equipment diagram", "apparatus diagram", "block diagram", "flowchart", "scientific plot", "vector studio", "labeled diagram", "phase map", "nanostructure", "physics animation", "hybrid plate", "scorecard", "organ 87", "organ87"),
         domains=("CREATIVE", "SCIENCE", "MATH", "OPEN"),
-        schema_line='  - `<organ_call name="Organ87_VectorStudio">{"action":"schematic","title":"Process Blueprint","stages":[{"name":"Stage 1","kind":"source","params":["param"]}],"flows":["beam"]}</organ_call>` (Organ 87 Vector Studio: crisp dark-glass SVG apparatus schematics & scientific plots `action:"plot"` with exact typography and ZERO garbled AI text; use this instead of Organ69 whenever labeled diagrams/blueprints/schematics are needed, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ87_VectorStudio">{"action":"schematic","title":"Process Blueprint","stages":[{"name":"Stage 1","kind":"source","params":["param"]}],"flows":["beam"]}</organ_call>` (Organ 87 Vector Studio v2: `schematic`, `plot`, `phase_map` [2D feasibility heatmap], `nanostructure` [qd/cnt_cage/mems_casimir/transmon_chip], `comparison_matrix`, `physics_anim` [60fps SMIL SVG], `hybrid_plate` [Organ69+87 fusion], 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ88_NeuroLab",

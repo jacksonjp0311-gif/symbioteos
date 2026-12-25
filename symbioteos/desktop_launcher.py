@@ -610,7 +610,7 @@ def _open_native_webview_window(url: str) -> bool:
         bridge = SymbioteWindowBridge()
 
         win = webview.create_window(
-            title="SymbioteOS v55.0",
+            title="SymbioteOS v55.1",
             url=native_url,
             js_api=bridge,
             x=lx,
@@ -756,7 +756,7 @@ def _start_server_silently(port: int = 8789, mamba_model: str = "state-spaces/ma
     except Exception:
         pass
     log_f = open(log_path, "a", encoding="utf-8")
-    log_f.write(f"\n=== SymbioteOS v55.0 Silent Boot ({time.strftime('%Y-%m-%d %H:%M:%S')}) port={port} ===\n")
+    log_f.write(f"\n=== SymbioteOS v55.1 Silent Boot ({time.strftime('%Y-%m-%d %H:%M:%S')}) port={port} ===\n")
     log_f.flush()
     proc = subprocess.Popen(
         [runner, "-m", "symbioteos.cli", "serve", "--port", str(port), "--mamba-model", mamba_model],
@@ -888,7 +888,7 @@ def install_desktop_shortcut(port: int = 8789, name: str = "SymbioteOS") -> dict
             f"$sc.Arguments = '-m symbioteos.cli launch --port {int(port)}'; "
             f"$sc.WorkingDirectory = '{str(REPO_ROOT).replace(chr(39), chr(39)*2)}'; "
             f"$sc.IconLocation = '{str(icon_p).replace(chr(39), chr(39)*2)},0'; "
-            "$sc.Description = 'SymbioteOS v55.0 | The Polymath Scientific Organ Mesh'; "
+            "$sc.Description = 'SymbioteOS v55.1 | The Polymath Scientific Organ Mesh'; "
             "$sc.WindowStyle = 7; "
             "$sc.Save()"
         )

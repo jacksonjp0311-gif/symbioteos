@@ -107,6 +107,74 @@ class Organ87VectorStudio:
             "elapsed_ms": elapsed_ms,
         }
 
+    @staticmethod
+    def _infer_stage_kind(name: str, explicit_kind: str = "") -> str:
+        k = str(explicit_kind or "").strip().lower()
+        if k in _STAGE_PALETTES:
+            return k
+        low = f"{k} {name}".lower()
+        if any(w in low for w in ("source", "laser", "ablat", "pyroly", "input", "oscillator", "gene", "emitter", "nozzle")):
+            return "source"
+        if any(w in low for w in ("ioniz", "vuv", "photo", "transduc", "gap", "coupl", "evanesc")):
+            return "ionizer"
+        if any(w in low for w in ("filter", "quadrupole", "skimmer", "select", "bandgap", "membrane")):
+            return "filter"
+        if any(w in low for w in ("trap", "paul", "penning", "cavity", "droplet", "cryo", "well", "resonator", "neuron")):
+            return "trap"
+        if any(w in low for w in ("detect", "tof", "sensor", "readout", "output", "witness", "decoder", "electrode")):
+            return "detector"
+        if any(w in low for w in ("react", "chamber", "guide", "control", "feedback")):
+            return "reactor"
+        return "default"
+
+    @classmethod
+    def _normalize_stages(cls, raw_stages: Any) -> list[dict[str, Any]]:
+        if isinstance(raw_stages, str):
+            parts = [p.strip() for p in re.split(r"\s*(?:->|=>|\|)\s*", raw_stages) if p.strip()]
+            raw_stages = parts if len(parts) >= 2 else []
+        if not isinstance(raw_stages, list):
+            return []
+        out: list[dict[str, Any]] = []
+        for idx, item in enumerate(raw_stages[:8]):
+            if isinstance(item, str):
+                nm = item.strip()
+                if not nm:
+                    continue
+                out.append({"name": nm, "kind": cls._infer_stage_kind(nm), "params": []})
+            elif isinstance(item, dict):
+                nm = str(
+                    item.get("name")
+                    or item.get("title")
+                    or item.get("label")
+                    or item.get("component")
+                    or item.get("stage")
+                    or item.get("id")
+                    or f"Stage {idx + 1}"
+                ).strip()
+                raw_p = (
+                    item.get("params")
+                    or item.get("specs")
+                    or item.get("details")
+                    or item.get("description")
+                    or item.get("properties")
+                    or item.get("notes")
+                    or []
+                )
+                if isinstance(raw_p, str):
+                    raw_p = [p.strip() for p in re.split(r"[;\n]+", raw_p) if p.strip()]
+                elif isinstance(raw_p, dict):
+                    raw_p = [f"{k}={v}" for k, v in raw_p.items()]
+                elif not isinstance(raw_p, list):
+                    raw_p = [str(raw_p)]
+                kind = cls._infer_stage_kind(nm, str(item.get("kind") or item.get("type") or item.get("role") or ""))
+                out.append({
+                    "name": nm,
+                    "kind": kind,
+                    "role": str(item.get("role") or kind.upper()),
+                    "params": [str(p).strip() for p in raw_p if str(p).strip()][:5],
+                })
+        return out
+
     def render_apparatus_schematic(
         self,
         *,
@@ -121,12 +189,16 @@ class Organ87VectorStudio:
         """Render a crisp multi-stage engineering apparatus/process schematic SVG with exact typography."""
         t0 = time.perf_counter()
         self.renders_total += 1
-        clean_stages = [s for s in (stages or []) if isinstance(s, dict)][:8]
+        clean_stages = self._normalize_stages(stages)
         if not clean_stages:
-            clean_stages = [
-                {"name": "Input Stage", "kind": "source", "params": ["Specify stages[] JSON"]},
-                {"name": "Output Stage", "kind": "detector", "params": ["Exact labels, zero AI text"]},
-            ]
+            return {
+                "ok": False,
+                "error": (
+                    "Missing stages[] for apparatus schematic (placeholder SVGs are disallowed). "
+                    'Pass JSON with stages:[{"name":"Stage 1","kind":"source","params":["spec"]}, '
+                    '{"name":"Stage 2","kind":"detector","params":["spec"]}] (at least 2 stages).'
+                ),
+            }
 
         n = len(clean_stages)
         cols = min(n, 4)
@@ -441,16 +513,23 @@ class Organ87VectorStudio:
                 vlines=req.get("vlines"),
             )
         else:
-            stages = req.get("stages") or req.get("modules") or []
+            stages: Any = None
+            for k_alias in ("stages", "modules", "components", "nodes", "blocks", "steps", "pipeline", "elements", "boxes", "panels"):
+                cand = req.get(k_alias)
+                if cand:
+                    stages = cand
+                    break
+            if not stages and isinstance(req.get("flow"), str) and any(sep in str(req.get("flow")) for sep in ("->", "=>", "|")):
+                stages = req.get("flow")
             if not stages and txt and not txt.startswith("{"):
                 # Parse 'A -> B -> C' arrows cleanly into schematic stages
                 parts_st = [p.strip() for p in re.split(r"\s*(?:->|=>|\|)\s*", txt) if p.strip()]
                 if len(parts_st) >= 2:
-                    stages = [{"name": p[:42], "kind": "default", "params": []} for p in parts_st[:8]]
+                    stages = [{"name": p[:42], "kind": self._infer_stage_kind(p), "params": []} for p in parts_st[:8]]
             res = self.render_apparatus_schematic(
                 title=str(req.get("title") or "Scientific Process Schematic"),
                 subtitle=str(req.get("subtitle") or ""),
-                stages=stages,
+                stages=stages or [],
                 flows=req.get("flows"),
                 notes=req.get("notes"),
                 status_badge=str(req.get("status_badge") or "VECTOR BLUEPRINT"),

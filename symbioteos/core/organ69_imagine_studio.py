@@ -246,13 +246,29 @@ class Organ69ImagineStudio:
             r"ion\s+trap|mass\s+spectrometer|nanodroplet|apparatus|laboratory\s+equipment|"
             r"scientific\s+equipment|scientific\s+apparatus|experimental\s+setup|diamond\s+anvil|"
             r"optical\s+bench|particle\s+beam|reactor\s+chamber|molecule|molecular\s+cage|"
-            r"tetrahedral|crystal\s+lattice|cryo|spectrometer|interferometer|tokamak|bioreactor)\b",
+            r"tetrahedral|crystal\s+lattice|cryo|spectrometer|interferometer|tokamak|bioreactor|"
+            r"pyrolytic|pyrolysis|ionization\s+zone|reflectron|superconducting\s+cavity|"
+            r"quantum\s+well|biosensor|transducer|technical\s+diagram|engineering\s+schematic)\b",
             low,
         ))
         if not is_sci_hardware:
             return txt
+        # Strip explicit diagram/label triggers that cause diffusion models to bake garbled text boxes
+        clean_txt = re.sub(
+            r"\b(?:technical\s+diagram|engineering\s+schematic|schematic\s+diagram|labeled\s+diagram|infographic|flowchart|cutaway\s+diagram)\b",
+            "photorealistic 3D studio hardware cutaway",
+            txt,
+            flags=re.I,
+        )
+        clean_txt = re.sub(
+            r"\b(?:with\s+)?(?:labeled\s+components|text\s+labels|callout\s+labels|labels\s+and\s+annotations|with\s+labels|with\s+callouts|annotated|labeled)\b",
+            "",
+            clean_txt,
+            flags=re.I,
+        )
+        clean_txt = re.sub(r"\s{2,}", " ", clean_txt).strip(" ,.;:")
         return (
-            f"{txt}. Clean photorealistic studio cutaway of physical laboratory hardware, "
+            f"{clean_txt}. Clean photorealistic studio cutaway of physical laboratory hardware, "
             "crisp glass and machined metal surfaces, dramatic scientific lighting, "
             "strictly no embedded text, no labels, no callouts, no diagrams, no watermarks, no letters"
         )

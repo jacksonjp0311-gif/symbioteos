@@ -1130,14 +1130,25 @@ class ChatOrchestratorMixin:
             sess_prov = self.turn_blackboard.format_session_provenance(max_slots=3, max_turn_age=6)
             if sess_prov:
                 parts.append(sess_prov)
+        forced_tools_turn: list[str] = list(diet_res.get("forced_tools") or [])
+        executed_organs_turn: set[str] = set()
+        if organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
+            executed_organs_turn.add(str(organ_res.get("organ") or ""))
         if organ_res is not None:
             dedup_note = (
                 f" NOTE: {organ_res['organ']} has ALREADY been executed and sealed fresh for this turn; do NOT emit a duplicate `<organ_call>` for {organ_res['organ']}."
             )
+            missing_hop0 = [t for t in forced_tools_turn if t not in executed_organs_turn]
+            pending_hop0 = (
+                f" PENDING REQUESTED ORGANS STILL NOT EXECUTED: {', '.join(missing_hop0)}. "
+                "IMMEDIATELY emit ONLY a bare `<organ_call name=\"...\">...</organ_call>` for the next pending organ (ZERO draft prose before the tag!) and NEVER claim any pending organ verified a result before executing it."
+                if missing_hop0
+                else ""
+            )
             bb0_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and self.turn_blackboard.turn_slots else ""
             parts.append(
                 f"[VERIFIED COPROCESSOR RECEIPT ({organ_res['organ']} | {organ_res['verifier_status']})]: "
-                f"{organ_res['summary']}{dedup_note}{bb0_line}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
+                f"{organ_res['summary']}{dedup_note}{pending_hop0}{bb0_line}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
             )
         msgs.append({"role": "user", "content": "\n\n".join(parts)})
 
@@ -1153,8 +1164,8 @@ class ChatOrchestratorMixin:
         reply_acc_parts: list[str] = []
         tok_mri = TokenEntropyMRIStream(is_factual_regime=is_factual_regime)
         cur_msgs = list(msgs)
-        # Always allow up to 4 chained native <organ_call> hops, even after Hop #0 pre-dispatch (e.g. Organ 30 + Organ 16)!
-        max_hops = 4
+        # Allow up to 6 hops when >= 3 organs are explicitly requested in a multi-organ chain, else 4 hops.
+        max_hops = 6 if len(forced_tools_turn) >= 3 else 4
         prev_hop_was_mti_python = False
         law37_ctrl = Law37InformationGainController(
             min_tokens=max(96, RefrainThoughtBudgetController.adaptive_floor_for_prompt(user_message, base_min=96)),
@@ -1165,6 +1176,7 @@ class ChatOrchestratorMixin:
         last_o57_ckpt: dict[str, Any] | None = None
 
         for hop_i in range(max_hops + 1):
+            hop_reply_start = len(reply_acc_parts)
             can_call_organ = (hop_i < max_hops)
             buf_mode = can_call_organ
             organ_buf = ""
@@ -1466,6 +1478,7 @@ class ChatOrchestratorMixin:
                     user_message,
                     refrain_ctrl.buf if refrain_ctrl is not None else "",
                     mti_interrupt_info,
+                    forced_schema_block=str(diet_res.get("schema_block") or "") if forced_tools_turn else "",
                 )
                 mti_raw_parts: list[str] = []
                 mti_t0 = time.perf_counter()
@@ -1736,9 +1749,21 @@ class ChatOrchestratorMixin:
                 yield ("token", {"text": reply})
                 break
 
-            cur_msgs.append({"role": "assistant", "content": f'<organ_call name="{org_name}">{org_payload}</organ_call>'})
+            if dyn_res.get("verifier_status") == "EXACT_VERIFIED":
+                executed_organs_turn.add(str(dyn_res.get("organ") or org_name))
+            hop_pre_prose = "".join(reply_acc_parts[hop_reply_start:]).strip()
+            if hop_pre_prose:
+                cur_msgs.append({"role": "assistant", "content": f'{hop_pre_prose[:1200]}\n<organ_call name="{org_name}">{org_payload}</organ_call>'})
+            else:
+                cur_msgs.append({"role": "assistant", "content": f'<organ_call name="{org_name}">{org_payload}</organ_call>'})
             rem_hops = max_hops - hop_i - 1
             repair_note = f" SCHEMA REPAIR HINT: {repair_hint}" if repair_hint else ""
+            no_dup_note = (
+                " CONTINUATION RULE: You already streamed the partial prose above before calling the organ; continue cleanly from this receipt without repeating headings or sections you already wrote."
+                if hop_pre_prose
+                else ""
+            )
+            missing_forced = [t for t in forced_tools_turn if t not in executed_organs_turn]
             was_mti_py = bool(mti_interrupt_info is not None and dyn_res.get("organ") == "Organ16_PythonExec" and dyn_res.get("verifier_status") == "EXACT_VERIFIED")
             prev_hop_was_mti_python = was_mti_py and (rem_hops > 0)
             if prev_hop_was_mti_python:
@@ -1758,19 +1783,34 @@ class ChatOrchestratorMixin:
                 )
             elif dyn_res["verifier_status"] == "EXEC_FAIL" and rem_hops > 0:
                 err_echo = ProactiveInputInjectionGuard.scan(str(dyn_res.get("summary", "")), source="organ_output")["sanitized_text"][:260]
+                failed_org = str(dyn_res.get("organ") or org_name)
+                if failed_org == "Organ16_PythonExec":
+                    next_hint = (
+                        f"ORGAN EXEC_FAIL RECOVERY ({rem_hops} hops left): Exact failure reason -> {err_echo}. "
+                        "Fix that exact error and emit ONE clean `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` using pure Python stdlib "
+                        "(math, fractions, decimal, json; no sympy; preloaded helpers: det_exact, is_prime, factorint, gcd) with explicit int() casts where needed. "
+                        "NEVER fabricate unverified arithmetic tables, prime factorizations, or ratios from weight memory!"
+                    )
+                else:
+                    next_hint = (
+                        f"ORGAN EXEC_FAIL RECOVERY ({rem_hops} hops left): `{failed_org}` rejected the payload -> {err_echo}. "
+                        f"Fix the JSON/action arguments and IMMEDIATELY emit ONLY a corrected `<organ_call name=\"{failed_org}\">...</organ_call>` tag (zero prose before the tag!). "
+                        "NEVER fabricate a verified receipt for a failed organ!"
+                    )
+            elif missing_forced and rem_hops > 0:
                 next_hint = (
-                    f"ORGAN EXEC_FAIL RECOVERY ({rem_hops} hops left): Exact failure reason -> {err_echo}. "
-                    "Fix that exact error and emit ONE clean `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` using pure Python stdlib "
-                    "(math, fractions, decimal, json; no sympy; preloaded helpers: det_exact, is_prime, factorint, gcd) with explicit int() casts where needed. "
-                    "NEVER fabricate unverified arithmetic tables, prime factorizations, or ratios from weight memory!"
+                    f"PENDING REQUESTED ORGANS STILL NOT EXECUTED ({rem_hops} hops left): {', '.join(missing_forced)}. "
+                    "IMMEDIATELY emit ONLY a bare `<organ_call name=\"...\">...</organ_call>` tag for the next pending organ (ZERO prose before the tag!). "
+                    "NEVER claim a pending organ verified any equation or design until it actually executes."
                 )
             else:
                 next_hint = (
                     f"You may emit ONE more `<organ_call>` if another exact step or schema repair is needed ({rem_hops} hops left), "
-                    "OR give the clear, concise final answer grounded strictly in the verified receipt(s) (no raw LaTeX, no bracketed receipt banners)."
+                    "OR give the clear, concise final answer grounded strictly in the verified receipt(s) (no raw LaTeX, no bracketed receipt banners; NEVER claim an unexecuted organ verified anything)."
                     if rem_hops > 0
-                    else "Now give the clear, concise final answer grounded strictly in all verified receipts (no `<organ_call>` tags, no bracketed receipt banners, no raw LaTeX)."
+                    else "Now give the clear, concise final answer grounded strictly in all verified receipts (no `<organ_call>` tags, no bracketed receipt banners, no raw LaTeX; clearly separate executed receipts from unverified analysis)."
                 )
+            next_hint += no_dup_note
             # Organ 57 Mid-Stream Dual-Species Trajectory Checkpoint at hop boundary (0 MB GPU VRAM)
             ckpt_hop = self.organ57_foresight.evaluate_checkpoint(
                 prompt_text=user_message,
@@ -1795,10 +1835,14 @@ class ChatOrchestratorMixin:
                 "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{repair_note}{bb_line}\n{next_hint}",
             })
 
-        # Pillar 2 (v31.0 + v36.0 + v37.0): Silent Claim-Level Prose Verifier v2 (% + List-Mean Guard) & Unverified Citation Guard
+        # Pillar 2 (v31.0 + v36.0 + v37.0 + v55.1): Silent Claim-Level Prose Verifier (incl. Check #10 Unexecuted-Organ Guard!)
         full_reply_draft = "".join(reply_acc_parts)
         if full_reply_draft and register_info.get("register") != "CASUAL":
-            claim_audit = ProseClaimVerifier.audit_prose(full_reply_draft, context_text=user_message)
+            claim_audit = ProseClaimVerifier.audit_prose(
+                full_reply_draft,
+                context_text=user_message,
+                executed_organs=executed_organs_turn,
+            )
         else:
             claim_audit = {"ok": True, "claims_checked": 0, "verified_count": 0, "contradiction_count": 0, "contradictions": [], "correction_note": "", "elapsed_ms": 0.0, "gpu_vram_mb": 0.0}
         cite_boundary = self.organ61_auditor.check_prose_citations(

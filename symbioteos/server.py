@@ -561,7 +561,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "55.0",
+                "version": "55.1",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -656,7 +656,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v55.0 Polymath Scientific Organ Mesh] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v55.1 Polymath Scientific Organ Mesh] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
@@ -680,7 +680,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v55.0 Polymath Scientific Organ Mesh] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v55.1 Polymath Scientific Organ Mesh] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

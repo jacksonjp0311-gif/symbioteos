@@ -212,7 +212,7 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v55.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v55.1), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, Laws 26-39), "
     "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
@@ -294,9 +294,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ51_Cymatics",
         category="AUDIT",
-        keywords=("cymatics", "chladni", "helmholtz", "bessel", "resonance", "standing wave", "organ 51", "organ51"),
-        domains=("AUDIT", "CREATIVE"),
-        schema_line='  - `<organ_call name="Organ51_Cymatics">resonance</organ_call>` (Helmholtz-Bessel Chladni cymatics + live PNG)',
+        keywords=("cymatics", "chladni", "square plate", "spherical harmonic", "helmholtz", "bessel", "resonance", "standing wave", "acoustics", "just intonation", "12-tet", "pythagorean", "tuning", "nodal", "eigenmode", "organ 51", "organ51"),
+        domains=("AUDIT", "CREATIVE", "SCIENCE"),
+        schema_line='  - `<organ_call name="Organ51_Cymatics">{"action":"square_chladni","m":3,"n":2,"thickness_mm":1.5,"side_m":0.3}</organ_call>` (Organ 51 Cymatics v2: `resonance` telemetry, `square_chladni` [Kirchhoff-Love Hz + PNG], `spherical_harmonic` [Y_l^m nodal PNG], `acoustics` [Just/Pythagorean/12-TET + WAV], 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ52_SelfModel",
@@ -436,7 +436,7 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         category="AUDIT",
         keywords=("exclusion", "dead end", "falsification", "isomorphism", "analog", "cross-domain", "transfer", "polymath", "organ 78", "organ78"),
         domains=("MATH", "AUDIT", "OPEN", "SCIENCE"),
-        schema_line='  - `<organ_call name="Organ78_FalsificationIsomorphism">{"action":"isomorphism","query":"sheaf quantum causality"}</organ_call>` (Organ 78 Falsification & Structural Isomorphism Engine: SHA-256 hash-chained Exclusion Memory + 7 Cross-Domain Polymath Bridges, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ78_FalsificationIsomorphism">{"action":"chain","query":"quantum tunneling optics cryogenic"}</organ_call>` (Organ 78 Falsification & Structural Isomorphism Engine: SHA-256 hash-chained Exclusion Memory + 18 Cross-Domain Polymath Bridges + multi-organ `action:"chain"`, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ79_MathAnalysis",
@@ -775,11 +775,20 @@ class DynamicOrganSchemaRouter:
 
         block = ""
         if chosen:
-            force_note = (
-                " The user explicitly requested one or more tools above: IMMEDIATELY emit ONLY the single `<organ_call name=\"...\">...</organ_call>` tag as your first output before answering!"
-                if forced_names
-                else ""
-            )
+            if len(forced_names) >= 2:
+                force_note = (
+                    f" The user explicitly requested {len(forced_names)} tools ({', '.join(sorted(forced_names))}): "
+                    "IMMEDIATELY emit ONLY a bare `<organ_call name=\"...\">...</organ_call>` tag as your first output (ZERO draft prose before the tag!) "
+                    "and chain through EVERY requested tool across hops before writing your final synthesis. "
+                    "NEVER claim an organ verified a result unless that organ actually executed in this turn."
+                )
+            elif forced_names:
+                force_note = (
+                    " The user explicitly requested one or more tools above: IMMEDIATELY emit ONLY the single `<organ_call name=\"...\">...</organ_call>` tag as your first output before answering! "
+                    "NEVER claim an organ verified a result unless that organ actually executed in this turn."
+                )
+            else:
+                force_note = ""
             block = (
                 f"[ACTIVE TOOL SCHEMAS (Dynamic Prompt Diet, call via `<organ_call name=\"...\">payload</organ_call>` ONLY if needed).{force_note}]:\n"
                 + "\n".join(line for _, line in chosen)

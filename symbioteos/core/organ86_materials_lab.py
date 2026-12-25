@@ -167,15 +167,31 @@ class Organ86MaterialsLab:
                 pass
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            action = "mechanics_bcs" if any(k in low for k in ("von mises", "yield", "stress", "bcs", "superconduct", "phononic")) else "band_structure"
-        if action == "mechanics_bcs":
+            action = "mechanics_bcs" if any(k in low for k in ("von mises", "yield", "stress", "bcs", "superconduct", "phononic", "bandgap")) else "band_structure"
+        is_mech_bcs = (
+            action in ("mechanics_bcs", "mechanics", "bcs", "phononic", "phononic_bandgap", "phononic_crystal_bandgap", "phononic_crystal", "superconductor", "superconductivity", "von_mises", "stress", "yield", "elasticity")
+            or any(k in action for k in ("phononic", "bcs", "superconduct", "von_mises", "stress", "yield", "bandgap", "mechanic"))
+        )
+        is_band = (
+            action in ("band_structure", "band", "bands", "tight_binding", "graphene", "dirac", "dirac_cone", "electronic", "chain_1d", "square_2d")
+            or any(k in action for k in ("band_structure", "tight_binding", "graphene", "dirac", "electronic"))
+        )
+        if is_mech_bcs:
             res = self.solve_mechanics_and_bcs(
-                sigma_xx_mpa=float(req.get("sigma_xx_mpa", 180.0)), sigma_yy_mpa=float(req.get("sigma_yy_mpa", 60.0)),
-                tau_xy_mpa=float(req.get("tau_xy_mpa", 40.0)), yield_strength_mpa=float(req.get("yield_strength_mpa", 250.0)),
+                sigma_xx_mpa=float(req.get("sigma_xx_mpa", 180.0)),
+                sigma_yy_mpa=float(req.get("sigma_yy_mpa", 60.0)),
+                tau_xy_mpa=float(req.get("tau_xy_mpa", 40.0)),
+                yield_strength_mpa=float(req.get("yield_strength_mpa", 250.0)),
                 tc_k=float(req.get("tc_k", 9.25)),
+                m1_amu=float(req.get("m1_amu", 12.0)),
+                m2_amu=float(req.get("m2_amu", 28.0)),
+                spring_k_n_m=float(req.get("spring_k_n_m", 50.0)),
             )
-        else:
+        elif is_band:
             res = self.solve_tight_binding_bands(lattice=str(req.get("lattice") or ("chain_1d" if "chain" in low else ("square_2d" if "square" in low else "graphene"))), hopping_t_ev=float(req.get("hopping_t_ev", 2.7)), render_svg=bool(req.get("render_svg", True)))
+        else:
+            err = f"Unknown Organ86_MaterialsLab action '{action}'. Valid actions: ['band_structure', 'mechanics_bcs'] (mechanics_bcs includes phononic crystal bandgap, BCS superconducting gap, and von Mises yield safety)."
+            return {"organ": "Organ86_MaterialsLab", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 86 Materials Science Lab error: {err}", "materials_result": {"ok": False, "error": err}}
         clean_r = {k: v for k, v in res.items() if k not in ("visual", "ok", "gpu_vram_mb")}
         out: dict[str, Any] = {"organ": "Organ86_MaterialsLab", "verifier_status": "EXACT_VERIFIED", "exact_value": json.dumps(clean_r)[:180], "summary": f"Organ 86 Materials Science Lab ({res['elapsed_ms']}ms, 0.0 MB VRAM): {clean_r}", "materials_result": res}
         if res.get("visual"):

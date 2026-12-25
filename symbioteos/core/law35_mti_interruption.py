@@ -93,7 +93,28 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
     if not txt:
         return None
     low = txt.lower()
-    wants_call = any(k in low for k in ("invoke", "call ", "run ", "use ", "fire ", "cite your live", "report your live", "using organ", "check organ"))
+    wants_call = any(
+        k in low
+        for k in (
+            "invoke",
+            "call ",
+            "run ",
+            "use ",
+            "fire ",
+            "cite your live",
+            "report your live",
+            "using organ",
+            "with organ",
+            "via organ",
+            "check organ",
+            "audit ",
+            "check ",
+            "verify ",
+            "compare ",
+            "simulate ",
+            "render ",
+        )
+    )
     if not wants_call:
         return None
     best_match: tuple[int, str, str] | None = None
@@ -503,18 +524,27 @@ def build_mti_extraction_messages(
     user_message: str,
     partial_thought: str,
     cliff_info: dict[str, Any],
+    *,
+    forced_schema_block: str = "",
 ) -> list[dict[str, str]]:
     """
     Build a concise zero-thinking MTI Organ Extraction Bridge prompt that turns
     a paused reasoning trace into an exact deterministic CPU Organ 16 script
-    (or an explicitly requested live status organ call such as Organ56_SleepConsolidation).
+    (or an explicitly requested typed Polymath/status organ call such as Organ82_PhysicsLab).
     """
     sketch = re.sub(r"\s+", " ", str(partial_thought or "")).strip()
     if len(sketch) > 1500:
         sketch = sketch[:450] + " ... " + sketch[-1050:]
     named_organ = detect_explicit_named_organ(user_message)
     named_hint = ""
-    if named_organ is not None:
+    if forced_schema_block:
+        named_hint += (
+            "\nIMPORTANT: The user explicitly requested typed Polymath/domain organ(s). "
+            "PREFER invoking the matching typed organ from the schema below (using exact JSON arguments) "
+            "instead of writing ad-hoc Organ16_PythonExec code:\n"
+            f"{forced_schema_block[:1200]}\n"
+        )
+    elif named_organ is not None:
         o_name, o_pay = named_organ
         named_hint = (
             f"\nIMPORTANT: The user explicitly requested live telemetry from `{o_name}`.\n"

@@ -313,7 +313,14 @@ class ProseClaimVerifier:
     """
 
     @classmethod
-    def audit_prose(cls, prose_text: str, *, context_text: str = "", max_claims: int = 24) -> dict[str, Any]:
+    def audit_prose(
+        cls,
+        prose_text: str,
+        *,
+        context_text: str = "",
+        max_claims: int = 24,
+        executed_organs: set[str] | list[str] | tuple[str, ...] | None = None,
+    ) -> dict[str, Any]:
         t0 = time.perf_counter()
         raw = str(prose_text or "")
         # Strip inline glow tags and markdown bold/code formatting WITHOUT touching multiplication `*`!
@@ -809,11 +816,17 @@ class ProseClaimVerifier:
             checked.append(rec_iso)
             contradictions.append(rec_iso)
 
-        # 9. v55.0 Neutral-species-in-EM-ion-trap physics guard
+        # 9. v55.1 Neutral-species-in-EM-ion-trap physics guard (with refutation guard so honest audits do not false-flag!)
         low_txt = txt.lower()
         has_em_trap = bool(re.search(r"\b(?:quadrupole\s+mass\s+filter|paul\s+trap|penning\s+trap|electrostatic\s+octupole)\b", low_txt))
         claims_neutral_trapped = bool(re.search(r"\b(?:neutral\s+n4|neutral\s+molecules?\b[^.\n]{0,40}\b(?:quadrupole|paul\s+trap)|uncharged\s+(?:droplets?|molecules?)\b[^.\n]{0,40}\btrap)\b", low_txt))
-        if has_em_trap and claims_neutral_trapped:
+        refutes_neutral_trap = bool(re.search(
+            r"\b(?:cannot\s+be\s+(?:mass[- ]selected|confined|trapped)|physically\s+incapable|exerts?\s+zero\s+force|"
+            r"neutral_species_no_mz|fatal\s+flaw|hard\s+physics\s+violation|categorical\s+impossibilit|"
+            r"must\s+be\s+ionized|require[s]?\s+(?:prior\s+)?ionization|ioniz(?:e|ing)\s+first|only\s+(?:act[s]?\s+)?on\s+charged\s+ions)\b",
+            low_txt,
+        ))
+        if has_em_trap and claims_neutral_trapped and not refutes_neutral_trap:
             rec_em = {
                 "kind": "EM_TRAP_NEUTRAL_VIOLATION",
                 "claim": "Neutral species confined/filtered in EM ion trap",
@@ -825,6 +838,59 @@ class ProseClaimVerifier:
             }
             checked.append(rec_em)
             contradictions.append(rec_em)
+
+        # 10. v55.1 Claim-Level Unexecuted-Organ Guard (closes the Verification Halo Effect!)
+        if executed_organs is not None:
+            exec_nums: set[int] = set()
+            exec_labels: list[str] = []
+            for eo in executed_organs:
+                s_eo = str(eo or "").strip()
+                if not s_eo:
+                    continue
+                exec_labels.append(s_eo)
+                m_en = re.search(r"organ[\s_]?(\d{2})(?!\d)", s_eo, re.I)
+                if m_en:
+                    exec_nums.add(int(m_en.group(1)))
+            exec_sorted = sorted(set(exec_labels))
+            unexec_flagged: set[int] = set()
+            neg_guard_re = re.compile(
+                r"\b(?:did\s+not|didn't|was\s+not|were\s+not|not\s+(?:executed|invoked|run|computed|verified|called)|"
+                r"unverified|speculative|skipped|missing|would\s+(?:need|require)|failed|schema\s+mismatch)\b",
+                re.I,
+            )
+            claim_pats = (
+                re.compile(r"\b(?:verified|confirmed|computed|sealed|proved|calculated|simulated)\s+(?:by|via|from|in)\s+Organ[\s_]?(\d{2})(?!\d)", re.I),
+                re.compile(r"\bOrgan[\s_]?(\d{2})(?!\d)(?:_[A-Za-z0-9_]+)?(?:\s*\([^)\n]{0,40}\))?\s+(?:verified|confirmed|computed|returned|sealed|proved|calculated|simulated)\b", re.I),
+                re.compile(r"(?:^|\n)\s*(?:#{1,4}\s*|\d+\.\s*)?[^\n]{0,75}\((?:[^)\n]{0,30})?Organ[\s_]?(\d{2})(?!\d)(?:[_\s,][^)\n]{0,45})?\)", re.I),
+            )
+            for p_idx, pat_u in enumerate(claim_pats):
+                for m_u in pat_u.finditer(txt):
+                    o_num = int(m_u.group(1))
+                    if o_num < 16 or o_num > 89 or o_num in exec_nums or o_num in unexec_flagged:
+                        continue
+                    s_pos, e_pos = m_u.start(), m_u.end()
+                    win_local = txt[max(0, s_pos - 70): min(len(txt), e_pos + 70)]
+                    if neg_guard_re.search(win_local):
+                        continue
+                    if p_idx == 2:
+                        # Pattern C (parenthetical organ attribution on a heading/list item) only triggers
+                        # when the local section claims verified/exact output!
+                        sec_pre = txt[max(0, s_pos - 260): e_pos].lower()
+                        if not any(k in sec_pre for k in ("verified", "exact", "sealed", "core equation", "receipt")):
+                            continue
+                    unexec_flagged.add(o_num)
+                    rec_u = {
+                        "kind": "UNEXECUTED_ORGAN_CLAIM",
+                        "claim": m_u.group(0).strip()[:100],
+                        "ok": False,
+                        "detail": (
+                            f"Claim-level provenance lock: prose attributes a verified result to Organ {o_num}, "
+                            f"but Organ {o_num} did NOT execute in this turn (executed: {', '.join(exec_sorted) if exec_sorted else 'none'}). "
+                            "Treat those figures as unverified estimates until that organ actually executes."
+                        ),
+                    }
+                    checked.append(rec_u)
+                    contradictions.append(rec_u)
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         correction_note = ""

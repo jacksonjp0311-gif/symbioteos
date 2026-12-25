@@ -555,9 +555,9 @@ class OrganDispatcherMixin:
             self._record_dag_hop("Organ50_CortexXRay", body[:56] or "live_48L_mri", rcpt["exact_value"][:84], kind="ORGAN")
             return rcpt
 
-        if low in ("organ51", "organ51_cymatics", "cymatics", "chladni", "resonance"):
-            rcpt = self.organ51_cymatics.render_organ_receipt(out_dir=MEDIA_DIR)
-            self._record_dag_hop("Organ51_Cymatics", body[:56] or "live_chladni_field", rcpt["exact_value"][:84], kind="ORGAN")
+        if low in ("organ51", "organ51_cymatics", "cymatics", "chladni", "resonance", "acoustics", "spherical_harmonic"):
+            rcpt = self.organ51_cymatics.execute_cymatics_lab(body, out_dir=MEDIA_DIR)
+            self._record_dag_hop("Organ51_Cymatics", body[:56] or "live_chladni_field", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
 
         if low in ("organ52", "organ52_selfmodel", "self_model", "selfmodel", "counterfactual", "novelty"):
@@ -974,6 +974,11 @@ class OrganDispatcherMixin:
         if low in ("organ80", "organ80_statslab", "stats_lab", "statistics", "hypothesis_test", "power_analysis", "regression", "bootstrap"):
             rcpt = self.organ80_stats.execute(body)
             self._record_dag_hop("Organ80_StatsLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ81", "organ81_sacredgeometry", "sacred_geometry", "polyhedron", "platonic", "penrose", "phi", "phyllotaxis"):
+            rcpt = self.organ81_sacred.execute(body)
+            self._record_dag_hop("Organ81_SacredGeometry", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="VISUAL")
             return rcpt
 
         if low in ("organ87", "organ87_vectorstudio", "vector_studio", "schematic", "blueprint", "scientific_plot"):
@@ -1516,6 +1521,7 @@ class OrganDispatcherMixin:
             "O78=Falsification & Cross-Domain Structural Isomorphism Engine (SHA-256 hash-chained Exclusion Memory + 7 Polymath Isomorphism Bridges, 0 MB VRAM), "
             "O79=Math, Calculus, Trig & Exact Analysis Lab (SymPy/mpmath/SciPy symbolic diff/integrate/limit/series/Laplace/trig-prover/spherical/linalg/number-theory + SVG, 0 MB VRAM), "
             "O80=Statistics, Probability & Experimental Design Lab (SciPy/statsmodels hypothesis/FDR/power/HC3-OLS/Bayesian/bootstrap/permutation + SVG, 0 MB VRAM), "
+            "O81=Sacred Geometry, Symmetry & Polyhedral Architecture Lab (exact phi/phyllotaxis, Platonic/Archimedean/4D polytopes, Flower of Life/Metatron/Sri Yantra/Penrose tiling + SVG, 0 MB VRAM), "
             "O87=Vector Schematic & Scientific Plot Studio (exact SVG apparatus blueprints & multi-curve plots with zero garbled diffusion text, 0 MB VRAM), "
             "plus TypedTurnBlackboard (cross-hop & cross-turn SHA-pinned verified receipt memory, 0 MB VRAM). "
             f"| {h1_line} | {c_line}"

@@ -419,9 +419,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ75_QuantumLab",
         category="SCIENCE",
-        keywords=("quantum", "qubit", "qutip", "bell state", "chsh", "ghz", "entanglement", "bloch", "lindblad", "decoherence", "t1", "t2", "ising", "hamiltonian", "vqe", "unitary", "density matrix", "organ 75", "organ75"),
+        keywords=("quantum", "qubit", "qutip", "bell state", "chsh", "ghz", "entanglement", "bloch", "lindblad", "decoherence", "t1", "t2", "ising", "hamiltonian", "vqe", "unitary", "density matrix", "schrodinger", "tunneling", "double well", "wkb", "orbital", "hydrogen", "wavefunction", "organ 75", "organ75"),
         domains=("MATH", "OPEN", "SCIENCE"),
-        schema_line='  - `<organ_call name="Organ75_QuantumLab">{"action":"circuit","preset":"bell_phi_plus","t1":50,"t2":30,"noise_time":5}</organ_call>` (Organ 75 QuantumLab: QuTiP exact circuit/unitarity/Bell-CHSH/von Neumann entropy/Lindblad T1+T2/Ising Hamiltonian + Bloch/histogram SVG, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ75_QuantumLab">{"action":"schrodinger_1d","potential":"double_well","barrier_height":6.0}</organ_call>` (Organ 75 QuantumLab v2: QuTiP `circuit`/Bell-CHSH/Lindblad `T1+T2`, `ising`, 1D `schrodinger_1d` eigen-solver + tunneling splitting, exact barrier `tunneling` T(E), hydrogenic `orbital` + SVG, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ76_FormalCodePhysics",
@@ -457,6 +457,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("statistics", "stats", "t-test", "welch", "anova", "chi-square", "fisher", "mann-whitney", "p-value", "fdr", "benjamini", "holm", "power", "sample size", "cohen", "regression", "ols", "hc3", "credible interval", "bayes factor", "bootstrap", "permutation", "confidence interval", "organ 80", "organ80"),
         domains=("MATH", "SCIENCE", "AUDIT", "OPEN"),
         schema_line='  - `<organ_call name="Organ80_StatsLab">{"action":"hypothesis","test":"welch_t","sample_a":[1,2,3],"sample_b":[4,5,6]}</organ_call>` (Organ 80 StatsLab: `hypothesis` [Welch/ANOVA/chi2/Fisher/FDR/Holm], `power` [sample size], `regression` [HC3 OLS + SVG], `bayes` [Beta-Binomial + BF10 + SVG], `resample` [Bootstrap/Permutation], 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ81_SacredGeometry",
+        category="SCIENCE",
+        keywords=("sacred geometry", "golden ratio", "phi", "fibonacci", "phyllotaxis", "platonic", "tetrahedron", "icosahedron", "dodecahedron", "octahedron", "cuboctahedron", "tesseract", "polytope", "flower of life", "metatron", "vesica piscis", "sri yantra", "penrose", "quasicrystal", "point group", "organ 81", "organ81"),
+        domains=("MATH", "SCIENCE", "CREATIVE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ81_SacredGeometry">{"action":"polyhedron","name":"dodecahedron"}</organ_call>` (Organ 81 Sacred Geometry & Symmetry Lab: exact `phi`/phyllotaxis, `polyhedron` [Platonic/Archimedean/4D tesseract + point groups], `construction` [flower_of_life/metatrons_cube/vesica_piscis/sri_yantra], `penrose` aperiodic tiling + precision SVG, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ87_VectorStudio",

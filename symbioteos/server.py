@@ -222,6 +222,7 @@ from symbioteos.core.organ77_causal_strategy import Organ77CausalStrategy
 from symbioteos.core.organ78_falsification_isomorphism import Organ78FalsificationIsomorphism
 from symbioteos.core.organ79_math_analysis import Organ79MathAnalysis
 from symbioteos.core.organ80_stats_lab import Organ80StatsLab
+from symbioteos.core.organ81_sacred_geometry import Organ81SacredGeometry
 from symbioteos.core.organ87_vector_studio import Organ87VectorStudio
 from symbioteos.core.organ_lifecycle_v38 import DormantOnDemandLifecycleManager
 from symbioteos.core.ablation_northstar_v25 import (
@@ -420,6 +421,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.organ78_meta = Organ78FalsificationIsomorphism(store_path=MEMORY_DIR / "falsification_exclusions.jsonl")
         self.organ79_math = Organ79MathAnalysis(media_dir=MEDIA_DIR)
         self.organ80_stats = Organ80StatsLab(media_dir=MEDIA_DIR)
+        self.organ81_sacred = Organ81SacredGeometry(media_dir=MEDIA_DIR)
         self.organ87_vector = Organ87VectorStudio(media_dir=MEDIA_DIR)
         self.organ_lifecycle = DormantOnDemandLifecycleManager(MEMORY_DIR / "organ_lifecycle_registry.json"); self._init_tri_species_npu(ws_root)
         self.fast_mamba_info: dict[str, Any] = {}

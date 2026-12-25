@@ -412,9 +412,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ74_BioEngine",
         category="SCIENCE",
-        keywords=("biology", "dna", "rna", "protein", "orf", "codon", "primer", "santalucia", "crispr", "cas9", "cas12a", "pam", "alignment", "michaelis", "enzyme", "kinetics", "flux balance", "fba", "biopython", "organ 74", "organ74"),
+        keywords=("biology", "genetics", "genomics", "dna", "rna", "protein", "orf", "codon", "primer", "santalucia", "crispr", "cas9", "cas12a", "pam", "alignment", "michaelis", "enzyme", "kinetics", "flux balance", "fba", "biopython", "hardy-weinberg", "hwe", "allele", "f_st", "heritability", "punnett", "mendelian", "epistasis", "repressilator", "toggle switch", "grn", "dn/ds", "jukes-cantor", "kimura", "evolution", "organ 74", "organ74"),
         domains=("MATH", "OPEN", "SCIENCE"),
-        schema_line='  - `<organ_call name="Organ74_BioEngine">{"action":"sequence","sequence":"ATGGCT..."}</organ_call>` (Organ 74 BioEngine: Biopython 6-frame ORF/SantaLucia Tm/hairpin/restriction/CRISPR PAM/alignment + SciPy Michaelis-Menten ODE & HiGHS FBA + SVG, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ74_BioEngine">{"action":"pop_genetics","counts_AA":360,"counts_Aa":480,"counts_aa":160}</organ_call>` (Organ 74 v2 Deep Genetics & BioEngine: `sequence`/CRISPR/alignment/kinetics/FBA + `pop_genetics` [HWE/selection/F_ST/Breeder], `mendelian` [epistasis], `grn` [toggle switch/repressilator ODE + SVG], `evolution` [JC69/K2P/dN/dS], 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ75_QuantumLab",
@@ -466,11 +466,53 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         schema_line='  - `<organ_call name="Organ81_SacredGeometry">{"action":"polyhedron","name":"dodecahedron"}</organ_call>` (Organ 81 Sacred Geometry & Symmetry Lab: exact `phi`/phyllotaxis, `polyhedron` [Platonic/Archimedean/4D tesseract + point groups], `construction` [flower_of_life/metatrons_cube/vesica_piscis/sri_yantra], `penrose` aperiodic tiling + precision SVG, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
+        name="Organ82_PhysicsLab",
+        category="SCIENCE",
+        keywords=("physics", "lagrangian", "hamiltonian", "euler-lagrange", "lorentz", "cyclotron", "larmor", "mathieu", "supersonic", "mach", "nozzle", "carnot", "mean free path", "relativity", "schwarzschild", "time dilation", "black hole", "isco", "organ 82", "organ82"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ82_PhysicsLab">{"action":"em_ion_optics","charge_e":1,"mass_amu":60,"b_field_t":1.0}</organ_call>` (Organ 82 Physics Lab: `lagrangian` Euler-Lagrange, `em_ion_optics` [Lorentz/cyclotron/Paul-trap Mathieu q], `fluid_thermo` [Mach/nozzle/Carnot/UHV MFP], `relativity` [Lorentz/Schwarzschild], 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ83_SignalsControl",
+        category="MATH",
+        keywords=("fft", "fourier", "spectrum", "psd", "control", "bode", "nyquist", "pole", "controllability", "kalman", "lorenz", "chaos", "lyapunov", "bifurcation", "attractor", "organ 83", "organ83"),
+        domains=("MATH", "SCIENCE", "CODE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ83_SignalsControl">{"action":"chaos_lorenz","rho":28}</organ_call>` (Organ 83 Signals/Control/Chaos: `fft` spectrum + SVG, `control` [poles/Bode phase margin/Kalman controllability], `chaos_lorenz` [attractor + maximal Lyapunov + SVG], 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ84_OpticsPhotonics",
+        category="SCIENCE",
+        keywords=("optics", "photonics", "laser", "abcd", "cavity", "waist", "rayleigh", "diffraction", "fraunhofer", "fluence", "irradiance", "ablation", "blackbody", "wien", "organ 84", "organ84"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ84_OpticsPhotonics">{"action":"laser_diffraction","wavelength_nm":355,"pulse_energy_mj":5,"pulse_duration_ns":10}</organ_call>` (Organ 84 Optics & Laser Lab: `cavity` [ABCD stability/w0/zR], `laser_diffraction` [Fraunhofer/pulsed fluence & GW/cm^2/Wien peak], 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ85_Astrophysics",
+        category="SCIENCE",
+        keywords=("astrophysics", "orbital", "orbit", "hohmann", "delta-v", "rocket", "tsiolkovsky", "kepler", "escape velocity", "cosmology", "redshift", "flrw", "lookback", "hubble", "luminosity distance", "organ 85", "organ85"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ85_Astrophysics">{"action":"orbital_transfer","r1_km":6778,"r2_km":42164}</organ_call>` (Organ 85 Astrophysics Lab: `orbital_transfer` [Hohmann Delta-v & Tsiolkovsky], `cosmology_flrw` [flat-LambdaCDM distances & lookback time], 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ86_MaterialsLab",
+        category="SCIENCE",
+        keywords=("materials", "solid state", "band structure", "tight binding", "graphene", "dirac cone", "fermi velocity", "von mises", "yield", "stress", "superconduct", "bcs", "phononic", "bandgap", "metamaterial", "organ 86", "organ86"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ86_MaterialsLab">{"action":"band_structure","lattice":"graphene"}</organ_call>` (Organ 86 Materials & Solid-State Lab: `band_structure` [Graphene Dirac cones/1D/2D tight-binding + SVG], `mechanics_bcs` [von Mises safety/BCS gap/phononic crystal bandgap], 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
         name="Organ87_VectorStudio",
         category="CREATIVE",
         keywords=("schematic", "blueprint", "process diagram", "equipment diagram", "apparatus diagram", "block diagram", "flowchart", "scientific plot", "vector studio", "labeled diagram", "organ 87", "organ87"),
         domains=("CREATIVE", "SCIENCE", "MATH", "OPEN"),
         schema_line='  - `<organ_call name="Organ87_VectorStudio">{"action":"schematic","title":"Process Blueprint","stages":[{"name":"Stage 1","kind":"source","params":["param"]}],"flows":["beam"]}</organ_call>` (Organ 87 Vector Studio: crisp dark-glass SVG apparatus schematics & scientific plots `action:"plot"` with exact typography and ZERO garbled AI text; use this instead of Organ69 whenever labeled diagrams/blueprints/schematics are needed, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ88_NeuroLab",
+        category="SCIENCE",
+        keywords=("neuroscience", "neural", "neuron", "action potential", "hodgkin", "huxley", "ghk", "nernst", "resting potential", "dendrite", "cable theory", "stdp", "synaptic plasticity", "ltp", "ltd", "hopfield", "wilson-cowan", "kuramoto", "connectome", "brain wave", "gamma oscillation", "organ 88", "organ88"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ88_NeuroLab">{"action":"hodgkin_huxley","i_ext_ua_cm2":10.0,"duration_ms":60.0}</organ_call>` (Organ 88 Deep Computational Neuroscience Lab: `membrane_ghk` [Nernst/GHK/Rall cable], `hodgkin_huxley` [4D AP ODE + SVG], `stdp_hopfield` [STDP + Hopfield recall], `oscillations_connectome` [Wilson-Cowan E-I/Kuramoto/connectome Laplacian harmonics + SVG], 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

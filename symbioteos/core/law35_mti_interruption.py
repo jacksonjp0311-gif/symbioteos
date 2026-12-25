@@ -41,7 +41,13 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ88_NeuroLab", "status", re.compile(r"\bOrgan[_\s]*88(?:_NeuroLab|_Neuro)?\b", re.I)),
     ("Organ87_VectorStudio", "status", re.compile(r"\bOrgan[_\s]*87(?:_VectorStudio|_Vector)?\b", re.I)),
+    ("Organ86_MaterialsLab", "status", re.compile(r"\bOrgan[_\s]*86(?:_MaterialsLab|_Materials)?\b", re.I)),
+    ("Organ85_Astrophysics", "status", re.compile(r"\bOrgan[_\s]*85(?:_Astrophysics|_Astro)?\b", re.I)),
+    ("Organ84_OpticsPhotonics", "status", re.compile(r"\bOrgan[_\s]*84(?:_OpticsPhotonics|_Optics)?\b", re.I)),
+    ("Organ83_SignalsControl", "status", re.compile(r"\bOrgan[_\s]*83(?:_SignalsControl|_Signals)?\b", re.I)),
+    ("Organ82_PhysicsLab", "status", re.compile(r"\bOrgan[_\s]*82(?:_PhysicsLab|_Physics)?\b", re.I)),
     ("Organ81_SacredGeometry", "status", re.compile(r"\bOrgan[_\s]*81(?:_SacredGeometry|_Sacred|_Geometry)?\b", re.I)),
     ("Organ80_StatsLab", "status", re.compile(r"\bOrgan[_\s]*80(?:_StatsLab|_Stats)?\b", re.I)),
     ("Organ79_MathAnalysis", "status", re.compile(r"\bOrgan[_\s]*79(?:_MathAnalysis|_Math)?\b", re.I)),
@@ -109,7 +115,13 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
             "Organ79_MathAnalysis",
             "Organ80_StatsLab",
             "Organ81_SacredGeometry",
+            "Organ82_PhysicsLab",
+            "Organ83_SignalsControl",
+            "Organ84_OpticsPhotonics",
+            "Organ85_Astrophysics",
+            "Organ86_MaterialsLab",
             "Organ87_VectorStudio",
+            "Organ88_NeuroLab",
         ):
             is_status_only = len(txt) < 38 or (
                 any(k in low for k in ("status", "summary", "health"))

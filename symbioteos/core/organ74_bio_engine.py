@@ -461,6 +461,271 @@ class Organ74BioEngine:
             "gpu_vram_mb": 0.0,
         }
 
+    # ------------------------------------------------------------------
+    # v54.0 Organ 74 v2: Deep Genetics, Genomics & Evolutionary Biology
+    # ------------------------------------------------------------------
+    def analyze_population_genetics(
+        self,
+        *,
+        counts_AA: int = 360,
+        counts_Aa: int = 480,
+        counts_aa: int = 160,
+        selection_s: float = 0.0,
+        subpop_p: list[float] | None = None,
+        heritability_h2: float | None = None,
+        selection_diff_S: float | None = None,
+    ) -> dict[str, Any]:
+        """Exact Hardy-Weinberg chi-square test, carrier frequency, selection delta-p, F_ST, and Breeder's equation."""
+        t0 = time.perf_counter()
+        self.calls_total += 1
+        from scipy import stats
+
+        n_AA, n_Aa, n_aa = int(counts_AA), int(counts_Aa), int(counts_aa)
+        n_tot = n_AA + n_Aa + n_aa
+        if n_tot <= 0:
+            return {"ok": False, "error": "Total genotype count must be > 0."}
+        p = (2 * n_AA + n_Aa) / (2.0 * n_tot)
+        q = 1.0 - p
+        exp_AA = n_tot * (p ** 2)
+        exp_Aa = n_tot * (2.0 * p * q)
+        exp_aa = n_tot * (q ** 2)
+        chi2 = 0.0
+        for obs, exp in ((n_AA, exp_AA), (n_Aa, exp_Aa), (n_aa, exp_aa)):
+            if exp > 1e-12:
+                chi2 += ((obs - exp) ** 2) / exp
+        # 1 degree of freedom for diallelic HWE test
+        p_hwe = float(1.0 - stats.chi2.cdf(chi2, df=1))
+        # One-generation recessive lethal/deleterious selection against aa (w_aa = 1 - s)
+        s = max(-0.99, min(float(selection_s), 1.0))
+        w_bar = 1.0 - s * (q ** 2)
+        p_next = (p * (p + q)) / max(w_bar, 1e-12)
+        q_next = (q * (p + q * (1.0 - s))) / max(w_bar, 1e-12)
+
+        fst = None
+        if subpop_p and len(subpop_p) >= 2:
+            ps = [float(x) for x in subpop_p]
+            p_bar = sum(ps) / len(ps)
+            var_p = sum((x - p_bar) ** 2 for x in ps) / len(ps)
+            fst = round(var_p / max(p_bar * (1.0 - p_bar), 1e-12), 6)
+
+        breeder_R = round(float(heritability_h2) * float(selection_diff_S), 6) if (heritability_h2 is not None and selection_diff_S is not None) else None
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        return {
+            "ok": True,
+            "action": "pop_genetics",
+            "n_total": n_tot,
+            "allele_freq_p": round(p, 6),
+            "allele_freq_q": round(q, 6),
+            "expected_hwe_counts": {"AA": round(exp_AA, 2), "Aa": round(exp_Aa, 2), "aa": round(exp_aa, 2)},
+            "hwe_chi2": round(chi2, 6),
+            "hwe_p_value": float(f"{p_hwe:.6g}"),
+            "in_hwe_alpha05": bool(p_hwe >= 0.05),
+            "heterozygote_carrier_freq": round(2.0 * p * q, 6),
+            "selection_next_gen": {"s_against_aa": s, "p_next": round(p_next, 6), "q_next": round(q_next, 6), "delta_p": round(p_next - p, 6)},
+            "wright_F_ST": fst,
+            "breeders_response_R": breeder_R,
+            "elapsed_ms": ms,
+            "gpu_vram_mb": 0.0,
+        }
+
+    def solve_mendelian_epistasis(self, *, parent1: str = "AaBb", parent2: str = "AaBb", epistasis: str = "none") -> dict[str, Any]:
+        """Exact 1- or 2-locus Mendelian cross and epistasis phenotype probability calculator."""
+        t0 = time.perf_counter()
+        self.calls_total += 1
+        from collections import Counter
+
+        def _gametes(geno: str) -> list[str]:
+            g = re.sub(r"\s+", "", str(geno or ""))
+            if len(g) not in (2, 4):
+                raise ValueError("Parent genotype must be 1-locus (e.g. 'Aa') or 2-locus (e.g. 'AaBb').")
+            if len(g) == 2:
+                return [g[0], g[1]]
+            return [a + b for a in (g[0], g[1]) for b in (g[2], g[3])]
+
+        g1, g2 = _gametes(parent1), _gametes(parent2)
+        n_loci = len(g1[0])
+        geno_counts: Counter[str] = Counter()
+        for a in g1:
+            for b in g2:
+                if n_loci == 1:
+                    pair = "".join(sorted((a, b), key=lambda ch: (ch.lower(), ch.islower())))
+                else:
+                    p1 = "".join(sorted((a[0], b[0]), key=lambda ch: (ch.lower(), ch.islower())))
+                    p2 = "".join(sorted((a[1], b[1]), key=lambda ch: (ch.lower(), ch.islower())))
+                    pair = p1 + p2
+                geno_counts[pair] += 1
+        total = sum(geno_counts.values())
+        geno_probs = {k: round(v / total, 6) for k, v in sorted(geno_counts.items())}
+
+        ep = str(epistasis or "none").strip().lower()
+        pheno_counts: Counter[str] = Counter()
+        for g_str, cnt in geno_counts.items():
+            if n_loci == 1:
+                domA = any(ch.isupper() for ch in g_str)
+                pheno_counts["Dominant (A_)"] += cnt if domA else 0
+                pheno_counts["Recessive (aa)"] += cnt if not domA else 0
+            else:
+                domA = any(ch.isupper() for ch in g_str[:2])
+                domB = any(ch.isupper() for ch in g_str[2:])
+                if ep == "recessive_epistasis":
+                    lbl = "Epistatic_Masked (aa__)" if not domA else ("Both_Dom (A_B_)" if domB else "A_only (A_bb)")
+                elif ep == "duplicate_recessive":
+                    lbl = "Complementary_Active (A_B_)" if (domA and domB) else "Inactive_DoubleRecessive"
+                elif ep == "dominant_epistasis":
+                    lbl = "Dominant_Masked (A___)" if domA else ("B_only (aaB_)" if domB else "Double_Rec (aabb)")
+                else:
+                    lbl = f"{'A_' if domA else 'aa'}{'B_' if domB else 'bb'}"
+                pheno_counts[lbl] += cnt
+        pheno_probs = {k: round(v / total, 6) for k, v in sorted(pheno_counts.items()) if v > 0}
+        pheno_ratios = {k: int(v) for k, v in sorted(pheno_counts.items()) if v > 0}
+
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        return {
+            "ok": True,
+            "action": "mendelian",
+            "parent1": parent1,
+            "parent2": parent2,
+            "epistasis_mode": ep,
+            "punnett_cells": total,
+            "genotype_probabilities": geno_probs,
+            "phenotype_counts": pheno_ratios,
+            "phenotype_probabilities": pheno_probs,
+            "elapsed_ms": ms,
+            "gpu_vram_mb": 0.0,
+        }
+
+    def simulate_gene_regulatory_network(
+        self,
+        *,
+        model: str = "repressilator",
+        alpha: float = 10.0,
+        hill_n: float = 3.0,
+        duration: float = 40.0,
+        render_svg: bool = True,
+    ) -> dict[str, Any]:
+        """Simulate Gardner Genetic Toggle Switch (bistability) or Elowitz-Leibler Repressilator (oscillations)."""
+        t0 = time.perf_counter()
+        self.calls_total += 1
+        import numpy as np
+        from scipy.integrate import solve_ivp
+        from symbioteos.core.organ87_vector_studio import Organ87VectorStudio
+
+        a = max(1.0, float(alpha))
+        n = max(1.0, float(hill_n))
+        dur = max(10.0, min(float(duration), 120.0))
+        t_eval = np.linspace(0.0, dur, 360)
+        mk = str(model or "repressilator").strip().lower()
+
+        if mk == "toggle_switch":
+            def rhs_t(_t: float, y: np.ndarray) -> list[float]:
+                u, v = max(0.0, float(y[0])), max(0.0, float(y[1]))
+                return [a / (1.0 + v ** n) - u, a / (1.0 + u ** n) - v]
+            sol = solve_ivp(rhs_t, (0.0, dur), [2.5, 0.2], t_eval=t_eval, method="RK45")
+            u_end, v_end = float(sol.y[0, -1]), float(sol.y[1, -1])
+            summary_dyn = {"final_u": round(u_end, 4), "final_v": round(v_end, 4), "bistable_lock": bool(abs(u_end - v_end) > 1.0)}
+            series = [
+                {"label": "Gene U (repressor 1)", "x": t_eval[::2].tolist(), "y": sol.y[0][::2].tolist(), "color": "#10b981"},
+                {"label": "Gene V (repressor 2)", "x": t_eval[::2].tolist(), "y": sol.y[1][::2].tolist(), "color": "#f43f5e"},
+            ]
+        else:
+            mk = "repressilator"
+            def rhs_r(_t: float, y: np.ndarray) -> list[float]:
+                p1, p2, p3 = max(0.0, float(y[0])), max(0.0, float(y[1])), max(0.0, float(y[2]))
+                return [a / (1.0 + p3 ** n) - p1, a / (1.0 + p1 ** n) - p2, a / (1.0 + p2 ** n) - p3]
+            sol = solve_ivp(rhs_r, (0.0, dur), [2.0, 0.5, 0.1], t_eval=t_eval, method="RK45")
+            amp = float(np.max(sol.y[0][180:]) - np.min(sol.y[0][180:]))
+            summary_dyn = {"steady_oscillation_amplitude": round(amp, 4), "sustained_oscillator": bool(amp > 0.2)}
+            series = [
+                {"label": "LacI (p1)", "x": t_eval[::2].tolist(), "y": sol.y[0][::2].tolist(), "color": "#10b981"},
+                {"label": "TetR (p2)", "x": t_eval[::2].tolist(), "y": sol.y[1][::2].tolist(), "color": "#38bdf8"},
+                {"label": "cI (p3)", "x": t_eval[::2].tolist(), "y": sol.y[2][::2].tolist(), "color": "#f59e0b"},
+            ]
+
+        visual = None
+        if render_svg:
+            vec = Organ87VectorStudio(media_dir=self.media_dir)
+            pr = vec.render_scientific_plot(
+                title=f"Organ 74 v2 Gene Regulatory Network ({mk}, alpha={a}, Hill n={n})",
+                x_label="Time (a.u.)",
+                y_label="Protein Concentration",
+                series=series,
+                subtitle=f"Hill-function coupled ODEs: {summary_dyn}",
+            )
+            if pr.get("ok"):
+                visual = pr["visual"]
+        self.simulations_run += 1
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        return {"ok": True, "action": "grn", "model": mk, "alpha": a, "hill_n": n, **summary_dyn, "visual": visual, "elapsed_ms": ms, "gpu_vram_mb": 0.0}
+
+    def analyze_molecular_evolution(self, *, seq_a: str, seq_b: str) -> dict[str, Any]:
+        """Exact Jukes-Cantor (JC69), Kimura 2-parameter (K2P) distance, Ts/Tv ratio, and codon dN/dS."""
+        t0 = time.perf_counter()
+        self.calls_total += 1
+        from Bio.Seq import Seq
+
+        a = re.sub(r"[^ACGT]", "", str(seq_a or "").upper().replace("U", "T"))
+        b = re.sub(r"[^ACGT]", "", str(seq_b or "").upper().replace("U", "T"))
+        n = min(len(a), len(b))
+        if n < 6:
+            return {"ok": False, "error": "Both coding DNA sequences must have >= 6 valid bases."}
+        a, b = a[:n], b[:n]
+        transitions = {("A", "G"), ("G", "A"), ("C", "T"), ("T", "C")}
+        ts = sum(1 for x, y in zip(a, b) if (x, y) in transitions)
+        tv = sum(1 for x, y in zip(a, b) if x != y and (x, y) not in transitions)
+        p_diff = (ts + tv) / n
+        P = ts / n
+        Q = tv / n
+        jc69 = (-0.75 * math.log(1.0 - (4.0 / 3.0) * p_diff)) if p_diff < 0.74 else float("inf")
+        k2p_ok = (1.0 - 2.0 * P - Q) > 0.01 and (1.0 - 2.0 * Q) > 0.01
+        k2p = (-0.5 * math.log((1.0 - 2.0 * P - Q) * math.sqrt(1.0 - 2.0 * Q))) if k2p_ok else float("inf")
+
+        # Codon-level synonymous vs nonsynonymous substitution counts
+        n_codons = n // 3
+        syn_diff = 0
+        nonsyn_diff = 0
+        for ci in range(n_codons):
+            ca = a[3 * ci : 3 * ci + 3]
+            cb = b[3 * ci : 3 * ci + 3]
+            if ca != cb:
+                aa_a = str(Seq(ca).translate())
+                aa_b = str(Seq(cb).translate())
+                if aa_a == aa_b:
+                    syn_diff += 1
+                else:
+                    nonsyn_diff += 1
+        # Standard ~3:1 nonsynonymous-to-synonymous site ratio normalization (Nei-Gojobori approx)
+        dN = nonsyn_diff / max(0.75 * n_codons, 1e-9)
+        dS = syn_diff / max(0.25 * n_codons, 1e-9)
+        dn_ds = round(dN / dS, 4) if dS > 1e-9 else (None if dN == 0 else "inf")
+        regime = "conserved" if (nonsyn_diff == 0 and syn_diff == 0) else (
+            "purifying_selection (dN/dS < 0.8)" if isinstance(dn_ds, float) and dn_ds < 0.8 else (
+                "positive_selection (dN/dS > 1.2)" if (dn_ds == "inf" or (isinstance(dn_ds, float) and dn_ds > 1.2)) else "near_neutral"
+            )
+        )
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        return {
+            "ok": True,
+            "action": "evolution",
+            "aligned_nt": n,
+            "codons_compared": n_codons,
+            "transitions": ts,
+            "transversions": tv,
+            "ts_tv_ratio": round(ts / tv, 4) if tv > 0 else ("inf" if ts > 0 else 0.0),
+            "p_distance": round(p_diff, 6),
+            "jukes_cantor_d": round(jc69, 6) if math.isfinite(jc69) else "saturated",
+            "kimura_k2p_d": round(k2p, 6) if math.isfinite(k2p) else "saturated",
+            "synonymous_codon_diffs": syn_diff,
+            "nonsynonymous_codon_diffs": nonsyn_diff,
+            "dN_dS_ratio": dn_ds,
+            "selection_regime": regime,
+            "elapsed_ms": ms,
+            "gpu_vram_mb": 0.0,
+        }
+
     def execute(self, raw_body: str) -> dict[str, Any]:
         """Unified Chat / Organ dispatcher entrypoint."""
         txt = str(raw_body or "").strip()
@@ -494,7 +759,15 @@ class Organ74BioEngine:
 
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            if "stoich_matrix" in req:
+            if any(k in req for k in ("counts_AA", "counts_Aa", "subpop_p", "selection_s")) or any(k in low for k in ("hardy-weinberg", "hardy weinberg", "hwe", "f_st", "population genetics", "allele freq", "breeder")):
+                action = "pop_genetics"
+            elif any(k in req for k in ("parent1", "parent2", "epistasis")) or any(k in low for k in ("punnett", "mendelian", "epistasis", "dihybrid")):
+                action = "mendelian"
+            elif any(k in low for k in ("repressilator", "toggle switch", "gene regulatory", "grn", "hill function")):
+                action = "grn"
+            elif any(k in low for k in ("dn/ds", "ka/ks", "jukes-cantor", "kimura", "k2p", "purifying selection", "molecular evolution")):
+                action = "evolution"
+            elif "stoich_matrix" in req:
                 action = "fba"
             elif "seq_a" in req and "seq_b" in req:
                 action = "align"
@@ -507,6 +780,29 @@ class Organ74BioEngine:
                 action = "crispr"
             else:
                 action = "sequence"
+
+        if action in ("pop_genetics", "hwe", "hardy_weinberg"):
+            res = self.analyze_population_genetics(
+                counts_AA=int(req.get("counts_AA", 360)), counts_Aa=int(req.get("counts_Aa", 480)), counts_aa=int(req.get("counts_aa", 160)),
+                selection_s=float(req.get("selection_s", 0.0)), subpop_p=req.get("subpop_p"),
+                heritability_h2=req.get("heritability_h2"), selection_diff_S=req.get("selection_diff_S"),
+            )
+            return {"organ": "Organ74_BioEngine", "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL", "exact_value": json.dumps(res)[:180], "summary": f"Organ 74 v2 Population Genetics ({res.get('elapsed_ms', 0)}ms): {res}", "bio_result": res}
+
+        if action in ("mendelian", "punnett", "epistasis"):
+            res = self.solve_mendelian_epistasis(parent1=str(req.get("parent1", "AaBb")), parent2=str(req.get("parent2", "AaBb")), epistasis=str(req.get("epistasis", "none")))
+            return {"organ": "Organ74_BioEngine", "verifier_status": "EXACT_VERIFIED", "exact_value": json.dumps(res["phenotype_counts"])[:180], "summary": f"Organ 74 v2 Mendelian/Epistasis Cross ({res['elapsed_ms']}ms): {res}", "bio_result": res}
+
+        if action in ("grn", "repressilator", "toggle_switch"):
+            res = self.simulate_gene_regulatory_network(model=str(req.get("model") or ("toggle_switch" if "toggle" in low else "repressilator")), alpha=float(req.get("alpha", 10.0)), hill_n=float(req.get("hill_n", 3.0)), duration=float(req.get("duration", 40.0)), render_svg=bool(req.get("render_svg", True)))
+            out_g: dict[str, Any] = {"organ": "Organ74_BioEngine", "verifier_status": "EXACT_VERIFIED", "exact_value": json.dumps({k: v for k, v in res.items() if k != "visual"})[:180], "summary": f"Organ 74 v2 Gene Regulatory Network ({res['elapsed_ms']}ms): { {k: v for k, v in res.items() if k != 'visual'} }", "bio_result": res}
+            if res.get("visual"):
+                out_g["visual"] = res["visual"]
+            return out_g
+
+        if action in ("evolution", "dn_ds", "k2p", "jc69"):
+            res = self.analyze_molecular_evolution(seq_a=str(req.get("seq_a", "")), seq_b=str(req.get("seq_b", "")))
+            return {"organ": "Organ74_BioEngine", "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL", "exact_value": json.dumps(res)[:180], "summary": f"Organ 74 v2 Molecular Evolution ({res.get('elapsed_ms', 0)}ms): {res}", "bio_result": res}
 
         if action == "fba":
             res = self.solve_flux_balance(

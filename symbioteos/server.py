@@ -223,7 +223,13 @@ from symbioteos.core.organ78_falsification_isomorphism import Organ78Falsificati
 from symbioteos.core.organ79_math_analysis import Organ79MathAnalysis
 from symbioteos.core.organ80_stats_lab import Organ80StatsLab
 from symbioteos.core.organ81_sacred_geometry import Organ81SacredGeometry
+from symbioteos.core.organ82_physics_lab import Organ82PhysicsLab
+from symbioteos.core.organ83_signals_control import Organ83SignalsControl
+from symbioteos.core.organ84_optics_photonics import Organ84OpticsPhotonics
+from symbioteos.core.organ85_astrophysics import Organ85Astrophysics
+from symbioteos.core.organ86_materials_lab import Organ86MaterialsLab
 from symbioteos.core.organ87_vector_studio import Organ87VectorStudio
+from symbioteos.core.organ88_neuro_lab import Organ88NeuroLab
 from symbioteos.core.organ_lifecycle_v38 import DormantOnDemandLifecycleManager
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
@@ -422,7 +428,13 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.organ79_math = Organ79MathAnalysis(media_dir=MEDIA_DIR)
         self.organ80_stats = Organ80StatsLab(media_dir=MEDIA_DIR)
         self.organ81_sacred = Organ81SacredGeometry(media_dir=MEDIA_DIR)
+        self.organ82_physics = Organ82PhysicsLab()
+        self.organ83_signals = Organ83SignalsControl(media_dir=MEDIA_DIR)
+        self.organ84_optics = Organ84OpticsPhotonics()
+        self.organ85_astro = Organ85Astrophysics()
+        self.organ86_materials = Organ86MaterialsLab(media_dir=MEDIA_DIR)
         self.organ87_vector = Organ87VectorStudio(media_dir=MEDIA_DIR)
+        self.organ88_neuro = Organ88NeuroLab(media_dir=MEDIA_DIR)
         self.organ_lifecycle = DormantOnDemandLifecycleManager(MEMORY_DIR / "organ_lifecycle_registry.json"); self._init_tri_species_npu(ws_root)
         self.fast_mamba_info: dict[str, Any] = {}
         self.last_history_distill: dict[str, Any] = {}

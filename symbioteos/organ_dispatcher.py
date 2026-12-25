@@ -981,9 +981,39 @@ class OrganDispatcherMixin:
             self._record_dag_hop("Organ81_SacredGeometry", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="VISUAL")
             return rcpt
 
+        if low in ("organ82", "organ82_physicslab", "physics_lab", "lagrangian", "relativity", "ion_optics", "fluid_thermo"):
+            rcpt = self.organ82_physics.execute(body)
+            self._record_dag_hop("Organ82_PhysicsLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ83", "organ83_signalscontrol", "signals_control", "fft", "control_theory", "bode", "chaos", "lorenz"):
+            rcpt = self.organ83_signals.execute(body)
+            self._record_dag_hop("Organ83_SignalsControl", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ84", "organ84_opticsphotonics", "optics", "photonics", "laser", "diffraction", "cavity"):
+            rcpt = self.organ84_optics.execute(body)
+            self._record_dag_hop("Organ84_OpticsPhotonics", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ85", "organ85_astrophysics", "astrophysics", "orbital", "hohmann", "cosmology", "flrw"):
+            rcpt = self.organ85_astro.execute(body)
+            self._record_dag_hop("Organ85_Astrophysics", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
+        if low in ("organ86", "organ86_materialslab", "materials", "solid_state", "graphene", "band_structure", "bcs", "phononic"):
+            rcpt = self.organ86_materials.execute(body)
+            self._record_dag_hop("Organ86_MaterialsLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
         if low in ("organ87", "organ87_vectorstudio", "vector_studio", "schematic", "blueprint", "scientific_plot"):
             rcpt = self.organ87_vector.execute(body)
             self._record_dag_hop("Organ87_VectorStudio", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="VISUAL")
+            return rcpt
+
+        if low in ("organ88", "organ88_neurolab", "neuro_lab", "neuroscience", "hodgkin_huxley", "ghk", "stdp", "hopfield", "wilson_cowan", "connectome"):
+            rcpt = self.organ88_neuro.execute(body)
+            self._record_dag_hop("Organ88_NeuroLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
@@ -1522,7 +1552,13 @@ class OrganDispatcherMixin:
             "O79=Math, Calculus, Trig & Exact Analysis Lab (SymPy/mpmath/SciPy symbolic diff/integrate/limit/series/Laplace/trig-prover/spherical/linalg/number-theory + SVG, 0 MB VRAM), "
             "O80=Statistics, Probability & Experimental Design Lab (SciPy/statsmodels hypothesis/FDR/power/HC3-OLS/Bayesian/bootstrap/permutation + SVG, 0 MB VRAM), "
             "O81=Sacred Geometry, Symmetry & Polyhedral Architecture Lab (exact phi/phyllotaxis, Platonic/Archimedean/4D polytopes, Flower of Life/Metatron/Sri Yantra/Penrose tiling + SVG, 0 MB VRAM), "
+            "O82=Physics & Continuum Lab (Euler-Lagrange, Lorentz/cyclotron/Paul-trap Mathieu, compressible supersonic nozzles/UHV MFP, Special & Schwarzschild Relativity, 0 MB VRAM), "
+            "O83=Signals, Control & Chaos Lab (FFT/PSD, Bode/poles/Kalman controllability, Lorenz Lyapunov chaos + SVG, 0 MB VRAM), "
+            "O84=Optics, Photonics & Laser Lab (ABCD cavity stability, Fraunhofer diffraction, pulsed ablation fluence/irradiance, Wien blackbody, 0 MB VRAM), "
+            "O85=Astrophysics & Cosmology Lab (Hohmann orbital transfers, Tsiolkovsky rocket eq, flat-LambdaCDM FLRW distances & lookback time, 0 MB VRAM), "
+            "O86=Materials & Solid-State Lab (Tight-binding bands/Graphene Dirac cones, von Mises yield, BCS gap, phononic crystal bandgaps + SVG, 0 MB VRAM), "
             "O87=Vector Schematic & Scientific Plot Studio (exact SVG apparatus blueprints & multi-curve plots with zero garbled diffusion text, 0 MB VRAM), "
+            "O88=Computational Neuroscience & Brain Dynamics Lab (GHK/Nernst/Rall cable, 4D Hodgkin-Huxley ODE, STDP/Hopfield attractors, Wilson-Cowan E-I, Kuramoto synchrony, Connectome Laplacian harmonics + SVG, 0 MB VRAM), "
             "plus TypedTurnBlackboard (cross-hop & cross-turn SHA-pinned verified receipt memory, 0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

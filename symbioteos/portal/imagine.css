@@ -419,11 +419,11 @@
 
 .im-live-buf {
   position: absolute;
-  inset: 42px 10px 10px 10px;
+  inset: 42px 10px 54px 10px;
   width: calc(100% - 20px);
-  height: calc(100% - 52px);
+  height: calc(100% - 96px);
   max-width: calc(100% - 20px);
-  max-height: calc(100% - 52px);
+  max-height: calc(100% - 96px);
   object-fit: contain;
   margin: auto;
   border-radius: 8px;
@@ -802,9 +802,9 @@
 .im-buf-canvas-wrap {
   position: relative;
   box-sizing: border-box;
-  height: clamp(260px, 42vh, 460px);
+  height: clamp(276px, 44vh, 476px);
   width: 100%;
-  padding: 40px 10px 10px 10px;
+  padding: 40px 10px 54px 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1112,6 +1112,206 @@
 .im-btn.optics:hover {
   border-color: rgba(251, 191, 36, 0.8);
   background: rgba(146, 64, 14, 0.5);
+}
+
+/* v66.0 Alienware Photonic Apex HUD: Optical Corner Reticle + FFT/Delta_k Oscilloscope */
+.im-reticle {
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.im-reticle::before,
+.im-reticle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, rgba(0, 245, 196, 0.7) 2px, transparent 2px) 0 0 / 16px 16px no-repeat,
+    linear-gradient(to bottom, rgba(0, 245, 196, 0.7) 2px, transparent 2px) 0 0 / 16px 16px no-repeat,
+    linear-gradient(to left, rgba(0, 245, 196, 0.7) 2px, transparent 2px) 100% 0 / 16px 16px no-repeat,
+    linear-gradient(to bottom, rgba(0, 245, 196, 0.7) 2px, transparent 2px) 100% 0 / 16px 16px no-repeat,
+    linear-gradient(to right, rgba(56, 189, 248, 0.7) 2px, transparent 2px) 0 100% / 16px 16px no-repeat,
+    linear-gradient(to top, rgba(56, 189, 248, 0.7) 2px, transparent 2px) 0 100% / 16px 16px no-repeat,
+    linear-gradient(to left, rgba(56, 189, 248, 0.7) 2px, transparent 2px) 100% 100% / 16px 16px no-repeat,
+    linear-gradient(to top, rgba(56, 189, 248, 0.7) 2px, transparent 2px) 100% 100% / 16px 16px no-repeat;
+}
+
+.im-osc-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: rgba(3, 8, 20, 0.84);
+  border: 1px solid rgba(0, 245, 196, 0.28);
+  backdrop-filter: blur(8px);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.im-osc-lbl {
+  font-family: var(--mono);
+  font-size: 9.2px;
+  letter-spacing: 0.6px;
+  color: #5eead4;
+  white-space: nowrap;
+}
+
+.im-osc-canvas {
+  width: min(240px, 60%);
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  display: block;
+}
+
+/* v66.0 Live Streaming Alienware Multi-Photo Contact Sheet in Chat */
+.im-batch-sheet {
+  margin: 10px 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(5, 11, 24, 0.96), rgba(11, 10, 26, 0.96));
+  border: 1px solid rgba(0, 245, 196, 0.42);
+  box-shadow: 0 0 28px rgba(0, 245, 196, 0.14), 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.im-batch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  background: rgba(7, 15, 31, 0.94);
+  border-bottom: 1px solid rgba(0, 245, 196, 0.2);
+}
+
+.im-batch-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #5eead4;
+}
+
+.im-batch-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.im-batch-live-dock {
+  padding: 0 10px;
+}
+
+.im-batch-live-dock .im-buf-card {
+  margin: 8px 0 4px;
+}
+
+.im-batch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 9px;
+  padding: 10px;
+}
+
+.im-batch-slot {
+  position: relative;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(4, 9, 20, 0.9);
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.14s ease;
+}
+
+.im-batch-slot.active {
+  border-color: #00f5c4;
+  box-shadow: 0 0 18px rgba(0, 245, 196, 0.34);
+}
+
+.im-batch-slot.done {
+  border-color: rgba(56, 189, 248, 0.38);
+}
+
+.im-batch-slot.done:hover {
+  border-color: rgba(0, 245, 196, 0.72);
+  transform: translateY(-1px);
+}
+
+.im-batch-thumb {
+  position: relative;
+  height: 172px;
+  background: radial-gradient(circle at center, rgba(0, 245, 196, 0.08), #030712 76%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.im-batch-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  cursor: zoom-in;
+}
+
+.im-batch-placeholder {
+  text-align: center;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
+.im-batch-slot.active .im-batch-placeholder {
+  color: #5eead4;
+}
+
+.im-batch-slot-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  background: rgba(7, 13, 27, 0.94);
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.im-batch-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 9.8px;
+  color: #e2e8f0;
+}
+
+.im-batch-slot-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+.im-batch-slot-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 
 @media (max-width: 780px) {

@@ -68,6 +68,7 @@
     livePreviewTotal: 0,
     livePreviewMode: 'TAE',
     liveDeltaK: null,
+    liveOscSamples: [],
     liveGridItems: [],
     liveFkParticles: [],
     liveFkCollapsed: false,
@@ -75,14 +76,70 @@
     compareSplit: false,
     comparePct: 50,
     liveCriticText: '',
-    phaseText: 'Ready on Radeon 8060S (Cybernetic Photonics v4.0)',
+    phaseText: 'Ready on Radeon 8060S (Alienware Photonic Apex v5.0)',
     activePipeStage: 'idle', // idle, director, lease, denoise, post, seal
     storyShots: [],
     installingPack: null,
     installNote: '',
   };
 
+  function _drawPhotonicOscilloscope(canvas, samples) {
+    if (!canvas || !canvas.getContext) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = canvas.width || 240;
+    const h = canvas.height || 44;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(2, 7, 18, 0.72)';
+    ctx.fillRect(0, 0, w, h);
+    // Subtle Alienware grid lines
+    ctx.strokeStyle = 'rgba(0, 245, 196, 0.12)';
+    ctx.lineWidth = 1;
+    for (let gy = 1; gy <= 3; gy++) {
+      const y = Math.round((h * gy) / 4) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    const pts = Array.isArray(samples) ? samples.slice(-24) : [];
+    if (!pts.length) {
+      ctx.fillStyle = 'rgba(94, 234, 212, 0.55)';
+      ctx.font = '9px monospace';
+      ctx.fillText('FFT SHARP / DELTA_K STANDBY', 8, h / 2 + 3);
+      return;
+    }
+    const drawWave = (getVal, color, glow) => {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.7;
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      const denom = Math.max(1, pts.length - 1);
+      for (let i = 0; i < pts.length; i++) {
+        const x = pts.length === 1 ? w * 0.5 : (i / denom) * (w - 10) + 5;
+        const v = Math.max(0.02, Math.min(0.98, Number(getVal(pts[i]) || 0)));
+        const y = h - 4 - v * (h - 8);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawWave((s) => s.sharp, '#00f5c4', 'rgba(0, 245, 196, 0.65)');
+    drawWave((s) => Math.min(1, Number(s.dk || 0) * 1.4), '#38bdf8', 'rgba(56, 189, 248, 0.55)');
+    const last = pts[pts.length - 1];
+    ctx.fillStyle = '#99f6e4';
+    ctx.font = '8.5px monospace';
+    ctx.fillText(`SHARP ${Number(last.sharp || 0).toFixed(2)}`, 6, 10);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillText(`dK ${Number(last.dk || 0).toFixed(3)}`, w - 62, 10);
+  }
+
   function shortPackTag(packId, asset) {
+    if (asset && asset.route_profile === 'apex_hero_2k') return { label: 'APEX HERO 2K', cls: 'im-hero' };
+    if (asset && asset.route_profile === 'apex_2k') return { label: 'APEX 2K', cls: 'hot' };
     if (asset && asset.fk_steering) return { label: 'FK-STEER SMC', cls: 'hot' };
     if (asset && asset.fourier_split) return { label: 'FOURIER SPLIT', cls: 'im-hero' };
     if (asset && asset.canvasdrift) return { label: 'CANVASDRIFT 2K', cls: 'neural' };
@@ -103,15 +160,37 @@
     return { label: p ? p.toUpperCase().slice(0, 18) : 'VULKAN', cls: '' };
   }
 
+  function formatApexTelemetryPills(asset) {
+    if (!asset) return '';
+    const bits = [];
+    if (asset.width >= 1400 && String(asset.upscaler_used || '').toLowerCase().includes('vulkan')) {
+      bits.push('<span class="im-pill neural" title="Tiled Vulkan 4x-UltraSharp / RealESRGAN Apex Super-Resolution">4X-SR 2K</span>');
+    }
+    if (asset.scm_mask) {
+      bits.push(`<span class="im-pill im-hero" title="Cache-DiT SCM-Mask ${esc(asset.scm_mask)}">SCM</span>`);
+    }
+    if (asset.optics && asset.optics.spa_v2) {
+      bits.push('<span class="im-pill optics" title="Multi-Octave Spectral Prior Alignment v2 + Phase-Locked Detail">SPA-v2</span>');
+    }
+    if (asset.sharpness_healed) {
+      bits.push('<span class="im-pill hot" title="Automatic Sharpness Self-Heal Guard triggered">SHARP HEALED</span>');
+    }
+    if (asset.bandit_driven) {
+      bits.push('<span class="im-pill hot" title="Routed by Closed-Loop Organ 64 LinUCB Visual Bandit">O64 BANDIT</span>');
+    }
+    return bits.join(' ');
+  }
+
   function formatCriticPill(vc, sc) {
     if (!vc || !vc.ok) return '';
     const q = Number(vc.quality_score || 0).toFixed(2);
+    const sh = vc.sharpness != null ? ` · Sh=${Number(vc.sharpness).toFixed(2)}` : '';
     const h1 = Number(vc.sheaf_h1_vis || 0).toFixed(2);
     const v = String(vc.smell_verdict || 'OK');
     const cls = v === 'CRISP_COHERENT' ? 'hot' : (v.includes('ABORT') || v.includes('FRY') || v.includes('ALIASING') ? 'warn' : 'neural');
     const rTxt = (sc && sc.ok) ? ` · R=${Number(sc.realism_score || 0).toFixed(2)}` : '';
     const pct = vc.conformal_pct != null ? ` · P${Math.round(vc.conformal_pct)}` : '';
-    return `<span class="im-pill ${cls}" title="0-MB-VRAM Visual Sheaf H^1 + 2D FFT Aliasing + Semantic Realism Critic (Sharpness ${vc.sharpness}, GridSpike ${vc.grid_spike ?? '-'})">Q=${q}${rTxt} · H1=${h1}${pct}</span>`;
+    return `<span class="im-pill ${cls}" title="0-MB-VRAM Visual Sheaf H^1 + 2D FFT Sharpness + Semantic Realism Critic (Sharpness ${vc.sharpness}, GridSpike ${vc.grid_spike ?? '-'})">Q=${q}${sh}${rTxt} · H1=${h1}${pct}</span>`;
   }
 
   function getSessionId() {
@@ -124,11 +203,11 @@
       '<div class="im-shell" id="imShell">' +
         '<div class="im-topbar">' +
           '<div class="im-brand-row">' +
-            '<span class="im-title">Symbiote Imagine v4</span>' +
+            '<span class="im-title">Symbiote Imagine v5 · Photonic Apex</span>' +
             '<span class="im-pill" id="imVulkanPill">GPU: probing...</span>' +
             '<span class="im-pill im-hero" id="imHeroSlotPill">Hero Slot: Standby</span>' +
             '<span class="im-pill neural" id="imNeuralSrPill">Photonic: ...</span>' +
-            '<span class="im-pill" id="imBanditPill" title="Visual Organ 64 Self-Improving LinUCB Bandit (0 MB VRAM)">O64 Bandit: 0</span>' +
+            '<span class="im-pill" id="imBanditPill" title="Closed-Loop Organ 64 LinUCB Bandit + Domain VisualHyperLearner (0 MB VRAM)">O64 Brain: 0</span>' +
             '<span class="im-pill" id="imLeasePill">Lease: IDLE</span>' +
             '<span class="im-pill" id="imPowerPill">Power: AC</span>' +
             '<span class="im-pill" id="imDiskPill">Disk: --</span>' +
@@ -150,9 +229,11 @@
                 '<button class="im-btn sm" data-act="set-mode" data-mode="video">Video (14s TAE)</button>' +
                 '<button class="im-btn sm" data-act="set-mode" data-mode="storyboard">Storyboard</button>' +
                 '<div class="im-profile-bar" id="imProfileBar">' +
-                  '<button class="im-prof-btn active" data-act="set-profile" data-prof="auto" title="Adaptive Router: Z-Image 6B (bong_tangent+TaylorSeer) for humans/weapons/text, FLUX2 4B for instant sci-fi">AUTO-ADAPT</button>' +
-                  '<button class="im-prof-btn" data-act="set-profile" data-prof="turbo" title="Instant ~2.9s hot FLUX.2-klein-4B Q8_0">4B TURBO</button>' +
-                  '<button class="im-prof-btn" data-act="set-profile" data-prof="hero" title="Fast ~12s hot Z-Image-6B (bong_tangent + TaylorSeer + TAEF1 live)">HERO 6B</button>' +
+                  '<button class="im-prof-btn active" data-act="set-profile" data-prof="auto" title="Closed-Loop Adaptive Apex Router: 768px SageAttn + 4x-UltraSharp 1536px + SPA-v2">AUTO-ADAPT</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="apex_2k" title="APEX 2K: FLUX.2-4B SageAttn 768px -> Tiled Vulkan 4x-UltraSharp 1536px + SPA-v2">APEX 2K</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="apex_hero_2k" title="APEX HERO 2K: Z-Image-6B res_multistep + SCM-Mask 8st -> 1536px Neural SR + SPA-v2">APEX HERO 2K</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="turbo" title="Instant hot FLUX.2-klein-4B Q8_0 (SageAttn + conv-direct)">4B TURBO</button>' +
+                  '<button class="im-prof-btn" data-act="set-profile" data-prof="hero" title="Fast hot Z-Image-6B (res_multistep + SCM-Mask + TAEF1 live)">HERO 6B</button>' +
                   '<button class="im-prof-btn" data-act="set-profile" data-prof="fk_steer" title="Feynman-Kac SMC Steering: 4 Golden-Noise 2-step particles -> Gibbs/Curvature prune -> polish winner">FK-STEER</button>' +
                   '<button class="im-prof-btn" data-act="set-profile" data-prof="fourier" title="Fourier Split-Trajectory: Euler high-noise geometry -> res_2s + Realism LoRA micro-texture tail">FOURIER SPLIT</button>' +
                   '<button class="im-prof-btn" data-act="set-profile" data-prof="cascade" title="Cross-Species 4B 512px -> 6B 1024px Leica Polish (zero latent aliasing)">CASCADE</button>' +
@@ -292,14 +373,19 @@
     if (!live) {
       view.innerHTML =
         `<div class="im-live-stage">` +
+          `<div class="im-reticle" aria-hidden="true"></div>` +
           `<div class="im-live-hud-top">` +
             `<span class="im-live-badge" id="imLiveStepBadge"><span class="im-live-dot"></span><span>SYNTHESIZING...</span></span>` +
-            `<span class="im-live-badge" id="imLiveMetricBadge" style="border-color:rgba(56,189,248,0.45);color:#bae6fd">75ms TAE STREAM</span>` +
+            `<span class="im-live-badge" id="imLiveMetricBadge" style="border-color:rgba(56,189,248,0.45);color:#bae6fd">75ms TAE + SAGE</span>` +
           `</div>` +
           `<div class="im-live-frame">` +
             `<img class="im-live-buf" id="imLiveBufA" alt="Live denoising buffer A" />` +
             `<img class="im-live-buf" id="imLiveBufB" alt="Live denoising buffer B" />` +
-            `<div class="im-live-wait" id="imLiveWait">Materializing latent trajectory on Dual-Hot Radeon 8060S...</div>` +
+            `<div class="im-live-wait" id="imLiveWait">Materializing latent trajectory on Dual-Hot Radeon 8060S (SageAttn + ConvDirect)...</div>` +
+          `</div>` +
+          `<div class="im-osc-bar">` +
+            `<span class="im-osc-lbl">FFT SHARP / DELTA_K</span>` +
+            `<canvas class="im-osc-canvas" id="imStudioOsc" width="240" height="40"></canvas>` +
           `</div>` +
           `<div class="im-buf-scan"></div>` +
         `</div>`;
@@ -309,6 +395,8 @@
     const stepBadge = document.getElementById('imLiveStepBadge');
     const metBadge = document.getElementById('imLiveMetricBadge');
     const waitEl = document.getElementById('imLiveWait');
+    const oscEl = document.getElementById('imStudioOsc');
+    if (oscEl) _drawPhotonicOscilloscope(oscEl, state.liveOscSamples);
     if (stepBadge) {
       const sLbl = state.livePreviewTotal
         ? `LIVE ${state.livePreviewMode || 'TAE'} · STEP ${state.livePreviewStep}/${state.livePreviewTotal}`
@@ -427,6 +515,7 @@
           : '';
         meta.innerHTML =
           `<span class="im-pill ${pt.cls}">${esc(pt.label)}</span> ` +
+          `${formatApexTelemetryPills(a)} ` +
           fkPill +
           cdPill +
           optPill +
@@ -572,8 +661,10 @@
     const bp = document.getElementById('imBanditPill');
     if (bp && sn.visual_bandit) {
       const nUp = Number(sn.visual_bandit.total_updates || 0);
-      bp.className = 'im-pill ' + (nUp >= 8 ? 'hot' : '');
-      bp.textContent = `O64 Bandit: ${nUp}`;
+      const hUp = Number((sn.visual_hyper_learner && sn.visual_hyper_learner.total_updates) || 0);
+      const sMem = Number((sn.visual_hyper_learner && sn.visual_hyper_learner.style_memory_count) || 0);
+      bp.className = 'im-pill ' + (nUp >= 8 || hUp > 0 ? 'hot' : '');
+      bp.textContent = `O64 Brain: ${nUp}B · ${hUp}H · ${sMem}Mem`;
     }
     if (nsr) {
       nsr.className = 'im-pill ' + ((sn.taew22_ready || sn.realism_lora_ready) ? 'neural' : '');
@@ -705,6 +796,7 @@
     state.livePreviewTotal = 0;
     state.livePreviewMode = 'TAE';
     state.liveDeltaK = null;
+    state.liveOscSamples = [];
     state.liveCriticText = '';
     state.liveGridItems = [];
     state.liveFkParticles = [];
@@ -769,6 +861,11 @@
           state.livePreviewTotal = Number(data.total_steps || 0);
           state.livePreviewMode = String(data.preview_mode || 'TAE').toUpperCase();
           state.liveDeltaK = data.delta_k != null ? data.delta_k : (data.critic ? data.critic.delta_k : null);
+          state.liveOscSamples.push({
+            sharp: (data.critic && data.critic.sharpness != null) ? Number(data.critic.sharpness) : Number((data.critic && data.critic.quality_score) || 0.5),
+            dk: Number(state.liveDeltaK || 0),
+          });
+          if (state.liveOscSamples.length > 32) state.liveOscSamples.shift();
           if (data.critic && data.critic.ok) {
             state.liveCriticText = `Q=${data.critic.quality_score} · H1=${data.critic.sheaf_h1_vis}`;
             const dStr = state.liveDeltaK != null ? ` · Delta_k=${Number(state.liveDeltaK).toFixed(3)}` : '';
@@ -1342,27 +1439,217 @@
     });
   }
 
+  function _renderBatchSlotDone(slotEl, asset, shotTitle) {
+    if (!slotEl || !asset) return;
+    slotEl.classList.remove('active');
+    slotEl.classList.add('done');
+    const url = asset.url || '';
+    const vc = asset.visual_critic || {};
+    const sg = asset.organ70_sight || {};
+    const shTxt = vc.sharpness != null ? `Sh ${Number(vc.sharpness).toFixed(2)}` : (vc.quality_score != null ? `Q ${Number(vc.quality_score).toFixed(2)}` : 'VERIFIED');
+    const sgTxt = (sg && sg.ok && sg.prompt_match_score != null) ? ` · S ${Number(sg.prompt_match_score).toFixed(2)}` : '';
+    const dimTxt = `${asset.width || '?'}x${asset.height || '?'}`;
+    slotEl.dataset.assetId = asset.id || '';
+    slotEl.dataset.assetUrl = url;
+    slotEl.dataset.assetPrompt = asset.raw_prompt || shotTitle || '';
+    slotEl.innerHTML =
+      `<div class="im-batch-thumb">` +
+        `<img src="${esc(url)}" alt="${esc(shotTitle || asset.raw_prompt || 'Generated')}" data-cbact="expand-slot" />` +
+      `</div>` +
+      `<div class="im-batch-slot-foot">` +
+        `<div class="im-batch-slot-top">` +
+          `<span class="im-batch-slot-title" title="${esc(shotTitle || '')}">#${esc(slotEl.dataset.shotIdx || '')} ${esc(shotTitle || 'Shot')}</span>` +
+          `<span class="im-pill hot" style="padding:1px 5px;font-size:8.6px">${esc(shTxt)}${esc(sgTxt)}</span>` +
+        `</div>` +
+        `<div class="im-batch-slot-acts">` +
+          `<span style="font-family:var(--mono);font-size:8.6px;color:#94a3b8;margin-right:auto">${esc(dimTxt)}</span>` +
+          `<button type="button" class="im-btn sm" style="padding:1px 5px;font-size:9px" data-cbact="fb-slot" data-sig="thumbs_up" data-id="${esc(asset.id || '')}" title="Reward Visual Bandit +1">+1</button>` +
+          `<button type="button" class="im-btn sm" style="padding:1px 5px;font-size:9px" data-cbact="fb-slot" data-sig="thumbs_down" data-id="${esc(asset.id || '')}" title="Penalize Visual Bandit -1">-1</button>` +
+          `<a class="im-btn sm" style="padding:1px 5px;font-size:9px;text-decoration:none" href="${esc(url)}" download="${esc(asset.filename || 'imagine.png')}">DL</a>` +
+        `</div>` +
+      `</div>`;
+  }
+
   function handleChatStreamEvent(evName, payload, visualSlot) {
     if (!visualSlot) return;
-    let card = visualSlot.querySelector('.im-buf-card');
+
+    // v66.0 Continuous Streaming Multi-Photo Alienware Contact Sheet
+    if (evName === 'imagine_batch_start') {
+      const bid = String(payload.batch_id || 'batch');
+      const tot = Number(payload.total || 0);
+      const shots = Array.isArray(payload.shots) ? payload.shots : [];
+      let sheet = visualSlot.querySelector(`.im-batch-sheet[data-batch-id="${bid}"]`);
+      if (!sheet) {
+        sheet = document.createElement('div');
+        sheet.className = 'im-batch-sheet';
+        sheet.dataset.batchId = bid;
+        sheet.dataset.total = String(tot);
+        sheet.dataset.completed = '0';
+        sheet.dataset.paused = '0';
+        const slotsHtml = shots.map((sh) => (
+          `<div class="im-batch-slot" data-shot-idx="${esc(sh.index)}">` +
+            `<div class="im-batch-thumb">` +
+              `<div class="im-batch-placeholder">#${esc(sh.index)} · QUEUED<br/><span style="opacity:0.75">${esc(sh.title || 'Divergent Shot')}</span></div>` +
+            `</div>` +
+            `<div class="im-batch-slot-foot">` +
+              `<div class="im-batch-slot-top">` +
+                `<span class="im-batch-slot-title">#${esc(sh.index)} ${esc(sh.title || 'Shot')}</span>` +
+                `<span class="im-pill" style="padding:1px 5px;font-size:8.5px">QUEUED</span>` +
+              `</div>` +
+            `</div>` +
+          `</div>`
+        )).join('');
+        sheet.innerHTML =
+          `<div class="im-batch-head">` +
+            `<div class="im-batch-title-wrap">` +
+              `<span class="im-live-dot"></span>` +
+              `<span class="im-batch-hdr-txt">ORGAN 69 PHOTONIC SERIES · 0 / ${esc(tot)}</span>` +
+              `<span class="im-pill neural">${esc(String(payload.theme || 'Divergent Series').slice(0, 44))}</span>` +
+            `</div>` +
+            `<div class="im-batch-ctrl">` +
+              `<button type="button" class="im-btn sm" data-cbact="pause">Pause</button>` +
+              `<button type="button" class="im-btn sm" data-cbact="skip">Skip Shot</button>` +
+              `<button type="button" class="im-btn sm danger" data-cbact="cancel">Stop</button>` +
+            `</div>` +
+          `</div>` +
+          `<div class="im-progress-bar"><div class="im-progress-fill im-batch-prog" style="width:4%"></div></div>` +
+          `<div class="im-batch-live-dock"></div>` +
+          `<div class="im-batch-grid">${slotsHtml}</div>`;
+
+        sheet.addEventListener('click', async (ev) => {
+          const btn = ev.target.closest('[data-cbact]');
+          if (!btn) return;
+          const act = btn.dataset.cbact;
+          if (act === 'pause' || act === 'resume') {
+            const wantResume = sheet.dataset.paused === '1';
+            const sendAct = wantResume ? 'resume' : 'pause';
+            sheet.dataset.paused = wantResume ? '0' : '1';
+            btn.textContent = wantResume ? 'Pause' : 'Resume';
+            btn.classList.toggle('active', !wantResume);
+            await fetch('/api/imagine/chat_batch_control', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ batch_id: bid, action: sendAct }),
+            }).catch(() => {});
+          } else if (act === 'skip') {
+            btn.disabled = true;
+            setTimeout(() => { btn.disabled = false; }, 1200);
+            await fetch('/api/imagine/chat_batch_control', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ batch_id: bid, action: 'skip' }),
+            }).catch(() => {});
+          } else if (act === 'cancel') {
+            btn.disabled = true;
+            btn.textContent = 'Stopping...';
+            await fetch('/api/imagine/chat_batch_control', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ batch_id: bid, action: 'cancel' }),
+            }).catch(() => {});
+          } else if (act === 'expand-slot') {
+            const slotEl = btn.closest('.im-batch-slot');
+            if (slotEl && slotEl.dataset.assetUrl && typeof window.openMediaLightbox === 'function') {
+              window.openMediaLightbox(slotEl.dataset.assetPrompt || 'Symbiote Imagine', slotEl.dataset.assetUrl, 'image', null);
+            }
+          } else if (act === 'fb-slot') {
+            const aid = btn.dataset.id || '';
+            const sig = btn.dataset.sig || 'thumbs_up';
+            btn.disabled = true;
+            btn.classList.add('active');
+            fetch('/api/imagine/feedback', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ asset_id: aid, signal: sig }),
+            }).catch(() => {});
+          }
+        });
+        visualSlot.appendChild(sheet);
+      }
+      _bufLiveLabel = `0/${tot}`;
+      renderBufferRailDom();
+      emitBio('bio:imagine_sync', { active: true, phase: 'DIRECTING', step: 0, total_steps: tot, targetEl: sheet });
+      return;
+    }
+
+    if (evName === 'imagine_batch_item') {
+      const bid = String(payload.batch_id || '');
+      const sheet = bid ? visualSlot.querySelector(`.im-batch-sheet[data-batch-id="${bid}"]`) : visualSlot.querySelector('.im-batch-sheet');
+      if (sheet) {
+        const idx = Number(payload.index || 1);
+        const tot = Number(payload.total || sheet.dataset.total || 1);
+        const hdr = sheet.querySelector('.im-batch-hdr-txt');
+        if (hdr) hdr.textContent = `ORGAN 69 PHOTONIC SERIES · RENDERING #${idx} / ${tot} (${payload.title || ''})`;
+        sheet.querySelectorAll('.im-batch-slot.active').forEach((s) => s.classList.remove('active'));
+        const slot = sheet.querySelector(`.im-batch-slot[data-shot-idx="${idx}"]`);
+        if (slot) {
+          slot.classList.add('active');
+          const ph = slot.querySelector('.im-batch-placeholder');
+          if (ph) ph.innerHTML = `<span class="im-live-dot" style="display:inline-block;margin-right:5px"></span>SYNTHESIZING #${esc(idx)}<br/><span style="opacity:0.85">${esc(payload.title || '')}</span>`;
+        }
+        _bufLiveLabel = `${idx}/${tot}`;
+        renderBufferRailDom();
+      }
+      return;
+    }
+
+    if (evName === 'imagine_batch_done') {
+      const bid = String(payload.batch_id || '');
+      const sheet = bid ? visualSlot.querySelector(`.im-batch-sheet[data-batch-id="${bid}"]`) : visualSlot.querySelector('.im-batch-sheet');
+      _bufLiveLabel = '';
+      _bufLivePreview = '';
+      if (sheet) {
+        const dock = sheet.querySelector('.im-batch-live-dock');
+        if (dock) dock.innerHTML = '';
+        const hdr = sheet.querySelector('.im-batch-hdr-txt');
+        const reqN = Number(payload.requested || sheet.dataset.total || 0);
+        const doneN = Number(payload.completed || 0);
+        const stopTxt = payload.stopped_reason ? ` · ${payload.stopped_reason}` : ' · ALL VERIFIED';
+        if (hdr) hdr.textContent = `ORGAN 69 PHOTONIC SERIES SEALED · ${doneN} / ${reqN}${stopTxt}`;
+        const prog = sheet.querySelector('.im-batch-prog');
+        if (prog) prog.style.width = `${reqN > 0 ? Math.round((doneN / reqN) * 100) : 100}%`;
+        sheet.querySelectorAll('.im-batch-ctrl button').forEach((b) => { b.disabled = true; });
+        const dot = sheet.querySelector('.im-batch-title-wrap .im-live-dot');
+        if (dot) dot.style.animation = 'none';
+      }
+      emitBio('bio:imagine_sync', { active: false, phase: 'SEALED', detail: `Organ 69 Series: ${payload.completed || 0}/${payload.requested || 0} Sealed` });
+      refreshBufferRail();
+      return;
+    }
+
+    const activeBatchSheet = (payload && payload.batch_id)
+      ? visualSlot.querySelector(`.im-batch-sheet[data-batch-id="${payload.batch_id}"]`)
+      : null;
+    const hostSlot = activeBatchSheet ? (activeBatchSheet.querySelector('.im-batch-live-dock') || visualSlot) : visualSlot;
+
+    let card = hostSlot.querySelector('.im-buf-card');
     if (evName === 'imagine_start') {
       if (!card) {
         card = document.createElement('div');
         card.className = 'im-buf-card';
+        card._oscSamples = [];
+        const shotPrefix = (payload && payload.batch_index)
+          ? `Shot #${payload.batch_index}/${payload.batch_total || '?'} (${payload.batch_title || ''}) · `
+          : '';
         card.innerHTML =
           `<div class="im-buf-head">` +
-            `<span class="im-buf-title">Organ 69 Visual Synthesis Buffer · Initializing Vulkan...</span>` +
+            `<span class="im-buf-title">${esc(shotPrefix)}Organ 69 Photonic Apex · Initializing Vulkan SageAttn...</span>` +
             `<button type="button" class="im-btn sm danger" data-bact="cancel">Cancel</button>` +
           `</div>` +
           `<div class="im-buf-stages">` +
             `<span class="im-buf-st active" data-bst="director">1. Director</span>` +
             `<span class="im-buf-st" data-bst="denoise">2. Vulkan Latent</span>` +
-            `<span class="im-buf-st" data-bst="post">3. Upscale/Mux</span>` +
-            `<span class="im-buf-st" data-bst="seal">4. Merkle Seal</span>` +
+            `<span class="im-buf-st" data-bst="post">3. 4x-SR + SPA-v2</span>` +
+            `<span class="im-buf-st" data-bst="seal">4. Sight + Seal</span>` +
           `</div>` +
           `<div class="im-buf-director" style="display:none"></div>` +
           `<div class="im-progress-bar"><div class="im-progress-fill" style="width:10%"></div></div>` +
-          `<div class="im-buf-canvas-wrap"><div class="im-buf-scan"></div><div class="im-buf-pulse-note">Connecting Qwen4 Director &lt;-&gt; Radeon 8060S Vulkan Visual Cortex...</div></div>`;
+          `<div class="im-buf-canvas-wrap">` +
+            `<div class="im-reticle" aria-hidden="true"></div>` +
+            `<div class="im-buf-scan"></div>` +
+            `<div class="im-buf-pulse-note">Connecting Qwen4 &lt;-&gt; Radeon 8060S Vulkan Photonic Apex...</div>` +
+            `<div class="im-osc-bar"><span class="im-osc-lbl">FFT SHARP / dK</span><canvas class="im-osc-canvas" width="240" height="36"></canvas></div>` +
+          `</div>`;
         card.addEventListener('click', (ev) => {
           const btn = ev.target.closest('[data-bact="cancel"]');
           if (btn) {
@@ -1371,9 +1658,11 @@
             fetch('/api/imagine/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
           }
         });
-        visualSlot.appendChild(card);
+        hostSlot.appendChild(card);
+        const osc0 = card.querySelector('.im-osc-canvas');
+        if (osc0) _drawPhotonicOscilloscope(osc0, []);
       }
-      _bufLiveLabel = 'INIT';
+      _bufLiveLabel = (payload && payload.batch_index) ? `${payload.batch_index}/${payload.batch_total}` : 'INIT';
       _bufLivePreview = '';
       renderBufferRailDom();
       emitBio('bio:imagine_sync', { active: true, phase: 'DIRECTING', step: 0, total_steps: 4, targetEl: card });
@@ -1400,53 +1689,65 @@
       const ph = String(payload.phase || payload.stage || 'DENOISING').toUpperCase();
       const st = Number(payload.step || 0);
       const tot = Number(payload.total_steps || 4);
-      const isPost = ph.includes('UPSCALE') || ph.includes('POST') || ph.includes('VAE');
-      _setBufStages(card, isPost ? 'post' : 'denoise');
-      const pct = isPost ? 90 : (tot > 0 ? Math.min(86, Math.round(20 + (st / tot) * 66)) : 40);
+      const isPost = ph.includes('UPSCALE') || ph.includes('POST') || ph.includes('VAE') || ph.includes('SIGHT');
+      _setBufStages(card, ph.includes('SIGHT') ? 'seal' : (isPost ? 'post' : 'denoise'));
+      const pct = ph.includes('SIGHT') ? 94 : (isPost ? 89 : (tot > 0 ? Math.min(84, Math.round(20 + (st / tot) * 64)) : 40));
       if (fillEl) fillEl.style.width = `${pct}%`;
       if (titleEl) {
-        titleEl.textContent = payload.detail || `Organ 69 Vulkan · ${ph} ${st}/${tot} (${payload.elapsed_s || 0}s)`;
+        const bPre = payload.batch_index ? `[#${payload.batch_index}/${payload.batch_total}] ` : '';
+        titleEl.textContent = `${bPre}${payload.detail || `Organ 69 Vulkan · ${ph} ${st}/${tot} (${payload.elapsed_s || 0}s)`}`;
       }
       _bufLiveLabel = isPost ? 'SR' : `${st}/${tot}`;
       renderBufferRailDom();
       emitBio('bio:imagine_sync', { active: true, phase: isPost ? 'UPSCALE' : 'DENOISING', pack: payload.pack_id, step: st, total_steps: tot, targetEl: card });
     } else if (evName === 'imagine_preview' && payload.preview_b64) {
+      const dkVal = payload.delta_k != null ? payload.delta_k : (payload.critic ? payload.critic.delta_k : null);
+      if (!Array.isArray(card._oscSamples)) card._oscSamples = [];
+      card._oscSamples.push({
+        sharp: (payload.critic && payload.critic.sharpness != null) ? Number(payload.critic.sharpness) : Number((payload.critic && payload.critic.quality_score) || 0.5),
+        dk: Number(dkVal || 0),
+      });
+      if (card._oscSamples.length > 28) card._oscSamples.shift();
       if (wrapEl) {
         let im = wrapEl.querySelector('img');
         if (!im) {
           wrapEl.innerHTML =
+            `<div class="im-reticle" aria-hidden="true"></div>` +
             `<div class="im-live-hud-top">` +
               `<span class="im-live-badge im-buf-step-pill"><span class="im-live-dot"></span><span>LIVE</span></span>` +
               `<span class="im-live-badge im-buf-met-pill" style="border-color:rgba(56,189,248,0.45);color:#bae6fd">TAE</span>` +
             `</div>` +
             `<div class="im-buf-scan"></div>` +
-            `<img alt="Live denoising preview" />`;
+            `<img alt="Live denoising preview" />` +
+            `<div class="im-osc-bar"><span class="im-osc-lbl">FFT SHARP / dK</span><canvas class="im-osc-canvas" width="240" height="36"></canvas></div>`;
           im = wrapEl.querySelector('img');
         }
         if (im) im.src = payload.preview_b64;
+        const osc = wrapEl.querySelector('.im-osc-canvas');
+        if (osc) _drawPhotonicOscilloscope(osc, card._oscSamples);
         const sp = wrapEl.querySelector('.im-buf-step-pill');
         const mp = wrapEl.querySelector('.im-buf-met-pill');
         const stNum = Number(payload.step || 0);
         const totNum = Number(payload.total_steps || 4);
         if (sp) sp.innerHTML = `<span class="im-live-dot"></span><span>LIVE ${esc(String(payload.preview_mode || 'TAE').toUpperCase())} · ${stNum}/${totNum}</span>`;
-        const dk = payload.delta_k != null ? payload.delta_k : (payload.critic ? payload.critic.delta_k : null);
         if (mp) {
           const vc = payload.critic;
           const mBits = [];
-          if (dk != null) mBits.push(`Delta_k=${Number(dk).toFixed(3)}`);
-          if (vc && vc.ok) mBits.push(`Q=${vc.quality_score} H1=${vc.sheaf_h1_vis}`);
+          if (dkVal != null) mBits.push(`dK=${Number(dkVal).toFixed(3)}`);
+          if (vc && vc.ok) mBits.push(`Sh=${vc.sharpness ?? vc.quality_score} H1=${vc.sheaf_h1_vis}`);
           mp.textContent = mBits.length ? mBits.join(' · ') : 'Streaming...';
         }
       }
       const st = Number(payload.step || 0);
       const tot = Number(payload.total_steps || 4);
       const vc = payload.critic;
-      const dk = payload.delta_k != null ? ` · Delta_k=${Number(payload.delta_k).toFixed(3)}` : '';
-      const vcStr = (vc && vc.ok) ? ` · Q=${vc.quality_score} H1=${vc.sheaf_h1_vis}` : '';
-      if (titleEl) titleEl.textContent = `Organ 69 Visual Buffer · Step ${st}/${tot} (${payload.elapsed_s || 0}s${dk}${vcStr})`;
-      if (fillEl && tot > 0) fillEl.style.width = `${Math.min(88, Math.round(22 + (st / tot) * 66))}%`;
+      const dk = dkVal != null ? ` · Delta_k=${Number(dkVal).toFixed(3)}` : '';
+      const vcStr = (vc && vc.ok) ? ` · Q=${vc.quality_score} Sh=${vc.sharpness ?? '-'} H1=${vc.sheaf_h1_vis}` : '';
+      const bPre = payload.batch_index ? `[#${payload.batch_index}/${payload.batch_total}] ` : '';
+      if (titleEl) titleEl.textContent = `${bPre}Organ 69 Photonic Buffer · Step ${st}/${tot} (${payload.elapsed_s || 0}s${dk}${vcStr})`;
+      if (fillEl && tot > 0) fillEl.style.width = `${Math.min(86, Math.round(22 + (st / tot) * 64))}%`;
       _bufLivePreview = payload.preview_b64;
-      _bufLiveLabel = `${st}/${tot}`;
+      _bufLiveLabel = payload.batch_index ? `#${payload.batch_index} ${st}/${tot}` : `${st}/${tot}`;
       renderBufferRailDom();
       emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', pack: payload.pack_id, step: st, total_steps: tot, targetEl: card });
     } else if (evName === 'imagine_sight' && payload) {
@@ -1460,9 +1761,23 @@
       emitBio('bio:imagine_sync', { active: !!payload.needs_heal, phase: payload.needs_heal ? 'SIGHT_HEAL' : 'SIGHT_VERIFIED', detail: `Organ 70 Sight: match=${sc}${anatTag}` });
     } else if (evName === 'imagine_ready' && payload.asset) {
       const a = payload.asset;
+      if (card) card.remove();
+      if (activeBatchSheet && payload.batch_index) {
+        const idx = Number(payload.batch_index);
+        const slotEl = activeBatchSheet.querySelector(`.im-batch-slot[data-shot-idx="${idx}"]`);
+        _renderBatchSlotDone(slotEl, a, payload.batch_title || '');
+        const doneNow = Number(activeBatchSheet.dataset.completed || 0) + 1;
+        const totN = Number(activeBatchSheet.dataset.total || payload.batch_total || doneNow);
+        activeBatchSheet.dataset.completed = String(doneNow);
+        const prog = activeBatchSheet.querySelector('.im-batch-prog');
+        if (prog && totN > 0) prog.style.width = `${Math.min(100, Math.round((doneNow / totN) * 100))}%`;
+        const hdr = activeBatchSheet.querySelector('.im-batch-hdr-txt');
+        if (hdr) hdr.textContent = `ORGAN 69 PHOTONIC SERIES · ${doneNow} / ${totN} SEALED`;
+        refreshBufferRail();
+        return;
+      }
       _bufLiveLabel = '';
       _bufLivePreview = '';
-      if (card) card.remove();
       // Replace any earlier unhealed card in the same turn slot if Organ 70 Sight auto-healed it
       const prevCards = visualSlot.querySelectorAll('.im-chat-card');
       if (a.sight_healed_from && prevCards.length) prevCards.forEach((n) => n.remove());
@@ -1475,7 +1790,7 @@
         asset: a,
       }, 'Organ69_Imagine');
       const vc = a.visual_critic;
-      const qTxt = (vc && vc.ok) ? ` · Q=${vc.quality_score} H1=${vc.sheaf_h1_vis}` : '';
+      const qTxt = (vc && vc.ok) ? ` · Q=${vc.quality_score} Sh=${vc.sharpness ?? '-'} H1=${vc.sheaf_h1_vis}` : '';
       emitBio('bio:imagine_sync', { active: false, phase: 'SEALED', pack: a.pack_id, detail: `Organ 69: Sealed ${a.width}x${a.height}${qTxt}` });
       refreshBufferRail();
     } else if (evName === 'imagine_error') {
@@ -1497,6 +1812,7 @@
     const url = visual.url || asset.url || '';
     const sec = asset.total_ms ? `${(Number(asset.total_ms) / 1000).toFixed(2)}s` : '--';
     const pt = shortPackTag(asset.pack_id, asset);
+    const apexPills = formatApexTelemetryPills(asset);
     const criticHtml = formatCriticPill(asset.visual_critic, asset.semantic_critic);
     const sg = asset.organ70_sight;
     const sightHtml = (sg && sg.ok)
@@ -1515,6 +1831,7 @@
         `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
           `<span class="im-pill ${pt.cls}">${esc(pt.label)}</span>` +
           `<span class="pill SPEED">${esc(sec)}</span>` +
+          apexPills +
           optHtml +
           criticHtml +
           sightHtml +
@@ -1536,6 +1853,8 @@
         (!isVid ? `<button class="im-btn sm neural" data-cact="upscale" data-scale="2">Neural 2x</button>` : '') +
         (!isVid ? `<button class="im-btn sm neural" data-cact="upscale" data-scale="4">4x UltraSharp</button>` : '') +
         `<button class="im-btn sm" data-cact="variation">Variation</button>` +
+        (!isVid ? `<button class="im-btn sm" data-cact="bandit-fb" data-sig="thumbs_up" title="Train Organ 64 Visual Brain (+1)">+1</button>` : '') +
+        (!isVid ? `<button class="im-btn sm" data-cact="bandit-fb" data-sig="thumbs_down" title="Train Organ 64 Visual Brain (-1)">-1</button>` : '') +
         `<button class="im-btn sm" data-cact="studio">Studio</button>` +
       `</div>`;
 
@@ -1545,6 +1864,14 @@
       const cact = b.dataset.cact;
       if (cact === 'expand' && typeof window.openMediaLightbox === 'function') {
         window.openMediaLightbox(asset.raw_prompt || 'Symbiote Imagine', url, isVid ? 'video' : 'image', null);
+      } else if (cact === 'bandit-fb') {
+        b.disabled = true;
+        b.classList.add('active');
+        fetch('/api/imagine/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ asset_id: asset.id, signal: b.dataset.sig || 'thumbs_up' }),
+        }).catch(() => {});
       } else if (cact === 'studio') {
         openAssetInStudio(asset, null);
       } else if (cact === 'animate') {

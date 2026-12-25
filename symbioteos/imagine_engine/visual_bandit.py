@@ -64,6 +64,18 @@ BANDIT_ARMS: dict[str, dict[str, Any]] = {
         "required_packs": ("z_image_turbo_hero",),
         "prior_bias": 0.73,
     },
+    "apex_2k_flux2_ultrasharp": {
+        "label": "APEX 2K FLUX.2-4B + 4x-UltraSharp Hires + SPA-v2",
+        "route_profile": "apex_2k",
+        "required_packs": ("flux2_klein_turbo", "neural_upscalers_vulkan"),
+        "prior_bias": 0.78,
+    },
+    "apex_2k_zimage_scm": {
+        "label": "APEX 2K Z-Image-6B (SCM/Spectrum + UltraSharp Hires)",
+        "route_profile": "apex_hero_2k",
+        "required_packs": ("z_image_turbo_hero", "neural_upscalers_vulkan"),
+        "prior_bias": 0.79,
+    },
 }
 
 _HUMAN_RE = re.compile(r"\b(person|man|woman|portrait|face|hand|samurai|warrior|soldier|astronaut|human|crowd|child)\b", re.I)
@@ -289,6 +301,10 @@ class VisualOrgan64Bandit:
     def infer_arm_from_asset(asset: dict[str, Any]) -> str:
         """Map a completed gallery asset back to its canonical Visual Organ 64 Bandit arm."""
         prof = str(asset.get("route_profile") or "").lower()
+        if prof == "apex_2k":
+            return "apex_2k_flux2_ultrasharp"
+        if prof == "apex_hero_2k":
+            return "apex_2k_zimage_scm"
         if prof == "fk_steer" or asset.get("fk_steering"):
             return "fk_steered_cascade"
         if prof == "fourier" or asset.get("fourier_split"):
@@ -318,9 +334,223 @@ class VisualOrgan64Bandit:
                 })
             return {
                 "ready": True,
-                "algorithm": "LinUCB-16D",
+                "algorithm": "LinUCB-16D-ClosedLoop-v2",
                 "gpu_vram_mb": 0.0,
                 "total_updates": self._total_updates,
                 "alpha": self.alpha,
                 "arms": rows,
+            }
+
+
+def compute_pareto_visual_reward(
+    *,
+    sharpness: float,
+    quality: float,
+    realism: float | None = None,
+    sight_match: float | None = None,
+    sheaf_h1: float = 0.24,
+    total_s: float = 12.0,
+    anatomy_ok: bool = True,
+) -> float:
+    """
+    v66.0 Multi-Objective Pareto Visual Reward in [0.0, 1.0]:
+      Balances optical sharpness, Organ 70 semantic fidelity, realism, sheaf coherence,
+      and wall-clock efficiency while heavily penalizing limb/text defects.
+    """
+    sh = max(0.0, min(1.0, float(sharpness)))
+    q = max(0.0, min(1.0, float(quality)))
+    r = max(0.0, min(1.0, float(realism if realism is not None else q)))
+    sg = max(0.0, min(1.0, float(sight_match if sight_match is not None else (0.5 * q + 0.5 * r))))
+    sheaf_ok = max(0.0, 1.0 - max(0.0, float(sheaf_h1) - 0.34) * 1.8)
+    # Smooth speed utility: 1.0 at <= 10s, ~0.70 at 25s, ~0.35 at 65s
+    spd = float(math.exp(-max(0.0, float(total_s) - 10.0) / 55.0))
+    score = 0.34 * sh + 0.26 * sg + 0.22 * r + 0.10 * sheaf_ok + 0.08 * spd
+    if not anatomy_ok:
+        score *= 0.45
+    return round(max(0.0, min(1.0, score)), 4)
+
+
+def classify_visual_domain(prompt: str, style: str = "auto") -> str:
+    p = str(prompt or "")
+    st = str(style or "auto").lower()
+    if _TYPO_RE.search(p) or '"' in p:
+        return "typography"
+    if _HUMAN_RE.search(p):
+        return "portrait"
+    if st == "macro_product":
+        return "macro_tech"
+    if re.search(r"\b(cosmos|cosmic|galaxy|nebula|planet|starfield|space|black\s+hole|supernova|saturn|moon)\b", p, re.I):
+        return "cosmic"
+    if st == "alienware_scifi" or _SCIFI_RE.search(p):
+        return "scifi_alienware"
+    if re.search(r"\b(macro|watch|gear|microchip|crystal|droplet|nanotube|molecule|laboratory|lens|glass)\b", p, re.I):
+        return "macro_tech"
+    return "landscape"
+
+
+_HYPER_CANDIDATES: dict[str, list[dict[str, Any]]] = {
+    "portrait": [
+        {"id": "p_natural", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.30, "detail_gain": 0.20, "hires_strength": 0.28},
+        {"id": "p_editorial_crisp", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.36, "detail_gain": 0.30, "hires_strength": 0.32},
+        {"id": "p_ultrasharp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.28, "detail_gain": 0.22, "hires_strength": 0.26},
+    ],
+    "scifi_alienware": [
+        {"id": "s_ultra_crisp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.36, "detail_gain": 0.34, "hires_strength": 0.30},
+        {"id": "s_razor_micro", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.42, "detail_gain": 0.44, "hires_strength": 0.34},
+        {"id": "s_smooth_esrgan", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.32, "detail_gain": 0.28, "hires_strength": 0.28},
+    ],
+    "cosmic": [
+        {"id": "c_deep_ultrasharp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.38, "detail_gain": 0.32, "hires_strength": 0.28},
+        {"id": "c_silk_nebula", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.30, "detail_gain": 0.22, "hires_strength": 0.26},
+    ],
+    "macro_tech": [
+        {"id": "m_razor_optics", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.40, "detail_gain": 0.42, "hires_strength": 0.30},
+        {"id": "m_studio_balanced", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.34, "detail_gain": 0.30, "hires_strength": 0.28},
+    ],
+    "landscape": [
+        {"id": "l_vista_sharp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.36, "detail_gain": 0.32, "hires_strength": 0.30},
+        {"id": "l_film_organic", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.32, "detail_gain": 0.24, "hires_strength": 0.28},
+    ],
+    "typography": [
+        {"id": "t_vector_razor", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.26, "detail_gain": 0.22, "hires_strength": 0.22},
+        {"id": "t_clean_esrgan", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.22, "detail_gain": 0.16, "hires_strength": 0.20},
+    ],
+}
+
+
+class VisualHyperLearner:
+    """
+    v66.0 Online Per-Domain Optical & Hires Hyperparameter Learner + Style Memory (0.0 MB VRAM).
+    Uses UCB1 over domain-specific sharpness/upscaler/detail presets and remembers verified
+    high-scoring visual cues from user favorites and Sharp >= 0.86 + Sight >= 0.85 renders.
+    """
+
+    def __init__(self, state_path: Path) -> None:
+        self.state_path = Path(state_path)
+        self._lock = threading.Lock()
+        self._stats: dict[str, dict[str, dict[str, Any]]] = {}
+        self._style_memory: list[dict[str, Any]] = []
+        self._total_updates: int = 0
+        self._init_defaults()
+        self._load()
+
+    def _init_defaults(self) -> None:
+        for dom, cands in _HYPER_CANDIDATES.items():
+            self._stats[dom] = {
+                c["id"]: {"pulls": 0, "reward_sum": 0.0, "last_reward": None, **c}
+                for c in cands
+            }
+
+    def _load(self) -> None:
+        if not self.state_path.is_file():
+            return
+        try:
+            raw = json.loads(self.state_path.read_text(encoding="utf-8"))
+            self._total_updates = int(raw.get("total_updates") or 0)
+            self._style_memory = list(raw.get("style_memory") or [])[-32:]
+            saved = raw.get("domains") or {}
+            for dom, rows in saved.items():
+                if dom in self._stats and isinstance(rows, dict):
+                    for cid, r in rows.items():
+                        if cid in self._stats[dom] and isinstance(r, dict):
+                            self._stats[dom][cid]["pulls"] = int(r.get("pulls") or 0)
+                            self._stats[dom][cid]["reward_sum"] = float(r.get("reward_sum") or 0.0)
+                            self._stats[dom][cid]["last_reward"] = r.get("last_reward")
+        except Exception:
+            pass
+
+    def _save_unlocked(self) -> None:
+        try:
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "version": "visual_hyper_learner_v1",
+                "total_updates": self._total_updates,
+                "domains": self._stats,
+                "style_memory": self._style_memory[-32:],
+            }
+            tmp = self.state_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp.replace(self.state_path)
+        except Exception:
+            pass
+
+    def select(self, prompt: str, *, style: str = "auto") -> dict[str, Any]:
+        dom = classify_visual_domain(prompt, style=style)
+        with self._lock:
+            arm_map = self._stats.get(dom) or self._stats["landscape"]
+            total_dom_pulls = sum(int(v["pulls"]) for v in arm_map.values()) + 1
+            best_row = None
+            best_ucb = -1.0
+            for cid, row in arm_map.items():
+                n = int(row["pulls"])
+                mean_r = (float(row["reward_sum"]) / n) if n > 0 else 0.78
+                bonus = 0.22 * math.sqrt(math.log(total_dom_pulls + 1.0) / (n + 1.0))
+                ucb = mean_r + bonus
+                if ucb > best_ucb:
+                    best_ucb = ucb
+                    best_row = dict(row)
+                    best_row["ucb"] = round(ucb, 4)
+            assert best_row is not None
+            best_row["domain"] = dom
+            return best_row
+
+    def observe(
+        self,
+        *,
+        domain: str,
+        preset_id: str,
+        reward: float,
+        prompt_cue: str = "",
+        sharpness: float = 0.0,
+        sight_score: float = 0.0,
+    ) -> dict[str, Any]:
+        dom = domain if domain in self._stats else "landscape"
+        r = max(0.0, min(1.0, float(reward)))
+        with self._lock:
+            row = self._stats[dom].get(preset_id)
+            if row is not None:
+                row["pulls"] = int(row["pulls"]) + 1
+                row["reward_sum"] = round(float(row["reward_sum"]) + r, 4)
+                row["last_reward"] = round(r, 3)
+                self._total_updates += 1
+            if prompt_cue and r >= 0.84 and sharpness >= 0.80:
+                cue_clean = str(prompt_cue).strip()[:120]
+                if not any(m.get("cue") == cue_clean for m in self._style_memory[-10:]):
+                    self._style_memory.append({
+                        "domain": dom,
+                        "cue": cue_clean,
+                        "reward": round(r, 3),
+                        "sharpness": round(float(sharpness), 3),
+                        "sight": round(float(sight_score), 3),
+                        "ts": round(time.time(), 1),
+                    })
+                    self._style_memory = self._style_memory[-32:]
+            self._save_unlocked()
+            return {"ok": True, "domain": dom, "preset_id": preset_id, "reward": round(r, 3), "total_updates": self._total_updates}
+
+    def top_style_cues(self, domain: str | None = None, limit: int = 3) -> list[str]:
+        with self._lock:
+            rows = [m for m in self._style_memory if (domain is None or m.get("domain") == domain)]
+            rows.sort(key=lambda m: (float(m.get("reward", 0.0)), float(m.get("sharpness", 0.0))), reverse=True)
+            return [str(m["cue"]) for m in rows[:limit]]
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            best_by_dom = {}
+            for dom, cmap in self._stats.items():
+                best = max(cmap.values(), key=lambda r: (float(r["reward_sum"]) / r["pulls"]) if r["pulls"] else 0.78)
+                best_by_dom[dom] = {
+                    "preset_id": best["id"],
+                    "upscaler": best["upscaler"],
+                    "spa_strength": best["spa_strength"],
+                    "detail_gain": best["detail_gain"],
+                    "pulls": best["pulls"],
+                    "mean_reward": round(best["reward_sum"] / best["pulls"], 3) if best["pulls"] else None,
+                }
+            return {
+                "ready": True,
+                "total_updates": self._total_updates,
+                "style_memory_count": len(self._style_memory),
+                "best_by_domain": best_by_dom,
+                "gpu_vram_mb": 0.0,
             }

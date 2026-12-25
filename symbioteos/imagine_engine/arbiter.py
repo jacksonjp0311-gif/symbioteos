@@ -152,7 +152,8 @@ class ResidentSDServer:
             "--no-media-view",
             "--model-dir", str(self.registry.models_dir),
             "--diffusion-model", str(files["diffusion"]),
-            "--attn-type", "off,diffusion=flash",
+            "--attn-type", "off,diffusion=sage",
+            "--conv-direct", "auto,diffusion=on,vae=on",
             "--eager-load",
             "--conditioning-cache-size", "32",
             "--max-vram", str(self.max_vram_gb),
@@ -284,6 +285,7 @@ class ResidentSDServer:
         scheduler: str = "default",
         cache_mode: str = "",
         cache_option: str = "",
+        scm_mask: str = "",
         flow_shift: float | None = None,
         custom_sigmas: list[float] | None = None,
         preset_sigmas: str = "",
@@ -344,10 +346,12 @@ class ResidentSDServer:
             "preview_interval": 1,
             "sample_params": sample_params,
         }
-        if cache_mode and str(cache_mode).lower() in ("easycache", "ucache", "dbcache", "taylorseer", "spectrum"):
+        if cache_mode and str(cache_mode).lower() in ("easycache", "ucache", "dbcache", "taylorseer", "cache-dit", "spectrum"):
             payload["cache_mode"] = str(cache_mode).lower()
             if cache_option:
                 payload["cache_option"] = str(cache_option)
+            if scm_mask and str(cache_mode).lower() in ("cache-dit", "dbcache"):
+                payload["scm_mask"] = str(scm_mask)
         if loras:
             payload["lora"] = [
                 {"path": str(it["path"]), "multiplier": float(it.get("multiplier", 1.0))}
@@ -360,13 +364,20 @@ class ResidentSDServer:
             payload["init_image"] = init_image_b64
             payload["strength"] = float(strength)
         if hires_enabled:
-            # Critical bug guard: FLUX.2 uses 2x2 patch-shuffled 32-ch latents where naive Latent resize causes checkerboard aliasing!
-            safe_up = str(hires_upscaler or "Lanczos")
+            # Critical bug guards (empirically verified on Radeon 8060S Vulkan master-1299):
+            # 1. sd-server requires bare upscaler stem without path/extension (common.cpp:2060).
+            # 2. FLUX.2 32-ch packed latents must never use Latent resize (checkerboard aliasing).
+            # 3. Single-pass DiT hires > 1280px can OOM/segfault Vulkan buffers; cap scale safely.
+            raw_up = str(hires_upscaler or "Lanczos").strip()
+            safe_up = Path(raw_up).stem if raw_up.lower().endswith((".safetensors", ".pth", ".bin")) else raw_up
             if self.active_pack_id and "flux2" in self.active_pack_id and safe_up.lower().startswith("latent"):
                 safe_up = "Lanczos"
+            max_side_now = max(int(width), int(height), 1)
+            safe_scale = min(float(hires_scale), 1280.0 / float(max_side_now)) if max_side_now > 640 else float(hires_scale)
+            safe_scale = max(1.25, round(safe_scale, 2))
             payload["hires"] = {
                 "enabled": True,
-                "scale": float(hires_scale),
+                "scale": safe_scale,
                 "steps": max(1, int(hires_steps)),
                 "denoising_strength": float(hires_strength),
                 "upscaler": safe_up,

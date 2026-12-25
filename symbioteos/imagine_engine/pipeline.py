@@ -55,7 +55,7 @@ from .security import (
     silent_subprocess_kwargs,
     vulkan_worker_env,
 )
-from .visual_bandit import VisualOrgan64Bandit
+from .visual_bandit import VisualHyperLearner, VisualOrgan64Bandit, compute_pareto_visual_reward
 from .visual_critic import (
     analyze_png_bytes,
     analyze_png_file,
@@ -135,6 +135,7 @@ class ImagineEngine:
         self.cast_slots: list[dict[str, Any]] = self._load_json(self._cast_path, [])
         self.anatomy_lessons: list[dict[str, Any]] = self._load_json(self._anatomy_lessons_path, [])
         self.visual_bandit = VisualOrgan64Bandit(self.media_dir / "visual_bandit_o64.json")
+        self.hyper_learner = VisualHyperLearner(self.media_dir / "visual_hyper_learner.json")
 
     @staticmethod
     def _load_json(path: Path, default: Any) -> Any:
@@ -589,11 +590,35 @@ class ImagineEngine:
         # Pre-check references & installed packs so AdaptiveVisualRouter v3 chooses optimal silicon + solver + optics
         installed_set = {pid for pid in MODEL_PACKS if self.registry.is_pack_installed(pid)}
         has_neural_up = self.registry.find_upscaler_model() is not None
+        if has_neural_up:
+            installed_set.add("neural_upscalers_vulkan")
         has_vid_lora = self.registry.find_video_turbo_lora() is not None
         has_real_lora = self.registry.find_realism_lora() is not None
         has_vid_tae = self.registry.find_tae_model("wan22") is not None
         gov_now = self.arbiter.host.get_power_profile()
         has_refs_hint = bool(req.get("ref_asset_ids") or req.get("ref_asset_id") or mode in ("edit", "img2img"))
+        is_vid_pre = mode in ("video", "i2v", "t2v", "animate", "cinema", "flf2v")
+
+        # v66.0 Closed-Loop Visual Cortex v2: evaluate LinUCB Bandit + HyperLearner BEFORE routing!
+        bandit_rec = (
+            self.visual_bandit.recommend(
+                raw_prompt,
+                installed_packs=installed_set,
+                aspect=aspect,
+                style=style,
+                power_profile=str(gov_now.get("profile") or "AC_TURBO"),
+                has_refs=has_refs_hint,
+            )
+            if not is_vid_pre
+            else None
+        )
+        hyper_cfg = self.hyper_learner.select(raw_prompt, style=style) if not is_vid_pre else {}
+        bandit_override: str | None = None
+        if bandit_rec and bandit_rec.get("active_override") and route_profile == "auto" and not req.get("pack_id"):
+            bandit_override = str(bandit_rec.get("recommended_profile") or "") or None
+            # Keep fast exploration balanced: on battery avoid multi-pass 4x-particle FK unless requested
+            if str(gov_now.get("profile", "")) == "BATTERY_ECO" and bandit_override in ("fk_steer", "cascade"):
+                bandit_override = "apex_2k" if has_neural_up else "turbo"
 
         route = analyze_and_route(
             prompt=raw_prompt,
@@ -608,6 +633,7 @@ class ImagineEngine:
             has_video_tae=has_vid_tae,
             power_profile=str(gov_now.get("profile", "AC_TURBO")),
             has_refs=has_refs_hint,
+            bandit_override_profile=bandit_override,
         )
         pack_id = route.pack_id
 
@@ -687,6 +713,7 @@ class ImagineEngine:
         scheduler = str(req.get("scheduler") or route.recommended_scheduler or "default")
         cache_mode = str(req.get("cache_mode") if req.get("cache_mode") is not None else route.recommended_cache_mode)
         cache_option = str(req.get("cache_option") if req.get("cache_option") is not None else route.recommended_cache_option)
+        scm_mask_arg = str(req.get("scm_mask") if req.get("scm_mask") is not None else route.recommended_scm_mask)
         optics_req = str(req.get("optics_preset") or "").strip().lower()
         optics_preset = optics_req if optics_req in OPTICS_PRESETS else ("raw" if is_vid else route.recommended_optics)
         want_realism_lora = bool(req.get("realism_lora", route.use_realism_lora)) and has_real_lora and (not is_vid)
@@ -697,18 +724,15 @@ class ImagineEngine:
         want_canvasdrift = bool(route.use_canvasdrift or route_profile == "canvasdrift") and (not is_vid)
         preset_sigmas_arg = str(req.get("preset_sigmas") or route.recommended_preset_sigmas or "")
         want_vid_tae_fast = bool(is_vid and route.use_video_tae_fast and not bool(req.get("video_master_vae", False)))
-        bandit_rec = (
-            self.visual_bandit.recommend(
-                raw_prompt,
-                installed_packs=installed_set,
-                aspect=aspect,
-                style=style,
-                power_profile=str(gov_now.get("profile") or "AC_TURBO"),
-                has_refs=bool(ref_ids or req.get("init_asset_id")),
-            )
-            if not is_vid
-            else None
-        )
+        # v66.0 APEX 2K Neural Super-Resolution: crisp native 768px -> tiled Vulkan 4x-UltraSharp/RealESRGAN 1536px!
+        apex_upscaler_model = str(hyper_cfg.get("upscaler") or route.recommended_upscaler or "4x-UltraSharp.safetensors")
+        apex_2k_active = bool((not is_vid) and has_neural_up and route.recommended_neural_2x_apex and not req.get("disable_apex_2k"))
+        if apex_2k_active:
+            # Keep base diffusion at fast ultra-sharp 768px (or <=896px wide/portrait) then 2x neural ESRGAN -> 1536px-1792px!
+            if width >= 1024 and height >= 1024 and not req.get("width") and not req.get("height"):
+                width, height = 768, 768
+            auto_upscale_2x = True
+            upscale_engine = "neural"
         video_frames = _clamp_video_frames(int(req.get("video_frames") or spec.default_frames))
         if caps.get("max_frames"):
             video_frames = min(video_frames, int(caps["max_frames"]))
@@ -766,7 +790,7 @@ class ImagineEngine:
             turbo_2stage = bool(req.get("turbo_2stage")) and not is_vid and not hires_enabled and pack_id == "flux2_klein_turbo"
         else:
             turbo_2stage = bool(route.recommended_turbo_2stage) and not is_vid and not hires_enabled
-        if turbo_2stage and width > 512 and height > 512:
+        if turbo_2stage and (not apex_2k_active) and width > 512 and height > 512:
             # Stage 1 renders blazing-fast 512px Q8_0 on KHR_coopmat (~3.5s AC / ~5.2s battery),
             # then Stage 2 upscales 2x to 1024px (AVX-512 fast 0.6s or Vulkan Neural ESRGAN when chosen)!
             width, height = 512, 512
@@ -1415,6 +1439,7 @@ class ImagineEngine:
                         scheduler=scheduler,
                         cache_mode=cache_mode,
                         cache_option=cache_option,
+                        scm_mask=scm_mask_arg,
                         flow_shift=flow_shift_arg,
                         preset_sigmas=preset_sigmas_arg,
                         loras=hot_loras,
@@ -1667,13 +1692,13 @@ class ImagineEngine:
             # Optional Neural Vulkan ESRGAN upscale while we still hold the GPU lock cleanly
             out_path_locked: Path = final_file["path"]
             if auto_upscale_2x and not is_vid and out_path_locked.is_file() and upscale_engine == "neural" and has_neural_up:
-                yield {"event": "phase", "phase": "NPU_UPSCALE", "detail": f"Running Vulkan Neural {route.recommended_upscaler} 2x super-res..."}
+                yield {"event": "phase", "phase": "NPU_UPSCALE", "detail": f"APEX 2K Super-Res: Vulkan Neural {Path(apex_upscaler_model).stem} 2x tiled synthesis..."}
                 t_up = time.perf_counter()
                 up_res = self._upscale_image_file(
                     out_path_locked,
                     scale=2,
                     engine="neural",
-                    upscaler_model=route.recommended_upscaler,
+                    upscaler_model=apex_upscaler_model,
                 )
                 upscale_ms = round((time.perf_counter() - t_up) * 1000.0, 1)
                 upscaler_used = str(up_res.get("backend") or "vulkan_esrgan")
@@ -1700,10 +1725,13 @@ class ImagineEngine:
             upscaler_used = str(up_res.get("backend") or "ffmpeg_avx512")
             width, height = up_res["width"], up_res["height"]
 
-        # Optional 0-MB-GPU-VRAM Physical Camera & Film Optics Finishing (~174 ms AVX-512 CPU)
+        # Optional 0-MB-GPU-VRAM Physical Camera & Film Optics + Multi-Octave SPA-v2 + Phase-Locked Detail Transfer
         optics_info: dict[str, Any] = {"applied": False, "preset": optics_preset, "elapsed_ms": 0.0}
-        if (not is_vid) and out_path.is_file() and optics_preset != "raw" and OPTICS_PRESETS.get(optics_preset, {}).get("enabled"):
-            yield {"event": "phase", "phase": "POST_PROCESS", "detail": f"Applying Physical Camera Optics ({OPTICS_PRESETS[optics_preset]['label']}, 0 MB VRAM)..."}
+        spa_w_learned = float(hyper_cfg.get("spa_strength", 0.34)) if hyper_cfg else None
+        det_g_learned = float(hyper_cfg.get("detail_gain", 0.24)) if hyper_cfg else 0.0
+        if (not is_vid) and out_path.is_file() and (optics_preset != "raw" or (spa_w_learned and spa_w_learned > 0.0)):
+            opt_lbl = OPTICS_PRESETS.get(optics_preset, {}).get("label", "SPA-v2 Optics")
+            yield {"event": "phase", "phase": "POST_PROCESS", "detail": f"Applying Multi-Octave SPA-v2 + Phase-Locked Detail ({opt_lbl}, 0 MB VRAM)..."}
             raw_copy_p = safe_resolve_under(self.media_dir, f"{asset_id}_raw.png") if compare_before_filename is None else None
             optics_info = apply_optics_file(
                 out_path,
@@ -1713,6 +1741,8 @@ class ImagineEngine:
                 preset=optics_preset,
                 seed=seed,
                 save_raw_copy=raw_copy_p,
+                spa_override=spa_w_learned,
+                detail_gain=det_g_learned,
             )
             if optics_info.get("raw_copy") and compare_before_filename is None:
                 compare_before_filename = str(optics_info["raw_copy"])
@@ -1723,6 +1753,29 @@ class ImagineEngine:
             if (not is_vid and out_path.is_file() and out_path.suffix.lower() == ".png")
             else None
         )
+        # v66.0 Automatic Sharpness Self-Heal Gate (0.0 MB GPU VRAM): boost soft frames before sealing!
+        sharpness_healed = False
+        if (
+            (not is_vid)
+            and out_path.is_file()
+            and isinstance(critic_res, dict)
+            and critic_res.get("ok")
+            and (float(critic_res.get("sharpness", 1.0)) < 0.78 or "LOW_DETAIL_SOFT" in (critic_res.get("smell_flags") or []))
+            and ffmpeg_bin is not None
+        ):
+            yield {"event": "phase", "phase": "POST_PROCESS", "detail": f"Sharpness Guard (Sharp={critic_res.get('sharpness')} < 0.78): applying Phase-Locked SPA-v2 micro-clarity recovery..."}
+            apply_optics_file(
+                out_path,
+                out_path,
+                ffmpeg_path=ffmpeg_bin,
+                ffprobe_path=ffprobe_bin,
+                preset="raw",
+                seed=seed,
+                spa_override=0.44,
+                detail_gain=0.42,
+            )
+            critic_res = analyze_png_file(out_path, historical_scores=hist_scores, stage="final", ffmpeg_path=ffmpeg_bin)
+            sharpness_healed = True
         semantic_res = None
         if not is_vid and out_path.is_file() and ffmpeg_bin is not None:
             rgb_fin = decode_image_via_ffmpeg(out_path, ffmpeg_bin, side=128)
@@ -1754,10 +1807,15 @@ class ImagineEngine:
             "pack_title": spec.title,
             "route_code": route.reason_code,
             "route_label": route.reason_label,
-            "route_profile": route_profile,
+            "route_profile": route.route_profile,
+            "bandit_driven": route.bandit_driven,
+            "hyper_preset": hyper_cfg.get("id") if hyper_cfg else None,
+            "hyper_domain": hyper_cfg.get("domain") if hyper_cfg else None,
+            "sharpness_healed": sharpness_healed,
             "sampler": sampler,
             "scheduler": scheduler,
             "cache_mode": cache_mode,
+            "scm_mask": scm_mask_arg,
             "realism_lora_used": realism_lora_used,
             "video_turbo_lora": use_vid_lora,
             "video_tae_fast": bool(vid_tae_path is not None),
@@ -1805,12 +1863,20 @@ class ImagineEngine:
             "session_id": session_id,
         }
         self._record_asset(meta, session_id=session_id)
-        # Passive Visual Organ 64 LinUCB update from isotropic 2D FFT Critic + Realism Critic (0 MB VRAM, < 0.2 ms)
+        # v66.0 Closed-Loop Pareto Visual Cortex Update (LinUCB Bandit + Domain HyperLearner, 0 MB VRAM)
         if not is_vid and critic_res and critic_res.get("ok"):
             try:
                 q_s = float(critic_res.get("quality_score", 0.5))
+                sh_s = float(critic_res.get("sharpness", q_s))
+                h1_s = float(critic_res.get("sheaf_h1_vis", 0.24))
                 r_s = float((semantic_res or {}).get("realism_score", q_s))
-                bandit_r = 0.55 * r_s + 0.45 * q_s
+                bandit_r = compute_pareto_visual_reward(
+                    sharpness=sh_s,
+                    quality=q_s,
+                    realism=r_s,
+                    sheaf_h1=h1_s,
+                    total_s=float(total_ms) / 1000.0,
+                )
                 arm_id = self.visual_bandit.infer_arm_from_asset(meta)
                 self.visual_bandit.update(
                     arm_id,
@@ -1820,8 +1886,16 @@ class ImagineEngine:
                     style=style,
                     power_profile=str(gov_now.get("profile") or "AC_TURBO"),
                     has_refs=bool(ref_ids),
-                    weight=0.6,
+                    weight=0.75,
                 )
+                if hyper_cfg:
+                    self.hyper_learner.observe(
+                        domain=str(hyper_cfg.get("domain") or "landscape"),
+                        preset_id=str(hyper_cfg.get("id") or ""),
+                        reward=bandit_r,
+                        prompt_cue=final_prompt[:110],
+                        sharpness=sh_s,
+                    )
             except Exception:
                 pass
         yield {"event": "complete", "asset": meta}
@@ -2333,13 +2407,14 @@ class ImagineEngine:
         dgl_dir = Path(__file__).resolve().parent / "dgl_graphs"
         dgl_scripts = [p.name for p in sorted(dgl_dir.glob("*.dgl"))] if dgl_dir.is_dir() else []
         return {
-            "engine_version": "4.0.0",
+            "engine_version": "5.0.0",
             "standalone_ready": True,
             "zero_pickle_enforced": True,
             "adaptive_router": True,
             "visual_sheaf_critic": True,
             "semantic_critic": self.semantic_critic.status(),
             "visual_bandit": self.visual_bandit.snapshot(installed_packs=installed_set),
+            "visual_hyper_learner": self.hyper_learner.snapshot(),
             "feynman_kac_ready": bool(bins["vulkan_ready"] and "flux2_klein_turbo" in installed_set),
             "fourier_split_ready": bool(bins["vulkan_ready"] and "z_image_turbo_hero" in installed_set),
             "canvasdrift_ready": bool(bins["vulkan_ready"] and bins["video_mux_ready"]),

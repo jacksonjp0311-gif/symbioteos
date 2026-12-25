@@ -1141,6 +1141,12 @@ class ChatOrchestratorMixin:
             turn_receipts_raw.append(organ_res)
         if organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
             executed_organs_turn.add(str(organ_res.get("organ") or ""))
+            _ia0 = organ_res.get("imagine_asset")
+            if isinstance(_ia0, dict) and isinstance(_ia0.get("organ70_sight"), dict) and _ia0["organ70_sight"].get("ok"):
+                executed_organs_turn.add("Organ70_SymbioteSight")
+            for _ba0 in (organ_res.get("batch_assets") or []):
+                if isinstance(_ba0, dict) and isinstance(_ba0.get("organ70_sight"), dict) and _ba0["organ70_sight"].get("ok"):
+                    executed_organs_turn.add("Organ70_SymbioteSight")
         if organ_res is not None:
             dedup_note = (
                 f" NOTE: {organ_res['organ']} executed at Hop #0. Do NOT repeat an identical call with identical inputs; "
@@ -1773,6 +1779,12 @@ class ChatOrchestratorMixin:
             turn_receipts_raw.append(dyn_res)
             if dyn_res.get("verifier_status") == "EXACT_VERIFIED":
                 executed_organs_turn.add(str(dyn_res.get("organ") or org_name))
+                _ia_d = dyn_res.get("imagine_asset")
+                if isinstance(_ia_d, dict) and isinstance(_ia_d.get("organ70_sight"), dict) and _ia_d["organ70_sight"].get("ok"):
+                    executed_organs_turn.add("Organ70_SymbioteSight")
+                for _ba_d in (dyn_res.get("batch_assets") or []):
+                    if isinstance(_ba_d, dict) and isinstance(_ba_d.get("organ70_sight"), dict) and _ba_d["organ70_sight"].get("ok"):
+                        executed_organs_turn.add("Organ70_SymbioteSight")
             hop_pre_prose = "".join(reply_acc_parts[hop_reply_start:]).strip()
             if hop_pre_prose:
                 cur_msgs.append({"role": "assistant", "content": f'{hop_pre_prose[:1200]}\n<organ_call name="{org_name}">{org_payload}</organ_call>'})

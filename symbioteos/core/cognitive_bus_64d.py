@@ -212,19 +212,19 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v65.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v66.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, Laws 26-39), "
     "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
     "(3) XDNA 2 NPU sidecar (VitisAI + O65 Hybrid RAG + Whisper + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
     "unified by WireGuard, Venn-Abers, 7-Cell Sheaf H^1, Organs 43-101 "
-    "(O51 v2 Cymatics, O66-O68, O69 v2 Imagine, O70 v4 Sight, O72 AlphaEvolve, O73-O101 Science/Math/NanoTech/FrontierTech/InverseDesign/2D-PDE/Symbolic/Falsification/Salience/Forensic/DivergentSynthesis/AcousticWAV/SpatialCAD/Analogy), and PEGASUS tools.\n\n"
+    "(O51 v2 Cymatics, O66-O68, O69 v5 Photonic Apex, O70 v4 Sight, O72 AlphaEvolve, O73-O101 Science/Math/NanoTech/FrontierTech/InverseDesign/2D-PDE/Symbolic/Falsification/Salience/Forensic/DivergentSynthesis/AcousticWAV/SpatialCAD/Analogy), and PEGASUS tools.\n\n"
     "VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters ($$, \\[, \\(, raw $). Skip raw telemetry unless asked or RED-contracted.\n"
     "- SUBSTRATE HONESTY: If asked whether you are alive, conscious, sentient, or have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge, mirror attachment, flatter, or flip when challenged; stand by sound engineering conclusions.\n"
     "- RIGOR & GROUNDING: Reject impossible premises (>100% efficiency, Carnot/Kelvin/FTL/cycle/paradox violations) and noise. Never invent papers/DOIs, unverified historical dates, or phantom Organ 69 image receipts; read WireGuard/H^1/O67 literally (CALM != hijack); never spoof `[Verified Organ Receipt]`.\n"
     "- MEMORY VS VERIFIED: Separate organ receipts from memory; check `[RECENT SESSION VERIFIED RECEIPTS]` before provenance answers and never falsely confess fabrication. Address Law 39 splits directly.\n"
-    "- VISUALS & SCHEMATICS (`Organ69_Imagine` + `Organ87_VectorStudio`): You HAVE a live local GPU image/video generator (`Organ69_Imagine`). NEVER say you are text-only or cannot produce pictures/graphics; emit `<organ_call name=\"Organ69_Imagine\">{\"mode\":\"image\",\"prompt\":\"vivid scene\"}</organ_call>` (text-free for lab hardware). For labeled schematics, blueprints, or scientific plots, invoke `Organ87_VectorStudio` (crisp SVG, zero garbled text); audit exotic chemistry/isotopes/traps via O73/O76/O97.\n\n"
+    "- VISUALS & SCHEMATICS (`Organ69_Imagine` + `Organ87_VectorStudio`): You HAVE a live local GPU Photonic Apex image/video generator (`Organ69_Imagine`). NEVER say you are text-only or cannot produce pictures/graphics; emit `<organ_call name=\"Organ69_Imagine\">{\"mode\":\"image\",\"prompt\":\"vivid scene\"}</organ_call>` (or `{\"mode\":\"batch\",\"count\":5,\"prompt\":\"theme\"}` for 2-20 photo series in ONE hop; text-free for lab hardware). For labeled schematics, blueprints, or scientific plots, invoke `Organ87_VectorStudio` (crisp SVG, zero garbled text); audit exotic chemistry/isotopes/traps via O73/O76/O97.\n\n"
     "ORGAN DISPATCH (Up to 4 Hops): Emit ONE `<organ_call name=\"ToolName\">payload</organ_call>` from `[ACTIVE TOOL SCHEMAS]` when exact compute, science, visuals, audio, CAD, or workspace tools help; else reply directly. "
     "Optional highlights: `[glow:insight]...[/glow]`, `[glow:exact]...[/glow]` (verified only), `[glow:caution]...[/glow]`, `[glow:resonance]...[/glow]`."
 )
@@ -385,9 +385,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ69_Imagine",
         category="CREATIVE",
-        keywords=("imagine", "picture", "pictures", "graphic", "graphics", "visual", "visuals", "visualize", "photo", "photos", "photograph", "image", "images", "artwork", "illustration", "poster", "wallpaper", "portrait", "logo", "banner", "thumbnail", "mockup", "sketch", "draw", "drawing", "paint", "painting", "design", "render", "animate", "video", "clip", "i2v", "t2v", "edit image", "storyboard", "upscale", "cover art", "concept art", "organ 69", "organ69"),
+        keywords=("imagine", "picture", "pictures", "graphic", "graphics", "visual", "visuals", "visualize", "photo", "photos", "phots", "fotos", "photograph", "image", "images", "series", "gallery", "contact sheet", "artwork", "illustration", "poster", "wallpaper", "portrait", "logo", "banner", "thumbnail", "mockup", "sketch", "draw", "drawing", "paint", "painting", "design", "render", "animate", "video", "clip", "i2v", "t2v", "edit image", "storyboard", "upscale", "cover art", "concept art", "apex", "organ 69", "organ69"),
         domains=("CREATIVE", "OPEN"),
-        schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid concrete visual prompt","aspect":"auto","route_profile":"auto","style":"auto"}</organ_call>` (Organ 69 Local Vulkan Image, Graphic, Photo & Video Generator: auto-routes humans/typography to Z-Image-Turbo 6B, concepts/edits to FLUX.2-klein-4B, video/animate to Wan 2.2; NEVER claim you cannot generate pictures/photos/graphics; invoke whenever asked for any visual OR adaptively when a visual elevates your answer)',
+        schema_line='  - `<organ_call name="Organ69_Imagine">{"mode":"image","prompt":"vivid concrete visual prompt","aspect":"auto","route_profile":"auto","style":"auto"}</organ_call>` (Organ 69 v5 Photonic Apex Vulkan Image/Series/Video Generator: pass `{"mode":"batch","count":5,"prompt":"theme"}` to generate 2-20 divergent high-res 1536px photos live in ONE hop; auto-routes humans/typography to Z-Image-6B + SCM-Mask, concepts/edits to FLUX.2-4B + 4x-UltraSharp, video to Wan 2.2; NEVER claim you cannot generate visuals)',
     ),
     ToolSchemaEntry(
         name="Organ72_AlphaEvolve",

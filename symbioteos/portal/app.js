@@ -2314,13 +2314,28 @@ async function sendMessage() {
           renderReceipt(recWrap, payload, null, null, () => stripGlowShortcodes(fullReply));
           bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(payload.use_thinking ? 'Thinking carefully...' : 'Responding...')}</div>`;
           microStatus.textContent = `${payload.human_status ? payload.human_status.label : 'Active'} · ${payload.use_thinking ? 'Reasoning' : 'Streaming'}`;
-        } else if (ev === 'imagine_start' || ev === 'imagine_director' || ev === 'imagine_step' || ev === 'imagine_preview' || ev === 'imagine_sight' || ev === 'imagine_ready' || ev === 'imagine_error') {
+        } else if (
+          ev === 'imagine_start' || ev === 'imagine_director' || ev === 'imagine_step' ||
+          ev === 'imagine_preview' || ev === 'imagine_sight' || ev === 'imagine_ready' ||
+          ev === 'imagine_error' || ev === 'imagine_batch_start' || ev === 'imagine_batch_item' ||
+          ev === 'imagine_batch_done'
+        ) {
           if (window.SymbioteImagine && typeof window.SymbioteImagine.handleChatStreamEvent === 'function') {
             window.SymbioteImagine.handleChatStreamEvent(ev, payload, visualSlot);
           }
-          if (ev === 'imagine_start') {
-            setFluidHud('ORGAN', 'Organ69_Imagine (Vulkan Visual Buffer)');
-            bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Synthesizing live in Organ 69 Visual Buffer...</div>`;
+          if (ev === 'imagine_start' || ev === 'imagine_batch_start' || ev === 'imagine_batch_item') {
+            if (typeof setAlienwarePhase === 'function') {
+              setAlienwarePhase('creative', { organ: 'Organ69_Imagine', energy: 0.92 });
+            }
+            const bLbl = ev === 'imagine_batch_start'
+              ? `Organ69_Imagine Series (0/${payload.total || '?'})`
+              : (ev === 'imagine_batch_item'
+                ? `Organ69_Imagine Shot ${payload.index || 1}/${payload.total || '?'}`
+                : 'Organ69_Imagine (Vulkan Photonic Apex)');
+            setFluidHud('ORGAN', bLbl);
+            bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(ev === 'imagine_batch_item' ? `Rendering shot ${payload.index}/${payload.total}: ${payload.title || ''}...` : 'Synthesizing live in Organ 69 Photonic Apex...')}</div>`;
+          } else if (ev === 'imagine_batch_done') {
+            setFluidHud('SEAL', `Organ69 Series Sealed (${payload.completed || 0}/${payload.requested || 0})`);
           }
           scrollToBottom(false);
         } else if (ev === 'thought') {
@@ -3293,7 +3308,10 @@ function setLightboxZoom(factor) {
   }
   _lbZoomFactor = Math.max(0.5, Math.min(3.5, Math.round(f * 100) / 100));
   body.classList.add('zoomed');
-  const baseW = Math.max(body.clientWidth - 28, 720);
+  const natW = Number(img.naturalWidth || 0);
+  const baseW = (!img.classList.contains('lb-svg') && natW >= 512)
+    ? natW
+    : Math.max(body.clientWidth - 28, 720);
   img.style.width = `${Math.round(baseW * _lbZoomFactor)}px`;
   img.style.height = 'auto';
   if (ro) ro.textContent = `${Math.round(_lbZoomFactor * 100)}%`;
@@ -3313,7 +3331,9 @@ function openMediaLightbox(title, url, kind, svgMarkup) {
   const lb = document.getElementById('mediaLightbox');
   const body = document.getElementById('lbBody');
   const zBar = document.getElementById('lbZoomBar');
-  document.getElementById('lbTitle').textContent = title || 'Visual Preview';
+  const titleEl = document.getElementById('lbTitle');
+  const baseTitle = title || 'Visual Preview';
+  titleEl.textContent = baseTitle;
   const dl = document.getElementById('lbDownload');
   dl.href = url || '#';
   dl.download = (url || 'visual').split('/').pop();
@@ -3326,10 +3346,15 @@ function openMediaLightbox(title, url, kind, svgMarkup) {
     body.innerHTML = `<video src="${escHtml(url)}" controls autoplay loop playsinline style="max-width:93vw;max-height:85vh;object-fit:contain;border-radius:8px"></video>`;
   } else {
     const cls = isSvg ? 'lb-media lb-svg' : 'lb-media lb-photo';
-    body.innerHTML = `<img class="${cls}" src="${escHtml(url)}" alt="${escHtml(title || 'Visual')}" title="Click to toggle 175% inspection zoom (or scroll wheel)" />`;
+    body.innerHTML = `<img class="${cls}" src="${escHtml(url)}" alt="${escHtml(baseTitle)}" title="Click to toggle 100% true-pixel inspection zoom (or scroll wheel)" />`;
     const im = body.querySelector('img.lb-media');
     if (im) {
-      im.onclick = () => setLightboxZoom(_lbZoomFactor > 0 ? 0 : 1.75);
+      im.onload = () => {
+        if (!isSvg && im.naturalWidth && im.naturalHeight) {
+          titleEl.textContent = `${baseTitle} (${im.naturalWidth}x${im.naturalHeight})`;
+        }
+      };
+      im.onclick = () => setLightboxZoom(_lbZoomFactor === 1 ? 2 : (_lbZoomFactor > 0 ? 0 : 1));
       im.onwheel = (ev) => {
         ev.preventDefault();
         stepLightboxZoom(ev.deltaY < 0 ? 0.25 : -0.25);

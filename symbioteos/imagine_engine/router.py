@@ -92,6 +92,10 @@ class AdaptiveRouteDecision:
     use_fourier_split: bool = False
     use_canvasdrift: bool = False
     recommended_preset_sigmas: str = ""
+    # v5.0 Alienware Photonic Apex fields (SCM-Mask + Native 1536px-2048px Tiled Neural 4x-UltraSharp)
+    recommended_scm_mask: str = ""
+    recommended_neural_2x_apex: bool = False
+    bandit_driven: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -123,6 +127,9 @@ class AdaptiveRouteDecision:
             "use_fourier_split": self.use_fourier_split,
             "use_canvasdrift": self.use_canvasdrift,
             "recommended_preset_sigmas": self.recommended_preset_sigmas,
+            "recommended_scm_mask": self.recommended_scm_mask,
+            "recommended_neural_2x_apex": self.recommended_neural_2x_apex,
+            "bandit_driven": self.bandit_driven,
         }
 
 
@@ -151,6 +158,7 @@ def analyze_and_route(
     has_video_tae: bool = False,
     power_profile: str = "AC_TURBO",
     has_refs: bool = False,
+    bandit_override_profile: str | None = None,
 ) -> AdaptiveRouteDecision:
     """Choose the fastest, highest-fidelity installed engine, solver, forecaster, and optics path."""
     p = str(prompt or "").strip()
@@ -164,6 +172,19 @@ def analyze_and_route(
     is_anime = bool(_ANIME_CUES_RE.search(p) or str(style).lower() == "anime_cinema")
     word_count = len(p.split())
     skip_director = word_count >= 22 and not (is_vid and word_count < 12)
+
+    # v66.0 Closed-Loop Visual Bandit Routing: honor learned arm on 'auto' while preserving anatomy/typo safety!
+    bandit_driven = False
+    if (not is_vid) and (not is_edit) and prof == "auto" and not requested_pack_id and bandit_override_profile:
+        b_prof = str(bandit_override_profile).strip().lower()
+        # Anatomy/typography prompts require 6B S3-DiT or multi-stage 6B polish (never downgrade to 4B-only turbo)
+        if has_human or has_typo:
+            if b_prof in ("apex_hero_2k", "fourier", "cascade", "leica", "hero"):
+                prof = b_prof
+                bandit_driven = True
+        elif b_prof in ("apex_2k", "apex_hero_2k", "fourier", "cascade", "fk_steer", "leica", "hero", "turbo"):
+            prof = b_prof
+            bandit_driven = True
 
     upscaler = "4x-UltraSharp.safetensors" if (has_neural_upscaler and (has_typo or is_anime)) else (
         "RealESRGAN_x4plus.safetensors" if has_neural_upscaler else "lanczos"
@@ -276,12 +297,32 @@ def analyze_and_route(
     rec_scheduler = "default"
     rec_cache_mode = ""
     rec_cache_opt = ""
+    rec_scm_mask = ""
+    rec_neural_2x_apex = False
     rec_steps: int | None = None
     rec_flow_shift: float | None = None
     rec_preset_sigmas = ""
     use_real_lora = False
 
-    if prof == "fk_steer" and "flux2_klein_turbo" in installed_packs:
+    if prof == "apex_2k" and "flux2_klein_turbo" in installed_packs:
+        chosen = "flux2_klein_turbo"
+        reason_code = "APEX_2K_FLUX2_ULTRASHARP"
+        reason_label = "APEX 2K: FLUX.2-4B SageAttn 768px -> Tiled 4x-UltraSharp 1536px + SPA-v2"
+        rec_steps = 4
+        rec_neural_2x_apex = bool(has_neural_upscaler)
+    elif prof == "apex_hero_2k" and "z_image_turbo_hero" in installed_packs:
+        chosen = "z_image_turbo_hero"
+        reason_code = "APEX_2K_ZIMAGE_SCM"
+        reason_label = "APEX 2K Hero: Z-Image-6B SageAttn (res_multistep + SCM-Mask) -> 1536px Neural SR + SPA-v2"
+        rec_sampler = "res_multistep"
+        rec_scheduler = "bong_tangent"
+        rec_cache_mode = "cache-dit"
+        rec_scm_mask = "1,1,0,1,0,1,0,1"
+        rec_steps = 8
+        rec_flow_shift = 3.0
+        rec_neural_2x_apex = bool(has_neural_upscaler)
+        use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
+    elif prof == "fk_steer" and "flux2_klein_turbo" in installed_packs:
         chosen = "flux2_klein_turbo"
         use_fk_steer = True
         reason_code = "FEYNMAN_KAC_SMC_STEER"
@@ -379,23 +420,36 @@ def analyze_and_route(
         chosen = "z_image_turbo_hero"
         reason_code = "ADAPTIVE_HERO_HUMAN_TYPO"
         reason_label = (
-            "Adaptive -> Z-Image-6B (Typography Precision, res_multistep + bong_tangent, 0-Skip)"
+            "Adaptive APEX -> Z-Image-6B SageAttn (Typography, res_multistep + SCM-Mask -> 1536px Neural SR)"
             if has_typo
-            else "Adaptive -> Z-Image-6B (Anatomy-Locked Hero, res_multistep + bong_tangent, 0-Skip)"
+            else "Adaptive APEX -> Z-Image-6B SageAttn (Anatomy-Locked res_multistep 0-Skip -> 1536px Neural SR)"
         )
-        # 2nd-order exponential multistep integrator + 0 TaylorSeer skipping prevents mid-step limb duplication!
+        # v49.1 + v66.0 Anatomy Lock: humans keep 0-skip cache_mode="" for zero extra limbs (still sped up by SageAttn + ConvDirect);
+        # typography (non-human) and explicit apex_hero_2k engage cache-dit SCM (1,1,0,1,0,1,0,1)!
         rec_sampler = "res_multistep"
         rec_scheduler = "bong_tangent"
-        rec_cache_mode = ""
-        rec_cache_opt = ""
-        rec_steps = 9
+        if has_typo and not has_human:
+            rec_cache_mode = "cache-dit"
+            rec_scm_mask = "1,1,0,1,0,1,0,1"
+            rec_steps = 8
+        else:
+            rec_cache_mode = ""
+            rec_cache_opt = ""
+            rec_scm_mask = ""
+            rec_steps = 9
         rec_flow_shift = 3.0
+        rec_neural_2x_apex = bool(has_neural_upscaler)
         use_real_lora = bool(has_realism_lora and not has_typo and not is_anime)
     elif "flux2_klein_turbo" in installed_packs:
         chosen = "flux2_klein_turbo"
-        reason_code = "ADAPTIVE_INSTANT_TURBO"
-        reason_label = "Adaptive -> FLUX.2-klein-4B Q8_0 (~2.9s Dual-Hot Vulkan)"
+        reason_code = "ADAPTIVE_APEX_FLUX2_2K" if has_neural_upscaler else "ADAPTIVE_INSTANT_TURBO"
+        reason_label = (
+            "Adaptive APEX -> FLUX.2-4B SageAttn 768px -> Tiled 4x-UltraSharp 1536px + SPA-v2"
+            if has_neural_upscaler
+            else "Adaptive -> FLUX.2-klein-4B Q8_0 (SageAttn Dual-Hot Vulkan)"
+        )
         rec_steps = 4
+        rec_neural_2x_apex = bool(has_neural_upscaler)
     elif "z_image_turbo_hero" in installed_packs:
         chosen = "z_image_turbo_hero"
         reason_code = "ZIMAGE_PRIMARY"
@@ -422,7 +476,11 @@ def analyze_and_route(
         reason_code = "NO_IMAGE_PACK"
         reason_label = "No image pack installed"
 
-    rec_2stage = bool(chosen == "flux2_klein_turbo" and prof not in ("hires", "cascade", "grid4", "fk_steer", "canvasdrift"))
+    # v66.0: FLUX.2-4B auto uses 2-stage synthesis (768px -> 1536px Neural 4x-UltraSharp when available, else 512px -> 1024px)
+    rec_2stage = bool(
+        chosen == "flux2_klein_turbo"
+        and prof not in ("hires", "cascade", "grid4", "fk_steer", "canvasdrift", "apex_2k", "apex_hero_2k")
+    )
     has_cosmic = bool(_COSMIC_SPACE_RE.search(p))
     has_landscape = bool(_LANDSCAPE_ARCH_RE.search(p))
     if has_typo:
@@ -463,6 +521,9 @@ def analyze_and_route(
         use_fourier_split=use_fourier_split,
         use_canvasdrift=use_canvasdrift,
         recommended_preset_sigmas=rec_preset_sigmas,
+        recommended_scm_mask=rec_scm_mask,
+        recommended_neural_2x_apex=rec_neural_2x_apex,
+        bandit_driven=bandit_driven,
     )
 
 

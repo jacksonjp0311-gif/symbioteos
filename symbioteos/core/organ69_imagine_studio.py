@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -143,6 +145,72 @@ class Organ69ImagineStudio:
             media_dir=media_dir or (MEDIA_DIR / "imagine"),
             host=self.host_adapter,
         )
+        self._batch_ctrl_lock = threading.Lock()
+        self._chat_batch_ctrl: dict[str, dict[str, Any]] = {}
+
+    def control_chat_batch(self, batch_id: str, action: str) -> dict[str, Any]:
+        """Pause, resume, skip current shot, or cancel a live streaming multi-photo chat batch."""
+        act = str(action or "").strip().lower()
+        with self._batch_ctrl_lock:
+            st = self._chat_batch_ctrl.get(batch_id)
+            if st is None and self._chat_batch_ctrl:
+                # Allow controlling the newest active batch if caller didn't pass id
+                batch_id, st = next(reversed(self._chat_batch_ctrl.items()))
+            if st is None:
+                return {"ok": False, "error": "No active chat batch found"}
+            if act == "pause":
+                st["paused"] = True
+            elif act == "resume":
+                st["paused"] = False
+            elif act == "skip":
+                st["skip_current"] = True
+                self.imagine.arbiter.cancel_active()
+            elif act in ("cancel", "stop"):
+                st["cancelled"] = True
+                st["paused"] = False
+                self.imagine.arbiter.cancel_active()
+            else:
+                return {"ok": False, "error": f"Unknown batch action '{act}'"}
+            return {"ok": True, "batch_id": batch_id, "state": dict(st)}
+
+    def find_style_memory_anchor(self, prompt_text: str) -> dict[str, Any] | None:
+        """
+        v66.0 Persistent Cross-Session Visual Style Recall (0.0 MB VRAM):
+        Matches phrases like 'in the style of my mountain skeleton photo' or 'like the clockwork desert render'
+        against persistent gallery_index.json so Symbiote recalls verified past lighting/optics/assets.
+        """
+        raw = str(prompt_text or "").strip()
+        m = re.search(
+            r"\b(?:in\s+the\s+style\s+of|like\s+the|like\s+my|similar\s+to\s+(?:the|my)|from\s+(?:the|my)|"
+            r"reference\s+(?:the|my)|based\s+on\s+(?:the|my))\s+([^.!?\n]{4,72}?)(?:\s+(?:photo|picture|image|render|artwork|shot|one))?\b",
+            raw,
+            re.I,
+        )
+        if not m:
+            return None
+        q_toks = {
+            t for t in re.findall(r"[a-z0-9]{3,}", m.group(1).lower())
+            if t not in ("the", "that", "this", "last", "from", "with", "style", "photo", "image", "picture", "render", "made", "earlier")
+        }
+        if not q_toks:
+            return None
+        best_item = None
+        best_score = 0
+        for row in list(getattr(self.imagine, "gallery", []) or [])[:160]:
+            if row.get("kind") not in ("image", "edit", "upscale"):
+                continue
+            blob = " ".join([
+                str(row.get("raw_prompt") or ""),
+                str(row.get("prompt") or ""),
+                str((row.get("organ70_sight") or {}).get("observed_scene") or ""),
+            ]).lower()
+            ov = sum(1 for tk in q_toks if tk in blob)
+            if ov > best_score:
+                best_score = ov
+                best_item = row
+        if best_item is not None and best_score >= max(1, min(2, len(q_toks))):
+            return best_item
+        return None
 
     def status_snapshot(self) -> dict[str, Any]:
         return self.imagine.status_snapshot()
@@ -367,11 +435,61 @@ class Organ69ImagineStudio:
         if re.search(r"\b(?:organ[_\s]*(?:1[6-9]|20|3[0189]|4\d|5\d|6[0-8]|7\d|8\d|9\d|10[01])|pythonexec|symproof|pytest|merkle|container|smiles)\b", low):
             return None
 
-        # v64.1: Catch visual batch continuation ("make the rest", "finish the remaining", "render the rest of those")
-        if re.match(r"^(?:make|render|generate|create|finish|do)\s+(?:the\s+)?(?:rest|remaining(?:\s+\d+)?|next\s+one|more)(?:\s+of\s+(?:them|those|these))?(?:\s+now|\s+please)?[.!]*$", body_low):
+        # v66.0 Continuous Multi-Photo Batch Parser (2..20 photos, typo-resilient: 'five phots', '10 pictures', 'three more photos')
+        _COUNT_WORDS: dict[str, int] = {
+            "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+            "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20,
+            "couple": 2, "few": 3, "several": 4, "dozen": 12,
+        }
+        _PLURAL_VIS_RE = r"(?:photos?|phots|fotos?|pics?|pictures?|images?|imgs?|renders?|artworks?|shots?|wallpapers?|portraits?|variations?|visuals?|scenes?)"
+        _CNT_PAT = r"(?:half\s+a\s+dozen|a\s+dozen|a\s+couple(?:\s+of)?|a\s+few|\b(?:" + "|".join(_COUNT_WORDS.keys()) + r")\b|\b(?:[2-9]|1\d|20)\b)"
+        has_make_cue = bool(re.search(
+            r"\b(?:make|create|generate|render|build|give|draw|paint|produce|craft|show|do|keep\s+building)\b",
+            body_low,
+        ))
+        m_multi = re.search(
+            rf"(?P<cnt>{_CNT_PAT})\s+(?:more\s+|new\s+|different\s+|creative\s+|unique\s+|cool\s+|awesome\s+|alienware\s+|high[- ]res\s+|ultra[- ]sharp\s+|[\w-]+\s+){{0,3}}{_PLURAL_VIS_RE}\b",
+            body_low,
+        )
+        if has_make_cue and m_multi:
+            c_tok = m_multi.group("cnt").strip().lower()
+            if "half a dozen" in c_tok:
+                req_n = 6
+            elif "dozen" in c_tok:
+                req_n = 12
+            elif "couple" in c_tok:
+                req_n = 2
+            elif "few" in c_tok:
+                req_n = 3
+            elif c_tok.isdigit():
+                req_n = int(c_tok)
+            else:
+                req_n = _COUNT_WORDS.get(c_tok, 0)
+            if 2 <= req_n <= 20:
+                # Clean out boilerplate meta verbs so Organ 98 gets either the crisp theme or "" for pure open creativity
+                theme_clean = re.sub(
+                    rf"\b(?:please|can\s+you|could\s+you|make|create|generate|render|build|give|produce|craft|show|me|us|some|more|"
+                    rf"be\s+creative|use\s+any\s+organs?(?:\s+you\s+(?:need|want))?(?:\s+to)?|"
+                    rf"make\s+whatever\s+comes?\s+to\s+(?:your\s+)?mind|whatever\s+comes?\s+to\s+(?:your\s+)?mind|"
+                    rf"{_CNT_PAT}|{_PLURAL_VIS_RE})\b",
+                    " ",
+                    body_raw,
+                    flags=re.I,
+                )
+                theme_clean = re.sub(r"^\s*(?:of|about|for|with|on)\s+", "", theme_clean.strip(" ,.!?:;-"), flags=re.I)
+                theme_clean = re.sub(r"\s{2,}", " ", theme_clean).strip(" ,.!?:;-")
+                return {
+                    "mode": "batch",
+                    "count": req_n,
+                    "prompt": theme_clean,
+                    "raw_request": raw,
+                    "aspect": Organ69ImagineStudio._infer_aspect(raw, "image"),
+                }
+
+        # v64.1 + v66.0: Catch visual batch continuation ("make the rest", "finish", "finish the remaining", "render the rest of those")
+        if re.match(r"^(?:(?:make|render|generate|create|finish|do)\s+(?:the\s+)?(?:rest|remaining(?:\s+\d+)?|next\s+one|more)(?:\s+of\s+(?:them|those|these))?|finish(?:\s+it|\s+them|\s+the\s+set)?|keep\s+going)(?:\s+now|\s+please)?[.!]*$", body_low):
             prev = str(prev_assistant_text or "")
-            if has_session_image or re.search(r"\b(?:organ\s*69|visual\s+concepts?|remaining\s+(?:six|\d+)\s+concepts|ready\s+to\s+generate|quality\s+0\.\d+)\b", prev, re.I):
-                # Extract first numbered/pending concept from previous assistant turn if available
+            if has_session_image or re.search(r"\b(?:organ\s*69|visual\s+concepts?|remaining\s+(?:six|\d+)\s+concepts|ready\s+to\s+generate|quality\s+0\.\d+|one\s+slot\s+left|fifth|set\s+of\s+five)\b", prev, re.I):
                 m_pend = re.search(r"(?:^|\n)\s*(?:\d+\.\s*|\-\s*)([A-Z][^\n]{12,180})", prev)
                 next_p = m_pend.group(1).strip() if m_pend else "Stunning high-contrast scientific macro artwork inspired by the previous session concepts"
                 return {"mode": "image", "prompt": next_p[:240], "aspect": "1:1"}
@@ -628,6 +746,50 @@ class Organ69ImagineStudio:
             res = sight.verify_generated_image(image_path=img_p, user_prompt=user_prompt, extra_lessons=lessons)
             if isinstance(res, dict) and res.get("ok"):
                 asset["organ70_sight"] = res
+                # v66.0 Closed-Loop Sight -> Visual Bandit & Domain HyperLearner training (0.0 MB VRAM)
+                try:
+                    from symbioteos.imagine_engine.visual_bandit import compute_pareto_visual_reward
+                    vc = asset.get("visual_critic") or {}
+                    sc = asset.get("semantic_critic") or {}
+                    aa = res.get("anatomy_audit") if isinstance(res.get("anatomy_audit"), dict) else {}
+                    anat_ok = bool(aa.get("anatomy_ok", True) and not aa.get("unwanted_garbled_text", False))
+                    sh_v = float(vc.get("sharpness", vc.get("quality_score", 0.72)))
+                    q_v = float(vc.get("quality_score", sh_v))
+                    r_v = float(sc.get("realism_score", q_v))
+                    pm_v = float(res.get("prompt_match_score", 0.75))
+                    h1_v = float(vc.get("sheaf_h1_vis", 0.24))
+                    tot_s = float(asset.get("total_ms") or 12000.0) / 1000.0
+                    sight_reward = compute_pareto_visual_reward(
+                        sharpness=sh_v,
+                        quality=q_v,
+                        realism=r_v,
+                        sight_match=pm_v,
+                        sheaf_h1=h1_v,
+                        total_s=tot_s,
+                        anatomy_ok=anat_ok,
+                    )
+                    if hasattr(self.imagine, "visual_bandit"):
+                        arm_id = self.imagine.visual_bandit.infer_arm_from_asset(asset)
+                        self.imagine.visual_bandit.update(
+                            arm_id,
+                            prompt=user_prompt,
+                            reward=sight_reward,
+                            style=str(asset.get("style") or "auto"),
+                            has_refs=bool(asset.get("ref_asset_ids")),
+                            weight=1.15,
+                        )
+                    if hasattr(self.imagine, "hyper_learner") and asset.get("hyper_preset"):
+                        self.imagine.hyper_learner.observe(
+                            domain=str(asset.get("hyper_domain") or "landscape"),
+                            preset_id=str(asset.get("hyper_preset")),
+                            reward=sight_reward,
+                            prompt_cue=user_prompt,
+                            sharpness=sh_v,
+                            sight_score=pm_v,
+                        )
+                    res["pareto_reward"] = sight_reward
+                except Exception:
+                    pass
                 # Persist sight observation onto the on-disk provenance JSON so future turns ("analyze the pictures") can recall it immediately!
                 try:
                     aid = str(asset.get("id") or "")
@@ -707,6 +869,178 @@ class Organ69ImagineStudio:
         if mode in ("status", "upscale"):
             yield ("__final__", self.execute_chat_organ(json.dumps(req), session_id=session_id))
             return
+
+        # v66.0 Continuous Single-Hop Streaming Multi-Photo Batch Engine (2..20 verified photos live in Chat!)
+        req_count = int(req.get("count") or 1)
+        if mode == "batch" or req_count >= 2:
+            total_n = max(2, min(20, req_count if req_count >= 2 else 5))
+            theme = str(req.get("prompt") or req.get("theme") or "").strip()
+            batch_id = f"cbatch_{int(time.time())}_{total_n}"
+            ctrl = {"paused": False, "cancelled": False, "skip_current": False}
+            with self._batch_ctrl_lock:
+                self._chat_batch_ctrl[batch_id] = ctrl
+
+            # Choreograph N truly orthogonal, anti-cliche, pun-free shots via Organ 98 + VisualHyperLearner style memory!
+            from symbioteos.core.organ98_divergent_synthesis import Organ98DivergentSynthesis
+            eng_ref = getattr(self.host_adapter, "engine", None)
+            o98 = getattr(eng_ref, "organ98_creative", None) or Organ98DivergentSynthesis()
+            style_cues = (
+                self.imagine.hyper_learner.top_style_cues(limit=2)
+                if hasattr(self.imagine, "hyper_learner")
+                else []
+            )
+            explicit_prompts = req.get("prompts") if isinstance(req.get("prompts"), list) else None
+            if explicit_prompts:
+                shots = [
+                    {
+                        "index": i + 1,
+                        "title": f"Shot #{i + 1}",
+                        "medium_id": "custom",
+                        "angle": "custom",
+                        "prompt": o98.translate_visual_prompt(str(p), strip_cliches=False)["translated_prompt"],
+                        "aspect": str(req.get("aspect") or "1:1"),
+                    }
+                    for i, p in enumerate(explicit_prompts[:20])
+                ]
+                total_n = len(shots)
+            else:
+                plan = o98.choreograph_series(
+                    theme_or_prompt=theme,
+                    count=total_n,
+                    seed=int(time.time()) % 10000,
+                    style_memory=style_cues,
+                )
+                shots = list(plan.get("items") or [])
+
+            yield ("imagine_batch_start", {
+                "batch_id": batch_id,
+                "total": len(shots),
+                "theme": theme or "Autonomous Divergent Series",
+                "shots": [
+                    {"index": s["index"], "title": s["title"], "medium_id": s.get("medium_id", ""), "angle": s.get("angle", "")}
+                    for s in shots
+                ],
+            })
+
+            completed_assets: list[dict[str, Any]] = []
+            stopped_reason = ""
+            try:
+                for shot in shots:
+                    while ctrl["paused"] and not ctrl["cancelled"]:
+                        time.sleep(0.25)
+                    if ctrl["cancelled"]:
+                        stopped_reason = "Stopped by user"
+                        break
+                    ctrl["skip_current"] = False
+                    # Watchdog check via Organ 63 between every photo
+                    try:
+                        gov = getattr(eng_ref, "organ63_governor", None)
+                        if gov is not None:
+                            os_v = gov.sample_os_vitals(engine=eng_ref)
+                            if float(os_v.get("ram_used_pct") or 0.0) >= 92.0:
+                                stopped_reason = "Paused by Organ 63 RAM Guard (>=92% RAM)"
+                                break
+                    except Exception:
+                        pass
+
+                    idx = int(shot["index"])
+                    yield ("imagine_batch_item", {
+                        "batch_id": batch_id,
+                        "index": idx,
+                        "total": len(shots),
+                        "title": shot["title"],
+                        "medium_id": shot.get("medium_id", ""),
+                        "angle": shot.get("angle", ""),
+                        "prompt": shot["prompt"],
+                    })
+                    s_req: dict[str, Any] = {
+                        "mode": "image",
+                        "prompt": shot["prompt"],
+                        "aspect": shot.get("aspect") or req.get("aspect") or "1:1",
+                        "route_profile": str(req.get("route_profile") or "auto"),
+                        "use_director": False,  # Organ 98 already choreographed crisp zero-cliche cinematography!
+                        "session_id": session_id,
+                    }
+                    shot_asset = None
+                    for ev_k, ev_p in self.stream_chat_organ(s_req, session_id=session_id):
+                        if ev_k == "__final__":
+                            if isinstance(ev_p, dict) and isinstance(ev_p.get("imagine_asset"), dict):
+                                shot_asset = ev_p["imagine_asset"]
+                        else:
+                            if isinstance(ev_p, dict):
+                                ev_p = {**ev_p, "batch_id": batch_id, "batch_index": idx, "batch_total": len(shots), "batch_title": shot["title"]}
+                            yield (ev_k, ev_p)
+                    if ctrl["skip_current"]:
+                        continue
+                    if shot_asset is not None:
+                        completed_assets.append(shot_asset)
+            finally:
+                with self._batch_ctrl_lock:
+                    self._chat_batch_ctrl.pop(batch_id, None)
+
+            yield ("imagine_batch_done", {
+                "batch_id": batch_id,
+                "requested": len(shots),
+                "completed": len(completed_assets),
+                "stopped_reason": stopped_reason,
+                "assets": [
+                    {
+                        "id": a.get("id"),
+                        "filename": a.get("filename"),
+                        "url": a.get("url"),
+                        "width": a.get("width"),
+                        "height": a.get("height"),
+                        "sha": str(a.get("sha256") or "")[:12],
+                        "sharpness": (a.get("visual_critic") or {}).get("sharpness"),
+                        "sight": (a.get("organ70_sight") or {}).get("prompt_match_score"),
+                    }
+                    for a in completed_assets
+                ],
+            })
+
+            if not completed_assets:
+                yield ("__final__", {
+                    "organ": "Organ69_Imagine",
+                    "verifier_status": "EXEC_FAIL",
+                    "exact_value": f"Batch {batch_id} rendered 0/{len(shots)} images ({stopped_reason or 'error'})",
+                    "summary": f"Organ 69 Batch notice: rendered 0 of {len(shots)} requested images ({stopped_reason or 'error'}).",
+                })
+                return
+
+            lines = []
+            for j, a in enumerate(completed_assets, start=1):
+                vc = a.get("visual_critic") or {}
+                sg = a.get("organ70_sight") or {}
+                s_tag = f", Sight={sg.get('prompt_match_score')}" if sg.get("ok") else ""
+                obs = f" | Observed: {str(sg.get('observed_scene') or '')[:110]}" if sg.get("ok") else ""
+                lines.append(
+                    f"#{j} `{a.get('filename')}` ({a.get('width')}x{a.get('height')}, "
+                    f"{round(float(a.get('total_ms') or 0)/1000.0, 1)}s, Sharp={vc.get('sharpness')}, Q={vc.get('quality_score')}{s_tag}, "
+                    f"SHA:{str(a.get('sha256') or '')[:10]}){obs}"
+                )
+            val = f"BATCH {len(completed_assets)}/{len(shots)} VERIFIED | {stopped_reason or 'COMPLETE'}"
+            yield ("__final__", {
+                "organ": "Organ69_Imagine",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val,
+                "summary": (
+                    f"Organ 69 Continuous Multi-Photo Production completed {len(completed_assets)}/{len(shots)} verified local images"
+                    + (f" ({stopped_reason})" if stopped_reason else "")
+                    + ". All rendered images are displayed live in the Alienware Contact Sheet above. Summarize ONLY these verified receipts:\n"
+                    + "\n".join(lines)
+                ),
+                "imagine_asset": completed_assets[-1],
+                "batch_assets": completed_assets,
+            })
+            return
+
+        # v66.0 Cross-Session Visual Style Recall ("in the style of my mountain skeleton photo")
+        style_anchor = self.find_style_memory_anchor(str(req.get("prompt") or ""))
+        if style_anchor is not None:
+            if not req.get("optics_preset") and isinstance(style_anchor.get("optics"), dict) and style_anchor["optics"].get("preset"):
+                req["optics_preset"] = style_anchor["optics"]["preset"]
+            req["style_anchor_id"] = style_anchor.get("id")
+            req["style_anchor_prompt"] = str(style_anchor.get("raw_prompt") or "")[:120]
 
         raw_prompt = self._compose_dynamic_prompt(str(req.get("prompt") or ""), mode=mode)
         req["prompt"] = raw_prompt

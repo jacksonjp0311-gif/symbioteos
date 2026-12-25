@@ -848,20 +848,22 @@ class ProseClaimVerifier:
                 if not s_eo:
                     continue
                 exec_labels.append(s_eo)
-                m_en = re.search(r"organ[\s_]?(\d{2})(?!\d)", s_eo, re.I)
+                m_en = re.search(r"organ[\s_]?(\d{2,3})(?!\d)", s_eo, re.I)
                 if m_en:
                     exec_nums.add(int(m_en.group(1)))
             exec_sorted = sorted(set(exec_labels))
             unexec_flagged: set[int] = set()
             neg_guard_re = re.compile(
-                r"\b(?:did\s+not|didn't|was\s+not|were\s+not|not\s+(?:executed|invoked|run|computed|verified|called)|"
+                r"\b(?:did\s+not|didn't|was\s+not|were\s+not|never\s+(?:actually\s+)?(?:executed|invoked|run|ran|computed|verified|called)|"
+                r"not\s+(?:actually\s+)?(?:executed|invoked|run|computed|verified|called)|hadn't\s+(?:actually\s+)?(?:run|verified|executed)|"
+                r"without\s+(?:firing|running|executing|verifying)|"
                 r"unverified|speculative|skipped|missing|would\s+(?:need|require)|failed|schema\s+mismatch)\b",
                 re.I,
             )
             claim_pats = (
-                re.compile(r"\b(?:verified|confirmed|computed|sealed|proved|calculated|simulated)\s+(?:by|via|from|in)\s+Organ[\s_]?(\d{2})(?!\d)", re.I),
-                re.compile(r"\bOrgan[\s_]?(\d{2})(?!\d)(?:_[A-Za-z0-9_]+)?(?:\s*\([^)\n]{0,40}\))?\s+(?:verified|confirmed|computed|returned|sealed|proved|calculated|simulated)\b", re.I),
-                re.compile(r"(?:^|\n)\s*(?:#{1,4}\s*|\d+\.\s*)?[^\n]{0,75}\((?:[^)\n]{0,30})?Organ[\s_]?(\d{2})(?!\d)(?:[_\s,][^)\n]{0,45})?\)", re.I),
+                re.compile(r"\b(?:verified|confirmed|computed|sealed|proved|calculated|simulated)\s+(?:(?:by|via|from|in)\s+)?Organ[\s_]?(\d{2,3})(?!\d)", re.I),
+                re.compile(r"\bOrgan[\s_]?(\d{2,3})(?!\d)(?:_[A-Za-z0-9_]+)?(?:\s*\([^)\n]{0,40}\))?\s+(?:verified|confirmed|computed|returned|sealed|proved|calculated|simulated)\b", re.I),
+                re.compile(r"(?:^|\n)\s*(?:#{1,4}\s*|\d+\.\s*)?[^\n]{0,75}\((?:[^)\n]{0,30})?Organ[\s_]?(\d{2,3})(?!\d)(?:[_\s,][^)\n]{0,45})?\)", re.I),
             )
             for p_idx, pat_u in enumerate(claim_pats):
                 for m_u in pat_u.finditer(txt):
@@ -940,12 +942,15 @@ class ProseClaimVerifier:
                     checked.append(rec_w)
                     contradictions.append(rec_w)
 
-        # 12. v64.1 Phantom Image / Sight Receipt Spoofing Guard (closes Turn-12 fake "Quality 0.877 / Sight confirms" bug!)
+        # 12. v64.1 + v66.0 Phantom Image / Sight Receipt Spoofing Guard (closes fake "Quality 0.877" & bare "finish" fabrications!)
         if executed_organs is not None:
             o69_ran = any("organ69" in str(eo).lower() or "imagine" in str(eo).lower() for eo in executed_organs)
             if not o69_ran:
                 phantom_hits = re.findall(
-                    r"(?:Done\.\s*Quality\s+0\.\d+|Quality\s+0\.\d+\s*,\s*prompt\s+match\s+0\.\d+|Sight\s+(?:confirms|sees)\s+[^.\n]{8,90})",
+                    r"(?:Done\.\s*Quality\s+0\.\d+|Quality\s+0\.\d+\s*,\s*prompt\s+match\s+0\.\d+|"
+                    r"Sight\s+(?:confirms|sees)\s+[^.\n]{8,90}|"
+                    r"(?:all|both|every)\s+(?:rendered|generated)\s+locally[^.\n]{0,60}(?:verified|ready|controls)|"
+                    r"here(?:'s|\s+is)\s+your\s+(?:fifth|sixth|seventh|eighth|ninth|tenth|final|next)\s+(?:and\s+final\s+)?(?:image|photo|picture|render))",
                     txt,
                     re.I,
                 )

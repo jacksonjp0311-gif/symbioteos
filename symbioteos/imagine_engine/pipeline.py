@@ -123,6 +123,7 @@ class ImagineEngine:
     ) -> None:
         self.registry = ModelRegistry(bin_dir=bin_dir, models_dir=models_dir)
         self.arbiter = ImagineGPUArbiter(self.registry, host=host, resident_port=resident_port)
+        self.host = self.arbiter.host
         self.semantic_critic = VisualSemanticCritic(models_dir=self.registry.models_dir)
         self.media_dir = Path(media_dir) if media_dir else (default_data_root() / "media" / "imagine")
         self.media_dir.mkdir(parents=True, exist_ok=True)
@@ -616,6 +617,9 @@ class ImagineEngine:
         bandit_override: str | None = None
         if bandit_rec and bandit_rec.get("active_override") and route_profile == "auto" and not req.get("pack_id"):
             bandit_override = str(bandit_rec.get("recommended_profile") or "") or None
+            # Keep multi-photo batches fast and predictable (no 58s leica or 4-particle fk_steer stalls per shot)
+            if req.get("batch_fast_apex") and bandit_override in ("fk_steer", "cascade", "leica", "fourier"):
+                bandit_override = "apex_2k" if has_neural_up else "turbo"
             # Keep fast exploration balanced: on battery avoid multi-pass 4x-particle FK unless requested
             if str(gov_now.get("profile", "")) == "BATTERY_ECO" and bandit_override in ("fk_steer", "cascade"):
                 bandit_override = "apex_2k" if has_neural_up else "turbo"
@@ -948,7 +952,7 @@ class ImagineEngine:
                     return
                 # v47.0 Sight-Guided Feynman-Kac-Flow: score top-2 candidate particles with Organ 70 Symbiote Sight
                 # when available so Boltzmann resampling incorporates true semantic prompt fidelity!
-                sight_scorer = getattr(self.host, "score_image_sight", None)
+                sight_scorer = getattr(self.arbiter.host, "score_image_sight", None)
                 if callable(sight_scorer) and req.get("fk_sight_guided", True) and len(particles) >= 2:
                     pre_ranked = sorted(particles, key=lambda x: float(x.get("gibbs_reward", 0.0)), reverse=True)
                     for cand in pre_ranked[:2]:

@@ -958,6 +958,7 @@ class Organ69ImagineStudio:
                         "prompt": shot["prompt"],
                         "aspect": shot.get("aspect") or req.get("aspect") or "1:1",
                         "route_profile": str(req.get("route_profile") or "auto"),
+                        "batch_fast_apex": True,
                         "use_director": False,  # Organ 98 already choreographed crisp zero-cliche cinematography!
                         "session_id": session_id,
                     }

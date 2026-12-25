@@ -249,3 +249,7 @@ def test_v66_manifests_arbiter_safety_and_alienware_hud_invariants() -> None:
     assert "/api/imagine/chat_batch_control" in im_js
     assert "apex_2k" in im_js and "apex_hero_2k" in im_js
     assert "onclick=" not in im_js.lower()
+
+    pipe_txt = Path("symbioteos/imagine_engine/pipeline.py").read_text(encoding="utf-8")
+    assert "self.host = self.arbiter.host" in pipe_txt
+    assert "batch_fast_apex" in pipe_txt

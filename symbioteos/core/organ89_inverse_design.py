@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -455,11 +456,21 @@ class Organ89InverseDesignLab:
                     req = obj
             except Exception:
                 pass
+        if not req:
+            dec = json.JSONDecoder()
+            for m_j in re.finditer(r"\{", txt):
+                try:
+                    obj, _ = dec.raw_decode(txt[m_j.start():])
+                    if isinstance(obj, dict):
+                        req = obj
+                        break
+                except Exception:
+                    continue
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
             if any(k in low for k in ("csl", "penrose", "decoher", "collapse", "nanoparticle")):
                 action = "decoherence_window"
-            elif any(k in low for k in ("paul", "mathieu", "ion trap", "rf voltage")):
+            elif any(k in low for k in ("paul", "mathieu", "ion trap", "rf voltage", "invert_trap")):
                 action = "invert_trap"
             elif any(k in low for k in ("cavity", "abcd", "mirror", "resonator")):
                 action = "invert_cavity"
@@ -469,12 +480,38 @@ class Organ89InverseDesignLab:
                 action = "fermi_scaling"
 
         if action in ("invert_trap", "paul_trap", "trap"):
+            def _pick_num(keys: tuple[str, ...], default: float) -> float:
+                for kk in keys:
+                    if kk in req and req[kk] is not None:
+                        return float(req[kk])
+                return default
+            rf_mhz = _pick_num(("rf_freq_mhz", "f_rf_mhz", "f_rf", "freq_mhz", "frequency_mhz", "f_mhz"), -1.0)
+            if rf_mhz <= 0.0:
+                rf_hz_alt = _pick_num(("rf_freq_hz", "f_rf_hz", "freq_hz"), -1.0)
+                if rf_hz_alt > 0.0:
+                    rf_mhz = rf_hz_alt / 1e6
+                else:
+                    m_f = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*mhz", low)
+                    rf_mhz = float(m_f.group(1)) if m_f else 1.0
+            r0_val = _pick_num(("r0_mm", "r0", "radius_mm"), -1.0)
+            if r0_val <= 0.0:
+                m_r0 = re.search(r"r0\s*[=:]?\s*([0-9]+(?:\.[0-9]+)?)\s*mm", low)
+                r0_val = float(m_r0.group(1)) if m_r0 else 5.0
+            mass_val = _pick_num(("mass_amu", "m_amu", "mass", "m"), -1.0)
+            if mass_val <= 0.0:
+                m_m = re.search(r"m(?:ass)?\s*[=:]?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:amu|da|u)\b", low)
+                mass_val = float(m_m.group(1)) if m_m else 60.0
+            q_val = _pick_num(("target_q", "q_target", "mathieu_q", "q"), -1.0)
+            if q_val <= 0.0:
+                m_q = re.search(r"q\s*[=:]?\s*([0-9]+(?:\.[0-9]+)?)", low)
+                q_val = float(m_q.group(1)) if m_q else 0.45
+            z_val = int(_pick_num(("charge_e", "z", "charge"), 1.0))
             res = self.invert_paul_trap(
-                charge_e=int(req.get("charge_e", 1)),
-                mass_amu=float(req.get("mass_amu", 60.0)),
-                rf_freq_mhz=float(req.get("rf_freq_mhz", req.get("f_rf_mhz", 1.0))),
-                r0_mm=float(req.get("r0_mm", 5.0)),
-                target_q=float(req.get("target_q", 0.45)),
+                charge_e=z_val,
+                mass_amu=mass_val,
+                rf_freq_mhz=rf_mhz,
+                r0_mm=r0_val,
+                target_q=q_val,
                 fixed_rf_voltage_v=req.get("fixed_rf_voltage_v"),
                 render_svg=bool(req.get("render_svg", True)),
             )

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -44,7 +45,97 @@ _BUCKINGHAM_PRESETS: dict[str, dict[str, list[int]]] = {
         "g": [0, 1, -2, 0, 0],
         "m": [1, 0, 0, 0, 0],
     },
+    "damped_oscillator": {
+        "m": [1, 0, 0, 0, 0],
+        "k": [1, 0, -2, 0, 0],
+        "c": [1, 0, -1, 0, 0],
+        "x": [0, 1, 0, 0, 0],
+        "t": [0, 0, 1, 0, 0],
+    },
 }
+
+# Standard SI dimension lookup [M, L, T, I, Theta] for common physics symbols
+_KNOWN_SYMBOL_DIMS: dict[str, list[int]] = {
+    "m": [1, 0, 0, 0, 0], "mass": [1, 0, 0, 0, 0],
+    "k": [1, 0, -2, 0, 0], "stiffness": [1, 0, -2, 0, 0], "k_spring": [1, 0, -2, 0, 0],
+    "c": [1, 0, -1, 0, 0], "damping": [1, 0, -1, 0, 0], "b": [1, 0, -1, 0, 0], "gamma_damp": [1, 0, -1, 0, 0],
+    "x": [0, 1, 0, 0, 0], "x0": [0, 1, 0, 0, 0], "x_0": [0, 1, 0, 0, 0],
+    "L": [0, 1, 0, 0, 0], "l": [0, 1, 0, 0, 0], "r": [0, 1, 0, 0, 0], "r0": [0, 1, 0, 0, 0], "d": [0, 1, 0, 0, 0], "R": [0, 1, 0, 0, 0],
+    "t": [0, 0, 1, 0, 0], "time": [0, 0, 1, 0, 0], "tau": [0, 0, 1, 0, 0], "period": [0, 0, 1, 0, 0], "period_T": [0, 0, 1, 0, 0],
+    "omega": [0, 0, -1, 0, 0], "f": [0, 0, -1, 0, 0], "freq": [0, 0, -1, 0, 0],
+    "v": [0, 1, -1, 0, 0], "u": [0, 1, -1, 0, 0], "c_light": [0, 1, -1, 0, 0],
+    "a": [0, 1, -2, 0, 0], "g": [0, 1, -2, 0, 0],
+    "F": [1, 1, -2, 0, 0], "F_drag": [1, 1, -2, 0, 0], "force": [1, 1, -2, 0, 0],
+    "P": [1, -1, -2, 0, 0], "pressure": [1, -1, -2, 0, 0],
+    "E": [1, 2, -2, 0, 0], "energy": [1, 2, -2, 0, 0],
+    "power": [1, 2, -3, 0, 0],
+    "rho": [1, -3, 0, 0, 0], "density": [1, -3, 0, 0, 0],
+    "mu": [1, -1, -1, 0, 0], "viscosity": [1, -1, -1, 0, 0],
+    "nu": [0, 2, -1, 0, 0], "D": [0, 2, -1, 0, 0],
+    "T": [0, 0, 0, 0, 1], "temp": [0, 0, 0, 0, 1], "k_B": [1, 2, -2, 0, -1],
+    "q": [0, 0, 1, 1, 0], "q_charge": [0, 0, 1, 1, 0],
+    "I": [0, 0, 0, 1, 0],
+    "V": [1, 2, -3, -1, 0], "V_rf": [1, 2, -3, -1, 0],
+    "B": [1, 0, -2, -1, 0],
+    "hbar": [1, 2, -1, 0, 0], "h": [1, 2, -1, 0, 0],
+    "G": [-1, 3, -2, 0, 0],
+    "sigma": [1, 0, -2, 0, 0],
+}
+
+
+def _parse_dim_spec(val: Any) -> list[int] | None:
+    """Parse [M,L,T,I,Theta] list/tuple or dimension string like 'M*T^-2' or 'M L^-1 T^-1'."""
+    if isinstance(val, (list, tuple)) and len(val) >= 1:
+        try:
+            vec = [int(x) for x in val]
+            return vec + [0] * max(0, 5 - len(vec))
+        except Exception:
+            return None
+    if isinstance(val, dict):
+        keys_map = {"M": 0, "L": 1, "T": 2, "I": 3, "Theta": 4, "K": 4, "theta": 4}
+        vec = [0, 0, 0, 0, 0]
+        matched = False
+        for dk, dv in val.items():
+            if dk in keys_map:
+                vec[keys_map[dk]] = int(dv)
+                matched = True
+        return vec if matched else None
+    if isinstance(val, str) and val.strip():
+        s = val.strip().replace("**", "^").replace("·", " ").replace("*", " ")
+        # Support slash divisor: 'M L / T^2'
+        num_part, den_part = (s.split("/", 1) + [""])[:2]
+        vec = [0, 0, 0, 0, 0]
+        idx_map = {"M": 0, "L": 1, "T": 2, "I": 3, "THETA": 4, "K": 4}
+        matched = False
+        for sign, part in ((1, num_part), (-1, den_part)):
+            for m_tok in re.finditer(r"\b(Theta|THETA|M|L|T|I|K)(?:\^?([+-]?\d+))?", part):
+                sym = m_tok.group(1).upper()
+                exp = int(m_tok.group(2)) if m_tok.group(2) else 1
+                vec[idx_map[sym]] += sign * exp
+                matched = True
+        return vec if matched else None
+    return None
+
+
+def _extract_first_json_obj(txt: str) -> dict[str, Any]:
+    """Extract first valid JSON object from either pure JSON or prose with embedded {...}."""
+    s = txt.strip()
+    if s.startswith("{"):
+        try:
+            obj = json.loads(s)
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+    dec = json.JSONDecoder()
+    for m in re.finditer(r"\{", s):
+        try:
+            obj, _ = dec.raw_decode(s[m.start():])
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            continue
+    return {}
 
 
 class Organ94SymbolicDiscovery:
@@ -71,17 +162,57 @@ class Organ94SymbolicDiscovery:
     def solve_buckingham_pi(
         self,
         *,
-        variables: dict[str, list[int]] | None = None,
-        preset: str = "fluid_drag",
+        variables: Any = None,
+        preset: str = "",
     ) -> dict[str, Any]:
         """Exact SymPy nullspace computation of dimensionless Buckingham-Pi groups."""
         t0 = time.perf_counter()
         self.calls_total += 1
         import sympy as sp
 
-        if isinstance(variables, dict) and len(variables) >= 2:
-            vmap = {str(k): [int(x) for x in v] for k, v in variables.items() if isinstance(v, (list, tuple))}
-            src = "custom"
+        vmap: dict[str, list[int]] = {}
+        src = "custom"
+        unknown_syms: list[str] = []
+
+        if variables is not None:
+            if isinstance(variables, dict):
+                for k, v in variables.items():
+                    ks = str(k).strip()
+                    dv = _parse_dim_spec(v)
+                    if dv is not None:
+                        vmap[ks] = dv
+                    elif ks in _KNOWN_SYMBOL_DIMS:
+                        vmap[ks] = list(_KNOWN_SYMBOL_DIMS[ks])
+                    else:
+                        unknown_syms.append(ks)
+            elif isinstance(variables, (list, tuple)):
+                for item in variables:
+                    if isinstance(item, dict):
+                        ks = str(item.get("name") or item.get("symbol") or item.get("var") or "").strip()
+                        raw_d = item.get("dims") if "dims" in item else (item.get("dimensions") if "dimensions" in item else item.get("dim"))
+                        dv = _parse_dim_spec(raw_d) if raw_d is not None else None
+                        if ks and dv is not None:
+                            vmap[ks] = dv
+                        elif ks and ks in _KNOWN_SYMBOL_DIMS:
+                            vmap[ks] = list(_KNOWN_SYMBOL_DIMS[ks])
+                        elif ks:
+                            unknown_syms.append(ks)
+                    elif isinstance(item, str):
+                        ks = item.strip()
+                        if ks in _KNOWN_SYMBOL_DIMS:
+                            vmap[ks] = list(_KNOWN_SYMBOL_DIMS[ks])
+                        elif ks:
+                            unknown_syms.append(ks)
+            if unknown_syms:
+                return {
+                    "ok": False,
+                    "error": f"Unknown SI dimensions for custom variable(s) {unknown_syms}. Pass variables as a dict mapping each name to [M,L,T,I,Theta] or a dimension string like 'M*T^-2'.",
+                }
+            if len(vmap) < 2:
+                return {
+                    "ok": False,
+                    "error": "Custom buckingham_pi requires at least 2 valid variables with SI dimensions [M,L,T,I,Theta].",
+                }
         else:
             pk = str(preset or "fluid_drag").strip().lower()
             if pk not in _BUCKINGHAM_PRESETS:
@@ -123,11 +254,12 @@ class Organ94SymbolicDiscovery:
             "ok": True,
             "action": "buckingham_pi",
             "preset": src,
+            "variables_used": vmap,
             "n_variables": len(names),
             "dimensional_rank": rank,
             "n_pi_groups": len(pi_groups),
             "pi_groups": pi_groups,
-            "model_assumptions": "Exact Buckingham-Pi theorem via SymPy rational matrix nullspace (dimensionless verification D*v = 0)",
+            "model_assumptions": "Exact Buckingham-Pi theorem via SymPy rational matrix nullspace over SI basis [M,L,T,I,Theta] (D*v = 0)",
             "elapsed_ms": ms,
             "gpu_vram_mb": 0.0,
         }
@@ -296,20 +428,35 @@ class Organ94SymbolicDiscovery:
             sn = self.status_snapshot()
             val = f"ready={sn['ready']} | calls={sn['calls_total']} | actions={','.join(sn['actions'])} | vram=0.0MB"
             return {"organ": "Organ94_SymbolicDiscovery", "verifier_status": "EXACT_VERIFIED", "exact_value": val, "summary": f"Organ 94 Symbolic Governing-Law & Dimensional Discovery Lab (0.0 MB VRAM): {val}.", "organ94_status": sn}
-        req: dict[str, Any] = {}
-        if txt.startswith("{"):
-            try:
-                obj = json.loads(txt)
-                if isinstance(obj, dict):
-                    req = obj
-            except Exception:
-                pass
+        req: dict[str, Any] = _extract_first_json_obj(txt)
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            action = "discover_law" if any(k in req for k in ("x_data", "y_data", "t_data")) or any(k in low for k in ("sindy", "power_law", "discover")) else "buckingham_pi"
+            action = "discover_law" if any(k in req for k in ("x_data", "y_data", "t_data")) or any(k in low for k in ("sindy", "power_law", "discover_law")) else "buckingham_pi"
 
         if action in ("buckingham_pi", "buckingham", "dimensional", "pi_groups"):
-            res = self.solve_buckingham_pi(variables=req.get("variables"), preset=str(req.get("preset", "fluid_drag")))
+            raw_vars = None
+            for vk in ("variables", "vars", "dimensions", "symbols", "params"):
+                if vk in req and req[vk] is not None:
+                    raw_vars = req[vk]
+                    break
+            preset_val = str(req.get("preset") or "").strip().lower()
+            if raw_vars is None and not preset_val:
+                # Extract bracketed symbol list like [m, k, c, x, t] from natural prompt
+                m_br = re.search(r"\[([A-Za-z0-9_,\s]+)\]", txt)
+                if m_br:
+                    cand_syms = [s.strip() for s in m_br.group(1).split(",") if s.strip()]
+                    if len(cand_syms) >= 2 and all(s in _KNOWN_SYMBOL_DIMS for s in cand_syms):
+                        raw_vars = cand_syms
+            if raw_vars is None and not preset_val:
+                if "damped" in low or "oscillator" in low or "harmonic" in low:
+                    preset_val = "damped_oscillator"
+                elif "paul" in low or "trap" in low or "mathieu" in low:
+                    preset_val = "paul_trap"
+                elif "pendulum" in low:
+                    preset_val = "pendulum"
+                else:
+                    preset_val = "fluid_drag"
+            res = self.solve_buckingham_pi(variables=raw_vars, preset=preset_val)
         elif action in ("discover_law", "sindy", "ode_sindy", "power_law", "regression_law"):
             md = str(req.get("law_mode") or (action if action in ("ode_sindy", "power_law") else ("ode_sindy" if "t_data" in req else "power_law")))
             res = self.discover_governing_law(

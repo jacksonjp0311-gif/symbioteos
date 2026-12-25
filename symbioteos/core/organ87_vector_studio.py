@@ -828,11 +828,32 @@ class Organ87VectorStudio:
                     req = obj
             except Exception:
                 pass
+        if not req:
+            # Extract first embedded JSON object if raw_body is natural prose with {...}
+            dec = json.JSONDecoder()
+            for m_j in re.finditer(r"\{", txt):
+                try:
+                    obj, _ = dec.raw_decode(txt[m_j.start():])
+                    if isinstance(obj, dict):
+                        req = obj
+                        break
+                except Exception:
+                    continue
 
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
             if "series" in req:
                 action = "plot"
+            elif any(k in low for k in ("physics_anim", "wavepacket_tunneling", "paul_trap_orbit", "hodgkin_huxley_pulse", "animated", "smil")):
+                action = "physics_anim"
+            elif any(k in low for k in ("hybrid_plate", "hybrid plate", "photorealistic")):
+                action = "hybrid_plate"
+            elif any(k in low for k in ("nanostructure", "mems_casimir", "cnt_cage", "quantum_dot", "transmon_chip")):
+                action = "nanostructure"
+            elif "grid_feasible" in req or "phase_map" in low:
+                action = "phase_map"
+            elif "comparison_matrix" in low or ("candidates" in req and "metrics" in req):
+                action = "comparison_matrix"
             else:
                 action = "schematic"
 
@@ -858,9 +879,21 @@ class Organ87VectorStudio:
                 subtitle=str(req.get("subtitle") or ""),
             )
         elif action in ("nanostructure", "nano", "cross_section"):
+            raw_preset = str(req.get("preset") or req.get("kind") or req.get("template") or req.get("structure") or req.get("type") or "").strip().lower()
+            ttl_str = str(req.get("title") or "")
+            hint = f"{raw_preset} {ttl_str.lower()} {low}"
+            if not raw_preset:
+                if any(k in hint for k in ("mems", "casimir", "actuator", "stiction")):
+                    raw_preset = "mems_casimir"
+                elif any(k in hint for k in ("quantum_dot", "quantum dot", "brus", "core-shell")):
+                    raw_preset = "quantum_dot"
+                elif any(k in hint for k in ("transmon", "qubit", "josephson", "qec")):
+                    raw_preset = "transmon_chip"
+                else:
+                    raw_preset = "cnt_cage"
             res = self.render_nanostructure(
-                preset=str(req.get("preset") or "cnt_cage"),
-                title=str(req.get("title") or ""),
+                preset=raw_preset,
+                title=ttl_str,
                 annotations=req.get("annotations") or req.get("notes"),
             )
         elif action in ("comparison_matrix", "scorecard", "pareto_matrix"):
@@ -870,9 +903,19 @@ class Organ87VectorStudio:
                 metrics=req.get("metrics") or [],
             )
         elif action in ("physics_anim", "animation", "animate_physics"):
+            raw_anim = str(req.get("preset") or req.get("kind") or req.get("template") or req.get("type") or "").strip().lower()
+            ttl_str = str(req.get("title") or "")
+            hint = f"{raw_anim} {ttl_str.lower()} {low}"
+            if not raw_anim:
+                if any(k in hint for k in ("tunnel", "wavepacket", "barrier", "quantum")):
+                    raw_anim = "wavepacket_tunneling"
+                elif any(k in hint for k in ("hodgkin", "huxley", "neuron", "spike", "action potential")):
+                    raw_anim = "hodgkin_huxley_pulse"
+                else:
+                    raw_anim = "paul_trap_orbit"
             res = self.render_physics_animation(
-                preset=str(req.get("preset") or "paul_trap_orbit"),
-                title=str(req.get("title") or ""),
+                preset=raw_anim,
+                title=ttl_str,
             )
         elif action in ("hybrid_plate", "hybrid", "composite"):
             res = self.render_hybrid_plate(
@@ -918,13 +961,15 @@ class Organ87VectorStudio:
             }
 
         vis = res["visual"]
-        val = f"{res['mode']} | {res['title'][:48]} | SHA:{vis['sha256'][:10]} | {res['elapsed_ms']}ms"
+        preset_note = f", template={res['preset']}" if res.get("preset") else ""
+        fname_note = f", file={vis.get('filename', '')}" if vis.get("filename") else ""
+        val = f"{res['mode']}{preset_note} | {res['title'][:44]} | SHA:{vis['sha256'][:10]} | {res['elapsed_ms']}ms"
         return {
             "organ": "Organ87_VectorStudio",
             "verifier_status": "EXACT_VERIFIED",
             "exact_value": val,
             "summary": (
-                f"Organ 87 Vector Studio rendered crisp SVG `{res['title']}` ({res['mode']}, "
+                f"Organ 87 Vector Studio rendered crisp SVG `{res['title']}` ({res['mode']}{preset_note}{fname_note}, "
                 f"{res['elapsed_ms']}ms, 0.0 MB VRAM, SHA {vis['sha256'][:12]}, exact typography with zero AI text distortion)."
             ),
             "visual": vis,

@@ -761,6 +761,69 @@ class ProseClaimVerifier:
                             if not s_ok:
                                 contradictions.append(rec_s)
 
+        # 7. v55.0 Intra-reply decomposition/reaction energy self-contradiction guard (e.g. ~250 kJ/mol vs ~1570 kJ/mol)
+        kj_vals: list[float] = []
+        for m_kj in re.finditer(
+            r"(?:releas(?:es|ing|ed)|decompos(?:es|ing|ition)|exothermic|enthalpy|energy)[^.\n]{0,48}?(?:~|approx\.?|roughly\s+)?(\d{2,5}(?:\.\d+)?)\s*kJ/mol"
+            r"|(?:~|approx\.?|roughly\s+)?(\d{2,5}(?:\.\d+)?)\s*kJ/mol\s*(?:released|of\s+energy)",
+            txt,
+            re.I,
+        ):
+            val_s = m_kj.group(1) or m_kj.group(2)
+            if val_s:
+                try:
+                    v_kj = float(val_s)
+                    if v_kj >= 20.0:
+                        kj_vals.append(v_kj)
+                except Exception:
+                    pass
+        if len(kj_vals) >= 2:
+            lo_e, hi_e = min(kj_vals), max(kj_vals)
+            if hi_e / max(lo_e, 1e-6) >= 2.0:
+                rec_e = {
+                    "kind": "ENERGY_SELF_CONTRADICTION",
+                    "claim": f"{lo_e:g} kJ/mol vs {hi_e:g} kJ/mol",
+                    "ok": False,
+                    "detail": (
+                        f"Self-contradictory reaction/decomposition energy in the same reply: "
+                        f"quoted both {lo_e:g} kJ/mol and {hi_e:g} kJ/mol ({hi_e / lo_e:.1f}x discrepancy). "
+                        "Verify exact thermochemistry via Organ73_ChemLab."
+                    ),
+                }
+                checked.append(rec_e)
+                contradictions.append(rec_e)
+
+        # 8. v55.0 Isotope mass-filter m/z consistency guard (e.g. 15N2 / 15N4 paired with m/z = 56 instead of 60!)
+        if re.search(r"(?:\b15N(?:2|4|₂|₄)|¹⁵N(?:2|4|₂|₄))", txt) and re.search(r"\bm/z\s*(?:=|of|at|to)?\s*56\b", txt, re.I):
+            rec_iso = {
+                "kind": "ISOTOPE_MZ_CONTRADICTION",
+                "claim": "15N4 with m/z = 56",
+                "ok": False,
+                "detail": (
+                    "Isotope mass mismatch: isotopically pure 15N4+ has nominal m/z = 60 (exact 59.9999 Da), "
+                    "NOT m/z = 56 (which corresponds to 14N4+)."
+                ),
+            }
+            checked.append(rec_iso)
+            contradictions.append(rec_iso)
+
+        # 9. v55.0 Neutral-species-in-EM-ion-trap physics guard
+        low_txt = txt.lower()
+        has_em_trap = bool(re.search(r"\b(?:quadrupole\s+mass\s+filter|paul\s+trap|penning\s+trap|electrostatic\s+octupole)\b", low_txt))
+        claims_neutral_trapped = bool(re.search(r"\b(?:neutral\s+n4|neutral\s+molecules?\b[^.\n]{0,40}\b(?:quadrupole|paul\s+trap)|uncharged\s+(?:droplets?|molecules?)\b[^.\n]{0,40}\btrap)\b", low_txt))
+        if has_em_trap and claims_neutral_trapped:
+            rec_em = {
+                "kind": "EM_TRAP_NEUTRAL_VIOLATION",
+                "claim": "Neutral species confined/filtered in EM ion trap",
+                "ok": False,
+                "detail": (
+                    "Electromagnetic physics violation: quadrupole mass filters and Paul/Penning traps act ONLY on "
+                    "charged ions (q != 0). Neutral molecules/droplets require ionization prior to mass selection or EM trapping."
+                ),
+            }
+            checked.append(rec_em)
+            contradictions.append(rec_em)
+
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         correction_note = ""
         if contradictions:

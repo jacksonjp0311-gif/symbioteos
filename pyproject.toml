@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "50.0.0"
-description = "SymbioteOS v50.0: The Polymath Discovery Engine (Organs 73-78 Exact Chemistry/Biology/Quantum/Formal-Logic-Code-Physics/Causal-Game-Theory/Falsification-Isomorphism Kernels, Organ 72 v4 Scientific AlphaEvolve, Organ 70 v3 PBD-CoL Forensics & Vision-to-Science, Organ 69 Anatomy-Locked Photonics)."
+version = "55.0.0"
+description = "SymbioteOS v55.0: The Polymath Scientific Organ Mesh (Organs 51 v2, 69-70, 72-88 across Math/Calc/Trig, Stats, Sacred Geometry, Cymatics, Chemistry v2, Deep Genetics v2, Deep Quantum v2, Physics/Apparatus Auditor, Signals/Control, Optics/Lasers, Astrophysics, Materials, Vector Blueprint Studio, and Computational Neuroscience)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

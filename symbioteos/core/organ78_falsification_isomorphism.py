@@ -149,7 +149,179 @@ ISOMORPHISM_ATLAS: tuple[dict[str, Any], ...] = (
         "target_organs": ["Organ77_CausalStrategy", "Organ70_SymbioteSight", "Organ78_FalsificationIsomorphism"],
         "keywords": ("bayes", "bayesian", "information gain", "kl", "foveal", "eig", "experiment", "uncertainty", "posterior", "active inference"),
     },
+    {
+        "id": "iso_helmholtz_cymatics_orbitals_connectome",
+        "name": "Cymatic Helmholtz Eigenmodes <-> Quantum Atomic Orbitals <-> Brain Connectome Harmonics <-> Phononic Bandgaps",
+        "domains": ["CYMATICS", "QUANTUM", "NEUROSCIENCE", "MATERIALS"],
+        "shared_invariant": "Laplacian operator eigenfunctions (-Delta psi = lambda psi) generate discrete standing-wave nodal structures across plates, spheres (Y_l^m), crystal lattices, and brain connectome graphs.",
+        "mappings": {
+            "Cymatics": "Organ 51 v2 square Chladni & 3D spherical harmonic Y_l^m nodal patterns",
+            "Quantum": "Organ 75 v2 hydrogenic orbitals psi_{n,l,m} sharing exact angular Y_l^m eigenmodes",
+            "Neuroscience": "Organ 88 structural connectome graph Laplacian eigenmodes (connectome harmonics)",
+            "Materials": "Organ 86 phononic/electronic Bloch standing waves and Brillouin bandgaps",
+        },
+        "target_organs": ["Organ51_Cymatics", "Organ75_QuantumLab", "Organ88_NeuroLab", "Organ86_MaterialsLab"],
+        "keywords": ("cymatics", "chladni", "spherical harmonic", "orbital", "connectome", "harmonic", "laplacian", "eigenmode", "standing wave", "phonon", "bandgap"),
+    },
+    {
+        "id": "iso_coxeter_symmetry_crystal_noether",
+        "name": "Polyhedral Point Groups (Sacred Geometry) <-> Crystallography & VSEPR <-> Noether Conservation Laws",
+        "domains": ["GEOMETRY", "CHEMISTRY", "PHYSICS", "MATERIALS"],
+        "shared_invariant": "Continuous and discrete symmetry groups (T_d, O_h, I_h, SO(3)) strictly dictate allowed packing geometries, molecular degeneracies, and conserved physical quantities.",
+        "mappings": {
+            "SacredGeometry": "Organ 81 Platonic/Archimedean/4D polytopes & exact point-group orders",
+            "Chemistry": "Organ 73 v2 BCC/FCC/HCP/Diamond crystallography & tetrahedral Td molecular cages",
+            "Physics": "Organ 82 Euler-Lagrange symmetries generating conserved momenta and energy",
+        },
+        "target_organs": ["Organ81_SacredGeometry", "Organ73_ChemLab", "Organ82_PhysicsLab"],
+        "keywords": ("symmetry", "platonic", "polyhedron", "sacred geometry", "point group", "crystal", "lattice", "noether", "conservation", "tetrahedron", "dodecahedron"),
+    },
+    {
+        "id": "iso_grn_toggle_wilson_cowan_hopf",
+        "name": "Genetic Toggle/Repressilator GRNs <-> Wilson-Cowan Neural Oscillators <-> Nonlinear Control Bifurcations",
+        "domains": ["GENETICS", "NEUROSCIENCE", "CONTROL"],
+        "shared_invariant": "Delayed or cooperative sigmoidal/Hill negative-feedback loops cross Hopf bifurcations into sustained limit-cycle oscillations, while mutual inhibition yields bistable memory switches.",
+        "mappings": {
+            "Genetics": "Organ 74 v2 Hill-function toggle switch (bistability) & repressilator (oscillator)",
+            "Neuroscience": "Organ 88 Wilson-Cowan excitatory-inhibitory neural population limit cycles",
+            "Control": "Organ 83 feedback poles, Nyquist margins, and nonlinear bifurcations",
+        },
+        "target_organs": ["Organ74_BioEngine", "Organ88_NeuroLab", "Organ83_SignalsControl"],
+        "keywords": ("repressilator", "toggle switch", "grn", "gene regulatory", "wilson-cowan", "oscillation", "hopf", "bifurcation", "feedback", "bistable", "limit cycle"),
+    },
+    {
+        "id": "iso_stdp_hopfield_ising_sleep",
+        "name": "STDP & Hopfield Neural Attractors <-> Spin-Glass Ising Hamiltonians <-> CORTEX Sleep Memory",
+        "domains": ["NEUROSCIENCE", "QUANTUM", "AI_SYSTEMS"],
+        "shared_invariant": "Symmetric synaptic couplings define a Lyapunov energy landscape E = -0.5 sum J_ij s_i s_j whose local minima store retrievable associative memories.",
+        "mappings": {
+            "Neuroscience": "Organ 88 STDP weight updates and Hopfield pattern recall with monotone energy descent",
+            "Quantum": "Organ 75 Transverse-Field Ising spin-glass ground states",
+            "CORTEX": "Organ 56 / CORTEX continual sleep consolidation preserving orthogonal memory basins",
+        },
+        "target_organs": ["Organ88_NeuroLab", "Organ75_QuantumLab", "Organ56_SleepConsolidation"],
+        "keywords": ("hopfield", "stdp", "attractor", "associative memory", "ising", "spin glass", "sleep", "plasticity", "lyapunov", "hebbian"),
+    },
+    {
+        "id": "iso_bode_poles_quantum_resonances_cavity",
+        "name": "Control Theory Poles <-> Quantum Scattering Resonances <-> Optical Cavity Stability",
+        "domains": ["CONTROL", "QUANTUM", "OPTICS"],
+        "shared_invariant": "Complex transfer-function poles and round-trip ABCD matrix eigenvalues govern stability, resonance peaks, and exponential decay across circuits, cavities, and quantum wells.",
+        "mappings": {
+            "Control": "Organ 83 left-half-plane poles and Bode phase margin",
+            "Quantum": "Organ 75 v2 resonant barrier transmission peaks T(E) = 1",
+            "Optics": "Organ 84 ABCD laser resonator stability 0 < g1*g2 < 1",
+        },
+        "target_organs": ["Organ83_SignalsControl", "Organ75_QuantumLab", "Organ84_OpticsPhotonics"],
+        "keywords": ("pole", "bode", "resonance", "cavity", "abcd", "stability", "laser", "scattering", "transmission"),
+    },
+    {
+        "id": "iso_hwe_detailed_balance_boltzmann",
+        "name": "Hardy-Weinberg Genetic Equilibrium <-> Chemical Detailed Balance <-> Statistical Equilibrium",
+        "domains": ["GENETICS", "CHEMISTRY", "STATISTICS"],
+        "shared_invariant": "Under random mixing without external drift or selection flux, genotype/state distributions converge in one or few steps to invariant product measures testable via chi-square.",
+        "mappings": {
+            "Genetics": "Organ 74 v2 Hardy-Weinberg p^2 : 2pq : q^2 invariance and selection perturbation",
+            "Chemistry": "Organ 73 Gibbs free-energy equilibrium K_eq = exp(-dG / RT)",
+            "Statistics": "Organ 80 exact chi-square goodness-of-fit and Bayesian model comparison",
+        },
+        "target_organs": ["Organ74_BioEngine", "Organ73_ChemLab", "Organ80_StatsLab"],
+        "keywords": ("hardy-weinberg", "hwe", "equilibrium", "detailed balance", "chi-square", "allele", "selection", "gibbs"),
+    },
+    {
+        "id": "iso_penrose_quasicrystal_phyllotaxis",
+        "name": "Penrose Aperiodic Tiling <-> Golden-Angle Botanical Phyllotaxis <-> 5-Fold Quasicrystal Diffraction",
+        "domains": ["GEOMETRY", "BIOLOGY", "OPTICS", "MATERIALS"],
+        "shared_invariant": "Irrational golden-ratio rotation (phi = (1+sqrt(5))/2) minimizes resonant overlap, creating optimal non-periodic packing and sharp 5-fold diffraction peaks.",
+        "mappings": {
+            "SacredGeometry": "Organ 81 golden-angle phyllotaxis and Penrose Robinson-triangle deflation",
+            "Optics": "Organ 84 Fraunhofer far-field diffraction patterns",
+            "Materials": "Organ 86 aperiodic solid-state crystal symmetry",
+        },
+        "target_organs": ["Organ81_SacredGeometry", "Organ84_OpticsPhotonics", "Organ86_MaterialsLab"],
+        "keywords": ("penrose", "quasicrystal", "golden ratio", "phi", "phyllotaxis", "fibonacci", "aperiodic", "diffraction"),
+    },
+    {
+        "id": "iso_rall_cable_heat_diffusion",
+        "name": "Rall Dendritic Cable Attenuation <-> Heat & Mass Diffusion <-> Ornstein-Uhlenbeck Decay",
+        "domains": ["NEUROSCIENCE", "PHYSICS", "MATH"],
+        "shared_invariant": "Parabolic diffusion PDE (tau * du/dt = lambda^2 * d^2u/dx^2 - u) dictates exponential spatial decay with characteristic length constant lambda.",
+        "mappings": {
+            "Neuroscience": "Organ 88 Rall dendritic cable length constant lambda and membrane tau_m",
+            "Math": "Organ 79 symbolic PDE/Laplace solutions",
+            "Physics": "Organ 82 continuum transport and thermal conduction",
+        },
+        "target_organs": ["Organ88_NeuroLab", "Organ79_MathAnalysis", "Organ82_PhysicsLab"],
+        "keywords": ("cable", "dendrite", "diffusion", "attenuation", "length constant", "heat equation", "parabolic"),
+    },
+    {
+        "id": "iso_kuramoto_laser_josephson",
+        "name": "Kuramoto Neural Synchrony <-> Optical Phase Locking <-> Josephson Superconducting Arrays",
+        "domains": ["NEUROSCIENCE", "OPTICS", "MATERIALS"],
+        "shared_invariant": "Weakly coupled nonlinear phase oscillators undergo a sharp second-order synchronization phase transition above critical coupling K_c.",
+        "mappings": {
+            "Neuroscience": "Organ 88 Kuramoto neural population order parameter R(t)",
+            "Materials": "Organ 86 BCS superconducting macroscopic phase coherence",
+            "Optics": "Organ 84 phase-locked laser arrays",
+        },
+        "target_organs": ["Organ88_NeuroLab", "Organ86_MaterialsLab", "Organ84_OpticsPhotonics"],
+        "keywords": ("kuramoto", "synchrony", "phase locking", "superconduct", "bcs", "coherence", "oscillator", "order parameter"),
+    },
+    {
+        "id": "iso_kepler_coulomb_inverse_square",
+        "name": "Keplerian Orbital Mechanics <-> Hydrogenic Coulomb Atom <-> Inverse-Square Central Fields",
+        "domains": ["ASTROPHYSICS", "QUANTUM", "PHYSICS"],
+        "shared_invariant": "1/r potentials preserve both angular momentum and the Laplace-Runge-Lenz vector, yielding closed elliptical orbits classically and n^2 accidental degeneracy quantum-mechanically.",
+        "mappings": {
+            "Astrophysics": "Organ 85 Kepler orbits, Hohmann transfers, and escape velocity",
+            "Quantum": "Organ 75 v2 hydrogenic energy levels E_n = -13.6 Z^2 / n^2 eV",
+            "Physics": "Organ 82 Kepler radial Euler-Lagrange effective potential",
+        },
+        "target_organs": ["Organ85_Astrophysics", "Organ75_QuantumLab", "Organ82_PhysicsLab"],
+        "keywords": ("kepler", "orbit", "hohmann", "coulomb", "hydrogen", "inverse square", "central force", "gravity"),
+    },
+    {
+        "id": "iso_wkb_tunneling_evanescent_hedm",
+        "name": "Quantum Barrier Tunneling <-> Evanescent Optical Coupling <-> Cryogenic HEDM Metastability",
+        "domains": ["QUANTUM", "OPTICS", "CHEMISTRY"],
+        "shared_invariant": "Exponentially decaying evanescent waves exp(-kappa*L) across classically forbidden barriers govern both quantum decay rates and frustrated optical reflection.",
+        "mappings": {
+            "Quantum": "Organ 75 v2 exact rectangular & double-well tunneling transmission T(E)",
+            "Chemistry": "Organ 73 v2 cryogenic metastable lifetimes (e.g. Td-N4 at 0.37 K)",
+            "Optics": "Organ 84 evanescent wave & thin-film coupling",
+        },
+        "target_organs": ["Organ75_QuantumLab", "Organ73_ChemLab", "Organ84_OpticsPhotonics"],
+        "keywords": ("tunneling", "wkb", "evanescent", "metastable", "cryogenic", "hedm", "barrier", "n4", "td-n4"),
+    },
 )
+
+
+def recommend_polymath_chain(query: str) -> dict[str, Any]:
+    """Recommend an ordered multi-organ autonomous verification pipeline for complex scientific queries."""
+    low = str(query or "").lower()
+    if any(k in low for k in ("apparatus", "trap", "cryostat", "synthesiz", "stabiliz", "n4", "td-n4", "mass filter", "ablation")):
+        return {
+            "chain_name": "Molecular_Apparatus_ClosedLoop_Audit",
+            "organs": ["Organ73_ChemLab", "Organ75_QuantumLab", "Organ76_FormalCodePhysics", "Organ82_PhysicsLab", "Organ87_VectorStudio"],
+            "rationale": "Verify molecule/isotope/enthalpy -> check quantum tunneling -> audit trap charge & m/z physics -> compute ion-optics Mathieu stability -> render crisp zero-garble SVG schematic.",
+        }
+    if any(k in low for k in ("cymatic", "chladni", "sacred geometry", "platonic", "spherical harmonic", "penrose", "phi")):
+        return {
+            "chain_name": "Symmetry_Wave_Quantum_Unity",
+            "organs": ["Organ81_SacredGeometry", "Organ51_Cymatics", "Organ75_QuantumLab", "Organ88_NeuroLab", "Organ78_FalsificationIsomorphism"],
+            "rationale": "Compute exact symmetry/polytope -> solve Helmholtz/Chladni/Y_l^m eigenmodes -> bridge to quantum orbitals & connectome harmonics.",
+        }
+    if any(k in low for k in ("hodgkin", "neuron", "stdp", "hopfield", "connectome", "genetic", "hardy-weinberg", "repressilator", "dn/ds")):
+        return {
+            "chain_name": "Genetics_Neuro_SystemsBio_Loop",
+            "organs": ["Organ74_BioEngine", "Organ88_NeuroLab", "Organ80_StatsLab", "Organ77_CausalStrategy", "Organ87_VectorStudio"],
+            "rationale": "Verify genetics/GRN dynamics -> simulate biophysical neural dynamics -> validate statistical/causal inference -> render SVG curves.",
+        }
+    return {
+        "chain_name": "General_Scientific_Verification",
+        "organs": ["Organ79_MathAnalysis", "Organ80_StatsLab", "Organ76_FormalCodePhysics", "Organ78_FalsificationIsomorphism"],
+        "rationale": "Verify exact math/calculus -> validate statistical bounds -> check formal logic & units -> consult exclusion memory.",
+    }
 
 
 class Organ78FalsificationIsomorphism:
@@ -346,6 +518,16 @@ class Organ78FalsificationIsomorphism:
                 "exact_value": f"SEALED {row['id']} ({row['domain']}) sha={row['entry_hash'][:12]}",
                 "summary": f"Organ 78 sealed Exclusion Theorem `{row['id']}` ({row['domain']}, hash `{row['entry_hash'][:12]}`): {row['avoidance_rule']}",
                 "exclusion_entry": row,
+            }
+
+        if action in ("chain", "pipeline", "orchestrate"):
+            ch = recommend_polymath_chain(str(req.get("query") or txt))
+            return {
+                "organ": "Organ78_FalsificationIsomorphism",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": f"{ch['chain_name']}: {' -> '.join(ch['organs'])}",
+                "summary": f"Organ 78 Autonomous Polymath Chain Planner: {ch['chain_name']} -> {ch['organs']}. {ch['rationale']}",
+                "chain_plan": ch,
             }
 
         if action == "isomorphism":

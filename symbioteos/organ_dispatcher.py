@@ -1347,10 +1347,12 @@ class OrganDispatcherMixin:
 
         def _bg_warmup() -> None:
             try:
+                from symbioteos.core.science_vault_seed import seed_science_vault_into_rag
                 self.xdna2_npu.ensure_aie2p_dpu_kernel()
                 self.xdna2_npu.ensure_bge_embedder(use_npu_vaip=False)
                 if len(self.organ65_rag.chunks) < 400:
                     self.organ65_rag.index_workspace(max_files=140, max_chunks_total=1100, chunks_per_file=16)
+                seed_science_vault_into_rag(self.organ65_rag)
                 # v42.0: On AC_TURBO only, silently pre-warm hot Vulkan sd-server for zero-cold-start Turn-1 visuals!
                 self.imagine_studio.imagine.arbiter.background_prewarm_if_ac()
             except Exception:
@@ -1525,7 +1527,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v51.2 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v55.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1548,7 +1550,7 @@ class OrganDispatcherMixin:
             "O75=QuantumLab (QuTiP exact Hilbert circuit/unitarity/Bell-CHSH/von Neumann entropy/Ising Hamiltonian/Lindblad T1+T2 + Bloch SVG, 0 MB VRAM), "
             "O76=FormalCodePhysics (Z3 SMT unsat-core logic/contract prover + Hypothesis/AST-Mutation code oracle + Pint dimensional firewall + PySINDy ODE discovery + Numba JIT, 0 MB VRAM), "
             "O77=CausalStrategy (NetworkX Pearl backdoor do-calculus/Simpson's Paradox DAG + Bayesian updater + Nashpy game equilibria + CVXPY convex optimizer + DAG SVG, 0 MB VRAM), "
-            "O78=Falsification & Cross-Domain Structural Isomorphism Engine (SHA-256 hash-chained Exclusion Memory + 7 Polymath Isomorphism Bridges, 0 MB VRAM), "
+            "O78=Falsification & Cross-Domain Structural Isomorphism Engine (SHA-256 hash-chained Exclusion Memory + 18 Polymath Isomorphism Bridges + Autonomous Chain Planner, 0 MB VRAM), "
             "O79=Math, Calculus, Trig & Exact Analysis Lab (SymPy/mpmath/SciPy symbolic diff/integrate/limit/series/Laplace/trig-prover/spherical/linalg/number-theory + SVG, 0 MB VRAM), "
             "O80=Statistics, Probability & Experimental Design Lab (SciPy/statsmodels hypothesis/FDR/power/HC3-OLS/Bayesian/bootstrap/permutation + SVG, 0 MB VRAM), "
             "O81=Sacred Geometry, Symmetry & Polyhedral Architecture Lab (exact phi/phyllotaxis, Platonic/Archimedean/4D polytopes, Flower of Life/Metatron/Sri Yantra/Penrose tiling + SVG, 0 MB VRAM), "
@@ -1640,12 +1642,12 @@ class OrganDispatcherMixin:
             hops = int(getattr(self, "hop_counter", 0))
             rag_c = len(getattr(getattr(self, "organ65_rag", None), "chunks", []) or [])
             return (
-                f"[GUARD v51.2 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
+                f"[GUARD v55.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
                 f"Sheaf=HARMONIC(H0={h1.get('h0_consensus', 1.0)}, E={ep}, W={sw}) | Wire=CALM | "
                 f"Merkle={hops}hops | RAG={rag_c}c | Respond warmly in plain human language; only discuss telemetry if asked.]"
             )
         return (
-            f"[SILENT EPISTEMIC GUARD (SymbioteOS v51.2): Register={reg_lbl} | Status={human_label} | "
+            f"[SILENT EPISTEMIC GUARD (SymbioteOS v55.0): Register={reg_lbl} | Status={human_label} | "
             f"Instinct={instinct_stance} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
             f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_verdict} | CalibratedConfidence={cal_p:.2f} | "
             f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "

@@ -184,14 +184,16 @@ def test_v51_2_cross_turn_provenance_version_sync_and_small_store_memory(tmp_pat
     assert bb.format_session_provenance(max_slots=3, max_turn_age=6) == ""
 
     # 2. Version sync across static prompt, guard, telemetry, and manifest (zero v40.0 drift)
+    import symbioteos
+    ver_mm = ".".join(symbioteos.__version__.split(".")[:2])
     toks = DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT)
     assert 200 <= toks <= 800, f"Static prompt exceeded 800 tokens: {toks}"
-    assert "SymbioteOS v51.2" in CORE_STATIC_SYSTEM_PROMPT
+    assert f"SymbioteOS v{ver_mm}" in CORE_STATIC_SYSTEM_PROMPT
     assert "RECENT SESSION VERIFIED RECEIPTS" in CORE_STATIC_SYSTEM_PROMPT
     disp_src = (REPO / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
     orch_src = (REPO / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
     assert "GUARD v40.0" not in disp_src and "SymbioteOS v40.0" not in disp_src
-    assert "GUARD v51.2 LIVE" in disp_src and "VERIFIED_SELF_MANIFEST_v51.2" in disp_src
+    assert f"GUARD v{ver_mm} LIVE" in disp_src and f"VERIFIED_SELF_MANIFEST_v{ver_mm}" in disp_src
     assert '"entire system"' in orch_src and '"did you invent"' in orch_src
     assert "format_session_provenance" in orch_src
 

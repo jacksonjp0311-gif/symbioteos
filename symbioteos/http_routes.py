@@ -1863,6 +1863,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 force_lp = bool(body.get("force_logprobs", False))
                 img_b64 = str(body.get("image_b64") or "").strip() or None
                 img_name = str(body.get("image_name") or "").strip()
+                peer_rev = bool(body.get("peer_review", False))
                 if not msg:
                     self._send_json(400, {"error": "Empty message"})
                     return
@@ -1881,6 +1882,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     force_logprobs=force_lp,
                     image_b64=img_b64,
                     image_name=img_name,
+                    peer_review=peer_rev,
                 ):
                     frame = f"event: {ev}\ndata: {json.dumps(payload)}\n\n".encode("utf-8")
                     self.wfile.write(frame)

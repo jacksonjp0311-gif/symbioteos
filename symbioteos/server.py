@@ -235,6 +235,7 @@ from symbioteos.core.organ90_nanotech_lab import Organ90NanoTechLab
 from symbioteos.core.organ91_frontier_tech import Organ91FrontierTechLab
 from symbioteos.core.organ93_field_pde import Organ93FieldPDE
 from symbioteos.core.organ94_symbolic_discovery import Organ94SymbolicDiscovery
+from symbioteos.core.organ95_autonomous_discovery import Organ95AutonomousDiscoveryLoop
 from symbioteos.core.organ_lifecycle_v38 import DormantOnDemandLifecycleManager
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
@@ -445,6 +446,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.organ91_frontier = Organ91FrontierTechLab(media_dir=MEDIA_DIR)
         self.organ93_field_pde = Organ93FieldPDE(media_dir=MEDIA_DIR)
         self.organ94_discovery = Organ94SymbolicDiscovery(media_dir=MEDIA_DIR)
+        self.organ95_autoloop = Organ95AutonomousDiscoveryLoop(media_dir=MEDIA_DIR, organ78_meta=self.organ78_meta)
         self.organ_lifecycle = DormantOnDemandLifecycleManager(MEMORY_DIR / "organ_lifecycle_registry.json"); self._init_tri_species_npu(ws_root)
         self.fast_mamba_info: dict[str, Any] = {}
         self.last_history_distill: dict[str, Any] = {}

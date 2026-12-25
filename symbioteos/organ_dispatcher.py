@@ -1035,6 +1035,10 @@ class OrganDispatcherMixin:
             rcpt = self.organ94_discovery.execute(body)
             self._record_dag_hop("Organ94_SymbolicDiscovery", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
+        if low in ("organ95", "organ95_autonomousdiscoveryloop", "autonomous_discovery", "falsification_sweep", "discovery_loop"):
+            rcpt = self.organ95_autoloop.execute(body)
+            self._record_dag_hop("Organ95_AutonomousDiscoveryLoop", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):

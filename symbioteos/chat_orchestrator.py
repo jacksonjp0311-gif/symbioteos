@@ -48,6 +48,7 @@ from symbioteos.core.organ64_activation_probe import (
     Organ64ActivationRelationalProbe,
     extract_organ64_invariants,
 )
+from symbioteos.core.hostile_peer_review import HostilePeerReviewCouncil
 from symbioteos.core.organ69_imagine_studio import Organ69ImagineStudio
 from symbioteos.core.pegasus_agent_tools import classify_effort_task_kind
 from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
@@ -68,6 +69,7 @@ class ChatOrchestratorMixin:
         force_logprobs: bool = False,
         image_b64: str | None = None,
         image_name: str = "",
+        peer_review: bool = False,
     ):
         t0 = time.perf_counter()
         self.pegasus_tools.reset_turn_budget()
@@ -1132,6 +1134,9 @@ class ChatOrchestratorMixin:
                 parts.append(sess_prov)
         forced_tools_turn: list[str] = list(diet_res.get("forced_tools") or [])
         executed_organs_turn: set[str] = set()
+        turn_receipts_raw: list[dict[str, Any]] = []
+        if organ_res is not None:
+            turn_receipts_raw.append(organ_res)
         if organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
             executed_organs_turn.add(str(organ_res.get("organ") or ""))
         if organ_res is not None:
@@ -1749,6 +1754,7 @@ class ChatOrchestratorMixin:
                 yield ("token", {"text": reply})
                 break
 
+            turn_receipts_raw.append(dyn_res)
             if dyn_res.get("verifier_status") == "EXACT_VERIFIED":
                 executed_organs_turn.add(str(dyn_res.get("organ") or org_name))
             hop_pre_prose = "".join(reply_acc_parts[hop_reply_start:]).strip()
@@ -1886,6 +1892,30 @@ class ChatOrchestratorMixin:
             if corr_note:
                 reply_acc_parts.append(corr_note)
                 yield ("token", {"text": corr_note})
+
+        # v61.0 Hostile Peer-Review Council: always run <1ms deterministic receipt-alignment check + optional Two-Pass LLM review
+        if full_reply_draft and turn_receipts_raw and register_info.get("register") != "CASUAL":
+            pr_det = HostilePeerReviewCouncil.audit_against_receipts(full_reply_draft, turn_receipts_raw)
+            if pr_det.get("findings_count", 0) > 0:
+                self._record_dag_hop("HostilePeerReview", f"det_caught={pr_det['findings_count']}", pr_det["findings"][0]["kind"][:80], kind="EPISTEMIC")
+                yield ("peer_review", pr_det)
+                rn = str(pr_det.get("review_note") or "")
+                if rn:
+                    reply_acc_parts.append(rn)
+                    yield ("token", {"text": rn})
+            if peer_review and hasattr(self, "qwen4"):
+                try:
+                    rev_msgs = HostilePeerReviewCouncil.build_hostile_llm_review_messages(user_message, full_reply_draft, turn_receipts_raw)
+                    rev_raw = self.qwen4.complete_once(rev_msgs, max_tokens=360, temperature=0.1) or ""
+                    rev_clean = rev_raw.strip()
+                    if rev_clean and "PEER_REVIEW_CLEAR" not in rev_clean.upper():
+                        rev_block = f"\n\n**[Two-Pass Hostile Peer Review]**\n{rev_clean}"
+                        self._record_dag_hop("HostilePeerReview_LLM", "pass2_flag", rev_clean[:80], kind="EPISTEMIC")
+                        yield ("peer_review", {"ok": False, "mode": "two_pass_llm", "note": rev_clean})
+                        reply_acc_parts.append(rev_block)
+                        yield ("token", {"text": rev_block})
+                except Exception:
+                    pass
 
         # Score Cross-Species Pre-Execution Intent Prediction + Regime-Boosted Hedge Update!
         self.record_intent_outcome(p_intent_qwen, p_intent_mamba, any_organ_fired, user_message)

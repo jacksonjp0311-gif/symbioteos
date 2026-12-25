@@ -543,6 +543,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("MATH", "SCIENCE", "CODE", "OPEN"),
         schema_line='  - `<organ_call name="Organ94_SymbolicDiscovery">{"action":"buckingham_pi","preset":"paul_trap"}</organ_call>` (Organ 94 Symbolic Law & Dimensional Discovery: `buckingham_pi` [exact SymPy nullspace Pi groups], `discover_law` [sparse SINDy ODE & power-law scaling with holdout OOD falsification], 0 MB VRAM)',
     ),
+    ToolSchemaEntry(
+        name="Organ95_AutonomousDiscoveryLoop",
+        category="SCIENCE",
+        keywords=("autonomous discovery", "evolutionary falsification", "falsification sweep", "survival island", "hunt candidates", "parameter sweep", "red team sweep", "organ 95", "organ95"),
+        domains=("MATH", "SCIENCE", "AUDIT", "OPEN"),
+        schema_line='  - `<organ_call name="Organ95_AutonomousDiscoveryLoop">{"domain":"csl_decoherence_window","temp_k":0.1}</organ_call>` (Organ 95 Autonomous Evolutionary Falsification Loop: sweeps 100-192 candidates against conservation laws, seals killed regimes into Organ 78 Exclusion Memory & renders 2D survival-island Phase Map SVG; domains: `paul_trap_design`, `csl_decoherence_window`, `cnt_polynitrogen_confinement`, `mems_casimir_safe_actuator`, 0 MB VRAM)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",

@@ -220,7 +220,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "63.0",
+                    "version": "64.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -258,6 +258,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "state_observatory": engine.organ66_critic.observatory.snapshot(),
                     "organ68_observer": engine.organ68_observer.snapshot(),
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
+                    "organ96_salience": engine.organ96_salience.status_snapshot(),
+                    "organ97_forensic": engine.organ97_forensic.status_snapshot(),
                     "polymath_organs": {
                         "organ73_chem": engine.organ73_chem.status_snapshot(),
                         "organ74_bio": engine.organ74_bio.status_snapshot(),
@@ -531,13 +533,15 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 self._send_json(200, engine.organ68_observer.snapshot())
                 return
             if self.path == "/api/research/telemetry":
-                self._send_json(200, {"ok": True, "version": "63.0", **engine.organ92_telemetry.status_snapshot()})
+                self._send_json(200, {"ok": True, "version": "64.0", **engine.organ92_telemetry.status_snapshot()})
                 return
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "63.0",
+                    "version": "64.0",
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
+                    "organ96_salience": engine.organ96_salience.status_snapshot(),
+                    "organ97_forensic": engine.organ97_forensic.status_snapshot(),
                     "polymath_organs": {
                         "organ73_chem": engine.organ73_chem.status_snapshot(),
                         "organ74_bio": engine.organ74_bio.status_snapshot(),
@@ -553,16 +557,16 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 return
             if self.path == "/api/evolve/templates":
                 from symbioteos.core.organ72_frontier_templates import list_frontier_templates
-                self._send_json(200, {"ok": True, "version": "63.0", "templates": list_frontier_templates()})
+                self._send_json(200, {"ok": True, "version": "64.0", "templates": list_frontier_templates()})
                 return
             if self.path == "/api/evolve/jobs":
-                self._send_json(200, {"ok": True, "version": "63.0", **engine.organ72_jobs.snapshot()})
+                self._send_json(200, {"ok": True, "version": "64.0", **engine.organ72_jobs.snapshot()})
                 return
             if self.path == "/api/cortex/sleep_gate":
                 wb_p = MEMORY_DIR / "working_buffer_verified.jsonl"
                 self._send_json(200, {
                     "ok": True,
-                    "version": "63.0",
+                    "version": "64.0",
                     "sleep_gate": engine.cortex_sleep_ledger.snapshot(),
                     "working_buffer": {
                         "exists": wb_p.is_file(),
@@ -575,7 +579,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/evolve/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "63.0",
+                    "version": "64.0",
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
                     "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),
@@ -612,13 +616,15 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "63.0",
+                    "version": "64.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
                     "state_observatory": engine.organ66_critic.observatory.snapshot(),
                     "organ68_observer": engine.organ68_observer.snapshot(),
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
+                    "organ96_salience": engine.organ96_salience.status_snapshot(),
+                    "organ97_forensic": engine.organ97_forensic.status_snapshot(),
                     "polymath_organs": {
                         "organ73_chem": engine.organ73_chem.status_snapshot(),
                         "organ74_bio": engine.organ74_bio.status_snapshot(),
@@ -1737,6 +1743,43 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     b = _read_json()
                     cres = engine.organ72_jobs.cancel_job(str(b.get("job_id") or "").strip())
                     self._send_json(200 if cres.get("ok") else 404, cres)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/forensic/audit":
+                try:
+                    b = _read_json()
+                    claim_text = str(b.get("text") or b.get("claims") or b.get("preprint") or "").strip()
+                    render_svg = bool(b.get("render_svg", True))
+                    fres = engine.organ97_forensic.audit_claims(claim_text, render_svg=render_svg)
+                    if fres.get("ok"):
+                        engine._record_dag_hop(
+                            "Organ97_ForensicPeerReviewer",
+                            claim_text[:56] or "audit",
+                            f"{fres['verdict']} flaws={fres['flaws_count']}/{fres['checks_total']}",
+                            kind="ORGAN",
+                        )
+                        fres["dag_hops"] = engine.hop_counter
+                    self._send_json(200 if fres.get("ok") else 400, fres)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/discovery/campaign":
+                try:
+                    b = _read_json()
+                    dres = engine.organ95_autoloop.run_sweep(
+                        domain=str(b.get("domain") or "solid_state_electrolyte_screening"),
+                        render_svg=bool(b.get("render_svg", True)),
+                    )
+                    if dres.get("ok"):
+                        engine._record_dag_hop(
+                            "Organ95_AutonomousDiscoveryLoop",
+                            str(dres.get("domain", ""))[:56],
+                            f"{dres['survivors_count']}/{dres['candidates_tested']} SHA:{dres['proof_sha16']}",
+                            kind="ORGAN",
+                        )
+                        dres["dag_hops"] = engine.hop_counter
+                    self._send_json(200 if dres.get("ok") else 400, dres)
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return

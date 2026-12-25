@@ -4336,6 +4336,69 @@ function scheduleNextOsVitals(delayMs) {
   _osVitalsTimer = setTimeout(pollOsVitalsOnce, Math.max(1500, Number(delayMs) || 2500));
 }
 
+/* ---------- Organ 97 Hostile Forensic Peer Reviewer (v64.0) ---------- */
+function loadVossForensicSample() {
+  const inp = document.getElementById('forensicAuditInput');
+  if (inp) {
+    inp.value = 'A preprint by Dr. Henrik Voss at the Zurich Cryo-Photonics Lab claims they confined neutral 15N4 molecules at m/z = 56 inside a 300 K optical cavity with mirror radii R1 = R2 = 0.2 m and length L = 1.0 m (claiming a 501 nm blackbody peak at 300 K), then switched on a 20 MHz Paul trap at 500 V (r0 = 3 mm) for stable confinement, reporting 73.50% survival across N = 20 trials.';
+  }
+}
+
+async function runOrgan97ForensicAudit() {
+  const inp = document.getElementById('forensicAuditInput');
+  const out = document.getElementById('forensicAuditOut');
+  const btn = document.getElementById('btnForensicAudit');
+  const txt = (inp?.value || '').trim();
+  if (!txt) {
+    if (out) out.innerHTML = '<div class="empty-note">Paste a claim or click Load Voss Preprint Stress Test first.</div>';
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Auditing...'; }
+  try {
+    const r = await fetch('/api/forensic/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: txt, render_svg: true }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      out.innerHTML = `<div class="empty-note">${escHtml(d.error || 'Audit failed')}</div>`;
+      return;
+    }
+    const badgeCls = d.flaws_count > 0 ? 'RED' : 'GREEN';
+    const findingsHtml = (d.findings || []).map((f) =>
+      `<div style="padding:7px 9px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;font-size:12px">` +
+        `<strong>[${escHtml(f.status)}] ${escHtml(f.category)}</strong>: ${escHtml(f.claim)}<br/>` +
+        `<span style="color:var(--muted)">${escHtml(f.computed)} | ${escHtml(f.detail)}</span>` +
+      `</div>`
+    ).join('');
+    const fixesHtml = (d.inverse_fixes || []).length
+      ? `<div style="margin-top:8px;font-size:12px"><strong>Exact Inverse Fixes:</strong>` +
+        (d.inverse_fixes || []).map((fx) => `<div>- ${escHtml(fx.target)}: <code>${escHtml(fx.exact_fix)}</code></div>`).join('') + `</div>`
+      : '';
+    const svgHtml = d.visual && d.visual.url
+      ? `<div style="margin-top:10px"><img id="organ97AuditSvg" src="${escHtml(d.visual.url)}" alt="Organ 97 Forensic Scorecard" style="max-width:100%;border-radius:8px;cursor:zoom-in" /></div>`
+      : '';
+    out.innerHTML =
+      `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
+        `<span class="pill ${badgeCls}">${escHtml(d.verdict)}</span>` +
+        `<span class="pill GREEN">VERIFIED: ${Number(d.verified_count || 0)}</span>` +
+        `<span class="pill RED">FLAWS: ${Number(d.flaws_count || 0)}</span>` +
+        `<span class="pill SPEED">SHA ${escHtml(d.proof_sha16 || '')}</span>` +
+        `<span class="pill MUTED">${Number(d.elapsed_ms || 0).toFixed(2)} ms | 0 MB VRAM</span>` +
+      `</div>` + findingsHtml + fixesHtml + svgHtml;
+    const imgEl = document.getElementById('organ97AuditSvg');
+    if (imgEl && d.visual && d.visual.url && typeof openVisualLightbox === 'function') {
+      const safeUrl = String(d.visual.url);
+      imgEl.addEventListener('click', () => openVisualLightbox(safeUrl, 'Organ 97 Forensic Audit'));
+    }
+  } catch (e) {
+    if (out) out.innerHTML = `<div class="empty-note">Audit error: ${escHtml(String(e))}</div>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Run Organ 97 Forensic Audit'; }
+  }
+}
+
 /* ---------- Modular Portal Boot (runs once app.js + organism3d.js are both loaded) ---------- */
 window.bootSymbiotePortal = function bootSymbiotePortal() {
   if (!_auraLoopStarted) {

@@ -114,5 +114,5 @@ def test_v63_live_session_polishes_and_manifest_budget(tmp_path: Path) -> None:
     assert "rendered_svg=vec87_phasemap_" in r93["summary"]
 
     # 6. Manifest version & static prompt budget lock
-    assert __version__ == "63.0.0"
+    assert int(__version__.split(".")[0]) >= 63
     assert len(CORE_STATIC_SYSTEM_PROMPT) / 4.0 <= 800.0

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "63.0.0"
-description = "SymbioteOS v63.0: The Autonomous Bare-Metal Scientific & Visual Research Instrument (96 Organs: Strict Physics Contracts, Inverse Design & Fermi Scaling, Nanotech, Frontier Tech, Hybrid Vision & Physics Animations, 2D Sparse Field PDEs, Symbolic Discovery, Autonomous Falsification, Hostile Peer Review, Research Telemetry Observatory & Intrinsic Salience / Fail-Closed Spill Memory)."
+version = "64.0.0"
+description = "SymbioteOS v64.0: The Autonomous Bare-Metal Scientific & Visual Research Instrument (97 Organs: Forensic Peer Reviewer, Intrinsic Salience / Fail-Closed Spill Memory, Strict Physics Contracts, Inverse Design & Fermi Scaling, Nanotech, Frontier Tech, Hybrid Vision & Physics Animations, 2D Sparse Field PDEs, Symbolic Discovery, Autonomous Falsification & Research Telemetry Observatory)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

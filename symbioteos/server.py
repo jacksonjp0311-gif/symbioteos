@@ -238,6 +238,7 @@ from symbioteos.core.organ93_field_pde import Organ93FieldPDE
 from symbioteos.core.organ94_symbolic_discovery import Organ94SymbolicDiscovery
 from symbioteos.core.organ95_autonomous_discovery import Organ95AutonomousDiscoveryLoop
 from symbioteos.core.organ96_salience_spill_memory import Organ96SalienceSpillMemory
+from symbioteos.core.organ97_forensic_auditor import Organ97ForensicPeerReviewer
 from symbioteos.core.organ_lifecycle_v38 import DormantOnDemandLifecycleManager
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
@@ -451,6 +452,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.organ94_discovery = Organ94SymbolicDiscovery(media_dir=MEDIA_DIR)
         self.organ95_autoloop = Organ95AutonomousDiscoveryLoop(media_dir=MEDIA_DIR, organ78_meta=self.organ78_meta)
         self.organ96_salience = Organ96SalienceSpillMemory(media_dir=MEDIA_DIR)
+        self.organ97_forensic = Organ97ForensicPeerReviewer(media_dir=MEDIA_DIR)
         self.organ_lifecycle = DormantOnDemandLifecycleManager(MEMORY_DIR / "organ_lifecycle_registry.json"); self._init_tri_species_npu(ws_root)
         self.fast_mamba_info: dict[str, Any] = {}
         self.last_history_distill: dict[str, Any] = {}
@@ -577,7 +579,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "63.0",
+                "version": "64.0",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -672,7 +674,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v63.0 Autonomous Scientific & Visual Research Instrument] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v64.0 Autonomous Scientific & Visual Research Instrument] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def _build_system_prompt(self) -> str:
         # Dynamic Prompt Diet (v31.0): keep the static system prompt lean (~580 tokens vs ~4,100)
@@ -696,7 +698,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v63.0 Autonomous Scientific & Visual Research Instrument] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v64.0 Autonomous Scientific & Visual Research Instrument] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

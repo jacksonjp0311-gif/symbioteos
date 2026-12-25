@@ -35,6 +35,9 @@ class Organ95AutonomousDiscoveryLoop:
         "csl_decoherence_window",
         "cnt_polynitrogen_confinement",
         "mems_casimir_safe_actuator",
+        "optical_cavity_stability_map",
+        "solid_state_electrolyte_screening",
+        "eliashberg_hydride_ceiling",
     )
 
     def __init__(self, *, media_dir: Path | None = None, organ78_meta: Any = None) -> None:
@@ -226,6 +229,127 @@ class Organ95AutonomousDiscoveryLoop:
                 if pm.get("ok"):
                     visual = pm["visual"]
 
+        elif dom == "optical_cavity_stability_map":
+            ls = [0.05 + i * 0.06 for i in range(16)]       # 0.05..0.95 m cavity length
+            rs = [0.10 + j * 0.08 for j in range(12)]       # 0.10..0.98 m mirror ROC (symmetric R1=R2=R)
+            grid = []
+            opt_xy = None
+            best_score = -1.0
+            for r_m in rs:
+                row = []
+                for l_m in ls:
+                    tested += 1
+                    g = 1.0 - l_m / r_m
+                    g1g2 = g * g
+                    # Stable paraxial cavity with alignment margin (0.05 <= g1*g2 <= 0.85)
+                    if 0.05 <= g1g2 <= 0.85:
+                        sc = 1.0 - abs(g1g2 - 0.25) / 0.65
+                        row.append(round(max(0.55, sc), 3))
+                        cand = {"L_m": round(l_m, 3), "R_m": round(r_m, 3), "g1g2": round(g1g2, 4), "score": round(sc, 4)}
+                        survivors.append(cand)
+                        if sc > best_score:
+                            best_score = sc
+                            opt_xy = (l_m, r_m)
+                    else:
+                        killed += 1
+                        row.append(0.15 if (0.0 <= g1g2 <= 1.0) else 0.0)
+                grid.append(row)
+            survivors.sort(key=lambda c: (-c["score"], c["L_m"]))
+            exclusion_summary = f"Symmetric optical cavity (R1=R2=R, L): {killed}/{tested} (L, R) designs killed by paraxial instability (g1*g2>1 for L>2R) or boundary fragility."
+            excl_id = self._seal_exclusion("OPTICS_CAVITY", exclusion_summary, "Symmetric two-mirror cavity with L > 2*R or g1*g2 outside [0.05, 0.85]")
+            if render_svg:
+                pm = self.vector_studio.render_phase_map(
+                    title="Organ 95 Optical Cavity Paraxial Stability Island (R1=R2=R)",
+                    x_label="Cavity Length L (m)", y_label="Mirror Radius R (m)",
+                    x_vals=ls, y_vals=rs, grid_feasible=grid, optimal_xy=opt_xy,
+                    subtitle=f"{len(survivors)}/{tested} survive 0.05 <= g1*g2 <= 0.85 | {killed} unstable/fragile killed",
+                )
+                if pm.get("ok"):
+                    visual = pm["visual"]
+
+        elif dom == "solid_state_electrolyte_screening":
+            eas = [0.15 + i * 0.03 for i in range(16)]      # 0.15..0.60 eV Arrhenius activation barrier
+            gs = [1.0 + j * 1.4 for j in range(12)]         # 1.0..16.4 GPa separator shear modulus
+            kb_ev = 8.617333262e-5
+            t_k = 300.0
+            sigma0 = 1.0e4                                  # pre-exponential S*K/cm typical superionic conductor
+            g_li_gpa = 3.4                                  # metallic lithium shear modulus (~3.4 GPa); Monroe-Newman >= 2*G_Li = 6.8 GPa
+            grid = []
+            opt_xy = None
+            best_score = -1.0
+            for g_gpa in gs:
+                row = []
+                for ea_ev in eas:
+                    tested += 1
+                    sigma_sc = (sigma0 / t_k) * math.exp(-ea_ev / (kb_ev * t_k))
+                    # Survives if room-temp ionic conductivity >= 1e-3 S/cm AND Monroe-Newman G >= 6.8 GPa
+                    if sigma_sc >= 1.0e-3 and g_gpa >= 2.0 * g_li_gpa:
+                        sc = min(1.0, 0.55 + 0.25 * min(1.0, math.log10(sigma_sc / 1e-3) / 2.0) + 0.20 * min(1.0, (g_gpa - 6.8) / 10.0))
+                        row.append(round(sc, 3))
+                        cand = {"Ea_eV": round(ea_ev, 3), "shear_G_GPa": round(g_gpa, 2), "sigma_300K_mS_cm": round(sigma_sc * 1000.0, 3), "monroe_newman_ratio": round(g_gpa / g_li_gpa, 2), "score": round(sc, 4)}
+                        survivors.append(cand)
+                        if sc > best_score:
+                            best_score = sc
+                            opt_xy = (ea_ev, g_gpa)
+                    else:
+                        killed += 1
+                        row.append(0.25 if (sigma_sc >= 1.0e-3 or g_gpa >= 2.0 * g_li_gpa) else 0.0)
+                grid.append(row)
+            survivors.sort(key=lambda c: (-c["score"], c["Ea_eV"]))
+            exclusion_summary = f"Solid-state Li electrolyte (T=300 K): {killed}/{tested} (Ea, G) candidates killed by sub-1 mS/cm Arrhenius barrier (Ea>0.27 eV) or Monroe-Newman dendrite failure (G<6.8 GPa)."
+            excl_id = self._seal_exclusion("MATERIALS_SSE", exclusion_summary, "Solid electrolyte with Ea > 0.27 eV or shear modulus G < 2*G_Li (6.8 GPa)")
+            if render_svg:
+                pm = self.vector_studio.render_phase_map(
+                    title="Organ 95 Solid-State Li Electrolyte Pareto Island (T=300 K)",
+                    x_label="Arrhenius Activation Barrier Ea (eV)", y_label="Shear Modulus G (GPa)",
+                    x_vals=eas, y_vals=gs, grid_feasible=grid, optimal_xy=opt_xy,
+                    subtitle=f"{len(survivors)}/{tested} survive sigma>=1 mS/cm & Monroe-Newman G>=6.8 GPa",
+                )
+                if pm.get("ok"):
+                    visual = pm["visual"]
+
+        elif dom == "eliashberg_hydride_ceiling":
+            lams = [0.4 + i * 0.20 for i in range(16)]      # 0.4..3.4 electron-phonon coupling lambda
+            wlogs = [300.0 + j * 180.0 for j in range(12)]  # 300..2280 K logarithmic phonon frequency
+            mu_star = 0.12
+            ef_k = 18000.0                                  # representative Fermi temperature scale
+            grid = []
+            opt_xy = None
+            best_score = -1.0
+            for wlog in wlogs:
+                row = []
+                for lam in lams:
+                    tested += 1
+                    # Allen-Dynes Tc formula
+                    denom = lam - mu_star * (1.0 + 0.62 * lam)
+                    tc_ad = (wlog / 1.20) * math.exp((-1.04 * (1.0 + lam)) / max(denom, 1e-4)) if denom > 0.05 else 0.0
+                    adiabatic = wlog / ef_k
+                    # Survives within Migdal-Eliashberg valid & dynamically stable window (lam <= 2.4, adiabatic <= 0.12, Tc >= 120 K)
+                    if tc_ad >= 120.0 and lam <= 2.4 and adiabatic <= 0.12:
+                        sc = min(1.0, 0.55 + 0.45 * min(1.0, (tc_ad - 120.0) / 160.0))
+                        row.append(round(sc, 3))
+                        cand = {"lambda_ep": round(lam, 2), "omega_log_K": round(wlog, 1), "allen_dynes_Tc_K": round(tc_ad, 1), "adiabatic_ratio": round(adiabatic, 4), "score": round(sc, 4)}
+                        survivors.append(cand)
+                        if sc > best_score:
+                            best_score = sc
+                            opt_xy = (lam, wlog)
+                    else:
+                        killed += 1
+                        row.append(0.25 if tc_ad >= 120.0 else 0.0)
+                grid.append(row)
+            survivors.sort(key=lambda c: (-c["allen_dynes_Tc_K"], c["lambda_ep"]))
+            exclusion_summary = f"Allen-Dynes hydride ceiling (mu*=0.12): {killed}/{tested} (lambda, omega_log) candidates killed by sub-120 K Tc, Migdal breakdown (omega/EF>0.12), or strong-coupling lattice softening (lambda>2.4)."
+            excl_id = self._seal_exclusion("CONDENSED_MATTER_HYDRIDE", exclusion_summary, "Hydride parameters exceeding lambda>2.4 lattice stability or omega_log/EF>0.12 adiabaticity")
+            if render_svg:
+                pm = self.vector_studio.render_phase_map(
+                    title="Organ 95 Allen-Dynes Hydride Superconductor Stability Island",
+                    x_label="Electron-Phonon Coupling lambda", y_label="Logarithmic Phonon Freq omega_log (K)",
+                    x_vals=lams, y_vals=wlogs, grid_feasible=grid, optimal_xy=opt_xy,
+                    subtitle=f"{len(survivors)}/{tested} survive Tc>=120 K within lambda<=2.4 & adiabatic<=0.12",
+                )
+                if pm.get("ok"):
+                    visual = pm["visual"]
+
         else:  # mems_casimir_safe_actuator
             gaps = [40.0 + i * 24.0 for i in range(16)]     # 40..400 nm
             ks = [0.2 + j * 0.45 for j in range(12)]        # 0.2..5.15 N/m
@@ -312,6 +436,12 @@ class Organ95AutonomousDiscoveryLoop:
                 dom = "cnt_polynitrogen_confinement"
             elif any(k in low for k in ("mems", "casimir", "pull-in", "actuator")):
                 dom = "mems_casimir_safe_actuator"
+            elif any(k in low for k in ("cavity", "mirror", "resonator", "g1*g2")):
+                dom = "optical_cavity_stability_map"
+            elif any(k in low for k in ("electrolyte", "battery", "dendrite", "monroe", "arrhenius")):
+                dom = "solid_state_electrolyte_screening"
+            elif any(k in low for k in ("hydride", "eliashberg", "superconduct", "allen-dynes")):
+                dom = "eliashberg_hydride_ceiling"
             elif any(k in low for k in ("paul", "mathieu", "ion trap")):
                 dom = "paul_trap_design"
             else:

@@ -41,6 +41,7 @@ _CASUAL_BLOCK_RE = re.compile(
 
 
 _EXPLICIT_NAMED_ORGANS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("Organ89_InverseDesignLab", "status", re.compile(r"\bOrgan[_\s]*89(?:_InverseDesignLab|_Inverse)?\b", re.I)),
     ("Organ88_NeuroLab", "status", re.compile(r"\bOrgan[_\s]*88(?:_NeuroLab|_Neuro)?\b", re.I)),
     ("Organ87_VectorStudio", "status", re.compile(r"\bOrgan[_\s]*87(?:_VectorStudio|_Vector)?\b", re.I)),
     ("Organ86_MaterialsLab", "status", re.compile(r"\bOrgan[_\s]*86(?:_MaterialsLab|_Materials)?\b", re.I)),
@@ -143,6 +144,7 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
             "Organ86_MaterialsLab",
             "Organ87_VectorStudio",
             "Organ88_NeuroLab",
+            "Organ89_InverseDesignLab",
         ):
             is_status_only = len(txt) < 38 or (
                 any(k in low for k in ("status", "summary", "health"))

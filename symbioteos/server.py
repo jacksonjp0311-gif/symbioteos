@@ -230,6 +230,7 @@ from symbioteos.core.organ85_astrophysics import Organ85Astrophysics
 from symbioteos.core.organ86_materials_lab import Organ86MaterialsLab
 from symbioteos.core.organ87_vector_studio import Organ87VectorStudio
 from symbioteos.core.organ88_neuro_lab import Organ88NeuroLab
+from symbioteos.core.organ89_inverse_design import Organ89InverseDesignLab
 from symbioteos.core.organ_lifecycle_v38 import DormantOnDemandLifecycleManager
 from symbioteos.core.ablation_northstar_v25 import (
     DomainReliabilityLedger,
@@ -435,6 +436,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.organ86_materials = Organ86MaterialsLab(media_dir=MEDIA_DIR)
         self.organ87_vector = Organ87VectorStudio(media_dir=MEDIA_DIR)
         self.organ88_neuro = Organ88NeuroLab(media_dir=MEDIA_DIR)
+        self.organ89_inverse = Organ89InverseDesignLab(media_dir=MEDIA_DIR)
         self.organ_lifecycle = DormantOnDemandLifecycleManager(MEMORY_DIR / "organ_lifecycle_registry.json"); self._init_tri_species_npu(ws_root)
         self.fast_mamba_info: dict[str, Any] = {}
         self.last_history_distill: dict[str, Any] = {}

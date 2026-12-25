@@ -508,6 +508,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("MATH", "SCIENCE", "OPEN"),
         schema_line='  - `<organ_call name="Organ88_NeuroLab">{"action":"hodgkin_huxley","i_ext_ua_cm2":10.0,"duration_ms":60.0}</organ_call>` (Organ 88 Deep Computational Neuroscience Lab: `membrane_ghk` [Nernst/GHK/Rall cable], `hodgkin_huxley` [4D AP ODE + SVG], `stdp_hopfield` [STDP + Hopfield recall], `oscillations_connectome` [Wilson-Cowan E-I/Kuramoto/connectome Laplacian harmonics + SVG], 0 MB VRAM)',
     ),
+    ToolSchemaEntry(
+        name="Organ89_InverseDesignLab",
+        category="SCIENCE",
+        keywords=("inverse design", "invert trap", "invert cavity", "feasibility", "decoherence window", "csl", "objective collapse", "diosi", "penrose collapse", "fermi scaling", "tur", "thermodynamic uncertainty", "landauer", "pareto", "barrier inversion", "organ 89", "organ89"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ89_InverseDesignLab">{"action":"invert_trap","mass_amu":60,"rf_freq_mhz":1.0,"r0_mm":5.0,"target_q":0.45}</organ_call>` (Organ 89 Inverse Scientific Design & Fermi Scaling Lab: `invert_trap` [exact V_RF/f_RF + SVG], `invert_cavity`, `decoherence_window` [gas vs CSL vs Penrose + max UHV P + SVG], `fermi_scaling` [CODATA Wien/TUR/Landauer/Eyring barrier inversion], `pareto_sweep`, 0 MB VRAM)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",

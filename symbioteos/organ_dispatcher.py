@@ -1015,6 +1015,10 @@ class OrganDispatcherMixin:
             rcpt = self.organ88_neuro.execute(body)
             self._record_dag_hop("Organ88_NeuroLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
+        if low in ("organ89", "organ89_inversedesignlab", "inverse_design", "invert_trap", "invert_cavity", "decoherence_window", "fermi_scaling", "pareto_sweep"):
+            rcpt = self.organ89_inverse.execute(body)
+            self._record_dag_hop("Organ89_InverseDesignLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):

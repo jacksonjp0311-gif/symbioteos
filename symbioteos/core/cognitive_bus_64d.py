@@ -529,6 +529,20 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("MATH", "SCIENCE", "OPEN"),
         schema_line='  - `<organ_call name="Organ91_FrontierTechLab">{"action":"fusion_lawson","temp_kev":15.0,"density_m3":1e20,"tau_e_s":3.0}</organ_call>` (Organ 91 Frontier Tech Lab: `fusion_lawson` [Bosch-Hale D-T/Lawson/beta], `quantum_hardware` [transmon/surface-code QEC/n_th], `silicon_photonics` [micro-ring FSR/Purcell/fJ-bit], `metamaterials_bci` [negative-index SRR + BCI Shannon/thermal budget], 0 MB VRAM)',
     ),
+    ToolSchemaEntry(
+        name="Organ93_FieldPDE",
+        category="SCIENCE",
+        keywords=("pde", "2d pde", "finite difference", "field solver", "penrose phononic", "2d penrose", "helmholtz", "laplace", "poisson", "electrostatic", "2d schrodinger", "heat conduction", "thermal hotspot", "organ 93", "organ93"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ93_FieldPDE">{"action":"wave_quasicrystal","grid_n":26,"contrast_ratio":6.0}</organ_call>` (Organ 93 2D Sparse Field PDE Lab: `wave_quasicrystal` [actual 2D Penrose vs Square phononic eigenmodes + SVG], `electrostatic_2d`, `schrodinger_2d`, `heat_2d`, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ94_SymbolicDiscovery",
+        category="MATH",
+        keywords=("buckingham", "dimensionless", "pi group", "symbolic discovery", "governing law", "discover equation", "sindy", "power law", "scaling law", "organ 94", "organ94"),
+        domains=("MATH", "SCIENCE", "CODE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ94_SymbolicDiscovery">{"action":"buckingham_pi","preset":"paul_trap"}</organ_call>` (Organ 94 Symbolic Law & Dimensional Discovery: `buckingham_pi` [exact SymPy nullspace Pi groups], `discover_law` [sparse SINDy ODE & power-law scaling with holdout OOD falsification], 0 MB VRAM)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",

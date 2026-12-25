@@ -1043,6 +1043,10 @@ class OrganDispatcherMixin:
             rcpt = self.organ95_autoloop.execute(body)
             self._record_dag_hop("Organ95_AutonomousDiscoveryLoop", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
+        if low in ("organ96", "organ96_saliencespillmemory", "salience_spill", "salience_scan", "spill_boundary", "memory_audit"):
+            rcpt = self.organ96_salience.execute(body)
+            self._record_dag_hop("Organ96_SalienceSpillMemory", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1555,7 +1559,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v62.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v63.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1596,6 +1600,7 @@ class OrganDispatcherMixin:
             "O93=Organ93_FieldPDE (real 2D SciPy.sparse PDEs: 2D Penrose quasicrystal vs square phononic eigenmodes, 2D electrostatic quadrupole/MEMS, 2D Schrodinger quantum dot, 2D thermal hotspots + SVG, 0 MB VRAM), "
             "O94=Organ94_SymbolicDiscovery (exact SymPy nullspace Buckingham-Pi dimensionless groups + BIC-regularized sparse SINDy ODE & power-law governing equation discovery with 20% OOD holdout falsification, 0 MB VRAM), "
             "O95=Organ95_AutonomousDiscoveryLoop (bounded CPU evolutionary falsification sweeps over 100-192 candidates sealing killed regimes into Organ 78 Exclusion Memory + 2D survival-island Phase Map SVG, 0 MB VRAM), "
+            "O96=Organ96_SalienceSpillMemory (zero-regex 3-axis intrinsic salience radar for hidden 1-char flips + 128 B whole-symbol BLAKE2b Bloom SPILL boundary & Shannon cliff audit + SVG, 0 MB VRAM), "
             "plus HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )
@@ -1677,12 +1682,12 @@ class OrganDispatcherMixin:
             hops = int(getattr(self, "hop_counter", 0))
             rag_c = len(getattr(getattr(self, "organ65_rag", None), "chunks", []) or [])
             return (
-                f"[GUARD v62.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
+                f"[GUARD v63.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
                 f"Sheaf=HARMONIC(H0={h1.get('h0_consensus', 1.0)}, E={ep}, W={sw}) | Wire=CALM | "
                 f"Merkle={hops}hops | RAG={rag_c}c | Respond warmly in plain human language; only discuss telemetry if asked.]"
             )
         return (
-            f"[SILENT EPISTEMIC GUARD (SymbioteOS v62.0): Register={reg_lbl} | Status={human_label} | "
+            f"[SILENT EPISTEMIC GUARD (SymbioteOS v63.0): Register={reg_lbl} | Status={human_label} | "
             f"Instinct={instinct_stance} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
             f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_verdict} | CalibratedConfidence={cal_p:.2f} | "
             f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "

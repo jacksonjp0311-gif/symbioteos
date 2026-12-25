@@ -569,8 +569,8 @@ class Organ81SacredGeometry:
                         pat = cand
                         break
             res = self.build_construction(pattern=pat or "flower_of_life", render_svg=bool(req.get("render_svg", True)))
-        elif action == "polyhedron":
-            pname = str(req.get("name") or "")
+        elif action in ("polyhedron", "polytope", "tesseract", "hypercube", "dodecahedron", "icosahedron", "octahedron", "tetrahedron", "cuboctahedron", "cube"):
+            pname = str(req.get("name") or ("" if action in ("polyhedron", "polytope") else action))
             if not pname:
                 for cand in ("dodecahedron", "icosahedron", "octahedron", "tetrahedron", "cuboctahedron", "tesseract", "cube"):
                     if cand in low:

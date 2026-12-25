@@ -365,6 +365,7 @@ class Organ88NeuroLab:
             except Exception:
                 pass
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
+        act_norm = action.replace("_", "").replace("-", "").replace(" ", "")
         if not action:
             if any(k in low for k in ("ghk", "nernst", "resting potential", "cable")):
                 action = "membrane_ghk"
@@ -374,20 +375,21 @@ class Organ88NeuroLab:
                 action = "oscillations_connectome"
             else:
                 action = "hodgkin_huxley"
+            act_norm = action.replace("_", "")
 
-        if action in ("membrane_ghk", "ghk", "nernst", "cable"):
+        if act_norm in ("membraneghk", "ghk", "nernst", "cable"):
             res = self.compute_membrane_ghk(
                 temp_c=float(req.get("temp_c", 37.0)),
                 k_in=float(req.get("k_in", 140.0)), k_out=float(req.get("k_out", 5.0)),
                 na_in=float(req.get("na_in", 12.0)), na_out=float(req.get("na_out", 145.0)),
             )
-        elif action in ("stdp_hopfield", "stdp", "hopfield"):
+        elif act_norm in ("stdphopfield", "stdp", "hopfield"):
             res = self.simulate_stdp_and_hopfield(
                 delta_t_ms=float(req.get("delta_t_ms", 10.0)),
                 n_neurons=int(req.get("n_neurons", 32)),
                 n_patterns=int(req.get("n_patterns", 3)),
             )
-        elif action in ("oscillations_connectome", "wilson_cowan", "kuramoto", "connectome"):
+        elif act_norm in ("oscillationsconnectome", "wilsoncowan", "kuramoto", "connectome"):
             res = self.simulate_oscillations_and_connectome(
                 k_coupling=float(req.get("k_coupling", 2.5)),
                 n_oscillators=int(req.get("n_oscillators", 24)),
@@ -395,7 +397,7 @@ class Organ88NeuroLab:
                 render_svg=bool(req.get("render_svg", True)),
             )
             res["model_assumptions"] = "Synthetic small-world connectome graph Laplacian + Wilson-Cowan E-I mean-field + all-to-all Kuramoto phase oscillators"
-        elif action in ("hodgkin_huxley", "hh", "action_potential", "spiking", "neuron"):
+        elif act_norm in ("hodgkinhuxley", "hh", "actionpotential", "spiking", "neuron"):
             res = self.simulate_hodgkin_huxley(
                 i_ext_ua_cm2=float(req.get("i_ext_ua_cm2", 10.0)),
                 duration_ms=float(req.get("duration_ms", 60.0)),

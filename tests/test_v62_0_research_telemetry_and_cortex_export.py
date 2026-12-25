@@ -84,4 +84,4 @@ def test_organ92_telemetry_recording_dashboard_and_cortex_export(tmp_path: Path)
 def test_v62_static_prompt_diet_ceiling():
     toks = DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT)
     assert toks <= 800, f"CORE_STATIC_SYSTEM_PROMPT exceeded 800-token KV prefix cap: {toks}"
-    assert "v62.0" in CORE_STATIC_SYSTEM_PROMPT
+    assert "SymbioteOS v6" in CORE_STATIC_SYSTEM_PROMPT

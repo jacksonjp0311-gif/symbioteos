@@ -925,7 +925,7 @@ class Organ87VectorStudio:
                 metrics=req.get("metrics"),
                 subtitle=str(req.get("subtitle") or ""),
             )
-        elif action in ("schematic", "apparatus_schematic", "blueprint", "diagram", "process"):
+        elif action in ("schematic", "apparatus_schematic", "blueprint", "diagram", "process", "svg"):
             stages: Any = None
             for k_alias in ("stages", "modules", "components", "nodes", "blocks", "steps", "pipeline", "elements", "boxes", "panels"):
                 cand = req.get(k_alias)

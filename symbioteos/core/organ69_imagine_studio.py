@@ -224,6 +224,14 @@ class Organ69ImagineStudio:
             return True
         if re.search(r"\b(?:we\s+just|you\s+just|above|mentioned\s+earlier|from\s+earlier|just\s+designed|just\s+built)\b", low):
             return True
+        # v63.0: Also defer reflective/meta creative prompts to Qwen4 Hop 1 so the model directs the scene itself
+        if re.search(
+            r"\b(?:something\s+you\s+would\s+like|anything\s+you\s+want|anything\s+you\s+would\s+like|"
+            r"thought\s+you\s+had|emergent\s+thought|what\s+you\s+think\s+your\s+mind|"
+            r"your\s+own\s+(?:mind|thought|choice|idea|design)|use\s+any\s+organs)\b",
+            low,
+        ):
+            return True
         return False
 
     @staticmethod

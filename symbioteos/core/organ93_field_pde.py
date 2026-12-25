@@ -437,13 +437,15 @@ class Organ93FieldPDE:
             return {"organ": "Organ93_FieldPDE", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 93 FieldPDE contract rejection: {err}", "pde_result": {"ok": False, "error": err}}
 
         clean_r = {k: v for k, v in res.items() if k not in ("visual", "ok", "gpu_vram_mb")}
+        vis = res.get("visual")
+        svg_note = f", rendered_svg={vis.get('filename', '')}, SHA={str(vis.get('sha256', ''))[:12]}" if isinstance(vis, dict) and vis.get("filename") else ""
         out: dict[str, Any] = {
             "organ": "Organ93_FieldPDE",
             "verifier_status": "EXACT_VERIFIED",
             "exact_value": json.dumps(clean_r)[:180],
-            "summary": f"Organ 93 2D Sparse Field Physics & PDE Lab ({res['elapsed_ms']}ms, 0.0 MB VRAM): {clean_r}",
+            "summary": f"Organ 93 2D Sparse Field Physics & PDE Lab ({res['elapsed_ms']}ms, 0.0 MB VRAM{svg_note}): {clean_r}",
             "pde_result": res,
         }
-        if res.get("visual"):
-            out["visual"] = res["visual"]
+        if vis:
+            out["visual"] = vis
         return out

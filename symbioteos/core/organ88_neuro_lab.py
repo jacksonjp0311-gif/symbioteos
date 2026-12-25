@@ -394,7 +394,8 @@ class Organ88NeuroLab:
                 n_nodes=int(req.get("n_nodes", 20)),
                 render_svg=bool(req.get("render_svg", True)),
             )
-        else:
+            res["model_assumptions"] = "Synthetic small-world connectome graph Laplacian + Wilson-Cowan E-I mean-field + all-to-all Kuramoto phase oscillators"
+        elif action in ("hodgkin_huxley", "hh", "action_potential", "spiking", "neuron"):
             res = self.simulate_hodgkin_huxley(
                 i_ext_ua_cm2=float(req.get("i_ext_ua_cm2", 10.0)),
                 duration_ms=float(req.get("duration_ms", 60.0)),
@@ -402,6 +403,10 @@ class Organ88NeuroLab:
                 g_k_scale=float(req.get("g_k_scale", 1.0)),
                 render_svg=bool(req.get("render_svg", True)),
             )
+            res["model_assumptions"] = "Classic 4D squid-axon Hodgkin-Huxley ODE (V, m, h, n) at 6.3 C"
+        else:
+            err = f"Unknown Organ88_NeuroLab action '{action}'. Valid actions: ['membrane_ghk', 'hodgkin_huxley', 'stdp_hopfield', 'oscillations_connectome']."
+            return {"organ": "Organ88_NeuroLab", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 88 NeuroLab contract rejection: {err}", "neuro_result": {"ok": False, "error": err}}
 
         clean_r = {k: v for k, v in res.items() if k not in ("visual", "ok", "gpu_vram_mb")}
         out: dict[str, Any] = {

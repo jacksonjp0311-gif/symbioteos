@@ -577,8 +577,11 @@ class Organ81SacredGeometry:
                         pname = cand
                         break
             res = self.analyze_polyhedron(name=pname or "dodecahedron", render_svg=bool(req.get("render_svg", True)))
-        else:
+        elif action in ("phi", "golden_ratio", "phyllotaxis", "fibonacci"):
             res = self.analyze_phi_phyllotaxis(n_points=int(req.get("n_points", 233)), n_fib=int(req.get("n_fib", 20)), render_svg=bool(req.get("render_svg", True)))
+        else:
+            err = f"Unknown Organ81_SacredGeometry action '{action}'. Valid actions: ['phi', 'polyhedron', 'construction', 'penrose']."
+            return {"organ": "Organ81_SacredGeometry", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 81 Sacred Geometry contract rejection: {err}", "geometry_result": {"ok": False, "error": err}}
 
         if not res.get("ok"):
             return {"organ": "Organ81_SacredGeometry", "verifier_status": "EXEC_FAIL", "exact_value": str(res.get("error"))[:140], "summary": str(res.get("error")), "geometry_result": res}

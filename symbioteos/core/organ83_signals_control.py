@@ -221,12 +221,15 @@ class Organ83SignalsControl:
             else:
                 action = "chaos_lorenz"
 
-        if action == "fft":
+        if action in ("fft", "spectrum", "psd", "fourier"):
             res = self.analyze_fft_spectrum(signal=req.get("signal") or [], sample_rate_hz=float(req.get("sample_rate_hz", 1000.0)), render_svg=bool(req.get("render_svg", True)))
-        elif action == "control":
+        elif action in ("control", "bode", "stability", "poles", "controllability", "transfer_function", "pll"):
             res = self.analyze_control_system(num=req.get("num") or [1.0], den=req.get("den") or [1.0, 3.0, 2.0], A=req.get("A"), B=req.get("B"))
-        else:
+        elif action in ("chaos_lorenz", "lorenz", "chaos", "lyapunov", "attractor"):
             res = self.simulate_chaos_lorenz(sigma=float(req.get("sigma", 10.0)), rho=float(req.get("rho", 28.0)), beta=float(req.get("beta", 8.0 / 3.0)), duration=float(req.get("duration", 25.0)), render_svg=bool(req.get("render_svg", True)))
+        else:
+            err = f"Unknown Organ83_SignalsControl action '{action}'. Valid actions: ['fft', 'control', 'chaos_lorenz']."
+            return {"organ": "Organ83_SignalsControl", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 83 Signals/Control contract rejection: {err}", "signals_result": {"ok": False, "error": err}}
 
         if not res.get("ok"):
             return {"organ": "Organ83_SignalsControl", "verifier_status": "EXEC_FAIL", "exact_value": str(res.get("error"))[:140], "summary": str(res.get("error")), "signals_result": res}

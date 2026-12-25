@@ -138,6 +138,13 @@ _PROSE_ATTRIB_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"\b([A-Z][a-z]{2,18}\s+[A-Z][a-z]{2,20})(?:\s+et\s+al\.?)?\s*\((?:19|20)\d{2}[a-z]?\)"
     ),
+    # v56.0: "the X and Y labs", "the Z group", "X lab" casual ungrounded lab/group attributions
+    re.compile(
+        r"\b(?:the\s+)?([A-Z][a-z]{2,18})\s+(?:and\s+[A-Z][a-z]{2,18}\s+)?(?:labs?|groups?|teams?)\b"
+    ),
+    re.compile(
+        r"\b(?:the\s+)?[A-Z][a-z]{2,18}\s+and\s+([A-Z][a-z]{2,18})\s+(?:labs?|groups?|teams?)\b"
+    ),
 )
 
 
@@ -179,12 +186,18 @@ class ProseCitationNonFabricationGuard:
                     continue
                 if low in grounded_context:
                     continue
-                # Skip common non-person capitalized phrases starting with articles/prepositions/system nouns
+                # Skip common non-person capitalized phrases starting with articles/prepositions/system or math group nouns
                 first_w = low.split()[0]
                 if first_w in (
                     "the", "this", "that", "these", "those", "local", "organ", "law", "track",
                     "paper", "symbiote", "neural", "quantum", "visual", "conformal", "temporal",
                     "hyperbolic", "cellular", "metric", "active", "adaptive", "recursive",
+                    "point", "space", "symmetry", "dihedral", "icosahedral", "octahedral",
+                    "tetrahedral", "cyclic", "abelian", "finite", "compact", "control", "treatment",
+                    "placebo", "experimental", "research", "scientific", "materials", "physics",
+                    "chemistry", "stats", "neuro", "optics", "bio", "math", "laser", "nano",
+                    "functional", "methyl", "amino", "carboxyl", "hydroxyl", "phosphate", "hydroxide",
+                    "each", "both", "two", "three", "independent", "external", "different", "other",
                 ):
                     continue
                 flagged_names.append(cand)

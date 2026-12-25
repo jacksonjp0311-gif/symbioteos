@@ -892,6 +892,54 @@ class ProseClaimVerifier:
                     checked.append(rec_u)
                     contradictions.append(rec_u)
 
+        # 11. v56.0 Exponent Garbling & Wien Default-Parameter Drift Guard
+        # 11a. Nested scientific exponent garbling (e.g. "10^(2.12 x 10^13) seconds" instead of "2.12 x 10^13 s")
+        m_nest = re.search(
+            r"\b10\^\(\s*\d+(?:\.\d+)?\s*(?:x|\u00d7|\*)\s*10\^\s*(\d{2,4})\s*\)\s*(?:s|sec|seconds?|yr|years?)\b",
+            txt,
+            re.I,
+        )
+        if m_nest and int(m_nest.group(1)) >= 8:
+            rec_exp = {
+                "kind": "EXPONENT_OR_DEFAULT_DRIFT",
+                "claim": m_nest.group(0)[:100],
+                "ok": False,
+                "detail": (
+                    f"Nested-exponent garbling detected (`{m_nest.group(0)}`): double-exponentiating a scientific-notation "
+                    "time value inflates e.g. 1.45e13 s (log10=13.16) into a meaningless tower 10^(10^13). Check exact log10 vs linear value."
+                ),
+            }
+            checked.append(rec_exp)
+            contradictions.append(rec_exp)
+
+        # 11b. Wien blackbody peak vs temperature consistency (catches 501 nm solar default attributed to 300 K!)
+        for m_wien in re.finditer(
+            r"wien\s+peak[^.\n]{0,45}?(?:at|of|=|is)?\s*(\d+(?:\.\d+)?)\s*(nm|um|\u00b5m|mm)[^.\n]{0,50}?(?:corresponds?\s+to|at|for)\s*(\d+(?:\.\d+)?)\s*K\b",
+            txt,
+            re.I,
+        ):
+            lam_v = float(m_wien.group(1))
+            unit = m_wien.group(2).lower()
+            temp_k = float(m_wien.group(3))
+            if temp_k > 0.01:
+                scale = 1e-9 if unit == "nm" else (1e-6 if unit in ("um", "\u00b5m") else 1e-3)
+                lam_m = lam_v * scale
+                true_m = 2.897771955e-3 / temp_k
+                rel_err = abs(lam_m - true_m) / max(true_m, 1e-18)
+                if rel_err > 0.25:
+                    true_disp = f"{true_m * 1e9:.1f} nm" if true_m < 1e-6 else (f"{true_m * 1e6:.2f} um" if true_m < 1e-3 else f"{true_m * 1e3:.2f} mm")
+                    rec_w = {
+                        "kind": "EXPONENT_OR_DEFAULT_DRIFT",
+                        "claim": m_wien.group(0)[:110],
+                        "ok": False,
+                        "detail": (
+                            f"Wien displacement law mismatch: claimed {lam_v:g} {unit} at {temp_k:g} K, "
+                            f"but exact Wien peak at {temp_k:g} K is {true_disp} (note: 501.5 nm corresponds to 5778 K sunlight, not 300 K)."
+                        ),
+                    }
+                    checked.append(rec_w)
+                    contradictions.append(rec_w)
+
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         correction_note = ""
         if contradictions:

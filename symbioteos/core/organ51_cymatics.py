@@ -766,16 +766,23 @@ class Organ51CymaticsEngine:
             else:
                 return self.render_organ_receipt(out_dir=out_dir)
 
-        if action in ("spherical_harmonic", "spherical", "ylm"):
+        if action in ("spherical_harmonic", "spherical", "ylm", "spherical_harmonics"):
             res = self.solve_spherical_harmonic_cymatics(l_deg=int(req.get("l", req.get("l_deg", 3))), m_ord=int(req.get("m", req.get("m_ord", 2))), out_dir=out_dir)
-        elif action in ("acoustics", "tuning", "harmonics"):
+        elif action in ("acoustics", "tuning", "harmonics", "just_intonation", "temperament"):
             res = self.analyze_acoustics_and_tuning(base_hz=float(req.get("base_hz", 440.0)), second_hz=req.get("second_hz"), synth_wav=bool(req.get("synth_wav", False)), out_dir=out_dir)
-        else:
+        elif action in ("square_chladni", "chladni", "chladni_plate", "square_plate", "plate"):
+            defaults_used = [k for k in ("m", "n", "plate_size_m", "thickness_m", "material") if k not in req]
             res = self.solve_square_chladni(
                 m=int(req.get("m", 3)), n=int(req.get("n", 5)), sign=int(req.get("sign", 1)),
                 plate_size_m=float(req.get("plate_size_m", 0.25)), thickness_m=float(req.get("thickness_m", 0.001)),
                 material=str(req.get("material", "steel")), out_dir=out_dir,
             )
+            res["model_assumptions"] = "Kirchhoff-Love thin square plate (free-edge nodal approximation)"
+            if defaults_used:
+                res["defaults_used"] = defaults_used
+        else:
+            err = f"Unknown Organ51_Cymatics action '{action}'. Valid actions: ['resonance', 'square_chladni', 'spherical_harmonic', 'acoustics']."
+            return {"organ": "Organ51_Cymatics", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 51 Cymatics contract rejection: {err}", "cymatics_lab": {"ok": False, "error": err}}
 
         clean_r = {k: v for k, v in res.items() if k not in ("visual", "ok", "gpu_vram_mb")}
         out: dict[str, Any] = {

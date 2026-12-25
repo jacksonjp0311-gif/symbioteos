@@ -134,9 +134,22 @@ class Organ85Astrophysics:
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
             action = "cosmology_flrw" if any(k in low for k in ("redshift", "cosmology", "flrw", "lookback", "hubble", "luminosity distance")) else "orbital_transfer"
-        if action == "cosmology_flrw":
+        is_cosmo = action in ("cosmology_flrw", "cosmology", "flrw", "redshift", "lookback", "hubble") or any(k in action for k in ("cosmo", "flrw", "redshift"))
+        is_orbit = action in ("orbital_transfer", "orbital", "hohmann", "transfer", "rocket", "tsiolkovsky", "delta_v") or any(k in action for k in ("orbit", "hohmann", "transfer", "rocket"))
+        if is_cosmo:
+            defaults_used = [k for k in ("z", "H0", "Omega_m", "Omega_L") if k not in req]
             res = self.solve_cosmology_flrw(z=float(req.get("z", 1.0)), H0=float(req.get("H0", 67.4)), Omega_m=float(req.get("Omega_m", 0.315)), Omega_L=float(req.get("Omega_L", 0.685)))
-        else:
+            res["model_assumptions"] = "Flat LambdaCDM FLRW cosmology (Planck-2018 defaults if unspecified)"
+            if defaults_used:
+                res["defaults_used"] = defaults_used
+        elif is_orbit:
+            defaults_used = [k for k in ("r1_km", "r2_km", "isp_s") if k not in req]
             res = self.solve_orbital_transfer(r1_km=float(req.get("r1_km", 6778.0)), r2_km=float(req.get("r2_km", 42164.0)), mu_km3_s2=float(req.get("mu_km3_s2", MU_EARTH_KM3_S2)), isp_s=float(req.get("isp_s", 350.0)))
+            res["model_assumptions"] = "Coplanar circular two-impulse Hohmann transfer + ideal Tsiolkovsky rocket equation"
+            if defaults_used:
+                res["defaults_used"] = defaults_used
+        else:
+            err = f"Unknown Organ85_Astrophysics action '{action}'. Valid actions: ['orbital_transfer', 'cosmology_flrw']."
+            return {"organ": "Organ85_Astrophysics", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 85 Astrophysics contract rejection: {err}", "astro_result": {"ok": False, "error": err}}
         clean_r = {k: v for k, v in res.items() if k not in ("ok", "gpu_vram_mb")}
         return {"organ": "Organ85_Astrophysics", "verifier_status": "EXACT_VERIFIED", "exact_value": json.dumps(clean_r)[:180], "summary": f"Organ 85 Astrophysics Lab ({res['elapsed_ms']}ms, 0.0 MB VRAM): {clean_r}", "astro_result": res}

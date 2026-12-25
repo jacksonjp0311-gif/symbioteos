@@ -425,7 +425,7 @@ class Organ80StatsLab:
                 )
             elif action in ("resample", "bootstrap", "permutation"):
                 res = self.run_resampling(sample_a=req.get("sample_a") or [], sample_b=req.get("sample_b"), n_boot=int(req.get("n_boot", 2000)), alpha=float(req.get("alpha", 0.05)), seed=int(req.get("seed", 42)))
-            else:
+            elif action in ("hypothesis", "welch_t", "t_test", "ttest", "anova", "chi2", "fisher", "fdr", "mann_whitney", "variance_ratio"):
                 res = self.run_hypothesis_test(
                     test=str(req.get("test") or ("fdr" if req.get("p_values") else ("anova" if req.get("groups") else ("chi2" if req.get("table") else "welch_t")))),
                     sample_a=req.get("sample_a"),
@@ -435,6 +435,8 @@ class Organ80StatsLab:
                     p_values=req.get("p_values"),
                     alpha=float(req.get("alpha", 0.05)),
                 )
+            else:
+                res = {"ok": False, "error": f"Unknown Organ80_StatsLab action '{action}'. Valid actions: ['hypothesis', 'power', 'regression', 'bayes', 'resample']."}
         except Exception as exc:
             return {"organ": "Organ80_StatsLab", "verifier_status": "EXEC_FAIL", "exact_value": str(exc)[:140], "summary": f"Organ 80 StatsLab error: {exc}"}
 

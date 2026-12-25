@@ -485,8 +485,8 @@ class Organ79MathAnalysis:
                 )
             elif action in ("number_theory", "factor", "prime", "precision"):
                 res = self.solve_number_theory(n=req.get("n"), a=req.get("a"), m=req.get("m"), expr=str(req.get("expr") or ""), dps=int(req.get("dps", 40)))
-            else:
-                op = str(req.get("operation") or req.get("op") or "").strip().lower()
+            elif action in ("calculus", "diff", "integrate", "limit", "series", "laplace", "gradient", "hessian", "extrema"):
+                op = str(req.get("operation") or req.get("op") or (action if action != "calculus" else "")).strip().lower()
                 if not op:
                     if "integrat" in low or "integral" in low:
                         op = "integrate"
@@ -513,6 +513,8 @@ class Organ79MathAnalysis:
                     series_n=int(req.get("series_n", 6)),
                     render_plot=bool(req.get("render_plot", True)),
                 )
+            else:
+                res = {"ok": False, "error": f"Unknown Organ79_MathAnalysis action '{action}'. Valid actions: ['calculus', 'trig', 'linalg', 'number_theory']."}
         except Exception as exc:
             return {
                 "organ": "Organ79_MathAnalysis",

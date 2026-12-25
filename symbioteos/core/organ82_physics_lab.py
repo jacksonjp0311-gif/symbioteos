@@ -236,22 +236,42 @@ class Organ82PhysicsLab:
             else:
                 action = "lagrangian"
 
-        if action == "em_ion_optics":
+        if action in ("em_ion_optics", "paul_trap", "ion_trap", "lorentz", "cyclotron", "mathieu"):
+            v_rf = float(req.get("rf_voltage_v", req.get("v_rf", req.get("V_RF", 500.0))))
+            f_rf = float(req.get("rf_freq_mhz", req.get("f_rf_mhz", req.get("f_mhz", 1.0))))
+            r0_v = float(req.get("r0_mm", req.get("r0", 5.0)))
+            m_v = float(req.get("mass_amu", req.get("m_amu", 60.0)))
+            defaults_used = []
+            if not any(k in req for k in ("rf_voltage_v", "v_rf", "V_RF")): defaults_used.append("rf_voltage_v=500.0")
+            if not any(k in req for k in ("rf_freq_mhz", "f_rf_mhz", "f_mhz")): defaults_used.append("rf_freq_mhz=1.0_MHz")
+            if not any(k in req for k in ("r0_mm", "r0")): defaults_used.append("r0_mm=5.0")
+            if not any(k in req for k in ("mass_amu", "m_amu")): defaults_used.append("mass_amu=60.0")
             res = self.solve_em_ion_optics(
-                charge_e=int(req.get("charge_e", 1)), mass_amu=float(req.get("mass_amu", 60.0)),
+                charge_e=int(req.get("charge_e", 1)), mass_amu=m_v,
                 b_field_t=float(req.get("b_field_t", 1.0)), velocity_m_s=float(req.get("velocity_m_s", 1000.0)),
-                rf_voltage_v=float(req.get("rf_voltage_v", 500.0)), rf_freq_mhz=float(req.get("rf_freq_mhz", 1.0)), r0_mm=float(req.get("r0_mm", 5.0)),
+                rf_voltage_v=v_rf, rf_freq_mhz=f_rf, r0_mm=r0_v,
             )
-        elif action == "fluid_thermo":
+            res["inputs_used"] = {"mass_amu": m_v, "rf_voltage_v": v_rf, "rf_freq_mhz": f_rf, "r0_mm": r0_v}
+            res["model_assumptions"] = "Pure RF quadrupole Paul trap (a=0, first stability region q < 0.908) + uniform B Lorentz/cyclotron"
+            if defaults_used:
+                res["defaults_used"] = defaults_used
+        elif action in ("fluid_thermo", "fluid", "thermo", "carnot", "nozzle", "mach", "uhv", "mfp"):
             res = self.solve_fluid_and_thermo(
                 mach=float(req.get("mach", 2.5)), gamma=float(req.get("gamma", 1.667)),
                 t_hot_k=float(req.get("t_hot_k", 600.0)), t_cold_k=float(req.get("t_cold_k", 300.0)),
                 pressure_pa=float(req.get("pressure_pa", 1e-7)),
+                temp_gas_k=float(req.get("temp_gas_k", 300.0)),
             )
-        elif action == "relativity":
+            res["model_assumptions"] = "Isentropic ideal gas nozzle + reversible Carnot limit + hard-sphere kinetic UHV MFP"
+        elif action in ("relativity", "special_relativity", "general_relativity", "schwarzschild", "black_hole", "lorentz_factor"):
             res = self.solve_relativity(beta=float(req.get("beta", 0.8)), mass_solar=float(req.get("mass_solar", 1.0)), r_over_rs=float(req.get("r_over_rs", 3.0)))
-        else:
+            res["model_assumptions"] = "Exact Special Relativity Lorentz gamma + non-rotating Schwarzschild metric"
+        elif action in ("lagrangian", "euler_lagrange", "hamiltonian", "pendulum", "harmonic_oscillator"):
             res = self.solve_euler_lagrange(preset=str(req.get("preset") or ("harmonic" if "harmonic" in low else "pendulum")))
+            res["model_assumptions"] = "1D analytical Euler-Lagrange & Legendre Hamiltonian (presets: pendulum, harmonic)"
+        else:
+            err = f"Unknown Organ82_PhysicsLab action '{action}'. Valid actions: ['lagrangian', 'em_ion_optics', 'fluid_thermo', 'relativity']. Do NOT substitute an unrelated preset."
+            return {"organ": "Organ82_PhysicsLab", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 82 Physics Lab contract rejection: {err}", "physics_result": {"ok": False, "error": err}}
 
         clean_r = {k: v for k, v in res.items() if k not in ("ok", "gpu_vram_mb")}
         return {"organ": "Organ82_PhysicsLab", "verifier_status": "EXACT_VERIFIED", "exact_value": json.dumps(clean_r)[:180], "summary": f"Organ 82 Physics Lab ({res['elapsed_ms']}ms, 0.0 MB VRAM): {clean_r}", "physics_result": res}

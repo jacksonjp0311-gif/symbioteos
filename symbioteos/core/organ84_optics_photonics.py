@@ -126,13 +126,47 @@ class Organ84OpticsPhotonics:
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
             action = "cavity" if any(k in low for k in ("cavity", "abcd", "waist", "rayleigh", "resonator")) else "laser_diffraction"
-        if action == "cavity":
-            res = self.solve_abcd_cavity(r1_m=float(req.get("r1_m", 1.0)), r2_m=float(req.get("r2_m", 1.0)), length_m=float(req.get("length_m", 0.5)), wavelength_nm=float(req.get("wavelength_nm", 532.0)))
-        else:
+        is_cavity = action in ("cavity", "abcd", "abcd_cavity", "abcd_cavity_stability", "cavity_stability", "resonator", "gaussian_beam") or any(k in action for k in ("cavity", "abcd", "resonator"))
+        is_laser = action in ("laser_diffraction", "diffraction", "laser", "fraunhofer", "fluence", "blackbody", "wien") or any(k in action for k in ("diffraction", "laser", "fraunhofer", "fluence", "wien", "blackbody"))
+        if is_cavity:
+            r1_val = float(req.get("r1_m", req.get("R1", req.get("r1", 1.0))))
+            r2_val = float(req.get("r2_m", req.get("R2", req.get("r2", 1.0))))
+            l_val = float(req.get("length_m", req.get("L", req.get("l", 0.5))))
+            wl_val = float(req.get("wavelength_nm", 532.0))
+            defaults_used = []
+            if not any(k in req for k in ("r1_m", "R1", "r1")): defaults_used.append("r1_m=1.0")
+            if not any(k in req for k in ("r2_m", "R2", "r2")): defaults_used.append("r2_m=1.0")
+            if not any(k in req for k in ("length_m", "L", "l")): defaults_used.append("length_m=0.5")
+            if "wavelength_nm" not in req: defaults_used.append("wavelength_nm=532.0")
+            res = self.solve_abcd_cavity(r1_m=r1_val, r2_m=r2_val, length_m=l_val, wavelength_nm=wl_val)
+            res["inputs_used"] = {"r1_m": r1_val, "r2_m": r2_val, "length_m": l_val, "wavelength_nm": wl_val}
+            res["model_assumptions"] = "Paraxial two-mirror ABCD resonator (stable iff 0 <= g1*g2 <= 1)"
+            if defaults_used:
+                res["defaults_used"] = defaults_used
+        elif is_laser:
+            wl_val = float(req.get("wavelength_nm", 355.0))
+            slit_val = float(req.get("slit_width_um", 20.0))
+            pe_val = float(req.get("pulse_energy_mj", 5.0))
+            pd_val = float(req.get("pulse_duration_ns", 10.0))
+            sd_val = float(req.get("spot_diameter_um", 200.0))
+            bb_val = float(req.get("blackbody_temp_k", 5778.0))
+            defaults_used = []
+            if "wavelength_nm" not in req: defaults_used.append("wavelength_nm=355.0")
+            if "slit_width_um" not in req: defaults_used.append("slit_width_um=20.0_um")
+            if "blackbody_temp_k" not in req: defaults_used.append("blackbody_temp_k=5778.0_K_SUN_DEFAULT")
+            if "pulse_energy_mj" not in req: defaults_used.append("pulse_energy_mj=5.0")
             res = self.solve_laser_and_diffraction(
-                wavelength_nm=float(req.get("wavelength_nm", 355.0)), slit_width_um=float(req.get("slit_width_um", 20.0)),
-                pulse_energy_mj=float(req.get("pulse_energy_mj", 5.0)), pulse_duration_ns=float(req.get("pulse_duration_ns", 10.0)),
-                spot_diameter_um=float(req.get("spot_diameter_um", 200.0)), blackbody_temp_k=float(req.get("blackbody_temp_k", 5778.0)),
+                wavelength_nm=wl_val, slit_width_um=slit_val,
+                pulse_energy_mj=pe_val, pulse_duration_ns=pd_val,
+                spot_diameter_um=sd_val, blackbody_temp_k=bb_val,
             )
+            res["inputs_used"] = {"wavelength_nm": wl_val, "slit_width_um": slit_val, "blackbody_temp_k": bb_val}
+            res["model_assumptions"] = "Single-slit Fraunhofer sin(theta)=lambda/a (None if lambda>a) + Wien peak at blackbody_temp_k"
+            if defaults_used:
+                res["defaults_used"] = defaults_used
+        else:
+            err = f"Unknown Organ84_OpticsPhotonics action '{action}'. Valid actions: ['cavity', 'laser_diffraction'] (cavity params: r1_m, r2_m, length_m, wavelength_nm; laser params: wavelength_nm, slit_width_um, blackbody_temp_k)."
+            return {"organ": "Organ84_OpticsPhotonics", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 84 Optics & Photonics contract rejection: {err}", "optics_result": {"ok": False, "error": err}}
         clean_r = {k: v for k, v in res.items() if k not in ("ok", "gpu_vram_mb")}
-        return {"organ": "Organ84_OpticsPhotonics", "verifier_status": "EXACT_VERIFIED", "exact_value": json.dumps(clean_r)[:180], "summary": f"Organ 84 Optics & Photonics Lab ({res['elapsed_ms']}ms, 0.0 MB VRAM): {clean_r}", "optics_result": res}
+        def_warn = f" WARNING DEFAULTS_USED={res['defaults_used']} (do NOT misattribute default values to user temperatures/slits!)" if res.get("defaults_used") else ""
+        return {"organ": "Organ84_OpticsPhotonics", "verifier_status": "EXACT_VERIFIED", "exact_value": json.dumps(clean_r)[:180], "summary": f"Organ 84 Optics & Photonics Lab ({res['elapsed_ms']}ms, 0.0 MB VRAM): {clean_r}{def_warn}", "optics_result": res}

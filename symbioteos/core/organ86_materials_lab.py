@@ -177,18 +177,29 @@ class Organ86MaterialsLab:
             or any(k in action for k in ("band_structure", "tight_binding", "graphene", "dirac", "electronic"))
         )
         if is_mech_bcs:
+            tc_val = float(req.get("tc_k", req.get("Tc", req.get("tc", 9.25))))
+            m1_val = float(req.get("m1_amu", 12.0))
+            m2_val = float(req.get("m2_amu", 28.0))
+            k_val = float(req.get("spring_k_n_m", 50.0))
+            defaults_used = []
+            if not any(k in req for k in ("tc_k", "Tc", "tc")): defaults_used.append("tc_k=9.25_K_Nb")
+            if "m1_amu" not in req and "m2_amu" not in req: defaults_used.append("1D_diatomic_m1=12_m2=28_amu")
             res = self.solve_mechanics_and_bcs(
                 sigma_xx_mpa=float(req.get("sigma_xx_mpa", 180.0)),
                 sigma_yy_mpa=float(req.get("sigma_yy_mpa", 60.0)),
                 tau_xy_mpa=float(req.get("tau_xy_mpa", 40.0)),
                 yield_strength_mpa=float(req.get("yield_strength_mpa", 250.0)),
-                tc_k=float(req.get("tc_k", 9.25)),
-                m1_amu=float(req.get("m1_amu", 12.0)),
-                m2_amu=float(req.get("m2_amu", 28.0)),
-                spring_k_n_m=float(req.get("spring_k_n_m", 50.0)),
+                tc_k=tc_val,
+                m1_amu=m1_val,
+                m2_amu=m2_val,
+                spring_k_n_m=k_val,
             )
+            res["model_assumptions"] = "1D diatomic chain phononic bandgap (NOT 2D quasicrystal/square lattice) + weak-coupling BCS (2*Delta0=3.528*kB*Tc) + 2D plane-stress von Mises"
+            if defaults_used:
+                res["defaults_used"] = defaults_used
         elif is_band:
             res = self.solve_tight_binding_bands(lattice=str(req.get("lattice") or ("chain_1d" if "chain" in low else ("square_2d" if "square" in low else "graphene"))), hopping_t_ev=float(req.get("hopping_t_ev", 2.7)), render_svg=bool(req.get("render_svg", True)))
+            res["model_assumptions"] = f"Nearest-neighbor tight-binding electronic dispersion ({res['lattice']})"
         else:
             err = f"Unknown Organ86_MaterialsLab action '{action}'. Valid actions: ['band_structure', 'mechanics_bcs'] (mechanics_bcs includes phononic crystal bandgap, BCS superconducting gap, and von Mises yield safety)."
             return {"organ": "Organ86_MaterialsLab", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 86 Materials Science Lab error: {err}", "materials_result": {"ok": False, "error": err}}

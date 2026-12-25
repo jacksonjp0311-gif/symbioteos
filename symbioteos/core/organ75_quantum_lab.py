@@ -723,6 +723,20 @@ class Organ75QuantumLab:
                 "quantum_result": res,
             }
 
+        if action not in ("circuit", "bell", "chsh", "ghz", "lindblad", "decoherence", "qubit", "entanglement"):
+            err = (
+                f"Unknown Organ75_QuantumLab action '{action}'. "
+                "Valid actions: ['circuit', 'ising', 'schrodinger_1d', 'tunneling', 'orbital']. "
+                "Do NOT fabricate unsupported physics; choose a supported action or state clearly what is not implemented."
+            )
+            return {
+                "organ": "Organ75_QuantumLab",
+                "verifier_status": "EXEC_FAIL",
+                "exact_value": err[:160],
+                "summary": f"Organ 75 QuantumLab contract rejection: {err}",
+                "quantum_result": {"ok": False, "error": err},
+            }
+
         # Circuit / Bell / GHZ / Lindblad simulation
         preset = str(req.get("preset") or "")
         if not preset:

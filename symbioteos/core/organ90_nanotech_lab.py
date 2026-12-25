@@ -322,7 +322,13 @@ class Organ90NanoTechLab:
         if action in ("quantum_dot", "qd", "brus", "nanocrystal"):
             res = self.solve_quantum_dot(material=str(req.get("material", "cdse")), radius_nm=float(req.get("radius_nm", 2.5)), render_svg=bool(req.get("render_svg", True)))
         elif action in ("cnt_chirality", "cnt", "nanotube", "chirality", "rbm"):
-            res = self.solve_cnt_chirality(n=int(req.get("n", 10)), m=int(req.get("m", 10)), guest_diam_nm=req.get("guest_diam_nm"))
+            g_diam = req.get("guest_diam_nm")
+            if g_diam is None:
+                import re as _re90
+                m_gd = _re90.search(r"guest[_\s]*diam(?:eter)?[_\s]*(?:nm)?\s*(?:=|of|is)?\s*(\d+(?:\.\d+)?)", low)
+                if m_gd:
+                    g_diam = float(m_gd.group(1))
+            res = self.solve_cnt_chirality(n=int(req.get("n", 10)), m=int(req.get("m", 10)), guest_diam_nm=g_diam)
         elif action in ("casimir_vdw", "casimir", "mems", "vdw", "pull_in"):
             res = self.solve_casimir_and_mems(
                 gap_nm=float(req.get("gap_nm", 100.0)), area_um2=float(req.get("area_um2", 100.0)),

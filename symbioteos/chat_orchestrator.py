@@ -1141,7 +1141,9 @@ class ChatOrchestratorMixin:
             executed_organs_turn.add(str(organ_res.get("organ") or ""))
         if organ_res is not None:
             dedup_note = (
-                f" NOTE: {organ_res['organ']} has ALREADY been executed and sealed fresh for this turn; do NOT emit a duplicate `<organ_call>` for {organ_res['organ']}."
+                f" NOTE: {organ_res['organ']} executed at Hop #0. Do NOT repeat an identical call with identical inputs; "
+                f"HOWEVER, if Hop #0 used DEFAULTS_USED that do not match the user's exact requested numbers OR the user asked for "
+                f"a SECOND distinct action/parameter set on {organ_res['organ']}, immediately emit a clean JSON `<organ_call name=\"{organ_res['organ']}\">{{...}}</organ_call>` with the exact requested parameters!"
             )
             missing_hop0 = [t for t in forced_tools_turn if t not in executed_organs_turn]
             pending_hop0 = (

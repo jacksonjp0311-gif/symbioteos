@@ -53,10 +53,10 @@ def test_prose_claim_verifier_v2_catches_td_n4_and_ckt1_slips():
     assert "ISOTOPE_MZ_CONTRADICTION" in kinds
     assert "EM_TRAP_NEUTRAL_VIOLATION" in kinds
 
-    # Clean corrected prose passes with zero contradictions
+    # Clean corrected prose passes with zero contradictions (including prose quoting 56 to fix it to 60!)
     good_prose = (
         "Td-N4 releases ~780 kJ/mol at CCSD(T) level decomposing into 2 N2. "
-        "Ionize the ablation plume to form 15N4+ and tune the quadrupole mass filter to m/z = 60."
+        "Your filter was set to m/z 56, but 15N4+ has exact m/z 59.9999 (retune quadrupole to m/z 60.000)."
     )
     res_ok = v.audit_prose(good_prose)
     assert res_ok["ok"] is True and res_ok["contradiction_count"] == 0

@@ -794,7 +794,9 @@ class ProseClaimVerifier:
                 contradictions.append(rec_e)
 
         # 8. v55.0 Isotope mass-filter m/z consistency guard (e.g. 15N2 / 15N4 paired with m/z = 56 instead of 60!)
-        if re.search(r"(?:\b15N(?:2|4|₂|₄)|¹⁵N(?:2|4|₂|₄))", txt) and re.search(r"\bm/z\s*(?:=|of|at|to)?\s*56\b", txt, re.I):
+        # Do NOT false-flag replies that explicitly explain the error and supply the corrected m/z = 60 / 59.9999.
+        has_corrected_60 = bool(re.search(r"(?:m/z\s*(?:=|of|at|to)?\s*(?:60(?:\.0+)?|59\.99\d*)|nominal\s+60|\b59\.999\d*\b)", txt, re.I))
+        if re.search(r"(?:\b15N(?:2|4|₂|₄)|¹⁵N(?:2|4|₂|₄))", txt) and re.search(r"\bm/z\s*(?:=|of|at|to)?\s*56\b", txt, re.I) and not has_corrected_60:
             rec_iso = {
                 "kind": "ISOTOPE_MZ_CONTRADICTION",
                 "claim": "15N4 with m/z = 56",

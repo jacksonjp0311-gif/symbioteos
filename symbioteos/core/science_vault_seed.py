@@ -73,6 +73,44 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "Breeder equation R = h^2 * S. Molecular evolution dN/dS < 0.8 purifying selection, ~1 neutral, >1.2 positive selection."
         ),
     },
+    {
+        "id": "nanotech_quantum_dots_cnt_mems",
+        "path": "science_vault/06_nanotech_quantum_dots_cnt_mems.md",
+        "text": (
+            "Authoritative Reference: Nanotechnology, Quantum Dots, CNTs & MEMS: "
+            "Brus quantum dot bandgap E_g(R) = E_bulk + (hbar^2*pi^2/(2*R^2))*(1/m_e* + 1/m_h*) - 1.786*e^2/(4*pi*eps0*eps_r*R). "
+            "Single-walled CNT (n,m): diameter d = 0.2461*sqrt(n^2+nm+m^2)/pi nm; metallic iff (n-m) mod 3 == 0; "
+            "semiconducting gap E_g ~ 0.824/d eV; radial breathing mode omega_RBM ~ 248/d cm^-1; inner cavity ~ d - 0.34 nm. "
+            "Parallel-plate Casimir pressure P_C = -pi^2*hbar*c/(240*d^4); MEMS pull-in instability occurs at g = (2/3)*g0 and "
+            "V_PI = sqrt(8*k*g0^3/(27*eps0*A)). Nanopore transport: Knudsen Kn = lambda_MFP/d; Debye screening lambda_D; "
+            "Coulomb blockade requires E_C = e^2/(2*C) >> kBT."
+        ),
+    },
+    {
+        "id": "frontier_tech_fusion_qec_photonics_bci",
+        "path": "science_vault/07_frontier_tech_fusion_qec_photonics_bci.md",
+        "text": (
+            "Authoritative Reference: Fusion, Quantum Error Correction, Silicon Photonics & BCI: "
+            "D-T fusion (Bosch-Hale): optimal reactivity around 15-25 keV; alpha heating E_alpha = 3.52 MeV; "
+            "Lawson ignition triple product n*T*tau_E ~ 3e21 keV*s/m^3 at 15 keV. "
+            "Superconducting transmon: E_J/E_C >= 30 suppresses charge noise; f_01 ~ sqrt(8*E_J*E_C) - E_C; anharmonicity ~ -E_C. "
+            "Rotated surface code QEC: below threshold p < p_th (~1%), logical error scales as p_L ~ 0.1*(p/p_th)^((d+1)/2) "
+            "using 2*d^2 physical qubits per logical qubit. Silicon photonics micro-ring FSR = lambda^2/(n_g*L); Purcell F_P. "
+            "Cortical BCI safety: Johnson-Nyquist noise v_rms = sqrt(4*kBT*R*df) at 310.15 K; keep implant heat flux <= 40 mW/cm^2 (< 2 C rise)."
+        ),
+    },
+    {
+        "id": "inverse_design_fermi_tur_collapse",
+        "path": "science_vault/08_inverse_design_fermi_tur_collapse.md",
+        "text": (
+            "Authoritative Reference: Inverse Design, TUR & Macroscopic Decoherence Bounds: "
+            "Thermodynamic Uncertainty Relation (Barato & Seifert 2015; Gingrich et al. 2016): for Markovian steady states, "
+            "relative precision eps = sigma/mu requires minimum entropy dissipation Sigma_min >= 2*kBT/eps^2 per cycle. "
+            "Wien displacement peak: lambda_max = 2.89777e-3 / T (m). At 5778 K (Sun): 501.5 nm; at 300 K: 9.66 um; at 0.1 K: 28.98 mm. "
+            "Macroscopic collapse tests: ideal-gas collision localization rate Gamma_gas = (P/(kBT))*pi*R^2*sqrt(8*kBT/(pi*m_gas)) "
+            "must be suppressed below GRW/CSL rate (~lambda_0*(m/m_u)^2) or Diosi-Penrose rate (E_G/hbar ~ G*m^2/(R*hbar))."
+        ),
+    },
 )
 
 

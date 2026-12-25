@@ -515,6 +515,20 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("MATH", "SCIENCE", "OPEN"),
         schema_line='  - `<organ_call name="Organ89_InverseDesignLab">{"action":"invert_trap","mass_amu":60,"rf_freq_mhz":1.0,"r0_mm":5.0,"target_q":0.45}</organ_call>` (Organ 89 Inverse Scientific Design & Fermi Scaling Lab: `invert_trap` [exact V_RF/f_RF + SVG], `invert_cavity`, `decoherence_window` [gas vs CSL vs Penrose + max UHV P + SVG], `fermi_scaling` [CODATA Wien/TUR/Landauer/Eyring barrier inversion], `pareto_sweep`, 0 MB VRAM)',
     ),
+    ToolSchemaEntry(
+        name="Organ90_NanoTechLab",
+        category="SCIENCE",
+        keywords=("nanotech", "nanotechnology", "quantum dot", "brus", "nanocrystal", "cnt", "carbon nanotube", "chirality", "rbm", "casimir", "hamaker", "mems", "pull-in", "stiction", "nanopore", "knudsen", "debye", "coulomb blockade", "organ 90", "organ90"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ90_NanoTechLab">{"action":"cnt_chirality","n":10,"m":10,"guest_diam_nm":0.32}</organ_call>` (Organ 90 Nanotechnology & Nanoscale Physics Lab: `quantum_dot` [Brus bandgap/emission + SVG], `cnt_chirality` [diameter/metallic/Kataura/RBM/guest fit], `casimir_vdw` [Casimir/Hamaker/MEMS pull-in], `nanopore_transport` [Knudsen/Debye/Coulomb blockade], 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ91_FrontierTechLab",
+        category="SCIENCE",
+        keywords=("fusion", "lawson", "tokamak", "ignition", "bosch-hale", "transmon", "surface code", "qec", "logical qubit", "silicon photonics", "micro-ring", "microring", "purcell", "metamaterial", "negative index", "split ring", "bci", "brain computer", "neural implant", "organ 91", "organ91"),
+        domains=("MATH", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ91_FrontierTechLab">{"action":"fusion_lawson","temp_kev":15.0,"density_m3":1e20,"tau_e_s":3.0}</organ_call>` (Organ 91 Frontier Tech Lab: `fusion_lawson` [Bosch-Hale D-T/Lawson/beta], `quantum_hardware` [transmon/surface-code QEC/n_th], `silicon_photonics` [micro-ring FSR/Purcell/fJ-bit], `metamaterials_bci` [negative-index SRR + BCI Shannon/thermal budget], 0 MB VRAM)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",

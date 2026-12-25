@@ -1019,6 +1019,14 @@ class OrganDispatcherMixin:
             rcpt = self.organ89_inverse.execute(body)
             self._record_dag_hop("Organ89_InverseDesignLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
+        if low in ("organ90", "organ90_nanotechlab", "nanotech", "quantum_dot", "cnt", "cnt_chirality", "casimir", "mems", "nanopore"):
+            rcpt = self.organ90_nanotech.execute(body)
+            self._record_dag_hop("Organ90_NanoTechLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+        if low in ("organ91", "organ91_frontiertechlab", "frontier_tech", "fusion", "fusion_lawson", "quantum_hardware", "surface_code", "silicon_photonics", "metamaterials_bci", "bci"):
+            rcpt = self.organ91_frontier.execute(body)
+            self._record_dag_hop("Organ91_FrontierTechLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):

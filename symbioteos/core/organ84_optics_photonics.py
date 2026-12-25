@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 from typing import Any
 
@@ -129,15 +130,32 @@ class Organ84OpticsPhotonics:
         is_cavity = action in ("cavity", "abcd", "abcd_cavity", "abcd_cavity_stability", "cavity_stability", "resonator", "gaussian_beam") or any(k in action for k in ("cavity", "abcd", "resonator"))
         is_laser = action in ("laser_diffraction", "diffraction", "laser", "fraunhofer", "fluence", "blackbody", "wien") or any(k in action for k in ("diffraction", "laser", "fraunhofer", "fluence", "wien", "blackbody"))
         if is_cavity:
-            r1_val = float(req.get("r1_m", req.get("R1", req.get("r1", 1.0))))
-            r2_val = float(req.get("r2_m", req.get("R2", req.get("r2", 1.0))))
-            l_val = float(req.get("length_m", req.get("L", req.get("l", 0.5))))
-            wl_val = float(req.get("wavelength_nm", 532.0))
+            # v64.1: Honor symmetric R/roc_m keys and parse explicit R, L, lambda from raw text!
+            r_sym = req.get("R", req.get("r", req.get("r_m", req.get("roc_m"))))
+            m_r_txt = re.search(r"\bR(?:1\s*=\s*R2)?\s*=\s*(\d+(?:\.\d+)?)\s*(cm|mm|m)\b", txt, re.I)
+            m_l_txt = re.search(r"\bL\s*=\s*(\d+(?:\.\d+)?)\s*(cm|mm|m)\b", txt, re.I)
+            m_wl_txt = re.search(r"\b(\d+(?:\.\d+)?)\s*nm\b", txt, re.I)
+            def _u_m(v: float, u: str) -> float:
+                ul = u.lower()
+                return v * (0.01 if ul == "cm" else (0.001 if ul == "mm" else 1.0))
+            r_txt_val = _u_m(float(m_r_txt.group(1)), m_r_txt.group(2)) if m_r_txt else None
+            l_txt_val = _u_m(float(m_l_txt.group(1)), m_l_txt.group(2)) if m_l_txt else None
+            wl_txt_val = float(m_wl_txt.group(1)) if m_wl_txt else None
+
+            r1_raw = req.get("r1_m", req.get("R1", req.get("r1", r_sym if r_sym is not None else r_txt_val)))
+            r2_raw = req.get("r2_m", req.get("R2", req.get("r2", r_sym if r_sym is not None else r_txt_val)))
+            l_raw = req.get("length_m", req.get("L", req.get("l", l_txt_val)))
+            wl_raw = req.get("wavelength_nm", req.get("lambda_nm", wl_txt_val))
+
+            r1_val = float(r1_raw) if r1_raw is not None else 1.0
+            r2_val = float(r2_raw) if r2_raw is not None else 1.0
+            l_val = float(l_raw) if l_raw is not None else 0.5
+            wl_val = float(wl_raw) if wl_raw is not None else 532.0
             defaults_used = []
-            if not any(k in req for k in ("r1_m", "R1", "r1")): defaults_used.append("r1_m=1.0")
-            if not any(k in req for k in ("r2_m", "R2", "r2")): defaults_used.append("r2_m=1.0")
-            if not any(k in req for k in ("length_m", "L", "l")): defaults_used.append("length_m=0.5")
-            if "wavelength_nm" not in req: defaults_used.append("wavelength_nm=532.0")
+            if r1_raw is None: defaults_used.append("r1_m=1.0")
+            if r2_raw is None: defaults_used.append("r2_m=1.0")
+            if l_raw is None: defaults_used.append("length_m=0.5")
+            if wl_raw is None: defaults_used.append("wavelength_nm=532.0")
             res = self.solve_abcd_cavity(r1_m=r1_val, r2_m=r2_val, length_m=l_val, wavelength_nm=wl_val)
             res["inputs_used"] = {"r1_m": r1_val, "r2_m": r2_val, "length_m": l_val, "wavelength_nm": wl_val}
             res["model_assumptions"] = "Paraxial two-mirror ABCD resonator (stable iff 0 <= g1*g2 <= 1)"

@@ -269,16 +269,38 @@ class Organ96SalienceSpillMemory:
                 needles.append({"token_index": idx, "span": tk[:48], "entropy_bpb": round(h_t, 3)})
         needles.sort(key=lambda d: -d["entropy_bpb"])
 
-        # Optional 1-token polarity / boundary flip detection against compare_text
+        # Optional 1-token polarity / boundary / 1-char identifier flip detection
         flips: list[dict[str, Any]] = []
         if compare_text:
-            base_t = re.findall(r">=|<=|==|!=|[<>]|\w+", raw)
-            mod_t = re.findall(r">=|<=|==|!=|[<>]|\w+", str(compare_text))
+            base_t = re.findall(r">=|<=|==|!=|[<>]|[A-Za-z0-9_]+=[A-Za-z0-9_]+|\w+", raw)
+            mod_t = re.findall(r">=|<=|==|!=|[<>]|[A-Za-z0-9_]+=[A-Za-z0-9_]+|\w+", str(compare_text))
             for i in range(min(len(base_t), len(mod_t))):
                 if base_t[i] != mod_t[i]:
                     flips.append({"pos": i, "before": base_t[i], "after": mod_t[i]})
                     if len(flips) >= 16:
                         break
+        else:
+            # v64.1: Auto-detect single-character identifier & key=value flips inside a single pasted text!
+            # 1. Key=value flips (e.g. allow_exec=false ... allow_exec=true)
+            kv_seen: dict[str, str] = {}
+            for m_kv in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]{1,32})\s*=\s*([A-Za-z0-9_.\-]+)\b", raw):
+                k_name, v_val = m_kv.group(1), m_kv.group(2)
+                if k_name in kv_seen and kv_seen[k_name] != v_val:
+                    flips.append({"pos": m_kv.start(), "before": f"{k_name}={kv_seen[k_name]}", "after": f"{k_name}={v_val}", "kind": "config_value_flip"})
+                kv_seen[k_name] = v_val
+            # 2. 1-char Hamming-distance-1 identifier pairs (e.g. token_v7 vs token_v8, auth_v7 vs auth_v8)
+            id_toks = list(dict.fromkeys(re.findall(r"\b[A-Za-z][A-Za-z0-9_]*[_0-9][A-Za-z0-9_]*\b", raw)))
+            for i in range(len(id_toks)):
+                for j in range(i + 1, len(id_toks)):
+                    a_s, b_s = id_toks[i], id_toks[j]
+                    if len(a_s) == len(b_s) and len(a_s) >= 4:
+                        diffs = sum(1 for c1, c2 in zip(a_s, b_s) if c1 != c2)
+                        if diffs == 1:
+                            flips.append({"pos": i, "before": a_s, "after": b_s, "kind": "1char_identifier_flip"})
+                            if len(flips) >= 16:
+                                break
+                if len(flips) >= 16:
+                    break
 
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
         self.last_elapsed_ms = ms
@@ -471,11 +493,19 @@ class Organ96SalienceSpillMemory:
                     noise_tau_bpb=float(req.get("noise_tau_bpb", 5.5)),
                 )
         elif action in ("spill_boundary", "spill", "bloom", "shannon_cliff"):
+            ev_syms = list(req.get("evicted_symbols") or req.get("symbols") or ())
+            q_syms = list(req.get("query_symbols") or ())
+            if not ev_syms and (req.get("text") or len(txt) > 20):
+                src_s = str(req.get("text") or txt)
+                extracted = list(dict.fromkeys(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*(?:=[A-Za-z0-9_.\-]+|[_0-9][A-Za-z0-9_]*)\b", src_s)))
+                ev_syms = [s for s in extracted if not s.lower().startswith(("action", "budget", "bloom", "spill"))][:24]
+                if not q_syms and ev_syms:
+                    q_syms = ev_syms[:8]
             res = self.evaluate_spill_boundary(
                 budget_bytes=int(req.get("budget_bytes", 33554432)),
                 entropy_bpb=float(req.get("entropy_bpb", 1.5)),
-                evicted_symbols=req.get("evicted_symbols") or (),
-                query_symbols=req.get("query_symbols") or (),
+                evicted_symbols=ev_syms,
+                query_symbols=q_syms,
                 bloom_bytes=int(req.get("bloom_bytes", 128)),
                 excess_dropped_bits=float(req.get("excess_dropped_bits", 0.0)),
                 noise_shed_ratio=float(req.get("noise_shed_ratio", 0.0)),

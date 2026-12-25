@@ -1456,3 +1456,104 @@
   }
   .meta-pill:hover { transform: translateY(-1px); filter: brightness(1.14); box-shadow: 0 0 14px rgba(0, 245, 196, 0.32); }
   .meta-pill.drift { border-color: rgba(255, 46, 99, 0.76); color: #fda4af; box-shadow: 0 0 14px rgba(255, 46, 99, 0.36); }
+
+  /* v65.0 Alienware Adaptive Phase-Transition Aura, Human Cadence Coupling, Audio Deck & 3D CAD Cards */
+  :root {
+    --phase-accent: #38bdf8;
+    --phase-accent-2: #00f5c4;
+    --phase-glow: rgba(56, 189, 248, 0.24);
+    --phase-opacity: 0.35;
+    --human-cadence: 0;
+  }
+  body::before {
+    content: "";
+    position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 9999; pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, var(--phase-accent) 28%, var(--phase-accent-2) 52%, var(--phase-accent) 76%, transparent 100%);
+    background-size: 220% 100%;
+    opacity: var(--phase-opacity);
+    box-shadow: 0 0 18px var(--phase-glow), 0 0 6px var(--phase-accent);
+    transition: opacity 0.45s var(--ease), box-shadow 0.55s var(--ease);
+    animation: alienPhaseSweep 4.8s linear infinite;
+  }
+  @keyframes alienPhaseSweep {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 220% 50%; }
+  }
+  body[data-phase="idle"] { --phase-accent: #38bdf8; --phase-accent-2: #6366f1; --phase-glow: rgba(56, 189, 248, 0.16); --phase-opacity: 0.28; }
+  body[data-phase="listening"] { --phase-accent: #00f5c4; --phase-accent-2: #38bdf8; --phase-glow: rgba(0, 245, 196, 0.36); --phase-opacity: calc(0.45 + var(--human-cadence, 0) * 0.50); }
+  body[data-phase="sensing"] { --phase-accent: #38bdf8; --phase-accent-2: #00f5c4; --phase-glow: rgba(56, 189, 248, 0.46); --phase-opacity: 0.86; }
+  body[data-phase="tension"] { --phase-accent: #f59e0b; --phase-accent-2: #fb7185; --phase-glow: rgba(245, 158, 11, 0.48); --phase-opacity: 0.96; }
+  body[data-phase="organ"] { --phase-accent: #00ff9d; --phase-accent-2: #38bdf8; --phase-glow: rgba(0, 255, 157, 0.44); --phase-opacity: 0.94; }
+  body[data-phase="forensic"] { --phase-accent: #fb7185; --phase-accent-2: #38bdf8; --phase-glow: rgba(251, 113, 133, 0.48); --phase-opacity: 0.96; }
+  body[data-phase="creative"] { --phase-accent: #e879f9; --phase-accent-2: #38bdf8; --phase-glow: rgba(232, 121, 249, 0.48); --phase-opacity: 0.96; }
+  body[data-phase="acoustic"] { --phase-accent: #38bdf8; --phase-accent-2: #a78bfa; --phase-glow: rgba(56, 189, 248, 0.52); --phase-opacity: 0.98; }
+  body[data-phase="cad"] { --phase-accent: #34d399; --phase-accent-2: #22d3ee; --phase-glow: rgba(52, 211, 153, 0.50); --phase-opacity: 0.96; }
+  body[data-phase="analogy"] { --phase-accent: #fbbf24; --phase-accent-2: #818cf8; --phase-glow: rgba(251, 191, 36, 0.46); --phase-opacity: 0.94; }
+  body[data-phase="harmonic"] { --phase-accent: #22c55e; --phase-accent-2: #00f5c4; --phase-glow: rgba(34, 197, 94, 0.42); --phase-opacity: 0.85; }
+  #symTopbar {
+    transition: border-color 0.45s var(--ease), box-shadow 0.55s var(--ease);
+    border-bottom-color: color-mix(in srgb, var(--phase-accent) 28%, rgba(148, 163, 184, 0.14));
+  }
+  .composer-box, .input-wrap, .chat-input-wrap {
+    transition: border-color 0.32s var(--ease), box-shadow 0.36s var(--ease);
+  }
+  body[data-phase="listening"] .composer-box,
+  body[data-phase="listening"] .input-wrap {
+    border-color: color-mix(in srgb, var(--phase-accent) calc(34% + var(--human-cadence, 0) * 44%), rgba(148, 163, 184, 0.2));
+    box-shadow: 0 0 calc(12px + var(--human-cadence, 0) * 18px) var(--phase-glow);
+  }
+  .alien-audio-card, .alien-cad-card, .alien-batch-card {
+    margin: 10px 0; padding: 13px 15px; border-radius: 13px;
+    background: linear-gradient(145deg, rgba(6, 12, 26, 0.94), rgba(10, 20, 38, 0.88));
+    border: 1px solid color-mix(in srgb, var(--phase-accent) 44%, rgba(148, 163, 184, 0.18));
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(56, 189, 248, 0.12);
+    backdrop-filter: blur(14px);
+    animation: alienCardRise 0.34s var(--ease) both;
+  }
+  @keyframes alienCardRise {
+    from { opacity: 0; transform: translateY(8px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .alien-card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 9px;
+  }
+  .alien-card-title { font-weight: 700; font-size: 13px; color: #f8fafc; letter-spacing: 0.01em; }
+  .alien-audio-player {
+    width: 100%; height: 38px; border-radius: 9px; outline: none; margin: 6px 0 8px;
+    filter: hue-rotate(175deg) saturate(1.25) contrast(1.06);
+  }
+  .alien-telemetry-row {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    font-family: var(--mono); font-size: 10.6px; color: var(--text-2);
+  }
+  .alien-cad-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 7px; margin: 8px 0 10px;
+  }
+  .alien-cad-kpi {
+    padding: 7px 9px; border-radius: 9px;
+    background: rgba(12, 22, 42, 0.78); border: 1px solid rgba(52, 211, 153, 0.24);
+  }
+  .alien-cad-kpi .k { font-family: var(--mono); font-size: 9.8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .alien-cad-kpi .v { font-family: var(--mono); font-size: 12.2px; font-weight: 700; color: #ecfdf5; margin-top: 2px; }
+  .alien-cad-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .alien-batch-bar {
+    height: 6px; width: 100%; border-radius: 99px; background: rgba(148, 163, 184, 0.16); overflow: hidden; margin: 8px 0;
+  }
+  .alien-batch-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #00f5c4, #38bdf8, #e879f9);
+    transition: width 0.45s var(--ease);
+  }
+  .alien-batch-thumbs {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 8px;
+  }
+  .alien-batch-thumbs img {
+    width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; cursor: pointer;
+    border: 1px solid rgba(56, 189, 248, 0.28); transition: transform 0.22s var(--ease), border-color 0.22s var(--ease);
+  }
+  .alien-batch-thumbs img:hover { transform: scale(1.03); border-color: #00f5c4; }
+  @media (prefers-reduced-motion: reduce) {
+    body::before { animation: none; }
+    .alien-audio-card, .alien-cad-card, .alien-batch-card { animation: none; }
+  }

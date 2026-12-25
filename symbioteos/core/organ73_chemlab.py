@@ -1205,21 +1205,41 @@ class Organ73ChemLab:
 
         # Default: Molecular analysis
         target = str(req.get("smiles") or req.get("molecule") or req.get("name") or "").strip()
+        # v64.1: Never treat an OrganNN name (e.g. "Organ73") as a SMILES string!
+        if re.fullmatch(r"organ\d+(?:_\w+)?", target, re.I):
+            target = ""
         if not target:
-            # Extract explicit SMILES in backticks or after "SMILES"
-            m_smi = re.search(r"(?:smiles\s*[:=]?\s*)?[`\"']?([A-Za-z0-9@+\-\[\]()=#$%/.\\]{4,120})[`\"']?", txt)
+            # Peptide / sequence queries without explicit SMILES belong to Organ74_BioLab
+            if any(k in low for k in ("peptide", "antimicrobial", "residue", "amino acid", "hemolysis")) and "smiles" not in low:
+                msg = "Peptide/amino-acid sequence evaluation requires Organ74_BioEngine (or an explicit SMILES string for small-molecule RDKit analysis)."
+                return {
+                    "organ": "Organ73_ChemLab",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": "REDIRECT_TO_ORGAN74_BIOENGINE (no SMILES supplied)",
+                    "summary": f"Organ 73 ChemLab note: {msg}",
+                    "chem_result": {"ok": True, "redirect": "Organ74_BioEngine", "note": msg},
+                }
             # First check known molecule names in text
             for cname in sorted(COMMON_MOLECULES.keys(), key=len, reverse=True):
                 if re.search(rf"\b{re.escape(cname)}\b", low):
                     target = cname
                     break
-            # Prefer explicit SMILES token if present (contains chemical symbols like =, (, ), 1, c1)
+            # Prefer explicit SMILES token if present
             m_explicit = re.search(r"\bsmiles\s*[:=]?\s*[`\"']?([A-Za-z0-9@+\-\[\]()=#$%/.\\]{2,140})[`\"']?", txt, re.I)
             if m_explicit:
-                target = m_explicit.group(1).strip(".,;:`\"'")
-            elif not target and m_smi:
-                target = m_smi.group(1).strip(".,;:`\"'")
+                cand_s = m_explicit.group(1).strip(".,;:`\"'")
+                if not re.fullmatch(r"organ\d+(?:_\w+)?", cand_s, re.I):
+                    target = cand_s
             elif not target:
+                # Only grab fallback token if it looks chemically SMILES-like and is NOT an OrganNN identifier
+                for m_tok in re.finditer(r"[`\"']?([A-Za-z0-9@+\-\[\]()=#$%/.\\]{3,120})[`\"']?", txt):
+                    cand = m_tok.group(1).strip(".,;:`\"'")
+                    if re.fullmatch(r"organ\d+(?:_\w+)?", cand, re.I):
+                        continue
+                    if re.search(r"[=\(\)\[\]#@0-9]", cand) and re.search(r"[CNOPSBFclbr]", cand):
+                        target = cand
+                        break
+            if not target:
                 target = txt
 
         res = self.analyze_molecule(

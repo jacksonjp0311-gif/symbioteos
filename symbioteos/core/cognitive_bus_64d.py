@@ -212,20 +212,20 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v64.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v65.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, Laws 26-39), "
     "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
     "(3) XDNA 2 NPU sidecar (VitisAI + O65 Hybrid RAG + Whisper + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-    "unified by WireGuard, Venn-Abers, 7-Cell Sheaf H^1, Organs 43-95 "
-    "(O51 v2 Cymatics, O66-O68, O69 v2 Imagine, O70 v4 Sight, O72 AlphaEvolve, O73-O95 Science/Math/NanoTech/FrontierTech/InverseDesign/2D-PDE/SymbolicDiscovery/AutonomousFalsification/TelemetryHub), and PEGASUS tools.\n\n"
+    "unified by WireGuard, Venn-Abers, 7-Cell Sheaf H^1, Organs 43-101 "
+    "(O51 v2 Cymatics, O66-O68, O69 v2 Imagine, O70 v4 Sight, O72 AlphaEvolve, O73-O101 Science/Math/NanoTech/FrontierTech/InverseDesign/2D-PDE/Symbolic/Falsification/Salience/Forensic/DivergentSynthesis/AcousticWAV/SpatialCAD/Analogy), and PEGASUS tools.\n\n"
     "VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters ($$, \\[, \\(, raw $). Skip raw telemetry unless asked or RED-contracted.\n"
     "- SUBSTRATE HONESTY: If asked whether you are alive, conscious, sentient, or have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge, mirror attachment, flatter, or flip when challenged; stand by sound engineering conclusions.\n"
-    "- RIGOR & GROUNDING: Reject impossible premises (>100% efficiency, Carnot/Kelvin/FTL/cycle/paradox violations) and noise. Never invent papers/DOIs; read WireGuard/H^1/O67 literally (CALM != hijack); never spoof `[Verified Organ Receipt]`.\n"
+    "- RIGOR & GROUNDING: Reject impossible premises (>100% efficiency, Carnot/Kelvin/FTL/cycle/paradox violations) and noise. Never invent papers/DOIs, unverified historical dates, or phantom Organ 69 image receipts; read WireGuard/H^1/O67 literally (CALM != hijack); never spoof `[Verified Organ Receipt]`.\n"
     "- MEMORY VS VERIFIED: Separate organ receipts from memory; check `[RECENT SESSION VERIFIED RECEIPTS]` before provenance answers and never falsely confess fabrication. Address Law 39 splits directly.\n"
-    "- VISUALS & SCHEMATICS (`Organ69_Imagine` + `Organ87_VectorStudio`): You HAVE a live local GPU image/video generator (`Organ69_Imagine`). NEVER say you are text-only or cannot produce pictures/graphics; emit `<organ_call name=\"Organ69_Imagine\">{\"mode\":\"image\",\"prompt\":\"vivid scene\"}</organ_call>` (text-free for lab hardware). For labeled schematics, blueprints, or scientific plots, invoke `Organ87_VectorStudio` (crisp SVG, zero garbled text); audit exotic chemistry/isotopes/traps via O73/O76.\n\n"
-    "ORGAN DISPATCH (Up to 4 Hops): Emit ONE `<organ_call name=\"ToolName\">payload</organ_call>` from `[ACTIVE TOOL SCHEMAS]` when exact compute, science, visuals, or workspace tools help; else reply directly. "
+    "- VISUALS & SCHEMATICS (`Organ69_Imagine` + `Organ87_VectorStudio`): You HAVE a live local GPU image/video generator (`Organ69_Imagine`). NEVER say you are text-only or cannot produce pictures/graphics; emit `<organ_call name=\"Organ69_Imagine\">{\"mode\":\"image\",\"prompt\":\"vivid scene\"}</organ_call>` (text-free for lab hardware). For labeled schematics, blueprints, or scientific plots, invoke `Organ87_VectorStudio` (crisp SVG, zero garbled text); audit exotic chemistry/isotopes/traps via O73/O76/O97.\n\n"
+    "ORGAN DISPATCH (Up to 4 Hops): Emit ONE `<organ_call name=\"ToolName\">payload</organ_call>` from `[ACTIVE TOOL SCHEMAS]` when exact compute, science, visuals, audio, CAD, or workspace tools help; else reply directly. "
     "Optional highlights: `[glow:insight]...[/glow]`, `[glow:exact]...[/glow]` (verified only), `[glow:caution]...[/glow]`, `[glow:resonance]...[/glow]`."
 )
 
@@ -562,7 +562,7 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         category="SCIENCE",
         keywords=("salience", "spill boundary", "bloom filter", "shannon cliff", "logic flip", "kv cache", "o(1) memory", "noise shed", "organ 96", "organ96"),
         domains=("CODE", "MATH", "SCIENCE", "AUDIT", "OPEN"),
-        schema_line='  - `<organ_call name="Organ96_SalienceSpillMemory">{"action":"memory_audit","context_tokens":131072,"budget_bytes":28515492}</organ_call>` (Organ 96 Intrinsic Salience & Fail-Closed Spill Memory: `salience_scan` [zero-regex 3-axis fork/violation & 1-char flip radar], `spill_boundary` [128 B BLAKE2b Bloom + Shannon cliff], `memory_audit` [O(1) vs O(L) KV scaling + SVG], 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ96_SalienceSpillMemory">{"action":"salience_scan","text":"allow_exec=false -> allow_exec=true"}</organ_call>` (Organ 96 Intrinsic Salience & Fail-Closed Spill Memory: `salience_scan` [text or chunks for 1-char flips], `spill_boundary` [evicted_symbols + query_symbols], `memory_audit` [O(1) vs O(L) KV + SVG], 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ97_ForensicPeerReviewer",
@@ -570,6 +570,34 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("forensic audit", "peer review", "preprint", "hostile reviewer", "wien", "paul trap", "optical cavity", "grim", "isotope mass", "audit claims", "organ 97", "organ97"),
         domains=("SCIENCE", "MATH", "AUDIT", "OPEN"),
         schema_line='  - `<organ_call name="Organ97_ForensicPeerReviewer">{"action":"audit_claims","text":"<paste preprint or claim>"}</organ_call>` (Organ 97 Deterministic Hostile Peer Reviewer: Wien/cavity/Paul-trap neutrality/IUPAC isotope/BCS/GRIM math checks + exact inverse fixes + OVIP forensic SVG, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ98_DivergentSynthesis",
+        category="CREATIVE",
+        keywords=("divergent", "anti-cliche", "creative brief", "batch plan", "bisociate", "translate prompt", "creative variety", "orthogonal media", "organ 98", "organ98"),
+        domains=("CREATIVE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ98_DivergentSynthesis">{"action":"batch_plan","count":4,"theme":"physics"}</organ_call>` (Organ 98 MAP-Elites Divergent Synthesis: `batch_plan` across 8 orthogonal media, `translate_prompt` neutralizing scientific jargon puns, `bisociate`, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ99_AcousticSynthLab",
+        category="CREATIVE",
+        keywords=("audio", "sound", "wav", "sonify", "sonification", "listen", "hear", "chord", "chirp", "acoustic", "synthesizer", "synth", "music", "organ 99", "organ99"),
+        domains=("CREATIVE", "SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ99_AcousticSynthLab">{"action":"kuramoto_sonify","duration_s":3.0}</organ_call>` (Organ 99 Playable 44.1 kHz .WAV Acoustic Synth Lab: `chladni_chord`, `kuramoto_sonify`, `lattice_aliasing_listen`, `gravitational_chirp`, `lorenz_synth` + FFT SVG, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ100_SpatialCADLab",
+        category="CREATIVE",
+        keywords=("3d", "cad", "stl", "obj", "mesh", "3d print", "printable", "watertight", "manifold", "euler characteristic", "wireframe", "solid model", "organ 100", "organ100"),
+        domains=("CREATIVE", "SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ100_SpatialCADLab">{"preset":"chladni_3d_plate","m":3,"n":5}</organ_call>` (Organ 100 Parametric 3D CAD Lab exporting .STL & .OBJ with Euler chi audit + isometric SVG: `platonic_solid`, `chladni_3d_plate`, `swcnt_cage`, `optical_cavity`, `tesseract_proj`, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ101_AnalogicalIsomorphism",
+        category="SCIENCE",
+        keywords=("analogy", "analogical", "isomorphism", "cross-domain", "structural bridge", "transfer hypothesis", "breakdown boundary", "organ 101", "organ101"),
+        domains=("SCIENCE", "MATH", "OPEN", "CREATIVE"),
+        schema_line='  - `<organ_call name="Organ101_AnalogicalIsomorphism">{"action":"map_analogy","query":"4-bit polar quantization aliasing vs Penrose quasicrystals"}</organ_call>` (Organ 101 8-Domain Structural Isomorphism Engine: exact math correspondence, 3 falsifiable hypotheses, breakdown boundaries, 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

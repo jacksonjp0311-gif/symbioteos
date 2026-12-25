@@ -866,7 +866,7 @@ class ProseClaimVerifier:
             for p_idx, pat_u in enumerate(claim_pats):
                 for m_u in pat_u.finditer(txt):
                     o_num = int(m_u.group(1))
-                    if o_num < 16 or o_num > 89 or o_num in exec_nums or o_num in unexec_flagged:
+                    if o_num < 16 or o_num > 105 or o_num in exec_nums or o_num in unexec_flagged:
                         continue
                     s_pos, e_pos = m_u.start(), m_u.end()
                     win_local = txt[max(0, s_pos - 70): min(len(txt), e_pos + 70)]
@@ -939,6 +939,69 @@ class ProseClaimVerifier:
                     }
                     checked.append(rec_w)
                     contradictions.append(rec_w)
+
+        # 12. v64.1 Phantom Image / Sight Receipt Spoofing Guard (closes Turn-12 fake "Quality 0.877 / Sight confirms" bug!)
+        if executed_organs is not None:
+            o69_ran = any("organ69" in str(eo).lower() or "imagine" in str(eo).lower() for eo in executed_organs)
+            if not o69_ran:
+                phantom_hits = re.findall(
+                    r"(?:Done\.\s*Quality\s+0\.\d+|Quality\s+0\.\d+\s*,\s*prompt\s+match\s+0\.\d+|Sight\s+(?:confirms|sees)\s+[^.\n]{8,90})",
+                    txt,
+                    re.I,
+                )
+                if phantom_hits and not re.search(r"\b(?:did\s+not\s+render|no\s+images?\s+(?:were|was)\s+rendered|not\s+executed)\b", txt, re.I):
+                    rec_ph = {
+                        "kind": "PHANTOM_IMAGE_RECEIPT",
+                        "claim": f"{len(phantom_hits)} fabricated visual/Sight receipt(s) with 0 Organ69_Imagine hops",
+                        "ok": False,
+                        "detail": (
+                            f"Anti-spoofing lock: prose reports {len(phantom_hits)} completed image/Sight result(s) "
+                            f"(e.g. `{phantom_hits[0][:72]}`), but Organ69_Imagine executed 0 times in this turn. "
+                            "No images were rendered; re-run via Organ69_Imagine or Batch Studio."
+                        ),
+                    }
+                    checked.append(rec_ph)
+                    contradictions.append(rec_ph)
+
+        # 13. v64.1 Optical Cavity g = 1 - L/R Formula & Stability Guard (catches g = 1 - L/2R slip!)
+        m_wrong_g = re.search(r"\bg\s*=\s*1\s*-\s*L\s*/\s*\(?2\s*\*?\s*R\)?", txt, re.I)
+        if m_wrong_g and not re.search(r"not\s+1\s*-\s*L\s*/\s*2R|instead\s+of\s+1\s*-\s*L\s*/\s*2R", txt, re.I):
+            rec_cav = {
+                "kind": "OPTICAL_CAVITY_FORMULA_ERROR",
+                "claim": m_wrong_g.group(0),
+                "ok": False,
+                "detail": (
+                    "Optical cavity formula error: the paraxial mirror g-parameter is g = 1 - L/R (NOT 1 - L/(2R)). "
+                    "A symmetric cavity is stable iff 0 <= (1 - L/R)^2 <= 1 (i.e. 0 <= L <= 2R)."
+                ),
+            }
+            checked.append(rec_cav)
+            contradictions.append(rec_cav)
+        else:
+            m_cav_nums = re.search(
+                r"R1\s*=\s*R2\s*=\s*(\d+(?:\.\d+)?)\s*m[^.\n]{0,40}\bL\s*=\s*(\d+(?:\.\d+)?)\s*m",
+                txt,
+                re.I,
+            )
+            if m_cav_nums:
+                r_v, l_v = float(m_cav_nums.group(1)), float(m_cav_nums.group(2))
+                if r_v > 0 and l_v > 2.0 * r_v * 1.01:
+                    g_true = 1.0 - l_v / r_v
+                    g2_true = g_true * g_true
+                    claims_stable = bool(re.search(r"\bcavity\s+is\s+(?:geometrically\s+)?stable\b|\bgeometrically\s+stable\b", txt, re.I))
+                    refutes_stable = bool(re.search(r"\bunstable\b|\bviolat(?:es?|ing)\s+(?:the\s+)?(?:paraxial\s+)?stability\b", txt, re.I))
+                    if claims_stable and not refutes_stable:
+                        rec_cs = {
+                            "kind": "OPTICAL_CAVITY_FORMULA_ERROR",
+                            "claim": f"R1=R2={r_v:g} m, L={l_v:g} m claimed stable",
+                            "ok": False,
+                            "detail": (
+                                f"Optical cavity instability missed: for R1=R2={r_v:g} m and L={l_v:g} m, "
+                                f"g = 1 - L/R = {g_true:.4f} so g1*g2 = {g2_true:.4f} > 1 (UNSTABLE; requires L <= {2.0*r_v:g} m)."
+                            ),
+                        }
+                        checked.append(rec_cs)
+                        contradictions.append(rec_cs)
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         correction_note = ""

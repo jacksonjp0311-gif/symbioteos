@@ -974,6 +974,8 @@ class ChatOrchestratorMixin:
                         "exact_value": organ_res["exact_value"],
                         "summary": organ_res["summary"],
                         "visual": organ_res.get("visual"),
+                        "audio": organ_res.get("audio"),
+                        "cad": organ_res.get("cad"),
                         "calibration_stats": self.get_calibration_stats(),
                         "dag_hops": self.hop_counter,
                         "dag_root": self.dag.summary()["root_hash"],
@@ -1638,6 +1640,16 @@ class ChatOrchestratorMixin:
                 sid_hop = str(getattr(self, "_active_session_id", "default") or "default")
                 if hasattr(self, "turn_blackboard"):
                     org_payload = self.turn_blackboard.enrich_visual_payload(org_payload)
+                if hasattr(self, "organ98_creative"):
+                    try:
+                        _pobj = json.loads(org_payload) if str(org_payload or "").lstrip().startswith("{") else None
+                        if isinstance(_pobj, dict) and isinstance(_pobj.get("prompt"), str) and _pobj["prompt"].strip():
+                            _tr98 = self.organ98_creative.translate_visual_prompt(_pobj["prompt"], strip_cliches=False)
+                            if _tr98.get("puns_neutralized"):
+                                _pobj["prompt"] = _tr98["translated_prompt"]
+                                org_payload = json.dumps(_pobj)
+                    except Exception:
+                        pass
                 for _ev_k, _ev_p in self.imagine_studio.stream_chat_organ(org_payload, session_id=sid_hop):
                     if _ev_k == "__final__":
                         dyn_res = _ev_p
@@ -1734,6 +1746,8 @@ class ChatOrchestratorMixin:
                 "venn_abers": va_post,
                 "p_correct": va_post["calibrated_p"] if va_post else None,
                 "visual": dyn_res.get("visual"),
+                "audio": dyn_res.get("audio"),
+                "cad": dyn_res.get("cad"),
                 "imagine_asset": dyn_res.get("imagine_asset"),
                 "agent_payload": dyn_res.get("agent_payload"),
                 "pegasus_proposals": self.pegasus_tools.list_proposals() if dyn_res["organ"].startswith("Pegasus_") else None,

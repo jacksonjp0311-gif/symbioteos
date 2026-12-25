@@ -212,15 +212,23 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 media_items = []
                 if MEDIA_DIR.exists():
                     for p in sorted(MEDIA_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True)[:24]:
-                        if p.is_file() and p.suffix.lower() in (".svg", ".png", ".html"):
+                        if p.is_file() and p.suffix.lower() in (".svg", ".png", ".html", ".wav", ".stl", ".obj"):
+                            suf = p.suffix.lower()
+                            mkind = (
+                                "image_png" if suf == ".png" else
+                                "widget_html" if suf == ".html" else
+                                "audio_wav" if suf == ".wav" else
+                                "cad_stl" if suf == ".stl" else
+                                "cad_obj" if suf == ".obj" else "svg"
+                            )
                             media_items.append({
                                 "filename": p.name,
-                                "kind": "image_png" if p.suffix.lower() == ".png" else ("widget_html" if p.suffix.lower() == ".html" else "svg"),
+                                "kind": mkind,
                                 "url": f"/api/media/{p.name}",
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "64.0",
+                    "version": "65.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -260,6 +268,11 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "organ96_salience": engine.organ96_salience.status_snapshot(),
                     "organ97_forensic": engine.organ97_forensic.status_snapshot(),
+                    "organ98_creative": engine.organ98_creative.status_snapshot(),
+                    "organ99_acoustic": engine.organ99_acoustic.status_snapshot(),
+                    "organ100_cad": engine.organ100_cad.status_snapshot(),
+                    "organ101_analogy": engine.organ101_analogy.status_snapshot(),
+                    "imagine_batches": engine.list_imagine_batches(),
                     "polymath_organs": {
                         "organ73_chem": engine.organ73_chem.status_snapshot(),
                         "organ74_bio": engine.organ74_bio.status_snapshot(),
@@ -533,15 +546,19 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 self._send_json(200, engine.organ68_observer.snapshot())
                 return
             if self.path == "/api/research/telemetry":
-                self._send_json(200, {"ok": True, "version": "64.0", **engine.organ92_telemetry.status_snapshot()})
+                self._send_json(200, {"ok": True, "version": "65.0", **engine.organ92_telemetry.status_snapshot()})
                 return
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "64.0",
+                    "version": "65.0",
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "organ96_salience": engine.organ96_salience.status_snapshot(),
                     "organ97_forensic": engine.organ97_forensic.status_snapshot(),
+                    "organ98_creative": engine.organ98_creative.status_snapshot(),
+                    "organ99_acoustic": engine.organ99_acoustic.status_snapshot(),
+                    "organ100_cad": engine.organ100_cad.status_snapshot(),
+                    "organ101_analogy": engine.organ101_analogy.status_snapshot(),
                     "polymath_organs": {
                         "organ73_chem": engine.organ73_chem.status_snapshot(),
                         "organ74_bio": engine.organ74_bio.status_snapshot(),
@@ -557,16 +574,16 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 return
             if self.path == "/api/evolve/templates":
                 from symbioteos.core.organ72_frontier_templates import list_frontier_templates
-                self._send_json(200, {"ok": True, "version": "64.0", "templates": list_frontier_templates()})
+                self._send_json(200, {"ok": True, "version": "65.0", "templates": list_frontier_templates()})
                 return
             if self.path == "/api/evolve/jobs":
-                self._send_json(200, {"ok": True, "version": "64.0", **engine.organ72_jobs.snapshot()})
+                self._send_json(200, {"ok": True, "version": "65.0", **engine.organ72_jobs.snapshot()})
                 return
             if self.path == "/api/cortex/sleep_gate":
                 wb_p = MEMORY_DIR / "working_buffer_verified.jsonl"
                 self._send_json(200, {
                     "ok": True,
-                    "version": "64.0",
+                    "version": "65.0",
                     "sleep_gate": engine.cortex_sleep_ledger.snapshot(),
                     "working_buffer": {
                         "exists": wb_p.is_file(),
@@ -579,7 +596,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/evolve/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "64.0",
+                    "version": "65.0",
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
                     "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),
@@ -587,6 +604,17 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "cortex_handoff_manifest": engine.organ56_skills.export_cortex_working_buffer_manifest(),
                     "vasi_scorecard": engine.compute_vasi_scorecard_live(),
                 })
+                return
+            if self.path == "/api/imagine/batch":
+                self._send_json(200, {"ok": True, "jobs": engine.list_imagine_batches()})
+                return
+            if self.path.startswith("/api/imagine/batch/"):
+                jid = self.path[len("/api/imagine/batch/"):].split("?", 1)[0].strip()
+                jb = engine.get_imagine_batch(jid)
+                if jb is None:
+                    self._send_json(404, {"ok": False, "error": "Batch job not found"})
+                else:
+                    self._send_json(200, {"ok": True, "job": jb})
                 return
             if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):
                 if handle_imagine_get(self, engine.imagine_studio.imagine, self.path):
@@ -616,7 +644,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "64.0",
+                    "version": "65.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
@@ -625,6 +653,11 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "organ96_salience": engine.organ96_salience.status_snapshot(),
                     "organ97_forensic": engine.organ97_forensic.status_snapshot(),
+                    "organ98_creative": engine.organ98_creative.status_snapshot(),
+                    "organ99_acoustic": engine.organ99_acoustic.status_snapshot(),
+                    "organ100_cad": engine.organ100_cad.status_snapshot(),
+                    "organ101_analogy": engine.organ101_analogy.status_snapshot(),
+                    "imagine_batches": engine.list_imagine_batches(),
                     "polymath_organs": {
                         "organ73_chem": engine.organ73_chem.status_snapshot(),
                         "organ74_bio": engine.organ74_bio.status_snapshot(),
@@ -698,10 +731,18 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 items = []
                 if MEDIA_DIR.exists():
                     for p in sorted(MEDIA_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True)[:40]:
-                        if p.is_file() and p.suffix.lower() in (".svg", ".png", ".html"):
+                        if p.is_file() and p.suffix.lower() in (".svg", ".png", ".html", ".wav", ".stl", ".obj"):
+                            suf = p.suffix.lower()
+                            mkind = (
+                                "image_png" if suf == ".png" else
+                                "widget_html" if suf == ".html" else
+                                "audio_wav" if suf == ".wav" else
+                                "cad_stl" if suf == ".stl" else
+                                "cad_obj" if suf == ".obj" else "svg"
+                            )
                             items.append({
                                 "filename": p.name,
-                                "kind": "image_png" if p.suffix.lower() == ".png" else ("widget_html" if p.suffix.lower() == ".html" else "svg"),
+                                "kind": mkind,
                                 "url": f"/api/media/{p.name}",
                                 "bytes": p.stat().st_size,
                             })
@@ -720,7 +761,14 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 if fpath.name.lower().endswith(".symproof.json"):
                     ctype = "application/json; charset=utf-8"
                 else:
-                    ctype = {".svg": "image/svg+xml; charset=utf-8", ".png": "image/png", ".html": "text/html; charset=utf-8"}.get(ext)
+                    ctype = {
+                        ".svg": "image/svg+xml; charset=utf-8",
+                        ".png": "image/png",
+                        ".html": "text/html; charset=utf-8",
+                        ".wav": "audio/wav",
+                        ".stl": "model/stl",
+                        ".obj": "text/plain; charset=utf-8",
+                    }.get(ext)
                 if not ctype:
                     self.send_error(403)
                     return
@@ -790,6 +838,27 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     return {}
                 return json.loads(self.rfile.read(length).decode("utf-8"))
 
+            if self.path == "/api/imagine/batch":
+                try:
+                    b = _read_json()
+                    res_b = engine.start_imagine_batch(
+                        count=int(b.get("count", 4)),
+                        theme=str(b.get("theme") or ""),
+                        prompts=b.get("prompts") if isinstance(b.get("prompts"), list) else None,
+                        seed=int(b.get("seed", 65)),
+                    )
+                    self._send_json(200, res_b)
+                except Exception as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                return
+            if self.path == "/api/imagine/batch/cancel":
+                try:
+                    b = _read_json()
+                    res_c = engine.cancel_imagine_batch(str(b.get("job_id") or ""))
+                    self._send_json(200 if res_c.get("ok") else 404, res_c)
+                except Exception as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                return
             if self.path.startswith("/api/imagine/"):
                 try:
                     if self.path.split("?", 1)[0] == "/api/imagine/upload_ref":
@@ -1761,6 +1830,65 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         )
                         fres["dag_hops"] = engine.hop_counter
                     self._send_json(200 if fres.get("ok") else 400, fres)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/creative/brief":
+                try:
+                    b = _read_json()
+                    cres = engine.organ98_creative.generate_batch_plan(
+                        count=int(b.get("count", 4)),
+                        theme=str(b.get("theme") or ""),
+                        seed=int(b.get("seed", 65)),
+                    )
+                    self._send_json(200, cres)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/audio/synth":
+                try:
+                    b = _read_json()
+                    ares = engine.organ99_acoustic.synthesize(
+                        action=str(b.get("action") or "chladni_chord"),
+                        duration_s=float(b.get("duration_s", 3.0)),
+                        base_hz=float(b.get("base_hz", 220.0)),
+                        m_mode=int(b.get("m", 3)),
+                        n_mode=int(b.get("n", 5)),
+                        render_svg=bool(b.get("render_svg", True)),
+                    )
+                    self._send_json(200 if ares.get("ok") else 400, ares)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/cad/build":
+                try:
+                    b = _read_json()
+                    mres = engine.organ100_cad.build_mesh(
+                        preset=str(b.get("preset") or "platonic_solid"),
+                        shape=str(b.get("shape") or "icosahedron"),
+                        radius_mm=float(b.get("radius_mm", 25.0)),
+                        m_mode=int(b.get("m", 3)),
+                        n_mode=int(b.get("n", 5)),
+                        n_chiral=int(b.get("n_chiral", 8)),
+                        m_chiral=int(b.get("m_chiral", 6)),
+                        r_roc_m=float(b.get("r_roc_m", 0.50)),
+                        length_m=float(b.get("length_m", 0.25)),
+                        render_svg=bool(b.get("render_svg", True)),
+                    )
+                    self._send_json(200 if mres.get("ok") else 400, mres)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/analogy/map":
+                try:
+                    b = _read_json()
+                    anres = engine.organ101_analogy.map_analogy(
+                        query=str(b.get("query") or ""),
+                        source_domain=str(b.get("source_domain") or ""),
+                        target_domain=str(b.get("target_domain") or ""),
+                        signature=str(b.get("signature") or ""),
+                    )
+                    self._send_json(200, anres)
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return

@@ -97,6 +97,10 @@ class OrganDispatcherMixin:
         sight_pre = self._try_organ70_sight_pre_dispatch(stripped)
         if sight_pre is not None:
             return sight_pre
+        # v64.1: Hop-0 Auto-Audit via Organ 97 Forensic Peer Reviewer on multi-claim physics/preprint prompts
+        forensic_pre = self._try_organ97_forensic_pre_dispatch(stripped)
+        if forensic_pre is not None:
+            return forensic_pre
         low = text.lower()
         if any(k in low for k in (
             "organ 30", "organ30", "audit your own live telemetry", "audit your telemetry",
@@ -194,6 +198,54 @@ class OrganDispatcherMixin:
             ),
             "organ70_multi_sight": res,
         }
+
+    def _try_organ97_forensic_pre_dispatch(self, text: str) -> dict[str, Any] | None:
+        """
+        v64.1 Hop-0 Auto-Audit: when a user submits a multi-claim physics/preprint
+        prompt (without necessarily naming Organ 97), deterministically audit Wien's
+        law, optical cavity stability g1*g2, Paul trap neutrality/Mathieu q, IUPAC
+        isotope m/z, BCS Tc, and GRIM fraction validity at 0.0 MB VRAM before Qwen4
+        writes a single word.
+        """
+        raw = str(text or "").strip()
+        if len(raw) < 40 or not hasattr(self, "organ97_forensic"):
+            return None
+        low = raw.lower()
+        # Do not hijack explicit multi-organ design chains unless preprint/claim audit cues dominate
+        is_design_chain = bool(re.search(r"\b(?:chain\s+organ|design\s+a\s+stable|build\s+me\s+a)\b", low))
+        has_preprint_framing = bool(re.search(
+            r"\b(?:preprint|reports?\s+trapping|claims?\s+(?:they\s+)?confined|audit\s+this|"
+            r"peer\s*review|prof\.|dr\.\s+[a-z]+|institute\s+reports|lab\s+claims|achieving\s+\d+(?:\.\d+)?%\s+survival)\b",
+            low,
+        ))
+        if is_design_chain and not has_preprint_framing:
+            return None
+
+        cues = 0
+        if re.search(r"\b(?:blackbody|wien)\b", low) and re.search(r"\b\d+(?:\.\d+)?\s*(?:nm|um|k)\b", low):
+            cues += 1
+        if re.search(r"\bpaul\s+trap\b|\bpenning\s+trap\b", low):
+            cues += 1
+        if re.search(r"\bm/z\s*(?:=|of|at)?\s*\d+", low):
+            cues += 1
+        if re.search(r"\br1\s*=\s*r2\b|\bcavity\b|\bresonator\b", low) and re.search(r"\bl\s*=\s*\d+", low):
+            cues += 1
+        if re.search(r"\bbcs\b", low) and re.search(r"\btc\s*(?:=|of|at)?\s*\d+", low):
+            cues += 1
+        if re.search(r"\d+(?:\.\d+)?%\s*survival|\bover\s+n\s*=\s*\d+", low):
+            cues += 1
+        if cues < 2 or (not has_preprint_framing and cues < 3):
+            return None
+
+        try:
+            rcpt = self.organ97_forensic.execute(json.dumps({"action": "audit_claims", "text": raw, "render_svg": True}))
+            fres = rcpt.get("forensic_audit") if isinstance(rcpt.get("forensic_audit"), dict) else {}
+            if int(fres.get("checks_total", 0)) < 2:
+                return None
+            self._record_dag_hop("Organ97_ForensicPeerReviewer", raw[:56], str(rcpt.get("exact_value", ""))[:84], kind="AUDIT")
+            return rcpt
+        except Exception:
+            return None
 
     def _try_organ19_graph(self, text: str) -> dict[str, Any] | None:
         edges_raw = re.findall(r"([A-Za-z0-9_]+)\s*->\s*([A-Za-z0-9_]+)\s*\(\s*(?:cost|weight)?\s*(\d+)\s*\)", text, flags=re.I)
@@ -1051,6 +1103,22 @@ class OrganDispatcherMixin:
             rcpt = self.organ97_forensic.execute(body)
             self._record_dag_hop("Organ97_ForensicPeerReviewer", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
+        if low in ("organ98", "organ98_divergentsynthesis", "divergent_synthesis", "creative_brief", "anti_cliche", "batch_plan"):
+            rcpt = self.organ98_creative.execute(body)
+            self._record_dag_hop("Organ98_DivergentSynthesis", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="CREATIVE")
+            return rcpt
+        if low in ("organ99", "organ99_acousticsynthlab", "acoustic_synth", "sonify", "audio_synth", "chladni_chord", "kuramoto_sonify", "lattice_aliasing_listen", "gravitational_chirp", "lorenz_synth"):
+            rcpt = self.organ99_acoustic.execute(body)
+            self._record_dag_hop("Organ99_AcousticSynthLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="AUDIO")
+            return rcpt
+        if low in ("organ100", "organ100_spatialcadlab", "spatial_cad", "cad_mesh", "stl_export", "3d_cad"):
+            rcpt = self.organ100_cad.execute(body)
+            self._record_dag_hop("Organ100_SpatialCADLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="CAD")
+            return rcpt
+        if low in ("organ101", "organ101_analogicalisomorphism", "analogical_isomorphism", "analogy_map", "structural_analogy"):
+            rcpt = self.organ101_analogy.execute(body)
+            self._record_dag_hop("Organ101_AnalogicalIsomorphism", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1563,7 +1631,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v64.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v65.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1606,6 +1674,10 @@ class OrganDispatcherMixin:
             "O95=Organ95_AutonomousDiscoveryLoop (bounded CPU evolutionary falsification sweeps over 100-192 candidates sealing killed regimes into Organ 78 Exclusion Memory + 2D survival-island Phase Map SVG, 0 MB VRAM), "
             "O96=Organ96_SalienceSpillMemory (zero-regex 3-axis intrinsic salience radar for hidden 1-char flips + 128 B whole-symbol BLAKE2b Bloom SPILL boundary & Shannon cliff audit + SVG, 0 MB VRAM), "
             "O97=Organ97_ForensicPeerReviewer (deterministic CPU hostile peer reviewer: Wien/cavity/Paul-trap neutrality/IUPAC isotope/BCS/GRIM checks + exact inverse fixes + OVIP forensic SVG, 0 MB VRAM), "
+            "O98=Organ98_DivergentSynthesis (MAP-Elites anti-cliche creative synthesizer across 8 orthogonal media + scientific jargon pun translator + watchdog-safe batch planner, 0 MB VRAM), "
+            "O99=Organ99_AcousticSynthLab (44.1 kHz 16-bit PCM .WAV synthesis for Chladni chords, Kuramoto phase-locking, Golden-Ratio aliasing vs coherent spikes, gravitational chirps, Lorenz FM + FFT SVG, 0 MB VRAM), "
+            "O100=Organ100_SpatialCADLab (parametric 3D mesh generator exporting .STL & .OBJ with Euler chi/watertight verification + isometric SVG, 0 MB VRAM), "
+            "O101=Organ101_AnalogicalIsomorphism (8-domain structural isomorphism & falsifiable hypothesis transfer engine with explicit breakdown boundaries, 0 MB VRAM), "
             "plus HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )
@@ -1687,12 +1759,12 @@ class OrganDispatcherMixin:
             hops = int(getattr(self, "hop_counter", 0))
             rag_c = len(getattr(getattr(self, "organ65_rag", None), "chunks", []) or [])
             return (
-                f"[GUARD v64.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
+                f"[GUARD v65.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
                 f"Sheaf=HARMONIC(H0={h1.get('h0_consensus', 1.0)}, E={ep}, W={sw}) | Wire=CALM | "
                 f"Merkle={hops}hops | RAG={rag_c}c | Respond warmly in plain human language; only discuss telemetry if asked.]"
             )
         return (
-            f"[SILENT EPISTEMIC GUARD (SymbioteOS v63.0): Register={reg_lbl} | Status={human_label} | "
+            f"[SILENT EPISTEMIC GUARD (SymbioteOS v65.0): Register={reg_lbl} | Status={human_label} | "
             f"Instinct={instinct_stance} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
             f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_verdict} | CalibratedConfidence={cal_p:.2f} | "
             f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "

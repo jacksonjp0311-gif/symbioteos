@@ -640,7 +640,9 @@ class Organ75QuantumLab:
 
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            if any(k in low for k in ("schrodinger", "double well", "double_well", "harmonic oscillator", "morse", "eigenstate")):
+            if any(k in low for k in ("lindblad", "decoher", "310 k", "thermal", "microtubule")):
+                action = "lindblad"
+            elif any(k in low for k in ("schrodinger", "double well", "double_well", "harmonic oscillator", "morse", "eigenstate")):
                 action = "schrodinger_1d"
             elif any(k in low for k in ("tunneling", "tunnelling", "barrier transmission", "wkb")):
                 action = "tunneling"
@@ -752,8 +754,11 @@ class Organ75QuantumLab:
             t1 = float(re.search(r"\bt1\s*[:=]?\s*(\d+(?:\.\d+)?)", low).group(1))
         if t2 is None and re.search(r"\bt2\s*[:=]?\s*(\d+(?:\.\d+)?)", low):
             t2 = float(re.search(r"\bt2\s*[:=]?\s*(\d+(?:\.\d+)?)", low).group(1))
-        if (t1 is None and t2 is None) and any(k in low for k in ("lindblad", "decoher", "noise", "t1/t2", "t1 and t2")):
-            t1, t2, nt = 50.0, 30.0, 5.0
+        if (t1 is None and t2 is None) and any(k in low for k in ("lindblad", "decoher", "noise", "t1/t2", "t1 and t2", "310 k", "thermal", "microtubule")):
+            if any(k in low for k in ("310 k", "microtubule", "warm", "wet", "biological")):
+                t1, t2, nt = 0.05, 0.01, 1.0  # Rapid physiological thermal decoherence regime
+            else:
+                t1, t2, nt = 50.0, 30.0, 5.0
         elif (t1 is not None or t2 is not None) and nt <= 0.0:
             m_nt = re.search(r"\b(?:t|time)\s*[:=]?\s*(\d+(?:\.\d+)?)", low)
             nt = float(m_nt.group(1)) if m_nt else 5.0

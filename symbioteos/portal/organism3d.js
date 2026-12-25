@@ -2723,6 +2723,40 @@ if (window.OrganismEventBus) {
       for (let i = 0; i < 18; i++) emitBioSpark(i % 3 === 0 ? 'organ' : (i % 2 === 0 ? 'token' : 'thought'));
     }
   });
+  window.OrganismEventBus.on('bio:phase_transition', (p) => {
+    if (!p || typeof bioState === 'undefined') return;
+    const ph = String(p.phase || 'idle').toLowerCase();
+    const palette = {
+      sensing: '#38bdf8',
+      tension: '#f59e0b',
+      organ: '#00ff9d',
+      forensic: '#fb7185',
+      creative: '#e879f9',
+      acoustic: '#38bdf8',
+      cad: '#34d399',
+      analogy: '#fbbf24',
+      harmonic: '#22c55e',
+      listening: '#00f5c4',
+    };
+    const col = palette[ph];
+    if (col && Array.isArray(bioState.rings) && ph !== 'idle') {
+      bioState.rings.push({ r: 0.12, alpha: Math.min(0.95, 0.45 + Number(p.energy || 0.5) * 0.45), color: col });
+      if (ph === 'creative' || ph === 'acoustic' || ph === 'cad' || ph === 'forensic') {
+        bioState.awakenSpinBoost = Math.max(Number(bioState.awakenSpinBoost || 0), 0.028);
+        if (typeof emitBioSpark === 'function') {
+          for (let i = 0; i < 6; i++) emitBioSpark(ph === 'forensic' ? 'thought' : 'organ');
+        }
+      }
+    }
+  });
+  window.OrganismEventBus.on('bio:human_cadence', (h) => {
+    if (!h || typeof bioState === 'undefined') return;
+    const cad = Math.max(0.0, Math.min(1.0, Number(h.cadence || 0)));
+    bioState.typingPulse = Math.max(Number(bioState.typingPulse || 0), 0.16 + cad * 0.55);
+    if (cad >= 0.55 && Array.isArray(bioState.rings) && bioState.rings.length < 10) {
+      bioState.rings.push({ r: 0.09, alpha: 0.34 + cad * 0.25, color: '#00f5c4' });
+    }
+  });
 }
 
 /* ---------- v39.0 Frameless Native Alienware Window Chrome, Silicon Rail & Tri-Species Awakening ---------- */
@@ -2872,9 +2906,9 @@ document.addEventListener('fullscreenchange', () => {
     };
     window.OrganismEventBus.on('bio:phase', (p) => {
       const ph = String(p?.phase || '').toLowerCase();
-      if (ph === 'sense' || ph === 'sheaf') pulseDot('siCpuDot', 800);
-      if (ph === 'generate' || ph === 'organ') pulseDot('siGpuDot', 850);
-      if (ph === 'npu' || ph === 'rag' || ph === 'seal') pulseDot('siNpuDot', 850);
+      if (ph === 'sense' || ph === 'sheaf' || ph === 'forensic' || ph === 'acoustic' || ph === 'cad' || ph === 'analogy') pulseDot('siCpuDot', 800);
+      if (ph === 'generate' || ph === 'organ' || ph === 'creative') pulseDot('siGpuDot', 850);
+      if (ph === 'npu' || ph === 'rag' || ph === 'seal' || ph === 'tension') pulseDot('siNpuDot', 850);
     });
     window.OrganismEventBus.on('bio:npu_pulse', (p) => {
       const npuEl = document.getElementById('siNpuDot');

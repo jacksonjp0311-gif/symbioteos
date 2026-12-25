@@ -1362,7 +1362,60 @@ function scheduleKeystrokePrewarm() {
     }).catch(() => {});
   }, 650);
 }
+let _humanKeystrokeTimes = [];
+let _alienPhaseSettleTimer = null;
+let _lastCadenceEmitMs = 0;
+
+function inferOrganPhase(organName) {
+  const n = String(organName || '').toLowerCase();
+  if (n.includes('organ97') || n.includes('forensic') || n.includes('organ61')) return 'forensic';
+  if (n.includes('organ69') || n.includes('imagine') || n.includes('organ98') || n.includes('divergent')) return 'creative';
+  if (n.includes('organ99') || n.includes('acoustic') || n.includes('organ51') || n.includes('cymatics')) return 'acoustic';
+  if (n.includes('organ100') || n.includes('cad')) return 'cad';
+  if (n.includes('organ101') || n.includes('analogy') || n.includes('isomorphism')) return 'analogy';
+  return 'organ';
+}
+
+function setAlienwarePhase(phase, detail) {
+  const p = String(phase || 'idle').toLowerCase();
+  if (_alienPhaseSettleTimer) { clearTimeout(_alienPhaseSettleTimer); _alienPhaseSettleTimer = null; }
+  document.body.dataset.phase = p;
+  const info = Object.assign({ phase: p, ts: Date.now() }, detail || {});
+  if (window.OrganismEventBus) {
+    window.OrganismEventBus.emit('bio:phase_transition', info);
+    const legacy = (p === 'harmonic') ? 'seal' : (p === 'listening' ? 'sense' : p);
+    window.OrganismEventBus.emit('bio:phase', { phase: legacy, organ: info.organ || '' });
+  }
+  if (p === 'harmonic') {
+    _alienPhaseSettleTimer = setTimeout(() => {
+      if (!isStreaming) document.body.dataset.phase = 'idle';
+    }, 2400);
+  }
+}
+window.setAlienwarePhase = setAlienwarePhase;
+
+function trackHumanKeystrokeCadence() {
+  const now = performance.now();
+  _humanKeystrokeTimes.push(now);
+  while (_humanKeystrokeTimes.length && (now - _humanKeystrokeTimes[0]) > 2400) {
+    _humanKeystrokeTimes.shift();
+  }
+  const cps = _humanKeystrokeTimes.length / 2.4;
+  const cadence = Math.max(0.0, Math.min(1.0, cps / 7.5));
+  document.documentElement.style.setProperty('--human-cadence', cadence.toFixed(3));
+  if (!isStreaming) {
+    document.body.dataset.phase = 'listening';
+    if (now - _lastCadenceEmitMs >= 160) {
+      _lastCadenceEmitMs = now;
+      if (window.OrganismEventBus) {
+        window.OrganismEventBus.emit('bio:human_cadence', { cadence, cps: Number(cps.toFixed(2)) });
+      }
+    }
+  }
+}
+
 inputEl.addEventListener('input', () => {
+  trackHumanKeystrokeCadence();
   scheduleKeystrokePrewarm();
   const len = (inputEl.value || '').trim().length;
   if (len > 2) {
@@ -1376,6 +1429,7 @@ inputEl.addEventListener('focus', () => {
   const pane = document.getElementById('chatPane');
   if (pane) pane.classList.remove('reading-deep');
   setHumanAttentionState('COMPOSING');
+  if (!isStreaming) setAlienwarePhase('listening', { energy: 0.28 });
   if (_hasStoredPredictions && !isStreaming && (inputEl.value || '').trim().length <= 2) {
     openPredictionsDrawer(false);
   }
@@ -1388,7 +1442,11 @@ inputEl.addEventListener('click', () => {
 inputEl.addEventListener('blur', () => {
   if (!(inputEl.value || '').trim()) updateTypingFocus();
   hideNextPredictions();
-  if (!isStreaming) setHumanAttentionState('READING');
+  document.documentElement.style.setProperty('--human-cadence', '0');
+  if (!isStreaming) {
+    setHumanAttentionState('READING');
+    setAlienwarePhase('idle', { energy: 0.1 });
+  }
 });
 inputEl.addEventListener('keydown', (e) => {
   const bar = document.getElementById('nextPredBar');
@@ -2275,6 +2333,7 @@ async function sendMessage() {
           scheduleRender();
         } else if (ev === 'organ_call') {
           ensureCogBuffer(false);
+          setAlienwarePhase(inferOrganPhase(payload.organ), { organ: payload.organ, energy: 0.82 });
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('organ');
           if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse(payload.organ, 'firing');
           if (cogSpine) {
@@ -2298,6 +2357,7 @@ async function sendMessage() {
         } else if (ev === 'organ_result') {
           ensureCogBuffer(false);
           setCogPhase('organ');
+          setAlienwarePhase(inferOrganPhase(payload.organ), { organ: payload.organ, status: payload.verifier_status, energy: 0.92 });
           syncAllTabs(payload);
           const tetherCol = String(payload.organ || '').startsWith('Pegasus_') ? '#38bdf8' : (payload.verifier_status === 'EXACT_VERIFIED' ? '#00ff9d' : '#fbbf24');
           if (window.OrganismEventBus) {
@@ -2360,6 +2420,14 @@ async function sendMessage() {
             appendVisualCard(visualSlot, payload.visual, payload.organ);
             scrollToBottom(false);
           }
+          if (payload.audio) {
+            appendAudioDeck(visualSlot, payload.audio, payload.organ);
+            scrollToBottom(false);
+          }
+          if (payload.cad) {
+            appendCadCard(visualSlot, payload.cad, payload.organ);
+            scrollToBottom(false);
+          }
           if (payload.organ === 'Pegasus_ProposePatch' && payload.agent_payload && payload.agent_payload.ok) {
             const pp = payload.agent_payload;
             const pCard = document.createElement('div');
@@ -2412,6 +2480,9 @@ async function sendMessage() {
             setFluidHud(null, null, { hBits: payload.h_bits });
           }
         } else if (ev === 'active_inquiry') {
+          if (payload && payload.action && payload.action !== 'DIRECT_FLOW') {
+            setAlienwarePhase('tension', { action: payload.action, energy: 0.78 });
+          }
           if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse('Organ60_ActiveInquiry', 'firing');
           if (payload && payload.action && payload.action !== 'DIRECT_FLOW' && Array.isArray(payload.quick_actions) && payload.quick_actions.length) {
             const ic = document.createElement('div');
@@ -2489,6 +2560,7 @@ async function sendMessage() {
         } else if (ev === 'done') {
           setFluidHud('SEAL', 'Merkle Verified', { tokS: payload.tok_s ?? null });
           setCogPhase('seal');
+          setAlienwarePhase('harmonic', { tok_s: payload.tok_s ?? 0, energy: 0.72 });
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('seal');
           if (typeof syncLivingOrganism === 'function') syncLivingOrganism(payload);
           if (window.OrganismEventBus && (payload.organ66_critic || payload.container_probe)) {
@@ -3319,17 +3391,246 @@ function appendVisualCard(container, v, organName) {
   container.appendChild(card);
 }
 
+function appendAudioDeck(container, audio, organName) {
+  if (!container || !audio || !audio.url) return;
+  const card = document.createElement('div');
+  card.className = 'alien-audio-card';
+
+  const head = document.createElement('div');
+  head.className = 'alien-card-head';
+  const titleEl = document.createElement('span');
+  titleEl.className = 'alien-card-title';
+  titleEl.textContent = audio.title || 'Organ 99 Acoustic Synthesis';
+  const dl = document.createElement('a');
+  dl.className = 'mini-btn';
+  dl.href = audio.url;
+  dl.download = audio.filename || 'symbiote_audio.wav';
+  dl.style.textDecoration = 'none';
+  dl.textContent = 'Download .WAV';
+  head.appendChild(titleEl);
+  head.appendChild(dl);
+
+  const player = document.createElement('audio');
+  player.className = 'alien-audio-player';
+  player.controls = true;
+  player.preload = 'metadata';
+  player.src = audio.url;
+  player.addEventListener('play', () => {
+    setAlienwarePhase('acoustic', { organ: organName || 'Organ99_AcousticSynthLab', energy: 0.95 });
+    if (window.OrganismEventBus) window.OrganismEventBus.emit('bio:voice_wave', { level: 0.85 });
+  });
+  player.addEventListener('ended', () => {
+    if (!isStreaming) setAlienwarePhase('harmonic', { energy: 0.45 });
+  });
+
+  const meta = document.createElement('div');
+  meta.className = 'alien-telemetry-row';
+  const pills = [
+    [organName || 'Organ99_AcousticSynthLab', 'ORGAN'],
+    [`Peak ${audio.dominant_freq_hz ?? '--'} Hz`, 'SPEED'],
+    [`${audio.duration_s ?? '--'}s · ${Math.round((audio.sample_rate_hz || 44100) / 100) / 10} kHz PCM`, 'GREEN'],
+    [`RMS ${audio.rms_dbfs ?? '--'} dBFS`, 'MUTED'],
+    [`SHA:${String(audio.sha16 || '').slice(0, 10)} · 0MB VRAM`, 'MUTED'],
+  ];
+  pills.forEach(([txt, cls]) => {
+    const sp = document.createElement('span');
+    sp.className = `pill ${cls}`;
+    sp.textContent = txt;
+    meta.appendChild(sp);
+  });
+
+  card.appendChild(head);
+  card.appendChild(player);
+  card.appendChild(meta);
+  container.appendChild(card);
+}
+
+function appendCadCard(container, cad, organName) {
+  if (!container || !cad) return;
+  const card = document.createElement('div');
+  card.className = 'alien-cad-card';
+
+  const head = document.createElement('div');
+  head.className = 'alien-card-head';
+  const titleEl = document.createElement('span');
+  titleEl.className = 'alien-card-title';
+  titleEl.textContent = cad.title || 'Organ 100 Parametric 3D CAD Mesh';
+  const badge = document.createElement('span');
+  badge.className = cad.watertight_manifold ? 'pill GREEN' : 'pill YELLOW';
+  badge.textContent = cad.watertight_manifold ? 'WATERTIGHT MANIFOLD' : 'OPEN SHELL';
+  head.appendChild(titleEl);
+  head.appendChild(badge);
+
+  const grid = document.createElement('div');
+  grid.className = 'alien-cad-grid';
+  const bbox = Array.isArray(cad.bbox_mm) ? cad.bbox_mm.join(' x ') + ' mm' : '--';
+  const kpis = [
+    ['Topology (V/E/F)', `${cad.vertices_count ?? 0} / ${cad.edges_count ?? 0} / ${cad.faces_count ?? 0}`],
+    ['Euler Chi', String(cad.euler_characteristic ?? '--')],
+    ['Volume', `${cad.volume_mm3 ?? 0} mm^3`],
+    ['Surface Area', `${cad.surface_area_mm2 ?? 0} mm^2`],
+    ['Bounding Box', bbox],
+    ['SHA Proof', String(cad.sha16 || '--').slice(0, 12)],
+  ];
+  kpis.forEach(([k, v]) => {
+    const box = document.createElement('div');
+    box.className = 'alien-cad-kpi';
+    const ke = document.createElement('div');
+    ke.className = 'k';
+    ke.textContent = k;
+    const ve = document.createElement('div');
+    ve.className = 'v';
+    ve.textContent = v;
+    box.appendChild(ke);
+    box.appendChild(ve);
+    grid.appendChild(box);
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'alien-cad-actions';
+  const orgPill = document.createElement('span');
+  orgPill.className = 'pill ORGAN';
+  orgPill.textContent = `${organName || 'Organ100_SpatialCADLab'} · 0MB VRAM`;
+  actions.appendChild(orgPill);
+  if (cad.stl_url) {
+    const aStl = document.createElement('a');
+    aStl.className = 'primary-btn';
+    aStl.style.cssText = 'padding:5px 12px;font-size:11.5px;text-decoration:none';
+    aStl.href = cad.stl_url;
+    aStl.download = cad.stl_filename || 'symbiote_mesh.stl';
+    aStl.textContent = 'Download .STL (3D Print)';
+    actions.appendChild(aStl);
+  }
+  if (cad.obj_url) {
+    const aObj = document.createElement('a');
+    aObj.className = 'ghost-btn';
+    aObj.style.cssText = 'padding:5px 12px;font-size:11.5px;text-decoration:none';
+    aObj.href = cad.obj_url;
+    aObj.download = cad.obj_filename || 'symbiote_mesh.obj';
+    aObj.textContent = 'Download .OBJ (CAD)';
+    actions.appendChild(aObj);
+  }
+
+  card.appendChild(head);
+  card.appendChild(grid);
+  card.appendChild(actions);
+  container.appendChild(card);
+}
+
+async function startSymbioteBatch(count = 4, theme = '', targetContainer = null) {
+  setAlienwarePhase('creative', { organ: 'Organ98_DivergentSynthesis', energy: 0.9 });
+  const r = await fetch('/api/imagine/batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ count, theme }),
+  });
+  const d = await r.json();
+  if (!d.ok || !d.job) return d;
+  const host = targetContainer || document.getElementById('studioPreviewOut') || document.getElementById('messages');
+  if (host) renderSymbioteBatchCard(host, d.job);
+  return d;
+}
+window.startSymbioteBatch = startSymbioteBatch;
+
+function renderSymbioteBatchCard(container, initialJob) {
+  const card = document.createElement('div');
+  card.className = 'alien-batch-card';
+  const head = document.createElement('div');
+  head.className = 'alien-card-head';
+  const title = document.createElement('span');
+  title.className = 'alien-card-title';
+  const statusPill = document.createElement('span');
+  statusPill.className = 'pill ORGAN';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'mini-btn';
+  cancelBtn.textContent = 'Cancel Batch';
+  head.appendChild(title);
+  head.appendChild(statusPill);
+  head.appendChild(cancelBtn);
+
+  const bar = document.createElement('div');
+  bar.className = 'alien-batch-bar';
+  const fill = document.createElement('div');
+  fill.className = 'alien-batch-fill';
+  bar.appendChild(fill);
+
+  const sub = document.createElement('div');
+  sub.className = 'alien-telemetry-row';
+  const thumbs = document.createElement('div');
+  thumbs.className = 'alien-batch-thumbs';
+
+  card.appendChild(head);
+  card.appendChild(bar);
+  card.appendChild(sub);
+  card.appendChild(thumbs);
+  container.appendChild(card);
+
+  const jobId = initialJob.job_id;
+  let timer = null;
+  cancelBtn.addEventListener('click', () => {
+    fetch('/api/imagine/batch/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_id: jobId }),
+    }).catch(() => {});
+  });
+
+  const paint = (jb) => {
+    const doneCount = Number(jb.completed || 0) + Number(jb.failed || 0);
+    const tot = Math.max(1, Number(jb.total || 1));
+    const pct = Math.min(100, Math.round((doneCount / tot) * 100));
+    title.textContent = `Organ 98 + 69 Watchdog-Safe Batch (${doneCount}/${tot})`;
+    statusPill.textContent = String(jb.status || 'running').toUpperCase();
+    statusPill.className = jb.status === 'done' ? 'pill GREEN' : (jb.status === 'running' ? 'pill ORGAN' : 'pill YELLOW');
+    fill.style.width = `${pct}%`;
+    sub.textContent = jb.current_title ? `Rendering: ${jb.current_title} · Organ 63 RAM Guard Active` : `Completed ${jb.completed}/${tot} verified renders`;
+    thumbs.innerHTML = '';
+    (jb.results || []).forEach((it) => {
+      const a = it.asset;
+      if (a && (a.url || a.media_url)) {
+        const img = document.createElement('img');
+        const u = a.url || a.media_url;
+        img.src = u;
+        img.alt = it.title || 'Batch Render';
+        img.title = `${it.title || 'Render'} (${it.medium_id || 'media'})`;
+        img.addEventListener('click', () => openMediaLightbox(it.title || 'Batch Render', u, 'image_png', null));
+        thumbs.appendChild(img);
+      }
+    });
+    if (jb.status !== 'running' && jb.status !== 'cancelling') {
+      cancelBtn.style.display = 'none';
+      if (timer) { clearInterval(timer); timer = null; }
+      setAlienwarePhase('harmonic', { energy: 0.6 });
+    }
+  };
+  paint(initialJob);
+  timer = setInterval(async () => {
+    try {
+      const rr = await fetch(`/api/imagine/batch/${encodeURIComponent(jobId)}`);
+      const dd = await rr.json();
+      if (dd.ok && dd.job) paint(dd.job);
+    } catch (_) {}
+  }, 2200);
+}
+
 function renderStudioGallery(items) {
   const gal = document.getElementById('studioGallery');
   if (!gal) return;
   if (!Array.isArray(items) || !items.length) {
-    gal.innerHTML = '<div class="empty-note">Generated charts, vector diagrams, interactive sims, slide decks, and PNGs appear here automatically.</div>';
+    gal.innerHTML = '<div class="empty-note">Generated charts, vector diagrams, audio .WAVs, 3D .STL/.OBJ meshes, interactive sims, and PNGs appear here automatically.</div>';
     return;
   }
   gal.innerHTML = items.slice(0, 8).map((it) => {
-    const preview = it.kind === 'widget_html'
-      ? `<div style="height:132px;display:grid;place-items:center;background:#040710;border-radius:7px;font-family:var(--mono);font-size:11px;color:#a78bfa">Interactive HTML5 / Deck</div>`
-      : `<img src="${escHtml(it.url)}" alt="${escHtml(it.filename)}" data-act="open-lb" data-title="${escHtml(it.filename)}" data-url="${escHtml(it.url)}" data-kind="${escHtml(it.kind)}" />`;
+    let preview = '';
+    if (it.kind === 'widget_html') {
+      preview = `<div style="height:132px;display:grid;place-items:center;background:#040710;border-radius:7px;font-family:var(--mono);font-size:11px;color:#a78bfa">Interactive HTML5 / Deck</div>`;
+    } else if (it.kind === 'audio_wav') {
+      preview = `<div style="height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;background:#050c1b;border-radius:7px;font-family:var(--mono);font-size:11px;color:#38bdf8"><span>Organ 99 .WAV Audio</span><audio controls preload="none" src="${escHtml(it.url)}" style="width:100%;height:30px"></audio></div>`;
+    } else if (it.kind === 'cad_stl' || it.kind === 'cad_obj') {
+      preview = `<div style="height:132px;display:grid;place-items:center;background:#041216;border-radius:7px;font-family:var(--mono);font-size:11.5px;color:#34d399;border:1px solid rgba(52,211,153,0.28)">Organ 100 3D CAD (${it.kind === 'cad_stl' ? '.STL' : '.OBJ'})</div>`;
+    } else {
+      preview = `<img src="${escHtml(it.url)}" alt="${escHtml(it.filename)}" data-act="open-lb" data-title="${escHtml(it.filename)}" data-url="${escHtml(it.url)}" data-kind="${escHtml(it.kind)}" />`;
+    }
     return `<div class="media-tile">${preview}<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;color:var(--muted)"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(it.filename)}</span><a class="mini-btn" href="${escHtml(it.url)}" download style="text-decoration:none">Save</a></div></div>`;
   }).join('');
 }

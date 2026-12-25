@@ -364,8 +364,17 @@ class Organ69ImagineStudio:
             return None
 
         # Never hijack explicit non-69 organ / system / math / code audit prompts
-        if re.search(r"\b(?:organ[_\s]*(?:1[6-9]|20|3[0189]|4\d|5\d|6[0-8]|7[0-9]|8[0-9])|pythonexec|symproof|pytest|merkle|container|smiles)\b", low):
+        if re.search(r"\b(?:organ[_\s]*(?:1[6-9]|20|3[0189]|4\d|5\d|6[0-8]|7\d|8\d|9\d|10[01])|pythonexec|symproof|pytest|merkle|container|smiles)\b", low):
             return None
+
+        # v64.1: Catch visual batch continuation ("make the rest", "finish the remaining", "render the rest of those")
+        if re.match(r"^(?:make|render|generate|create|finish|do)\s+(?:the\s+)?(?:rest|remaining(?:\s+\d+)?|next\s+one|more)(?:\s+of\s+(?:them|those|these))?(?:\s+now|\s+please)?[.!]*$", body_low):
+            prev = str(prev_assistant_text or "")
+            if has_session_image or re.search(r"\b(?:organ\s*69|visual\s+concepts?|remaining\s+(?:six|\d+)\s+concepts|ready\s+to\s+generate|quality\s+0\.\d+)\b", prev, re.I):
+                # Extract first numbered/pending concept from previous assistant turn if available
+                m_pend = re.search(r"(?:^|\n)\s*(?:\d+\.\s*|\-\s*)([A-Z][^\n]{12,180})", prev)
+                next_p = m_pend.group(1).strip() if m_pend else "Stunning high-contrast scientific macro artwork inspired by the previous session concepts"
+                return {"mode": "image", "prompt": next_p[:240], "aspect": "1:1"}
         # Explicit Organ 69 status checks belong to status mode, not image generation
         if re.search(r"\borgan[_\s]*69(?:_imagine)?\b", low) and re.search(r"\b(?:status|health|packs|models|summary|check)\b", low):
             return None

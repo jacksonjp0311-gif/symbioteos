@@ -19,7 +19,7 @@ from typing import Any
 # humans, hands, weapons/grips, creatures/humanoids, documentary emotion, and legible typography.
 _HERO_HUMAN_RE = re.compile(
     r"\b("
-    r"person|people|human|humans|man|men|woman|women|girl|boy|child|family|friends|couple|"
+    r"person|people|human(?!-scale)|humans|man|men|woman|women|girl|boy|child|family|friends|couple|"
     r"portrait|headshot|(?:human|smiling|expressive|close[- ]?up)\s+faces?|hands?|fingers?|politician|politics|arguing|fighting|"
     r"debating|conversation|interview|crowd|protest|street\s+photo|candid|documentary|"
     r"fashion|athlete|chef|doctor|scientist|musician|singer|dancer|soldier|astronaut|"

@@ -39,6 +39,42 @@ PHYSICAL_MEDIA: tuple[dict[str, str], ...] = (
     {"id": "thermal_scientific", "medium": "high-resolution scientific schlieren & interferometry photograph", "lighting": "collimated rainbow knife-edge beam", "palette": "crimson, goldenrod, teal, pale silver"},
 )
 
+# v67.0: 12 Genuine Photographic Camera & Optical Setups for 'as real as possible' / Photorealistic Series
+REALISM_CAMERA_SYSTEMS: tuple[dict[str, str], ...] = (
+    {"id": "leica_35mm", "medium": "Leica M11 35mm f/2.0 full-frame documentary photograph", "lighting": "authentic natural directional daylight with subtle shadow roll-off", "palette": "true-to-life Kodak Portra film color"},
+    {"id": "hasselblad_100mp", "medium": "Hasselblad X2D 100MP medium-format 80mm photograph", "lighting": "crisp precision laboratory overhead and side key lighting", "palette": "neutral calibrated studio tungsten and cool aluminum"},
+    {"id": "arri_65mm", "medium": "ARRI Alexa 65mm wide-angle cinema still frame", "lighting": "practical volumetric beam lighting with natural atmospheric scatter", "palette": "grounded cinema color grading, deep obsidian shadows"},
+    {"id": "nikon_macro_105", "medium": "Nikon Z9 105mm f/5.6 scientific macro photograph", "lighting": "controlled optical bench fiber-optic raking illumination", "palette": "true metallic copper, brushed titanium, optical sapphire"},
+    {"id": "phase_one_arch", "medium": "Phase One IQ4 28mm architectural deep-focus photograph", "lighting": "clean overcast skylight revealing fine surface micro-textures", "palette": "architectural slate, warm brass, clean concrete"},
+    {"id": "imax_70mm", "medium": "IMAX 70mm 24mm deep-focus wide-field photograph", "lighting": "sharp natural high-contrast sunlight and crisp deep shadows", "palette": "vivid natural atmospheric depth and realistic tonal range"},
+    {"id": "sony_nocturnal", "medium": "Sony FX6 50mm f/1.8 available-light nocturnal photograph", "lighting": "authentic practical lab indicator LEDs and moody ambient reflection", "palette": "realistic deep navy, amber tungsten, subtle emerald instrument light"},
+    {"id": "zeiss_darkfield", "medium": "Zeiss Plan-Apochromat real darkfield optical microscopy photograph", "lighting": "oblique darkfield optical condenser illumination", "palette": "crisp natural optical diffraction colors against dark matte glass"},
+    {"id": "aerial_28mm", "medium": "high-resolution 28mm aerial perspective photograph", "lighting": "low-angle golden-hour raking sunlight casting long crisp shadows", "palette": "authentic geological earth tones and clear sky gradient"},
+    {"id": "highspeed_strobe", "medium": "microsecond high-speed scientific strobe photograph", "lighting": "frozen crisp directional flash highlighting fine airborne motion", "palette": "clean high-contrast daylight balance"},
+    {"id": "window_50mm", "medium": "50mm natural window-light editorial photograph on 35mm film", "lighting": "soft directional north-facing window illumination", "palette": "warm natural wood, muted linen, realistic material grain"},
+    {"id": "telephoto_135", "medium": "135mm telephoto compressed-perspective field photograph", "lighting": "crisp afternoon cross-light with authentic atmospheric clarity", "palette": "natural balanced outdoor contrast"},
+)
+
+# v67.0: 16 Completely Unrelated Open-World Scenes (ZERO crystal spheres, ZERO repeats!)
+DIVERSE_WORLD_SCENES: tuple[dict[str, str], ...] = (
+    {"title": "Misty Redwood Gorge Dawn", "aspect": "16:9", "core": "towering coastal California redwood trunks rising through low silver valley fog as golden sunrise shafts cut diagonally through damp fern fronds"},
+    {"title": "Kyoto Watchmaker Workbench", "aspect": "1:1", "core": "weathered oak horologist desk in Kyoto covered with tiny brass escapement gears, steel tweezers, jewelers loupe, and coiled mainsprings lit by a warm desk lamp"},
+    {"title": "Alpine Concrete Observatory", "aspect": "16:9", "core": "cantilevered brutalist raw-concrete weather observatory bolted onto a snowy granite Alpine ridge beneath crisp cobalt morning sky and wind-blown spindrift"},
+    {"title": "Midnight Tokyo Ramen Alley", "aspect": "4:3", "core": "narrow rain-slicked Tokyo back alley at midnight with warm steam rising from a small timber ramen counter, red fabric noren curtains, and wet cobblestones reflecting amber lanterns"},
+    {"title": "Deep-Sea Hydrothermal Chimneys", "aspect": "16:9", "core": "mineral-encrusted black smoker hydrothermal vent chimneys on the abyssal Pacific seafloor lit by submersible floodlights revealing clusters of crimson tube worms and shimmering superheated plumes"},
+    {"title": "Icelandic Basalt Sea Stacks", "aspect": "16:9", "core": "jagged hexagonal black basalt sea stacks pounded by foaming North Atlantic surf under brooding slate storm clouds at Reynisfjara beach"},
+    {"title": "Vintage Steam Foundry Sparks", "aspect": "4:3", "core": "historic heavy-iron locomotive foundry interior where molten orange steel pours from a suspended crucible into sand molds amid dramatic cascading showers of sparks"},
+    {"title": "Moroccan Terracotta Rooftops", "aspect": "16:9", "core": "labyrinth of sun-baked terracotta rooftops and hand-woven dyed wool drying racks across old Fez at dusk with Atlas mountain ridges glowing rose-amber in the distance"},
+    {"title": "Pacific Kelp Forest Sunbeams", "aspect": "4:3", "core": "towering giant amber kelp fronds swaying gently underwater off Monterey Bay as silver shafts of midday sunlight pierce clear emerald ocean water with schooling silver sardines"},
+    {"title": "Timber Boatbuilder Workshop", "aspect": "16:9", "core": "sunlit coastal Maine wooden boatshop with a hand-planked cedar skiff hull resting on trestles, curled cedar wood shavings across the floorboards, and brass hand planes lined on the wall"},
+    {"title": "Sahara Wind-Rippled Dunes", "aspect": "16:9", "core": "razor-sharp wind-carved sand dune ridges sweeping across the Sahara at sunrise, half bathed in burning apricot light and half plunged into deep indigo shadow"},
+    {"title": "High-Desert Radio Telescope Array", "aspect": "16:9", "core": "row of massive white parabolic radio telescope dishes tilted toward a crystal-clear New Mexico twilight sky over dry sagebrush plateau"},
+    {"title": "Sunlit Botanical Fern Glasshouse", "aspect": "1:1", "core": "Victorian wrought-iron conservatory interior overflowing with dewy tropical tree ferns, staghorn fronds, and terracotta pots under diffused morning mist"},
+    {"title": "North Sea Lighthouse Gale", "aspect": "4:3", "core": "weathered red-and-white stone lighthouse perched on a wave-lashed granite islet as a towering Atlantic wave explodes into white spray against the lantern tower"},
+    {"title": "Antique Brass Astrolabe Close-Up", "aspect": "1:1", "core": "16th-century engraved Islamic brass planispheric astrolabe resting on aged parchment star charts with fine patina and intricate pierced rete pointers"},
+    {"title": "Orbital Spacewalk Thermal Foil", "aspect": "16:9", "core": "detailed exterior view of a sunlit space station docking truss wrapped in crinkled gold Kapton thermal foil hovering high above Earth's curved blue atmospheric limb and cloud decks"},
+)
+
 CLICHE_PENALTY_TERMS: tuple[str, ...] = (
     "cathedral", "dark background", "glowing", "ethereal", "neon",
     "floating spheres", "bioluminescent", "futuristic cityscape", "mystical", "cosmic void",
@@ -229,97 +265,293 @@ class Organ98DivergentSynthesis:
             "gpu_vram_mb": 0.0,
         }
 
+    @staticmethod
+    def _extract_subject_tokens(text: str) -> set[str]:
+        stop = {
+            "with", "from", "into", "over", "under", "across", "near", "through", "against",
+            "light", "lighting", "crisp", "natural", "sharp", "photo", "photograph", "photography",
+            "frame", "shot", "lens", "camera", "color", "palette", "shadow", "shadows", "surface",
+            "detail", "micro", "texture", "depth", "focus", "wide", "macro", "clean", "pure",
+            "optical", "composition", "rendered", "high", "resolution", "authentic", "realistic",
+            "real", "studio", "daylight", "morning", "evening", "warm", "cool", "deep", "bright",
+        }
+        return {t for t in re.findall(r"[a-z]{4,}", str(text or "").lower()) if t not in stop}
+
+    @staticmethod
+    def _is_too_similar(toks_a: set[str], toks_b: set[str]) -> bool:
+        if not toks_a or not toks_b:
+            return False
+        inter = len(toks_a & toks_b)
+        union = len(toks_a | toks_b)
+        return (inter / float(max(1, union))) >= 0.42
+
+    def _plan_via_qwen4_director(
+        self,
+        *,
+        theme: str,
+        count: int,
+        style_intent: str,
+        is_open_ended: bool,
+        llm_complete: Any,
+    ) -> list[dict[str, Any]]:
+        """
+        v67.0 Live Qwen4 Series Director (1 fast non-thinking call, ~1.5-2.5s):
+        Invents N genuinely different, concrete visual scenes with crisp short titles,
+        strictly honoring photorealism ('as real as possible') and zero subject repetition!
+        """
+        if not callable(llm_complete):
+            return []
+        recent_avoid = ", ".join(self.used_titles[-12:]) if self.used_titles else "crystal spheres, glass orbs, glowing balls"
+        if style_intent == "photoreal":
+            style_rule = (
+                "PHOTOREALISM LOCK: Every single prompt MUST describe a 100% REAL-WORLD PHOTOGRAPH captured on a real camera "
+                "(e.g. Leica 35mm, Hasselblad 100MP, ARRI Alexa 65mm, Nikon 105mm scientific macro, Zeiss darkfield optical bench, IMAX 70mm). "
+                "Describe tangible real-world physics, hardware, textures, and authentic lighting. "
+                "STRICTLY FORBID woodblock prints, cyanotypes, oil paintings, watercolors, cartoons, illustrations, or generic floating crystal spheres."
+            )
+        elif style_intent == "artistic":
+            style_rule = (
+                "Mix varied fine-art and tactile visual media (oil painting, architectural print, sculpture, photography, cinema) "
+                "with completely different concrete subjects and lighting across every shot."
+            )
+        else:
+            style_rule = (
+                "Default to vivid, grounded, ultra-crisp photographic realism (35mm, medium format, macro, wide cinema, aerial) "
+                "with completely distinct real-world settings, textures, and lighting across every shot. "
+                "Do NOT use woodblock prints, cyanotypes, or generic floating crystal spheres."
+            )
+
+        if is_open_ended:
+            task_line = (
+                f"Invent {count} COMPLETELY UNRELATED, breathtaking visual worlds across {count} totally different domains "
+                "(for example: nature/weather, craft/machinery, architecture, nocturnal street life, deep sea, aerospace, wildlife, vintage engineering, desert/arctic landscapes). "
+                "Every single shot MUST depict a totally different subject, environment, and color palette."
+            )
+        else:
+            task_line = (
+                f"Invent {count} COMPLETELY DISTINCT, concrete, specific visual scenes exploring the theme: '{theme}'. "
+                "Do NOT repeat the same object, setting, or composition across shots; each shot must reveal a genuinely different real aspect, scale, or phenomenon of the theme."
+            )
+
+        sys_p = (
+            f"You are SymbioteOS Organ 98 Creative Series Director. {task_line} "
+            f"{style_rule} "
+            f"STRICTLY AVOID repeating any of these recent motifs: {recent_avoid}, crystal spheres, glass balls, neon text signs. "
+            "Output ONLY a valid JSON array of objects with exact keys: "
+            "title (3-5 crisp words naming the concrete scene), "
+            "aspect (one of '16:9', '1:1', '4:3'), "
+            "prompt (30-50 words concrete visual scene description with camera lens, authentic materials, and physical lighting; zero em-dashes, no text/words in image). "
+            "Output ONLY raw JSON array, no markdown fences, no commentary."
+        )
+        user_p = f"Generate {count} completely distinct scenes now. Theme: {theme or 'Open Creative Worlds'}. Style: {style_intent}."
+        try:
+            raw = llm_complete(sys_p, user_p, max_tokens=min(1800, 140 * count + 180))
+        except Exception:
+            return []
+        s = str(raw or "").strip()
+        if not s:
+            return []
+        s = re.sub(r"<think>.*?</think>", "", s, flags=re.S).strip()
+        m_arr = re.search(r"\[[\s\S]*\]", s)
+        if not m_arr:
+            return []
+        try:
+            parsed = json.loads(m_arr.group(0))
+        except Exception:
+            return []
+        if not isinstance(parsed, list):
+            return []
+
+        out: list[dict[str, Any]] = []
+        seen_toks: list[set[str]] = []
+        for row in parsed:
+            if not isinstance(row, dict):
+                continue
+            p_raw = str(row.get("prompt") or "").strip().replace("\u2014", ", ").replace("\u2013", "-")
+            title_raw = str(row.get("title") or "").strip().replace("\u2014", " ").replace("\u2013", "-")
+            if len(p_raw) < 20:
+                continue
+            if style_intent == "photoreal" and re.search(r"\b(?:ukiyo-?e|woodblock|cyanotype|oil\s+painting|watercolor|cartoon|anime)\b", p_raw, re.I):
+                continue
+            toks = self._extract_subject_tokens(p_raw)
+            if any(self._is_too_similar(toks, prev) for prev in seen_toks):
+                continue
+            seen_toks.append(toks)
+            tr = self.translate_visual_prompt(p_raw, strip_cliches=(style_intent != "photoreal"))
+            asp = str(row.get("aspect") or "1:1").strip()
+            if asp not in ("16:9", "1:1", "4:3", "9:16"):
+                asp = "16:9" if (len(out) % 2 == 0) else "1:1"
+            out.append({
+                "index": len(out) + 1,
+                "title": (title_raw or f"Scene {len(out) + 1}")[:44],
+                "organ_inspiration": "Qwen4 + Organ 98 Director",
+                "medium_id": "photoreal_camera" if style_intent == "photoreal" else "qwen4_directed",
+                "lighting": "scene-native physical lighting",
+                "palette": "scene-native color",
+                "angle": asp,
+                "prompt": tr["translated_prompt"],
+                "aspect": asp,
+            })
+            if len(out) >= count:
+                break
+        return out
+
     def choreograph_series(
         self,
         *,
         theme_or_prompt: str = "",
         count: int = 5,
-        seed: int = 65,
+        seed: int | None = None,
         style_memory: list[str] | None = None,
+        style_intent: str = "auto",
+        llm_complete: Any = None,
     ) -> dict[str, Any]:
         """
-        v66.0 Multi-Photo Series Choreographer (2..20 shots, 0.0 MB VRAM):
-          - If `theme_or_prompt` is open-ended ("whatever comes to mind", "creative", ""),
-            draws N orthogonal worlds from CONCEPT_LIBRARY x PHYSICAL_MEDIA (zero cliches).
-          - If `theme_or_prompt` names a specific subject/theme ("ponder life and the universe",
-            "Alienware quantum computer"), generates N genuinely distinct shots across orthogonal
-            camera angles, focal lengths, physical lighting regimes, and tactile materials so
-            you never get 5 clones!
+        v67.0 Unchained Multi-Photo Series Choreographer (2..20 shots, 0.0 MB VRAM):
+          - Strictly ZERO raw subject leakage from style_memory!
+          - Uses live Qwen4 Creative Series Director (1 fast non-thinking call) when available
+            to invent N genuinely distinct concrete scenes + short titles.
+          - Honors `style_intent == 'photoreal'` ('as real as possible') with REALISM_CAMERA_SYSTEMS
+            (ZERO woodblock/cyanotype/oil-painting overrides!).
+          - Entropy-shuffled open-world fallback across DIVERSE_WORLD_SCENES (never stuck at index 0!).
         """
         t0 = time.perf_counter()
         self.calls_total += 1
         n = max(1, min(20, int(count)))
-        raw_t = str(theme_or_prompt or "").strip()
+        raw_t = str(theme_or_prompt or "").strip(" \t\r\n.,;:-")
         low_t = raw_t.lower()
+        st_intent = str(style_intent or "auto").strip().lower()
+        if st_intent not in ("photoreal", "artistic", "mixed", "auto"):
+            st_intent = "auto"
+
+        if st_intent == "auto" and re.search(
+            r"\b(?:as\s+real\s+as\s+possible|photoreal(?:istic)?|hyperreal(?:istic)?|real\s+life|real\s+photo|realistic|documentary)\b",
+            low_t,
+        ):
+            st_intent = "photoreal"
+
+        clean_t = re.sub(
+            r"\b(?:make\s+them\s+as\s+real\s+as\s+possible|as\s+real\s+as\s+possible|them\s+as\s+real\s+as\s+possible|"
+            r"make\s+it\s+(?:look\s+)?(?:as\s+)?real(?:\s+as\s+possible)?|photorealistic|hyperrealistic)\b",
+            " ",
+            raw_t,
+            flags=re.I,
+        )
+        clean_t = re.sub(r"\s{2,}", " ", clean_t).strip(" \t\r\n.,;:-")
+        clean_low = clean_t.lower()
+
         is_open_ended = (
-            (not raw_t)
-            or len(raw_t) < 4
+            (not clean_t)
+            or len(clean_t) < 4
             or bool(re.match(
-                r"^(?:any|anything|creative|random|free|surprise\s+me|whatever\s+(?:comes?\s+to\s+(?:your\s+)?mind|you\s+want)|"
-                r"something\s+creative|your\s+choice|be\s+creative|more\s+creative)$",
-                low_t,
+                r"^(?:you\s+)?(?:create\s+|make\s+|pick\s+|choose\s+)?(?:any|anything|creative|random|free|"
+                r"surprise\s+me|dealer'?s\s+choice|your\s+choice|be\s+creative|more\s+creative|"
+                r"something\s+(?:creative|cool|random|new|interesting)|"
+                r"(?:you\s+)?whatever(?:\s+(?:comes?\s+to\s+(?:your\s+)?mind|you\s+(?:want|like|choose|feel\s+like)(?:\s+to)?))?)$",
+                clean_low,
             ))
         )
-        if is_open_ended:
-            return self.generate_batch_plan(count=n, theme="", seed=seed)
 
-        # 7 framings (coprime to len(PHYSICAL_MEDIA)=8, so lcm(8,7)=56 guarantees 100% unique shots up to count=20!)
-        shot_framings: tuple[dict[str, str], ...] = (
-            {"angle": "24mm wide establishing composition", "focus": "architectural scale and deep horizon perspective", "aspect": "16:9"},
-            {"angle": "85mm intimate close-up macro", "focus": "tactile surface micro-detail, specular highlights, crisp focal plane", "aspect": "1:1"},
-            {"angle": "50mm candid editorial medium frame", "focus": "natural authentic human-scale presence and clean visual geometry", "aspect": "1:1"},
-            {"angle": "low-angle heroic 35mm frame", "focus": "dramatic upward perspective, sharp silhouette, directional key light", "aspect": "4:3"},
-            {"angle": "top-down precision orthographic flat-lay", "focus": "ordered geometric symmetry, crisp edge shadows, laboratory clarity", "aspect": "1:1"},
-            {"angle": "sweeping aerial 28mm vista", "focus": "vast atmospheric depth, layered geological or structural foreground", "aspect": "16:9"},
-            {"angle": "cross-section studio cutaway", "focus": "internal mechanical or structural anatomy revealed with glass-like precision", "aspect": "1:1"},
-        )
-        shot_atmospheres: tuple[str, ...] = (
-            "crisp dawn specular light",
-            "high-contrast noon studio clarity",
-            "golden-hour raking side shadows",
-            "deep twilight atmospheric haze",
-            "precision darkroom optical rim light",
-        )
-        mem_hint = ""
-        if style_memory:
-            mem_hint = f", incorporating verified visual cue: {style_memory[0][:90]}"
-        start_m = (int(seed) + len(self.used_media_history)) % len(PHYSICAL_MEDIA)
+        ent_seed = int(seed) if seed is not None else int((time.time_ns() // 1000) % 99991)
+
         items: list[dict[str, Any]] = []
-        for i in range(n):
-            med = PHYSICAL_MEDIA[(start_m + i) % len(PHYSICAL_MEDIA)]
-            fr = shot_framings[i % len(shot_framings)]
-            atm = shot_atmospheres[i % len(shot_atmospheres)]
-            raw_p = (
-                f"{raw_t}, {fr['angle']}, emphasizing {fr['focus']}, {atm}, "
-                f"rendered as {med['medium']}, {med['lighting']}, palette of {med['palette']}{mem_hint}, "
-                "razor-sharp micro-texture, pure clean optical composition"
+        if callable(llm_complete):
+            items = self._plan_via_qwen4_director(
+                theme="" if is_open_ended else clean_t,
+                count=n,
+                style_intent=st_intent,
+                is_open_ended=is_open_ended,
+                llm_complete=llm_complete,
             )
-            tr = self.translate_visual_prompt(raw_p, strip_cliches=True)
-            title = f"Shot #{i + 1}: {fr['angle'].split()[0]} {med['id'].replace('_', ' ').title()}"
-            items.append({
-                "index": i + 1,
-                "title": title,
-                "organ_inspiration": "Organ 98 Series",
-                "medium_id": med["id"],
-                "lighting": med["lighting"],
-                "palette": med["palette"],
-                "angle": fr["angle"],
-                "prompt": tr["translated_prompt"],
-                "aspect": fr["aspect"],
-            })
-            self.used_media_history.append(med["id"])
+
+        if len(items) < n:
+            if is_open_ended:
+                cam_pool = REALISM_CAMERA_SYSTEMS
+                start_w = (ent_seed + len(self.used_titles) * 3) % len(DIVERSE_WORLD_SCENES)
+                start_c = (ent_seed + len(self.used_media_history) * 5) % len(cam_pool)
+                for k in range(len(items), n):
+                    w = DIVERSE_WORLD_SCENES[(start_w + k) % len(DIVERSE_WORLD_SCENES)]
+                    cam = cam_pool[(start_c + k) % len(cam_pool)]
+                    raw_p = (
+                        f"{w['core']}, captured as {cam['medium']}, {cam['lighting']}, "
+                        f"color balance of {cam['palette']}, razor-sharp micro-detail, pure clean optical composition"
+                    )
+                    tr = self.translate_visual_prompt(raw_p, strip_cliches=False)
+                    items.append({
+                        "index": k + 1,
+                        "title": w["title"],
+                        "organ_inspiration": "Organ 98 World Library",
+                        "medium_id": cam["id"],
+                        "lighting": cam["lighting"],
+                        "palette": cam["palette"],
+                        "angle": w["aspect"],
+                        "prompt": tr["translated_prompt"],
+                        "aspect": w["aspect"],
+                    })
+                    self.used_media_history.append(cam["id"])
+                    self.used_titles.append(w["title"])
+            else:
+                pool = PHYSICAL_MEDIA if st_intent == "artistic" else REALISM_CAMERA_SYSTEMS
+                shot_framings: tuple[dict[str, str], ...] = (
+                    {"tag": "Wide Vista", "angle": "24mm wide establishing composition", "focus": "environmental scale and deep horizon perspective", "aspect": "16:9"},
+                    {"tag": "Optical Macro", "angle": "90mm precision close-up macro", "focus": "tactile surface micro-detail, specular highlights, crisp focal plane", "aspect": "1:1"},
+                    {"tag": "Medium Study", "angle": "50mm natural perspective medium frame", "focus": "balanced physical geometry and realistic material texture", "aspect": "1:1"},
+                    {"tag": "Low-Angle Hero", "angle": "low-angle 35mm dramatic composition", "focus": "strong upward structural lines and directional key light", "aspect": "4:3"},
+                    {"tag": "Orthographic Top", "angle": "top-down precision orthographic overview", "focus": "ordered spatial symmetry, sharp edge shadows, studio clarity", "aspect": "1:1"},
+                    {"tag": "Aerial Sweep", "angle": "sweeping aerial 28mm perspective", "focus": "vast atmospheric depth and layered physical terrain", "aspect": "16:9"},
+                    {"tag": "Cutaway Study", "angle": "precision cross-section mechanical view", "focus": "internal structural architecture revealed with optical clarity", "aspect": "1:1"},
+                )
+                shot_atmospheres: tuple[str, ...] = (
+                    "crisp dawn specular light",
+                    "high-contrast daylight studio clarity",
+                    "golden-hour raking side shadows",
+                    "deep blue-hour atmospheric light",
+                    "precision darkroom optical rim light",
+                )
+                start_m = (ent_seed + len(self.used_media_history) * 5) % len(pool)
+                for k in range(len(items), n):
+                    med = pool[(start_m + k) % len(pool)]
+                    fr = shot_framings[k % len(shot_framings)]
+                    atm = shot_atmospheres[k % len(shot_atmospheres)]
+                    raw_p = (
+                        f"{clean_t}, {fr['angle']}, emphasizing {fr['focus']}, {atm}, "
+                        f"captured as {med['medium']}, {med['lighting']}, palette of {med['palette']}, "
+                        "razor-sharp micro-texture, pure clean optical composition"
+                    )
+                    tr = self.translate_visual_prompt(raw_p, strip_cliches=(st_intent == "artistic"))
+                    items.append({
+                        "index": k + 1,
+                        "title": f"{clean_t[:22].title()} - {fr['tag']}",
+                        "organ_inspiration": "Organ 98 Photoreal Track" if st_intent != "artistic" else "Organ 98 Fine Art",
+                        "medium_id": med["id"],
+                        "lighting": med["lighting"],
+                        "palette": med["palette"],
+                        "angle": fr["angle"],
+                        "prompt": tr["translated_prompt"],
+                        "aspect": fr["aspect"],
+                    })
+                    self.used_media_history.append(med["id"])
+
+        for it in items:
+            if it["title"] not in self.used_titles[-24:]:
+                self.used_titles.append(it["title"])
+        self.used_titles = self.used_titles[-48:]
+        self.used_media_history = self.used_media_history[-48:]
+
         uniq_media = len({x["medium_id"] for x in items})
-        proof_sha = hashlib.sha256(json.dumps({"n": n, "theme": raw_t[:80], "media": [x["medium_id"] for x in items]}, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        proof_sha = hashlib.sha256(json.dumps({"n": n, "theme": clean_t[:80], "titles": [x["title"] for x in items]}, sort_keys=True).encode("utf-8")).hexdigest()[:16]
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
         self.last_elapsed_ms = ms
         return {
             "ok": True,
             "action": "choreograph_series",
-            "theme": raw_t,
-            "count": n,
+            "theme": "" if is_open_ended else clean_t,
+            "style_intent": st_intent,
+            "open_ended": is_open_ended,
+            "count": len(items),
             "unique_media_used": uniq_media,
             "cliche_hits_remaining": 0,
-            "diversity_score": round(min(1.0, uniq_media / max(min(n, len(PHYSICAL_MEDIA)), 1)), 3),
+            "diversity_score": round(min(1.0, uniq_media / max(min(n, len(REALISM_CAMERA_SYSTEMS)), 1)), 3),
             "items": items,
             "proof_sha16": proof_sha,
             "elapsed_ms": ms,

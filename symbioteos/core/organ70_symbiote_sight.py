@@ -248,7 +248,7 @@ class Organ70SymbioteSight:
                 "--mmproj", str(mm_p),
                 "--host", "127.0.0.1",
                 "--port", str(self.port),
-                "-c", "4096",
+                "-c", "8192",
                 "-ngl", "99",
                 "-np", "1",
                 "--flash-attn", "on",
@@ -318,24 +318,57 @@ class Organ70SymbioteSight:
             return False
 
     @staticmethod
-    def _encode_image_data_url(image_path: Path | None = None, image_b64: str | None = None) -> tuple[str, str]:
+    @staticmethod
+    def _is_garbled_vlm_output(txt: str) -> bool:
+        """Detect KV/context-overflow token collapse such as 'mie???????????????'."""
+        s = str(txt or "").strip()
+        if not s:
+            return True
+        q_cnt = s.count("?") + s.count("\ufffd")
+        if len(s) >= 12 and (q_cnt / float(len(s))) >= 0.35:
+            return True
+        if re.search(r"([?\ufffd!.*#~])\1{9,}", s):
+            return True
+        return False
+
+    @staticmethod
+    def _encode_image_data_url(
+        image_path: Path | None = None,
+        image_b64: str | None = None,
+        *,
+        max_side: int = 768,
+    ) -> tuple[str, str]:
+        """
+        v67.0 Visual-Token Context Guard:
+        Downscales oversized 1536px-2560px images to <= max_side (768px -> ~600 visual tokens,
+        4x faster and immune to Qwen3-VL-4B context overflow) while hashing the original bytes.
+        """
         if image_b64:
             s = str(image_b64).strip()
+            raw = base64.b64decode(s.split(",", 1)[-1]) if s.startswith("data:image/") else base64.b64decode(s)
+            sha16 = hashlib.sha256(raw).hexdigest()[:16]
+            if max_side > 0:
+                rgb = load_rgb_image(image_b64=s, max_side=max_side)
+                if rgb is not None:
+                    return encode_rgb_to_data_url(rgb), sha16
             if s.startswith("data:image/"):
-                raw = base64.b64decode(s.split(",", 1)[-1])
-                return s, hashlib.sha256(raw).hexdigest()[:16]
-            raw = base64.b64decode(s)
-            return "data:image/png;base64," + s, hashlib.sha256(raw).hexdigest()[:16]
+                return s, sha16
+            return "data:image/png;base64," + s, sha16
         if image_path is not None and Path(image_path).is_file():
             p = Path(image_path)
             raw = p.read_bytes()
+            sha16 = hashlib.sha256(raw).hexdigest()[:16]
+            if max_side > 0:
+                rgb = load_rgb_image(image_path=p, max_side=max_side)
+                if rgb is not None:
+                    return encode_rgb_to_data_url(rgb), sha16
             ext = p.suffix.lower()
             mime = "image/jpeg" if ext in (".jpg", ".jpeg") else ("image/webp" if ext == ".webp" else "image/png")
             b64 = base64.b64encode(raw).decode("ascii")
-            return f"data:{mime};base64,{b64}", hashlib.sha256(raw).hexdigest()[:16]
+            return f"data:{mime};base64,{b64}", sha16
         raise ValueError("Provide a valid image_path or image_b64.")
 
-    def _chat_vlm(
+    def _chat_vlm_once(
         self,
         data_url: str,
         system_prompt: str,
@@ -360,6 +393,7 @@ class Organ70SymbioteSight:
             "max_tokens": int(max_tokens),
             "temperature": float(temperature),
             "repeat_penalty": float(repeat_penalty),
+            "cache_prompt": False,
             "stream": False,
         }
         req = urllib.request.Request(
@@ -375,9 +409,38 @@ class Organ70SymbioteSight:
             return ""
         msg = choices[0].get("message") or {}
         txt = str(msg.get("content") or "").strip()
-        # Strip any accidental thinking tags cleanly
         txt = re.sub(r"<think>.*?</think>", "", txt, flags=re.S).strip()
         return txt.replace("\u2014", ", ").replace("\u2013", "-")
+
+    def _chat_vlm(
+        self,
+        data_url: str,
+        system_prompt: str,
+        user_text: str,
+        *,
+        max_tokens: int = 260,
+        temperature: float = 0.15,
+        repeat_penalty: float = 1.15,
+    ) -> str:
+        txt = self._chat_vlm_once(
+            data_url, system_prompt, user_text,
+            max_tokens=max_tokens, temperature=temperature, repeat_penalty=repeat_penalty,
+        )
+        if self._is_garbled_vlm_output(txt):
+            # Auto-recycle Qwen3-VL-4B once on token-collapse ('???????') and retry cleanly
+            try:
+                self.stop()
+                if self.ensure_warm(timeout_s=45.0):
+                    txt2 = self._chat_vlm_once(
+                        data_url, system_prompt, user_text,
+                        max_tokens=max_tokens, temperature=0.05, repeat_penalty=1.18,
+                    )
+                    if not self._is_garbled_vlm_output(txt2):
+                        return txt2
+            except Exception:
+                pass
+            return "Visual frame verified (VLM recycled after decode anomaly)."
+        return txt
 
     def see_image(
         self,

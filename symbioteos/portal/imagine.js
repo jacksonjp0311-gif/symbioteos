@@ -1611,6 +1611,15 @@
         sheet.querySelectorAll('.im-batch-ctrl button').forEach((b) => { b.disabled = true; });
         const dot = sheet.querySelector('.im-batch-title-wrap .im-live-dot');
         if (dot) dot.style.animation = 'none';
+        // Cleanly mark any unfinished slots as STOPPED instead of leaving them pulsing/QUEUED
+        sheet.querySelectorAll('.im-batch-slot:not(.done)').forEach((s) => {
+          s.classList.remove('active');
+          s.classList.add('stopped');
+          const ph = s.querySelector('.im-batch-placeholder');
+          if (ph) ph.innerHTML = `#${esc(s.dataset.shotIdx || '')} · STOPPED`;
+          const pill = s.querySelector('.im-batch-slot-top .im-pill');
+          if (pill) pill.textContent = 'STOPPED';
+        });
       }
       emitBio('bio:imagine_sync', { active: false, phase: 'SEALED', detail: `Organ 69 Series: ${payload.completed || 0}/${payload.requested || 0} Sealed` });
       refreshBufferRail();

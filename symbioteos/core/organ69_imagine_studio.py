@@ -466,22 +466,49 @@ class Organ69ImagineStudio:
             else:
                 req_n = _COUNT_WORDS.get(c_tok, 0)
             if 2 <= req_n <= 20:
-                # Clean out boilerplate meta verbs so Organ 98 gets either the crisp theme or "" for pure open creativity
+                # v67.0: Detect explicit photoreal / artistic style intent BEFORE stripping modifier clauses!
+                if re.search(
+                    r"\b(?:as\s+real\s+as\s+possible|photoreal(?:istic)?|hyperreal(?:istic)?|real\s+life|"
+                    r"like\s+(?:a\s+)?real\s+photos?|realistic|documentary|lifelike)\b",
+                    body_low,
+                ):
+                    style_intent = "photoreal"
+                elif re.search(
+                    r"\b(?:paintings?|oil\s+paintings?|watercolors?|woodblock|illustrations?|sketches?|cartoons?|anime|abstract\s+art|mixed\s+media)\b",
+                    body_low,
+                ):
+                    style_intent = "artistic"
+                else:
+                    style_intent = "auto"
+
+                # Strip style-modifier & open-ended clauses cleanly so broken fragments never leak into prompts
                 theme_clean = re.sub(
-                    rf"\b(?:please|can\s+you|could\s+you|make|create|generate|render|build|give|produce|craft|show|me|us|some|more|"
-                    rf"be\s+creative|use\s+any\s+organs?(?:\s+you\s+(?:need|want))?(?:\s+to)?|"
-                    rf"make\s+whatever\s+comes?\s+to\s+(?:your\s+)?mind|whatever\s+comes?\s+to\s+(?:your\s+)?mind|"
-                    rf"{_CNT_PAT}|{_PLURAL_VIS_RE})\b",
+                    r"(?:make\s+(?:them|it|these|those|each\s+one)\s+(?:look\s+)?(?:as\s+)?(?:real|realistic|photorealistic|hyperrealistic|lifelike)(?:\s+as\s+possible)?|"
+                    r"as\s+real\s+as\s+possible|like\s+(?:a\s+)?real\s+photos?|"
+                    r"you\s+(?:create|make|pick|choose|decide)\s+whatever\s+(?:you\s+(?:want|like|choose)(?:\s+to)?|comes?\s+to\s+(?:your\s+)?mind)|"
+                    r"whatever\s+(?:you\s+(?:want|like|choose|feel\s+like)(?:\s+to)?|comes?\s+to\s+(?:your\s+)?mind)|"
+                    r"anything\s+(?:you\s+(?:want|like)(?:\s+to)?)|surprise\s+me|dealer'?s\s+choice|your\s+choice|"
+                    r"use\s+any\s+organs?(?:\s+you\s+(?:need|want))?(?:\s+to)?|be\s+creative)",
                     " ",
                     body_raw,
                     flags=re.I,
                 )
-                theme_clean = re.sub(r"^\s*(?:of|about|for|with|on)\s+", "", theme_clean.strip(" ,.!?:;-"), flags=re.I)
+                theme_clean = re.sub(
+                    rf"\b(?:please|can\s+you|could\s+you|make|create|generate|render|build|give|produce|craft|show|me|us|some|more|new|different|"
+                    rf"{_CNT_PAT}|{_PLURAL_VIS_RE})\b",
+                    " ",
+                    theme_clean,
+                    flags=re.I,
+                )
+                theme_clean = re.sub(r"^\s*(?:of|about|for|with|on|to)\s+", "", theme_clean.strip(" ,.!?:;-"), flags=re.I)
                 theme_clean = re.sub(r"\s{2,}", " ", theme_clean).strip(" ,.!?:;-")
+                if re.fullmatch(r"(?:you|them|it|to|creative|random|cool|awesome|interesting|something)?", theme_clean, re.I):
+                    theme_clean = ""
                 return {
                     "mode": "batch",
                     "count": req_n,
                     "prompt": theme_clean,
+                    "style_intent": style_intent,
                     "raw_request": raw,
                     "aspect": Organ69ImagineStudio._infer_aspect(raw, "image"),
                 }
@@ -779,11 +806,12 @@ class Organ69ImagineStudio:
                             weight=1.15,
                         )
                     if hasattr(self.imagine, "hyper_learner") and asset.get("hyper_preset"):
+                        opt_p = str((asset.get("optics") or {}).get("preset") or "cinema_35mm")
                         self.imagine.hyper_learner.observe(
                             domain=str(asset.get("hyper_domain") or "landscape"),
                             preset_id=str(asset.get("hyper_preset")),
                             reward=sight_reward,
-                            prompt_cue=user_prompt,
+                            optics_preset=opt_p,
                             sharpness=sh_v,
                             sight_score=pm_v,
                         )
@@ -880,14 +908,16 @@ class Organ69ImagineStudio:
             with self._batch_ctrl_lock:
                 self._chat_batch_ctrl[batch_id] = ctrl
 
-            # Choreograph N truly orthogonal, anti-cliche, pun-free shots via Organ 98 + VisualHyperLearner style memory!
+            # v67.0: Choreograph N genuinely diverse scenes via Qwen4 Creative Series Director + Organ 98 Realism/World Track!
+            # Strictly ZERO raw subject leakage from style_memory!
             from symbioteos.core.organ98_divergent_synthesis import Organ98DivergentSynthesis
             eng_ref = getattr(self.host_adapter, "engine", None)
             o98 = getattr(eng_ref, "organ98_creative", None) or Organ98DivergentSynthesis()
-            style_cues = (
-                self.imagine.hyper_learner.top_style_cues(limit=2)
-                if hasattr(self.imagine, "hyper_learner")
-                else []
+            style_intent = str(req.get("style_intent") or "auto").strip().lower()
+            llm_planner = (
+                self.host_adapter.complete_director_prompt
+                if self.host_adapter.is_host_llm_running()
+                else None
             )
             explicit_prompts = req.get("prompts") if isinstance(req.get("prompts"), list) else None
             if explicit_prompts:
@@ -907,15 +937,22 @@ class Organ69ImagineStudio:
                 plan = o98.choreograph_series(
                     theme_or_prompt=theme,
                     count=total_n,
-                    seed=int(time.time()) % 10000,
-                    style_memory=style_cues,
+                    seed=None,
+                    style_intent=style_intent,
+                    llm_complete=llm_planner,
                 )
                 shots = list(plan.get("items") or [])
 
+            display_theme = (
+                (f"{plan.get('theme')} (Photoreal)" if (not explicit_prompts and plan.get("theme") and style_intent == "photoreal")
+                 else (plan.get("theme") if not explicit_prompts else theme))
+                or "Autonomous Diverse Worlds"
+            )
             yield ("imagine_batch_start", {
                 "batch_id": batch_id,
                 "total": len(shots),
-                "theme": theme or "Autonomous Divergent Series",
+                "theme": display_theme,
+                "style_intent": style_intent,
                 "shots": [
                     {"index": s["index"], "title": s["title"], "medium_id": s.get("medium_id", ""), "angle": s.get("angle", "")}
                     for s in shots
@@ -958,12 +995,16 @@ class Organ69ImagineStudio:
                         "prompt": shot["prompt"],
                         "aspect": shot.get("aspect") or req.get("aspect") or "1:1",
                         "route_profile": str(req.get("route_profile") or "auto"),
+                        "style": "photoreal" if style_intent == "photoreal" else str(req.get("style") or "auto"),
                         "batch_fast_apex": True,
-                        "use_director": False,  # Organ 98 already choreographed crisp zero-cliche cinematography!
+                        "use_director": False,  # Qwen4 + Organ 98 already directed the exact scene & lens!
                         "session_id": session_id,
                     }
                     shot_asset = None
                     for ev_k, ev_p in self.stream_chat_organ(s_req, session_id=session_id):
+                        if ctrl["cancelled"]:
+                            stopped_reason = "Stopped by user"
+                            break
                         if ev_k == "__final__":
                             if isinstance(ev_p, dict) and isinstance(ev_p.get("imagine_asset"), dict):
                                 shot_asset = ev_p["imagine_asset"]
@@ -971,6 +1012,9 @@ class Organ69ImagineStudio:
                             if isinstance(ev_p, dict):
                                 ev_p = {**ev_p, "batch_id": batch_id, "batch_index": idx, "batch_total": len(shots), "batch_title": shot["title"]}
                             yield (ev_k, ev_p)
+                    if ctrl["cancelled"]:
+                        stopped_reason = "Stopped by user"
+                        break
                     if ctrl["skip_current"]:
                         continue
                     if shot_asset is not None:

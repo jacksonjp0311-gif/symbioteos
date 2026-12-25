@@ -1902,7 +1902,7 @@ class ImagineEngine:
                         domain=str(hyper_cfg.get("domain") or "landscape"),
                         preset_id=str(hyper_cfg.get("id") or ""),
                         reward=bandit_r,
-                        prompt_cue=final_prompt[:110],
+                        optics_preset=str(optics_preset or "cinema_35mm"),
                         sharpness=sh_s,
                     )
             except Exception:

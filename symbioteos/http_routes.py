@@ -228,7 +228,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "66.0",
+                    "version": "67.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -546,12 +546,12 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 self._send_json(200, engine.organ68_observer.snapshot())
                 return
             if self.path == "/api/research/telemetry":
-                self._send_json(200, {"ok": True, "version": "66.0", **engine.organ92_telemetry.status_snapshot()})
+                self._send_json(200, {"ok": True, "version": "67.0", **engine.organ92_telemetry.status_snapshot()})
                 return
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "66.0",
+                    "version": "67.0",
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "organ96_salience": engine.organ96_salience.status_snapshot(),
                     "organ97_forensic": engine.organ97_forensic.status_snapshot(),
@@ -574,16 +574,16 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 return
             if self.path == "/api/evolve/templates":
                 from symbioteos.core.organ72_frontier_templates import list_frontier_templates
-                self._send_json(200, {"ok": True, "version": "66.0", "templates": list_frontier_templates()})
+                self._send_json(200, {"ok": True, "version": "67.0", "templates": list_frontier_templates()})
                 return
             if self.path == "/api/evolve/jobs":
-                self._send_json(200, {"ok": True, "version": "66.0", **engine.organ72_jobs.snapshot()})
+                self._send_json(200, {"ok": True, "version": "67.0", **engine.organ72_jobs.snapshot()})
                 return
             if self.path == "/api/cortex/sleep_gate":
                 wb_p = MEMORY_DIR / "working_buffer_verified.jsonl"
                 self._send_json(200, {
                     "ok": True,
-                    "version": "66.0",
+                    "version": "67.0",
                     "sleep_gate": engine.cortex_sleep_ledger.snapshot(),
                     "working_buffer": {
                         "exists": wb_p.is_file(),
@@ -596,7 +596,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/evolve/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "66.0",
+                    "version": "67.0",
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
                     "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),
@@ -644,7 +644,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "66.0",
+                    "version": "67.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),

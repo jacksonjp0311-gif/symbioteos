@@ -447,7 +447,11 @@ class VisualHyperLearner:
         try:
             raw = json.loads(self.state_path.read_text(encoding="utf-8"))
             self._total_updates = int(raw.get("total_updates") or 0)
-            self._style_memory = list(raw.get("style_memory") or [])[-32:]
+            # v67.0 Subject-Leakage Immunity: purge any legacy raw-subject style_memory strings!
+            raw_mem = list(raw.get("style_memory") or [])
+            clean_mem = [m for m in raw_mem if isinstance(m, dict) and m.get("kind") == "pure_optics_cue"][-32:]
+            purged = len(clean_mem) != len(raw_mem)
+            self._style_memory = clean_mem
             saved = raw.get("domains") or {}
             for dom, rows in saved.items():
                 if dom in self._stats and isinstance(rows, dict):
@@ -456,6 +460,8 @@ class VisualHyperLearner:
                             self._stats[dom][cid]["pulls"] = int(r.get("pulls") or 0)
                             self._stats[dom][cid]["reward_sum"] = float(r.get("reward_sum") or 0.0)
                             self._stats[dom][cid]["last_reward"] = r.get("last_reward")
+            if purged:
+                self._save_unlocked()
         except Exception:
             pass
 
@@ -501,6 +507,7 @@ class VisualHyperLearner:
         preset_id: str,
         reward: float,
         prompt_cue: str = "",
+        optics_preset: str = "",
         sharpness: float = 0.0,
         sight_score: float = 0.0,
     ) -> dict[str, Any]:
@@ -513,26 +520,58 @@ class VisualHyperLearner:
                 row["reward_sum"] = round(float(row["reward_sum"]) + r, 4)
                 row["last_reward"] = round(r, 3)
                 self._total_updates += 1
-            if prompt_cue and r >= 0.84 and sharpness >= 0.80:
-                cue_clean = str(prompt_cue).strip()[:120]
-                if not any(m.get("cue") == cue_clean for m in self._style_memory[-10:]):
-                    self._style_memory.append({
-                        "domain": dom,
-                        "cue": cue_clean,
-                        "reward": round(r, 3),
-                        "sharpness": round(float(sharpness), 3),
-                        "sight": round(float(sight_score), 3),
-                        "ts": round(time.time(), 1),
-                    })
-                    self._style_memory = self._style_memory[-32:]
+            # v67.0: Record STRICTLY pure optical/technical preferences (NEVER raw subject text!)
+            if row is not None and r >= 0.84 and sharpness >= 0.80:
+                opt_p = str(optics_preset or "cinema_35mm").strip().lower()
+                entry = {
+                    "kind": "pure_optics_cue",
+                    "domain": dom,
+                    "preset_id": str(preset_id),
+                    "optics_preset": opt_p,
+                    "upscaler": str(row.get("upscaler") or ""),
+                    "spa_strength": float(row.get("spa_strength") or 0.34),
+                    "detail_gain": float(row.get("detail_gain") or 0.24),
+                    "reward": round(r, 3),
+                    "sharpness": round(float(sharpness), 3),
+                    "sight": round(float(sight_score), 3),
+                    "ts": round(time.time(), 1),
+                }
+                self._style_memory.append(entry)
+                self._style_memory = self._style_memory[-32:]
             self._save_unlocked()
             return {"ok": True, "domain": dom, "preset_id": preset_id, "reward": round(r, 3), "total_updates": self._total_updates}
 
     def top_style_cues(self, domain: str | None = None, limit: int = 3) -> list[str]:
+        """Return pure technical optical descriptions (zero subject nouns, safe from subject contamination)."""
         with self._lock:
-            rows = [m for m in self._style_memory if (domain is None or m.get("domain") == domain)]
+            rows = [
+                m for m in self._style_memory
+                if isinstance(m, dict)
+                and m.get("kind") == "pure_optics_cue"
+                and (domain is None or m.get("domain") == domain)
+            ]
             rows.sort(key=lambda m: (float(m.get("reward", 0.0)), float(m.get("sharpness", 0.0))), reverse=True)
-            return [str(m["cue"]) for m in rows[:limit]]
+            out: list[str] = []
+            seen: set[str] = set()
+            for m in rows:
+                lbl = f"{m.get('optics_preset', 'cinema_35mm')}:{m.get('preset_id', '')}"
+                if lbl not in seen:
+                    seen.add(lbl)
+                    out.append(lbl)
+                if len(out) >= limit:
+                    break
+            return out
+
+    def preferred_optics_for_domain(self, domain: str) -> str | None:
+        with self._lock:
+            rows = [
+                m for m in self._style_memory
+                if isinstance(m, dict) and m.get("kind") == "pure_optics_cue" and m.get("domain") == domain
+            ]
+            if not rows:
+                return None
+            rows.sort(key=lambda m: float(m.get("reward", 0.0)), reverse=True)
+            return str(rows[0].get("optics_preset") or "") or None
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:

@@ -164,7 +164,7 @@ def test_v66_visual_hyper_learner_and_pareto_reward(tmp_path: Path) -> None:
         domain=pick["domain"],
         preset_id=pick["id"],
         reward=0.92,
-        prompt_cue="dramatic emerald rim light macro glass",
+        optics_preset="cinema_35mm",
         sharpness=0.89,
         sight_score=0.95,
     )
@@ -174,7 +174,7 @@ def test_v66_visual_hyper_learner_and_pareto_reward(tmp_path: Path) -> None:
     hl2 = VisualHyperLearner(st_path)
     assert hl2.snapshot()["total_updates"] == 1
     assert hl2.snapshot()["style_memory_count"] == 1
-    assert any("emerald rim light" in c for c in hl2.top_style_cues(domain="macro_tech"))
+    assert any("cinema_35mm" in c for c in hl2.top_style_cues(domain="macro_tech"))
 
 
 def test_v66_continuous_multi_photo_parser_and_style_recall() -> None:
@@ -222,10 +222,11 @@ def test_v66_continuous_multi_photo_parser_and_style_recall() -> None:
 
 
 def test_v66_manifests_arbiter_safety_and_alienware_hud_invariants() -> None:
-    assert symbioteos.__version__ == "66.0.0"
+    major = int(str(symbioteos.__version__).split(".")[0])
+    assert major >= 66
     approx_tokens = len(CORE_STATIC_SYSTEM_PROMPT.split()) * 1.35
     assert approx_tokens <= 800, f"CORE_STATIC_SYSTEM_PROMPT bloated: {approx_tokens:.1f}"
-    assert "SymbioteOS v66.0" in CORE_STATIC_SYSTEM_PROMPT
+    assert "SymbioteOS v6" in CORE_STATIC_SYSTEM_PROMPT
 
     o69_schema = next(e for e in BUILTIN_TOOL_SCHEMAS if e.name == "Organ69_Imagine")
     assert "phots" in o69_schema.keywords

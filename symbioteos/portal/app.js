@@ -2615,8 +2615,26 @@ async function sendMessage() {
     }
   } catch (err) {
     if (err.name === 'AbortError') {
+      const openSheet = visualSlot && visualSlot.querySelector('.im-batch-sheet');
+      if (openSheet) {
+        const bid = openSheet.dataset.batchId || '';
+        fetch('/api/imagine/chat_batch_control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ batch_id: bid, action: 'cancel' }),
+        }).catch(() => {});
+        if (window.SymbioteImagine && typeof window.SymbioteImagine.handleChatStreamEvent === 'function') {
+          window.SymbioteImagine.handleChatStreamEvent('imagine_batch_done', {
+            batch_id: bid,
+            requested: Number(openSheet.dataset.total || 0),
+            completed: Number(openSheet.dataset.completed || 0),
+            stopped_reason: 'Stopped by user',
+          }, visualSlot);
+        }
+      }
       if (fullReply) { bodyEl.innerHTML = renderMarkdown(fullReply + '\n\n*(Stopped)*'); history.push({ role: 'user', content: text }); history.push({ role: 'assistant', content: fullReply }); autoSaveSession(); }
       else bodyEl.innerHTML = '<p style="color:var(--muted)">Generation stopped.</p>';
+      setFluidHud('IDLE', 'Stopped | Ready');
       microStatus.textContent = 'Stopped | Ready';
     } else { bodyEl.innerHTML = `<p style="color:#fca5a5">Connection error: ${escHtml(err.message)}</p>`; }
   } finally { currentAbort = null; setStreamingUI(false); inputEl.focus(); }

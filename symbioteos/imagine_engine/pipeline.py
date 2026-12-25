@@ -728,9 +728,14 @@ class ImagineEngine:
         apex_upscaler_model = str(hyper_cfg.get("upscaler") or route.recommended_upscaler or "4x-UltraSharp.safetensors")
         apex_2k_active = bool((not is_vid) and has_neural_up and route.recommended_neural_2x_apex and not req.get("disable_apex_2k"))
         if apex_2k_active:
-            # Keep base diffusion at fast ultra-sharp 768px (or <=896px wide/portrait) then 2x neural ESRGAN -> 1536px-1792px!
-            if width >= 1024 and height >= 1024 and not req.get("width") and not req.get("height"):
-                width, height = 768, 768
+            # Keep base diffusion at fast ultra-sharp 768x768 / 896x512 then 2x neural ESRGAN -> crisp 1536x1536 / 1792x1024!
+            if not req.get("width") and not req.get("height"):
+                if width >= 1024 and height >= 1024:
+                    width, height = 768, 768
+                elif max(width, height) > 896:
+                    scale_f = 896.0 / float(max(width, height))
+                    width = _round_mult16(max(512, int(round(width * scale_f))))
+                    height = _round_mult16(max(512, int(round(height * scale_f))))
             auto_upscale_2x = True
             upscale_engine = "neural"
         video_frames = _clamp_video_frames(int(req.get("video_frames") or spec.default_frames))

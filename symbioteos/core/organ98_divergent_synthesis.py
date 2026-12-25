@@ -292,7 +292,7 @@ class Organ98DivergentSynthesis:
             raw_p = (
                 f"{raw_t}, {fr['angle']}, emphasizing {fr['focus']}, {atm}, "
                 f"rendered as {med['medium']}, {med['lighting']}, palette of {med['palette']}{mem_hint}, "
-                "razor-sharp micro-texture, zero embedded text"
+                "razor-sharp micro-texture, pure clean optical composition"
             )
             tr = self.translate_visual_prompt(raw_p, strip_cliches=True)
             title = f"Shot #{i + 1}: {fr['angle'].split()[0]} {med['id'].replace('_', ' ').title()}"

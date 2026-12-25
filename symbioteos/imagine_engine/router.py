@@ -168,7 +168,14 @@ def analyze_and_route(
     is_edit = m in ("edit", "img2img") or (has_refs and not is_vid)
 
     has_human = bool(_HERO_HUMAN_RE.search(p))
-    has_typo = bool(_HERO_TYPO_RE.search(p) or _QUOTED_TEXT_RE.search(p))
+    # Strip negated hygiene phrases ("zero embedded text", "no text", "without labels") before typography check!
+    p_for_typo = re.sub(
+        r"\b(?:no|zero|without|free\s+of)\s+(?:embedded\s+|background\s+|any\s+|random\s+)?(?:text|labels?|lettering|words?|signs?|watermarks?)\b",
+        "",
+        p,
+        flags=re.I,
+    )
+    has_typo = bool(_HERO_TYPO_RE.search(p_for_typo) or _QUOTED_TEXT_RE.search(p_for_typo))
     is_anime = bool(_ANIME_CUES_RE.search(p) or str(style).lower() == "anime_cinema")
     word_count = len(p.split())
     skip_director = word_count >= 22 and not (is_vid and word_count < 12)

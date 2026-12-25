@@ -96,13 +96,14 @@ def test_v66_closed_loop_bandit_router_and_scm_mask_apex() -> None:
 
     # 1. Explicit apex_2k profile -> FLUX.2-4B + 2x Neural Apex
     r_apex = analyze_and_route(
-        prompt="obsidian cybernetic observatory under emerald aurora",
+        prompt="obsidian cybernetic observatory under emerald aurora, zero embedded text",
         mode="image",
         route_profile="apex_2k",
         installed_packs=packs,
         has_neural_upscaler=True,
     )
     assert r_apex.pack_id == "flux2_klein_turbo"
+    assert r_apex.has_typography_cues is False
     assert r_apex.recommended_neural_2x_apex is True
 
     # 2. Explicit apex_hero_2k profile -> Z-Image-6B + res_multistep + cache-dit + SCM-Mask

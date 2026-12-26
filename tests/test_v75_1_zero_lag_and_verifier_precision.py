@@ -143,7 +143,7 @@ def test_v75_1_zero_lag_portal_invariants_and_zero_ai_dashes() -> None:
     assert "sym-streaming" in app_js
     assert "_alienRectCache" in sci_js
     assert "cv.offsetParent === null" not in sci_js
-    assert "v75.2" in idx and "<code>xray-diff</code>" in idx
+    assert "v75.3" in idx and "<code>xray-diff</code>" in idx
     css_txt = (root / "symbioteos" / "portal" / "styles.css").read_text(encoding="utf-8")
     assert "body.sym-streaming" in css_txt and "contain: layout style" in css_txt
 
@@ -155,6 +155,37 @@ def test_v75_1_zero_lag_portal_invariants_and_zero_ai_dashes() -> None:
     assert abs(o103_dp["radius_nm"] - 697.67) < 0.1
     assert abs(o103_dp["pressure_pa"] - 1e-9) < 1e-12
     assert abs(o103_dp["temp_k"] - 0.1) < 1e-6
+
+
+def test_v75_3_polish_organ47_needs_table_and_organ104_media_fair_gains() -> None:
+    from symbioteos.core.organ47_input_injection_guard import ProseCitationNonFabricationGuard
+    from symbioteos.core.organ104_cybernetic_spine import Organ104CyberneticControlSpine
+
+    # 1. Organ 47 must NOT mistake Markdown table phrase "Needs lab measurement" for a scholar surname "Needs"!
+    tbl_prose = "| N4 in (8,6) SWCNT | **Plausible geometry** | Needs lab measurement |"
+    scan = ProseCitationNonFabricationGuard.scan_prose_citations(tbl_prose)
+    assert scan["flagged"] is False
+    assert scan["flagged_names"] == []
+
+    # Real ungrounded researcher lab attribution MUST still be caught!
+    bad_lab = "Recent experiments by the Falkenberg lab proved room-temperature levitation."
+    scan_bad = ProseCitationNonFabricationGuard.scan_prose_citations(bad_lab)
+    assert scan_bad["flagged"] is True and "Falkenberg" in scan_bad["flagged_names"]
+
+    # 2. Organ 104 must NOT penalize Organ69_Imagine for multi-second native 2K GPU diffusion latency!
+    spine = Organ104CyberneticControlSpine(store_path=None)
+    spine.organ_stats = {
+        "Organ69_Imagine": {"fires": 3.0, "verified": 3.0, "fails": 0.0, "contradictions": 0.0, "human_pos": 0.0, "human_neg": 0.0, "total_ms": 290000.0},
+        "Organ89_InverseDesignLab": {"fires": 3.0, "verified": 3.0, "fails": 0.0, "contradictions": 0.0, "human_pos": 0.0, "human_neg": 0.0, "total_ms": 0.3},
+    }
+    gains = spine._recompute_replicator_gains()
+    assert abs(gains["Organ69_Imagine"] - gains["Organ89_InverseDesignLab"]) < 0.01
+    assert abs(gains["Organ69_Imagine"] - 1.0) < 0.01
+
+    # 3. Law 39 FRAMING_ANCHOR suppression for Hop-0 verified Organ69_Imagine is wired cleanly!
+    root = Path(__file__).resolve().parents[1]
+    orch = (root / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    assert 'str(organ_res.get("organ") or "") == "Organ69_Imagine"' in orch
 
     for rel in (
         "symbioteos/portal/organism3d.js",

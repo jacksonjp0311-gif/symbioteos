@@ -205,6 +205,10 @@ class ProseCitationNonFabricationGuard:
                     "chemistry", "stats", "neuro", "optics", "bio", "math", "laser", "nano",
                     "functional", "methyl", "amino", "carboxyl", "hydroxyl", "phosphate", "hydroxide",
                     "each", "both", "two", "three", "independent", "external", "different", "other",
+                    "needs", "requires", "uses", "gives", "shows", "holds", "fails", "passes",
+                    "valid", "false", "true", "fatal", "impossible", "feasible", "plausible",
+                    "claim", "verdict", "basis", "physical", "real", "exact", "standard", "basic",
+                    "future", "actual", "direct", "modern", "single", "double", "triple", "simple",
                 ):
                     continue
                 flagged_names.append(cand)

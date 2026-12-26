@@ -1125,7 +1125,17 @@ class ChatOrchestratorMixin:
                         "sleep_harvest": self.sleep_harvest[-20:],
                     })
 
-        law39_suppressed_hop0 = bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED" and inquiry_res.get("action") == "INTENT_CLARIFY")
+        law39_suppressed_hop0 = bool(
+            organ_res is not None
+            and organ_res.get("verifier_status") == "EXACT_VERIFIED"
+            and (
+                inquiry_res.get("action") == "INTENT_CLARIFY"
+                or (
+                    str(organ_res.get("organ") or "") == "Organ69_Imagine"
+                    and inquiry_res.get("action") == "FRAMING_ANCHOR"
+                )
+            )
+        )
         if inquiry_res.get("action") != "DIRECT_FLOW" and not law39_suppressed_hop0:
             yield ("active_inquiry", inquiry_res)
 

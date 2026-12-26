@@ -249,7 +249,10 @@ class Organ104CyberneticControlSpine:
             fail_rate = fails / fires
             contra_rate = contras / fires
             human_net = (h_pos - h_neg) / max(1.0, h_pos + h_neg + 1.0)
-            lat_pen = min(1.0, avg_ms / 5000.0)
+            # v75.3 Polish: exempt native GPU visual/audio synthesis organs from the 5s CPU latency penalty
+            # so 2K diffusion is scored purely on verification quality, honesty, and human feedback!
+            is_gpu_media = org in ("Organ69_Imagine", "Organ70_SymbioteSight", "Organ99_AcousticLab")
+            lat_pen = 0.0 if is_gpu_media else min(1.0, avg_ms / 5000.0)
             raw_utils[org] = pass_rate - 0.50 * contra_rate - 0.22 * fail_rate + 0.30 * human_net - 0.06 * lat_pen
 
         vals = list(raw_utils.values())

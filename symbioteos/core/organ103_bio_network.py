@@ -82,6 +82,7 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ97_ForensicPeerReviewer",
     "Organ101_AnalogicalIsomorphism",
     "Organ102_FormalProofKernel",
+    "Organ104_CyberneticControlSpine",
 })
 
 
@@ -306,6 +307,13 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "color": "#00ff9d",
         "profile": "bio autonomic cross organ network receptor binding lateral inhibition quorum sensing ignition hebbian physarum synergy plasticity",
         "triggers": ("bio network", "bionet", "organ 103", "organ103", "hebbian", "synergy graph", "quorum", "cross-organ", "cross organ"),
+    },
+    {
+        "organ": "Organ104_CyberneticControlSpine",
+        "cluster": "bionet",
+        "color": "#38bdf8",
+        "profile": "cybernetic control spine telemetry feedback loop conformal risk pid hill threshold eligibility trace three factor neuromodulation blind spot immune shield homeostatic reliability",
+        "triggers": ("cybernetic", "organ 104", "organ104", "pid threshold", "eligibility trace", "neuromodulation", "blind spot shield", "feedback loop"),
     },
 )
 
@@ -542,13 +550,57 @@ class Organ103BioAutonomicNetwork:
             pass
 
     @classmethod
-    def hill_binding(cls, s: float) -> float:
+    def hill_binding(cls, s: float, *, kd: float | None = None) -> float:
         s_pos = max(0.0, min(1.0, float(s)))
         if s_pos <= 1e-6:
             return 0.0
+        eff_kd = max(0.24, min(0.58, float(kd))) if kd is not None else cls.HILL_KD
         sn = s_pos ** cls.HILL_N
-        kdn = cls.HILL_KD ** cls.HILL_N
+        kdn = eff_kd ** cls.HILL_N
         return float(sn / (kdn + sn))
+
+    def apply_neuromodulated_trace(
+        self,
+        *,
+        edges: list[dict[str, Any]],
+        delta: float,
+        source: str = "human",
+    ) -> list[dict[str, Any]]:
+        """
+        v75.0 Three-Factor Neuromodulated Plasticity (Factor 1 x Factor 2 x Delayed Factor 3):
+        Retroactively sculpts directed synergy weights W_syn along a turn's eligibility trace.
+        """
+        eta_3 = 0.14
+        d_clamped = max(-1.0, min(1.0, float(delta)))
+        sculpted: list[dict[str, Any]] = []
+        if not edges or abs(d_clamped) < 1e-4:
+            return sculpted
+        with self._lock:
+            for e in edges:
+                src = str(e.get("src") or "")
+                dst = str(e.get("dst") or "")
+                psi = max(0.1, min(1.0, float(e.get("psi", 1.0))))
+                if not src or not dst or src == dst:
+                    continue
+                before = float(self.synergy.get(src, {}).get(dst, 0.18))
+                if d_clamped > 0:
+                    after = round(min(1.0, before + eta_3 * d_clamped * psi * (1.0 - before)), 4)
+                    self.total_ltp_updates += 1
+                else:
+                    after = round(max(0.05, before + eta_3 * d_clamped * psi * before), 4)
+                    self.total_ltd_updates += 1
+                self.synergy.setdefault(src, {})[dst] = after
+                sculpted.append({
+                    "src": src,
+                    "dst": dst,
+                    "before": round(before, 4),
+                    "after": after,
+                    "delta_w": round(after - before, 4),
+                    "source": source,
+                })
+            if sculpted:
+                self._save_state()
+        return sculpted
 
     def _synergy_weight(self, src: str, dst: str) -> float:
         w1 = float(self.synergy.get(src, {}).get(dst, 0.0))
@@ -563,6 +615,8 @@ class Organ103BioAutonomicNetwork:
         register: str = "ANALYTICAL",
         instinct_p_organ: float = 0.0,
         sheaf_energy: float = 0.0,
+        kd_override: float | None = None,
+        organ_gains: dict[str, float] | None = None,
         max_bound: int = 8,
     ) -> dict[str, Any]:
         """
@@ -595,14 +649,17 @@ class Organ103BioAutonomicNetwork:
             except Exception:
                 pass
 
-        # 2. Compute Hill receptor binding affinity a_i(q) with exact domain trigger resonance
+        # 2. Compute Hill receptor binding affinity a_i(q) modulated by Organ 104 Conformal PID K_d & competitive reliability gains g_i
+        eff_kd = max(0.24, min(0.58, float(kd_override))) if kd_override is not None else self.HILL_KD
+        gains_map = organ_gains or {}
         affinities = np.zeros(len(self.profiles), dtype=np.float32)
         for i, prof in enumerate(self.profiles):
             trig_hits = sum(1 for kw in prof["triggers"] if kw in low)
             trig_boost = min(0.52, 0.24 * trig_hits)
-            # Direct receptor similarity + lexical trigger resonance (saturated <= 1.0)
-            s_eff = min(1.0, float(raw_sims[i]) * 1.18 + trig_boost)
-            affinities[i] = float(self.hill_binding(s_eff))
+            gain_i = max(0.65, min(1.40, float(gains_map.get(prof["organ"], 1.0))))
+            # Direct receptor similarity + lexical trigger resonance modulated by bounded reliability gain (saturated <= 1.0)
+            s_eff = min(1.0, (float(raw_sims[i]) * 1.18 + trig_boost) * (0.85 + 0.15 * gain_i))
+            affinities[i] = float(self.hill_binding(s_eff, kd=eff_kd))
 
         # 3. 3-State Quorum Sensing Energy Gate
         top_idx = np.argsort(-affinities)
@@ -698,6 +755,7 @@ class Organ103BioAutonomicNetwork:
             "top_affinities": top_aff,
             "active_synergy_edges": active_edges[:12],
             "embedding_backend": backend,
+            "effective_kd": round(eff_kd, 4),
             "recommended_max_tools": 8 if quorum_state == "GLOBAL_IGNITION" else 6,
             "elapsed_ms": elapsed_ms,
             "gpu_vram_mb": 0.0,

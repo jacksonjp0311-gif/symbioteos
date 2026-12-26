@@ -245,6 +245,7 @@ from symbioteos.core.organ100_spatial_cad import Organ100SpatialCADLab
 from symbioteos.core.organ101_analogical_isomorphism import Organ101AnalogicalIsomorphism
 from symbioteos.core.organ102_formal_proof_kernel import Organ102FormalProofKernel
 from symbioteos.core.organ103_bio_network import Organ103BioAutonomicNetwork
+from symbioteos.core.organ104_cybernetic_spine import Organ104CyberneticControlSpine
 from symbioteos.core.titans_fast_memory import TitansSurpriseFastMemory
 from symbioteos.core.scidash_prefs import SciDashStateManager
 from symbioteos.core.organ_lifecycle_v38 import DormantOnDemandLifecycleManager
@@ -467,6 +468,18 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.organ101_analogy = Organ101AnalogicalIsomorphism()
         self.organ102_formal = Organ102FormalProofKernel()
         self.organ103_bionet = Organ103BioAutonomicNetwork(store_path=MEMORY_DIR / "organ103_bionet_synergy.json")
+        self.organ104_cybernetic = Organ104CyberneticControlSpine(store_path=MEMORY_DIR / "organ104_cybernetic_spine.json")
+        if not self.organ104_cybernetic.z3_bounds_cert:
+            try:
+                _z3_pid = self.organ102_formal.prove_physics_domain("cybernetic_pid_bounds")
+                self.organ104_cybernetic.z3_bounds_cert = {
+                    "verdict": _z3_pid.get("verdict"),
+                    "sha256": str(_z3_pid.get("formal_proof_sha256") or "")[:16],
+                    "title": _z3_pid.get("title"),
+                }
+                self.organ104_cybernetic._save_state()
+            except Exception:
+                pass
         self.titans_memory = TitansSurpriseFastMemory(db_path=MEMORY_DIR / "titans_fast_memory.sqlite3")
         self.scidash_state = SciDashStateManager(MEMORY_DIR)
         self._batch_runner = WatchdogSafeImagineBatchRunner(self.organ98_creative)
@@ -597,7 +610,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "74.0",
+                "version": "75.0",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -692,7 +705,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v74.0 Bio-Autonomic Cross-Organ Network, 10-Gate Z3 & Dual-Shell Living Organism] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v75.0 Closed-Loop Cybernetic Control Spine, Z3 Conformal PID & Living Organism] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def start_imagine_batch(self, *, count: int = 4, theme: str = "", prompts: list[str] | None = None, seed: int = 65) -> dict[str, Any]:
         return self._batch_runner.start(self, count=count, theme=theme, prompts=prompts, seed=seed)
@@ -728,7 +741,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v74.0 Bio-Autonomic Cross-Organ Network, 10-Gate Z3 & Dual-Shell Living Organism] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v75.0 Closed-Loop Cybernetic Control Spine, Z3 Conformal PID & Living Organism] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

@@ -1631,8 +1631,17 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
           });
           const jd = await res.json();
           if (jd.sleep_consolidation && typeof updateDreamBadge === 'function') updateDreamBadge(jd.sleep_consolidation);
+          if (jd.cybernetic_neuromod && typeof window.triggerCyberneticNeuromod === 'function') {
+            window.triggerCyberneticNeuromod(jd.cybernetic_neuromod);
+          }
+          if (jd.organ104_cybernetic && window.SymbioteSciDash && typeof window.SymbioteSciDash.onCyberneticUpdate === 'function') {
+            window.SymbioteSciDash.onCyberneticUpdate(jd.organ104_cybernetic);
+          }
           const lbl = cocalRow.querySelector('.cocal-lbl');
-          if (lbl) lbl.textContent = `Logged (${fb.replace(/_/g, ' ')}) · sal ${jd.new_salience ?? '--'}:`;
+          const nmInfo = jd.cybernetic_neuromod
+            ? ` · Kd ${Number(jd.cybernetic_neuromod.new_kd || 0.42).toFixed(2)} · ${(jd.cybernetic_neuromod.edges_sculpted || []).length} path(s)`
+            : '';
+          if (lbl) lbl.textContent = `Logged (${fb.replace(/_/g, ' ')}) · sal ${jd.new_salience ?? '--'}${nmInfo}:`;
         } catch (_) {}
       };
     });
@@ -2363,6 +2372,23 @@ async function sendMessage() {
           const elSec = Math.max(0.1, (performance.now() - thinkStartMs) / 1000).toFixed(1);
           if (cogTitle) cogTitle.textContent = `Thinking (${elSec}s · ${thinkTokenCount}t / ${lastTelemetry?.reasoning_budget || 1024}t)`;
           scheduleRender();
+        } else if (ev === 'cybernetic_pulse') {
+          if (window.SymbioteSciDash && typeof window.SymbioteSciDash.onCyberneticPulse === 'function') {
+            window.SymbioteSciDash.onCyberneticPulse(payload);
+          }
+          if (cogSpine && Array.isArray(payload.active_shields) && payload.active_shields.length) {
+            cogSpine.classList.add('has-items');
+            const shNode = document.createElement('div');
+            shNode.className = 'spine-node mti';
+            const shNames = payload.active_shields.map((s) => s.target).join(', ');
+            shNode.innerHTML =
+              `<div class="spine-pill" title="Organ 104 Active Blind-Spot Immune Shield & Conformal Risk PID">` +
+                `<span><strong>Cybernetic Shield</strong> · Kd=${Number(payload.effective_kd || 0.42).toFixed(2)} (risk ${Math.round(Number(payload.ema_risk || 0) * 100)}%)</span>` +
+                `<span class="spine-val">${escHtml(shNames)}</span>` +
+                `<span class="pill YELLOW">IMMUNE ARMED</span>` +
+              `</div>`;
+            cogSpine.appendChild(shNode);
+          }
         } else if (ev === 'bionet_ignition') {
           ensureCogBuffer(false);
           if (typeof window.triggerBioNetIgnition === 'function') window.triggerBioNetIgnition(payload);

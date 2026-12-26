@@ -121,6 +121,7 @@ const ORG_SATELLITES = [
   { id: 'Organ100_SpatialCADLab', short: 'O100 CAD', kind: 'vis', shell: 'frontier', probe: 'Generate a watertight 3D printable SWCNT (8,6) cage STL/OBJ manifold with Euler characteristic audit.' },
   { id: 'Organ102_FormalProofKernel', short: 'O102 Z3', kind: 'formal', shell: 'frontier', probe: 'Formally prove symmetric optical cavity stability and our 10-invariant zero-trust sleep gate via Z3 SMT.' },
   { id: 'Organ103_BioNetwork', short: 'O103 BioNet', kind: 'bionet', shell: 'frontier', probe: 'Invoke Organ103_BioNetwork right now to inspect live receptor bindings, Quorum Ignition state, and Hebbian synergy weights.' },
+  { id: 'Organ104_CyberneticControlSpine', short: 'O104 PID', kind: 'bionet', shell: 'frontier', probe: 'Invoke Organ104_CyberneticControlSpine right now to inspect Conformal Risk PID thresholds, homeostatic organ gains, Blind-Spot Shields, and 3-factor neuromodulation.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
@@ -264,6 +265,8 @@ const bioState = {
   bioPathways: {},
   organLock: {},
   lastTurnOrgan: '',
+  cyberPidKd: 0.42,
+  cyberShieldCount: 0,
   lastRagSnap: null,
   lastWitnessSnap: null,
   lastWhisperSnap: null,
@@ -795,8 +798,42 @@ function triggerBioNetReflex(arc) {
   bioState.rings.push({ r: 0.22, alpha: 0.85, color: pig.a });
 }
 
+function triggerCyberneticNeuromod(nm) {
+  if (!nm || typeof nm !== 'object') return;
+  const rippleMap = {
+    ltp_emerald: '#00ff9d',
+    ltd_crimson: '#ff2e63',
+    recal_amber: '#fbbf24',
+    tone_violet: '#c084fc',
+  };
+  const col = rippleMap[nm.ripple] || '#38bdf8';
+  if (typeof nm.new_kd === 'number') bioState.cyberPidKd = nm.new_kd;
+  bioState.organPulse.Organ104_CyberneticControlSpine = 1.0;
+  bioState.organLock.Organ104_CyberneticControlSpine = 1.0;
+  bioState.rings.push({ r: 0.12, alpha: 0.96, color: col });
+  bioState.rings.push({ r: 0.26, alpha: 0.78, color: col });
+  bioState.rings.push({ r: 0.44, alpha: 0.52, color: '#ffffff' });
+  const delta = Number(nm.delta || 0);
+  (nm.edges_sculpted || []).forEach((ed) => {
+    const pw = _touchBioPathway(ed.src, ed.dst, {
+      weight: Number(ed.after || 0.4),
+      boost: delta > 0 ? 1.0 : 0.75,
+      cytokine: delta > 0 ? `LTP +${Math.abs(Number(ed.delta_w || 0)).toFixed(2)}` : `LTD ${Number(ed.delta_w || 0).toFixed(2)}`,
+      burstCount: 3,
+    });
+    if (pw) pw.weight = Math.max(0.08, Math.min(1.0, Number(ed.after || pw.weight)));
+  });
+  (nm.organs_affected || []).forEach((org) => {
+    const sid = _resolveBioSatId(org);
+    bioState.organPulse[sid] = Math.max(bioState.organPulse[sid] || 0, 0.85);
+    bioState.organLock[sid] = Math.max(bioState.organLock[sid] || 0, delta > 0 ? 0.95 : 0.55);
+  });
+  setBioTheme(delta >= 0 ? 'verified' : 'tension', `3-FACTOR NEUROMOD (${String(nm.feedback || '').toUpperCase()} · Kd=${Number(nm.new_kd || 0.42).toFixed(2)})`);
+}
+
 window.triggerBioNetIgnition = triggerBioNetIgnition;
 window.triggerBioNetReflex = triggerBioNetReflex;
+window.triggerCyberneticNeuromod = triggerCyberneticNeuromod;
 
 function triggerOrganSynapse(organName, status) {
   const name = String(organName || '');
@@ -894,6 +931,13 @@ function syncLivingOrganism(d) {
         });
       }
     }
+  }
+  if (d.organ104_cybernetic && typeof d.organ104_cybernetic === 'object') {
+    const cyb = d.organ104_cybernetic;
+    const lr = cyb.last_regulation || cyb;
+    if (typeof lr.effective_kd === 'number') bioState.cyberPidKd = lr.effective_kd;
+    else if (typeof lr.pid_kd === 'number') bioState.cyberPidKd = lr.pid_kd;
+    if (Array.isArray(lr.active_shields)) bioState.cyberShieldCount = lr.active_shields.length;
   }
   const sh = d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf) || null;
   if (sh) {
@@ -1000,7 +1044,7 @@ function syncLivingOrganism(d) {
     const mriTag = sp && sp.pr ? ` · 48L PR=${sp.pr} (${sp.tightness_vs_mp}x MP)` : '';
     const perTag = bioState.h1Persistence >= 2 ? ` · H1x${bioState.h1Persistence}` : '';
     const novTag = bioState.structuralNovelty >= 0.42 ? ` · Nov=${bioState.structuralNovelty.toFixed(2)}` : '';
-    const bioTag = bioState.bioQuorumState && bioState.bioQuorumState !== 'REST' ? ` · BioNet:${bioState.bioQuorumState}(Q=${bioState.bioQuorumScore.toFixed(2)})` : '';
+    const bioTag = bioState.bioQuorumState && bioState.bioQuorumState !== 'REST' ? ` · BioNet:${bioState.bioQuorumState}(Q=${bioState.bioQuorumScore.toFixed(2)}, Kd=${Number(bioState.cyberPidKd || 0.42).toFixed(2)})` : '';
     chip.textContent = `Qwen4 k=8 + Mamba-370M · Sheaf E=${bioState.sheafEnergy.toFixed(2)} (${shortSh}${perTag}) · L32 w=${bioState.coronaWidth.toFixed(2)} · L33 E=${bioState.law33E.toFixed(2)}/${bioState.law33Ville.toFixed(0)}${mriTag}${novTag}${bioTag}`;
   }
   const vl = document.getElementById('bioVitalLeft');

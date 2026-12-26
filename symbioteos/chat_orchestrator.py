@@ -633,6 +633,22 @@ class ChatOrchestratorMixin:
             register=str(register_info.get("register", "ANALYTICAL")), is_formal=is_formal_domain_pre, is_audit=is_audit_pre,
             qwen_emb=q4_emb, mamba_emb=mamba_emb,
         )
+        # v75.0 Organ 104 Pre-Turn Cybernetic Regulator: Conformal Risk PID K_d(d) + Active Organ 92 Blind-Spot Immune Shield + Replicator Gains g_i (< 0.3 ms CPU)
+        cyber_pre: dict[str, Any] = {}
+        if hasattr(self, "organ104_cybernetic"):
+            try:
+                _bs_curr = (
+                    self.organ92_telemetry.status_snapshot().get("blind_spot_curriculum", [])
+                    if hasattr(self, "organ92_telemetry")
+                    else []
+                )
+                cyber_pre = self.organ104_cybernetic.pre_turn_regulate(
+                    user_message,
+                    domain=str(prompt_domain or "GENERAL"),
+                    blind_spot_curriculum=_bs_curr,
+                )
+            except Exception:
+                cyber_pre = {}
         # Capture 384-d NPU embedding BEFORE stripping non-JSON array for Organ 103 Bio-Autonomic Receptor Binding (< 0.2 ms CPU)
         raw_npu_query_emb = npu_screen.get("npu_query_emb") if isinstance(npu_screen, dict) else None
         bio_ignition: dict[str, Any] = {}
@@ -643,6 +659,8 @@ class ChatOrchestratorMixin:
                 register=str(register_info.get("register", "ANALYTICAL")),
                 instinct_p_organ=float(instinct_res.get("p_needs_organ", 0.0)),
                 sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+                kd_override=cyber_pre.get("effective_kd") if cyber_pre else None,
+                organ_gains=cyber_pre.get("organ_gains") if cyber_pre else None,
                 max_bound=8,
             )
         # Strip non-JSON numpy embedding before SSE serialization
@@ -730,6 +748,7 @@ class ChatOrchestratorMixin:
             "organ59_branch_lookup": {k: v for k, v in branch_hit.items() if k != "branch"},
             "organ63_governor": gov_policy, "organ64_probe": o64_pred, "xdna2_npu": npu_screen, "organ66_critic": v395_pre, "container_probe": v395_pre.get("container_probe"),
             "organ103_bionet": bio_ignition,
+            "organ104_cybernetic": {k: v for k, v in cyber_pre.items() if k != "organ_gains"} if cyber_pre else {},
             "conversational_register": register_info,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
@@ -835,11 +854,22 @@ class ChatOrchestratorMixin:
         yield ("meta", telemetry)
         if bio_ignition and bio_ignition.get("quorum_state") != "REST":
             yield ("bionet_ignition", bio_ignition)
+        if cyber_pre:
+            yield ("cybernetic_pulse", {
+                "phase": "pre_turn",
+                "domain": cyber_pre.get("domain"),
+                "pid_kd": cyber_pre.get("pid_kd"),
+                "effective_kd": cyber_pre.get("effective_kd"),
+                "ema_risk": cyber_pre.get("ema_risk"),
+                "alpha_target": cyber_pre.get("alpha_target", 0.05),
+                "active_shields": cyber_pre.get("active_shields", []),
+            })
 
         # v74.0 Organ 103 Pre-Cortex Quorum Scout: on high-confidence GLOBAL_IGNITION frontier science prompts
         # where the user named NO organ, automatically run the read-only primary scout before Qwen4 generates!
         turn_reflex_arcs: list[dict[str, Any]] = []
         turn_failed_organs: list[str] = []
+        turn_first_verified_ms: float | None = None
         if organ_res is None and hasattr(self, "organ103_bionet") and bio_ignition.get("quorum_state") == "GLOBAL_IGNITION":
             scout_plan = self.organ103_bionet.plan_pre_cortex_scout(user_message, bio_ignition)
             if scout_plan is not None:
@@ -1183,6 +1213,8 @@ class ChatOrchestratorMixin:
             bio_brief = self.organ103_bionet.format_prompt_briefing(bio_ignition)
             if bio_brief:
                 parts.append(bio_brief)
+        if cyber_pre and cyber_pre.get("shield_reminders"):
+            parts.append("\n".join(str(r) for r in cyber_pre["shield_reminders"][:2]))
         if o64_pred.get("pre_arm_organ61_boundary"):
             parts.append(
                 "[ORGAN 64 PRE-ARM: STRICT CITATION & DATA-BIAS BOUNDARY]: "
@@ -1258,6 +1290,8 @@ class ChatOrchestratorMixin:
             if _hr0.get("verifier_status") == "EXACT_VERIFIED":
                 executed_organs_turn.add(str(_hr0.get("organ") or ""))
         if organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
+            if turn_first_verified_ms is None:
+                turn_first_verified_ms = round((time.perf_counter() - t0) * 1000.0, 1)
             executed_organs_turn.add(str(organ_res.get("organ") or ""))
             _ia0 = organ_res.get("imagine_asset")
             if isinstance(_ia0, dict) and isinstance(_ia0.get("organ70_sight"), dict) and _ia0["organ70_sight"].get("ok"):
@@ -1301,6 +1335,27 @@ class ChatOrchestratorMixin:
                 f"[VERIFIED COPROCESSOR RECEIPT ({organ_res['organ']} | {organ_res['verifier_status']})]: "
                 f"{organ_res['summary']}{hop0_reflex_block}{dedup_note}{pending_hop0}{bb0_line}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
             )
+        # v75.0 Organ 104 Reflex-Aware Thinking Budget Compression:
+        # When Hop-0 + Bio-Network reflexes have already verified exact numerical / Z3 proofs, trim redundant monologue!
+        if hasattr(self, "organ104_cybernetic") and organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
+            _user_b_ovr = int(((self.scidash_state.snapshot().get("controls") or {}).get("max_thought_budget_override") or 0)) if hasattr(self, "scidash_state") else 0
+            _has_formal_inv = any(
+                str(r.get("organ") or "") in ("Organ102_FormalProofKernel", "Organ89_InverseDesignLab", "Organ97_ForensicPeerReviewer", "Organ96_SalienceSpillMemory", "Organ77_CausalStrategy", "Organ86_MaterialsLab")
+                for r in turn_receipts_raw
+                if str(r.get("verifier_status") or "").upper() == "EXACT_VERIFIED"
+            )
+            _comp = self.organ104_cybernetic.compress_budget_if_verified(
+                reasoning_budget=reasoning_budget,
+                thinking_mode=thinking_mode,
+                user_budget_override=_user_b_ovr,
+                hop0_verified=True,
+                reflex_verified_count=len(hop0_reflex_receipts),
+                has_formal_or_inverse_receipt=_has_formal_inv,
+            )
+            if _comp.get("compressed"):
+                reasoning_budget = int(_comp["new_budget"])
+                if reasoning_budget <= 0:
+                    use_thinking = False
         msgs.append({"role": "user", "content": "\n\n".join(parts)})
 
         t_gen = time.perf_counter()
@@ -1916,6 +1971,8 @@ class ChatOrchestratorMixin:
 
             turn_receipts_raw.append(dyn_res)
             if dyn_res.get("verifier_status") == "EXACT_VERIFIED":
+                if turn_first_verified_ms is None:
+                    turn_first_verified_ms = round((time.perf_counter() - t0) * 1000.0, 1)
                 executed_organs_turn.add(str(dyn_res.get("organ") or org_name))
                 _ia_d = dyn_res.get("imagine_asset")
                 if isinstance(_ia_d, dict) and isinstance(_ia_d.get("organ70_sight"), dict) and _ia_d["organ70_sight"].get("ok"):
@@ -2379,6 +2436,22 @@ class ChatOrchestratorMixin:
                 )
             except Exception:
                 bionet_plasticity = {}
+        cyber_post: dict[str, Any] = {}
+        if hasattr(self, "organ104_cybernetic"):
+            try:
+                cyber_post = self.organ104_cybernetic.observe_turn_outcome(
+                    turn_sha=turn_hash,
+                    domain=str(prompt_domain or "GENERAL"),
+                    prompt_snippet=user_message,
+                    receipts=turn_receipts_raw,
+                    reflex_arcs=turn_reflex_arcs,
+                    claim_audit=claim_audit,
+                    prose_cite_guard=prose_cite_guard,
+                    ttfv_ms=turn_first_verified_ms,
+                    wall_ms=lat_ms,
+                )
+            except Exception:
+                cyber_post = {}
         if v395_post.get("modulation_addendum"):
             yield ("token", {"text": v395_post["modulation_addendum"]})
         yield ("done", {
@@ -2396,6 +2469,8 @@ class ChatOrchestratorMixin:
             "cymatics": cym_post,
             "sheaf": sheaf_res,
             "organ103_bionet": self.organ103_bionet.snapshot() if hasattr(self, "organ103_bionet") else {},
+            "organ104_cybernetic": self.organ104_cybernetic.snapshot() if hasattr(self, "organ104_cybernetic") else {},
+            "cybernetic_update": cyber_post,
             "bionet_plasticity": bionet_plasticity,
             "bionet_reflex_arcs": turn_reflex_arcs,
             "self_model": self.organ52_self_model.snapshot(),

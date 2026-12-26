@@ -228,7 +228,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "74.0",
+                    "version": "75.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -242,6 +242,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "titans_fast_memory": engine.titans_memory.snapshot() if hasattr(engine, "titans_memory") else {},
                     "organ102_formal": engine.organ102_formal.snapshot() if hasattr(engine, "organ102_formal") else {},
                     "organ103_bionet": engine.organ103_bionet.snapshot() if hasattr(engine, "organ103_bionet") else {},
+                    "organ104_cybernetic": engine.organ104_cybernetic.snapshot() if hasattr(engine, "organ104_cybernetic") else {},
                     "scidash": engine.scidash_state.snapshot() if hasattr(engine, "scidash_state") else {},
                     "vasi_scorecard": engine.compute_vasi_scorecard_live() if hasattr(engine, "compute_vasi_scorecard_live") else {},
                     "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} L2-FastScan BF16 48L + 64D Bus + Law 38-39 + Organ 57-63 Precision & Z13 Governor + PEGASUS Suite (0 MB GPU VRAM)",
@@ -550,12 +551,12 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 self._send_json(200, engine.organ68_observer.snapshot())
                 return
             if self.path == "/api/research/telemetry":
-                self._send_json(200, {"ok": True, "version": "74.0", **engine.organ92_telemetry.status_snapshot()})
+                self._send_json(200, {"ok": True, "version": "75.0", **engine.organ92_telemetry.status_snapshot()})
                 return
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "74.0",
+                    "version": "75.0",
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "organ96_salience": engine.organ96_salience.status_snapshot(),
                     "organ97_forensic": engine.organ97_forensic.status_snapshot(),
@@ -578,22 +579,25 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 return
             if self.path == "/api/evolve/templates":
                 from symbioteos.core.organ72_frontier_templates import list_frontier_templates
-                self._send_json(200, {"ok": True, "version": "74.0", "templates": list_frontier_templates()})
+                self._send_json(200, {"ok": True, "version": "75.0", "templates": list_frontier_templates()})
                 return
             if self.path == "/api/evolve/jobs":
-                self._send_json(200, {"ok": True, "version": "74.0", **engine.organ72_jobs.snapshot()})
+                self._send_json(200, {"ok": True, "version": "75.0", **engine.organ72_jobs.snapshot()})
                 return
             if self.path == "/api/scidash/prefs":
-                self._send_json(200, {"ok": True, "version": "74.0", **(engine.scidash_state.snapshot() if hasattr(engine, "scidash_state") else {})})
+                self._send_json(200, {"ok": True, "version": "75.0", **(engine.scidash_state.snapshot() if hasattr(engine, "scidash_state") else {})})
                 return
             if self.path == "/api/bionet":
-                self._send_json(200, {"ok": True, "version": "74.0", **(engine.organ103_bionet.snapshot() if hasattr(engine, "organ103_bionet") else {})})
+                self._send_json(200, {"ok": True, "version": "75.0", **(engine.organ103_bionet.snapshot() if hasattr(engine, "organ103_bionet") else {})})
+                return
+            if self.path == "/api/cybernetic":
+                self._send_json(200, {"ok": True, "version": "75.0", **(engine.organ104_cybernetic.snapshot() if hasattr(engine, "organ104_cybernetic") else {})})
                 return
             if self.path == "/api/security/fortress":
                 from symbioteos.core.security_firewall import run_sleep_canary_self_test
                 self._send_json(200, {
                     "ok": True,
-                    "version": "74.0",
+                    "version": "75.0",
                     "gpu_vram_mb_python": 0.0,
                     "canary_self_test": run_sleep_canary_self_test(),
                     "cortex_sleep_gate": engine.cortex_sleep_ledger.snapshot() if hasattr(engine, "cortex_sleep_ledger") else {},
@@ -605,7 +609,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 wb_p = MEMORY_DIR / "working_buffer_verified.jsonl"
                 self._send_json(200, {
                     "ok": True,
-                    "version": "74.0",
+                    "version": "75.0",
                     "sleep_gate": engine.cortex_sleep_ledger.snapshot(),
                     "working_buffer": {
                         "exists": wb_p.is_file(),
@@ -618,7 +622,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/evolve/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "74.0",
+                    "version": "75.0",
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
                     "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),
@@ -666,7 +670,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "74.0",
+                    "version": "75.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
@@ -1533,6 +1537,17 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         fb_kind, turn_sha=t_sha, domain=dom, note=note
                     )
                     res["organ64_feedback"] = engine.organ64_probe.record_human_feedback(t_sha, fb_kind)
+                    if hasattr(engine, "organ104_cybernetic"):
+                        nm_res = engine.organ104_cybernetic.apply_human_neuromodulation(
+                            fb_kind,
+                            turn_sha=t_sha,
+                            domain=dom,
+                            bio_network=getattr(engine, "organ103_bionet", None),
+                            titans_memory=getattr(engine, "titans_memory", None),
+                        )
+                        res["cybernetic_neuromod"] = nm_res
+                        res["organ103_bionet"] = engine.organ103_bionet.snapshot() if hasattr(engine, "organ103_bionet") else {}
+                        res["organ104_cybernetic"] = engine.organ104_cybernetic.snapshot()
                     engine._record_dag_hop(
                         "HumanCoCalibration",
                         f"{fb_kind} ({dom})",
@@ -1986,7 +2001,21 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         instinct_p_organ=float(b.get("instinct_p_organ", 0.65)),
                         sheaf_energy=float(b.get("sheaf_energy", 0.35)),
                     )
-                    self._send_json(200, {"ok": True, "version": "74.0", "ignition": ig, "snapshot": engine.organ103_bionet.snapshot()})
+                    self._send_json(200, {"ok": True, "version": "75.0", "ignition": ig, "snapshot": engine.organ103_bionet.snapshot()})
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/cybernetic/verify_bounds":
+                try:
+                    z3_res = engine.organ102_formal.prove_physics_domain("cybernetic_pid_bounds")
+                    if hasattr(engine, "organ104_cybernetic") and z3_res.get("ok"):
+                        engine.organ104_cybernetic.z3_bounds_cert = {
+                            "verdict": z3_res.get("verdict"),
+                            "sha256": str(z3_res.get("formal_proof_sha256") or "")[:16],
+                            "title": z3_res.get("title"),
+                        }
+                        engine.organ104_cybernetic._save_state()
+                    self._send_json(200, {"ok": True, "version": "75.0", "z3_proof": z3_res, "cybernetic": engine.organ104_cybernetic.snapshot()})
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
@@ -1994,7 +2023,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 try:
                     b = _read_json()
                     snap = engine.scidash_state.update_prefs(b)
-                    self._send_json(200, {"ok": True, "version": "74.0", **snap})
+                    self._send_json(200, {"ok": True, "version": "75.0", **snap})
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
@@ -2002,7 +2031,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 try:
                     b = _read_json()
                     cres = engine.scidash_state.update_controls(b)
-                    self._send_json(200, {"version": "74.0", **cres})
+                    self._send_json(200, {"version": "75.0", **cres})
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return

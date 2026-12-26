@@ -471,6 +471,22 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Pythagorean Orthogonal Multi-Night Sleep Coherence Law (cross = 0 => kappa_T^2 <= 2.2^2)",
             )
+        if p in ("cybernetic_pid_bounds", "prove_cybernetic_pid_bounds", "pid_bounds"):
+            return self.prove_inequality(
+                variables=["L", "L_prev", "I", "dK"],
+                assumptions=[
+                    "L >= 0",
+                    "L <= 1",
+                    "L_prev >= 0",
+                    "L_prev <= 1",
+                    "I >= -0.35",
+                    "I <= 0.35",
+                    "dK == -0.14 * (L - 0.05) - 0.035 * I - 0.045 * (L - L_prev)",
+                ],
+                goal="dK >= -0.25 and dK <= 0.25",
+                domain="real",
+                title="Organ 104 Online Conformal Risk PID Step-Stability Bound (|dK| <= 0.25 for all L, L_prev in [0,1], I in [-0.35,0.35])",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -478,6 +494,8 @@ class Organ102FormalProofKernel:
         action = str(payload.get("action") or "prove_security_invariant").strip().lower()
         if action == "prove_pythagorean_coherence":
             return self.prove_physics_domain("pythagorean_coherence")
+        if action == "prove_cybernetic_pid_bounds":
+            return self.prove_physics_domain("cybernetic_pid_bounds")
         if action == "prove_inequality":
             return self.prove_inequality(
                 variables=list(payload.get("variables") or ["x"]),

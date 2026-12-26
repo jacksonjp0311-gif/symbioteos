@@ -1165,6 +1165,10 @@ class OrganDispatcherMixin:
             rcpt = self.organ103_bionet.execute(body)
             self._record_dag_hop("Organ103_BioNetwork", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
+        if low in ("organ104", "organ104_cyberneticcontrolspine", "cybernetic", "cybernetic_spine", "pid_control"):
+            rcpt = self.organ104_cybernetic.execute(body)
+            self._record_dag_hop("Organ104_CyberneticControlSpine", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="AUDIT")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1679,7 +1683,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v74.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v75.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1728,6 +1732,7 @@ class OrganDispatcherMixin:
             "O101=Organ101_AnalogicalIsomorphism (8-domain structural isomorphism & falsifiable hypothesis transfer engine with explicit breakdown boundaries, 0 MB VRAM), "
             "O102=Organ102_FormalProofKernel (Z3 SMT machine-checked theorem prover, modular arithmetic & security-invariant verifier with SHA-256 formal proof certificates, 0 MB VRAM), "
             "O103=Organ103_BioNetwork (Bio-Autonomic Cross-Organ Network: 384-d XDNA 2 NPU Hill-equation receptor binding, Basal Ganglia lateral inhibition, 3-state Quorum Sensing ignition, bounded read-only cytokine reflex arcs, and persistent Hebbian/Physarum synergy plasticity W_syn, 0 MB VRAM), "
+            "O104=Organ104_CyberneticControlSpine (Closed-Loop Cybernetic Control Spine: Z3-bounded Online Conformal Risk PID on Hill K_d(d), Three-Factor Neuromodulated Eligibility-Trace Plasticity wired to human Co-Calibration, Homeostatic Replicator Organ Reliability, Active Organ 92 Blind-Spot Immune Shield & Reflex-Aware Thinking Budget Compression, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )
@@ -1809,7 +1814,7 @@ class OrganDispatcherMixin:
             hops = int(getattr(self, "hop_counter", 0))
             rag_c = len(getattr(getattr(self, "organ65_rag", None), "chunks", []) or [])
             return (
-                f"[GUARD v74.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
+                f"[GUARD v75.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
                 f"Sheaf=HARMONIC(H0={h1.get('h0_consensus', 1.0)}, E={ep}, W={sw}) | Wire=CALM | "
                 f"Merkle={hops}hops | RAG={rag_c}c | Respond warmly in plain human language; only discuss telemetry if asked.]"
             )

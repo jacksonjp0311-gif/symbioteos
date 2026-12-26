@@ -212,7 +212,7 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v74.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v75.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, Laws 26-39), "
     "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
@@ -612,6 +612,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("bio network", "bionet", "organ 103", "organ103", "hebbian", "synergy graph", "quorum", "receptor binding", "cross-organ", "cross organ"),
         domains=("SCIENCE", "AUDIT", "OPEN"),
         schema_line='  - `<organ_call name="Organ103_BioNetwork">{"action":"status"}</organ_call>` OR `{"action":"probe","query":"..."}` (Organ 103 Bio-Autonomic Cross-Organ Network: Hill receptor binding, Basal Ganglia lateral inhibition, Quorum Ignition, read-only reflex arcs & Hebbian W_syn synergy graph, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ104_CyberneticControlSpine",
+        category="AUDIT",
+        keywords=("cybernetic", "organ 104", "organ104", "pid", "eligibility trace", "neuromodulation", "blind spot shield", "feedback loop", "ttfv", "replicator reliability"),
+        domains=("AUDIT", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ104_CyberneticControlSpine">status</organ_call>` (Organ 104 Closed-Loop Cybernetic Control Spine: Z3-certified Conformal Risk PID K_d(d), 3-factor human neuromodulation, homeostatic replicator organ gains, Blind-Spot Immune Shield & marginal TTFV telemetry, 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

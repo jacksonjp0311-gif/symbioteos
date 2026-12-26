@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "74.0.0"
-description = "SymbioteOS v74.0: Organ 103 Bio-Autonomic Cross-Organ Network, Quorum Sensing Ignition, Hebbian Synergy Plasticity & Interconnected Dual-Shell 3D Living Organism."
+version = "75.0.0"
+description = "SymbioteOS v75.0: Organ 104 Closed-Loop Cybernetic Control Spine, Z3-Certified Online Conformal Risk PID, Three-Factor Neuromodulated Eligibility-Trace Plasticity & Homeostatic Organ Reliability."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

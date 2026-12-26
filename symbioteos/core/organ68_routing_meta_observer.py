@@ -58,8 +58,40 @@ class Organ68RoutingMetaObserver:
                 self.organ_efficiency = raw["organ_efficiency"]
             if isinstance(raw.get("last_timeline"), dict):
                 self.last_timeline = raw["last_timeline"]
+            # v75.0 Homeostatic anti-saturation check: if legacy weights were rail-pegged at 1.25, re-normalize cleanly
+            if self.routing_weights and all(abs(v - 1.25) < 1e-3 for v in self.routing_weights.values()):
+                self._recenter_homeostatic_weights()
         except Exception:
             pass
+
+    def _recenter_homeostatic_weights(self) -> None:
+        """Zero-sum homeostatic normalization (mean=1.00, range [0.65, 1.35]) preventing flat 1.25 saturation."""
+        if not self.organ_efficiency:
+            self.routing_weights = {k: 1.0 for k in self.routing_weights}
+            return
+        rates: dict[str, float] = {}
+        for nm, st in self.organ_efficiency.items():
+            fires = max(1, int(st.get("fires", 0)))
+            useful = int(st.get("useful", 0))
+            penalties = int(st.get("penalties", 0))
+            rates[nm] = (useful + 1.0) / (fires + 2.0) - 0.35 * (penalties / fires)
+        vals = list(rates.values())
+        mean_r = sum(vals) / len(vals)
+        var_r = sum((v - mean_r) ** 2 for v in vals) / max(1, len(vals))
+        std_r = var_r ** 0.5
+        if std_r < 1e-6:
+            self.routing_weights = {nm: 1.0 for nm in rates}
+            return
+        w_map: dict[str, float] = {}
+        for nm, r in rates.items():
+            z = (r - mean_r) / (std_r + 0.08)
+            w_map[nm] = round(max(0.65, min(1.35, 1.0 + 0.20 * z)), 3)
+        w_mean = sum(w_map.values()) / len(w_map)
+        shift = 1.0 - w_mean
+        self.routing_weights = {
+            nm: round(max(0.65, min(1.35, w + shift)), 3)
+            for nm, w in w_map.items()
+        }
 
     def _save(self) -> None:
         if not self.state_path:
@@ -287,14 +319,17 @@ class Organ68RoutingMetaObserver:
         drift_alert = self._evaluate_e_pair_drift()
         self.last_drift_alert = drift_alert
 
-        # 8. Update Per-Organ Adaptive Routing Weights (utility feedback)
+        # 8. Update Per-Organ Adaptive Routing Weights (v75.0 homeostatic utility feedback, never rail-pegs at 1.25!)
         for item in fired:
             nm = item["organ"]
-            st = self.organ_efficiency.setdefault(nm, {"fires": 0, "useful": 0})
+            st = self.organ_efficiency.setdefault(nm, {"fires": 0, "useful": 0, "penalties": 0})
             st["fires"] = int(st.get("fires", 0)) + 1
-            st["useful"] = int(st.get("useful", 0)) + 1
-            rate = st["useful"] / max(1, st["fires"])
-            self.routing_weights[nm] = round(0.75 + 0.50 * rate, 3)
+            item_st = str(item.get("status") or "").upper()
+            if item_st in ("EXEC_FAIL", "UNSAT", "WARN", "REPAIR_REQUIRED"):
+                st["penalties"] = int(st.get("penalties", 0)) + 1
+            else:
+                st["useful"] = int(st.get("useful", 0)) + 1
+        self._recenter_homeostatic_weights()
 
         eff_score = round(
             min(1.0, (len(fired) + 0.5 * len(suppressed)) / max(1.0, len(fired) + len(suppressed))),

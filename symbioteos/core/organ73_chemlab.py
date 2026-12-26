@@ -505,15 +505,59 @@ class Organ73ChemLab:
         nominal_mass = 0
         composition: list[dict[str, Any]] = []
         pos = 0
-        for m in _ISO_TOKEN_RE.finditer(s):
-            if m.start() != pos:
-                return {"ok": False, "error": f"Unrecognized isotope token near `{s[pos:]}` in `{raw}`."}
-            pos = m.end()
-            iso_s = m.group(1) or m.group(3)
-            sym = m.group(2) or m.group(4) or m.group(5)
-            cnt = int(m.group(6)) if m.group(6) else 1
-            if not sym:
-                continue
+        n_s = len(s)
+        _elem_two = {el for el in MOST_ABUNDANT_ISO if len(el) == 2}
+
+        def _peek_elem(idx_p: int) -> str:
+            if idx_p >= n_s or not ("A" <= s[idx_p] <= "Z"):
+                return ""
+            if idx_p + 1 < n_s and s[idx_p : idx_p + 2] in _elem_two:
+                return s[idx_p : idx_p + 2]
+            return s[idx_p]
+
+        while pos < n_s:
+            if s[pos] == "[":
+                m_b = re.match(r"\[(\d+)([A-Z][a-z]?)\](\d*)", s[pos:])
+                if not m_b:
+                    return {"ok": False, "error": f"Unrecognized bracketed isotope token near `{s[pos:]}` in `{raw}`."}
+                iso_s = m_b.group(1)
+                sym = m_b.group(2)
+                cnt = int(m_b.group(3)) if m_b.group(3) else 1
+                pos += m_b.end()
+            else:
+                m_lead = re.match(r"(\d*)", s[pos:])
+                iso_s = m_lead.group(1) if m_lead else ""
+                pos += len(iso_s)
+                sym = _peek_elem(pos)
+                if not sym:
+                    return {"ok": False, "error": f"Unrecognized isotope token near `{s[pos:]}` in `{raw}`."}
+                pos += len(sym)
+                m_dig = re.match(r"(\d*)", s[pos:])
+                digs = m_dig.group(1) if m_dig else ""
+                next_sym = _peek_elem(pos + len(digs))
+                cnt = 1
+                if digs:
+                    if not next_sym:
+                        cnt = int(digs)
+                        pos += len(digs)
+                    elif iso_s and (int(digs), next_sym) in EXACT_NUCLIDE_MASSES:
+                        # v76.1 Nuclide lookahead: in `13C15N`, `15` is the mass number of `15N`, NOT 15 atoms of `13C`!
+                        cnt = 1
+                    else:
+                        split_found = False
+                        if iso_s and len(digs) >= 2:
+                            for k_sp in range(1, len(digs)):
+                                c_part = digs[:k_sp]
+                                i_part = digs[k_sp:]
+                                if int(c_part) >= 1 and int(i_part) >= 10 and (int(i_part), next_sym) in EXACT_NUCLIDE_MASSES:
+                                    cnt = int(c_part)
+                                    pos += k_sp
+                                    split_found = True
+                                    break
+                        if not split_found:
+                            cnt = int(digs)
+                            pos += len(digs)
+
             mass_num = int(iso_s) if iso_s else MOST_ABUNDANT_ISO.get(sym, 0)
             if mass_num <= 0:
                 return {"ok": False, "error": f"Unknown element/isotope `{sym}` in `{raw}`."}
@@ -1040,7 +1084,10 @@ class Organ73ChemLab:
         if action in ("isotope_mz", "isotope", "mass_spec", "mz"):
             f_str = str(req.get("formula") or req.get("species") or "").strip()
             if not f_str:
-                m_f = re.search(r"(?:\[\d+[A-Z][a-z]?\](?:\d+)?|\d+[A-Z][a-z]?\d*|[A-Z][a-z]?\d+)+(?:[+-]\d*|\d*[+-])?", txt)
+                m_f = re.search(
+                    r"(?:(?:\[\d+[A-Z][a-z]?\](?:\d+)?|\d+[A-Z][a-z]?)(?:\d*[A-Z][a-z]?)*\d*|[A-Z][a-z]?\d+(?:[A-Z][a-z]?\d*)*)(?:[+-]\d*|\d*[+-])?",
+                    txt,
+                )
                 f_str = m_f.group(0) if m_f else txt
             chg_arg = req.get("charge")
             res = self.compute_isotope_mz(f_str, charge=(int(chg_arg) if chg_arg is not None else None))

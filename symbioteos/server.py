@@ -618,7 +618,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "76.0",
+                "version": "76.1",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,

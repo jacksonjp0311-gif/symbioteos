@@ -1131,15 +1131,19 @@ class ChatOrchestratorMixin:
                         "sleep_harvest": self.sleep_harvest[-20:],
                     })
 
+        is_creative_imagine_turn = bool(
+            (organ_res is not None and str(organ_res.get("organ") or "") == "Organ69_Imagine")
+            or (Organ69ImagineStudio.detect_natural_imagine_request(user_message) is not None)
+        )
         law39_suppressed_hop0 = bool(
-            organ_res is not None
-            and organ_res.get("verifier_status") == "EXACT_VERIFIED"
-            and (
-                inquiry_res.get("action") == "INTENT_CLARIFY"
-                or (
-                    str(organ_res.get("organ") or "") == "Organ69_Imagine"
-                    and inquiry_res.get("action") == "FRAMING_ANCHOR"
-                )
+            (
+                organ_res is not None
+                and organ_res.get("verifier_status") == "EXACT_VERIFIED"
+                and inquiry_res.get("action") == "INTENT_CLARIFY"
+            )
+            or (
+                is_creative_imagine_turn
+                and inquiry_res.get("action") in ("FRAMING_ANCHOR", "GROUNDING_VERIFY")
             )
         )
         if inquiry_res.get("action") != "DIRECT_FLOW" and not law39_suppressed_hop0:

@@ -441,14 +441,14 @@ class Organ69ImagineStudio:
             "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20,
             "couple": 2, "few": 3, "several": 4, "dozen": 12,
         }
-        _PLURAL_VIS_RE = r"(?:photos?|phots|fotos?|pics?|pictures?|images?|imgs?|renders?|artworks?|shots?|wallpapers?|portraits?|variations?|visuals?|scenes?)"
+        _PLURAL_VIS_RE = r"(?:photographs?|photos?|phots|fotos?|pics?|pictures?|images?|imgs?|renders?|artworks?|illustrations?|paintings?|shots?|wallpapers?|portraits?|variations?|visuals?|scenes?)"
         _CNT_PAT = r"(?:half\s+a\s+dozen|a\s+dozen|a\s+couple(?:\s+of)?|a\s+few|\b(?:" + "|".join(_COUNT_WORDS.keys()) + r")\b|\b(?:[2-9]|1\d|20)\b)"
         has_make_cue = bool(re.search(
             r"\b(?:make|create|generate|render|build|give|draw|paint|produce|craft|show|do|keep\s+building)\b",
             body_low,
         ))
         m_multi = re.search(
-            rf"(?P<cnt>{_CNT_PAT})\s+(?:more\s+|new\s+|different\s+|creative\s+|unique\s+|cool\s+|awesome\s+|alienware\s+|high[- ]res\s+|ultra[- ]sharp\s+|[\w-]+\s+){{0,3}}{_PLURAL_VIS_RE}\b",
+            rf"(?P<cnt>{_CNT_PAT})\s+(?:more\s+|new\s+|different\s+|creative\s+|unique\s+|cool\s+|awesome\s+|alienware\s+|high[- ]res\s+|ultra[- ]sharp\s+|[\w-]+\s+){{0,4}}{_PLURAL_VIS_RE}\b",
             body_low,
         )
         if has_make_cue and m_multi:

@@ -80,6 +80,7 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ95_AutonomousDiscoveryLoop",
     "Organ96_SalienceSpillMemory",
     "Organ97_ForensicPeerReviewer",
+    "Organ100_SpatialCADLab",
     "Organ101_AnalogicalIsomorphism",
     "Organ102_FormalProofKernel",
     "Organ104_CyberneticControlSpine",
@@ -932,6 +933,14 @@ class Organ103BioAutonomicNetwork:
         ):
             cytokines.append("PAUL_TRAP_INVERSE_VRF")
 
+        # 12. v76.1 SWCNT 3D-printable STL/OBJ mesh requested -> automatic Organ 100 SpatialCADLab watertight cage reflex!
+        if (
+            org in ("Organ90_NanoTechLab", "Organ16_PythonExec", "Organ73_ChemLab")
+            and any(k in prompt_low for k in ("swcnt", "nanotube", "carbon nanotube"))
+            and any(k in prompt_low for k in ("stl", "obj", "3d-printable", "3d printable", "watertight", "cad", "mesh"))
+        ):
+            cytokines.append("SWCNT_CAD_REQUESTED")
+
         # Deduplicate preserving order
         seen: set[str] = set()
         out: list[str] = []
@@ -1091,6 +1100,18 @@ class Organ103BioAutonomicNetwork:
                     json.dumps({"action": "prove_physics_domain", "preset": "optical_cavity_stability"}),
                     "Upgrade forensic unstable-cavity refutation to Z3 SMT formal proof.",
                 )
+
+        # Reflex Rule 6 (v76.1): SWCNT + STL/OBJ printable geometry requested -> Organ 100 SpatialCADLab!
+        if "SWCNT_CAD_REQUESTED" in cytokines:
+            m_nm = re.search(r"\(\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\)", str(user_message or ""))
+            n_ch = int(m_nm.group(1)) if m_nm else 7
+            m_ch = int(m_nm.group(2)) if m_nm else 5
+            _add(
+                "Organ100_SpatialCADLab",
+                "SWCNT_CAD_REQUESTED",
+                json.dumps({"preset": "swcnt_cage", "n": n_ch, "m": m_ch}),
+                f"Generate watertight 3D-printable STL/OBJ geometry with verified Euler chi=2 for ({n_ch},{m_ch}) SWCNT cage.",
+            )
 
         return planned
 
@@ -1287,6 +1308,17 @@ class Organ103BioAutonomicNetwork:
                     temp_k = tv
             except Exception:
                 pass
+        gas_mass_amu = 28.014
+        if re.search(r"\b(?:3he|helium[- ]?3)\b", low):
+            gas_mass_amu = 3.016
+        elif re.search(r"\b(?:he|4he|helium)\b", low):
+            gas_mass_amu = 4.0026
+        elif re.search(r"\b(?:h2|hydrogen)\b", low):
+            gas_mass_amu = 2.01588
+        elif re.search(r"\b(?:ne|neon)\b", low):
+            gas_mass_amu = 20.1797
+        elif re.search(r"\b(?:ar|argon)\b", low):
+            gas_mass_amu = 39.948
         return {
             "action": "decoherence_window",
             "radius_nm": radius_nm,
@@ -1294,6 +1326,7 @@ class Organ103BioAutonomicNetwork:
             "sep_nm": sep_nm,
             "pressure_pa": pressure_pa,
             "temp_k": temp_k,
+            "gas_mass_amu": gas_mass_amu,
             "render_svg": True,
         }
 

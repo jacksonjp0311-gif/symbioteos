@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "76.0.0"
+version = "76.1.0"
 description = "SymbioteOS v76.0: Self-Crystallizing Metaplastic Organism (Organ 105 Motif Crystallizer, Organ 103 BCM Quorum, Organ 92/104 Z3 Blind-Spot Mastery Graduation, Organ 64 Prior-Corrected Gate & Persistent Organ 66)."
 readme = "README.md"
 license = { text = "MIT" }

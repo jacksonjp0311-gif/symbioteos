@@ -365,9 +365,109 @@ def test_pillar5_organ66_reboot_persistence_and_v76_ui_zero_ai_dashes(tmp_path: 
     assert "Organ105_MotifCrystallizer" in org3d_txt and "crystallizedMotifs" in org3d_txt
     assert "Organ 104/105 Metaplastic Control" in sci_txt
     assert "Mine Motifs" in sci_txt and "Verify Z3 (3)" in sci_txt
-    assert "v76.0" in idx_txt
+    assert "v76." in idx_txt
 
     for p in files:
         txt = p.read_text(encoding="utf-8")
         assert "\u2014" not in txt and "\u2013" not in txt, f"AI dash found in {p}"
         assert ("&" + "mdash;") not in txt and ("&" + "ndash;") not in txt, f"HTML dash entity found in {p}"
+
+
+def test_v76_1_five_live_precision_fixes() -> None:
+    import json
+    from symbioteos.core.organ69_imagine_studio import Organ69ImagineStudio
+    from symbioteos.core.organ73_chemlab import Organ73ChemLab
+    from symbioteos.core.organ100_spatial_cad import Organ100SpatialCADLab
+    from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+
+    # 1. Organ 73 multi-isotope concatenated formula parsing (fixes 13C15N -> 195.05 Da bug!)
+    chem = Organ73ChemLab()
+    r_13c15n = chem.compute_isotope_mz("13C15N+")
+    assert r_13c15n["ok"] is True
+    assert r_13c15n["charge"] == 1
+    assert r_13c15n["nominal_mass"] == 28
+    assert abs(r_13c15n["exact_neutral_mass_da"] - 28.003464) < 1e-4
+    assert abs(r_13c15n["mz"] - 28.00292) < 1e-4
+
+    r_12c14n = chem.compute_isotope_mz("12C14N+")
+    assert r_12c14n["ok"] is True and r_12c14n["nominal_mass"] == 26
+    assert abs(r_12c14n["exact_neutral_mass_da"] - 26.003074) < 1e-4
+
+    r_13c18o = chem.compute_isotope_mz("13C18O")
+    assert r_13c18o["ok"] is True and r_13c18o["nominal_mass"] == 31
+    assert abs(r_13c18o["exact_neutral_mass_da"] - 31.002514) < 1e-4
+
+    r_d2o18 = chem.compute_isotope_mz("2H218O")
+    assert r_d2o18["ok"] is True and r_d2o18["nominal_mass"] == 22
+    assert abs(r_d2o18["exact_neutral_mass_da"] - 22.027363) < 1e-4
+
+    r_benz13 = chem.compute_isotope_mz("13C6H6")
+    assert r_benz13["ok"] is True and r_benz13["nominal_mass"] == 84
+    assert abs(r_benz13["exact_neutral_mass_da"] - 84.06708) < 1e-3
+
+    r_sucrose = chem.compute_isotope_mz("C12H22O11")
+    assert r_sucrose["ok"] is True and r_sucrose["nominal_mass"] == 342
+    assert abs(r_sucrose["exact_neutral_mass_da"] - 342.11621) < 1e-3
+
+    ex_13c15n = chem.execute("Compare exact monoisotopic mass and m/z of singly ionized 13C15N+ versus 12C14N+")
+    assert ex_13c15n["verifier_status"] == "EXACT_VERIFIED"
+    assert abs(ex_13c15n["chem_result"]["exact_neutral_mass_da"] - 28.003464) < 1e-4
+
+    # 2. Organ 90 -> Organ 100 automatic SWCNT (7,5) STL/OBJ CAD reflex
+    bionet = Organ103BioAutonomicNetwork()
+    cad = Organ100SpatialCADLab()
+    swcnt_prompt = (
+        "Design a chiral (7,5) single-walled carbon nanotube host cage encapsulating tetrahedral N4 "
+        "and generate a watertight 3D-printable STL/OBJ geometry with verified Euler characteristic chi = 2."
+    )
+    mock_o90 = {
+        "organ": "Organ90_NanoTechLab",
+        "verifier_status": "EXACT_VERIFIED",
+        "exact_value": "(7,5) SWCNT d=0.8179nm",
+        "summary": "Verified (7,5) SWCNT diameter and radial clearance for tetrahedral N4.",
+    }
+    arcs = bionet.execute_reflex_cascade(
+        "Organ90_NanoTechLab",
+        mock_o90,
+        lambda dst, payload: cad.execute(payload) if dst == "Organ100_SpatialCADLab" else {},
+        user_message=swcnt_prompt,
+    )
+    cad_arcs = [a for a in arcs if a["dst_organ"] == "Organ100_SpatialCADLab"]
+    assert len(cad_arcs) == 1
+    assert cad_arcs[0]["cytokine"] == "SWCNT_CAD_REQUESTED"
+    assert cad_arcs[0]["receipt"]["verifier_status"] == "EXACT_VERIFIED"
+    assert "chi=2" in cad_arcs[0]["receipt"]["exact_value"]
+    assert "(7,5)" in cad_arcs[0]["receipt"]["summary"]
+
+    # 3. Diosi-Penrose cryogenic buffer gas mass extraction (He = 4.0026 amu, H2, Ar, default N2)
+    dp_he = Organ103BioAutonomicNetwork._infer_diosi_penrose_params(
+        "Diosi-Penrose collapse of a 2.0 x 10^-15 kg fused-silica nanosphere (density 2200 kg/m^3) "
+        "superposed by 120 nm at T = 0.05 K in residual He gas at P = 10^-8 Pa"
+    )
+    assert abs(dp_he["radius_nm"] - 600.95) < 0.1
+    assert abs(dp_he["gas_mass_amu"] - 4.0026) < 1e-3
+    assert abs(dp_he["pressure_pa"] - 1e-8) < 1e-12
+    assert abs(dp_he["temp_k"] - 0.05) < 1e-6
+
+    dp_h2 = Organ103BioAutonomicNetwork._infer_diosi_penrose_params("10^-9 Pa H2 gas at T = 0.1 K")
+    assert abs(dp_h2["gas_mass_amu"] - 2.01588) < 1e-3
+    dp_n2 = Organ103BioAutonomicNetwork._infer_diosi_penrose_params("10^-9 Pa residual N2 vacuum at T = 0.1 K")
+    assert abs(dp_n2["gas_mass_amu"] - 28.014) < 1e-2
+
+    # 4. Silent Claim Audit skips partial RHS of chained products (5^12 = 5^8 x 5^4) while still catching 625 mod 29 = 3
+    audit = ProseClaimVerifier.audit_prose(
+        "Computing step by step: 5^4 = 625 mod 29 = 3, 5^12 = 5^8 x 5^4 = 9 x 3 = 27 mod 29."
+    )
+    kinds = [c["kind"] for c in audit["contradictions"]]
+    assert "MODULAR_ARITHMETIC" in kinds
+    assert not any("5^12 = 5^8" in c.get("detail", "") for c in audit["contradictions"])
+
+    # 5. Creative 2K photo batch matches natural imagine detector and suppresses Law 39 FRAMING_ANCHOR + GROUNDING_VERIFY
+    nat = Organ69ImagineStudio.detect_natural_imagine_request(
+        "Create three completely different 2K photographs from whatever comes to your mind, pushing lighting and texture."
+    )
+    assert nat is not None and int(nat.get("count", 1)) == 3
+    orch_txt = (REPO_ROOT / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    assert '("FRAMING_ANCHOR", "GROUNDING_VERIFY")' in orch_txt
+    assert "Organ69ImagineStudio.detect_natural_imagine_request(user_message)" in orch_txt
+

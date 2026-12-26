@@ -511,6 +511,14 @@ class ChatOrchestratorMixin:
             reasoning_budget = int(gov_policy["adapted_budget"])
             compute_mode = f"{compute_mode} [{gov_policy['active_profile']}]"
 
+        # v71.0 Scientific Command Dashboard Adaptive Controls (bounded, zero weight writes)
+        scidash_ctrl = self.scidash_state.get_active_controls() if hasattr(self, "scidash_state") else {}
+        sc_budget_ovr = int(scidash_ctrl.get("max_thought_budget_override", 0) or 0)
+        if sc_budget_ovr >= 128 and thinking_mode != "fast":
+            use_thinking = True
+            reasoning_budget = max(128, min(2048, sc_budget_ovr))
+            compute_mode = f"{compute_mode} [SciDash {reasoning_budget}t]"
+
         # Pillar 1 (v31.0 + v38.0): Unified 64D CPU Cognitive Bus + Organ 64 56D Activation-to-Failure Relational Probe
         # Computed BEFORE `meta` SSE yield so Living Organism v4 displays Organ 64's pre-turn aura before token #1!
         bus_frame = self.cognitive_bus.encode_turn(
@@ -773,6 +781,7 @@ class ChatOrchestratorMixin:
             "cross_state": sense["cross_state"],
             "graded_agree": sense.get("graded_agree", 1.0),
             "sense_ms": sense["sense_ms"],
+            "mamba_ms": round(float(self.last_mamba_ms), 1),
             "tok_s": None,
             "latency_ms": None,
             "sha": turn_hash,
@@ -915,6 +924,13 @@ class ChatOrchestratorMixin:
             register=str(register_info.get("register", "ANALYTICAL")),
         )
         law35_ctrl.min_tokens_before_interrupt = int(l38_act["actuated_law35_floor"])
+        sc_mti_sens = str(scidash_ctrl.get("mti_sensitivity", "balanced") or "balanced").lower()
+        if sc_mti_sens == "aggressive":
+            law35_ctrl.min_tokens_before_interrupt = max(72, int(round(law35_ctrl.min_tokens_before_interrupt * 0.72)))
+        elif sc_mti_sens == "conservative":
+            law35_ctrl.min_tokens_before_interrupt = min(512, int(round(law35_ctrl.min_tokens_before_interrupt * 1.35)))
+        if scidash_ctrl.get("sheaf_actuation") is False:
+            l38_act = dict(l38_act, actuated_temp=base_hop0_temp)
         # Organ 64 Head 1 Live Pre-Arming (strictly gated on N >= 40 verified turns): pre-arm Law 35 MTI earlier!
         if o64_pred.get("pre_arm_mti") and organ_res is None:
             law35_ctrl.min_tokens_before_interrupt = max(80, int(round(law35_ctrl.min_tokens_before_interrupt * 0.65)))

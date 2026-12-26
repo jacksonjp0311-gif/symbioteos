@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "70.0.0"
-description = "SymbioteOS v70.0: Zero-Trust 7-Invariant Sleep Fortress, Titans/MIRAS Surprise Fast Memory, Prompt-Injection Firewall, Pre-Commit PRM Verifier & Organ 102 Z3 Formal Proof Kernel."
+version = "71.0.0"
+description = "SymbioteOS v71.0: 3D-Off Scientific Command Dashboard, Adaptive Controls, Custom Functions, Zero-Trust Sleep Fortress, Titans Fast Memory & Organ 102 Z3 Formal Proof Kernel."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

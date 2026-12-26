@@ -1444,6 +1444,17 @@
     slotEl.classList.remove('active');
     slotEl.classList.add('done');
     const url = asset.url || '';
+    if (url && window.SymbioteSciDash && typeof window.SymbioteSciDash.pushMediaItem === 'function') {
+      const vc0 = asset.visual_critic || {};
+      window.SymbioteSciDash.pushMediaItem({
+        url,
+        title: shotTitle || asset.prompt?.slice(0, 38) || 'Organ 69 Render',
+        organ: 'Organ69_Imagine',
+        kind: 'image_png',
+        sha: asset.sha256 || '',
+        meta: `${asset.width || ''}x${asset.height || ''}${vc0.sharpness != null ? ' · Sh ' + Number(vc0.sharpness).toFixed(2) : ''}`,
+      });
+    }
     const vc = asset.visual_critic || {};
     const sg = asset.organ70_sight || {};
     const shTxt = vc.sharpness != null ? `Sh ${Number(vc.sharpness).toFixed(2)}` : (vc.quality_score != null ? `Q ${Number(vc.quality_score).toFixed(2)}` : 'VERIFIED');
@@ -1784,6 +1795,16 @@
       _bufLivePreview = payload.preview_b64;
       _bufLiveLabel = payload.batch_index ? `#${payload.batch_index} ${st}/${tot}` : `${st}/${tot}`;
       renderBufferRailDom();
+      if (window.SymbioteSciDash && typeof window.SymbioteSciDash.pushMediaItem === 'function') {
+        window.SymbioteSciDash.pushMediaItem({
+          url: payload.preview_b64,
+          title: payload.batch_index ? `Live Shot #${payload.batch_index}` : 'Live Organ 69 Synthesis',
+          organ: 'Organ69_Imagine',
+          kind: 'image_png',
+          meta: `LIVE TAE ${st}/${tot}`,
+          slotKey: `live_tae_${payload.batch_index || 0}`,
+        });
+      }
       emitBio('bio:imagine_sync', { active: true, phase: 'DENOISING', pack: payload.pack_id, step: st, total_steps: tot, targetEl: card });
     } else if (evName === 'imagine_sight' && payload) {
       const sc = payload.prompt_match_score != null ? Number(payload.prompt_match_score).toFixed(2) : '--';
@@ -1845,6 +1866,17 @@
     if (asset.id && container.querySelector(`.im-chat-card[data-asset-id="${asset.id}"]`)) return;
     const isVid = visual.media_kind === 'video' || asset.kind === 'video';
     const url = visual.url || asset.url || '';
+    if (url && !isVid && window.SymbioteSciDash && typeof window.SymbioteSciDash.pushMediaItem === 'function') {
+      const vc1 = asset.visual_critic || {};
+      window.SymbioteSciDash.pushMediaItem({
+        url,
+        title: visual.title || asset.prompt?.slice(0, 42) || 'Organ 69 Photonic Render',
+        organ: organName || 'Organ69_Imagine',
+        kind: 'image_png',
+        sha: asset.sha256 || visual.sha256 || '',
+        meta: `${asset.width || ''}x${asset.height || ''}${vc1.sharpness != null ? ' · Sh ' + Number(vc1.sharpness).toFixed(2) : ''}`,
+      });
+    }
     const sec = asset.total_ms ? `${(Number(asset.total_ms) / 1000).toFixed(2)}s` : '--';
     const pt = shortPackTag(asset.pack_id, asset);
     const apexPills = formatApexTelemetryPills(asset);

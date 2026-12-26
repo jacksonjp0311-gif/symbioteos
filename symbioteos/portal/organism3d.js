@@ -561,6 +561,10 @@ function toggleOrgSpin() {
 }
 function resetOrgView() { bioState.yaw = 0.35; bioState.pitch = 0.22; }
 function toggleOrganismStage() {
+  if (window.SymbioteSciDash && typeof window.SymbioteSciDash.toggleStageMode === 'function') {
+    window.SymbioteSciDash.toggleStageMode();
+    return;
+  }
   const sp = document.getElementById('chatSplit');
   const btn = document.getElementById('btnToggleStage');
   if (!sp) return;
@@ -1156,13 +1160,28 @@ function _actuateOrganismHit(hit) {
     });
   }
 
-  // Draggable Translucent Glass Split-Divider (35% .. 70%, double-click resets to 47%)
+  // Draggable Translucent Glass Split-Divider (3D-On: 35..70% reset 47%; 3D-Off SciDash: 45..82% reset 65%)
   const handle = document.getElementById('splitHandle');
   const split = document.getElementById('chatSplit');
   if (handle && split) {
     let splitDragging = false;
+    let lastDragPct = null;
+    const _showRatioPill = (x, y, pct) => {
+      const pill = document.getElementById('splitRatioPill');
+      if (!pill) return;
+      const l = Math.round(pct);
+      pill.textContent = `${l}% / ${100 - l}%`;
+      pill.style.left = x + 'px';
+      pill.style.top = Math.max(60, y - 28) + 'px';
+      pill.classList.add('show');
+    };
+    const _hideRatioPill = () => {
+      const pill = document.getElementById('splitRatioPill');
+      if (pill) pill.classList.remove('show');
+    };
     handle.addEventListener('pointerdown', (e) => {
       splitDragging = true;
+      lastDragPct = null;
       handle.classList.add('dragging');
       handle.setPointerCapture(e.pointerId);
     });
@@ -1170,13 +1189,41 @@ function _actuateOrganismHit(hit) {
       if (!splitDragging) return;
       const r = split.getBoundingClientRect();
       if (r.width < 200) return;
-      const pct = Math.max(35, Math.min(70, ((e.clientX - r.left) / r.width) * 100));
-      split.style.setProperty('--split-pct', pct.toFixed(1) + '%');
+      const isSci = Boolean(window.SymbioteSciDash && window.SymbioteSciDash.isActive());
+      const minP = isSci ? 45 : 35;
+      const maxP = isSci ? 82 : 70;
+      let pct = Math.max(minP, Math.min(maxP, ((e.clientX - r.left) / r.width) * 100));
+      if (isSci) {
+        for (const snap of [55, 65, 75]) {
+          if (Math.abs(pct - snap) <= 1.2) { pct = snap; break; }
+        }
+      }
+      lastDragPct = pct;
+      if (window.SymbioteSciDash && typeof window.SymbioteSciDash.setSplitPct === 'function') {
+        window.SymbioteSciDash.setSplitPct(pct, false);
+      } else {
+        split.style.setProperty('--split-pct', pct.toFixed(1) + '%');
+      }
+      _showRatioPill(e.clientX, e.clientY, pct);
     });
-    const endSplit = () => { splitDragging = false; handle.classList.remove('dragging'); };
+    const endSplit = () => {
+      if (!splitDragging) return;
+      splitDragging = false;
+      handle.classList.remove('dragging');
+      _hideRatioPill();
+      if (lastDragPct !== null && window.SymbioteSciDash && typeof window.SymbioteSciDash.setSplitPct === 'function') {
+        window.SymbioteSciDash.setSplitPct(lastDragPct, true);
+      }
+    };
     handle.addEventListener('pointerup', endSplit);
     handle.addEventListener('pointercancel', endSplit);
-    handle.addEventListener('dblclick', () => { split.style.setProperty('--split-pct', '47%'); });
+    handle.addEventListener('dblclick', () => {
+      if (window.SymbioteSciDash && typeof window.SymbioteSciDash.resetSplitPct === 'function') {
+        window.SymbioteSciDash.resetSplitPct();
+      } else {
+        split.style.setProperty('--split-pct', '47%');
+      }
+    });
   }
 })();
 

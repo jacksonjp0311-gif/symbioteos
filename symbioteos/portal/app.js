@@ -1271,10 +1271,21 @@ function _stepNutrientFlow() {
 }
 
 function resizeInput(opts) {
-  inputEl.style.height = 'auto';
-  const targetH = Math.min(220, Math.max(38, inputEl.scrollHeight));
+  const val = inputEl.value || '';
+  inputEl.style.height = '38px';
+  const hasNewline = val.includes('\n');
+  const rawH = inputEl.scrollHeight;
+  // v71.0 Line-Only Smart Composer: stay strictly 1-line (38px) until user actually adds lines (newline or wrap)!
+  const targetH = (!val || (!hasNewline && rawH <= 46)) ? 38 : Math.min(240, Math.max(38, rawH));
   inputEl.style.height = targetH + 'px';
-  inputEl.classList.toggle('multiline', targetH > 44);
+  const isMulti = targetH > 46;
+  inputEl.classList.toggle('multiline', isMulti);
+  const lb = document.getElementById('composerLineBadge');
+  if (lb) {
+    const approxLines = Math.max(1, Math.round((targetH - 16) / 21));
+    lb.textContent = `Ln ${approxLines}`;
+    lb.classList.toggle('show', isMulti);
+  }
   updateTypingFocus();
   const curLen = (inputEl.value || '').length;
   const fromSend = Boolean(opts && opts.fromSend);
@@ -2294,6 +2305,10 @@ async function sendMessage() {
         const payload = JSON.parse(dataStr);
         if (ev === 'meta') {
           lastTelemetry = payload;
+          if (window.SymbioteSciDash) {
+            window.SymbioteSciDash.startNewTurn();
+            window.SymbioteSciDash.onMetaTelemetry(payload);
+          }
           aMsg.classList.add(`state-${payload.organ18_state}`);
           if (window.OrganismEventBus) {
             if (payload.organ64_probe) window.OrganismEventBus.emit('bio:organ64_aura', payload.organ64_probe);
@@ -2343,6 +2358,7 @@ async function sendMessage() {
           ensureCogBuffer(true);
           fullThought += payload.text;
           thinkTokenCount += 1;
+          if (window.SymbioteSciDash) window.SymbioteSciDash.onThoughtChunk(payload.text);
           if (typeof emitBioSpark === 'function') emitBioSpark('thought');
           const elSec = Math.max(0.1, (performance.now() - thinkStartMs) / 1000).toFixed(1);
           if (cogTitle) cogTitle.textContent = `Thinking (${elSec}s · ${thinkTokenCount}t / ${lastTelemetry?.reasoning_budget || 1024}t)`;
@@ -2384,6 +2400,13 @@ async function sendMessage() {
           }
           if (payload.verifier_status === 'EXACT_VERIFIED') {
             turnReceipts.push(`${payload.organ}=${String(payload.exact_value || '').slice(0, 80)}`);
+            if (window.SymbioteSciDash) {
+              window.SymbioteSciDash.pushHop({
+                organ: payload.organ,
+                status: payload.verifier_status,
+                summary: String(payload.exact_value || '').slice(0, 140),
+              });
+            }
             if (cogBox) cogBox.classList.add('verified');
             // v37.0 + v51.3: Auto-resolve any stale Law 39 GROUNDING_VERIFY or INTENT_CLARIFY banner once exact CPU verification succeeds!
             if (visualSlot) {
@@ -2482,6 +2505,7 @@ async function sendMessage() {
           }
         } else if (ev === 'token_mri') {
           if (typeof ingestLiveTokenMRI === 'function') ingestLiveTokenMRI(payload);
+          if (window.SymbioteSciDash) window.SymbioteSciDash.onTokenMri(payload);
           if (typeof payload.h_bits === 'number') {
             ecgPoints.push(payload.h_bits);
             if (typeof payload.di_dt === 'number') diDtPoints.push(payload.di_dt);
@@ -2534,6 +2558,7 @@ async function sendMessage() {
         } else if (ev === 'mti_interrupt') {
           ensureCogBuffer(true);
           mtiMeta = payload;
+          if (window.SymbioteSciDash) window.SymbioteSciDash.onMtiInterrupt(payload);
           ecgMtiIdx = Math.max(0, ecgPoints.length - 1);
           drawCogEcg();
           if (cogBox) cogBox.classList.add('mti-fired');
@@ -2575,6 +2600,7 @@ async function sendMessage() {
           fullReply += payload.text; scheduleRender();
         } else if (ev === 'done') {
           setFluidHud('SEAL', 'Merkle Verified', { tokS: payload.tok_s ?? null });
+          if (window.SymbioteSciDash) window.SymbioteSciDash.onTurnDone(payload, fullReply);
           setCogPhase('seal');
           setAlienwarePhase('harmonic', { tok_s: payload.tok_s ?? 0, energy: 0.72 });
           if (typeof setBioPipelineStep === 'function') setBioPipelineStep('seal');
@@ -3404,6 +3430,26 @@ function appendVisualCard(container, v, organName) {
     `<span class="pill SPEED">${escHtml(v.elapsed_ms ?? 0)}ms · 0MB VRAM</span>` +
     `<span class="pill MUTED">SHA:${escHtml(String(v.sha256 || '').slice(0, 10))}</span>`;
   const mUrl = v.media_url || v.url || '';
+  let dockedIdx = -1;
+  if (mUrl && v.kind !== 'widget_html' && window.SymbioteSciDash && typeof window.SymbioteSciDash.pushMediaItem === 'function') {
+    dockedIdx = window.SymbioteSciDash.pushMediaItem({
+      url: mUrl,
+      title: v.title || 'Visual Output',
+      organ: organName || 'Visual Organ',
+      kind: v.kind || 'image_svg',
+      sha: v.sha256 || '',
+      meta: `${v.elapsed_ms ?? 0}ms · 0MB VRAM`,
+    });
+  }
+  if (dockedIdx >= 0 && window.SymbioteSciDash && window.SymbioteSciDash.shouldDockMediaRight()) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'sci-inline-media-chip';
+    chip.innerHTML = `<img src="${escHtml(mUrl)}" alt="" /><span><strong style="color:#fff">${escHtml(v.title || 'Visual Output')}</strong> · ${escHtml(organName || 'Visual Organ')} · View Right</span>`;
+    chip.onclick = () => window.SymbioteSciDash.focusMediaByIndex(dockedIdx);
+    container.appendChild(chip);
+    return;
+  }
   const dlLink = `<a class="mini-btn" href="${escHtml(mUrl)}" download="${escHtml(v.filename || 'visual')}" style="text-decoration:none">Download</a>`;
   const expBtn = (v.kind === 'widget_html') ? '' : `<button class="mini-btn" data-role="expand">Expand</button>`;
 

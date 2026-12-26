@@ -276,9 +276,16 @@
     animation: symResSweep 4.8s ease infinite;
   }
   .sym-glow:hover { filter: brightness(1.18); }
-  .msg.assistant.streaming .msg-body { transition: text-shadow 0.25s var(--ease); }
+  .msg.assistant { contain: layout style; }
+  .msg.assistant.streaming .msg-body { transition: border-color 0.25s var(--ease); }
   .msg.assistant.streaming.high-entropy-pulse .msg-body {
-    text-shadow: 0 0 14px rgba(244, 114, 182, 0.24);
+    border-left: 2px solid rgba(244, 114, 182, 0.48);
+    padding-left: 10px;
+  }
+  /* v75.2 Zero-Freeze Unified GPU Compositor Yield: disable heavy live backdrop-filter blur passes ONLY while llama-server is streaming on Radeon 8060S! */
+  body.sym-streaming *, body.sym-streaming *::before, body.sym-streaming *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
   .jump-btn.streaming-live::before {
     content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;

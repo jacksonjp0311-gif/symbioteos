@@ -663,13 +663,15 @@ function syncAllTabs(d) {
   if (d.sleep_consolidation && typeof updateDreamBadge === 'function') updateDreamBadge(d.sleep_consolidation);
   if (d.calibration_stats && typeof d.calibration_stats.n === 'number') {
     const cs = d.calibration_stats;
-    document.getElementById('calStatsStrip').innerHTML = cs.n > 0
-      ? `<span class="pill GREEN">Verified Outcomes (N): ${cs.n}</span>` +
-        `<span class="pill SPEED">Realized Acc: ${(cs.accuracy * 100).toFixed(1)}%</span>` +
-        `<span class="pill MUTED">Mean Pred P: ${(cs.mean_p * 100).toFixed(1)}%</span>` +
-        `<span class="pill ${cs.ece <= 0.10 ? 'GREEN' : 'YELLOW'}">4-Bin ECE: ${cs.ece}</span>`
-      : `<span class="pill MUTED">Verified Outcomes (N): 0</span><span class="sub-val" style="margin:0">Run Organ calls or Endosymbiotic Missions to accumulate live ground-truth ECE.</span>`;
-    renderReliabilityDiagram(cs);
+    if (activeTab === 'telemetry') {
+      document.getElementById('calStatsStrip').innerHTML = cs.n > 0
+        ? `<span class="pill GREEN">Verified Outcomes (N): ${cs.n}</span>` +
+          `<span class="pill SPEED">Realized Acc: ${(cs.accuracy * 100).toFixed(1)}%</span>` +
+          `<span class="pill MUTED">Mean Pred P: ${(cs.mean_p * 100).toFixed(1)}%</span>` +
+          `<span class="pill ${cs.ece <= 0.10 ? 'GREEN' : 'YELLOW'}">4-Bin ECE: ${cs.ece}</span>`
+        : `<span class="pill MUTED">Verified Outcomes (N): 0</span><span class="sub-val" style="margin:0">Run Organ calls or Endosymbiotic Missions to accumulate live ground-truth ECE.</span>`;
+      renderReliabilityDiagram(cs);
+    }
   }
   if (d.mamba_model_id) {
     const is370 = String(d.mamba_model_id).includes('370m');
@@ -732,14 +734,14 @@ function syncAllTabs(d) {
         sp.className = `pill ${d.law30.sr_3ch.alarm_active ? 'RED' : (d.law30.sr_3ch.caution_active ? 'YELLOW' : 'GREEN')}`;
       }
     }
-    if (d.law30.copula_hedge && Array.isArray(d.law30.copula_hedge.cartography)) {
+    if (activeTab === 'telemetry' && d.law30.copula_hedge && Array.isArray(d.law30.copula_hedge.cartography)) {
       renderCartographyCanvas(d.law30.copula_hedge.cartography, d.law30.copula_hedge.rho_t);
     }
   }
-  if (d.hyperbolic || (d.sense && d.sense.hyperbolic)) {
+  if (activeTab === 'telemetry' && (d.hyperbolic || (d.sense && d.sense.hyperbolic))) {
     renderPoincareCanvas(d.hyperbolic || d.sense.hyperbolic);
   }
-  if (d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf)) {
+  if (activeTab === 'telemetry' && (d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf))) {
     renderSheafCanvas(d.sheaf || d.law31_sheaf || d.sense.sheaf);
   }
   if (d.arbiter || d.organ48_arbiter || d.law32 || d.law32_sheaf_conformal) {
@@ -964,6 +966,7 @@ function updateJumpPill() {
   jumpBtn.classList.toggle('show', away);
   jumpBtn.classList.toggle('streaming-live', away && isStreaming);
 }
+let _scrollRaf = null;
 function scrollToBottom(force = false) {
   if (force) {
     userNearBottom = true;
@@ -974,9 +977,14 @@ function scrollToBottom(force = false) {
     return;
   }
   if (userNearBottom) {
-    programmaticScroll = true;
-    chatScroll.scrollTop = chatScroll.scrollHeight;
-    requestAnimationFrame(() => { programmaticScroll = false; });
+    if (!_scrollRaf) {
+      _scrollRaf = requestAnimationFrame(() => {
+        _scrollRaf = null;
+        programmaticScroll = true;
+        chatScroll.scrollTop = chatScroll.scrollHeight;
+        requestAnimationFrame(() => { programmaticScroll = false; });
+      });
+    }
   } else {
     updateJumpPill();
   }
@@ -1835,6 +1843,7 @@ async function discardPendingDream() {
 
 function setStreamingUI(active) {
   isStreaming = active;
+  document.body.classList.toggle('sym-streaming', Boolean(active));
   sendBtn.classList.toggle('stop', active);
   sendBtn.innerHTML = active ? '&#9632;' : '&#8593;';
   sendBtn.title = active ? 'Stop (Esc)' : 'Send (Enter)';
@@ -2306,9 +2315,10 @@ async function sendMessage() {
   const scheduleRender = () => {
     if (!renderTimer) {
       const isEcoStream = typeof bioState !== 'undefined' && bioState.governorProfile === 'BATTERY_ECO';
-      renderTimer = setTimeout(() => flushRender(false), isEcoStream ? 115 : 85);
+      renderTimer = setTimeout(() => flushRender(false), isEcoStream ? 150 : 110);
     }
   };
+  let lastMriUiMs = 0;
 
   currentAbort = new AbortController();
   try {
@@ -2605,13 +2615,18 @@ async function sendMessage() {
             if (typeof payload.di_dt === 'number') diDtPoints.push(payload.di_dt);
             if (ecgPoints.length > 76) { ecgPoints.shift(); if (ecgMtiIdx > 0) ecgMtiIdx -= 1; if (ecgForesightIdx > 0) ecgForesightIdx -= 1; }
             if (diDtPoints.length > 76) diDtPoints.shift();
-            drawCogEcg();
-          }
-          const nrOn = document.getElementById('neuralResToggle')?.checked !== false;
-          if (nrOn && typeof payload.h_bits === 'number') {
             lastLiveHBits = payload.h_bits;
-            aMsg.classList.toggle('high-entropy-pulse', payload.h_bits >= 1.35);
-            setFluidHud(null, null, { hBits: payload.h_bits });
+            // v75.2 Zero-Freeze Throttle: coalesce ECG canvas + HUD + entropy class updates to ~6.5 Hz instead of every token!
+            const nowMriMs = performance.now();
+            if ((nowMriMs - lastMriUiMs) >= 150) {
+              lastMriUiMs = nowMriMs;
+              drawCogEcg();
+              const nrOn = document.getElementById('neuralResToggle')?.checked !== false;
+              if (nrOn) {
+                aMsg.classList.toggle('high-entropy-pulse', payload.h_bits >= 1.35);
+                setFluidHud(null, null, { hBits: payload.h_bits });
+              }
+            }
           }
         } else if (ev === 'active_inquiry') {
           if (payload && payload.action && payload.action !== 'DIRECT_FLOW') {

@@ -1595,7 +1595,10 @@ class ChatOrchestratorMixin:
                                 float(step_mri.get("margin", 1.0)),
                             )
                         idx_m = int(step_mri.get("idx", 0))
-                        if (idx_m <= 2) or (idx_m % 2 == 0) or float(step_mri.get("h_bits", 0.0)) >= 1.20 or step_mri.get("reflex_fired"):
+                        # v75.2 SSE Flood Protection: always evaluate 100% of tokens in Python (lossless Law 35 MTI & MRI),
+                        # but emit UI SSE packets at 1/6 rate (or every 2nd when explicit force_logprobs MRI view is open) + spikes!
+                        mri_stride = 2 if force_logprobs else 6
+                        if (idx_m <= 2) or (idx_m % mri_stride == 0) or float(step_mri.get("h_bits", 0.0)) >= 1.55 or step_mri.get("reflex_fired"):
                             yield ("token_mri", {**step_mri, "di_dt": law37_ctrl.last_di_dt, "cusum_stall": round(law37_ctrl.cusum_stall, 3)})
                         if in_thought_phase and can_call_organ and (not any_organ_fired):
                             should_mti, mti_info = law35_ctrl.observe_thought_step(

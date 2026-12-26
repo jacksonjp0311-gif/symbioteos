@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "75.1.0"
-description = "SymbioteOS v75.1: Organ 104 Closed-Loop Cybernetic Control Spine, Zero-Lag Unified GPU Pacing, Z3-Certified Online Conformal Risk PID & Three-Factor Neuromodulation."
+version = "75.2.0"
+description = "SymbioteOS v75.2: Zero-Freeze Streaming UI & Unified GPU Compositor, Organ 104 Cybernetic Control Spine, Z3 Conformal Risk PID & Three-Factor Neuromodulation."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

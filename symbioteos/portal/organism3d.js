@@ -489,14 +489,19 @@ function ingestLiveTokenMRI(step) {
   const normH = Math.max(0.02, Math.min(1.0, h / 2.6));
   bioState.waveLiveEnt.push(normH);
   if (bioState.waveLiveEnt.length > 48) bioState.waveLiveEnt.shift();
-  if (typeof _syncWaveLegendValues === 'function') _syncWaveLegendValues();
 
+  // v75.2 Zero-Freeze Throttle: coalesce DOM legend + Token MRI HUD updates to ~7 Hz instead of every token!
+  const nowMri = performance.now();
+  if ((nowMri - (bioState._lastMriDomMs || 0)) >= 140) {
+    bioState._lastMriDomMs = nowMri;
+    if (typeof _syncWaveLegendValues === 'function') _syncWaveLegendValues();
+    if (bioState.mode === 'token_mri') {
+      renderTokenMriHud();
+      drawTokenMriCanvas();
+    }
+  }
   // Emit colored bifurcation spark inside the 3D Living Organism on high-entropy forks!
   if (isFork) emitBioSpark('fork');
-  if (bioState.mode === 'token_mri') {
-    renderTokenMriHud();
-    drawTokenMriCanvas();
-  }
 }
 function renderTokenMriHud() {
   const tokEl = document.getElementById('tmriTokBadge');
@@ -2230,15 +2235,17 @@ function drawLivingOrganism(t) {
       const mx = (pA.x + pB.x) * 0.5 + Math.sin(t * 7.5) * (isHaz ? 14 : 7);
       const my = (pA.y + pB.y) * 0.5 - Math.cos(t * 6.5) * (isHaz ? 14 : 7);
       ctx.save();
+      // v75.2 Zero-shadowBlur 2-pass H1 beam (eliminates per-frame GPU Gaussian blur stall during Immune Defense!)
       ctx.beginPath();
       ctx.moveTo(pA.x, pA.y);
       ctx.quadraticCurveTo(mx, my, pB.x, pB.y);
+      ctx.strokeStyle = isHaz ? 'rgba(255, 46, 99, 0.28)' : 'rgba(251, 191, 36, 0.24)';
+      ctx.lineWidth = isHaz ? 7.2 : 5.2;
+      ctx.stroke();
       ctx.setLineDash(isHaz ? [6, 4] : [4, 5]);
       ctx.lineDashOffset = -t * 28;
       ctx.strokeStyle = h1Col;
       ctx.lineWidth = isHaz ? 2.6 : 1.9;
-      ctx.shadowColor = h1Col;
-      ctx.shadowBlur = isHaz ? 16 : 10;
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.font = 'bold 9.5px ui-monospace, Consolas, monospace';

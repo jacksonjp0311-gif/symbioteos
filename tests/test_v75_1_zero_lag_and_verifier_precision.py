@@ -137,10 +137,24 @@ def test_v75_1_zero_lag_portal_invariants_and_zero_ai_dashes() -> None:
     idx = (root / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
 
     assert "_orgMetricsCache" in org3d and "_orgCssCache" in org3d and "_hotGradBudget" in org3d
+    assert "ctx.shadowBlur = isHaz" not in org3d
     assert "minIntervalMs = isStreaming" in app_js
     assert "ctx.shadowBlur = 12" not in app_js
+    assert "sym-streaming" in app_js
     assert "_alienRectCache" in sci_js
-    assert "v75.1" in idx and "<code>xray-diff</code>" in idx
+    assert "cv.offsetParent === null" not in sci_js
+    assert "v75.2" in idx and "<code>xray-diff</code>" in idx
+    css_txt = (root / "symbioteos" / "portal" / "styles.css").read_text(encoding="utf-8")
+    assert "body.sym-streaming" in css_txt and "contain: layout style" in css_txt
+
+    # v75.2 Diosi-Penrose pressure_pa & temp_k extraction (eliminates 46s mid-stream re-run!)
+    o103_dp = Organ103BioAutonomicNetwork._infer_diosi_penrose_params(
+        "Diosi-Penrose gravitational collapse of a 5 x 10^-15 kg diamond nanosphere "
+        "(density 3515 kg/m^3) superposed by 150 nm at T = 0.1 K inside a residual N2 vacuum at P = 10^-9 Pa"
+    )
+    assert abs(o103_dp["radius_nm"] - 697.67) < 0.1
+    assert abs(o103_dp["pressure_pa"] - 1e-9) < 1e-12
+    assert abs(o103_dp["temp_k"] - 0.1) < 1e-6
 
     for rel in (
         "symbioteos/portal/organism3d.js",

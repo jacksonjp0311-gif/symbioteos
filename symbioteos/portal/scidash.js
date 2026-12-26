@@ -1011,17 +1011,28 @@
     autoFocusDeck('mamba');
   }
 
+  let _thinkFlushTimer = null;
+  let _mriFlushRaf = null;
+  let _lastMriDrawMs = 0;
+
   function onThoughtChunk(text) {
     if (!text) return;
     state.thinkText += String(text);
     state.thinkTokens += 1;
-    const box = document.getElementById('sciThinkBox');
-    if (box) {
-      box.textContent = state.thinkText;
-      if (!_thinkUserScrolled) box.scrollTop = box.scrollHeight;
+    if (!isSciDashActive()) return;
+    if (!_thinkFlushTimer) {
+      _thinkFlushTimer = setTimeout(() => {
+        _thinkFlushTimer = null;
+        if (!isSciDashActive()) return;
+        const box = document.getElementById('sciThinkBox');
+        if (box) {
+          box.textContent = state.thinkText;
+          if (!_thinkUserScrolled) box.scrollTop = box.scrollHeight;
+        }
+        const cb = document.getElementById('sciThinkCountBadge');
+        if (cb) cb.textContent = `${state.thinkTokens}t · Thinking`;
+      }, 110);
     }
-    const cb = document.getElementById('sciThinkCountBadge');
-    if (cb) cb.textContent = `${state.thinkTokens}t · Thinking`;
   }
 
   function onTokenMri(payload) {
@@ -1034,12 +1045,23 @@
       state.ecgDi.push(payload.di_dt);
       if (state.ecgDi.length > 140) state.ecgDi.shift();
     }
-    const ro = document.getElementById('sciScopeReadout');
-    if (ro && typeof payload.h_bits === 'number') {
-      const l33 = payload.law33_e != null ? Number(payload.law33_e).toFixed(2) : '1.00';
-      ro.textContent = `H_t ${payload.h_bits.toFixed(2)}b · L33 ${l33}/25`;
+    // v75.2 Zero-Reflow Guard: NEVER mutate hidden SciDash DOM or touch offsetParent when 3D: ON is active!
+    if (!isSciDashActive()) return;
+    if (!_mriFlushRaf) {
+      _mriFlushRaf = requestAnimationFrame((nowMs) => {
+        _mriFlushRaf = null;
+        if (!isSciDashActive()) return;
+        if ((nowMs - _lastMriDrawMs) < 110) return;
+        _lastMriDrawMs = nowMs;
+        const ro = document.getElementById('sciScopeReadout');
+        if (ro && state.ecgH.length) {
+          const lastH = state.ecgH[state.ecgH.length - 1];
+          const l33 = payload.law33_e != null ? Number(payload.law33_e).toFixed(2) : '1.00';
+          ro.textContent = `H_t ${lastH.toFixed(2)}b · L33 ${l33}/25`;
+        }
+        drawMambaScope();
+      });
     }
-    drawMambaScope();
   }
 
   function onMtiInterrupt(payload) {
@@ -1162,8 +1184,9 @@
   }
 
   function drawMambaScope() {
+    if (!isSciDashActive() || (state.right_layout !== 'split' && state.right_layout !== 'mamba')) return;
     const cv = document.getElementById('sciMambaScope');
-    if (!cv || cv.offsetParent === null) return;
+    if (!cv) return;
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const w = cv.width, h = cv.height;

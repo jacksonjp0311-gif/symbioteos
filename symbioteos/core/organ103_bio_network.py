@@ -1149,9 +1149,17 @@ class Organ103BioAutonomicNetwork:
 
     @staticmethod
     def _infer_diosi_penrose_params(user_message: str) -> dict[str, Any]:
-        """Compute exact sphere radius from stated mass (via r = (3m / 4pi*rho)^(1/3)) and separation."""
+        """Compute exact sphere radius, density, separation, UHV pressure, and temperature from prompt."""
         low = str(user_message or "").lower()
         density = 2200.0 if "silica" in low else (3515.0 if "diamond" in low else 2329.0)
+        m_rho = re.search(r"density\s*[=:]?\s*(\d+(?:\.\d+)?)\s*kg\s*/\s*m\s*\^?\s*3", low)
+        if m_rho:
+            try:
+                rv = float(m_rho.group(1))
+                if 100.0 <= rv <= 25000.0:
+                    density = rv
+            except Exception:
+                pass
         sep_nm = 100.0
         m_sep = re.search(r"(\d+(?:\.\d+)?)\s*nm\b", low)
         if m_sep:
@@ -1175,11 +1183,37 @@ class Organ103BioAutonomicNetwork:
                     radius_nm = round(r_m * 1e9, 2)
             except Exception:
                 pass
+        pressure_pa = 1e-10
+        m_p = re.search(r"(?:(\d+(?:\.\d+)?)\s*(?:x|\*)\s*)?10\s*\^\s*\(?(-?\d+)\)?\s*pa\b", low)
+        if not m_p:
+            m_p = re.search(r"(\d+(?:\.\d+)?)e(-?\d+)\s*pa\b", low)
+        if m_p:
+            try:
+                p_coeff = float(m_p.group(1)) if m_p.group(1) else 1.0
+                p_exp = int(m_p.group(2))
+                p_val = p_coeff * (10.0 ** p_exp)
+                if 1e-22 <= p_val <= 1e6:
+                    pressure_pa = p_val
+            except Exception:
+                pass
+        temp_k = 0.1
+        m_t = re.search(r"\bt\s*=\s*(\d+(?:\.\d+)?)\s*k\b", low)
+        if not m_t:
+            m_t = re.search(r"\bat\s+(\d+(?:\.\d+)?)\s*k\b", low)
+        if m_t:
+            try:
+                tv = float(m_t.group(1))
+                if 1e-4 <= tv <= 5000.0:
+                    temp_k = tv
+            except Exception:
+                pass
         return {
             "action": "decoherence_window",
             "radius_nm": radius_nm,
             "density_kg_m3": density,
             "sep_nm": sep_nm,
+            "pressure_pa": pressure_pa,
+            "temp_k": temp_k,
             "render_svg": True,
         }
 

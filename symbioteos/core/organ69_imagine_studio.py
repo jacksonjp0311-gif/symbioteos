@@ -835,11 +835,15 @@ class Organ69ImagineStudio:
         return None
 
     @staticmethod
-    def _candidate_sight_rank(sight_res: dict[str, Any] | None) -> tuple[int, int, int, int, float]:
+    def _candidate_sight_rank(
+        sight_res: dict[str, Any] | None,
+        asset: dict[str, Any] | None = None,
+    ) -> tuple[int, int, int, int, float]:
         """
-        Strict On-Prompt + Anatomy-First Ranking Tuple:
-        A render that matches the prompt (>= 0.55) AND passes anatomy + zero-text ALWAYS wins.
-        Never allows a completely off-prompt render (score < 0.55) to replace an on-prompt render!
+        Strict On-Prompt + Anatomy-First + Sharpness-Aware Ranking Tuple (v76.2):
+        A render that matches the prompt (>= 0.55) AND passes anatomy + zero-text ALWAYS wins,
+        with composite score `0.55 * sight_score + 0.45 * sharpness` breaking ties monotonically
+        so Sight-Gated Auto-Rescue never regresses visual quality.
         """
         if not isinstance(sight_res, dict) or not sight_res.get("ok"):
             return (0, 0, 0, 0, 0.0)
@@ -849,7 +853,71 @@ class Organ69ImagineStudio:
         sc = float(sight_res.get("prompt_match_score", 0.0))
         on_prompt = 1 if sc >= 0.55 else 0
         all_clean = 1 if (on_prompt and anat_ok and text_ok) else 0
-        return (all_clean, on_prompt, anat_ok, text_ok, sc)
+        if isinstance(asset, dict):
+            vc = asset.get("visual_critic") or {}
+            sh = float(vc.get("sharpness", sc))
+            comp = round(0.55 * sc + 0.45 * sh, 4)
+        else:
+            comp = round(sc, 4)
+        return (all_clean, on_prompt, anat_ok, text_ok, comp)
+
+    @staticmethod
+    def should_trigger_sight_rescue(
+        asset: dict[str, Any],
+        sight_res: dict[str, Any] | None,
+        *,
+        req: dict[str, Any] | None = None,
+    ) -> tuple[bool, str, int]:
+        """
+        v76.2 Sight-Gated Auto-Rescue Policy (strictly bounded: 0 extra cost on crisp renders!).
+        Returns `(should_rescue, reason_text, max_hops)`:
+          - Never triggers if `_is_sight_heal` or `disable_sight_rescue` is set.
+          - Anatomy/garbled-text failure: up to 2 hops (preserves existing Forensic Guard).
+          - Explicit `needs_heal` prompt mismatch: 1 retry.
+          - Soft or drifted render (`sharpness < 0.55` OR `prompt_match_score <= 0.65`): 1 retry.
+        """
+        req_d = req or {}
+        if req_d.get("_is_sight_heal") or req_d.get("disable_sight_rescue"):
+            return (False, "", 0)
+        if not isinstance(sight_res, dict) or not sight_res.get("ok"):
+            return (False, "", 0)
+        aa = sight_res.get("anatomy_audit") if isinstance(sight_res.get("anatomy_audit"), dict) else {}
+        anat_bad = bool(aa.get("used") and not aa.get("anatomy_ok", True))
+        text_bad = bool(aa.get("unwanted_garbled_text", False))
+        vc = asset.get("visual_critic") or {}
+        sh = float(vc.get("sharpness", 0.75))
+        pm = float(sight_res.get("prompt_match_score", 0.80))
+        if anat_bad:
+            return (True, f"extra-limb defect (arms={aa.get('arms_visible')}, legs={aa.get('legs_visible')})", 2)
+        if text_bad:
+            return (True, "unwanted garbled background text", 2)
+        if sight_res.get("needs_heal"):
+            return (True, f"prompt mismatch (Sight={pm:.2f}, Sh={sh:.2f})", 1)
+        if sh < 0.55 or pm <= 0.65:
+            return (True, f"soft/drifted render (Sh={sh:.2f}, Sight={pm:.2f})", 1)
+        return (False, "", 0)
+
+    @staticmethod
+    def build_rescue_prompt(
+        raw_prompt: str,
+        sight_res: dict[str, Any] | None,
+        asset: dict[str, Any],
+    ) -> str:
+        """Deterministically tighten a drifted or soft prompt for 1-retry Sight Auto-Rescue."""
+        sr = sight_res or {}
+        corr = str(sr.get("corrective_prompt") or "").strip()
+        vc = asset.get("visual_critic") or {}
+        sh = float(vc.get("sharpness", 0.75))
+        base = corr if corr else str(raw_prompt or asset.get("prompt") or "").strip()
+        add_cues: list[str] = []
+        if not corr:
+            add_cues.append("exact primary subject fidelity, unmistakable hero silhouette")
+        if sh < 0.55:
+            add_cues.append("tack-sharp micro-detail, crisp optical focus, clean edge contrast, zero blur")
+        else:
+            add_cues.append("crisp directional lighting, clean optical composition, sharp tactile surface detail")
+        joined = ", ".join(c for c in add_cues if c.lower() not in base.lower())
+        return f"{base}, {joined}" if (base and joined) else (base or joined)
 
     def _record_sight_anatomy_lesson(
         self,
@@ -1015,6 +1083,7 @@ class Organ69ImagineStudio:
                         "batch_fast_apex": True,
                         "use_director": False,  # Qwen4 + Organ 98 already directed the exact scene & lens!
                         "session_id": session_id,
+                        "_batch_ctrl": ctrl,
                     }
                     shot_asset = None
                     for ev_k, ev_p in self.stream_chat_organ(s_req, session_id=session_id):
@@ -1073,10 +1142,17 @@ class Organ69ImagineStudio:
                 vc = a.get("visual_critic") or {}
                 sg = a.get("organ70_sight") or {}
                 s_tag = f", Sight={sg.get('prompt_match_score')}" if sg.get("ok") else ""
+                rm = a.get("sight_rescue_meta") if isinstance(a.get("sight_rescue_meta"), dict) else None
+                r_tag = (
+                    f" [AUTO-RESCUED Sh {rm.get('initial_sharpness')}->{vc.get('sharpness')}, "
+                    f"Sight {rm.get('initial_sight')}->{sg.get('prompt_match_score')}]"
+                    if (rm and rm.get("kept") == "rescued")
+                    else ""
+                )
                 obs = f" | Observed: {str(sg.get('observed_scene') or '')[:110]}" if sg.get("ok") else ""
                 lines.append(
                     f"#{j} `{a.get('filename')}` ({a.get('width')}x{a.get('height')}, "
-                    f"{round(float(a.get('total_ms') or 0)/1000.0, 1)}s, Sharp={vc.get('sharpness')}, Q={vc.get('quality_score')}{s_tag}, "
+                    f"{round(float(a.get('total_ms') or 0)/1000.0, 1)}s, Sharp={vc.get('sharpness')}, Q={vc.get('quality_score')}{s_tag}{r_tag}, "
                     f"SHA:{str(a.get('sha256') or '')[:10]}){obs}"
                 )
             val = f"BATCH {len(completed_assets)}/{len(shots)} VERIFIED | {stopped_reason or 'COMPLETE'}"
@@ -1160,23 +1236,36 @@ class Organ69ImagineStudio:
                     (aa0.get("used") and not aa0.get("anatomy_ok", True))
                     or aa0.get("unwanted_garbled_text", False)
                 )
-                max_hops = 2 if is_anatomy_or_text_fail else 1
-                if sight_res.get("needs_heal") and sight_res.get("corrective_prompt") and not req.get("_is_sight_heal"):
+                do_rescue, init_reason, max_hops = self.should_trigger_sight_rescue(final_asset, sight_res, req=req)
+                batch_ctrl = req.get("_batch_ctrl") if isinstance(req.get("_batch_ctrl"), dict) else None
+                if do_rescue and max_hops >= 1:
+                    init_sh = round(float((final_asset.get("visual_critic") or {}).get("sharpness", 0.0)), 3)
+                    init_pm = round(float(sight_res.get("prompt_match_score", 0.0)), 3)
                     for hop_i in range(1, max_hops + 1):
+                        if batch_ctrl is not None and (batch_ctrl.get("cancelled") or batch_ctrl.get("skip_current")):
+                            break
                         cur_aa = best_sight.get("anatomy_audit") if isinstance(best_sight.get("anatomy_audit"), dict) else {}
                         cur_anat_bad = bool(cur_aa.get("used") and not cur_aa.get("anatomy_ok", True))
                         cur_text_bad = bool(cur_aa.get("unwanted_garbled_text", False))
+                        cur_vc = best_asset.get("visual_critic") or {}
+                        cur_sh = float(cur_vc.get("sharpness", 0.75))
+                        cur_pm = float(best_sight.get("prompt_match_score", 0.0))
                         reason_txt = (
                             f"extra-limb defect (arms={cur_aa.get('arms_visible')}, legs={cur_aa.get('legs_visible')})"
                             if cur_anat_bad
-                            else ("unwanted garbled background text" if cur_text_bad else f"prompt mismatch ({best_sight.get('prompt_match_score', 0.0):.2f})")
+                            else (
+                                "unwanted garbled background text"
+                                if cur_text_bad
+                                else (init_reason if hop_i == 1 else f"soft/drifted render (Sh={cur_sh:.2f}, Sight={cur_pm:.2f})")
+                            )
                         )
                         yield ("imagine_step", {
                             "phase": "SIGHT_HEAL",
-                            "detail": f"Organ 70 Forensic Guard caught {reason_txt}: auto-healing hop {hop_i}/{max_hops} (res_multistep, 0-skip)...",
+                            "detail": f"Organ 70 Sight Auto-Rescue caught {reason_txt}: retry {hop_i}/{max_hops} refining prompt & seed...",
                         })
                         heal_req = dict(req)
-                        corr_p = str(best_sight.get("corrective_prompt") or sight_res.get("corrective_prompt") or "")
+                        heal_req.pop("_batch_ctrl", None)
+                        corr_p = self.build_rescue_prompt(raw_prompt, best_sight, best_asset)
                         if hop_i == 2 and cur_anat_bad and not re.search(r"\b(crystal|lattice|unit\s+cell|molecule|atom|interstitial)\b", raw_prompt, re.I):
                             # Hop 2 uses pure positive 85mm close-up head-and-shoulders framing (strictly for human portraits!)
                             corr_p = (
@@ -1186,16 +1275,19 @@ class Organ69ImagineStudio:
                         heal_req["prompt"] = corr_p
                         heal_req["use_director"] = False
                         heal_req["_is_sight_heal"] = True
-                        heal_req.pop("seed", None)
+                        base_seed = int(best_asset.get("seed") or 1337)
+                        heal_req["seed"] = (base_seed + 7919 * hop_i) % 2147483647
+                        heal_req["cache_mode"] = ""
+                        heal_req["cache_option"] = ""
                         if cur_anat_bad or cur_text_bad:
                             heal_req["sampler"] = "res_multistep"
                             heal_req["scheduler"] = "bong_tangent"
-                            heal_req["cache_mode"] = ""
-                            heal_req["cache_option"] = ""
                             heal_req["steps"] = 9
                             heal_req["flow_shift"] = 3.0
                         healed_asset = None
                         for ev2 in self.imagine.generate_stream(heal_req):
+                            if batch_ctrl is not None and (batch_ctrl.get("cancelled") or batch_ctrl.get("skip_current")):
+                                break
                             ek2 = ev2.get("event")
                             if ek2 in ("phase", "progress"):
                                 yield ("imagine_step", ev2)
@@ -1205,25 +1297,44 @@ class Organ69ImagineStudio:
                                 healed_asset = ev2.get("asset")
                         if healed_asset is not None:
                             healed_sight = self._run_sight_verify(healed_asset, raw_prompt)
+                            healed_sh = round(float((healed_asset.get("visual_critic") or {}).get("sharpness", 0.0)), 3)
+                            healed_pm = round(float((healed_sight or {}).get("prompt_match_score", 0.0)), 3)
                             healed_asset["sight_healed_from"] = {
                                 "initial_filename": final_asset.get("filename"),
-                                "initial_score": sight_res.get("prompt_match_score"),
+                                "initial_score": init_pm,
+                                "initial_sharpness": init_sh,
                                 "initial_observed": sight_res.get("observed_scene"),
                                 "initial_defects": list(sight_res.get("defects") or []),
                                 "heal_hop": hop_i,
                             }
-                            if self._candidate_sight_rank(healed_sight) >= self._candidate_sight_rank(best_sight):
+                            kept_rescued = self._candidate_sight_rank(healed_sight, healed_asset) > self._candidate_sight_rank(best_sight, best_asset)
+                            rescue_meta = {
+                                "triggered_reason": reason_txt,
+                                "initial_sharpness": init_sh,
+                                "initial_sight": init_pm,
+                                "rescued_sharpness": healed_sh,
+                                "rescued_sight": healed_pm,
+                                "kept": "rescued" if kept_rescued else "initial",
+                                "hop": hop_i,
+                            }
+                            if kept_rescued:
+                                healed_asset["sight_auto_rescued"] = True
+                                healed_asset["sight_rescue_meta"] = rescue_meta
                                 best_asset = healed_asset
                                 if healed_sight is not None:
                                     best_sight = healed_sight
                                     yield ("imagine_sight", healed_sight)
-                            # Stop immediately once anatomically clean and verified!
+                            else:
+                                best_asset["sight_rescue_meta"] = rescue_meta
+                            # Stop immediately once anatomically clean, sharp (>=0.55), and on-prompt (>0.65)!
                             h_aa = (healed_sight or {}).get("anatomy_audit") if isinstance((healed_sight or {}).get("anatomy_audit"), dict) else {}
                             if (
                                 healed_sight is not None
                                 and not healed_sight.get("needs_heal")
                                 and h_aa.get("anatomy_ok", True)
                                 and not h_aa.get("unwanted_garbled_text", False)
+                                and healed_sh >= 0.55
+                                and healed_pm > 0.65
                             ):
                                 break
                     final_asset = best_asset

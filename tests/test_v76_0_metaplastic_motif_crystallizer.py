@@ -471,3 +471,47 @@ def test_v76_1_five_live_precision_fixes() -> None:
     assert '("FRAMING_ANCHOR", "GROUNDING_VERIFY")' in orch_txt
     assert "Organ69ImagineStudio.detect_natural_imagine_request(user_message)" in orch_txt
 
+
+def test_v76_2_organ69_sight_gated_1retry_auto_rescue() -> None:
+    from symbioteos.core.organ69_imagine_studio import Organ69ImagineStudio
+
+    # 1. Exact Shot #3 profile (Sh=0.475, Sight=0.65, needs_heal=False) MUST trigger 1-retry rescue!
+    shot3_asset = {"seed": 12345, "visual_critic": {"sharpness": 0.475, "quality_score": 0.731}}
+    shot3_sight = {"ok": True, "prompt_match_score": 0.65, "needs_heal": False, "anatomy_audit": {"used": True, "anatomy_ok": True}}
+    do_r, reason, hops = Organ69ImagineStudio.should_trigger_sight_rescue(shot3_asset, shot3_sight)
+    assert do_r is True and hops == 1 and "soft/drifted" in reason
+
+    # 2. Crisp Shots #1/#2 profile (Sh=0.88, Sight=0.85) MUST NOT waste GPU seconds!
+    shot1_asset = {"seed": 999, "visual_critic": {"sharpness": 0.88, "quality_score": 0.934}}
+    shot1_sight = {"ok": True, "prompt_match_score": 0.85, "needs_heal": False, "anatomy_audit": {"used": True, "anatomy_ok": True}}
+    do_r1, _, hops1 = Organ69ImagineStudio.should_trigger_sight_rescue(shot1_asset, shot1_sight)
+    assert do_r1 is False and hops1 == 0
+
+    # 3. Strict loop bound: `_is_sight_heal=True` NEVER triggers another retry
+    do_loop, _, _ = Organ69ImagineStudio.should_trigger_sight_rescue(shot3_asset, shot3_sight, req={"_is_sight_heal": True})
+    assert do_loop is False
+
+    # 4. Deterministic rescue prompt builder tightens soft/drifted prompts cleanly
+    rp = Organ69ImagineStudio.build_rescue_prompt("Lone astronaut on cracked mirror salt flat under twilight lightning", shot3_sight, shot3_asset)
+    assert "astronaut" in rp.lower()
+    assert "tack-sharp micro-detail" in rp.lower()
+    assert "exact primary subject fidelity" in rp.lower()
+
+    # 5. Monotonic composite ranking (0.55*Sight + 0.45*Sharp) keeps better candidate strictly
+    rank_init = Organ69ImagineStudio._candidate_sight_rank(shot3_sight, shot3_asset)
+    rescued_good_asset = {"visual_critic": {"sharpness": 0.86}}
+    rescued_good_sight = {"ok": True, "prompt_match_score": 0.85, "anatomy_audit": {"used": True, "anatomy_ok": True}}
+    rank_good = Organ69ImagineStudio._candidate_sight_rank(rescued_good_sight, rescued_good_asset)
+    assert rank_good > rank_init
+
+    rescued_bad_asset = {"visual_critic": {"sharpness": 0.35}}
+    rescued_bad_sight = {"ok": True, "prompt_match_score": 0.58, "anatomy_audit": {"used": True, "anatomy_ok": True}}
+    rank_bad = Organ69ImagineStudio._candidate_sight_rank(rescued_bad_sight, rescued_bad_asset)
+    assert rank_bad < rank_init
+
+    # Zero AI dashes in organ69_imagine_studio.py
+    o69_txt = (REPO_ROOT / "symbioteos" / "core" / "organ69_imagine_studio.py").read_text(encoding="utf-8")
+    assert "\u2014" not in o69_txt and "\u2013" not in o69_txt
+    assert ("&" + "mdash;") not in o69_txt and ("&" + "ndash;") not in o69_txt
+
+

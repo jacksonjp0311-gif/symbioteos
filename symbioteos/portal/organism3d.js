@@ -1763,18 +1763,42 @@ const BIO_MEMBRANE_NODES = (() => {
   return { pts, edges, vesicles };
 })();
 
+// v75.1 Zero-Reflow Canvas Metrics & CSS Pigment Cache (eliminates per-frame getBoundingClientRect / getComputedStyle thrashing!)
+const _orgMetricsCache = { cw: 0, ch: 0, left: 0, top: 0, dpr: 1, lastTs: 0, dirty: true };
+const _orgCssCache = { a: '#00f5c4', b: '#38bdf8', c: '#818cf8', theme: '', lastTs: 0 };
+const _orgLblWidthCache = new Map();
+function _invalidateOrgMetrics() { _orgMetricsCache.dirty = true; }
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', _invalidateOrgMetrics, { passive: true });
+}
+
 function drawLivingOrganism(t) {
   const canvas = document.getElementById('livingOrganismCanvas');
   if (!canvas || activeTab !== 'chat') return;
+  if (document.body.classList.contains('scidash-3doff')) return;
   const stage = document.getElementById('organismStage');
-  if (!stage || stage.offsetParent === null) return;
+  if (!stage || stage.style.display === 'none') return;
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const nowMs = performance.now();
+  const isEcoEarly = String(bioState.governorProfile || 'AC_TURBO') === 'BATTERY_ECO';
+  const maxDpr = (isStreaming || isEcoEarly) ? 1.5 : 2.0;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+  if (_orgMetricsCache.dirty || _orgMetricsCache.cw < 40 || (nowMs - _orgMetricsCache.lastTs) > 1200) {
+    const rect = canvas.getBoundingClientRect();
+    _orgMetricsCache.cw = rect.width;
+    _orgMetricsCache.ch = rect.height;
+    _orgMetricsCache.left = rect.left;
+    _orgMetricsCache.top = rect.top;
+    _orgMetricsCache.dpr = dpr;
+    _orgMetricsCache.lastTs = nowMs;
+    _orgMetricsCache.dirty = false;
+  }
+  const cw = _orgMetricsCache.cw, ch = _orgMetricsCache.ch;
   if (cw < 40 || ch < 40) return;
-  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
-    canvas.width = Math.round(cw * dpr);
-    canvas.height = Math.round(ch * dpr);
+  const targetW = Math.round(cw * dpr), targetH = Math.round(ch * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
   }
   const ctx = canvas.getContext('2d');
   ctx.save();
@@ -1796,10 +1820,17 @@ function drawLivingOrganism(t) {
     bioState.yaw += baseYaw;
   }
 
-  const cs = getComputedStyle(document.body);
-  const tgtA = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.a : ((cs.getPropertyValue('--bio-a') || '#00f5c4').trim()));
-  const tgtB = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.b : ((cs.getPropertyValue('--bio-b') || '#38bdf8').trim()));
-  const tgtC = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.c : ((cs.getPropertyValue('--bio-c') || '#818cf8').trim()));
+  if (_orgCssCache.theme !== bioState.theme || (nowMs - _orgCssCache.lastTs) > 900) {
+    const cs = getComputedStyle(document.body);
+    _orgCssCache.a = (cs.getPropertyValue('--bio-a') || '#00f5c4').trim();
+    _orgCssCache.b = (cs.getPropertyValue('--bio-b') || '#38bdf8').trim();
+    _orgCssCache.c = (cs.getPropertyValue('--bio-c') || '#818cf8').trim();
+    _orgCssCache.theme = bioState.theme;
+    _orgCssCache.lastTs = nowMs;
+  }
+  const tgtA = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.a : _orgCssCache.a);
+  const tgtB = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.b : _orgCssCache.b);
+  const tgtC = _hexToRgb((bioState.overridePigment && bioState.overridePigmentDecay > 0.05) ? bioState.overridePigment.c : _orgCssCache.c);
   if (bioState.overridePigmentDecay > 0.01) bioState.overridePigmentDecay *= 0.997;
   if (bioState.typingPulse > 0.005) bioState.typingPulse *= 0.93;
   if (bioState.nutrientIntake > 0.004) bioState.nutrientIntake *= 0.945; else bioState.nutrientIntake = 0;
@@ -2343,7 +2374,7 @@ function drawLivingOrganism(t) {
     },
   ];
   if (bioState.bioQuorumWave > 0.005) bioState.bioQuorumWave *= 0.988;
-  const cvsRect = canvas.getBoundingClientRect();
+  const cvsLeft = _orgMetricsCache.left, cvsTop = _orgMetricsCache.top;
   const coreSats = ORG_SATELLITES.filter((s) => s.shell !== 'frontier');
   const frontSats = ORG_SATELLITES.filter((s) => s.shell === 'frontier');
   let coreI = 0, frontI = 0;
@@ -2368,14 +2399,14 @@ function drawLivingOrganism(t) {
     const targetScale = restScale + pulse * 1.95 + lock * 0.85 + boundAff * 0.45;
     const curScale = (bioState.organScale[sat.id] || restScale);
     bioState.organScale[sat.id] = curScale + (targetScale - curScale) * 0.09;
-    // Dual-shell living cortex: Core organelles orbit 1.26R (+0.095t), Frontier Cortex (O70-O103) orbits 1.48R (-0.062t);
+    // Dual-shell living cortex: Core organelles orbit 1.26R (+0.095t), Frontier Cortex (O70-O104) orbits 1.48R (-0.062t);
     // Locked / bound organelles smoothly draw inward and remain docked while route stays active!
     const baseShellR = isFrontier ? 1.48 : 1.26;
     const satOrbitR = R * (baseShellR - Math.max(pulse * 0.22, lock * 0.18) - boundAff * 0.10);
     const a = (localIdx / shellCount) * Math.PI * 2 + t * (isFrontier ? -0.062 : 0.095) + (isFrontier ? 0.45 : 0.0);
     const tilt = Math.sin(localIdx * (isFrontier ? 1.42 : 1.15) + (isFrontier ? 0.7 : 0.0)) * (isFrontier ? 0.56 : 0.38);
     const p = proj(satOrbitR * Math.cos(tilt) * Math.cos(a), satOrbitR * Math.sin(tilt), satOrbitR * Math.cos(tilt) * Math.sin(a));
-    bioState.organScreenPos[sat.id] = { x: cvsRect.left + p.x, y: cvsRect.top + p.y };
+    bioState.organScreenPos[sat.id] = { x: cvsLeft + p.x, y: cvsTop + p.y };
     return { sat, idx, p, pulse, lock, boundAff, isFrontier, scale: bioState.organScale[sat.id], metab };
   });
   const satById = Object.create(null);
@@ -2397,8 +2428,9 @@ function drawLivingOrganism(t) {
   }
 
   // 8b. Persistent Living Gradient Neural/Vascular Pathways (Organ A <-> Organ B):
-  // Lines STAY in place like living pathways; gradient intensity & width ramp UP on active routes and subtly fade when unused!
+  // Lines STAY in place like living pathways; directional GPU gradients fire ONLY on hot active routes (zero GPU starvation!).
   const pwList = Object.values(bioState.bioPathways || {});
+  let _hotGradBudget = isStreaming ? 8 : 14;
   pwList.forEach((pw, eIdx) => {
     const sA = satById[pw.src];
     const sB = satById[pw.dst];
@@ -2420,38 +2452,40 @@ function drawLivingOrganism(t) {
     const mx = (sA.p.x + sB.p.x) * 0.5 + (cx - (sA.p.x + sB.p.x) * 0.5) * 0.26 + Math.sin(t * 1.9 + eIdx * 1.1) * (4 + heat * 6);
     const my = (sA.p.y + sB.p.y) * 0.5 + (cy - (sA.p.y + sB.p.y) * 0.5) * 0.26 - Math.cos(t * 1.7 + eIdx * 0.9) * (4 + heat * 6);
 
-    // True directional linear gradient along the pathway whose brightness & contrast climb with route activity!
-    const crestU = (t * (0.28 + heat * 0.65) + eIdx * 0.17) % 1.0;
-    const cLo = Math.max(0.05, crestU - 0.18);
-    const cHi = Math.min(0.95, crestU + 0.18);
-    const grad = ctx.createLinearGradient(sA.p.x, sA.p.y, sB.p.x, sB.p.y);
     const edgeAlpha = Math.min(0.96, 0.11 + w * 0.18 + heat * 0.62 + usageGain * 0.25);
     const crestAlpha = Math.min(1.0, 0.18 + w * 0.24 + heat * 0.78 + usageGain * 0.22);
-    grad.addColorStop(0.0, _hexRgba(pw.colorA, edgeAlpha * 0.85));
-    grad.addColorStop(cLo, _hexRgba(pw.colorA, edgeAlpha));
-    grad.addColorStop(crestU, heat > 0.38 ? _hexRgba('#ffffff', crestAlpha) : _hexRgba(pw.colorB, crestAlpha));
-    grad.addColorStop(cHi, _hexRgba(pw.colorB, edgeAlpha));
-    grad.addColorStop(1.0, _hexRgba(pw.colorB, edgeAlpha * 0.95));
 
-    // Soft bioluminescent outer sheath that thickens on active locked routes and thins softly at rest
-    if (heat > 0.24) {
-      const auraGrad = ctx.createLinearGradient(sA.p.x, sA.p.y, sB.p.x, sB.p.y);
-      auraGrad.addColorStop(0.0, _hexRgba(pw.colorA, heat * 0.24));
-      auraGrad.addColorStop(0.5, _hexRgba(pw.colorC || '#00ff9d', heat * 0.34));
-      auraGrad.addColorStop(1.0, _hexRgba(pw.colorB, heat * 0.28));
+    // Soft bioluminescent outer sheath on hot active routes (lightweight solid stroke -> zero extra gradient allocation!)
+    if (heat > 0.26) {
       ctx.beginPath();
       ctx.moveTo(sA.p.x, sA.p.y);
       ctx.quadraticCurveTo(mx, my, sB.p.x, sB.p.y);
-      ctx.strokeStyle = auraGrad;
-      ctx.lineWidth = 2.6 + heat * 5.8 + usageGain * 3.0;
+      ctx.strokeStyle = _hexRgba(pw.colorC || pw.colorB, heat * 0.25);
+      ctx.lineWidth = 2.4 + heat * 5.2 + usageGain * 2.6;
       ctx.stroke();
     }
 
-    // Core gradient axon (always present, smoothly intensifying with heat & usage!)
+    // Core axon: true directional linear gradient on active routes (within GPU budget), clean solid trace at rest!
+    let axonStroke;
+    if (heat > 0.34 && _hotGradBudget > 0) {
+      _hotGradBudget -= 1;
+      const crestU = (t * (0.28 + heat * 0.65) + eIdx * 0.17) % 1.0;
+      const cLo = Math.max(0.05, crestU - 0.18);
+      const cHi = Math.min(0.95, crestU + 0.18);
+      const grad = ctx.createLinearGradient(sA.p.x, sA.p.y, sB.p.x, sB.p.y);
+      grad.addColorStop(0.0, _hexRgba(pw.colorA, edgeAlpha * 0.85));
+      grad.addColorStop(cLo, _hexRgba(pw.colorA, edgeAlpha));
+      grad.addColorStop(crestU, heat > 0.42 ? _hexRgba('#ffffff', crestAlpha) : _hexRgba(pw.colorB, crestAlpha));
+      grad.addColorStop(cHi, _hexRgba(pw.colorB, edgeAlpha));
+      grad.addColorStop(1.0, _hexRgba(pw.colorB, edgeAlpha * 0.95));
+      axonStroke = grad;
+    } else {
+      axonStroke = _hexRgba(heat > 0.22 ? pw.colorB : pw.colorA, edgeAlpha);
+    }
     ctx.beginPath();
     ctx.moveTo(sA.p.x, sA.p.y);
     ctx.quadraticCurveTo(mx, my, sB.p.x, sB.p.y);
-    ctx.strokeStyle = grad;
+    ctx.strokeStyle = axonStroke;
     ctx.lineWidth = 0.65 + w * 0.95 + heat * 2.15 + usageGain * 1.1;
     ctx.stroke();
 
@@ -2468,7 +2502,7 @@ function drawLivingOrganism(t) {
       }
     }
 
-    // Advance & render discrete traveling action-potential signals + short comet tail along the pathway
+    // Advance & render discrete traveling action-potential signals + short comet tail (zero per-bead gradient alloc!)
     for (let k = pw.signals.length - 1; k >= 0; k--) {
       const sig = pw.signals[k];
       sig.prog += sig.speed;
@@ -2477,15 +2511,11 @@ function drawLivingOrganism(t) {
       const u = sig.prog, iu = 1.0 - u;
       const px = iu * iu * sA.p.x + 2 * iu * u * mx + u * u * sB.p.x;
       const py = iu * iu * sA.p.y + 2 * iu * u * my + u * u * sB.p.y;
-      // Short glowing trail behind signal bead
       const ut = Math.max(0, u - 0.07), iut = 1.0 - ut;
       const tx = iut * iut * sA.p.x + 2 * iut * ut * mx + ut * ut * sB.p.x;
       const ty = iut * iut * sA.p.y + 2 * iut * ut * my + ut * ut * sB.p.y;
-      const tGrad = ctx.createLinearGradient(tx, ty, px, py);
-      tGrad.addColorStop(0.0, _hexRgba(pw.colorB, 0.0));
-      tGrad.addColorStop(1.0, _hexRgba(sig.color, 0.92));
       ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py);
-      ctx.strokeStyle = tGrad; ctx.lineWidth = Math.max(1.4, sig.size * 0.95); ctx.stroke();
+      ctx.strokeStyle = _hexRgba(sig.color, 0.65); ctx.lineWidth = Math.max(1.4, sig.size * 0.9); ctx.stroke();
 
       ctx.beginPath();
       ctx.arc(px, py, Math.max(1.4, sig.size), 0, Math.PI * 2);
@@ -2501,7 +2531,12 @@ function drawLivingOrganism(t) {
       ctx.globalAlpha = Math.min(0.95, pw.cytokineAlpha);
       ctx.font = 'bold 9px ui-monospace, Consolas, monospace';
       ctx.textAlign = 'center';
-      const tw = ctx.measureText(pw.cytokine).width + 10;
+      let tw = _orgLblWidthCache.get('cy:' + pw.cytokine);
+      if (tw == null) {
+        tw = ctx.measureText(pw.cytokine).width + 10;
+        if (_orgLblWidthCache.size > 180) _orgLblWidthCache.clear();
+        _orgLblWidthCache.set('cy:' + pw.cytokine, tw);
+      }
       ctx.fillStyle = 'rgba(7,16,30,0.78)';
       ctx.fillRect(lx - tw * 0.5, ly - 9.5, tw, 12.5);
       ctx.fillStyle = pw.colorB;
@@ -2510,6 +2545,7 @@ function drawLivingOrganism(t) {
     }
   });
 
+  let _umbGradBudget = isStreaming ? 6 : 12;
   satPoints.forEach(({ sat, idx, p, pulse, lock, scale, metab }) => {
     const pig = ORGAN_PIGMENTS[sat.kind] || ORGAN_PIGMENTS.math;
     const baseRad = (bioState.mode === 'organs' ? 5.2 : 3.5) * p.s;
@@ -2526,14 +2562,21 @@ function drawLivingOrganism(t) {
     });
 
     if (activeLevel > 0.12) {
-      // Persistent Gradient Umbilical Pathway: stays locked to Soma, brightens & widens on active routes, gently fades at rest!
-      const uGrad = ctx.createLinearGradient(p.x, p.y, cx, cy);
-      const uCrest = (t * (0.45 + activeLevel * 0.75) + idx * 0.13) % 1.0;
-      uGrad.addColorStop(0.0, _hexRgba(pig.a, 0.16 + activeLevel * 0.78));
-      uGrad.addColorStop(Math.max(0.05, uCrest - 0.16), _hexRgba(pig.b, 0.14 + activeLevel * 0.62));
-      uGrad.addColorStop(uCrest, _hexRgba('#ffffff', 0.22 + activeLevel * 0.76));
-      uGrad.addColorStop(Math.min(0.95, uCrest + 0.16), _hexRgba(pig.a, 0.12 + activeLevel * 0.56));
-      uGrad.addColorStop(1.0, _hexRgba(colA, 0.10 + activeLevel * 0.48));
+      // Persistent Gradient Umbilical Pathway: full gradient on hot locked routes, lightweight solid trace at rest!
+      let uStroke;
+      if (activeLevel > 0.38 && _umbGradBudget > 0) {
+        _umbGradBudget -= 1;
+        const uGrad = ctx.createLinearGradient(p.x, p.y, cx, cy);
+        const uCrest = (t * (0.45 + activeLevel * 0.75) + idx * 0.13) % 1.0;
+        uGrad.addColorStop(0.0, _hexRgba(pig.a, 0.16 + activeLevel * 0.78));
+        uGrad.addColorStop(Math.max(0.05, uCrest - 0.16), _hexRgba(pig.b, 0.14 + activeLevel * 0.62));
+        uGrad.addColorStop(uCrest, _hexRgba('#ffffff', 0.22 + activeLevel * 0.76));
+        uGrad.addColorStop(Math.min(0.95, uCrest + 0.16), _hexRgba(pig.a, 0.12 + activeLevel * 0.56));
+        uGrad.addColorStop(1.0, _hexRgba(colA, 0.10 + activeLevel * 0.48));
+        uStroke = uGrad;
+      } else {
+        uStroke = _hexRgba(pig.a, 0.14 + activeLevel * 0.65);
+      }
 
       const waveOff0 = Math.sin(t * 4.5 + idx) * (6 + activeLevel * 7);
       const bx0 = (p.x + cx) * 0.5 + waveOff0;
@@ -2553,7 +2596,7 @@ function drawLivingOrganism(t) {
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.quadraticCurveTo(bx0, by0, cx, cy);
-      ctx.strokeStyle = uGrad;
+      ctx.strokeStyle = uStroke;
       ctx.lineWidth = 0.75 + activeLevel * 2.25;
       ctx.stroke();
 
@@ -2568,13 +2611,10 @@ function drawLivingOrganism(t) {
           ctx.lineWidth = 0.65 + activeLevel * 0.85;
           ctx.stroke();
         }
-        // Subtle gradient bridge to Mamba CPU Sentinel
-        const mGrad = ctx.createLinearGradient(p.x, p.y, mProj.x, mProj.y);
-        mGrad.addColorStop(0.0, _hexRgba(pig.c, activeLevel * 0.52));
-        mGrad.addColorStop(1.0, _hexRgba(colB, activeLevel * 0.26));
+        // Subtle bridge to Mamba CPU Sentinel (lightweight stroke -> zero extra gradient!)
         ctx.beginPath(); ctx.moveTo(p.x, p.y);
         ctx.quadraticCurveTo((p.x + mProj.x) * 0.5, (p.y + mProj.y) * 0.5, mProj.x, mProj.y);
-        ctx.strokeStyle = mGrad; ctx.lineWidth = 0.55 + activeLevel * 0.95; ctx.stroke();
+        ctx.strokeStyle = _hexRgba(pig.c, activeLevel * 0.42); ctx.lineWidth = 0.55 + activeLevel * 0.95; ctx.stroke();
       }
 
       // Traveling signal impulses gliding along the locked umbilical line
@@ -2589,14 +2629,12 @@ function drawLivingOrganism(t) {
         ctx.fill();
       }
 
-      // Persistent orbital lock halo around locked organelle (subtly breathing as lock holds)
-      const oGrad = ctx.createRadialGradient(p.x, p.y, rad * 0.25, p.x, p.y, rad * (1.8 + activeLevel * 1.2));
-      oGrad.addColorStop(0, _hexRgba('#ffffff', activeLevel * 0.72));
-      oGrad.addColorStop(0.40, _hexRgba(pig.a, activeLevel * 0.58));
-      oGrad.addColorStop(0.78, _hexRgba(pig.b, activeLevel * 0.18));
-      oGrad.addColorStop(1, 'transparent');
-      ctx.fillStyle = oGrad;
-      ctx.beginPath(); ctx.arc(p.x, p.y, rad * (1.8 + activeLevel * 1.2), 0, Math.PI * 2); ctx.fill();
+      // Persistent orbital lock halo around locked organelle (2 concentric soft discs -> zero radial gradient overhead!)
+      const haloR = rad * (1.8 + activeLevel * 1.1);
+      ctx.beginPath(); ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
+      ctx.fillStyle = _hexRgba(pig.a, activeLevel * 0.24); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, haloR * 0.52, 0, Math.PI * 2);
+      ctx.fillStyle = _hexRgba('#ffffff', activeLevel * 0.36); ctx.fill();
 
       // Active lock ring around the organelle
       ctx.beginPath();
@@ -2610,11 +2648,18 @@ function drawLivingOrganism(t) {
 
     const distFromCenter = Math.hypot(p.x - cx, p.y - cy);
     if (activeLevel > 0.22 || isHov || (bioState.mode === 'organs' && p.z < 12 && distFromCenter > R * 0.48)) {
-      ctx.font = (activeLevel > 0.35 || isHov) ? 'bold 10.5px ui-monospace, Consolas, monospace' : '9.5px ui-monospace, Consolas, monospace';
+      const isBold = activeLevel > 0.35 || isHov;
+      ctx.font = isBold ? 'bold 10.5px ui-monospace, Consolas, monospace' : '9.5px ui-monospace, Consolas, monospace';
       ctx.fillStyle = (activeLevel > 0.30 || isHov) ? '#ffffff' : '#dbeafecc';
       ctx.textAlign = 'center';
       const lblTxt = activeLevel > 0.45 ? `${sat.short} [${pig.label}]` : sat.short;
-      const lblW = ctx.measureText(lblTxt).width;
+      const cacheKey = (isBold ? 'B:' : 'N:') + lblTxt;
+      let lblW = _orgLblWidthCache.get(cacheKey);
+      if (lblW == null) {
+        lblW = ctx.measureText(lblTxt).width;
+        if (_orgLblWidthCache.size > 180) _orgLblWidthCache.clear();
+        _orgLblWidthCache.set(cacheKey, lblW);
+      }
       const lx = Math.max(lblW * 0.5 + 8, Math.min(cw - lblW * 0.5 - 8, p.x));
       const ly = Math.max(18, Math.min(ch - 14, p.y - rad * 1.45 - 6));
       ctx.fillText(lblTxt, lx, ly);

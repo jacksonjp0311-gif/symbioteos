@@ -387,7 +387,7 @@ class Organ103BioAutonomicNetwork:
     QUORUM_LOCAL_THRESH: float = 0.42
     QUORUM_IGNITION_THRESH: float = 0.68
     MAX_REFLEX_DEPTH: int = 2
-    MAX_REFLEX_CALLS_PER_HOP: int = 2
+    MAX_REFLEX_CALLS_PER_HOP: int = 3
     MAX_REFLEX_BUDGET_MS: float = 250.0
 
     def __init__(
@@ -837,6 +837,21 @@ class Organ103BioAutonomicNetwork:
             ):
                 cytokines.append("SIMPSON_PARADOX_DETECTED")
 
+        # 10. v75.1 Explicit modular congruence claim in prompt -> Hop-0 exact Organ 102 prove_modular reflex!
+        if re.search(
+            r"\b\d+(?:\s*(?:\^|\*\*)\s*\d+)?\s*mod(?:ulo)?\s*\d+\s*(?:=|==|\u2261)\s*-?\d+\b",
+            str(user_message or ""),
+            re.I,
+        ):
+            cytokines.append("MODULAR_CONGRUENCE_CLAIM")
+
+        # 11. v75.1 Ionized Paul-trap inverse RF voltage requested alongside neutral/forensic audit -> Hop-0 Organ 89 invert_trap reflex!
+        if (
+            ("NEUTRAL_PAUL_TRAP" in cytokines or "paul" in prompt_low)
+            and any(k in prompt_low for k in ("rf voltage", "v_rf", "q = 0.", "q=0.", "singly ionized", "if ionized", "exact voltage"))
+        ):
+            cytokines.append("PAUL_TRAP_INVERSE_VRF")
+
         # Deduplicate preserving order
         seen: set[str] = set()
         out: list[str] = []
@@ -866,16 +881,21 @@ class Organ103BioAutonomicNetwork:
         fired.add(src_organ)
         planned: list[dict[str, Any]] = []
 
-        def _add(dst: str, cytokine: str, payload: str, rationale: str) -> None:
+        def _add(dst: str, cytokine: str, payload: str, rationale: str, *, action_tag: str = "") -> None:
             if dst not in READONLY_REFLEX_ORGANS:
                 return
-            if dst in fired or any(p["dst_organ"] == dst for p in planned):
+            key_check = f"{dst}::{action_tag}" if action_tag else dst
+            # Honor strict organ-level refractory lock for any organ in already_executed / src_organ!
+            if dst in fired or key_check in fired:
+                return
+            if any((f"{p['dst_organ']}::{p.get('action_tag', '')}" if p.get("action_tag") else p["dst_organ"]) == key_check for p in planned):
                 return
             if len(planned) >= self.MAX_REFLEX_CALLS_PER_HOP:
                 return
             planned.append({
                 "src_organ": src_organ,
                 "dst_organ": dst,
+                "action_tag": action_tag,
                 "cytokine": cytokine,
                 "payload": payload,
                 "rationale": rationale,
@@ -889,6 +909,37 @@ class Organ103BioAutonomicNetwork:
                 "NEUTRAL_PAUL_TRAP",
                 json.dumps({"action": "prove_physics_domain", "preset": "paul_trap_neutral"}),
                 "Certify neutral-particle Paul trap impossibility (z=0 => q=0) via Z3 SMT.",
+                action_tag="paul_trap_neutral",
+            )
+
+        # Reflex Rule 1b (v75.1): Explicit modular congruence claim -> Hop-0 Organ 102 prove_modular!
+        if "MODULAR_CONGRUENCE_CLAIM" in cytokines:
+            _m_mod = re.search(
+                r"\b(\d+(?:\s*(?:\^|\*\*)\s*\d+)?)\s*mod(?:ulo)?\s*(\d+)\s*(?:=|==|\u2261)\s*(-?\d+)\b",
+                str(user_message or ""),
+                re.I,
+            )
+            if _m_mod:
+                _lhs = _m_mod.group(1).strip()
+                _mod = int(_m_mod.group(2))
+                _rhs = int(_m_mod.group(3))
+                _add(
+                    "Organ102_FormalProofKernel",
+                    "MODULAR_CONGRUENCE_CLAIM",
+                    json.dumps({"action": "prove_modular", "lhs_expr": _lhs, "modulus": _mod, "rhs_val": _rhs}),
+                    f"Certify exact modular congruence {_lhs} mod {_mod} ?= {_rhs} via Organ 102.",
+                    action_tag="prove_modular",
+                )
+
+        # Reflex Rule 1c (v75.1): Ionized Paul-trap inverse V_RF requested -> Hop-0 Organ 89 invert_trap!
+        if "PAUL_TRAP_INVERSE_VRF" in cytokines:
+            _pt_params = self._infer_paul_trap_params(user_message)
+            _add(
+                "Organ89_InverseDesignLab",
+                "PAUL_TRAP_INVERSE_VRF",
+                json.dumps(_pt_params),
+                f"Compute exact ionized Paul-trap V_RF for m={_pt_params['mass_amu']} Da, f={_pt_params['rf_freq_mhz']} MHz, r0={_pt_params['r0_mm']} mm, q={_pt_params['target_q']}.",
+                action_tag="invert_trap",
             )
 
         # Reflex Rule 2: Unstable optical cavity -> Z3 cavity stability theorem + Organ 89 inverse L fix!
@@ -1004,9 +1055,17 @@ class Organ103BioAutonomicNetwork:
                 if (time.perf_counter() - t_start) * 1000.0 >= budget_ms:
                     break
                 dst = plan["dst_organ"]
-                if dst in executed or dst not in READONLY_REFLEX_ORGANS:
+                act_tag = str(plan.get("action_tag") or "")
+                exec_key = f"{dst}::{act_tag}" if act_tag else dst
+                if dst not in READONLY_REFLEX_ORGANS:
                     continue
-                executed.add(dst)
+                if dst in executed or exec_key in executed:
+                    continue
+                # Mark exact action key immediately so sibling plans in this depth can run distinct actions on dst,
+                # while external already_executed locks remain strictly enforced!
+                executed.add(exec_key)
+                if not act_tag:
+                    executed.add(dst)
                 t_call = time.perf_counter()
                 try:
                     child_res = dispatch_fn(dst, plan["payload"])
@@ -1044,6 +1103,49 @@ class Organ103BioAutonomicNetwork:
                 if child_res.get("verifier_status") == "EXACT_VERIFIED" and plan["depth"] < self.MAX_REFLEX_DEPTH:
                     queue.append((dst, child_res, plan["depth"]))
         return arcs_done
+
+    @staticmethod
+    def _infer_paul_trap_params(user_message: str) -> dict[str, Any]:
+        """Extract exact isotope mass (Da), RF frequency (MHz), r0 (mm), and target Mathieu q from prompt."""
+        low = str(user_message or "").lower()
+        # Exact IUPAC monoisotopic masses for common lab/preprint trap species
+        iso_masses = (
+            ("13c2", 26.006710),
+            ("12c2", 24.000000),
+            ("15n4", 60.000436),
+            ("14n4", 56.012296),
+            ("15n2", 30.000218),
+            ("14n2", 28.006148),
+            ("18o2", 35.998322),
+            ("16o2", 31.989829),
+        )
+        mass_amu = 0.0
+        for tok, mval in iso_masses:
+            if tok in low:
+                mass_amu = mval
+                break
+        if mass_amu <= 0.0:
+            m_mass = re.search(r"\b(\d+(?:\.\d+)?)\s*(?:da|amu|u)\b", low)
+            mass_amu = float(m_mass.group(1)) if m_mass else 60.000436
+
+        m_f = re.search(r"(\d+(?:\.\d+)?)\s*mhz\b", low)
+        rf_mhz = float(m_f.group(1)) if m_f else 20.0
+
+        m_r0 = re.search(r"r0\s*[=:]?\s*(\d+(?:\.\d+)?)\s*mm\b", low)
+        r0_mm = float(m_r0.group(1)) if m_r0 else 3.0
+
+        m_q = re.search(r"\bq\s*[=:]?\s*(0\.\d+)\b", low)
+        target_q = float(m_q.group(1)) if m_q else 0.45
+
+        return {
+            "action": "invert_trap",
+            "charge_e": 1,
+            "mass_amu": round(mass_amu, 6),
+            "rf_freq_mhz": rf_mhz,
+            "r0_mm": r0_mm,
+            "target_q": target_q,
+            "render_svg": False,
+        }
 
     @staticmethod
     def _infer_diosi_penrose_params(user_message: str) -> dict[str, Any]:

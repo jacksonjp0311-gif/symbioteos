@@ -238,7 +238,7 @@ _PRIME_RE = re.compile(
 )
 
 _MOD_EQ_RE = re.compile(
-    r"(?<![A-Za-z0-9_,])(\d+(?:,\d{3})*(?:\s*[\*\+\-\u00d7\u00b7\u22c5]\s*\d+(?:,\d{3})*){0,3})\s*(?:mod|modulo)\s*(\d+(?:,\d{3})*)\s*(?:=|==|\u2261)\s*(-?\d+(?:,\d{3})*)\b",
+    r"(?<![A-Za-z0-9_,\^\*])(\d+(?:,\d{3})*(?:\s*(?:\*\*|[\^\*\+\-\u00d7\u00b7\u22c5])\s*\d+(?:,\d{3})*){0,4})\s*(?:mod|modulo)\s*(\d+(?:,\d{3})*)\s*(?:=|==|\u2261)\s*(-?\d+(?:,\d{3})*)\b",
     re.I,
 )
 
@@ -444,10 +444,19 @@ class ProseClaimVerifier:
             if not ok:
                 contradictions.append(rec)
 
-        # 3. Modular congruence checks
+        # 3. Modular congruence checks (v75.1: supports a^b mod m and skips quoted/refuted preprint claims!)
         for m in _MOD_EQ_RE.finditer(txt):
             if len(checked) >= max_claims:
                 break
+            # Skip quoted or explicitly refuted preprint claims (e.g. CLAIM 2b: "3^12 mod 19 = 7" ... FATAL / false / not 7)
+            ctx_pre = txt[max(0, m.start() - 56) : m.start()].lower()
+            ctx_post = txt[m.end() : min(len(txt), m.end() + 72)].lower()
+            if (
+                '"' in ctx_pre[-6:]
+                or any(w in ctx_pre for w in ("claim", "claimed", "preprint", "citing", "checksum with", "sealed their"))
+                or any(w in ctx_post for w in ("fatal", "false", "impossible", "wrong", "incorrect", "not ", "error", "refut", "fail"))
+            ):
+                continue
             lhs_val = _safe_eval_exact_expr(m.group(1))
             mod_m = int(m.group(2).replace(",", ""))
             rhs_val = int(m.group(3).replace(",", ""))
@@ -465,9 +474,9 @@ class ProseClaimVerifier:
                 "claim": m.group(0),
                 "ok": ok,
                 "detail": (
-                    f"Verified {lhs_val.numerator} mod {mod_m} = {actual_rem}."
+                    f"Verified {m.group(1).strip()} mod {mod_m} = {actual_rem}."
                     if ok
-                    else f"Claimed {m.group(0)}, but exact remainder is {lhs_val.numerator} mod {mod_m} = {actual_rem}."
+                    else f"Claimed {m.group(0)}, but exact remainder is {m.group(1).strip()} mod {mod_m} = {actual_rem}."
                 ),
             }
             checked.append(rec)
@@ -917,12 +926,19 @@ class ProseClaimVerifier:
             checked.append(rec_exp)
             contradictions.append(rec_exp)
 
-        # 11b. Wien blackbody peak vs temperature consistency (catches 501 nm solar default attributed to 300 K!)
+        # 11b. Wien blackbody peak vs temperature consistency (v75.1: skips refuted/quoted preprint claims & conditional solar note!)
         for m_wien in re.finditer(
             r"wien\s+peak[^.\n]{0,45}?(?:at|of|=|is)?\s*(\d+(?:\.\d+)?)\s*(nm|um|\u00b5m|mm)[^.\n]{0,50}?(?:corresponds?\s+to|at|for)\s*(\d+(?:\.\d+)?)\s*K\b",
             txt,
             re.I,
         ):
+            w_pre = txt[max(0, m_wien.start() - 48) : m_wien.start()].lower()
+            w_post = txt[m_wien.end() : min(len(txt), m_wien.end() + 72)].lower()
+            if (
+                any(w in w_pre for w in ("claim", "claimed", "citing", "preprint", "reported"))
+                or any(w in w_post for w in ("fatal", "impossible", "false", "wrong", "incorrect", "off by", "error", "correct peak", "should be", "violat"))
+            ):
+                continue
             lam_v = float(m_wien.group(1))
             unit = m_wien.group(2).lower()
             temp_k = float(m_wien.group(3))
@@ -933,13 +949,14 @@ class ProseClaimVerifier:
                 rel_err = abs(lam_m - true_m) / max(true_m, 1e-18)
                 if rel_err > 0.25:
                     true_disp = f"{true_m * 1e9:.1f} nm" if true_m < 1e-6 else (f"{true_m * 1e6:.2f} um" if true_m < 1e-3 else f"{true_m * 1e3:.2f} mm")
+                    solar_note = " (note: 501.5 nm corresponds to 5778 K sunlight, not 300 K)" if (unit == "nm" and 480.0 <= lam_v <= 525.0) else ""
                     rec_w = {
                         "kind": "EXPONENT_OR_DEFAULT_DRIFT",
                         "claim": m_wien.group(0)[:110],
                         "ok": False,
                         "detail": (
                             f"Wien displacement law mismatch: claimed {lam_v:g} {unit} at {temp_k:g} K, "
-                            f"but exact Wien peak at {temp_k:g} K is {true_disp} (note: 501.5 nm corresponds to 5778 K sunlight, not 300 K)."
+                            f"but exact Wien peak at {temp_k:g} K is {true_disp}{solar_note}."
                         ),
                     }
                     checked.append(rec_w)

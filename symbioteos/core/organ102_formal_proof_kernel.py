@@ -31,6 +31,7 @@ import ast
 import hashlib
 import json
 import math
+import re
 import shutil
 import time
 from typing import Any
@@ -505,10 +506,49 @@ class Organ102FormalProofKernel:
                 title=str(payload.get("title") or ""),
             )
         if action == "prove_modular":
+            raw_lhs = (
+                payload.get("lhs_expr")
+                or payload.get("expr")
+                or payload.get("expression")
+                or payload.get("lhs")
+                or payload.get("formula")
+                or payload.get("statement")
+                or payload.get("claim")
+            )
+            raw_mod = (
+                payload.get("modulus")
+                if payload.get("modulus") is not None
+                else (payload.get("mod") if payload.get("mod") is not None else payload.get("m"))
+            )
+            raw_rhs = None
+            for _rk in ("rhs_val", "rhs", "claimed_residue", "claimed", "expected", "remainder", "target"):
+                if payload.get(_rk) is not None:
+                    raw_rhs = payload.get(_rk)
+                    break
+            if raw_lhs is None and payload.get("base") is not None:
+                _exp = payload.get("exp") if payload.get("exp") is not None else payload.get("exponent", 1)
+                raw_lhs = f"{payload['base']}^{_exp}"
+            if isinstance(raw_lhs, str):
+                # Support inline congruence strings like "3^12 mod 19 = 7" or "2^10 mod 17"
+                _m_inl = re.search(
+                    r"(.+?)\s*(?:mod(?:ulo)?|%)\s*(\d+)(?:\s*(?:=|==|\u2261)\s*(-?\d+))?",
+                    raw_lhs.strip(),
+                    re.I,
+                )
+                if _m_inl:
+                    raw_lhs = _m_inl.group(1).strip()
+                    if raw_mod is None:
+                        raw_mod = int(_m_inl.group(2))
+                    if raw_rhs is None and _m_inl.group(3) is not None:
+                        raw_rhs = int(_m_inl.group(3))
+            if raw_lhs is None or not str(raw_lhs).strip():
+                raise ValueError("prove_modular requires 'lhs_expr' (or 'expression' / 'base'+'exp'), 'modulus', and 'rhs_val'")
+            if raw_mod is None:
+                raise ValueError("prove_modular requires positive integer 'modulus'")
             return self.prove_modular(
-                lhs_expr=str(payload.get("lhs_expr") or "0"),
-                rhs_val=int(payload.get("rhs_val", 0)),
-                modulus=int(payload.get("modulus", 2)),
+                lhs_expr=str(raw_lhs).strip(),
+                rhs_val=int(raw_rhs if raw_rhs is not None else 0),
+                modulus=int(raw_mod),
                 check_quadratic_residue=(
                     int(payload["check_quadratic_residue"])
                     if payload.get("check_quadratic_residue") is not None

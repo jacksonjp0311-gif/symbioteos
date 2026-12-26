@@ -223,14 +223,21 @@ if (constCanvas) {
     }
   });
 }
+const _auraCssCache = { a: '#38bdf8', b: '#a78bfa', lastTs: 0 };
 function drawAura(canvas, t) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, rBase = w * 0.34;
   ctx.clearRect(0, 0, w, h);
-  const cs = getComputedStyle(document.documentElement);
-  const colA = auraState.mode === 'RED' ? '#ef4444' : (auraState.mode === 'YELLOW' ? '#f59e0b' : cs.getPropertyValue('--ring-a').trim() || '#38bdf8');
-  const colB = auraState.mode === 'RED' ? '#fb7185' : (auraState.mode === 'YELLOW' ? '#a78bfa' : cs.getPropertyValue('--ring-b').trim() || '#a78bfa');
+  const nowMs = performance.now();
+  if ((nowMs - _auraCssCache.lastTs) > 1200) {
+    const cs = getComputedStyle(document.documentElement);
+    _auraCssCache.a = cs.getPropertyValue('--ring-a').trim() || '#38bdf8';
+    _auraCssCache.b = cs.getPropertyValue('--ring-b').trim() || '#a78bfa';
+    _auraCssCache.lastTs = nowMs;
+  }
+  const colA = auraState.mode === 'RED' ? '#ef4444' : (auraState.mode === 'YELLOW' ? '#f59e0b' : _auraCssCache.a);
+  const colB = auraState.mode === 'RED' ? '#fb7185' : (auraState.mode === 'YELLOW' ? '#a78bfa' : _auraCssCache.b);
 
   // Core soft glow
   const grd = ctx.createRadialGradient(cx, cy, 2, cx, cy, rBase * 1.25);
@@ -274,10 +281,14 @@ let _auraLoopStarted = false;
 let _lastAuraFrameMs = 0;
 function animateAuras(ts) {
   if (!document.hidden) {
-    const lowPowerPace = typeof bioState !== 'undefined' && (
-      bioState.governorProfile === 'BATTERY_ECO' || bioState.humanState === 'AMBIENT_IDLE'
-    ) && !isStreaming;
-    if (!lowPowerPace || (ts - _lastAuraFrameMs) >= 32) {
+    // v75.1 Zero-Lag Unified GPU Pacer: yield Radeon 8060S command queue during active streaming (especially on BATTERY_ECO)
+    // instead of running uncapped 60-120 FPS Canvas2D while llama-server is decoding Qwen4-35B!
+    const isEco = typeof bioState !== 'undefined' && bioState.governorProfile === 'BATTERY_ECO';
+    const isIdle = typeof bioState !== 'undefined' && bioState.humanState === 'AMBIENT_IDLE';
+    const minIntervalMs = isStreaming
+      ? (isEco ? 55 : 40)
+      : ((isEco || isIdle) ? 36 : 16);
+    if ((ts - _lastAuraFrameMs) >= minIntervalMs) {
       _lastAuraFrameMs = ts;
       const sec = ts * 0.001;
       if (window.OrganismEventBus && typeof window.OrganismEventBus.drainFrame === 'function') {
@@ -1123,10 +1134,18 @@ function spawnNutrientParticles(direction, count, charCount) {
 }
 window.__spawnNutrientWave = spawnNutrientParticles;
 
-function _stepNutrientFlow() {
+let _lastNutrientFrameMs = 0;
+let _cachedOrgCenter = { cx: 0, cy: 0, ts: 0 };
+function _stepNutrientFlow(ts) {
   const cvs = document.getElementById('nutrientFlowCanvas');
   if (!cvs) { nutrientRafId = null; return; }
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const nowMs = typeof ts === 'number' ? ts : performance.now();
+  if (isStreaming && (nowMs - _lastNutrientFrameMs) < 34) {
+    nutrientRafId = requestAnimationFrame(_stepNutrientFlow);
+    return;
+  }
+  _lastNutrientFrameMs = nowMs;
+  const dpr = Math.min(isStreaming ? 1.5 : 2, window.devicePixelRatio || 1);
   const w = window.innerWidth;
   const h = window.innerHeight;
   if (cvs.width !== Math.floor(w * dpr) || cvs.height !== Math.floor(h * dpr)) {
@@ -1139,12 +1158,17 @@ function _stepNutrientFlow() {
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
 
-  const orgEl = document.getElementById('livingOrganismCanvas');
-  const orgRect = orgEl && orgEl.offsetParent !== null ? orgEl.getBoundingClientRect() : null;
-  const orgCx = orgRect ? (orgRect.left + orgRect.width * 0.5) : (w * 0.72);
-  const orgCy = orgRect ? (orgRect.top + orgRect.height * 0.48) : (h * 0.48);
+  if ((nowMs - _cachedOrgCenter.ts) > 900 || !_cachedOrgCenter.cx) {
+    const orgEl = document.getElementById('livingOrganismCanvas');
+    const orgRect = orgEl && !document.body.classList.contains('scidash-3doff') ? orgEl.getBoundingClientRect() : null;
+    _cachedOrgCenter.cx = (orgRect && orgRect.width > 40) ? (orgRect.left + orgRect.width * 0.5) : (w * 0.72);
+    _cachedOrgCenter.cy = (orgRect && orgRect.height > 40) ? (orgRect.top + orgRect.height * 0.48) : (h * 0.48);
+    _cachedOrgCenter.ts = nowMs;
+  }
+  const orgCx = _cachedOrgCenter.cx;
+  const orgCy = _cachedOrgCenter.cy;
 
-  // Alienware Stage 2 Synaptic Energy Tethers arching from 3D Organism into live Tool Spine
+  // Alienware Stage 2 Synaptic Energy Tethers arching from 3D Organism into live Tool Spine (zero shadowBlur GPU stall!)
   for (let ti = synapticTethers.length - 1; ti >= 0; ti--) {
     const th = synapticTethers[ti];
     th.life -= 0.016;
@@ -1156,22 +1180,21 @@ function _stepNutrientFlow() {
     ctx.beginPath();
     ctx.moveTo(th.sx, th.sy);
     ctx.quadraticCurveTo(th.cx, th.cy, th.ex, th.ey);
-    ctx.strokeStyle = `rgba(${tr}, ${tg}, ${tb}, ${(al * 0.34).toFixed(3)})`;
-    ctx.lineWidth = 2.0;
-    ctx.shadowColor = `rgba(${tr}, ${tg}, ${tb}, ${(al * 0.85).toFixed(3)})`;
-    ctx.shadowBlur = 12;
+    ctx.strokeStyle = `rgba(${tr}, ${tg}, ${tb}, ${(al * 0.16).toFixed(3)})`;
+    ctx.lineWidth = 5.0;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(${tr}, ${tg}, ${tb}, ${(al * 0.52).toFixed(3)})`;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
     for (let k = 0; k < 2; k++) {
       const pu = (th.phase + k * 0.5) % 1.0;
       const pinv = 1 - pu;
       const px = pinv * pinv * th.sx + 2 * pinv * pu * th.cx + pu * pu * th.ex;
       const py = pinv * pinv * th.sy + 2 * pinv * pu * th.cy + pu * pu * th.ey;
-      const pg = ctx.createRadialGradient(px, py, 0.5, px, py, 7);
-      pg.addColorStop(0, `rgba(255,255,255,${al.toFixed(2)})`);
-      pg.addColorStop(0.45, `rgba(${tr},${tg},${tb},${(al * 0.9).toFixed(2)})`);
-      pg.addColorStop(1, 'transparent');
-      ctx.fillStyle = pg;
-      ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${tr},${tg},${tb},${(al * 0.32).toFixed(2)})`; ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${al.toFixed(2)})`; ctx.fill();
     }
     ctx.restore();
   }
@@ -2280,7 +2303,12 @@ async function sendMessage() {
     if (finalPass) aMsg.classList.remove('streaming', 'high-entropy-pulse');
     scrollToBottom(false);
   };
-  const scheduleRender = () => { if (!renderTimer) { renderTimer = setTimeout(() => flushRender(false), 60); } };
+  const scheduleRender = () => {
+    if (!renderTimer) {
+      const isEcoStream = typeof bioState !== 'undefined' && bioState.governorProfile === 'BATTERY_ECO';
+      renderTimer = setTimeout(() => flushRender(false), isEcoStream ? 115 : 85);
+    }
+  };
 
   currentAbort = new AbortController();
   try {

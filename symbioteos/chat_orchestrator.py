@@ -672,6 +672,7 @@ class ChatOrchestratorMixin:
         )
         # Visual synthesis, pixel inspection & exact Polymath domain receipts already have verified CPU results:
         # skip wasted internal monologue (prevents 256t REFRAIN stalls & saves 15-25s latency!)
+        _pre_hop0_reasoning_budget = int(reasoning_budget)
         if organ_res is not None and organ_res.get("organ") in (
             "Organ69_Imagine",
             "Organ70_SymbioteSight",
@@ -1335,8 +1336,9 @@ class ChatOrchestratorMixin:
                 f"[VERIFIED COPROCESSOR RECEIPT ({organ_res['organ']} | {organ_res['verifier_status']})]: "
                 f"{organ_res['summary']}{hop0_reflex_block}{dedup_note}{pending_hop0}{bb0_line}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
             )
-        # v75.0 Organ 104 Reflex-Aware Thinking Budget Compression:
-        # When Hop-0 + Bio-Network reflexes have already verified exact numerical / Z3 proofs, trim redundant monologue!
+        # v75.0/v75.1 Organ 104 Reflex-Aware Thinking Budget Compression:
+        # When Hop-0 + Bio-Network reflexes have already verified exact numerical / Z3 proofs, trim redundant monologue
+        # (and credit tokens saved when Hop-0 domain bypass already skipped monologue!).
         if hasattr(self, "organ104_cybernetic") and organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
             _user_b_ovr = int(((self.scidash_state.snapshot().get("controls") or {}).get("max_thought_budget_override") or 0)) if hasattr(self, "scidash_state") else 0
             _has_formal_inv = any(
@@ -1344,16 +1346,17 @@ class ChatOrchestratorMixin:
                 for r in turn_receipts_raw
                 if str(r.get("verifier_status") or "").upper() == "EXACT_VERIFIED"
             )
+            _eff_orig_budget = max(int(reasoning_budget), int(_pre_hop0_reasoning_budget))
             _comp = self.organ104_cybernetic.compress_budget_if_verified(
-                reasoning_budget=reasoning_budget,
+                reasoning_budget=_eff_orig_budget,
                 thinking_mode=thinking_mode,
                 user_budget_override=_user_b_ovr,
                 hop0_verified=True,
                 reflex_verified_count=len(hop0_reflex_receipts),
                 has_formal_or_inverse_receipt=_has_formal_inv,
             )
-            if _comp.get("compressed"):
-                reasoning_budget = int(_comp["new_budget"])
+            if _comp.get("compressed") and reasoning_budget > 0:
+                reasoning_budget = min(int(reasoning_budget), int(_comp["new_budget"]))
                 if reasoning_budget <= 0:
                     use_thinking = False
         msgs.append({"role": "user", "content": "\n\n".join(parts)})

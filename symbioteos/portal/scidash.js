@@ -672,20 +672,28 @@
     return isSciDashActive() ? [56, 189, 248] : [0, 245, 196];
   }
 
+  const _alienRectCache = { w: 0, h: 0, ts: 0 };
   function _drawAlienBgFrame(now) {
     _alienRaf = null;
     if (document.hidden) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (now - _alienLastDraw < 42) {
+    const streamingNow = (typeof isStreaming !== 'undefined' && Boolean(isStreaming));
+    const minGap = streamingNow ? 120 : 48;
+    if (now - _alienLastDraw < minGap) {
       _alienRaf = requestAnimationFrame(_drawAlienBgFrame);
       return;
     }
     _alienLastDraw = now;
     const cv = document.getElementById('alienBgCanvas');
-    if (!cv || cv.offsetParent === null) return;
-    const rect = cv.getBoundingClientRect();
-    const w = Math.max(240, Math.floor(rect.width));
-    const h = Math.max(240, Math.floor(rect.height));
+    if (!cv) return;
+    if ((now - _alienRectCache.ts) > 1500 || _alienRectCache.w < 100) {
+      const rect = cv.getBoundingClientRect();
+      _alienRectCache.w = Math.max(240, Math.floor(rect.width));
+      _alienRectCache.h = Math.max(240, Math.floor(rect.height));
+      _alienRectCache.ts = now;
+    }
+    const w = _alienRectCache.w;
+    const h = _alienRectCache.h;
     if (cv.width !== w || cv.height !== h) {
       cv.width = w;
       cv.height = h;

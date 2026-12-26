@@ -143,6 +143,30 @@ def test_v67_organ98_realism_track_qwen4_director_and_zero_crystal_leak() -> Non
     assert "Trapped Barium Ion Pinpoint" in llm_titles
     assert "Laser Entanglement Optical Table" in llm_titles
 
+    # 4. Unbounded Qwen4 creativity: verbatim raw_request passed through & creative words NOT censored!
+    seen_user_msg: list[str] = []
+
+    def _mock_free_qwen4(_sys: str, usr: str, max_tokens: int = 800) -> str:
+        seen_user_msg.append(usr)
+        return json.dumps(
+            [
+                {"title": "Bioluminescent Asteroid Library", "aspect": "16:9", "prompt": "A spiral stone library carved inside a hollowed asteroid, glowing amber bookshelves winding toward an ethereal cracked dome, bioluminescent spores drifting in cosmic air."},
+                {"title": "Clockwork Desert Orrery", "aspect": "1:1", "prompt": "Enormous weathered brass gears half-buried in red desert dunes beneath a pale moon as a lone traveler walks toward an ornate bronze orrery monument."},
+            ]
+        )
+
+    plan_free = o98.choreograph_series(
+        theme_or_prompt="",
+        raw_request="make me two wild pictures, create whatever you want",
+        count=2,
+        style_intent="auto",
+        llm_complete=_mock_free_qwen4,
+    )
+    assert plan_free["count"] == 2
+    assert "make me two wild pictures" in seen_user_msg[0]
+    p0 = plan_free["items"][0]["prompt"].lower()
+    assert "glowing" in p0 and "bioluminescent" in p0 and "ethereal" in p0
+
 
 def test_v67_organ70_sight_overflow_guard_and_router_human_scale_fix() -> None:
     # Garbled VLM token collapse ('mie???????????????') MUST be detected

@@ -936,6 +936,7 @@ class Organ69ImagineStudio:
             else:
                 plan = o98.choreograph_series(
                     theme_or_prompt=theme,
+                    raw_request=str(req.get("raw_request") or theme),
                     count=total_n,
                     seed=None,
                     style_intent=style_intent,

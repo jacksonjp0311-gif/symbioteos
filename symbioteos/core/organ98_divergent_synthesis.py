@@ -289,63 +289,43 @@ class Organ98DivergentSynthesis:
         self,
         *,
         theme: str,
+        raw_request: str = "",
         count: int,
         style_intent: str,
         is_open_ended: bool,
         llm_complete: Any,
     ) -> list[dict[str, Any]]:
         """
-        v67.0 Live Qwen4 Series Director (1 fast non-thinking call, ~1.5-2.5s):
-        Invents N genuinely different, concrete visual scenes with crisp short titles,
-        strictly honoring photorealism ('as real as possible') and zero subject repetition!
+        v67.1 Unbounded Live Qwen4 Creative Series Director (1 fast non-thinking call):
+        Reads the user's exact raw request verbatim with ZERO rigid genre/template boxes!
+        Lets Qwen4 roam completely free when the user wants open creativity (sci-fi, fantasy,
+        surreal, cosmic, architectural, photographic, fine art, anything) while faithfully
+        honoring whatever realism or style the user actually asked for.
         """
         if not callable(llm_complete):
             return []
-        recent_avoid = ", ".join(self.used_titles[-12:]) if self.used_titles else "crystal spheres, glass orbs, glowing balls"
-        if style_intent == "photoreal":
-            style_rule = (
-                "PHOTOREALISM LOCK: Every single prompt MUST describe a 100% REAL-WORLD PHOTOGRAPH captured on a real camera "
-                "(e.g. Leica 35mm, Hasselblad 100MP, ARRI Alexa 65mm, Nikon 105mm scientific macro, Zeiss darkfield optical bench, IMAX 70mm). "
-                "Describe tangible real-world physics, hardware, textures, and authentic lighting. "
-                "STRICTLY FORBID woodblock prints, cyanotypes, oil paintings, watercolors, cartoons, illustrations, or generic floating crystal spheres."
-            )
-        elif style_intent == "artistic":
-            style_rule = (
-                "Mix varied fine-art and tactile visual media (oil painting, architectural print, sculpture, photography, cinema) "
-                "with completely different concrete subjects and lighting across every shot."
-            )
-        else:
-            style_rule = (
-                "Default to vivid, grounded, ultra-crisp photographic realism (35mm, medium format, macro, wide cinema, aerial) "
-                "with completely distinct real-world settings, textures, and lighting across every shot. "
-                "Do NOT use woodblock prints, cyanotypes, or generic floating crystal spheres."
-            )
-
-        if is_open_ended:
-            task_line = (
-                f"Invent {count} COMPLETELY UNRELATED, breathtaking visual worlds across {count} totally different domains "
-                "(for example: nature/weather, craft/machinery, architecture, nocturnal street life, deep sea, aerospace, wildlife, vintage engineering, desert/arctic landscapes). "
-                "Every single shot MUST depict a totally different subject, environment, and color palette."
-            )
-        else:
-            task_line = (
-                f"Invent {count} COMPLETELY DISTINCT, concrete, specific visual scenes exploring the theme: '{theme}'. "
-                "Do NOT repeat the same object, setting, or composition across shots; each shot must reveal a genuinely different real aspect, scale, or phenomenon of the theme."
-            )
+        recent_avoid = ", ".join(self.used_titles[-10:]) if self.used_titles else ""
+        avoid_line = f"Avoid repeating these recent titles: {recent_avoid}. " if recent_avoid else ""
+        verbatim_req = str(raw_request or theme or "Create whatever imaginative scenes come to mind").strip()
 
         sys_p = (
-            f"You are SymbioteOS Organ 98 Creative Series Director. {task_line} "
-            f"{style_rule} "
-            f"STRICTLY AVOID repeating any of these recent motifs: {recent_avoid}, crystal spheres, glass balls, neon text signs. "
+            f"You are Symbiote's unbounded Creative Series Director. Plan {count} completely distinct, vivid, "
+            "memorable visual scenes directly answering the user's exact request. "
+            "Faithfully honor BOTH the subject AND the visual style/realism level the user asks for: "
+            "if they ask for realism or real photos, describe genuine photographs captured on real cameras with authentic physical lighting and materials; "
+            "if they invite open creativity ('create whatever you want', 'be creative', etc.), let your imagination roam completely free across ANY bold worlds, "
+            "eras, sci-fi, surreal, fantasy, cosmic, architectural, natural, or photographic visions without boxing yourself into one genre. "
+            "Make every single scene genuinely distinct in subject, setting, composition, mood, and color palette (zero clones or repeated motifs). "
+            f"{avoid_line}"
             "Output ONLY a valid JSON array of objects with exact keys: "
-            "title (3-5 crisp words naming the concrete scene), "
+            "title (3-5 crisp words naming the scene), "
             "aspect (one of '16:9', '1:1', '4:3'), "
-            "prompt (30-50 words concrete visual scene description with camera lens, authentic materials, and physical lighting; zero em-dashes, no text/words in image). "
+            "prompt (30-55 words rich concrete visual scene description with lighting, materials, composition, and mood; zero em-dashes; avoid random baked-in text unless requested). "
             "Output ONLY raw JSON array, no markdown fences, no commentary."
         )
-        user_p = f"Generate {count} completely distinct scenes now. Theme: {theme or 'Open Creative Worlds'}. Style: {style_intent}."
+        user_p = f"User request: {verbatim_req}\nGenerate {count} distinct scenes now."
         try:
-            raw = llm_complete(sys_p, user_p, max_tokens=min(1800, 140 * count + 180))
+            raw = llm_complete(sys_p, user_p, max_tokens=min(1800, 145 * count + 180))
         except Exception:
             return []
         s = str(raw or "").strip()
@@ -377,17 +357,18 @@ class Organ98DivergentSynthesis:
             if any(self._is_too_similar(toks, prev) for prev in seen_toks):
                 continue
             seen_toks.append(toks)
-            tr = self.translate_visual_prompt(p_raw, strip_cliches=(style_intent != "photoreal"))
+            # Only neutralize literal science-pun traps ('armchair SWCNT'); NEVER censor Qwen4's creative vocabulary!
+            tr = self.translate_visual_prompt(p_raw, strip_cliches=False)
             asp = str(row.get("aspect") or "1:1").strip()
             if asp not in ("16:9", "1:1", "4:3", "9:16"):
                 asp = "16:9" if (len(out) % 2 == 0) else "1:1"
             out.append({
                 "index": len(out) + 1,
                 "title": (title_raw or f"Scene {len(out) + 1}")[:44],
-                "organ_inspiration": "Qwen4 + Organ 98 Director",
-                "medium_id": "photoreal_camera" if style_intent == "photoreal" else "qwen4_directed",
-                "lighting": "scene-native physical lighting",
-                "palette": "scene-native color",
+                "organ_inspiration": "Qwen4 Creative Director",
+                "medium_id": "photoreal_camera" if style_intent == "photoreal" else "qwen4_free_creative",
+                "lighting": "scene-native",
+                "palette": "scene-native",
                 "angle": asp,
                 "prompt": tr["translated_prompt"],
                 "aspect": asp,
@@ -400,6 +381,7 @@ class Organ98DivergentSynthesis:
         self,
         *,
         theme_or_prompt: str = "",
+        raw_request: str = "",
         count: int = 5,
         seed: int | None = None,
         style_memory: list[str] | None = None,
@@ -458,6 +440,7 @@ class Organ98DivergentSynthesis:
         if callable(llm_complete):
             items = self._plan_via_qwen4_director(
                 theme="" if is_open_ended else clean_t,
+                raw_request=raw_request or raw_t,
                 count=n,
                 style_intent=st_intent,
                 is_open_ended=is_open_ended,

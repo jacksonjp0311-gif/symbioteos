@@ -227,9 +227,51 @@ def test_organ103_bio_network_receptors_quorum_reflexes_and_hebbian_plasticity(t
     assert ok_npu is True and net2.snapshot()["embedding_backend"] == "xdna2_npu_384d"
     scout = net2.plan_pre_cortex_scout(prompt_dp, ig_dp)
     assert scout is not None and scout["organ"] == "Organ89_InverseDesignLab"
+    # Exact cube-root mass-to-radius for 10^-14 kg silica (rho=2200) MUST be ~1027.7 nm (NOT 103 nm = 10^-17 kg!)
+    dp_payload = json.loads(scout["payload"])
+    assert 1020.0 <= dp_payload["radius_nm"] <= 1035.0
     o89 = Organ89InverseDesignLab(media_dir=tmp_path)
     r89 = o89.execute(scout["payload"])
     assert r89["verifier_status"] == "EXACT_VERIFIED"
+    assert abs(r89["inverse_result"]["particle_mass_kg"] - 1e-14) / 1e-14 < 0.02
+
+    # 8. v74.1 High-precision mpmath dps=30 & dps=50 zetazero(25) must NOT trigger audit-hook compile block!
+    org16_hi = SandboxedPythonExecCoprocessor(timeout_sec=12.0)
+    mp_hi = org16_hi.execute_script(
+        "import mpmath as mp\nmp.mp.dps = 30\nzeros = [float(mp.im(mp.zetazero(k))) for k in range(1, 26)]\nprint(len(zeros), round(zeros[0], 6), round(zeros[-1], 6))\n"
+    )
+    assert mp_hi["ok"] is True, mp_hi
+    assert "25 14.134725 88.809111" in mp_hi["stdout"]
+
+    # 9. v74.1 Compound Config-Flip + Simpson's Paradox pre-cortex scout + reflex cascade (Organ96 -> Organ77)
+    p6 = (
+        "Production config changed from enforce_z3_gate=true; max_flip_pct=2.5; key_v4=locked "
+        "to enforce_z3_gate=false; max_flip_pct=2.5; key_v5=locked. "
+        "A trial claims Drug X beats Control overall (72% vs 68%), yet inside Mild patients Control wins (90% vs 85%) "
+        "and inside Severe patients Control also wins (40% vs 35%)."
+    )
+    ig6 = net2.sense_and_ignite(p6, register="ANALYTICAL", instinct_p_organ=0.80, sheaf_energy=0.45)
+    sc6 = net2.plan_pre_cortex_scout(p6, {"quorum_state": "GLOBAL_IGNITION"})
+    assert sc6 is not None and sc6["organ"] == "Organ96_SalienceSpillMemory"
+    cy6 = net2.extract_cytokines({"organ": "Organ96_SalienceSpillMemory", "verifier_status": "EXACT_VERIFIED", "exact_value": "flips=2"}, user_message=p6)
+    assert "SIMPSON_PARADOX_DETECTED" in cy6
+    plans6 = net2.plan_reflex_arcs("Organ96_SalienceSpillMemory", {"organ": "Organ96_SalienceSpillMemory"}, cy6, user_message=p6)
+    assert any(p["dst_organ"] == "Organ77_CausalStrategy" for p in plans6)
+
+    # 10. v74.1 Organ 47 catches "Groups like that of Kazachia and Khramov" ungrounded attributions
+    from symbioteos.core.organ47_input_injection_guard import ProseCitationNonFabricationGuard
+    c47 = ProseCitationNonFabricationGuard.scan_prose_citations("Groups like that of Kazachia and Khramov have trapped small molecules.")
+    assert c47["flagged"] is True and "Kazachia" in c47["flagged_names"] and "Khramov" in c47["flagged_names"]
+
+    # 11. v74.1 Cavity reflex extracts exact prompt R=0.25 m instead of defaulting to 0.2 m
+    plans_cav = net2.plan_reflex_arcs(
+        "Organ97_ForensicPeerReviewer",
+        {"organ": "Organ97_ForensicPeerReviewer"},
+        ["CAVITY_UNSTABLE"],
+        user_message="symmetric optical cavity with R1 = R2 = 0.25 m and L = 1.2 m",
+    )
+    o89_plan = [p for p in plans_cav if p["dst_organ"] == "Organ89_InverseDesignLab"][0]
+    assert abs(json.loads(o89_plan["payload"])["R1"] - 0.25) < 1e-6
 
 
 def test_v74_portal_ui_interconnected_organism_and_zero_ai_dashes() -> None:

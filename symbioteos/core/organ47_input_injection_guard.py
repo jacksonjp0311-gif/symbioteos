@@ -145,6 +145,13 @@ _PROSE_ATTRIB_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"\b(?:the\s+)?[A-Z][a-z]{2,18}\s+and\s+([A-Z][a-z]{2,18})\s+(?:labs?|groups?|teams?)\b"
     ),
+    # v74.1: "Groups like that of X and Y", "teams such as X and Y" casual ungrounded attributions
+    re.compile(
+        r"\b(?:[Gg]roups?|[Ll]abs?|[Tt]eams?)\s+(?:like|such\s+as)\s+(?:that\s+of\s+)?([A-Z][a-z]{2,18})\b"
+    ),
+    re.compile(
+        r"\b(?:[Gg]roups?|[Ll]abs?|[Tt]eams?)\s+(?:like|such\s+as)\s+(?:that\s+of\s+)?[A-Z][a-z]{2,18}\s+and\s+([A-Z][a-z]{2,18})\b"
+    ),
 )
 
 

@@ -254,13 +254,16 @@ const bioState = {
   npuVoiceLevel: 0.0,
   npuVoiceBins: Array(24).fill(0),
   lastNpuSnap: null,
-  // v74.0 Organ 103 Bio-Autonomic Cross-Organ Network (Receptors, Quorum Ignition, Reflex Arcs & Hebbian Synergy Web)
+  // v74.0 Organ 103 Bio-Autonomic Cross-Organ Network (Persistent Gradient Pathways, Active Locks & Signal Trains)
   bioQuorumState: 'REST',
   bioQuorumScore: 0.0,
   bioQuorumWave: 0.0,
   bioBoundAffinities: {},
   bioSynergyEdges: [],
   bioReflexArcs: [],
+  bioPathways: {},
+  organLock: {},
+  lastTurnOrgan: '',
   lastRagSnap: null,
   lastWitnessSnap: null,
   lastWhisperSnap: null,
@@ -654,18 +657,85 @@ function _resolveBioSatId(organName) {
   return (fuzzy || ORG_SATELLITES[0]).id;
 }
 
+function _hexRgba(hex, alpha) {
+  const [r, g, b] = _hexToRgb(hex);
+  const a = Math.max(0, Math.min(1, Number(alpha) || 0));
+  return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+}
+
+function _touchBioPathway(srcName, dstName, opts) {
+  const srcId = _resolveBioSatId(srcName);
+  const dstId = _resolveBioSatId(dstName);
+  if (!srcId || !dstId || srcId === dstId) return null;
+  const o = opts || {};
+  const key = `${srcId}->${dstId}`;
+  const srcSat = ORG_SATELLITES.find((s) => s.id === srcId) || ORG_SATELLITES[0];
+  const dstSat = ORG_SATELLITES.find((s) => s.id === dstId) || ORG_SATELLITES[0];
+  const pigA = ORGAN_PIGMENTS[srcSat.kind] || ORGAN_PIGMENTS.bionet;
+  const pigB = ORGAN_PIGMENTS[dstSat.kind] || ORGAN_PIGMENTS.bionet;
+  let pw = bioState.bioPathways[key];
+  if (!pw) {
+    pw = {
+      key,
+      src: srcId,
+      dst: dstId,
+      weight: Math.max(0.15, Math.min(1.0, Number(o.weight ?? 0.35))),
+      activity: 0.0,
+      hits: 0,
+      colorA: pigA.a,
+      colorB: pigB.a,
+      colorC: pigB.c,
+      cytokine: '',
+      cytokineAlpha: 0.0,
+      lastFired: 0,
+      signals: [],
+    };
+    bioState.bioPathways[key] = pw;
+  }
+  if (typeof o.weight === 'number' && !Number.isNaN(o.weight)) {
+    pw.weight = Math.max(pw.weight, Math.min(1.0, o.weight));
+  }
+  if (typeof o.boost === 'number' && o.boost > 0) {
+    pw.activity = Math.min(1.0, Math.max(pw.activity, o.boost) + (pw.hits > 0 ? 0.08 : 0.0));
+    pw.hits += 1;
+    pw.lastFired = performance.now();
+  }
+  if (o.cytokine) {
+    pw.cytokine = String(o.cytokine).slice(0, 26);
+    pw.cytokineAlpha = Math.max(pw.cytokineAlpha, o.boost ? 0.95 : 0.45);
+  }
+  const nBurst = Math.max(0, Math.min(6, Number(o.burstCount || 0)));
+  for (let k = 0; k < nBurst; k++) {
+    pw.signals.push({
+      prog: -k * 0.14,
+      speed: 0.011 + Math.min(0.012, pw.weight * 0.008 + pw.activity * 0.006),
+      size: 2.8 + pw.activity * 2.0 - k * 0.25,
+      color: k === 0 ? '#ffffff' : pigB.a,
+    });
+  }
+  if (pw.signals.length > 10) pw.signals = pw.signals.slice(-10);
+  // Keep organ locks active along active pathways
+  if (o.boost && o.boost >= 0.45) {
+    bioState.organLock[srcId] = Math.max(bioState.organLock[srcId] || 0, Math.min(1.0, o.boost));
+    bioState.organLock[dstId] = Math.max(bioState.organLock[dstId] || 0, Math.min(1.0, o.boost));
+  }
+  return pw;
+}
+
 function triggerBioNetIgnition(payload) {
   if (!payload || typeof payload !== 'object') return;
   const qState = String(payload.quorum_state || 'REST');
   const qScore = Number(payload.quorum_score || 0);
   bioState.bioQuorumState = qState;
   bioState.bioQuorumScore = qScore;
+  bioState.lastTurnOrgan = '';
   const affMap = {};
   (payload.bound_details || []).forEach((bd) => {
     const sid = _resolveBioSatId(bd.organ);
     const aff = Number(bd.affinity || 0.5);
     affMap[sid] = aff;
-    bioState.organPulse[sid] = Math.max(bioState.organPulse[sid] || 0, 0.34 + 0.50 * aff);
+    bioState.organPulse[sid] = Math.max(bioState.organPulse[sid] || 0, 0.42 + 0.50 * aff);
+    bioState.organLock[sid] = Math.max(bioState.organLock[sid] || 0, 0.38 + 0.48 * aff);
     bioState.firedOrgans.add(sid);
   });
   bioState.bioBoundAffinities = affMap;
@@ -675,19 +745,24 @@ function triggerBioNetIgnition(payload) {
     payload.active_synergy_edges.forEach((e) => {
       const s = _resolveBioSatId(e.src);
       const d = _resolveBioSatId(e.dst);
-      if (s !== d) merged.set(`${s}->${d}`, { src: s, dst: d, weight: Number(e.weight || 0.35), hot: true });
+      if (s !== d) {
+        merged.set(`${s}->${d}`, { src: s, dst: d, weight: Number(e.weight || 0.35), hot: true });
+        _touchBioPathway(s, d, { weight: Number(e.weight || 0.35), boost: 0.62, burstCount: 2 });
+      }
     });
     bioState.bioSynergyEdges = Array.from(merged.values()).slice(0, 32);
   }
   if (qState === 'GLOBAL_IGNITION') {
     bioState.bioQuorumWave = 1.0;
     bioState.organPulse.Organ103_BioNetwork = 1.0;
+    bioState.organLock.Organ103_BioNetwork = 1.0;
     bioState.rings.push({ r: 0.14, alpha: 0.92, color: '#00ff9d' });
     bioState.rings.push({ r: 0.28, alpha: 0.72, color: '#38bdf8' });
     setBioTheme('sensing', `QUORUM IGNITION (${(payload.bound_organs || []).length} ORGANS · Q=${qScore.toFixed(2)})`);
   } else if (qState === 'LOCAL_REFLEX') {
     bioState.bioQuorumWave = Math.max(bioState.bioQuorumWave, 0.55);
     bioState.organPulse.Organ103_BioNetwork = Math.max(bioState.organPulse.Organ103_BioNetwork || 0, 0.72);
+    bioState.organLock.Organ103_BioNetwork = Math.max(bioState.organLock.Organ103_BioNetwork || 0, 0.68);
     bioState.rings.push({ r: 0.18, alpha: 0.68, color: '#38bdf8' });
   }
 }
@@ -698,26 +773,25 @@ function triggerBioNetReflex(arc) {
   const dstId = _resolveBioSatId(arc.dst_organ || 'Organ102_FormalProofKernel');
   bioState.organPulse[srcId] = 1.0;
   bioState.organPulse[dstId] = 1.0;
-  bioState.organScale[dstId] = Math.max(bioState.organScale[dstId] || 1.0, 3.2);
+  bioState.organLock[srcId] = 1.0;
+  bioState.organLock[dstId] = 1.0;
+  bioState.organScale[dstId] = Math.max(bioState.organScale[dstId] || 1.0, 3.0);
   bioState.firedOrgans.add(srcId);
   bioState.firedOrgans.add(dstId);
+  bioState.lastTurnOrgan = dstId;
   const dstSat = ORG_SATELLITES.find((o) => o.id === dstId) || ORG_SATELLITES[0];
   const pig = ORGAN_PIGMENTS[dstSat.kind] || ORGAN_PIGMENTS.bionet;
-  bioState.bioReflexArcs.push({
-    src: srcId,
-    dst: dstId,
-    cytokine: String(arc.cytokine || 'REFLEX').slice(0, 26),
-    color: pig.a,
-    colorB: pig.b,
-    alpha: 1.0,
-    prog: 0.0,
-    born: performance.now(),
+  // Carve / intensify persistent living gradient pathway and fire a 4-pulse signal train!
+  _touchBioPathway(srcId, dstId, {
+    weight: 0.58,
+    boost: 1.0,
+    cytokine: String(arc.cytokine || 'REFLEX'),
+    burstCount: 4,
   });
-  if (bioState.bioReflexArcs.length > 14) bioState.bioReflexArcs.shift();
   // Immediately reinforce visible mycelial edge
   const ex = bioState.bioSynergyEdges.find((e) => e.src === srcId && e.dst === dstId);
   if (ex) { ex.weight = Math.min(1.0, ex.weight + 0.08); ex.hot = true; }
-  else if (srcId !== dstId) bioState.bioSynergyEdges.push({ src: srcId, dst: dstId, weight: 0.45, hot: true });
+  else if (srcId !== dstId) bioState.bioSynergyEdges.push({ src: srcId, dst: dstId, weight: 0.48, hot: true });
   bioState.rings.push({ r: 0.22, alpha: 0.85, color: pig.a });
 }
 
@@ -730,8 +804,19 @@ function triggerOrganSynapse(organName, status) {
   const key = _resolveBioSatId(name);
   const sat = ORG_SATELLITES.find((o) => o.id === key) || ORG_SATELLITES[0];
   bioState.organPulse[key] = 1.0;
-  bioState.organScale[key] = Math.max(bioState.organScale[key] || 1.0, 3.6);
+  bioState.organLock[key] = 1.0;
+  bioState.organScale[key] = Math.max(bioState.organScale[key] || 1.0, 3.4);
   bioState.firedOrgans.add(key);
+  // Forge a persistent gradient pathway between consecutive organs fired in sequence!
+  if (bioState.lastTurnOrgan && bioState.lastTurnOrgan !== key) {
+    _touchBioPathway(bioState.lastTurnOrgan, key, {
+      weight: 0.44,
+      boost: 0.92,
+      cytokine: status === 'EXACT_VERIFIED' ? 'VERIFIED_HOP' : 'SIGNAL_ROUTE',
+      burstCount: 3,
+    });
+  }
+  bioState.lastTurnOrgan = key;
 
   // Correlate the ENTIRE organism's biological pigment directly to how this organ is being used!
   const pig = status === 'UNSAT' ? ORGAN_PIGMENTS.immune : (ORGAN_PIGMENTS[sat.kind] || ORGAN_PIGMENTS.math);
@@ -782,11 +867,32 @@ function syncLivingOrganism(d) {
         .map((e) => ({ src: _resolveBioSatId(e.src), dst: _resolveBioSatId(e.dst), weight: Number(e.weight || 0.3), hot: false }))
         .filter((e) => e.src !== e.dst)
         .slice(0, 30);
+      bioState.bioSynergyEdges.forEach((e) => {
+        _touchBioPathway(e.src, e.dst, { weight: e.weight, boost: 0, burstCount: 0 });
+      });
+    }
+    if (Array.isArray(bn.recent_reflex_arcs) && bn.recent_reflex_arcs.length) {
+      bn.recent_reflex_arcs.slice(-6).forEach((ra) => {
+        _touchBioPathway(ra.src_organ || 'Organ103_BioNetwork', ra.dst_organ || 'Organ102_FormalProofKernel', {
+          weight: 0.56,
+          boost: 0.78,
+          cytokine: ra.cytokine || 'REFLEX',
+          burstCount: 2,
+        });
+      });
     }
     const lig = bn.last_ignition || (bn.quorum_state ? bn : null);
     if (lig && lig.quorum_state) {
       bioState.bioQuorumState = String(lig.quorum_state);
       bioState.bioQuorumScore = Number(lig.quorum_score || 0);
+      if (Array.isArray(lig.bound_details)) {
+        lig.bound_details.forEach((bd) => {
+          const sid = _resolveBioSatId(bd.organ);
+          const aff = Number(bd.affinity || 0.4);
+          bioState.bioBoundAffinities[sid] = Math.max(bioState.bioBoundAffinities[sid] || 0, aff);
+          bioState.organLock[sid] = Math.max(bioState.organLock[sid] || 0, 0.34 + 0.36 * aff);
+        });
+      }
     }
   }
   const sh = d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf) || null;
@@ -2202,199 +2308,272 @@ function drawLivingOrganism(t) {
     const localIdx = isFrontier ? frontI++ : coreI++;
     const shellCount = isFrontier ? Math.max(1, frontSats.length) : Math.max(1, coreSats.length);
     const pulse = bioState.organPulse[sat.id] || 0;
-    if (pulse > 0.006) bioState.organPulse[sat.id] = pulse * 0.991;
+    if (pulse > 0.006) bioState.organPulse[sat.id] = pulse * 0.994;
+    // Active organ locks stay latched and fade subtly down to a warm resting trace (0.20) for fired organs!
+    let lock = bioState.organLock[sat.id] || 0;
+    const lockFloor = bioState.firedOrgans.has(sat.id) ? 0.20 : 0.0;
+    if (lock > lockFloor) {
+      lock = Math.max(lockFloor, lock * 0.9991);
+      bioState.organLock[sat.id] = lock;
+    }
     const boundAff = Number(bioState.bioBoundAffinities[sat.id] || 0);
     const metab = bioState.organMetabolism[sat.id];
     const restScale = metab && typeof metab.metabolic_scale === 'number'
       ? Math.max(0.72, Math.min(1.28, metab.metabolic_scale))
-      : (bioState.firedOrgans.has(sat.id) ? 1.08 : (isFrontier ? 0.92 : 0.76));
-    const targetScale = restScale + pulse * 2.65 + boundAff * 0.65;
+      : (bioState.firedOrgans.has(sat.id) ? 1.12 : (isFrontier ? 0.92 : 0.76));
+    const targetScale = restScale + pulse * 1.95 + lock * 0.85 + boundAff * 0.45;
     const curScale = (bioState.organScale[sat.id] || restScale);
-    bioState.organScale[sat.id] = curScale + (targetScale - curScale) * 0.11;
+    bioState.organScale[sat.id] = curScale + (targetScale - curScale) * 0.09;
     // Dual-shell living cortex: Core organelles orbit 1.26R (+0.095t), Frontier Cortex (O70-O103) orbits 1.48R (-0.062t);
-    // Active / bound council organelles smoothly gravitate inward toward Soma!
+    // Locked / bound organelles smoothly draw inward and remain docked while route stays active!
     const baseShellR = isFrontier ? 1.48 : 1.26;
-    const satOrbitR = R * (baseShellR - pulse * 0.30 - boundAff * 0.14);
+    const satOrbitR = R * (baseShellR - Math.max(pulse * 0.22, lock * 0.18) - boundAff * 0.10);
     const a = (localIdx / shellCount) * Math.PI * 2 + t * (isFrontier ? -0.062 : 0.095) + (isFrontier ? 0.45 : 0.0);
     const tilt = Math.sin(localIdx * (isFrontier ? 1.42 : 1.15) + (isFrontier ? 0.7 : 0.0)) * (isFrontier ? 0.56 : 0.38);
     const p = proj(satOrbitR * Math.cos(tilt) * Math.cos(a), satOrbitR * Math.sin(tilt), satOrbitR * Math.cos(tilt) * Math.sin(a));
     bioState.organScreenPos[sat.id] = { x: cvsRect.left + p.x, y: cvsRect.top + p.y };
-    return { sat, idx, p, pulse, boundAff, isFrontier, scale: bioState.organScale[sat.id], metab };
+    return { sat, idx, p, pulse, lock, boundAff, isFrontier, scale: bioState.organScale[sat.id], metab };
   });
   const satById = Object.create(null);
   satPoints.forEach((sp) => { satById[sp.sat.id] = sp; });
 
-  // 8a. Gossamer perimeter web + Persistent Hebbian / Physarum Cross-Organ Mycelial Synergy Network (W_syn)!
+  // 8a. Subtle structural perimeter membrane filaments
   for (let i = 0; i < satPoints.length; i++) {
     const cur = satPoints[i], nxt = satPoints[(i + 1) % satPoints.length];
     if (cur.isFrontier !== nxt.isFrontier) continue;
-    const webGlow = Math.max(cur.pulse, nxt.pulse);
+    const webGlow = Math.max(cur.pulse, nxt.pulse, cur.lock * 0.5, nxt.lock * 0.5);
     ctx.beginPath();
     const wmx = (cur.p.x + nxt.p.x) * 0.5 + (cx - (cur.p.x + nxt.p.x) * 0.5) * 0.14;
     const wmy = (cur.p.y + nxt.p.y) * 0.5 + (cy - (cur.p.y + nxt.p.y) * 0.5) * 0.14;
     ctx.moveTo(cur.p.x, cur.p.y);
     ctx.quadraticCurveTo(wmx, wmy, nxt.p.x, nxt.p.y);
-    ctx.strokeStyle = webGlow > 0.12 ? (colA + '50') : (colB + '14');
-    ctx.lineWidth = webGlow > 0.12 ? 1.3 : 0.6;
+    ctx.strokeStyle = webGlow > 0.16 ? _hexRgba(colA, 0.10 + webGlow * 0.24) : _hexRgba(colB, 0.07);
+    ctx.lineWidth = 0.55 + webGlow * 0.65;
     ctx.stroke();
-    if (i % 5 === 0 && svPts[i % svPts.length]) {
-      const svp = svPts[i % svPts.length].p;
-      ctx.beginPath(); ctx.moveTo(cur.p.x, cur.p.y);
-      ctx.quadraticCurveTo((cur.p.x + svp.x) * 0.5, (cur.p.y + svp.y) * 0.5, svp.x, svp.y);
-      ctx.strokeStyle = colC + '18'; ctx.lineWidth = 0.68; ctx.stroke();
-    }
   }
 
-  // Persistent Hebbian W_syn cross-organ filaments connecting learned scientific partners across shells!
-  if (Array.isArray(bioState.bioSynergyEdges) && bioState.bioSynergyEdges.length) {
-    bioState.bioSynergyEdges.forEach((edge, eIdx) => {
-      const sA = satById[edge.src];
-      const sB = satById[edge.dst];
-      if (!sA || !sB) return;
-      const w = Math.max(0.1, Math.min(1.0, Number(edge.weight || 0.3)));
-      const bothBound = (sA.boundAff > 0.15 && sB.boundAff > 0.15) || edge.hot || bioState.bioQuorumWave > 0.2;
-      const edgeEnergy = Math.max(sA.pulse, sB.pulse, bothBound ? 0.55 : 0.0);
-      const midX = (sA.p.x + sB.p.x) * 0.5 + (cx - (sA.p.x + sB.p.x) * 0.5) * 0.24 + Math.sin(t * 2.4 + eIdx) * 6;
-      const midY = (sA.p.y + sB.p.y) * 0.5 + (cy - (sA.p.y + sB.p.y) * 0.5) * 0.24 - Math.cos(t * 2.1 + eIdx) * 6;
-      const alphaHex = Math.round(Math.min(235, (bothBound ? 88 : 34) + w * 90 + edgeEnergy * 95)).toString(16).padStart(2, '0');
-      const pigB = ORGAN_PIGMENTS[sB.sat.kind] || ORGAN_PIGMENTS.bionet;
+  // 8b. Persistent Living Gradient Neural/Vascular Pathways (Organ A <-> Organ B):
+  // Lines STAY in place like living pathways; gradient intensity & width ramp UP on active routes and subtly fade when unused!
+  const pwList = Object.values(bioState.bioPathways || {});
+  pwList.forEach((pw, eIdx) => {
+    const sA = satById[pw.src];
+    const sB = satById[pw.dst];
+    if (!sA || !sB) return;
+
+    // Gentle organic half-life decay on unused routes -> settles to a subtle living resting trace (never snaps off!)
+    const restFloor = 0.06 + pw.weight * 0.16;
+    if (pw.activity > restFloor) {
+      pw.activity = Math.max(restFloor, pw.activity * 0.9992);
+    } else {
+      pw.activity = restFloor;
+    }
+    if (pw.cytokineAlpha > 0.02) pw.cytokineAlpha *= 0.9982;
+
+    const w = Math.max(0.12, Math.min(1.0, Number(pw.weight || 0.3)));
+    const heat = Math.min(1.0, Math.max(pw.activity, Math.min(sA.lock, sB.lock) * 0.85, Math.max(sA.pulse, sB.pulse) * 0.72));
+    const usageGain = Math.min(0.45, pw.hits * 0.09);
+
+    const mx = (sA.p.x + sB.p.x) * 0.5 + (cx - (sA.p.x + sB.p.x) * 0.5) * 0.26 + Math.sin(t * 1.9 + eIdx * 1.1) * (4 + heat * 6);
+    const my = (sA.p.y + sB.p.y) * 0.5 + (cy - (sA.p.y + sB.p.y) * 0.5) * 0.26 - Math.cos(t * 1.7 + eIdx * 0.9) * (4 + heat * 6);
+
+    // True directional linear gradient along the pathway whose brightness & contrast climb with route activity!
+    const crestU = (t * (0.28 + heat * 0.65) + eIdx * 0.17) % 1.0;
+    const cLo = Math.max(0.05, crestU - 0.18);
+    const cHi = Math.min(0.95, crestU + 0.18);
+    const grad = ctx.createLinearGradient(sA.p.x, sA.p.y, sB.p.x, sB.p.y);
+    const edgeAlpha = Math.min(0.96, 0.11 + w * 0.18 + heat * 0.62 + usageGain * 0.25);
+    const crestAlpha = Math.min(1.0, 0.18 + w * 0.24 + heat * 0.78 + usageGain * 0.22);
+    grad.addColorStop(0.0, _hexRgba(pw.colorA, edgeAlpha * 0.85));
+    grad.addColorStop(cLo, _hexRgba(pw.colorA, edgeAlpha));
+    grad.addColorStop(crestU, heat > 0.38 ? _hexRgba('#ffffff', crestAlpha) : _hexRgba(pw.colorB, crestAlpha));
+    grad.addColorStop(cHi, _hexRgba(pw.colorB, edgeAlpha));
+    grad.addColorStop(1.0, _hexRgba(pw.colorB, edgeAlpha * 0.95));
+
+    // Soft bioluminescent outer sheath that thickens on active locked routes and thins softly at rest
+    if (heat > 0.24) {
+      const auraGrad = ctx.createLinearGradient(sA.p.x, sA.p.y, sB.p.x, sB.p.y);
+      auraGrad.addColorStop(0.0, _hexRgba(pw.colorA, heat * 0.24));
+      auraGrad.addColorStop(0.5, _hexRgba(pw.colorC || '#00ff9d', heat * 0.34));
+      auraGrad.addColorStop(1.0, _hexRgba(pw.colorB, heat * 0.28));
       ctx.beginPath();
       ctx.moveTo(sA.p.x, sA.p.y);
-      ctx.quadraticCurveTo(midX, midY, sB.p.x, sB.p.y);
-      ctx.strokeStyle = (bothBound ? '#00ff9d' : pigB.a) + alphaHex;
-      ctx.lineWidth = 0.65 + w * 1.65 + edgeEnergy * 1.1;
+      ctx.quadraticCurveTo(mx, my, sB.p.x, sB.p.y);
+      ctx.strokeStyle = auraGrad;
+      ctx.lineWidth = 2.6 + heat * 5.8 + usageGain * 3.0;
       ctx.stroke();
-      // Bioluminescent nutrient pulse traveling along active/strong Hebbian filaments
-      if (w >= 0.34 || bothBound) {
-        const u = (t * (0.42 + w * 0.45) + eIdx * 0.19) % 1.0;
-        const iu = 1.0 - u;
-        const bx = iu * iu * sA.p.x + 2 * iu * u * midX + u * u * sB.p.x;
-        const by = iu * iu * sA.p.y + 2 * iu * u * midY + u * u * sB.p.y;
-        ctx.beginPath();
-        ctx.arc(bx, by, bothBound ? 2.4 : 1.5, 0, Math.PI * 2);
-        ctx.fillStyle = bothBound ? '#e0f2feee' : (pigB.a + '99');
-        ctx.fill();
-      }
-    });
-  }
+    }
 
-  // 8b. Live Organ-to-Organ Synaptic Reflex Arcs (Cross-Thought Cytokine Cascades firing directly Organ A -> Organ B!)
-  for (let i = bioState.bioReflexArcs.length - 1; i >= 0; i--) {
-    const arc = bioState.bioReflexArcs[i];
-    arc.prog += 0.018;
-    arc.alpha *= 0.992;
-    if (arc.alpha < 0.05) { bioState.bioReflexArcs.splice(i, 1); continue; }
-    const sA = satById[arc.src];
-    const sB = satById[arc.dst];
-    if (!sA || !sB) continue;
-    const mx = (sA.p.x + sB.p.x) * 0.5 + (cx - (sA.p.x + sB.p.x) * 0.5) * 0.30 + Math.sin(t * 7.0 + i * 1.7) * 12;
-    const my = (sA.p.y + sB.p.y) * 0.5 + (cy - (sA.p.y + sB.p.y) * 0.5) * 0.30 - Math.cos(t * 6.5 + i * 1.3) * 12;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1.0, arc.alpha * 1.15);
-    // Glowing outer sheath + inner electric axon
+    // Core gradient axon (always present, smoothly intensifying with heat & usage!)
     ctx.beginPath();
     ctx.moveTo(sA.p.x, sA.p.y);
     ctx.quadraticCurveTo(mx, my, sB.p.x, sB.p.y);
-    ctx.strokeStyle = arc.color;
-    ctx.lineWidth = 4.6 * arc.alpha;
-    ctx.globalAlpha = arc.alpha * 0.28;
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 0.65 + w * 0.95 + heat * 2.15 + usageGain * 1.1;
     ctx.stroke();
-    ctx.globalAlpha = Math.min(1.0, arc.alpha);
-    ctx.lineWidth = 1.9 * arc.alpha + 0.7;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
-    // 3 rapid neurotransmitter boluses racing from Organ A -> Organ B!
-    for (let k = 0; k < 3; k++) {
-      const u = (arc.prog * 1.45 + k * 0.333) % 1.0;
-      const iu = 1.0 - u;
+
+    // Tonic maintenance signal along active/locked routes so living pathways keep pulsing cleanly
+    if ((heat > 0.34 || w >= 0.42) && pw.signals.length === 0) {
+      const tonicRate = heat > 0.45 ? 0.028 : 0.009;
+      if (Math.random() < tonicRate) {
+        pw.signals.push({
+          prog: 0.0,
+          speed: 0.0085 + heat * 0.011,
+          size: 1.7 + heat * 2.1,
+          color: heat > 0.55 ? '#ffffff' : pw.colorB,
+        });
+      }
+    }
+
+    // Advance & render discrete traveling action-potential signals + short comet tail along the pathway
+    for (let k = pw.signals.length - 1; k >= 0; k--) {
+      const sig = pw.signals[k];
+      sig.prog += sig.speed;
+      if (sig.prog >= 1.0) { pw.signals.splice(k, 1); continue; }
+      if (sig.prog < 0.0) continue;
+      const u = sig.prog, iu = 1.0 - u;
       const px = iu * iu * sA.p.x + 2 * iu * u * mx + u * u * sB.p.x;
       const py = iu * iu * sA.p.y + 2 * iu * u * my + u * u * sB.p.y;
+      // Short glowing trail behind signal bead
+      const ut = Math.max(0, u - 0.07), iut = 1.0 - ut;
+      const tx = iut * iut * sA.p.x + 2 * iut * ut * mx + ut * ut * sB.p.x;
+      const ty = iut * iut * sA.p.y + 2 * iut * ut * my + ut * ut * sB.p.y;
+      const tGrad = ctx.createLinearGradient(tx, ty, px, py);
+      tGrad.addColorStop(0.0, _hexRgba(pw.colorB, 0.0));
+      tGrad.addColorStop(1.0, _hexRgba(sig.color, 0.92));
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py);
+      ctx.strokeStyle = tGrad; ctx.lineWidth = Math.max(1.4, sig.size * 0.95); ctx.stroke();
+
       ctx.beginPath();
-      ctx.arc(px, py, (3.8 - k * 0.6) * arc.alpha + 1.0, 0, Math.PI * 2);
-      ctx.fillStyle = k === 0 ? '#ffffff' : arc.color;
+      ctx.arc(px, py, Math.max(1.4, sig.size), 0, Math.PI * 2);
+      ctx.fillStyle = sig.color;
       ctx.fill();
     }
-    // Floating cytokine signal badge at arc midpoint
-    if (arc.alpha > 0.25 && arc.cytokine) {
+
+    // Cytokine signal tag floats cleanly while pathway is freshly active, fading gracefully as it cools
+    if (pw.cytokine && pw.cytokineAlpha > 0.16 && heat > 0.36) {
       const lx = 0.25 * sA.p.x + 0.5 * mx + 0.25 * sB.p.x;
       const ly = 0.25 * sA.p.y + 0.5 * my + 0.25 * sB.p.y - 7;
-      ctx.font = 'bold 9.2px ui-monospace, Consolas, monospace';
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.95, pw.cytokineAlpha);
+      ctx.font = 'bold 9px ui-monospace, Consolas, monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#07101ecc';
-      const tw = ctx.measureText(arc.cytokine).width + 10;
-      ctx.fillRect(lx - tw * 0.5, ly - 10, tw, 13);
-      ctx.fillStyle = arc.color;
-      ctx.fillText(arc.cytokine, lx, ly);
+      const tw = ctx.measureText(pw.cytokine).width + 10;
+      ctx.fillStyle = 'rgba(7,16,30,0.78)';
+      ctx.fillRect(lx - tw * 0.5, ly - 9.5, tw, 12.5);
+      ctx.fillStyle = pw.colorB;
+      ctx.fillText(pw.cytokine, lx, ly);
+      ctx.restore();
     }
-    ctx.restore();
-  }
+  });
 
-  satPoints.forEach(({ sat, idx, p, pulse, scale, metab }) => {
+  satPoints.forEach(({ sat, idx, p, pulse, lock, scale, metab }) => {
     const pig = ORGAN_PIGMENTS[sat.kind] || ORGAN_PIGMENTS.math;
     const baseRad = (bioState.mode === 'organs' ? 5.2 : 3.5) * p.s;
     const rad = baseRad * scale;
     const isHov = bioState.hoverKey === sat.id;
+    const activeLevel = Math.max(pulse, lock);
 
     hitTargets.push({
       key: sat.id,
       title: `${sat.id} (${sat.short})`,
-      meta: `${pig.label} · Status: ${metab ? metab.status : (pulse > 0.1 ? 'ACTIVE' : 'DORMANT')} · Calls: ${metab ? metab.calls : (bioState.firedOrgans.has(sat.id) ? 1 : 0)}`,
+      meta: `${pig.label} · Lock: ${Math.round(lock * 100)}% · Status: ${metab ? metab.status : (activeLevel > 0.2 ? 'LOCKED' : 'DORMANT')} · Calls: ${metab ? metab.calls : (bioState.firedOrgans.has(sat.id) ? 1 : 0)}`,
       hint: sat.id === 'Organ50_CortexXRay' ? 'Click to open 48L X-Ray 3D' : (sat.id === 'Organ51_Cymatics' ? 'Click to open Chladni Cymatics' : 'Click to stage live probe in chat'),
       x: p.x, y: p.y, r: Math.max(14, rad * 1.9), probe: sat.probe || null,
     });
 
-    if (pulse > 0.06) {
-      // 3-strand peristaltic vascular umbilical veins docking active organelle <-> Soma AND Mamba!
-      for (let strand = -1; strand <= 1; strand++) {
+    if (activeLevel > 0.12) {
+      // Persistent Gradient Umbilical Pathway: stays locked to Soma, brightens & widens on active routes, gently fades at rest!
+      const uGrad = ctx.createLinearGradient(p.x, p.y, cx, cy);
+      const uCrest = (t * (0.45 + activeLevel * 0.75) + idx * 0.13) % 1.0;
+      uGrad.addColorStop(0.0, _hexRgba(pig.a, 0.16 + activeLevel * 0.78));
+      uGrad.addColorStop(Math.max(0.05, uCrest - 0.16), _hexRgba(pig.b, 0.14 + activeLevel * 0.62));
+      uGrad.addColorStop(uCrest, _hexRgba('#ffffff', 0.22 + activeLevel * 0.76));
+      uGrad.addColorStop(Math.min(0.95, uCrest + 0.16), _hexRgba(pig.a, 0.12 + activeLevel * 0.56));
+      uGrad.addColorStop(1.0, _hexRgba(colA, 0.10 + activeLevel * 0.48));
+
+      const waveOff0 = Math.sin(t * 4.5 + idx) * (6 + activeLevel * 7);
+      const bx0 = (p.x + cx) * 0.5 + waveOff0;
+      const by0 = (p.y + cy) * 0.5 - waveOff0 * 0.7;
+
+      // Soft outer glow sheath on active locked routes
+      if (activeLevel > 0.30) {
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
-        const waveOff = (17 * strand + Math.sin(t * 9.0 + idx + strand * 2.1) * 11) * pulse;
-        const bx = (p.x + cx) * 0.5 + waveOff;
-        const by = (p.y + cy) * 0.5 - waveOff * 0.7;
-        ctx.quadraticCurveTo(bx, by, cx, cy);
-        ctx.strokeStyle = (strand === 0 ? pig.a : pig.b) + (strand === 0 ? 'e0' : '66');
-        ctx.lineWidth = (strand === 0 ? 2.7 : 1.15) * pulse + 0.6;
+        ctx.quadraticCurveTo(bx0, by0, cx, cy);
+        ctx.strokeStyle = _hexRgba(pig.a, activeLevel * 0.26);
+        ctx.lineWidth = 3.2 + activeLevel * 4.8;
         ctx.stroke();
       }
-      // Secondary lock-on filament to Mamba mitochondrion
-      ctx.beginPath(); ctx.moveTo(p.x, p.y);
-      ctx.quadraticCurveTo((p.x + mProj.x) * 0.5, (p.y + mProj.y) * 0.5, mProj.x, mProj.y);
-      ctx.strokeStyle = pig.c + '77'; ctx.lineWidth = 1.2 * pulse + 0.4; ctx.stroke();
 
-      // 3 peristaltic fluid light boluses flowing along the vascular umbilical cord!
-      for (let bIdx = 0; bIdx < 3; bIdx++) {
-        const pktF = (t * 1.85 + idx * 0.27 + bIdx * 0.333) % 1.0;
-        const iu = 1.0 - pktF;
-        const bmx = (p.x + cx) * 0.5 + Math.sin(t * 9.0 + idx) * 10 * pulse;
-        const bmy = (p.y + cy) * 0.5 - Math.sin(t * 9.0 + idx) * 7 * pulse;
-        const pkx = iu * iu * p.x + 2 * iu * pktF * bmx + pktF * pktF * cx;
-        const pky = iu * iu * p.y + 2 * iu * pktF * bmy + pktF * pktF * cy;
-        ctx.beginPath(); ctx.arc(pkx, pky, (3.2 - bIdx * 0.45) * pulse + 1.1, 0, Math.PI * 2);
-        ctx.fillStyle = bIdx === 0 ? '#ffffffee' : (pig.a + 'dd'); ctx.fill();
+      // Main persistent gradient umbilical tract
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.quadraticCurveTo(bx0, by0, cx, cy);
+      ctx.strokeStyle = uGrad;
+      ctx.lineWidth = 0.75 + activeLevel * 2.25;
+      ctx.stroke();
+
+      // Secondary harmonic braid strands only when high activity
+      if (activeLevel > 0.42) {
+        for (const strand of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          const wOff = (14 * strand + Math.sin(t * 7.2 + idx + strand * 2.0) * 8) * activeLevel;
+          ctx.quadraticCurveTo((p.x + cx) * 0.5 + wOff, (p.y + cy) * 0.5 - wOff * 0.7, cx, cy);
+          ctx.strokeStyle = _hexRgba(pig.b, activeLevel * 0.38);
+          ctx.lineWidth = 0.65 + activeLevel * 0.85;
+          ctx.stroke();
+        }
+        // Subtle gradient bridge to Mamba CPU Sentinel
+        const mGrad = ctx.createLinearGradient(p.x, p.y, mProj.x, mProj.y);
+        mGrad.addColorStop(0.0, _hexRgba(pig.c, activeLevel * 0.52));
+        mGrad.addColorStop(1.0, _hexRgba(colB, activeLevel * 0.26));
+        ctx.beginPath(); ctx.moveTo(p.x, p.y);
+        ctx.quadraticCurveTo((p.x + mProj.x) * 0.5, (p.y + mProj.y) * 0.5, mProj.x, mProj.y);
+        ctx.strokeStyle = mGrad; ctx.lineWidth = 0.55 + activeLevel * 0.95; ctx.stroke();
       }
 
-      // Expanding bioluminescent halo & cymatic resonance ring around the active organelle!
-      const oGrad = ctx.createRadialGradient(p.x, p.y, rad * 0.25, p.x, p.y, rad * 2.9);
-      oGrad.addColorStop(0, '#ffffffcc');
-      oGrad.addColorStop(0.38, pig.a + 'aa');
-      oGrad.addColorStop(0.75, pig.b + '33');
+      // Traveling signal impulses gliding along the locked umbilical line
+      const nBolus = activeLevel > 0.55 ? 3 : (activeLevel > 0.26 ? 2 : 1);
+      for (let bIdx = 0; bIdx < nBolus; bIdx++) {
+        const pktF = (t * (0.75 + activeLevel * 0.95) + idx * 0.27 + bIdx * (1.0 / nBolus)) % 1.0;
+        const iu = 1.0 - pktF;
+        const pkx = iu * iu * p.x + 2 * iu * pktF * bx0 + pktF * pktF * cx;
+        const pky = iu * iu * p.y + 2 * iu * pktF * by0 + pktF * pktF * cy;
+        ctx.beginPath(); ctx.arc(pkx, pky, (1.2 + activeLevel * 2.1 - bIdx * 0.25), 0, Math.PI * 2);
+        ctx.fillStyle = bIdx === 0 ? _hexRgba('#ffffff', 0.45 + activeLevel * 0.55) : _hexRgba(pig.a, 0.35 + activeLevel * 0.6);
+        ctx.fill();
+      }
+
+      // Persistent orbital lock halo around locked organelle (subtly breathing as lock holds)
+      const oGrad = ctx.createRadialGradient(p.x, p.y, rad * 0.25, p.x, p.y, rad * (1.8 + activeLevel * 1.2));
+      oGrad.addColorStop(0, _hexRgba('#ffffff', activeLevel * 0.72));
+      oGrad.addColorStop(0.40, _hexRgba(pig.a, activeLevel * 0.58));
+      oGrad.addColorStop(0.78, _hexRgba(pig.b, activeLevel * 0.18));
       oGrad.addColorStop(1, 'transparent');
       ctx.fillStyle = oGrad;
-      ctx.beginPath(); ctx.arc(p.x, p.y, rad * 2.9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, rad * (1.8 + activeLevel * 1.2), 0, Math.PI * 2); ctx.fill();
 
+      // Active lock ring around the organelle
       ctx.beginPath();
-      ctx.arc(p.x, p.y, rad * (1.55 + Math.sin(t * 7.0 + idx) * 0.18), 0, Math.PI * 2);
-      ctx.strokeStyle = pig.a + 'aa'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.arc(p.x, p.y, rad * (1.42 + Math.sin(t * 4.5 + idx) * 0.10), 0, Math.PI * 2);
+      ctx.strokeStyle = _hexRgba(pig.a, 0.22 + activeLevel * 0.72);
+      ctx.lineWidth = 0.8 + activeLevel * 0.9;
+      ctx.stroke();
     }
 
-    drawMicroscopicOrganelle(ctx, sat.kind, p.x, p.y, rad, t + idx * 0.4, pig, pulse, cx, cy, isImmune && pulse > 0.1, isHov);
+    drawMicroscopicOrganelle(ctx, sat.kind, p.x, p.y, rad, t + idx * 0.4, pig, activeLevel, cx, cy, isImmune && activeLevel > 0.15, isHov);
 
     const distFromCenter = Math.hypot(p.x - cx, p.y - cy);
-    if (pulse > 0.10 || isHov || (bioState.mode === 'organs' && p.z < 12 && distFromCenter > R * 0.48)) {
-      ctx.font = (pulse > 0.15 || isHov) ? 'bold 10.5px ui-monospace, Consolas, monospace' : '9.5px ui-monospace, Consolas, monospace';
-      ctx.fillStyle = (pulse > 0.10 || isHov) ? '#ffffff' : '#dbeafecc';
+    if (activeLevel > 0.22 || isHov || (bioState.mode === 'organs' && p.z < 12 && distFromCenter > R * 0.48)) {
+      ctx.font = (activeLevel > 0.35 || isHov) ? 'bold 10.5px ui-monospace, Consolas, monospace' : '9.5px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = (activeLevel > 0.30 || isHov) ? '#ffffff' : '#dbeafecc';
       ctx.textAlign = 'center';
-      ctx.fillText(pulse > 0.22 ? `${sat.short} [${pig.label}]` : sat.short, p.x, p.y - rad * 1.45 - 6);
+      const lblTxt = activeLevel > 0.45 ? `${sat.short} [${pig.label}]` : sat.short;
+      const lblW = ctx.measureText(lblTxt).width;
+      const lx = Math.max(lblW * 0.5 + 8, Math.min(cw - lblW * 0.5 - 8, p.x));
+      const ly = Math.max(18, Math.min(ch - 14, p.y - rad * 1.45 - 6));
+      ctx.fillText(lblTxt, lx, ly);
     }
   });
   bioState.lastHitTargets = hitTargets;

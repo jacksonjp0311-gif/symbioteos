@@ -771,6 +771,14 @@ class Organ103BioAutonomicNetwork:
         if org == "Organ102_FormalProofKernel" and vstat == "EXACT_VERIFIED":
             cytokines.append("FORMAL_PROOF_SEALED")
 
+        # 9. Config flip audit in a compound prompt that also describes a Simpson's Paradox subgroup reversal
+        if org == "Organ96_SalienceSpillMemory" and vstat == "EXACT_VERIFIED":
+            if (
+                any(k in prompt_low for k in ("simpson", "subgroup", "revers", "overall"))
+                and any(k in prompt_low for k in ("mild", "severe", "control", "stratum", "beats"))
+            ):
+                cytokines.append("SIMPSON_PARADOX_DETECTED")
+
         # Deduplicate preserving order
         seen: set[str] = set()
         out: list[str] = []
@@ -834,7 +842,13 @@ class Organ103BioAutonomicNetwork:
                 "Certify symmetric optical cavity paraxial stability bound via Z3 SMT.",
             )
             ores = organ_res.get("optics_result") if isinstance(organ_res.get("optics_result"), dict) else {}
-            r_val = float(ores.get("r1_m") or ores.get("R1") or 0.2)
+            r_val = float(ores.get("r1_m") or ores.get("R1") or 0.0)
+            if r_val <= 0.0:
+                m_r = re.search(r"\br\s*1?\s*(?:=\s*r\s*2\s*)?=\s*(\d+(?:\.\d+)?)\s*m\b", str(user_message or ""), re.IGNORECASE)
+                if m_r:
+                    r_val = float(m_r.group(1))
+            if r_val <= 0.0:
+                r_val = 0.2
             _add(
                 "Organ89_InverseDesignLab",
                 "CAVITY_UNSTABLE",
@@ -853,17 +867,22 @@ class Organ103BioAutonomicNetwork:
 
         # Reflex Rule 4: Diosi-Penrose / CSL collapse question -> Organ 89 exact decoherence window!
         if "DECOHERENCE_WINDOW_NEEDED" in cytokines:
+            dp_params = self._infer_diosi_penrose_params(user_message)
             _add(
                 "Organ89_InverseDesignLab",
                 "DECOHERENCE_WINDOW_NEEDED",
-                json.dumps({
-                    "action": "decoherence_window",
-                    "radius_nm": 103.0 if "10^-14" in str(user_message) or "1e-14" in str(user_message).lower() else 50.0,
-                    "density_kg_m3": 2200.0 if "silica" in str(user_message).lower() else 2329.0,
-                    "sep_nm": 100.0,
-                    "render_svg": True,
-                }),
-                "Compute exact CPU Diosi-Penrose / CSL collapse timescale vs environmental decoherence window.",
+                json.dumps(dp_params),
+                f"Compute exact CPU Diosi-Penrose / CSL collapse timescale vs UHV decoherence window (r={dp_params['radius_nm']} nm).",
+            )
+
+        # Reflex Rule 5: Compound prompt with config flip + Simpson's Paradox -> Organ 77 Pearl do-calculus!
+        if "SIMPSON_PARADOX_DETECTED" in cytokines:
+            simp_payload = self._build_simpson_payload(user_message)
+            _add(
+                "Organ77_CausalStrategy",
+                "SIMPSON_PARADOX_DETECTED",
+                json.dumps(simp_payload),
+                "Run Pearl backdoor adjustment and exact Simpson's Paradox subgroup reversal verification.",
             )
 
         # Reflex Rule 5: Forensic audit caught flaws -> Z3 formal verification!
@@ -968,6 +987,84 @@ class Organ103BioAutonomicNetwork:
                     queue.append((dst, child_res, plan["depth"]))
         return arcs_done
 
+    @staticmethod
+    def _infer_diosi_penrose_params(user_message: str) -> dict[str, Any]:
+        """Compute exact sphere radius from stated mass (via r = (3m / 4pi*rho)^(1/3)) and separation."""
+        low = str(user_message or "").lower()
+        density = 2200.0 if "silica" in low else (3515.0 if "diamond" in low else 2329.0)
+        sep_nm = 100.0
+        m_sep = re.search(r"(\d+(?:\.\d+)?)\s*nm\b", low)
+        if m_sep:
+            try:
+                val = float(m_sep.group(1))
+                if 0.5 <= val <= 1e5:
+                    sep_nm = val
+            except Exception:
+                pass
+        radius_nm = 50.0
+        m_mass = re.search(r"(?:(\d+(?:\.\d+)?)\s*(?:x|\*)\s*)?10\s*\^\s*\(?(-?\d+)\)?\s*kg", low)
+        if not m_mass:
+            m_mass = re.search(r"(\d+(?:\.\d+)?)e(-?\d+)\s*kg", low)
+        if m_mass:
+            try:
+                coeff = float(m_mass.group(1)) if m_mass.group(1) else 1.0
+                exp = int(m_mass.group(2))
+                mass_kg = coeff * (10.0 ** exp)
+                if 1e-24 <= mass_kg <= 1e-6:
+                    r_m = ((3.0 * mass_kg) / (4.0 * math.pi * density)) ** (1.0 / 3.0)
+                    radius_nm = round(r_m * 1e9, 2)
+            except Exception:
+                pass
+        return {
+            "action": "decoherence_window",
+            "radius_nm": radius_nm,
+            "density_kg_m3": density,
+            "sep_nm": sep_nm,
+            "render_svg": True,
+        }
+
+    @staticmethod
+    def _build_simpson_payload(user_message: str) -> dict[str, Any]:
+        """Build exact Organ 77 Pearl do-calculus payload, solving exact subgroup counts when rates are stated."""
+        txt = str(user_message or "")
+        # Look for overall (p1 vs p0) and two subgroup pairs (m0 vs m1) and (s0 vs s1)
+        m_all = re.search(r"overall\s*\(?(\d+(?:\.\d+)?)%\s*vs\.?\s*(\d+(?:\.\d+)?)%", txt, re.IGNORECASE)
+        m_mild = re.search(r"mild[^\n%]{0,40}?(\d+(?:\.\d+)?)%\s*vs\.?\s*(\d+(?:\.\d+)?)%", txt, re.IGNORECASE)
+        m_sev = re.search(r"severe[^\n%]{0,40}?(\d+(?:\.\d+)?)%\s*vs\.?\s*(\d+(?:\.\d+)?)%", txt, re.IGNORECASE)
+        strata = None
+        if m_all and m_mild and m_sev:
+            try:
+                p_t1_all, p_t0_all = float(m_all.group(1)) / 100.0, float(m_all.group(2)) / 100.0
+                # If phrasing says "Control wins (90% vs 85%)", first is Control (t0), second is Drug (t1)
+                mild_seg = m_mild.group(0).lower()
+                sev_seg = m_sev.group(0).lower()
+                a1, a2 = float(m_mild.group(1)) / 100.0, float(m_mild.group(2)) / 100.0
+                b1, b2 = float(m_sev.group(1)) / 100.0, float(m_sev.group(2)) / 100.0
+                p_t0_m, p_t1_m = (a1, a2) if "control" in mild_seg else (a2, a1)
+                p_t0_s, p_t1_s = (b1, b2) if "control" in sev_seg else (b2, b1)
+                if abs(p_t1_m - p_t1_s) > 1e-6 and abs(p_t0_m - p_t0_s) > 1e-6:
+                    w1 = (p_t1_all - p_t1_s) / (p_t1_m - p_t1_s)
+                    w0 = (p_t0_all - p_t0_s) / (p_t0_m - p_t0_s)
+                    if 0.02 < w1 < 0.98 and 0.02 < w0 < 0.98:
+                        n1_m, n1_s = int(round(w1 * 1000)), int(round((1.0 - w1) * 1000))
+                        n0_m, n0_s = int(round(w0 * 1000)), int(round((1.0 - w0) * 1000))
+                        strata = [
+                            {"stratum": "Mild", "n_t1": n1_m, "y_t1": int(round(n1_m * p_t1_m)), "n_t0": n0_m, "y_t0": int(round(n0_m * p_t0_m))},
+                            {"stratum": "Severe", "n_t1": n1_s, "y_t1": int(round(n1_s * p_t1_s)), "n_t0": n0_s, "y_t0": int(round(n0_s * p_t0_s))},
+                        ]
+            except Exception:
+                strata = None
+        payload: dict[str, Any] = {
+            "action": "causal_dag",
+            "treatment": "Treatment",
+            "outcome": "Recovery",
+            "edges": [["Severity", "Treatment"], ["Severity", "Recovery"], ["Treatment", "Recovery"]],
+            "render_svg": True,
+        }
+        if strata is not None:
+            payload["strata"] = strata
+        return payload
+
     def plan_pre_cortex_scout(
         self,
         user_message: str,
@@ -984,27 +1081,22 @@ class Organ103BioAutonomicNetwork:
             return None
         fired = set(already_executed or set())
         low = str(user_message or "").lower()
-        # High-precision Pattern A: Diosi-Penrose / CSL gravitational collapse timescale
+        # High-precision Pattern A: Diosi-Penrose / CSL gravitational collapse timescale (exact cube-root mass radius!)
         if (
             any(k in low for k in ("diosi", "penrose", "gravitational collapse", "csl collapse"))
             and "Organ89_InverseDesignLab" not in fired
         ):
+            dp_params = self._infer_diosi_penrose_params(user_message)
             return {
                 "organ": "Organ89_InverseDesignLab",
                 "cytokine": "QUORUM_SCOUT_DIOSI_PENROSE",
-                "payload": json.dumps({
-                    "action": "decoherence_window",
-                    "radius_nm": 103.0 if ("10^-14" in low or "1e-14" in low) else 50.0,
-                    "density_kg_m3": 2200.0 if "silica" in low else 2329.0,
-                    "sep_nm": 100.0,
-                    "render_svg": True,
-                }),
-                "rationale": "Bio-Network Quorum Ignition auto-engaged Organ89_InverseDesignLab for exact Diosi-Penrose / CSL feasibility window.",
+                "payload": json.dumps(dp_params),
+                "rationale": f"Bio-Network Quorum Ignition auto-engaged Organ89_InverseDesignLab (r={dp_params['radius_nm']} nm, rho={dp_params['density_kg_m3']} kg/m^3).",
             }
         # High-precision Pattern B: Explicit optical cavity stability numbers (R and L)
         if (
             any(k in low for k in ("optical cavity", "resonator", "two-mirror cavity", "symmetric cavity"))
-            and re.search(r"\br\s*[=:]?\s*\d", low)
+            and re.search(r"\br\s*1?\s*[=:]?\s*\d", low)
             and re.search(r"\bl\s*[=:]?\s*\d", low)
             and "Organ84_OpticsPhotonics" not in fired
         ):
@@ -1025,6 +1117,36 @@ class Organ103BioAutonomicNetwork:
                 "cytokine": "QUORUM_SCOUT_BCS_CEILING",
                 "payload": json.dumps({"action": "mechanics_bcs", "tc_k": 300.0}),
                 "rationale": "Bio-Network Quorum Ignition auto-engaged Organ86_MaterialsLab for exact BCS pairing-gap & phonon ceiling verification.",
+            }
+        # High-precision Pattern D: Subtle 1-char config flip / security audit diff -> Organ 96 (+ reflex into Organ 77 if Simpson present!)
+        if (
+            any(k in low for k in ("changed from", "switched from", "switched to", "security flip", "single-character", "1-char"))
+            and ("=" in user_message)
+            and "Organ96_SalienceSpillMemory" not in fired
+        ):
+            return {
+                "organ": "Organ96_SalienceSpillMemory",
+                "cytokine": "QUORUM_SCOUT_CONFIG_FLIP",
+                "payload": json.dumps({"action": "salience_scan", "text": user_message[:700]}),
+                "rationale": "Bio-Network Quorum Ignition auto-engaged Organ96_SalienceSpillMemory to catch hidden 1-char config flips.",
+            }
+        # High-precision Pattern E: Standalone Simpson's Paradox subgroup reversal -> Organ 77 Pearl do-calculus!
+        if (
+            (
+                "simpson" in low
+                or (
+                    any(k in low for k in ("overall", "headline"))
+                    and any(k in low for k in ("subgroup", "mild", "severe", "revers"))
+                    and "%" in user_message
+                )
+            )
+            and "Organ77_CausalStrategy" not in fired
+        ):
+            return {
+                "organ": "Organ77_CausalStrategy",
+                "cytokine": "QUORUM_SCOUT_SIMPSON_PARADOX",
+                "payload": json.dumps(self._build_simpson_payload(user_message)),
+                "rationale": "Bio-Network Quorum Ignition auto-engaged Organ77_CausalStrategy for exact Pearl do-calculus Simpson reversal proof.",
             }
         return None
 

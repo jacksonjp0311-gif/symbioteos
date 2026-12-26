@@ -673,6 +673,10 @@ class ChatOrchestratorMixin:
             "Organ86_MaterialsLab",
             "Organ87_VectorStudio",
             "Organ88_NeuroLab",
+            "Organ89_InverseDesignLab",
+            "Organ96_SalienceSpillMemory",
+            "Organ97_ForensicPeerReviewer",
+            "Organ102_FormalProofKernel",
         ) and thinking_mode != "deep":
             reasoning_budget = 0
             use_thinking = False
@@ -1971,9 +1975,15 @@ class ChatOrchestratorMixin:
             rem_hops = max_hops - hop_i - 1
             repair_note = f" SCHEMA REPAIR HINT: {repair_hint}" if repair_hint else ""
             no_dup_note = (
-                " CONTINUATION RULE: You already streamed the partial prose above before calling the organ; continue cleanly from this receipt without repeating headings or sections you already wrote."
-                if hop_pre_prose
-                else ""
+                " STRICT CONTINUATION LOCK (v74.1): You ALREADY streamed a full draft section above before calling this organ! "
+                "Do NOT repeat your title, Section 1, or any earlier analysis! Write ONLY a short, clean additive update "
+                f"(3-6 concise bullet points) reporting the newly verified {dyn_res['organ']} receipt and any conclusion it updates."
+                if len(hop_pre_prose) >= 240
+                else (
+                    " CONTINUATION RULE: You already streamed the partial prose above before calling the organ; continue cleanly from this receipt without repeating headings or sections you already wrote."
+                    if hop_pre_prose
+                    else ""
+                )
             )
             missing_forced = [t for t in forced_tools_turn if t not in executed_organs_turn]
             was_mti_py = bool(mti_interrupt_info is not None and dyn_res.get("organ") == "Organ16_PythonExec" and dyn_res.get("verifier_status") == "EXACT_VERIFIED")

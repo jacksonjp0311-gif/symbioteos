@@ -563,6 +563,15 @@ def _run_sandbox():
                     _raw_s.diff(_raw_s.sin(_sx), _sx)
                 except Exception:
                     pass
+            elif _sm == "mpmath":
+                try:
+                    _orig_dps = _raw_s.mp.dps
+                    for _d in (15, 30, 50):
+                        _raw_s.mp.dps = _d
+                        _raw_s.zetazero(1)
+                    _raw_s.mp.dps = _orig_dps
+                except Exception:
+                    pass
             elif _sm == "networkx":
                 try:
                     _g0 = _raw_s.Graph()

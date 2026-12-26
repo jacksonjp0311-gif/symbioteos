@@ -29,6 +29,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import re
 import struct
 import time
@@ -331,6 +332,98 @@ def audit_escherdiff_file(
     res = audit_escherdiff_payload(patch, max_flip_pct=max_flip_pct, expected_base_model=expected_base_model)
     res["file_bytes"] = int(sz)
     return res
+
+
+def audit_escherdiff_chain_coherence(
+    patches: Sequence[Mapping[str, Any]],
+    *,
+    step_norms: Sequence[float] | None = None,
+    net_drift_fro: float | None = None,
+    pythagorean_kappa_t: float | None = None,
+    max_flip_pct: float = DEFAULT_MAX_FLIP_PCT,
+    kappa_max: float = 2.2,
+    expected_base_model: str = "",
+) -> dict[str, Any]:
+    """
+    SymbioteOS v73.0 Zero-Trust Multi-Night `.escherdiff` Chain & Pythagorean
+    Drift Coherence Auditor (`kappa_T = ||sum dW_t||_F / sqrt(sum ||dW_t||_F^2)`).
+    100% stdlib pure CPU (`0.0 MB` VRAM, zero external ML repo imports).
+    Rejects both per-night tampering/poisoning AND multi-night aligned slow poisoning
+    (`kappa_T > kappa_max`) that slips beneath single-night 2.5% flip caps.
+    """
+    violations: list[str] = []
+    if not patches:
+        return {
+            "ok": False,
+            "nights": 0,
+            "kappa_t": 0.0,
+            "kappa_max": float(kappa_max),
+            "violations": ["Empty .escherdiff chain"],
+        }
+
+    per_patch_reports: list[dict[str, Any]] = []
+    inferred_steps: list[float] = []
+    chain_hashes: list[str] = []
+
+    for idx, p in enumerate(patches, start=1):
+        rep = audit_escherdiff_payload(
+            p,
+            max_flip_pct=max_flip_pct,
+            expected_base_model=expected_base_model,
+        )
+        per_patch_reports.append({
+            "night": idx,
+            "ok": rep["ok"],
+            "patch_sha256_16": rep.get("patch_sha256_16", ""),
+            "global_flip_pct": rep.get("global_flip_pct", 0.0),
+        })
+        chain_hashes.append(str(p.get("patch_sha256", "")))
+        if not rep["ok"]:
+            violations.extend([f"Night {idx}: {v}" for v in rep.get("violations", [])])
+        meta = p.get("metadata") if isinstance(p, Mapping) else {}
+        if isinstance(meta, Mapping):
+            sn = float(meta.get("step_delta_fro", 0.0) or 0.0)
+            if sn <= 0.0 and isinstance(meta.get("hybrid_stats"), Mapping):
+                sn = math.sqrt(
+                    sum(
+                        float(v.get("applied_delta_fro", 0.0) or 0.0) ** 2
+                        for v in meta["hybrid_stats"].values()
+                        if isinstance(v, Mapping)
+                    )
+                )
+            inferred_steps.append(sn)
+
+    eff_steps = [float(x) for x in step_norms] if step_norms is not None else inferred_steps
+    sum_sq = sum(x * x for x in eff_steps)
+    rms_fro = math.sqrt(max(sum_sq, 0.0))
+
+    if pythagorean_kappa_t is not None:
+        eff_kappa = float(pythagorean_kappa_t)
+        eff_net = float(net_drift_fro) if net_drift_fro is not None else (eff_kappa * rms_fro)
+    elif net_drift_fro is not None and sum_sq > 1e-20:
+        eff_net = float(net_drift_fro)
+        eff_kappa = eff_net / rms_fro
+    else:
+        eff_net = float(net_drift_fro) if net_drift_fro is not None else rms_fro
+        eff_kappa = 1.0 if len(patches) == 1 and rms_fro > 0.0 else 0.0
+
+    if eff_kappa > float(kappa_max) + 1e-9:
+        violations.append(
+            f"Pythagorean coherence breach: kappa_T={eff_kappa:.4f} > kappa_max={float(kappa_max):.2f} across {len(patches)} nights"
+        )
+
+    chain_sha16 = hashlib.sha256("|".join(chain_hashes).encode("utf-8")).hexdigest()[:16]
+    return {
+        "ok": len(violations) == 0,
+        "nights": len(patches),
+        "rms_step_fro": round(rms_fro, 6),
+        "net_drift_fro": round(eff_net, 6),
+        "kappa_t": round(eff_kappa, 5),
+        "kappa_max": float(kappa_max),
+        "chain_sha256_16": chain_sha16,
+        "patches": per_patch_reports,
+        "violations": violations,
+    }
 
 
 def run_sleep_canary_self_test() -> dict[str, Any]:

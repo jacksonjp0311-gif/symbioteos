@@ -1,4 +1,4 @@
-"""SymbioteOS v72.0: Alienware Living Interface, 3D-Off Area-51 Scientific Command Matrix, 10-Invariant Z3 Sleep Fortress & Margin-Gated Cross-Species Fusion (0.0 MB Extra GPU VRAM)."""
+"""SymbioteOS v73.0: Pythagorean Coherence Fortress (kappa_T), Z3 Formal 10-Gate Sleep Security, Alienware Living Interface & 3D-Off Scientific Command Matrix (0.0 MB Extra GPU VRAM)."""
 
-__version__ = "72.0.0"
+__version__ = "73.0.0"
 __all__ = ["__version__"]

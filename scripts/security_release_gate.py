@@ -149,6 +149,9 @@ def main() -> int:
             "docs/PAPER_XLIII_V36_SCIENTIFIC_TRUTH_ENGINE.md",
             "docs/PAPER_XLIV_V70_ZERO_TRUST_SLEEP_TITANS_FORMAL_KERNEL.md",
             "docs/paper-xliv-v70-zero-trust-sleep-titans-formal-kernel.html",
+            "docs/PAPER_XLV_V73_PYTHAGOREAN_COHERENCE_FORTRESS.md",
+            "docs/paper-xlv-v73-pythagorean-coherence-fortress.html",
+            "scripts/verify_v73_live_fortress.py",
         ):
             if "\u2014" in txt or "\u2013" in txt or "&mdash;" in txt or "&ndash;" in txt:
                 findings.append(f"[HYGIENE:AI_DASH] {rel}")

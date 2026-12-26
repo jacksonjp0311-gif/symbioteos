@@ -1,0 +1,44 @@
+{
+  "title": "SymbioteOS v73.0 (Paper XLV) Live End-to-End Pythagorean Coherence Fortress Receipt",
+  "utc": "2026-12-26T10:35:28Z",
+  "version": "73.0",
+  "gpu_vram_mb_python": 0.0,
+  "organ102_10gate_sha256": "c0020a19ab4ff8e7543e294c195cba36aac39c1ee1b2a5c66eb6bc16254f9a64",
+  "organ102_pythagorean_sha256": "68e7b13b78ae4fe350b36635365e01b524b78ab064e3bfff4b3cf8e70d43af31",
+  "qwen4_patch_sha256": "92af816c1a1c70065b152b840ac15e5bcef81266b090c2c8108061aaa9bf8751",
+  "clean_gate_status": "READY_FOR_HUMAN_PROMOTION",
+  "clean_gate_commit_id": "csleep_ff6b51b971",
+  "clean_gate_inv8": {
+    "ok": true,
+    "cumulative_drift_l2": 0.055,
+    "max_cumulative_drift_l2": 0.15,
+    "pythagorean_kappa_t": 1.00033,
+    "max_pythagorean_kappa": 2.2,
+    "threshold": "rolling K-night L2 drift <= 0.150 and Pythagorean kappa_T <= 2.20"
+  },
+  "poison_gate_status": "REJECTED_ROLLBACK",
+  "poison_gate_failed": [
+    "8_cumulative_drift_bound"
+  ],
+  "poison_gate_inv8": {
+    "ok": false,
+    "cumulative_drift_l2": 0.12,
+    "max_cumulative_drift_l2": 0.15,
+    "pythagorean_kappa_t": 4.4721,
+    "max_pythagorean_kappa": 2.2,
+    "threshold": "rolling K-night L2 drift <= 0.150 and Pythagorean kappa_T <= 2.20"
+  },
+  "human_sovereignty_http_status": 403,
+  "checks": {
+    "V1_Status_v73_Ready": true,
+    "V2_Organ102_10Gate_Pythagorean_PROVEN_UNSAT": true,
+    "V3_Organ102_Pythagorean_Preset_PROVEN_UNSAT": true,
+    "V4_Real_Qwen4_35B_Escherdiff_10of10_PASS": true,
+    "V5_20Night_Aligned_Slow_Poison_Rejected_Inv8": true,
+    "V6_Human_Sovereignty_Lock_HTTP_403": true,
+    "V7_SciDash_Z3_Pythagorean_Button_Wired": true
+  },
+  "passed": "7/7",
+  "all_pass": true,
+  "receipt_sha256": "608000dec994f73d"
+}

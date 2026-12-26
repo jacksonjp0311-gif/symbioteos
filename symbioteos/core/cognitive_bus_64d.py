@@ -212,7 +212,7 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v72.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v73.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, Laws 26-39), "
     "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
@@ -602,9 +602,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ102_FormalProofKernel",
         category="MATH",
-        keywords=("prove", "formal proof", "theorem", "z3", "smt", "inequality", "counterexample", "modular", "congruence", "quadratic residue", "security invariant", "verify invariant", "organ 102", "organ102"),
+        keywords=("prove", "formal proof", "theorem", "z3", "smt", "inequality", "counterexample", "modular", "congruence", "quadratic residue", "security invariant", "verify invariant", "pythagorean", "kappa_t", "organ 102", "organ102"),
         domains=("MATH", "SCIENCE", "CODE", "OPEN"),
-        schema_line='  - `<organ_call name="Organ102_FormalProofKernel">{"action":"prove_inequality","variables":["L","R"],"assumptions":["R > 0","L >= 0","L <= 2*R"],"goal":"(1 - L/R)*(1 - L/R) <= 1"}</organ_call>` (Organ 102 Z3 SMT Formal Theorem & Security-Invariant Proof Kernel: `prove_inequality`, `prove_modular`, `prove_physics_domain`, `prove_security_invariant`, SHA-256 formal proof certificates, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ102_FormalProofKernel">{"action":"prove_inequality","variables":["L","R"],"assumptions":["R > 0","L >= 0","L <= 2*R"],"goal":"(1 - L/R)*(1 - L/R) <= 1"}</organ_call>` (Organ 102 Z3 SMT Formal Theorem & Security-Invariant Proof Kernel: `prove_inequality`, `prove_modular`, `prove_physics_domain`, `prove_security_invariant`, `prove_pythagorean_coherence`, SHA-256 formal proof certificates, 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

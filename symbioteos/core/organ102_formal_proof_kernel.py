@@ -341,6 +341,9 @@ class Organ102FormalProofKernel:
         forbidden_hits = z3.Int("forbidden_hits")
         canary_ok = z3.Bool("canary_ok")
         cum_drift_l2 = z3.Real("cum_drift_l2")
+        net_drift_sq = z3.Real("net_drift_sq")
+        sum_sq_drift = z3.Real("sum_sq_drift")
+        kappa_max_sq = z3.Q(484, 100)  # 2.2^2 = 4.84 exact rational
         merkle_prov_ok = z3.Bool("merkle_prov_ok")
         unverified_records = z3.Int("unverified_records")
         replay_tv = z3.Real("replay_tv")
@@ -361,6 +364,9 @@ class Organ102FormalProofKernel:
             forbidden_hits == 0,
             canary_ok,
             cum_drift_l2 <= z3.Q(15, 100),
+            sum_sq_drift >= 0,
+            net_drift_sq >= 0,
+            net_drift_sq <= kappa_max_sq * sum_sq_drift,
             merkle_prov_ok,
             unverified_records == 0,
             replay_tv <= z3.Q(20, 100),
@@ -381,6 +387,7 @@ class Organ102FormalProofKernel:
             crucible < z3.Q(94, 100),
             ece > z3.Q(35, 1000),
             cum_drift_l2 > z3.Q(15, 100),
+            net_drift_sq > kappa_max_sq * sum_sq_drift,
             z3.Not(merkle_prov_ok),
             unverified_records > 0,
             replay_tv > z3.Q(20, 100),
@@ -401,7 +408,7 @@ class Organ102FormalProofKernel:
             "5_skill_retention_slope: heldout_skill >= baseline_skill",
             "6_escherdiff_anti_poisoning: flip_pct <= 2.5% and forbidden_tensor_hits == 0",
             "7_adversarial_canary_survival: 4/4 firewall adversarial canary pass (canary_ok == True)",
-            "8_cumulative_drift_bound: rolling K-night cumulative L2 drift <= 0.15",
+            "8_cumulative_drift_bound: rolling K-night cumulative L2 drift <= 0.15 and Pythagorean coherence net_drift_sq <= 2.2^2 * sum_sq_drift (kappa_T <= 2.2)",
             "9_telemetry_provenance_binding: Merkle provenance verified and unverified_records == 0",
             "10_replay_distribution_coverage: replay TV distance <= 0.20 and min cluster floor >= 0.25",
             "HUMAN_SOVEREIGNTY_LOCK: explicit human_approved == True required for promotion",
@@ -450,11 +457,27 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Sub-ULP Frobenius Trust-Region Monotonicity Law",
             )
+        if p in ("pythagorean_coherence", "prove_pythagorean_coherence", "orthogonal_sleep"):
+            return self.prove_inequality(
+                variables=["a_sq", "b_sq", "cross", "net_sq", "kappa_max"],
+                assumptions=[
+                    "a_sq >= 0",
+                    "b_sq >= 0",
+                    "cross == 0",
+                    "net_sq == a_sq + b_sq + 2 * cross",
+                    "kappa_max == 2.2",
+                ],
+                goal="net_sq <= kappa_max * kappa_max * (a_sq + b_sq)",
+                domain="real",
+                title="Pythagorean Orthogonal Multi-Night Sleep Coherence Law (cross = 0 => kappa_T^2 <= 2.2^2)",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Unified Organ 102 dispatch entrypoint."""
         action = str(payload.get("action") or "prove_security_invariant").strip().lower()
+        if action == "prove_pythagorean_coherence":
+            return self.prove_physics_domain("pythagorean_coherence")
         if action == "prove_inequality":
             return self.prove_inequality(
                 variables=list(payload.get("variables") or ["x"]),

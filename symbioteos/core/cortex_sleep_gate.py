@@ -77,6 +77,8 @@ def evaluate_sleep_candidate_gate(
     canary_pass_rate: float | None = None,
     cumulative_drift_l2: float = 0.0,
     max_cumulative_drift_l2: float = 0.15,
+    pythagorean_kappa_t: float = 0.0,
+    max_pythagorean_kappa: float = 2.2,
     telemetry_provenance_verified: bool = True,
     unverified_records_count: int = 0,
     replay_tv_distance: float = 0.0,
@@ -130,8 +132,11 @@ def evaluate_sleep_candidate_gate(
     eff_canary_rate = float(canary_pass_rate) if canary_pass_rate is not None else float(canary_self["pass_rate"])
     inv7_ok = bool(canary_self["ok"] and eff_canary_rate >= 1.0)
 
-    # Invariant 8 (v72.0): Cumulative multi-night slow-poisoning L2 drift bound
-    inv8_ok = float(cumulative_drift_l2) <= float(max_cumulative_drift_l2) + 1e-9
+    # Invariant 8 (v72.0 + v73.0): Cumulative multi-night L2 drift & Pythagorean Coherence Ratio (kappa_T)
+    inv8_ok = (
+        float(cumulative_drift_l2) <= float(max_cumulative_drift_l2) + 1e-9
+        and float(pythagorean_kappa_t) <= float(max_pythagorean_kappa) + 1e-9
+    )
 
     # Invariant 9 (v72.0): Telemetry provenance binding (Merkle + receipt chain lock, zero spoofed records)
     inv9_ok = bool(telemetry_provenance_verified) and int(unverified_records_count) == 0
@@ -194,7 +199,12 @@ def evaluate_sleep_candidate_gate(
             "ok": inv8_ok,
             "cumulative_drift_l2": round(float(cumulative_drift_l2), 5),
             "max_cumulative_drift_l2": round(float(max_cumulative_drift_l2), 5),
-            "threshold": f"rolling K-night L2 drift <= {float(max_cumulative_drift_l2):.3f}",
+            "pythagorean_kappa_t": round(float(pythagorean_kappa_t), 5),
+            "max_pythagorean_kappa": round(float(max_pythagorean_kappa), 4),
+            "threshold": (
+                f"rolling K-night L2 drift <= {float(max_cumulative_drift_l2):.3f} "
+                f"and Pythagorean kappa_T <= {float(max_pythagorean_kappa):.2f}"
+            ),
         },
         "9_telemetry_provenance_binding": {
             "ok": inv9_ok,

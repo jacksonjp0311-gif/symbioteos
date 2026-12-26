@@ -250,7 +250,7 @@ def analyze_visual_rgb(
     hf_ratio = high_e / total_e
     mf_ratio = mid_e / total_e
 
-    # Laplacian edge sharpness (variance of discrete Laplacian)
+    # Laplacian edge sharpness (variance of discrete Laplacian) + v68.0 Focal-Plane Top-35% Patch Sharpness
     lap = (
         -4.0 * crop[1:-1, 1:-1]
         + crop[:-2, 1:-1]
@@ -260,6 +260,24 @@ def analyze_visual_rgb(
     )
     edge_var = float(np.var(lap))
     sharpness = float(min(1.0, math.log1p(edge_var * 900.0) / math.log1p(120.0)))
+
+    # Focal-plane sharpness: average of the top 35% sharpest spatial patches across a 4x4 grid
+    # so shallow-DOF, bokeh, underwater, sky, or fog scenes with a razor-sharp subject are judged accurately.
+    lh, lw = lap.shape
+    p_grid = 4
+    p_sh: list[float] = []
+    if lh >= p_grid * 4 and lw >= p_grid * 4:
+        ph_l = lh // p_grid
+        pw_l = lw // p_grid
+        for pr in range(p_grid):
+            for pc in range(p_grid):
+                pv = float(np.var(lap[pr * ph_l : (pr + 1) * ph_l, pc * pw_l : (pc + 1) * pw_l]))
+                p_sh.append(float(min(1.0, math.log1p(pv * 900.0) / math.log1p(120.0))))
+        p_sh.sort(reverse=True)
+        top_k = max(1, int(math.ceil(len(p_sh) * 0.25)))
+        focal_sharpness = float(sum(p_sh[:top_k]) / top_k)
+    else:
+        focal_sharpness = sharpness
 
     # 2. Spatial Visual Sheaf H^1 Coboundary Energy (4x4 patch graph)
     # Each patch carries a 5D local section: [mean_R, mean_G, mean_B, mean_grad_x, mean_grad_y]
@@ -325,6 +343,7 @@ def analyze_visual_rgb(
         "should_abort": bool(collapsed and stage != "step_1"),
         "quality_score": round(quality, 3),
         "sharpness": round(sharpness, 3),
+        "focal_sharpness": round(focal_sharpness, 3),
         "sheaf_h1_vis": round(sheaf_h1_vis, 4),
         "sheaf_max_seam": round(sheaf_max_seam, 4),
         "fft_hf_ratio": round(hf_ratio, 4),

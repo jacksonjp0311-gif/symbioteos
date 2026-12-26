@@ -824,18 +824,43 @@ class PegasusAgentToolSuite:
     ) -> None:
         self.jail = PegasusPathJail(workspace_root)
         self.root = self.jail.root
+        self.memory_dir = Path(memory_dir) if memory_dir else None
         self.workspace_agent = workspace_agent
         self.budget = PegasusReadingBudget(max_chars=48000)
         self.evidence = PegasusEvidencePlanner()
         self.effort_advisor = PegasusWilsonEffortAdvisor(
-            (memory_dir / "pegasus_effort_advisor.json") if memory_dir else None
+            (self.memory_dir / "pegasus_effort_advisor.json") if self.memory_dir else None
         )
         self.genome_store = PegasusAdaptiveGenomeStore(
-            (memory_dir / "pegasus_harness_genome.json") if memory_dir else None
+            (self.memory_dir / "pegasus_harness_genome.json") if self.memory_dir else None
         )
+        self._agentsearch: Any = None
+        self._code_intel: Any = None
         self.proposals: dict[str, dict[str, Any]] = {}
         self.tool_calls_total: int = 0
         self.jail_blocks_total: int = 0
+
+    @property
+    def agentsearch(self) -> Any:
+        if self._agentsearch is None:
+            import tempfile
+            from symbioteos.core.pegasus_agentsearch import PegasusAgentSearchEngine
+
+            if self.memory_dir is not None:
+                db_p = self.memory_dir / "pegasus_agentsearch.sqlite3"
+            else:
+                h_root = hashlib.sha256(str(self.root).encode("utf-8")).hexdigest()[:12]
+                db_p = Path(tempfile.gettempdir()) / "symbiote_agentsearch" / f"idx_{h_root}.sqlite3"
+            self._agentsearch = PegasusAgentSearchEngine(self.root, db_p)
+        return self._agentsearch
+
+    @property
+    def code_intel(self) -> Any:
+        if self._code_intel is None:
+            from symbioteos.core.pegasus_code_intel import PegasusCodeIntelligence
+
+            self._code_intel = PegasusCodeIntelligence(self.root)
+        return self._code_intel
 
     def reset_turn_budget(self) -> None:
         self.budget.reset()
@@ -1431,6 +1456,142 @@ class PegasusAgentToolSuite:
                 val, summ = "PATCH_ERR", str(res.get("error"))
             return self._wrap("Pegasus_ProposePatch", res, val, summ)
 
+        if low in ("pegasus_agentsearch", "pegasus_agent_search", "agentsearch", "agent_search"):
+            self.tool_calls_total += 1
+            act = str(p.get("action") or p.get("op") or "").strip().lower()
+            raw_q = str(p.get("raw") or "").strip()
+            if not act:
+                if raw_q.lower() in ("", "status", "index_status"):
+                    act = "index_status"
+                elif raw_q.lower() in ("metrics", "check", "index"):
+                    act = raw_q.lower()
+                elif "pattern" in p:
+                    act = "content_search"
+                elif "path" in p and ("expected_sha256" in p or "sha256" in p):
+                    act = "verify_evidence"
+                elif "path" in p:
+                    act = "read_file"
+                elif "query" in p or raw_q:
+                    act = "file_search"
+                else:
+                    act = "index_status"
+            try:
+                if act in ("status", "index_status"):
+                    res = self.agentsearch.index_status()
+                    val = f"gen={res.get('generation')} files={res.get('files')} text={res.get('text_files')}"
+                    summ = f"Pegasus AgentSearch FTS5 Index (0 MB VRAM): {val}, backend={res.get('backend')}."
+                elif act in ("index", "reindex", "refresh"):
+                    res = self.agentsearch.index(force=bool(p.get("force", False)))
+                    val = f"gen={res.get('generation')} scanned={res.get('scanned_files')} updated={res.get('updated')} ({res.get('elapsed_ms')}ms)"
+                    summ = f"Pegasus AgentSearch incremental sync complete: {val}, unchanged={res.get('unchanged')}, removed={res.get('removed')}."
+                elif act in ("file_search", "files", "search"):
+                    q = str(p.get("query") or raw_q)
+                    res = self.agentsearch.file_search(
+                        q,
+                        limit=int(p.get("limit", 20)),
+                        scope=p.get("scope"),
+                        ext=p.get("ext"),
+                        budget_ms=int(p.get("budget_ms", 1200)),
+                    )
+                    hits = res.get("hits", [])
+                    lines = "\n".join(f"{h['path']} (score={h['score']}, match={h['match']}, {h['size']}B)" for h in hits[:20]) or "No matching files."
+                    val = f"{len(hits)} files ({res.get('strategy')}, {res.get('elapsed_ms')}ms)"
+                    summ = f"Pegasus AgentSearch file_search `{q}` ({val}):\n{lines}" if res.get("ok") else str(res.get("error"))
+                elif act in ("content_search", "grep", "content"):
+                    pat = str(p.get("pattern") or p.get("query") or raw_q)
+                    res = self.agentsearch.content_search(
+                        pat,
+                        limit=int(p.get("limit", 15)),
+                        per_file=int(p.get("per_file", 3)),
+                        scope=p.get("scope"),
+                        ext=p.get("ext"),
+                        budget_ms=int(p.get("budget_ms", 1500)),
+                        case_sensitive=bool(p.get("case_sensitive", False)),
+                        fresh=bool(p.get("fresh", False)),
+                        rerank_mode=str(p.get("rerank_mode", "hybrid")),
+                    )
+                    flist = res.get("files", [])
+                    lines = []
+                    for frow in flist[:12]:
+                        rel_sc = f" rel={frow.get('relevance')}" if "relevance" in frow else ""
+                        m0 = frow["matches"][0] if frow.get("matches") else {"line": 0, "text": ""}
+                        lines.append(f"{frow['path']}:{m0['line']} [sha={str(frow.get('content_sha256', ''))[:12]}{rel_sc}] | {m0['text'][:140]}")
+                    val = f"{len(flist)} files verified ({res.get('elapsed_ms')}ms)"
+                    summ = (f"Pegasus AgentSearch content_search `{pat}` ({val}):\n" + ("\n".join(lines) or "No matches.")) if res.get("ok") else str(res.get("error"))
+                elif act in ("read", "read_file"):
+                    res = self.agentsearch.read_file(
+                        str(p.get("path") or raw_q),
+                        start_line=int(p.get("start_line", 1)),
+                        max_lines=int(p.get("max_lines", 100)),
+                        max_chars=int(p.get("max_chars", 14000)),
+                    )
+                    if res.get("ok"):
+                        self.evidence.record_read(
+                            path=res["path"],
+                            sha256=str(res.get("content_sha256") or ""),
+                            start_line=res["start_line"],
+                            end_line=res["end_line"],
+                            total_lines=res["total_lines"],
+                        )
+                        val = f"{res['path']} L{res['start_line']}-{res['end_line']} ({str(res.get('content_sha256', ''))[:12]})"
+                        summ = f"Verified Read `{res['path']}` (SHA {str(res.get('content_sha256', ''))[:16]}, L{res['start_line']}-{res['end_line']}/{res['total_lines']}):\n{res.get('text', '')[:2800]}"
+                    else:
+                        val, summ = "READ_ERR", str(res.get("error"))
+                elif act in ("verify", "verify_evidence", "receipt"):
+                    res = self.agentsearch.verify_evidence(
+                        str(p.get("path") or raw_q),
+                        expected_sha256=str(p.get("expected_sha256") or p.get("sha256") or ""),
+                        expected_bytes=p.get("expected_bytes"),
+                    )
+                    val = f"verified={res.get('verified')} sha={str(res.get('actual_sha256') or res.get('sha256') or '')[:12]}"
+                    summ = f"Live-byte SHA-256 evidence check for `{res.get('path')}`: {val}."
+                elif act in ("coverage", "evidence_progress"):
+                    req_paths = list(p.get("paths") or p.get("required") or [])
+                    res = self.agentsearch.coverage_progress(req_paths)
+                    res["ok"] = True
+                    val = f"complete={res.get('complete')} ({len(res.get('obligations', []))} files)"
+                    summ = f"Interval-Coverage Evidence Plan: {json.dumps(res)[:1600]}"
+                elif act == "check":
+                    res = self.agentsearch.integrity_check()
+                    val = f"integrity_ok={res.get('ok')}"
+                    summ = f"AgentSearch SQLite/FTS5 integrity check: {json.dumps(res)}"
+                elif act == "metrics":
+                    res = self.agentsearch.metrics()
+                    val = f"calls={res.get('calls')} verified={res.get('evidence_matches')}"
+                    summ = f"AgentSearch content-free metrics: {json.dumps(res)}"
+                else:
+                    res = {"ok": False, "error": f"Unknown AgentSearch action '{act}'."}
+                    val, summ = "ACTION_ERR", res["error"]
+            except Exception as exc:
+                res = {"ok": False, "error": str(exc)}
+                val, summ = "SEARCH_ERR", str(exc)
+            return self._wrap("Pegasus_AgentSearch", res, val, summ)
+
+        if low in ("pegasus_codeintel", "pegasus_code_intel", "code_intel", "codeintel"):
+            self.tool_calls_total += 1
+            op = str(p.get("operation") or p.get("action") or "impact").strip().lower()
+            query_sym = str(p.get("query") or p.get("symbol") or p.get("raw") or "").strip()
+            rel_scope = p.get("path") or None
+            res = self.code_intel.inspect(op, query_sym, path=rel_scope)
+            if res.get("ok"):
+                cnt = res.get("counts") or {}
+                defs = res.get("definitions") or []
+                refs = res.get("possible_references") or []
+                imps = res.get("imports") or []
+                d_txt = ", ".join(f"{d['path']}:{d['line']}({d['kind']})" for d in defs[:10]) or "none"
+                r_txt = ", ".join(f"{r['path']}:{r['line']}({r['kind']})" for r in refs[:14]) or "none"
+                i_txt = ", ".join(f"{i['path']}:{i['line']}" for i in imps[:8]) or "none"
+                val = f"{query_sym}: {cnt.get('definitions', 0)} defs, {cnt.get('possible_references', 0)} refs, {cnt.get('imports', 0)} imports ({res.get('elapsed_ms')}ms)"
+                summ = (
+                    f"Pegasus CodeIntel `{op}` for `{query_sym}` across {cnt.get('files_scanned', 0)} files ({res.get('elapsed_ms')}ms, 0 MB VRAM):\n"
+                    f"Definitions: {d_txt}\n"
+                    f"Affected files ({len(res.get('affected_files', []))}): {', '.join(res.get('affected_files', [])[:14])}\n"
+                    + (f"Possible references: {r_txt}\nImports: {i_txt}" if op == "impact" else "")
+                )
+            else:
+                val, summ = "CODEINTEL_ERR", str(res.get("error"))
+            return self._wrap("Pegasus_CodeIntel", res, val, summ)
+
         if low in ("pegasus_safecheck", "pegasus_safe_check", "safe_check"):
             res = self.safe_check(
                 mode=str(p.get("mode", "py_compile")),
@@ -1466,6 +1627,8 @@ class PegasusAgentToolSuite:
             "proposals": self.list_proposals(),
             "reading_budget_remaining": self.budget.remaining(),
             "evidence_reads_recorded": len(self.evidence.reads),
+            "agentsearch_ready": True,
+            "code_intel_ready": True,
             "genome": self.genome_store.snapshot(),
             "effort_advice_snapshot": {
                 k: self.effort_advisor.recommend(k)

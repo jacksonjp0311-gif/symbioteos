@@ -65,16 +65,16 @@ BANDIT_ARMS: dict[str, dict[str, Any]] = {
         "prior_bias": 0.73,
     },
     "apex_2k_flux2_ultrasharp": {
-        "label": "APEX 2K FLUX.2-4B + 4x-UltraSharp Hires + SPA-v2",
+        "label": "APEX 2K FLUX.2-4B + Neural SR + Optics",
         "route_profile": "apex_2k",
         "required_packs": ("flux2_klein_turbo", "neural_upscalers_vulkan"),
-        "prior_bias": 0.78,
+        "prior_bias": 0.77,
     },
     "apex_2k_zimage_scm": {
-        "label": "APEX 2K Z-Image-6B (SCM/Spectrum + UltraSharp Hires)",
+        "label": "APEX 2K Z-Image-6B Flagship (res_multistep + SCM + Neural SR)",
         "route_profile": "apex_hero_2k",
         "required_packs": ("z_image_turbo_hero", "neural_upscalers_vulkan"),
-        "prior_bias": 0.79,
+        "prior_bias": 0.84,
     },
 }
 
@@ -388,32 +388,33 @@ def classify_visual_domain(prompt: str, style: str = "auto") -> str:
     return "landscape"
 
 
+# v68.0 Photographic Optical Presets (subtle highlight-safe SPA-v2, zero over-sharpened sandpaper!)
 _HYPER_CANDIDATES: dict[str, list[dict[str, Any]]] = {
     "portrait": [
-        {"id": "p_natural", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.30, "detail_gain": 0.20, "hires_strength": 0.28},
-        {"id": "p_editorial_crisp", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.36, "detail_gain": 0.30, "hires_strength": 0.32},
-        {"id": "p_ultrasharp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.28, "detail_gain": 0.22, "hires_strength": 0.26},
+        {"id": "p_natural", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.10, "detail_gain": 0.00, "hires_strength": 0.28},
+        {"id": "p_editorial_crisp", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.14, "detail_gain": 0.04, "hires_strength": 0.30},
+        {"id": "p_ultrasharp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.08, "detail_gain": 0.00, "hires_strength": 0.26},
     ],
     "scifi_alienware": [
-        {"id": "s_ultra_crisp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.36, "detail_gain": 0.34, "hires_strength": 0.30},
-        {"id": "s_razor_micro", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.42, "detail_gain": 0.44, "hires_strength": 0.34},
-        {"id": "s_smooth_esrgan", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.32, "detail_gain": 0.28, "hires_strength": 0.28},
+        {"id": "s_smooth_esrgan", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.12, "detail_gain": 0.04, "hires_strength": 0.28},
+        {"id": "s_ultra_crisp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.12, "detail_gain": 0.02, "hires_strength": 0.30},
+        {"id": "s_razor_micro", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.16, "detail_gain": 0.06, "hires_strength": 0.32},
     ],
     "cosmic": [
-        {"id": "c_deep_ultrasharp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.38, "detail_gain": 0.32, "hires_strength": 0.28},
-        {"id": "c_silk_nebula", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.30, "detail_gain": 0.22, "hires_strength": 0.26},
+        {"id": "c_silk_nebula", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.12, "detail_gain": 0.00, "hires_strength": 0.26},
+        {"id": "c_deep_ultrasharp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.14, "detail_gain": 0.04, "hires_strength": 0.28},
     ],
     "macro_tech": [
-        {"id": "m_razor_optics", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.40, "detail_gain": 0.42, "hires_strength": 0.30},
-        {"id": "m_studio_balanced", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.34, "detail_gain": 0.30, "hires_strength": 0.28},
+        {"id": "m_studio_balanced", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.14, "detail_gain": 0.04, "hires_strength": 0.28},
+        {"id": "m_razor_optics", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.16, "detail_gain": 0.06, "hires_strength": 0.30},
     ],
     "landscape": [
-        {"id": "l_vista_sharp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.36, "detail_gain": 0.32, "hires_strength": 0.30},
-        {"id": "l_film_organic", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.32, "detail_gain": 0.24, "hires_strength": 0.28},
+        {"id": "l_film_organic", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.12, "detail_gain": 0.00, "hires_strength": 0.28},
+        {"id": "l_vista_sharp", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.14, "detail_gain": 0.04, "hires_strength": 0.30},
     ],
     "typography": [
-        {"id": "t_vector_razor", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.26, "detail_gain": 0.22, "hires_strength": 0.22},
-        {"id": "t_clean_esrgan", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.22, "detail_gain": 0.16, "hires_strength": 0.20},
+        {"id": "t_vector_razor", "upscaler": "4x-UltraSharp.safetensors", "spa_strength": 0.12, "detail_gain": 0.04, "hires_strength": 0.22},
+        {"id": "t_clean_esrgan", "upscaler": "RealESRGAN_x4plus.safetensors", "spa_strength": 0.10, "detail_gain": 0.00, "hires_strength": 0.20},
     ],
 }
 
@@ -529,8 +530,8 @@ class VisualHyperLearner:
                     "preset_id": str(preset_id),
                     "optics_preset": opt_p,
                     "upscaler": str(row.get("upscaler") or ""),
-                    "spa_strength": float(row.get("spa_strength") or 0.34),
-                    "detail_gain": float(row.get("detail_gain") or 0.24),
+                    "spa_strength": float(row.get("spa_strength", 0.14)),
+                    "detail_gain": float(row.get("detail_gain", 0.0)),
                     "reward": round(r, 3),
                     "sharpness": round(float(sharpness), 3),
                     "sight": round(float(sight_score), 3),

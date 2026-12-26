@@ -1147,13 +1147,25 @@ class ChatOrchestratorMixin:
             for _ba0 in (organ_res.get("batch_assets") or []):
                 if isinstance(_ba0, dict) and isinstance(_ba0.get("organ70_sight"), dict) and _ba0["organ70_sight"].get("ok"):
                     executed_organs_turn.add("Organ70_SymbioteSight")
+        is_completed_imagine_batch = bool(
+            organ_res is not None
+            and organ_res.get("organ") == "Organ69_Imagine"
+            and organ_res.get("batch_assets")
+        )
         if organ_res is not None:
-            dedup_note = (
-                f" NOTE: {organ_res['organ']} executed at Hop #0. Do NOT repeat an identical call with identical inputs; "
-                f"HOWEVER, if Hop #0 used DEFAULTS_USED that do not match the user's exact requested numbers OR the user asked for "
-                f"a SECOND distinct action/parameter set on {organ_res['organ']}, immediately emit a clean JSON `<organ_call name=\"{organ_res['organ']}\">{{...}}</organ_call>` with the exact requested parameters!"
-            )
-            missing_hop0 = [t for t in forced_tools_turn if t not in executed_organs_turn]
+            if is_completed_imagine_batch:
+                dedup_note = (
+                    " SUMMARY-ONLY LOCK (v68.0): All requested photos are already rendered, verified, and displayed live "
+                    "in the Contact Sheet above. Do NOT emit any `<organ_call>` tag or generate extra images; write a "
+                    "concise, vivid summary of ONLY the rendered shots above."
+                )
+            else:
+                dedup_note = (
+                    f" NOTE: {organ_res['organ']} executed at Hop #0. Do NOT repeat an identical call with identical inputs; "
+                    f"HOWEVER, if Hop #0 used DEFAULTS_USED that do not match the user's exact requested numbers OR the user asked for "
+                    f"a SECOND distinct action/parameter set on {organ_res['organ']}, immediately emit a clean JSON `<organ_call name=\"{organ_res['organ']}\">{{...}}</organ_call>` with the exact requested parameters!"
+                )
+            missing_hop0 = [] if is_completed_imagine_batch else [t for t in forced_tools_turn if t not in executed_organs_turn]
             pending_hop0 = (
                 f" PENDING REQUESTED ORGANS STILL NOT EXECUTED: {', '.join(missing_hop0)}. "
                 "IMMEDIATELY emit ONLY a bare `<organ_call name=\"...\">...</organ_call>` for the next pending organ (ZERO draft prose before the tag!) and NEVER claim any pending organ verified a result before executing it."
@@ -1180,7 +1192,9 @@ class ChatOrchestratorMixin:
         tok_mri = TokenEntropyMRIStream(is_factual_regime=is_factual_regime)
         cur_msgs = list(msgs)
         # Allow up to 6 hops when >= 3 organs are explicitly requested in a multi-organ chain, else 4 hops.
-        max_hops = 6 if len(forced_tools_turn) >= 3 else 4
+        # v68.0: When Hop #0 already completed a streaming Organ69 batch, lock post-batch Qwen4 pass to summary-only
+        # (max_hops=0 -> prevents surprise (N+1)th image & stuck 'thinking...' UI state!).
+        max_hops = 0 if is_completed_imagine_batch else (6 if len(forced_tools_turn) >= 3 else 4)
         prev_hop_was_mti_python = False
         law37_ctrl = Law37InformationGainController(
             min_tokens=max(96, RefrainThoughtBudgetController.adaptive_floor_for_prompt(user_message, base_min=96)),

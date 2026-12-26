@@ -38,38 +38,38 @@ OPTICS_PRESETS: dict[str, dict[str, Any]] = {
     "cinema_35mm": {
         "label": "35mm Film (Leica / Kodak)",
         "enabled": True,
-        "halation_thresh": 0.68,
-        "halation_strength": 0.21,
+        "halation_thresh": 0.72,
+        "halation_strength": 0.16,
         "halation_radius": 6,
-        "halation_tint": (1.16, 0.96, 0.88),
-        "aces_blend": 0.26,
-        "vignette": 0.085,
-        "grain_strength": 0.015,
-        "spa_strength": 0.28,
+        "halation_tint": (1.14, 0.97, 0.90),
+        "aces_blend": 0.22,
+        "vignette": 0.070,
+        "grain_strength": 0.010,
+        "spa_strength": 0.14,
     },
     "anamorphic": {
         "label": "Anamorphic Sci-Fi",
         "enabled": True,
-        "halation_thresh": 0.64,
-        "halation_strength": 0.24,
+        "halation_thresh": 0.68,
+        "halation_strength": 0.19,
         "halation_radius": 7,
-        "halation_tint": (0.94, 1.03, 1.12),
-        "aces_blend": 0.30,
-        "vignette": 0.105,
-        "grain_strength": 0.012,
-        "spa_strength": 0.24,
+        "halation_tint": (0.95, 1.02, 1.10),
+        "aces_blend": 0.24,
+        "vignette": 0.085,
+        "grain_strength": 0.009,
+        "spa_strength": 0.12,
     },
     "documentary": {
         "label": "Documentary Natural",
         "enabled": True,
-        "halation_thresh": 0.74,
-        "halation_strength": 0.13,
+        "halation_thresh": 0.76,
+        "halation_strength": 0.10,
         "halation_radius": 5,
-        "halation_tint": (1.05, 1.00, 0.96),
-        "aces_blend": 0.18,
-        "vignette": 0.06,
-        "grain_strength": 0.011,
-        "spa_strength": 0.32,
+        "halation_tint": (1.04, 1.00, 0.97),
+        "aces_blend": 0.15,
+        "vignette": 0.050,
+        "grain_strength": 0.008,
+        "spa_strength": 0.15,
     },
 }
 
@@ -148,8 +148,11 @@ def spectral_prior_align_rgb(
     gain = np.clip(gain, 0.88, 1.34)
 
     lum_aligned = np.fft.irfft2(F * gain, s=(h, w)).astype(np.float32) + mean_lum
+    # v68.0 Highlight-Protected Roll-Off Mask: protects bright sunlit skin, specular metal, and
+    # backlit highlights from crunchy white speckle while keeping midtones and textures crisp.
+    hl_prot = np.clip(1.0 - np.power(np.clip(lum, 0.0, 1.0), 2.5), 0.12, 1.0).astype(np.float32)
     # Edge-safe halo clamp keeps bright/dark edges razor-sharp without white ringing halos
-    delta = np.clip(lum_aligned - lum, -0.11, 0.11)[:, :, None]
+    delta = np.clip((lum_aligned - lum) * hl_prot, -0.085, 0.085)[:, :, None]
     return np.clip(arr[:, :, :3] + delta, 0.0, 1.0)
 
 
@@ -163,16 +166,18 @@ def phase_locked_detail_transfer_rgb(
 ) -> np.ndarray:
     """
     Frequency-Separated Phase-Locked Detail Transfer (0.0 MB VRAM, < 90 ms CPU):
-      I_out = I_base + gain * clamp(I_detail - G_sigma(I_detail), -tau, +tau)
+      I_out = I_base + gain * (1 - lum^2.5) * clamp(I_detail - G_sigma(I_detail), -tau, +tau)
     Injects crisp high-frequency micro-texture (skin pores, wet moss, rain droplets)
-    while locking low/mid spatial phase 100% to I_base (0.00% eye/face identity drift).
+    while protecting bright highlights from speckle and locking low/mid spatial phase 100% to I_base.
     """
     base = np.asarray(base_rgb_f32, dtype=np.float32)
     det = np.asarray(detail_rgb_f32, dtype=np.float32)
     if base.shape != det.shape or base.ndim != 3 or base.shape[2] < 3:
         return np.clip(base, 0.0, 1.0)
+    lum = 0.2126 * base[:, :, 0] + 0.7152 * base[:, :, 1] + 0.0722 * base[:, :, 2]
+    hl_prot = np.clip(1.0 - np.power(np.clip(lum, 0.0, 1.0), 2.5), 0.12, 1.0)[:, :, None].astype(np.float32)
     low_det = _box_blur_sep(det[:, :, :3], radius=max(1, int(radius)), passes=2)
-    hf = np.clip(det[:, :, :3] - low_det, -float(clamp_tau), float(clamp_tau))
+    hf = np.clip(det[:, :, :3] - low_det, -float(clamp_tau), float(clamp_tau)) * hl_prot
     return np.clip(base[:, :, :3] + float(gain) * hf, 0.0, 1.0)
 
 
@@ -220,10 +225,10 @@ def apply_optics_rgb(
         tint = np.array(spec["halation_tint"], dtype=np.float32)
         lin = lin + halo * tint * h_str
 
-    # 2. Filmic ACES S-Curve Highlight Shoulder Roll-Off
+    # 2. Filmic ACES S-Curve Highlight Shoulder Roll-Off (v68.0 gentle shoulder prevents highlight clipping)
     aces_w = float(spec["aces_blend"])
     if aces_w > 0.0:
-        x = lin * 1.06
+        x = lin * 1.02
         aces = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)
         lin = (1.0 - aces_w) * lin + aces_w * np.clip(aces, 0.0, 1.0)
 

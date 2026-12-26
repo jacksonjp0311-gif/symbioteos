@@ -341,7 +341,8 @@ class ImagineEngine:
         cam_hint = CAMERA_MOTION_PRESETS.get(camera_motion, {}).get("directive", "") if mode in ("video", "i2v", "t2v", "animate", "cinema", "flf2v") else ""
         neg_default = (
             "blurry, low quality, deformed hands, extra limbs, fused fingers, watermark, "
-            "artist signature, corner initials, text overlay, garbled text, jpeg compression"
+            "artist signature, signed corner, corner initials, monogram, text overlay, garbled text, "
+            "oversharpened halo, digital grit, plastic skin, jpeg compression"
         )
 
         if use_llm_director and (not skip_llm) and self.arbiter.host.is_host_llm_running() and len(base) < 320:
@@ -728,18 +729,25 @@ class ImagineEngine:
         want_canvasdrift = bool(route.use_canvasdrift or route_profile == "canvasdrift") and (not is_vid)
         preset_sigmas_arg = str(req.get("preset_sigmas") or route.recommended_preset_sigmas or "")
         want_vid_tae_fast = bool(is_vid and route.use_video_tae_fast and not bool(req.get("video_master_vae", False)))
-        # v66.0 APEX 2K Neural Super-Resolution: crisp native 768px -> tiled Vulkan 4x-UltraSharp/RealESRGAN 1536px!
-        apex_upscaler_model = str(hyper_cfg.get("upscaler") or route.recommended_upscaler or "4x-UltraSharp.safetensors")
+        # v68.0 Photonic Ultra-Quality Native 1024px-1280px Base -> Clean 2K Super-Resolution:
+        # NEVER shrink 1024x1024 down to 768x768 or 16:9 down to 896x512 (0.45 MP)!
+        # On AC_TURBO, promote fast_sq (768) -> true native 1024x1024 and fast_wide (896x512) -> 1280x720
+        # so the DiT transformer synthesizes ~2x more genuine native geometry before neural SR!
+        apex_upscaler_model = str(hyper_cfg.get("upscaler") or route.recommended_upscaler or "RealESRGAN_x4plus.safetensors")
         apex_2k_active = bool((not is_vid) and has_neural_up and route.recommended_neural_2x_apex and not req.get("disable_apex_2k"))
         if apex_2k_active:
-            # Keep base diffusion at fast ultra-sharp 768x768 / 896x512 then 2x neural ESRGAN -> crisp 1536x1536 / 1792x1024!
             if not req.get("width") and not req.get("height"):
-                if width >= 1024 and height >= 1024:
-                    width, height = 768, 768
-                elif max(width, height) > 896:
-                    scale_f = 896.0 / float(max(width, height))
-                    width = _round_mult16(max(512, int(round(width * scale_f))))
-                    height = _round_mult16(max(512, int(round(height * scale_f))))
+                if str(gov_now.get("profile", "AC_TURBO")) == "AC_TURBO":
+                    if aspect == "fast_sq":
+                        width, height = 1024, 1024
+                    elif aspect == "fast_wide":
+                        width, height = 1280, 720
+                    elif aspect == "fast_tall":
+                        width, height = 720, 1280
+                if max(width, height) > 1280:
+                    scale_f = 1280.0 / float(max(width, height))
+                    width = _round_mult16(max(640, int(round(width * scale_f))))
+                    height = _round_mult16(max(640, int(round(height * scale_f))))
             auto_upscale_2x = True
             upscale_engine = "neural"
         video_frames = _clamp_video_frames(int(req.get("video_frames") or spec.default_frames))
@@ -823,7 +831,8 @@ class ImagineEngine:
         elif want_realism_lora and (pack_id == "z_image_turbo_hero" or want_cascade):
             rl_p = self.registry.find_realism_lora()
             if rl_p is not None:
-                hot_loras = [{"path": rl_p.name, "multiplier": float(req.get("realism_lora_weight") or 0.65)}]
+                # v68.0: Balanced 0.48 Realism LoRA multiplier preserves rich backlit highlight roll-off without clipping
+                hot_loras = [{"path": rl_p.name, "multiplier": float(req.get("realism_lora_weight") or 0.48)}]
                 realism_lora_used = True
 
         hist_scores = [
@@ -1734,13 +1743,21 @@ class ImagineEngine:
             upscaler_used = str(up_res.get("backend") or "ffmpeg_avx512")
             width, height = up_res["width"], up_res["height"]
 
-        # Optional 0-MB-GPU-VRAM Physical Camera & Film Optics + Multi-Octave SPA-v2 + Phase-Locked Detail Transfer
+        # Optional 0-MB-GPU-VRAM Physical Camera & Film Optics + Highlight-Protected Subtle SPA-v2
+        # v68.0 Anti-Sandpaper Rule: when Vulkan Neural SR already synthesized crisp micro-detail, cap SPA-v2
+        # to subtle photographic polish (<= 0.14) and detail_gain <= 0.04 so surfaces stay silky with zero halo grit!
         optics_info: dict[str, Any] = {"applied": False, "preset": optics_preset, "elapsed_ms": 0.0}
-        spa_w_learned = float(hyper_cfg.get("spa_strength", 0.34)) if hyper_cfg else None
-        det_g_learned = float(hyper_cfg.get("detail_gain", 0.24)) if hyper_cfg else 0.0
+        used_neural_sr = str(upscaler_used or "").startswith("vulkan_neural_")
+        spa_w_learned = float(hyper_cfg.get("spa_strength", 0.14)) if hyper_cfg else None
+        det_g_learned = float(hyper_cfg.get("detail_gain", 0.0)) if hyper_cfg else 0.0
+        if used_neural_sr:
+            if spa_w_learned is not None:
+                spa_w_learned = min(spa_w_learned, 0.14)
+            det_g_learned = min(det_g_learned, 0.04)
+        raw_copy_p: Path | None = None
         if (not is_vid) and out_path.is_file() and (optics_preset != "raw" or (spa_w_learned and spa_w_learned > 0.0)):
             opt_lbl = OPTICS_PRESETS.get(optics_preset, {}).get("label", "SPA-v2 Optics")
-            yield {"event": "phase", "phase": "POST_PROCESS", "detail": f"Applying Multi-Octave SPA-v2 + Phase-Locked Detail ({opt_lbl}, 0 MB VRAM)..."}
+            yield {"event": "phase", "phase": "POST_PROCESS", "detail": f"Applying Highlight-Safe Optics ({opt_lbl}, 0 MB VRAM)..."}
             raw_copy_p = safe_resolve_under(self.media_dir, f"{asset_id}_raw.png") if compare_before_filename is None else None
             optics_info = apply_optics_file(
                 out_path,
@@ -1756,32 +1773,36 @@ class ImagineEngine:
             if optics_info.get("raw_copy") and compare_before_filename is None:
                 compare_before_filename = str(optics_info["raw_copy"])
 
-        # 0-MB-VRAM Final Visual Sheaf H^1 + Native-Crop FFT Aliasing + Semantic Realism Critic (~45 ms CPU)
+        # 0-MB-VRAM Final Visual Sheaf H^1 + Focal-Plane Top-35% Sharpness + Semantic Realism Critic (~45 ms CPU)
         critic_res = (
             analyze_png_file(out_path, historical_scores=hist_scores, stage="final", ffmpeg_path=ffmpeg_bin)
             if (not is_vid and out_path.is_file() and out_path.suffix.lower() == ".png")
             else None
         )
-        # v66.0 Automatic Sharpness Self-Heal Gate (0.0 MB GPU VRAM): boost soft frames before sealing!
+        # v68.0 Focal-Plane Sharpness Rescue (0.0 MB GPU VRAM, ZERO Double-Stacking!):
+        # Only rescues genuinely blurry focal planes (focal_sharpness < 0.36) and ALWAYS re-grades cleanly
+        # from the untouched pre-optics `_raw.png` backup so film grain is NEVER re-sharpened into sandpaper!
         sharpness_healed = False
+        focal_sh = float(critic_res.get("focal_sharpness", critic_res.get("sharpness", 1.0))) if isinstance(critic_res, dict) else 1.0
         if (
             (not is_vid)
             and out_path.is_file()
             and isinstance(critic_res, dict)
             and critic_res.get("ok")
-            and (float(critic_res.get("sharpness", 1.0)) < 0.78 or "LOW_DETAIL_SOFT" in (critic_res.get("smell_flags") or []))
+            and (focal_sh < 0.36 or "LOW_DETAIL_SOFT" in (critic_res.get("smell_flags") or []))
             and ffmpeg_bin is not None
         ):
-            yield {"event": "phase", "phase": "POST_PROCESS", "detail": f"Sharpness Guard (Sharp={critic_res.get('sharpness')} < 0.78): applying Phase-Locked SPA-v2 micro-clarity recovery..."}
+            clean_src = raw_copy_p if (raw_copy_p is not None and raw_copy_p.is_file()) else out_path
+            yield {"event": "phase", "phase": "POST_PROCESS", "detail": f"Focal Sharpness Guard (Focal={focal_sh:.2f} < 0.36): clean single-pass micro-clarity recovery from raw..."}
             apply_optics_file(
-                out_path,
+                clean_src,
                 out_path,
                 ffmpeg_path=ffmpeg_bin,
                 ffprobe_path=ffprobe_bin,
-                preset="raw",
+                preset=optics_preset,
                 seed=seed,
-                spa_override=0.44,
-                detail_gain=0.42,
+                spa_override=0.22,
+                detail_gain=0.14,
             )
             critic_res = analyze_png_file(out_path, historical_scores=hist_scores, stage="final", ffmpeg_path=ffmpeg_bin)
             sharpness_healed = True
@@ -1969,7 +1990,7 @@ class ImagineEngine:
                 cmd,
                 capture_output=True,
                 text=True,
-                timeout=120,
+                timeout=180,
                 env=vulkan_worker_env(),
                 **silent_subprocess_kwargs(),
             )

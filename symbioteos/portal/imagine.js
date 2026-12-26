@@ -1463,6 +1463,7 @@
         `</div>` +
         `<div class="im-batch-slot-acts">` +
           `<span style="font-family:var(--mono);font-size:8.6px;color:#94a3b8;margin-right:auto">${esc(dimTxt)}</span>` +
+          `<button type="button" class="im-btn sm neural" style="padding:1px 5px;font-size:8.8px" data-cbact="canvasdrift-slot" data-id="${esc(asset.id || '')}" title="Refine with CanvasDrift Native 2K Tiled 6B Diffusion">2K Diff</button>` +
           `<button type="button" class="im-btn sm" style="padding:1px 5px;font-size:9px" data-cbact="fb-slot" data-sig="thumbs_up" data-id="${esc(asset.id || '')}" title="Reward Visual Bandit +1">+1</button>` +
           `<button type="button" class="im-btn sm" style="padding:1px 5px;font-size:9px" data-cbact="fb-slot" data-sig="thumbs_down" data-id="${esc(asset.id || '')}" title="Penalize Visual Bandit -1">-1</button>` +
           `<a class="im-btn sm" style="padding:1px 5px;font-size:9px;text-decoration:none" href="${esc(url)}" download="${esc(asset.filename || 'imagine.png')}">DL</a>` +
@@ -1562,6 +1563,31 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ asset_id: aid, signal: sig }),
             }).catch(() => {});
+          } else if (act === 'canvasdrift-slot') {
+            const aid = btn.dataset.id || '';
+            const slotEl = btn.closest('.im-batch-slot');
+            if (!aid) return;
+            const origTxt = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '2K...';
+            try {
+              const resp = await fetch('/api/imagine/canvasdrift', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ asset_id: aid, scale: 2, strength: 0.28, session_id: getSessionId() }),
+              });
+              await readSSE(resp, (evN, dt) => {
+                if (evN === 'progress' && dt.total_steps) {
+                  btn.textContent = `${dt.step}/${dt.total_steps}`;
+                } else if (evN === 'complete' && dt.asset && slotEl) {
+                  _renderBatchSlotDone(slotEl, dt.asset, slotEl.dataset.assetPrompt ? `${slotEl.dataset.assetPrompt.slice(0, 24)} (2K Diff)` : '2K Diff');
+                  refreshBufferRail();
+                }
+              });
+            } catch (_e) {
+              btn.disabled = false;
+              btn.textContent = origTxt;
+            }
           }
         });
         visualSlot.appendChild(sheet);

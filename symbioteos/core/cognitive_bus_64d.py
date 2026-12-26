@@ -212,7 +212,7 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v67.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v68.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, Laws 26-39), "
     "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
@@ -679,6 +679,20 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         schema_line='  - `<organ_call name="Pegasus_ProposePatch">{"path":"rel/file.py","old_text":"exact old","new_text":"exact new","expected_outcome":"why","confidence":0.9,"confidence_basis":"verified via ReadText"}</organ_call>` (queues human-approval unified diff with SHA-256 lock; NEVER writes disk silently!)',
     ),
     ToolSchemaEntry(
+        name="Pegasus_AgentSearch",
+        category="AGENTIC",
+        keywords=("agentsearch", "fts5", "trigram", "index", "file search", "content search", "verify evidence", "sha256", "fuzzy find", "locate file", "search codebase", "find in repo", "pegasus"),
+        domains=("CODE", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Pegasus_AgentSearch">{"action":"content_search","pattern":"symbol_or_text","rerank_mode":"hybrid"}</organ_call>` (SQLite WAL+FTS5 trigram index: `file_search`, `content_search` with Graph-Reachable TF-IDF/LSA hybrid ranking, `read_file`, `verify_evidence` live-byte SHA-256, `coverage`, `index_status`, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Pegasus_CodeIntel",
+        category="AGENTIC",
+        keywords=("codeintel", "code intel", "impact", "callers", "references", "who calls", "where used", "definitions", "symbol graph", "refactor", "ast impact", "pegasus"),
+        domains=("CODE", "WORKSPACE"),
+        schema_line='  - `<organ_call name="Pegasus_CodeIntel">{"operation":"impact","query":"SymbolName"}</organ_call>` (project-wide Python AST + comment-masked JS/TS `symbols` and `impact` graph: definitions, possible_references, call_syntax, imports with SHA-256, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
         name="Pegasus_SafeCheck",
         category="AGENTIC",
         keywords=("pytest", "test", "tests", "compile", "syntax", "verify code", "check", "lint", "pegasus"),
@@ -819,9 +833,41 @@ class DynamicOrganSchemaRouter:
             if entry.name == "Organ16_PythonExec" and (
                 dom in ("MATH", "FINANCE", "LOGIC") or instinct_p_organ >= 0.65 or sheaf_escalate or re.search(r"\d+\s*[\^\*\+\-/]\s*\d+", low)
             ):
-                score += 3.5
+                score += 5.5 if sheaf_escalate else 3.5
             if score >= 2.5:
                 scored.append((score, entry.name, entry.schema_line))
+
+        # v68.0 Graph-Reachable TF-IDF / Deflated-LSA Hybrid Ranking Boost (0.0 MB VRAM):
+        # Enhances non-casual organ/tool discovery via bounded local latent term connectivity!
+        hybrid_meta: dict[str, Any] = {}
+        if reg != "CASUAL" and len(low.strip()) >= 12:
+            try:
+                from symbioteos.core.pegasus_agentsearch import rank_hybrid
+
+                corpus_rows = [
+                    {
+                        "name": e.name,
+                        "schema_line": e.schema_line,
+                        "text": f"{e.name.replace('_', ' ')} {' '.join(e.keywords)} {e.schema_line}",
+                    }
+                    for e in BUILTIN_TOOL_SCHEMAS
+                ]
+                ranked_h, hybrid_meta = rank_hybrid(corpus_rows, low, mode="hybrid", text_key="text")
+                score_map = {nm: (sc, ln) for sc, nm, ln in scored}
+                for hrow in ranked_h[:6]:
+                    lat = float(hrow.get("latent_relevance", 0.0))
+                    lex = float(hrow.get("lexical_relevance", 0.0))
+                    boost = 1.6 * lat + 1.4 * lex
+                    if boost >= 0.85:
+                        nm = hrow["name"]
+                        if nm in score_map:
+                            old_sc, ln = score_map[nm]
+                            score_map[nm] = (old_sc + boost, ln)
+                        elif boost >= 1.90:
+                            score_map[nm] = (2.6 + boost, hrow["schema_line"])
+                scored = [(sc, nm, ln) for nm, (sc, ln) in score_map.items()]
+            except Exception:
+                hybrid_meta = {}
 
         # 2. Score persistent OBP-QR-1.0 Genesis organs (Organ_21+)
         for g in (genesis_organs or [])[-20:]:
@@ -864,6 +910,30 @@ class DynamicOrganSchemaRouter:
             seen.add(nm)
             chosen.append((nm, line))
 
+        # v68.0 Safe Self-Patching Prerequisite Co-Routing:
+        # Whenever Pegasus_ProposePatch is selected (or explicit patch/modify/refactor code intent appears),
+        # ALWAYS co-inject its read/search/impact/verify prerequisites so Symbiote never hits a ReadText blindfold!
+        # Human-approval write lock on Pegasus_ProposePatch remains 100% intact.
+        patch_intent = bool(
+            "Pegasus_ProposePatch" in seen
+            or re.search(r"\b(?:propose\s+(?:a\s+)?patch|patch\s+(?:the\s+)?code|modify\s+(?:the\s+)?(?:file|code|pipeline)|refactor\s+\w+|fix\s+(?:the\s+)?bug\s+in)\b", low)
+        )
+        if patch_intent and reg != "CASUAL":
+            prereq_names = (
+                "Pegasus_AgentSearch",
+                "Pegasus_CodeIntel",
+                "Pegasus_ReadText",
+                "Pegasus_SearchText",
+                "Pegasus_ProjectTree",
+                "Pegasus_SafeCheck",
+                "Pegasus_ProposePatch",
+            )
+            by_name = {e.name: e.schema_line for e in BUILTIN_TOOL_SCHEMAS}
+            for pnm in prereq_names:
+                if pnm not in seen and pnm in by_name:
+                    seen.add(pnm)
+                    chosen.append((pnm, by_name[pnm]))
+
         block = ""
         if chosen:
             if len(forced_names) >= 2:
@@ -888,6 +958,9 @@ class DynamicOrganSchemaRouter:
         return {
             "selected_tools": [nm for nm, _ in chosen],
             "forced_tools": sorted(forced_names),
+            "patch_corouted": bool(patch_intent and reg != "CASUAL"),
+            "hybrid_rank_algorithm": str(hybrid_meta.get("algorithm") or "literal-token-overlap"),
+            "hybrid_semantic_available": bool(hybrid_meta.get("semantic_available", False)),
             "schema_block": block,
             "static_sys_tokens_est": cls.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT),
             "dynamic_schema_tokens_est": cls.estimate_tokens(block) if block else 0,

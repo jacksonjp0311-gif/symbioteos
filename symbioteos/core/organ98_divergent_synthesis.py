@@ -315,30 +315,43 @@ class Organ98DivergentSynthesis:
             "if they ask for realism or real photos, describe genuine photographs captured on real cameras with authentic physical lighting and materials; "
             "if they invite open creativity ('create whatever you want', 'be creative', etc.), let your imagination roam completely free across ANY bold worlds, "
             "eras, sci-fi, surreal, fantasy, cosmic, architectural, natural, or photographic visions without boxing yourself into one genre. "
+            "PROMPT CRAFT: Front-load the primary concrete subject, real tactile surface materials, and natural lighting direction in the opening 18 words, "
+            "and compose clean unsigned full-bleed frames with zero fake corner artist signatures or random text unless explicitly requested. "
             "Make every single scene genuinely distinct in subject, setting, composition, mood, and color palette (zero clones or repeated motifs). "
             f"{avoid_line}"
-            "Output ONLY a valid JSON array of objects with exact keys: "
+            "Output ONLY valid JSON: either an object {\"series_title\": \"2-4 crisp words\", \"shots\": [...]} or a JSON array of objects, "
+            "where each shot has exact keys: "
             "title (3-5 crisp words naming the scene), "
             "aspect (one of '16:9', '1:1', '4:3'), "
-            "prompt (30-55 words rich concrete visual scene description with lighting, materials, composition, and mood; zero em-dashes; avoid random baked-in text unless requested). "
-            "Output ONLY raw JSON array, no markdown fences, no commentary."
+            "prompt (32-58 words front-loaded concrete visual scene description with materials, lighting, composition, and mood; zero em-dashes). "
+            "Output ONLY raw JSON, no markdown fences, no commentary."
         )
         user_p = f"User request: {verbatim_req}\nGenerate {count} distinct scenes now."
         try:
-            raw = llm_complete(sys_p, user_p, max_tokens=min(1800, 145 * count + 180))
+            raw = llm_complete(sys_p, user_p, max_tokens=min(1900, 155 * count + 220))
         except Exception:
             return []
         s = str(raw or "").strip()
         if not s:
             return []
         s = re.sub(r"<think>.*?</think>", "", s, flags=re.S).strip()
+        series_title = ""
+        parsed: Any = None
+        m_obj = re.search(r"\{[\s\S]*\}", s)
         m_arr = re.search(r"\[[\s\S]*\]", s)
-        if not m_arr:
-            return []
-        try:
-            parsed = json.loads(m_arr.group(0))
-        except Exception:
-            return []
+        if m_obj and (not m_arr or m_obj.start() < m_arr.start()):
+            try:
+                obj = json.loads(m_obj.group(0))
+                if isinstance(obj, dict) and isinstance(obj.get("shots"), list):
+                    series_title = str(obj.get("series_title") or "").strip().replace("\u2014", " ").replace("\u2013", "-")[:44]
+                    parsed = obj["shots"]
+            except Exception:
+                parsed = None
+        if parsed is None and m_arr:
+            try:
+                parsed = json.loads(m_arr.group(0))
+            except Exception:
+                return []
         if not isinstance(parsed, list):
             return []
 
@@ -359,18 +372,22 @@ class Organ98DivergentSynthesis:
             seen_toks.append(toks)
             # Only neutralize literal science-pun traps ('armchair SWCNT'); NEVER censor Qwen4's creative vocabulary!
             tr = self.translate_visual_prompt(p_raw, strip_cliches=False)
+            final_p = tr["translated_prompt"]
+            if "unsigned" not in final_p.lower() and not re.search(r"\b(?:poster|logo|sign|text|typography|lettering)\b", final_p, re.I):
+                final_p = f"{final_p}, unsigned full-bleed frame"
             asp = str(row.get("aspect") or "1:1").strip()
             if asp not in ("16:9", "1:1", "4:3", "9:16"):
                 asp = "16:9" if (len(out) % 2 == 0) else "1:1"
             out.append({
                 "index": len(out) + 1,
                 "title": (title_raw or f"Scene {len(out) + 1}")[:44],
+                "series_title": series_title,
                 "organ_inspiration": "Qwen4 Creative Director",
                 "medium_id": "photoreal_camera" if style_intent == "photoreal" else "qwen4_free_creative",
                 "lighting": "scene-native",
                 "palette": "scene-native",
                 "angle": asp,
-                "prompt": tr["translated_prompt"],
+                "prompt": final_p,
                 "aspect": asp,
             })
             if len(out) >= count:
@@ -521,6 +538,8 @@ class Organ98DivergentSynthesis:
         self.used_titles = self.used_titles[-48:]
         self.used_media_history = self.used_media_history[-48:]
 
+        llm_series_title = next((str(it.get("series_title") or "").strip() for it in items if it.get("series_title")), "")
+        series_title_final = llm_series_title or ("" if is_open_ended else clean_t[:40]) or "Autonomous Creative Series"
         uniq_media = len({x["medium_id"] for x in items})
         proof_sha = hashlib.sha256(json.dumps({"n": n, "theme": clean_t[:80], "titles": [x["title"] for x in items]}, sort_keys=True).encode("utf-8")).hexdigest()[:16]
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -529,6 +548,7 @@ class Organ98DivergentSynthesis:
             "ok": True,
             "action": "choreograph_series",
             "theme": "" if is_open_ended else clean_t,
+            "series_title": series_title_final,
             "style_intent": st_intent,
             "open_ended": is_open_ended,
             "count": len(items),

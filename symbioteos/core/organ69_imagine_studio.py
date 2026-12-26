@@ -944,11 +944,26 @@ class Organ69ImagineStudio:
                 )
                 shots = list(plan.get("items") or [])
 
-            display_theme = (
-                (f"{plan.get('theme')} (Photoreal)" if (not explicit_prompts and plan.get("theme") and style_intent == "photoreal")
-                 else (plan.get("theme") if not explicit_prompts else theme))
-                or "Autonomous Diverse Worlds"
-            )
+            if not explicit_prompts:
+                s_title = str(plan.get("series_title") or "").strip()
+                t_raw = str(plan.get("theme") or "").strip()
+                if s_title and s_title.lower() != "autonomous creative series":
+                    display_theme = f"{s_title} (Photoreal)" if (style_intent == "photoreal" and "photoreal" not in s_title.lower()) else s_title
+                elif t_raw:
+                    display_theme = f"{t_raw} (Photoreal)" if style_intent == "photoreal" else t_raw
+                else:
+                    display_theme = "Autonomous Creative Series"
+            else:
+                display_theme = theme or "Custom Photonic Series"
+
+            # v68.0 Flagship Quality Default: on AC_TURBO with Z-Image-6B installed, route auto multi-photo
+            # series through `apex_hero_2k` (6B S3-DiT res_multistep + bong_tangent + native 1024px+ -> 2K SR)
+            # so EVERY shot hits flagship photographic detail (zero quality downgrade for speed!).
+            gov_batch = self.host_adapter.get_power_profile()
+            has_6b_hero = self.imagine.registry.is_pack_installed("z_image_turbo_hero")
+            default_batch_prof = str(req.get("route_profile") or "auto").strip().lower()
+            if default_batch_prof == "auto" and has_6b_hero and str(gov_batch.get("profile", "AC_TURBO")) == "AC_TURBO":
+                default_batch_prof = "apex_hero_2k"
             yield ("imagine_batch_start", {
                 "batch_id": batch_id,
                 "total": len(shots),
@@ -995,7 +1010,7 @@ class Organ69ImagineStudio:
                         "mode": "image",
                         "prompt": shot["prompt"],
                         "aspect": shot.get("aspect") or req.get("aspect") or "1:1",
-                        "route_profile": str(req.get("route_profile") or "auto"),
+                        "route_profile": default_batch_prof,
                         "style": "photoreal" if style_intent == "photoreal" else str(req.get("style") or "auto"),
                         "batch_fast_apex": True,
                         "use_director": False,  # Qwen4 + Organ 98 already directed the exact scene & lens!

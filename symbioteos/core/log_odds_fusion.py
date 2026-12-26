@@ -157,6 +157,7 @@ def fuse_cross_species_log_odds(
     w_mamba: float = 0.45,
     qwen_conf: float | None = None,
     mamba_eff_conf: float | None = None,
+    qwen_margin: float | None = None,
     confidence_weighted: bool = False,
 ) -> dict[str, Any]:
     """
@@ -175,10 +176,16 @@ def fuse_cross_species_log_odds(
 
     wq = float(w_qwen)
     wm = float(w_mamba)
+    margin_gate_applied = False
     if confidence_weighted and mamba_eff_conf is not None:
         # Smooth signal strength of Mamba above chance (0.0 at <=0.45, 1.0 at >=0.85)
         m_sig = max(0.0, min(1.0, (float(mamba_eff_conf) - 0.45) / 0.40))
         q_sig = max(0.35, min(1.0, float(qwen_conf) if qwen_conf is not None else 0.85))
+        # v72.0 Negative-Margin Gate: attenuate Qwen fusion weight smoothly when raw_margin < 0
+        if qwen_margin is not None and float(qwen_margin) < 0.0:
+            mg = max(0.35, 1.0 / (1.0 + abs(float(qwen_margin)) * 4.5))
+            q_sig = q_sig * mg
+            margin_gate_applied = True
         raw_wm = float(w_mamba) * (0.10 + 0.90 * m_sig)
         raw_wq = float(w_qwen) * q_sig
         tot = max(raw_wq + raw_wm, 1e-9)
@@ -226,6 +233,7 @@ def fuse_cross_species_log_odds(
         "js_div_bits": round(js_bits, 4),
         "agree_js": round(agree_js, 4),
         "confidence_weighted": bool(confidence_weighted and mamba_eff_conf is not None),
+        "margin_gate_applied": bool(margin_gate_applied),
         "bounded_between_species": bool(bounded),
     }
     res["receipt_sha256"] = hashlib.sha256(json.dumps(res, sort_keys=True).encode("utf-8")).hexdigest()[:16]

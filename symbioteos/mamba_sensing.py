@@ -547,6 +547,7 @@ class MambaSensingMixin:
             open_chat_p_m,
             qwen_conf=float(mpu_55b["prob"]),
             mamba_eff_conf=eff_mamba_conf,
+            qwen_margin=(float(mpu_55b["margin"]) if mpu_55b.get("margin") is not None else None),
             confidence_weighted=True,
         )
         gate28 = classify_cross_species_state_law28(

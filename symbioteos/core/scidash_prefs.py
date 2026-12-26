@@ -41,7 +41,7 @@ _SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{2,48}$")
 BUILTIN_CUSTOM_FUNCTIONS: list[dict[str, Any]] = [
     {
         "id": "fn_z3_sleep_gate",
-        "title": "Z3 Prove 7-Gate",
+        "title": "Z3 Prove 10-Gate",
         "category": "Security",
         "color": "#10b981",
         "kind": "api_probe",
@@ -49,7 +49,7 @@ BUILTIN_CUSTOM_FUNCTIONS: list[dict[str, Any]] = [
         "api_endpoint": "/api/organ102/prove",
         "api_method": "POST",
         "api_payload": {"action": "prove_security_invariant"},
-        "description": "Formally prove 7-invariant sleep gate & Human Sovereignty Lock UNSAT via CPU Z3 SMT.",
+        "description": "Formally prove all 10 zero-trust sleep invariants & Human Sovereignty Lock UNSAT via Z3 SMT.",
         "builtin": True,
     },
     {

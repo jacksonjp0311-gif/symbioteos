@@ -672,3 +672,284 @@ body[data-phase="thinking"] .sci-dash-stage {
   font-size: 10px;
   color: var(--muted);
 }
+
+/* ============================================================================
+   v72.0 ALIENWARE LIVING CHAT BACKDROP & DUAL 3D-ON / 3D-OFF VISUAL IDENTITY
+   ============================================================================ */
+.chat-pane {
+  isolation: isolate;
+  overflow: hidden;
+  background: transparent;
+}
+.chat-pane > .bio-pipe,
+.chat-pane > .chat-scroll,
+.chat-pane > .jump-btn,
+.chat-pane > .dock-wrap {
+  position: relative;
+  z-index: 2;
+}
+.chat-pane > .chat-scroll {
+  background: transparent;
+}
+.chat-pane > .dock-wrap {
+  background: linear-gradient(180deg, rgba(5, 9, 18, 0.20), rgba(5, 9, 18, 0.84) 36%, rgba(4, 8, 16, 0.96));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.chat-pane > .dock-wrap::before {
+  background: linear-gradient(to top, rgba(5, 9, 18, 0.62), transparent);
+}
+
+/* Atmospheric Backdrop Container */
+.alien-chat-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: background 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+#alienBgCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0.92;
+}
+
+/* --- IDENTITY A (3D: ON): SYMBIOTIC BIOLUMINESCENT ALIENWARE NEBULA --- */
+.alien-chat-backdrop.mode-3don {
+  background:
+    radial-gradient(ellipse 72% 54% at 88% 46%, color-mix(in srgb, var(--bio-a, #00f5c4) 14%, transparent), transparent 70%),
+    radial-gradient(ellipse 58% 48% at 16% 84%, color-mix(in srgb, var(--bio-b, #38bdf8) 12%, transparent), transparent 68%),
+    radial-gradient(ellipse 46% 36% at 50% 10%, rgba(99, 102, 241, 0.08), transparent 64%),
+    linear-gradient(168deg, #040812 0%, #060c1b 52%, #050a16 100%);
+}
+.alien-chat-backdrop.mode-3don .alien-grid-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0.24;
+  background-image:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--bio-a, #00f5c4) 34%, transparent) 1px, transparent 0);
+  background-size: 34px 34px;
+  mask-image: radial-gradient(ellipse 90% 82% at 80% 50%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.14) 76%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 82% at 80% 50%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.14) 76%, transparent 100%);
+}
+.alien-chat-backdrop.mode-3don .alien-seam-glow {
+  position: absolute;
+  top: 6%;
+  right: -24px;
+  bottom: 6%;
+  width: 72px;
+  background: radial-gradient(ellipse at right center, color-mix(in srgb, var(--bio-a, #00f5c4) 24%, transparent), transparent 72%);
+  filter: blur(12px);
+  opacity: 0.78;
+  transition: opacity 0.4s ease;
+}
+.alien-chat-backdrop.mode-3don .alien-reticles,
+.alien-chat-backdrop.mode-3don .alien-hud-stamp {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+/* --- IDENTITY B (3D: OFF): ALIENWARE AREA-51 SCIENTIFIC COMMAND MATRIX --- */
+.alien-chat-backdrop.mode-3doff {
+  background:
+    radial-gradient(ellipse 68% 42% at 50% 0%, color-mix(in srgb, var(--bio-b, #38bdf8) 12%, transparent), transparent 68%),
+    radial-gradient(ellipse 60% 44% at 92% 90%, color-mix(in srgb, var(--bio-a, #00f5c4) 11%, transparent), transparent 72%),
+    linear-gradient(180deg, #030711 0%, #050a16 48%, #040812 100%);
+}
+.alien-chat-backdrop.mode-3doff .alien-grid-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0.42;
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, color-mix(in srgb, var(--bio-a, #00f5c4) 10%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--bio-a, #00f5c4) 10%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px, 32px 32px, 128px 128px, 128px 128px;
+  mask-image: radial-gradient(ellipse 84% 80% at 50% 50%, rgba(0, 0, 0, 0.16) 24%, rgba(0, 0, 0, 0.85) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 84% 80% at 50% 50%, rgba(0, 0, 0, 0.16) 24%, rgba(0, 0, 0, 0.85) 100%);
+}
+.alien-chat-backdrop.mode-3doff .alien-seam-glow {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(180deg, transparent, var(--bio-a, #00f5c4) 24%, var(--bio-b, #38bdf8) 76%, transparent);
+  box-shadow: 0 0 18px var(--bio-glow, rgba(0, 245, 196, 0.35));
+  opacity: 0.65;
+}
+.alien-chat-backdrop .alien-reticles {
+  position: absolute;
+  inset: 52px 14px 76px 14px;
+  opacity: 0.72;
+  transition: opacity 0.4s ease;
+}
+.alien-chat-backdrop .alien-reticles i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: color-mix(in srgb, var(--bio-a, #00f5c4) 48%, rgba(56, 189, 248, 0.35));
+}
+.alien-chat-backdrop .alien-reticles i.tl { top: 0; left: 0; border-top: 1.5px solid; border-left: 1.5px solid; }
+.alien-chat-backdrop .alien-reticles i.tr { top: 0; right: 0; border-top: 1.5px solid; border-right: 1.5px solid; }
+.alien-chat-backdrop .alien-reticles i.bl { bottom: 0; left: 0; border-bottom: 1.5px solid; border-left: 1.5px solid; }
+.alien-chat-backdrop .alien-reticles i.br { bottom: 0; right: 0; border-bottom: 1.5px solid; border-right: 1.5px solid; }
+
+.alien-chat-backdrop .alien-hud-stamp {
+  position: absolute;
+  top: 56px;
+  right: 26px;
+  font-family: var(--mono);
+  font-size: 9.2px;
+  letter-spacing: 1.2px;
+  color: color-mix(in srgb, var(--bio-a, #00f5c4) 55%, rgba(148, 163, 184, 0.45));
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+/* Phase-reactive backdrop aura shifts */
+body[data-phase="creative"] .alien-chat-backdrop {
+  filter: hue-rotate(18deg) saturate(1.12);
+}
+body[data-phase="forensic"] .alien-chat-backdrop .alien-seam-glow {
+  opacity: 0.95;
+}
+
+/* Distinct Alienware glass-titanium message aesthetic in 3D-Off Scientific Matrix mode */
+.chat-split.sci-dash-mode .msg.assistant {
+  background: linear-gradient(155deg, rgba(8, 15, 30, 0.86), rgba(5, 10, 22, 0.92));
+  border-color: rgba(56, 189, 248, 0.16);
+  border-left: 2.5px solid var(--bio-a, #00f5c4);
+  border-radius: 6px 14px 14px 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(10px);
+}
+.chat-split.sci-dash-mode .msg.user .bubble {
+  border-radius: 14px 4px 14px 14px;
+  border-color: color-mix(in srgb, var(--bio-a, #00f5c4) 34%, rgba(56, 189, 248, 0.25));
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.32), 0 0 14px var(--bio-glow, transparent);
+}
+
+/* ==================== CLEAN ALIENWARE WELCOME HORIZON & WORK-ON SUGGESTIONS ==================== */
+.hero {
+  margin: 26px auto 12px;
+  max-width: 820px;
+}
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px auto 8px;
+  padding: 3px 11px;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--bio-a, #00f5c4) 30%, rgba(148, 163, 184, 0.2));
+  background: rgba(6, 13, 28, 0.72);
+  font-family: var(--mono);
+  font-size: 9.8px;
+  letter-spacing: 0.95px;
+  color: var(--bio-a, #00f5c4);
+  text-transform: uppercase;
+}
+.chat-split.sci-dash-mode .hero-kicker {
+  border-radius: 4px;
+  border-color: rgba(56, 189, 248, 0.38);
+  color: #7dd3fc;
+}
+.hero-sub {
+  margin: 0 auto 22px !important;
+  max-width: 680px !important;
+  font-size: 12.6px !important;
+  font-family: var(--mono);
+  color: var(--muted) !important;
+  letter-spacing: 0.1px;
+}
+
+.work-sparks-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+.work-sparks-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-family: var(--mono);
+  font-size: 10.2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+.work-sparks-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.work-spark-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  background: linear-gradient(145deg, rgba(10, 18, 36, 0.78), rgba(6, 12, 24, 0.88));
+  color: #e2e8f0;
+  font-family: var(--sans);
+  font-size: 12.8px;
+  font-weight: 520;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  text-align: left;
+  max-width: 100%;
+}
+.work-spark-pill:hover {
+  border-color: var(--spark-col, var(--bio-a, #00f5c4));
+  color: #fff;
+  transform: translateY(-1.5px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), 0 0 16px color-mix(in srgb, var(--spark-col, var(--bio-a, #00f5c4)) 28%, transparent);
+}
+.chat-split.sci-dash-mode .work-spark-pill {
+  border-radius: 6px;
+  border-left: 2px solid var(--spark-col, var(--bio-a, #00f5c4));
+  background: linear-gradient(135deg, rgba(8, 15, 30, 0.84), rgba(5, 10, 22, 0.92));
+}
+.work-spark-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--spark-col, var(--bio-a, #00f5c4));
+  box-shadow: 0 0 8px var(--spark-col, var(--bio-a, #00f5c4));
+}
+.work-spark-cat {
+  font-family: var(--mono);
+  font-size: 9.8px;
+  color: var(--spark-col, var(--bio-a, #00f5c4));
+  opacity: 0.92;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.work-spark-arr {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 2px;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+.work-spark-pill:hover .work-spark-arr {
+  transform: translateX(3px);
+  color: var(--spark-col, var(--bio-a, #00f5c4));
+}

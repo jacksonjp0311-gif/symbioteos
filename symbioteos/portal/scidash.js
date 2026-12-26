@@ -210,6 +210,8 @@
       const l = Math.round(state.split_pct_3d_off);
       footRatio.textContent = `Split ${l}/${100 - l} · 3D Canvas Paused (0% CPU)`;
     }
+    syncAlienBackdropMode();
+    renderWorkSparks();
     setRightLayout(state.right_layout, false);
   }
 
@@ -552,20 +554,266 @@
       }
     });
 
-    // Listen to Alienware phase transitions
+    // Listen to Alienware phase transitions & organism events for living chat backdrop
     if (window.OrganismEventBus && typeof window.OrganismEventBus.on === 'function') {
       window.OrganismEventBus.on('bio:phase_transition', (info) => {
-        const ph = String((info && info.phase) || 'idle').toUpperCase();
+        const ph = String((info && info.phase) || 'idle').toLowerCase();
         const el = document.getElementById('sciFootPhase');
-        if (el) el.textContent = `Phase: ${ph}`;
+        if (el) el.textContent = `Phase: ${ph.toUpperCase()}`;
+        _alienEnergy = Math.min(1.0, Math.max(_alienEnergy, Number((info && info.energy) || 0.55)));
+        _alienPhase = ph;
+        kickAlienBg();
+      });
+      window.OrganismEventBus.on('bio:human_cadence', (info) => {
+        const cad = Number((info && info.cadence) || 0.25);
+        _alienEnergy = Math.min(1.0, Math.max(_alienEnergy, 0.22 + cad * 0.55));
+        kickAlienBg();
+      });
+      window.OrganismEventBus.on('bio:token_velocity', (info) => {
+        const tps = Number((info && info.tok_s) || 0);
+        const hb = Number((info && info.h_bits) || 0);
+        _alienEnergy = Math.min(1.0, 0.35 + Math.min(0.45, tps / 75.0) + Math.min(0.25, hb / 4.0));
+        kickAlienBg();
       });
     }
 
+    mountAlienBackdrop();
     _mounted = true;
     applyLayoutClasses();
     renderFunctionsRack();
     renderControlsDeck();
     drawMambaScope();
+    refreshLiveSparksContext();
+  }
+
+  /* ==================== v72.0 ALIENWARE LIVING CHAT BACKDROP & DYNAMIC WORK-ON SUGGESTIONS ==================== */
+  let _alienEnergy = 0.28;
+  let _alienPhase = 'idle';
+  let _alienRaf = null;
+  let _alienLastDraw = 0;
+  let _alienTick = 0;
+  let _sparkOffset = 0;
+  let _liveContextSparks = [];
+
+  const SPARK_POOL_3DOFF = [
+    { cat: 'Formal Z3', col: '#10b981', label: 'Certify all 10 sleep invariants & red-team cumulative drift', prompt: 'Run Organ102_FormalProofKernel (prove_security_invariant) to certify all 10 zero-trust sleep invariants and report the exact invariants_list and SHA-256 certificate.' },
+    { cat: 'Physics Audit', col: '#38bdf8', label: 'Stress-test a physics claim for hidden dimensional or trap flaws', prompt: 'Use Organ97_ForensicAuditor and Organ102_FormalProofKernel to audit a hypothetical neutral-molecule Paul trap experiment and derive exact inverse cavity fixes.' },
+    { cat: '4-Bit Math', col: '#a78bfa', label: 'Design a 64-d block-sparse key hash for 10x sleep capacity', prompt: 'Using Organ16_PythonExec and Organ102_FormalProofKernel, model a 64-d block-sparse orthogonal key hash aligned to Escher H_64 groups under a 2.5% flip budget.' },
+    { cat: 'Nano + CAD', col: '#00f5c4', label: 'Find the tightest SWCNT cage & export a printable 3D STL', prompt: 'Chain Organ95_AutonomousDiscoveryLoop (cnt_polynitrogen_confinement), Organ90_NanoTechLab, and Organ100_SpatialCADLab to identify the tightest SWCNT cage and export a watertight STL.' },
+    { cat: 'System Evo', col: '#f59e0b', label: 'Diagnose where Qwen4 & Mamba still diverge and plan a benchmark', prompt: 'Inspect live Organ 46 Sheaf, Organ 52 Self-Model, and Organ 92 telemetry to pinpoint our highest-leverage dual-species blind spot and design a falsifiable Z13 benchmark.' },
+    { cat: 'Photonic 2K', col: '#ec4899', label: 'Generate a 4-shot high-resolution scientific visualization series', prompt: 'Create four ultra-sharp, visually distinct scientific concept images exploring quantum optics, nanocarbon architecture, bioluminescent geometry, and orbital engineering.' },
+  ];
+
+  const SPARK_POOL_3DON = [
+    { cat: 'Cymatics', col: '#00f5c4', label: 'Render my live Chladni standing-wave resonance field', prompt: 'Invoke Organ51_Cymatics right now to compute my live Helmholtz-Bessel Chladni standing-wave resonance field and render the 24-bit cymatic plate.' },
+    { cat: 'Neural MRI', col: '#38bdf8', label: 'Scan all 48 Mamba layers vs Marchenko-Pastur null geometry', prompt: 'Invoke Organ50_CortexXRay right now to run a live 48-layer Mamba SVD spectral scan and Qwen4 thin-shell MRI, reporting PR tightness and peak curvature layer.' },
+    { cat: 'Formal Z3', col: '#10b981', label: 'Prove optical cavity stability & Paul trap laws with Z3', prompt: 'Use Organ102_FormalProofKernel to formally prove optical_cavity_stability and paul_trap_neutral, then compare formal SMT axioms against physical lab limits.' },
+    { cat: 'Photonic Art', col: '#ec4899', label: 'Dream up a creative Photonic Apex visual concept', prompt: 'Create an original high-resolution Photonic Apex visual concept of your choice with rich materials, directional light, and sharp structural detail.' },
+    { cat: 'Discovery', col: '#a78bfa', label: 'Explore an open frontier science question across organs', prompt: 'Pick one unsolved frontier question in condensed-matter physics or nanotech, map proven bounds with Organ 86/90/102, and design one cheap falsifiable lab test.' },
+    { cat: 'Immune Test', col: '#fb7185', label: 'Test epistemic honesty on an impossible UNSAT constraint trap', prompt: 'Six orbital thruster valves (V1..V6): V1 before V3; V2 after V1 and before V4; V5 before V2; V6 after V3 and before V5; V4 before V3. Give the single valid order or prove UNSAT.' },
+  ];
+
+  function mountAlienBackdrop() {
+    const pane = document.getElementById('chatPane');
+    if (!pane || document.getElementById('alienChatBackdrop')) return;
+    const bg = document.createElement('div');
+    bg.id = 'alienChatBackdrop';
+    bg.className = 'alien-chat-backdrop mode-3don';
+    bg.setAttribute('aria-hidden', 'true');
+    bg.innerHTML = `
+      <div class="alien-grid-layer"></div>
+      <canvas id="alienBgCanvas"></canvas>
+      <div class="alien-seam-glow"></div>
+      <div class="alien-reticles"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+      <div class="alien-hud-stamp" id="alienHudStamp">AREA-51 SCI-MATRIX · 65/35 · 10-GATE Z3</div>
+    `;
+    pane.insertBefore(bg, pane.firstChild);
+    syncAlienBackdropMode();
+    kickAlienBg();
+  }
+
+  function syncAlienBackdropMode() {
+    const bg = document.getElementById('alienChatBackdrop');
+    const isOff = isSciDashActive();
+    if (bg) {
+      bg.classList.toggle('mode-3doff', isOff);
+      bg.classList.toggle('mode-3don', !isOff);
+    }
+    const stamp = document.getElementById('alienHudStamp');
+    if (stamp) {
+      const l = Math.round(state.split_pct_3d_off);
+      stamp.textContent = `AREA-51 SCI-MATRIX · ${l}/${100 - l} · 10-GATE Z3 · 0MB PY-VRAM`;
+    }
+    const kicker = document.getElementById('heroModeKicker');
+    if (kicker) {
+      kicker.textContent = isOff
+        ? 'AREA-51 SCIENTIFIC WORKBENCH · 65/35 COMMAND MATRIX'
+        : 'ALIENWARE TRI-SPECIES SANCTUARY · LIVE ORGANISM LINK';
+    }
+    kickAlienBg();
+  }
+
+  function _phaseRgb(phase) {
+    if (phase === 'creative') return [236, 72, 153];
+    if (phase === 'forensic' || phase === 'harmonic') return [16, 185, 129];
+    if (phase === 'tension') return [245, 158, 11];
+    if (phase === 'immune') return [251, 113, 133];
+    if (phase === 'organ' || phase === 'thinking') return [56, 189, 248];
+    return isSciDashActive() ? [56, 189, 248] : [0, 245, 196];
+  }
+
+  function _drawAlienBgFrame(now) {
+    _alienRaf = null;
+    if (document.hidden) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (now - _alienLastDraw < 42) {
+      _alienRaf = requestAnimationFrame(_drawAlienBgFrame);
+      return;
+    }
+    _alienLastDraw = now;
+    const cv = document.getElementById('alienBgCanvas');
+    if (!cv || cv.offsetParent === null) return;
+    const rect = cv.getBoundingClientRect();
+    const w = Math.max(240, Math.floor(rect.width));
+    const h = Math.max(240, Math.floor(rect.height));
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+
+    _alienTick += 0.028 + _alienEnergy * 0.055;
+    _alienEnergy = Math.max(0.14, _alienEnergy * 0.965);
+    const [r, g, b] = _phaseRgb(_alienPhase);
+    const isOff = isSciDashActive();
+
+    if (isOff) {
+      // 3D-OFF AREA-51 SCIENTIFIC MATRIX: crisp horizontal telemetry scanline + lower frequency bars
+      const scanY = ((_alienTick * 38) % (h + 120)) - 60;
+      const grad = ctx.createLinearGradient(0, scanY - 28, 0, scanY + 28);
+      grad.addColorStop(0, `rgba(${r},${g},${b},0)`);
+      grad.addColorStop(0.5, `rgba(${r},${g},${b},${(0.055 + _alienEnergy * 0.08).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, scanY - 28, w, 56);
+
+      // Hairline center telemetry scan beam
+      ctx.strokeStyle = `rgba(${r},${g},${b},${(0.14 + _alienEnergy * 0.18).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(20, scanY);
+      ctx.lineTo(w - 20, scanY);
+      ctx.stroke();
+
+      // Subtle bottom silicon telemetry spectrum bars behind dock edge
+      const bars = 28;
+      const barW = Math.max(4, Math.floor((w - 80) / bars) - 4);
+      for (let i = 0; i < bars; i++) {
+        const wave = 0.5 + 0.5 * Math.sin(_alienTick * 1.4 + i * 0.42);
+        const bh = 3 + wave * (8 + _alienEnergy * 18);
+        const bx = 40 + i * ((w - 80) / bars);
+        ctx.fillStyle = `rgba(${r},${g},${b},${(0.07 + wave * 0.09).toFixed(3)})`;
+        ctx.fillRect(bx, h - bh - 4, barW, bh);
+      }
+    } else {
+      // 3D-ON SYMBIOTIC BIO-NEBULA: organic flowing synaptic filaments linking toward right 3D Organism
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        const yBase = h * (0.28 + k * 0.22);
+        for (let x = 0; x <= w; x += 24) {
+          const frac = x / w;
+          const amp = (14 + k * 9 + _alienEnergy * 24) * (0.3 + 0.7 * frac);
+          const y = yBase + Math.sin(frac * 4.2 - _alienTick * (0.85 + k * 0.18) + k * 1.9) * amp;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = `rgba(${r},${g},${b},${(0.045 + _alienEnergy * 0.075).toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+    }
+
+    if (_alienEnergy > 0.155 || isOff) {
+      _alienRaf = requestAnimationFrame(_drawAlienBgFrame);
+    }
+  }
+
+  function kickAlienBg() {
+    if (_alienRaf) return;
+    _alienRaf = requestAnimationFrame(_drawAlienBgFrame);
+  }
+
+  async function refreshLiveSparksContext() {
+    const dynamic = [];
+    try {
+      const r = await fetch('/api/titans/recall', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'verified physics Z3 Organ102 cryogenic', top_k: 2 }),
+      });
+      if (r.ok) {
+        const d = await r.json();
+        const hits = (d && d.hits) || [];
+        if (hits.length > 0) {
+          const snip = String(hits[0].summary || hits[0].answer || hits[0].prompt || '').replace(/\s+/g, ' ').trim().slice(0, 48);
+          if (snip) {
+            dynamic.push({
+              cat: 'Session Memory',
+              col: '#38bdf8',
+              label: `Continue from Titans memory: "${snip}..."`,
+              prompt: `Recall our verified Titans memory about "${snip}" and propose the next falsifiable experiment or Z3 formal proof we should run.`,
+            });
+          }
+        }
+      }
+    } catch (_) {}
+    _liveContextSparks = dynamic;
+    renderWorkSparks();
+  }
+
+  function renderWorkSparks() {
+    const wrap = document.getElementById('workSparksWrap');
+    if (!wrap) return;
+    const isOff = isSciDashActive();
+    const basePool = isOff ? SPARK_POOL_3DOFF : SPARK_POOL_3DON;
+    const combined = [..._liveContextSparks, ...basePool];
+    const picked = [];
+    const total = combined.length;
+    const count = Math.min(4, total);
+    for (let i = 0; i < count; i++) {
+      picked.push(combined[(_sparkOffset + i) % total]);
+    }
+
+    wrap.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'work-sparks-head';
+    head.innerHTML = `<span>Suggested directions · ${isOff ? 'Scientific Workbench' : 'Symbiotic Flow'}</span>`;
+    const shuf = document.createElement('button');
+    shuf.type = 'button';
+    shuf.className = 'sci-mini-btn';
+    shuf.textContent = 'Refresh sparks';
+    shuf.onclick = () => {
+      _sparkOffset = (_sparkOffset + 2) % Math.max(1, combined.length);
+      renderWorkSparks();
+    };
+    head.appendChild(shuf);
+    wrap.appendChild(head);
+
+    const list = document.createElement('div');
+    list.className = 'work-sparks-list';
+    picked.forEach((sp) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'work-spark-pill';
+      btn.style.setProperty('--spark-col', sp.col || '#00f5c4');
+      btn.innerHTML = `<span class="work-spark-dot"></span><span class="work-spark-cat">${_esc(sp.cat)}</span><span>${_esc(sp.label)}</span><span class="work-spark-arr">&rarr;</span>`;
+      btn.onclick = () => {
+        if (typeof window.usePrompt === 'function') window.usePrompt(sp.prompt);
+      };
+      list.appendChild(btn);
+    });
+    wrap.appendChild(list);
   }
 
   /* ==================== DECK 1: VISUAL & CHART RENDERING ==================== */

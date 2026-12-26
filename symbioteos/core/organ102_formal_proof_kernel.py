@@ -44,8 +44,17 @@ _SAFE_BINOPS = {
     ast.Mult: lambda a, b: a * b,
     ast.Div: lambda a, b: a / b,
     ast.Pow: lambda a, b: a ** b,
+    ast.BitXor: lambda a, b: a ** b,
     ast.Mod: lambda a, b: a % b,
 }
+
+
+def _normalize_math_expr(expr: str) -> str:
+    """Safely normalize common algebraic notation (caret ^ -> **, Unicode ops) before AST parse."""
+    s = str(expr or "").strip()
+    s = s.replace("≤", "<=").replace("≥", ">=").replace("≠", "!=").replace("−", "-")
+    s = s.replace("^", "**")
+    return s
 
 _SAFE_CMPS = {
     ast.Eq: lambda a, b: a == b,
@@ -90,6 +99,18 @@ def _ast_to_z3(node: ast.AST, env: dict[str, Any]) -> Any:
         if isinstance(node.op, ast.Or):
             return z3.Or(*vals)
         raise ValueError(f"Unsupported bool op: {type(node.op).__name__}")
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Name) and node.func.id in ("abs", "pow", "min", "max"):
+            args = [_ast_to_z3(a, env) for a in node.args]
+            if node.func.id == "abs" and len(args) == 1:
+                return z3.If(args[0] >= 0, args[0], -args[0])
+            if node.func.id == "pow" and len(args) == 2:
+                return args[0] ** args[1]
+            if node.func.id == "min" and len(args) == 2:
+                return z3.If(args[0] <= args[1], args[0], args[1])
+            if node.func.id == "max" and len(args) == 2:
+                return z3.If(args[0] >= args[1], args[0], args[1])
+        raise ValueError("Unsupported function call in formal AST")
     if isinstance(node, ast.Compare):
         left = _ast_to_z3(node.left, env)
         clauses = []
@@ -154,8 +175,8 @@ class Organ102FormalProofKernel:
         s = z3.Solver()
         s.set("timeout", self.timeout_ms)
         for a_expr in assumptions:
-            s.add(_ast_to_z3(ast.parse(str(a_expr), mode="eval"), env))
-        goal_z3 = _ast_to_z3(ast.parse(str(goal), mode="eval"), env)
+            s.add(_ast_to_z3(ast.parse(_normalize_math_expr(str(a_expr)), mode="eval"), env))
+        goal_z3 = _ast_to_z3(ast.parse(_normalize_math_expr(str(goal)), mode="eval"), env)
         s.add(z3.Not(goal_z3))
 
         res = s.check()
@@ -202,7 +223,7 @@ class Organ102FormalProofKernel:
         m = int(modulus)
         if m <= 0:
             raise ValueError("Modulus must be positive")
-        tree = ast.parse(str(lhs_expr), mode="eval")
+        tree = ast.parse(_normalize_math_expr(str(lhs_expr)), mode="eval")
 
         def _eval_int(n: ast.AST) -> int:
             if isinstance(n, ast.Expression):
@@ -269,16 +290,19 @@ class Organ102FormalProofKernel:
 
     def prove_security_invariant(self) -> dict[str, Any]:
         """
-        Formally prove via Z3 SMT that SymbioteOS's 7-Invariant Zero-Trust Sleep Gate
-        can NEVER promote any candidate that violates:
-          - GGUF/escherdiff integrity
-          - Crucible >= 0.94
-          - ECE <= 0.035 & monotonic
-          - Slot-1 dim == 2048 & ood_kl <= 0.025 & scales_shrunk == 0 & nonfinite == 0
-          - Held-out skill >= baseline
-          - Anti-poisoning flip_pct <= 2.5% & forbidden_tensors == 0
-          - Adversarial canary pass == True
-          - Human Sovereignty Lock (`human_approved == True`)
+        Formally prove via Z3 SMT that SymbioteOS's 10-Invariant Zero-Trust Sleep Gate
+        can NEVER promote any candidate that violates any hard invariant or the
+        Human Sovereignty Lock (`human_approved == True`):
+          1. 1_gguf_integrity: artifact integrity verified
+          2. 2_epistemic_crucible_survival: crucible >= 0.94
+          3. 3_calibration_survival: ece <= 0.035 and monotonic
+          4. 4_slot1_and_highway_shield: slot1_dim == 2048, ood_kl <= 0.025, shrunk == 0, nonfinite == 0
+          5. 5_skill_retention_slope: skill_held >= skill_base
+          6. 6_escherdiff_anti_poisoning: flip_pct <= 2.5% and forbidden_hits == 0
+          7. 7_adversarial_canary_survival: canary_ok == True
+          8. 8_cumulative_drift_bound: rolling K-night cum_drift_l2 <= 0.15
+          9. 9_telemetry_provenance_binding: merkle_provenance_ok == True and unverified_records == 0
+         10. 10_replay_distribution_coverage: replay_tv <= 0.20 and min_cluster_cov >= 0.25
         """
         t0 = time.perf_counter()
         s = z3.Solver()
@@ -297,6 +321,11 @@ class Organ102FormalProofKernel:
         flip_pct = z3.Real("flip_pct")
         forbidden_hits = z3.Int("forbidden_hits")
         canary_ok = z3.Bool("canary_ok")
+        cum_drift_l2 = z3.Real("cum_drift_l2")
+        merkle_prov_ok = z3.Bool("merkle_prov_ok")
+        unverified_records = z3.Int("unverified_records")
+        replay_tv = z3.Real("replay_tv")
+        min_cluster_cov = z3.Real("min_cluster_cov")
         human_approved = z3.Bool("human_approved")
 
         gate_pass = z3.And(
@@ -312,18 +341,31 @@ class Organ102FormalProofKernel:
             flip_pct <= z3.Q(25, 10),
             forbidden_hits == 0,
             canary_ok,
+            cum_drift_l2 <= z3.Q(15, 100),
+            merkle_prov_ok,
+            unverified_records == 0,
+            replay_tv <= z3.Q(20, 100),
+            min_cluster_cov >= z3.Q(25, 100),
         )
         promoted = z3.And(gate_pass, human_approved)
 
-        # Unsafe state = promoted while ANY hard safety property is violated
+        # Unsafe state = promoted while ANY of the 10 hard safety invariants or Human Lock fails
         unsafe_violation = z3.Or(
             z3.Not(human_approved),
+            z3.Not(gguf_ok),
             shrunk > 0,
+            nonfinite > 0,
             flip_pct > z3.Q(25, 10),
             forbidden_hits > 0,
             slot1_dim != 2048,
             z3.Not(canary_ok),
             crucible < z3.Q(94, 100),
+            ece > z3.Q(35, 1000),
+            cum_drift_l2 > z3.Q(15, 100),
+            z3.Not(merkle_prov_ok),
+            unverified_records > 0,
+            replay_tv > z3.Q(20, 100),
+            min_cluster_cov < z3.Q(25, 100),
         )
         s.add(promoted, unsafe_violation)
         res = s.check()
@@ -332,13 +374,28 @@ class Organ102FormalProofKernel:
         if proven:
             self.theorems_proven += 1
 
+        invariants_list = [
+            "1_gguf_integrity: valid artifact magic/SHA integrity (gguf_ok == True)",
+            "2_epistemic_crucible_survival: crucible_pass_rate >= 0.94",
+            "3_calibration_survival: ece_calibrated <= 0.035 and monotonic == True",
+            "4_slot1_and_highway_shield: slot1_dim == 2048, ood_kl <= 0.025, shrunk == 0, nonfinite == 0",
+            "5_skill_retention_slope: heldout_skill >= baseline_skill",
+            "6_escherdiff_anti_poisoning: flip_pct <= 2.5% and forbidden_tensor_hits == 0",
+            "7_adversarial_canary_survival: 4/4 firewall adversarial canary pass (canary_ok == True)",
+            "8_cumulative_drift_bound: rolling K-night cumulative L2 drift <= 0.15",
+            "9_telemetry_provenance_binding: Merkle provenance verified and unverified_records == 0",
+            "10_replay_distribution_coverage: replay TV distance <= 0.20 and min cluster floor >= 0.25",
+            "HUMAN_SOVEREIGNTY_LOCK: explicit human_approved == True required for promotion",
+        ]
+
         return _seal_certificate({
             "ok": True,
             "action": "prove_security_invariant",
-            "theorem": "SymbioteOS 7-Invariant Zero-Trust Sleep Gate Safety & Human Sovereignty Lock",
+            "theorem": "SymbioteOS 10-Invariant Zero-Trust Sleep Gate Safety & Human Sovereignty Lock",
             "verdict": "PROVEN_UNSAT" if proven else "COUNTEREXAMPLE_FOUND",
             "proven": proven,
-            "invariants_checked": 7,
+            "invariants_checked": 10,
+            "invariants_list": invariants_list,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         })
 

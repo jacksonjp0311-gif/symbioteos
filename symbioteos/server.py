@@ -595,7 +595,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             log_p = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".symbioteos"))) / "SymbioteOS" / "symbioteos.log")
             return {
                 "ok": self.boot_error is None,
-                "version": "71.0",
+                "version": "72.0",
                 "ready": self.ready,
                 "error": self.boot_error,
                 "phase": phase,
@@ -690,7 +690,7 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.load_sec = round(time.perf_counter() - t0, 2)
         self._set_boot_stage("truth", "done", f"Dual-species sanctuary locked in {self.load_sec}s", (time.perf_counter() - tt0) * 1000.0)
         self.ready = True
-        print(f"[SymbioteOS v71.0 Scientific Command Dashboard, Zero-Trust Sleep Fortress & Organ 102 Formal Kernel] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v72.0 Alienware Living Sanctuary, 10-Invariant Z3 Fortress & Scientific Command Matrix] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def start_imagine_batch(self, *, count: int = 4, theme: str = "", prompts: list[str] | None = None, seed: int = 65) -> dict[str, Any]:
         return self._batch_runner.start(self, count=count, theme=theme, prompts=prompts, seed=seed)
@@ -726,7 +726,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v71.0 Scientific Command Dashboard, Zero-Trust Sleep Fortress & Organ 102 Formal Kernel] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v72.0 Alienware Living Sanctuary, 10-Invariant Z3 Fortress & Scientific Command Matrix] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

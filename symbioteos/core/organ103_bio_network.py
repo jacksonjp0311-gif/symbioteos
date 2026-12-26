@@ -83,6 +83,7 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ101_AnalogicalIsomorphism",
     "Organ102_FormalProofKernel",
     "Organ104_CyberneticControlSpine",
+    "Organ105_MotifCrystallizer",
 })
 
 
@@ -315,6 +316,13 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "cybernetic control spine telemetry feedback loop conformal risk pid hill threshold eligibility trace three factor neuromodulation blind spot immune shield homeostatic reliability",
         "triggers": ("cybernetic", "organ 104", "organ104", "pid threshold", "eligibility trace", "neuromodulation", "blind spot shield", "feedback loop"),
     },
+    {
+        "organ": "Organ105_MotifCrystallizer",
+        "cluster": "bionet",
+        "color": "#fbbf24",
+        "profile": "procedural motif crystallizer skill graph triadic circuit mining workflow consolidation replay verified organ synergy motifs",
+        "triggers": ("motif", "crystallize", "organ 105", "organ105", "procedural circuit", "triadic motif", "workflow crystallization"),
+    },
 )
 
 
@@ -386,6 +394,11 @@ class Organ103BioAutonomicNetwork:
     SYNERGY_BETA: float = 0.32
     QUORUM_LOCAL_THRESH: float = 0.42
     QUORUM_IGNITION_THRESH: float = 0.68
+    BCM_THETA_MIN: float = 0.58
+    BCM_THETA_MAX: float = 0.84
+    BCM_THETA_INIT: float = 0.70
+    BCM_TARGET_GLOBAL_RATE: float = 0.45
+    BCM_STEP: float = 0.03
     MAX_REFLEX_DEPTH: int = 2
     MAX_REFLEX_CALLS_PER_HOP: int = 3
     MAX_REFLEX_BUDGET_MS: float = 250.0
@@ -419,6 +432,8 @@ class Organ103BioAutonomicNetwork:
         self.total_reflex_arcs_fired: int = 0
         self.total_ltp_updates: int = 0
         self.total_ltd_updates: int = 0
+        self.bcm_theta_m: float = self.BCM_THETA_INIT
+        self.recent_analytical_ignitions: deque[int] = deque(maxlen=20)
         self.recent_reflex_arcs: deque[dict[str, Any]] = deque(maxlen=48)
         self.last_ignition: dict[str, Any] = {
             "quorum_state": "REST",
@@ -524,6 +539,13 @@ class Organ103BioAutonomicNetwork:
             self.total_reflex_arcs_fired = int(data.get("total_reflex_arcs_fired", 0))
             self.total_ltp_updates = int(data.get("total_ltp_updates", 0))
             self.total_ltd_updates = int(data.get("total_ltd_updates", 0))
+            if data.get("bcm_theta_m") is not None:
+                self.bcm_theta_m = round(
+                    max(self.BCM_THETA_MIN, min(self.BCM_THETA_MAX, float(data.get("bcm_theta_m", self.BCM_THETA_INIT)))),
+                    4,
+                )
+            for fl in (data.get("recent_analytical_ignitions") or [])[-20:]:
+                self.recent_analytical_ignitions.append(1 if int(fl) else 0)
         except Exception:
             pass
 
@@ -533,7 +555,7 @@ class Organ103BioAutonomicNetwork:
         try:
             self.store_path.parent.mkdir(parents=True, exist_ok=True)
             payload = {
-                "schema_version": 1,
+                "schema_version": 2,
                 "synergy": self.synergy,
                 "synergy_sha256": self._synergy_digest(),
                 "total_ignitions": self.total_ignitions,
@@ -541,6 +563,8 @@ class Organ103BioAutonomicNetwork:
                 "total_reflex_arcs_fired": self.total_reflex_arcs_fired,
                 "total_ltp_updates": self.total_ltp_updates,
                 "total_ltd_updates": self.total_ltd_updates,
+                "bcm_theta_m": round(self.bcm_theta_m, 4),
+                "recent_analytical_ignitions": list(self.recent_analytical_ignitions)[-20:],
                 "updated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
             tmp = self.store_path.with_suffix(".tmp")
@@ -584,7 +608,9 @@ class Organ103BioAutonomicNetwork:
                     continue
                 before = float(self.synergy.get(src, {}).get(dst, 0.18))
                 if d_clamped > 0:
-                    after = round(min(1.0, before + eta_3 * d_clamped * psi * (1.0 - before)), 4)
+                    # v76.0 BCM Metaplastic Saturation Damping: high-weight synapses (> 0.70) require stronger neuromodulation
+                    damp = ((1.0 - before) ** 1.65) if before > 0.70 else (1.0 - before)
+                    after = round(min(1.0, before + eta_3 * d_clamped * psi * damp), 4)
                     self.total_ltp_updates += 1
                 else:
                     after = round(max(0.05, before + eta_3 * d_clamped * psi * before), 4)
@@ -617,6 +643,7 @@ class Organ103BioAutonomicNetwork:
         sheaf_energy: float = 0.0,
         kd_override: float | None = None,
         organ_gains: dict[str, float] | None = None,
+        crystallized_motifs: list[dict[str, Any]] | None = None,
         max_bound: int = 8,
     ) -> dict[str, Any]:
         """
@@ -661,7 +688,7 @@ class Organ103BioAutonomicNetwork:
             s_eff = min(1.0, (float(raw_sims[i]) * 1.18 + trig_boost) * (0.85 + 0.15 * gain_i))
             affinities[i] = float(self.hill_binding(s_eff, kd=eff_kd))
 
-        # 3. 3-State Quorum Sensing Energy Gate
+        # 3. v76.0 BCM Sliding-Threshold 3-State Quorum Sensing Energy Gate
         top_idx = np.argsort(-affinities)
         a1 = float(affinities[top_idx[0]]) if len(top_idx) >= 1 else 0.0
         a2 = float(affinities[top_idx[1]]) if len(top_idx) >= 2 else 0.0
@@ -669,9 +696,19 @@ class Organ103BioAutonomicNetwork:
         inst_norm = min(1.0, max(0.0, float(instinct_p_organ)))
         quorum_score = round(min(1.0, 0.45 * a1 + 0.25 * a2 + 0.15 * inst_norm + 0.15 * sheaf_norm), 4)
 
+        active_clusters = {
+            str(self.profiles[int(i)]["cluster"])
+            for i in top_idx[:8]
+            if float(affinities[int(i)]) >= 0.48
+        }
+        theta_m = float(self.bcm_theta_m)
+
         if reg == "CASUAL" and a1 < 0.72 and inst_norm < 0.60:
             quorum_state = "REST"
-        elif quorum_score >= self.QUORUM_IGNITION_THRESH or (a1 >= 0.80 and a2 >= 0.50):
+        elif (
+            (quorum_score >= theta_m and (len(active_clusters) >= 2 or float(sheaf_energy) >= 0.72))
+            or (a1 >= 0.80 and a2 >= 0.50 and len(active_clusters) >= 2)
+        ):
             quorum_state = "GLOBAL_IGNITION"
         elif quorum_score >= self.QUORUM_LOCAL_THRESH or a1 >= 0.52:
             quorum_state = "LOCAL_REFLEX"
@@ -679,7 +716,7 @@ class Organ103BioAutonomicNetwork:
             quorum_state = "REST"
 
         # 4. Basal Ganglia Lateral Inhibition (MMR diversity) + Hebbian Disinhibition
-        target_k = 0 if quorum_state == "REST" else (min(max_bound, 8) if quorum_state == "GLOBAL_IGNITION" else min(max_bound, 5))
+        target_k = 0 if quorum_state == "REST" else (min(max_bound, 8) if quorum_state == "GLOBAL_IGNITION" else min(max_bound, 4))
         selected_indices: list[int] = []
         selected_details: list[dict[str, Any]] = []
         min_admit = 0.26 if quorum_state == "GLOBAL_IGNITION" else 0.34
@@ -747,16 +784,57 @@ class Organ103BioAutonomicNetwork:
             for i in top_idx[:6]
             if float(affinities[int(i)]) >= 0.15
         ]
+        # Match replay-verified Organ 105 crystallized circuits if supplied
+        matched_motifs: list[dict[str, Any]] = []
+        if quorum_state != "REST" and crystallized_motifs:
+            for mot in crystallized_motifs:
+                if not isinstance(mot, dict) or not mot.get("replay_verified"):
+                    continue
+                m_orgs = list(mot.get("organs") or [])
+                ov = len(bound_set.intersection(m_orgs))
+                if ov >= 2:
+                    matched_motifs.append({
+                        "motif_id": mot.get("motif_id"),
+                        "title": mot.get("title"),
+                        "organs": m_orgs,
+                        "geom_weight": mot.get("geom_weight"),
+                        "overlap": ov,
+                    })
+            matched_motifs.sort(key=lambda m: (-int(m["overlap"]), -float(m.get("geom_weight") or 0.0)))
+            matched_motifs = matched_motifs[:2]
+
+        # Slide BCM metaplastic threshold theta_M strictly within [0.58, 0.84] on analytical ignitions
+        with self._lock:
+            if quorum_state != "REST":
+                self.recent_analytical_ignitions.append(1 if quorum_state == "GLOBAL_IGNITION" else 0)
+                rho_glob = sum(self.recent_analytical_ignitions) / float(max(1, len(self.recent_analytical_ignitions)))
+                d_theta = self.BCM_STEP * (rho_glob - self.BCM_TARGET_GLOBAL_RATE)
+                self.bcm_theta_m = round(
+                    max(self.BCM_THETA_MIN, min(self.BCM_THETA_MAX, self.bcm_theta_m + d_theta)),
+                    4,
+                )
+            else:
+                rho_glob = (
+                    sum(self.recent_analytical_ignitions) / float(len(self.recent_analytical_ignitions))
+                    if self.recent_analytical_ignitions
+                    else 0.0
+                )
+            theta_after = self.bcm_theta_m
+
         result = {
             "quorum_state": quorum_state,
             "quorum_score": quorum_score,
+            "bcm_theta_m": theta_after,
+            "bcm_global_rate": round(rho_glob, 4),
+            "active_clusters": sorted(active_clusters),
             "bound_organs": [d["organ"] for d in selected_details],
             "bound_details": selected_details,
             "top_affinities": top_aff,
             "active_synergy_edges": active_edges[:12],
+            "matched_motifs": matched_motifs,
             "embedding_backend": backend,
             "effective_kd": round(eff_kd, 4),
-            "recommended_max_tools": 8 if quorum_state == "GLOBAL_IGNITION" else 6,
+            "recommended_max_tools": 8 if quorum_state == "GLOBAL_IGNITION" else (4 if quorum_state == "LOCAL_REFLEX" else 3),
             "elapsed_ms": elapsed_ms,
             "gpu_vram_mb": 0.0,
         }
@@ -766,6 +844,8 @@ class Organ103BioAutonomicNetwork:
                 self.total_ignitions += 1
             elif quorum_state == "LOCAL_REFLEX":
                 self.total_local_reflexes += 1
+            if quorum_state != "REST":
+                self._save_state()
         return result
 
     @staticmethod
@@ -1394,7 +1474,8 @@ class Organ103BioAutonomicNetwork:
                             pairs_to_reinforce.append((s_o, d_o, eta_ltp * 1.25))
                 for src, dst, step in pairs_to_reinforce:
                     cur = float(self.synergy.get(src, {}).get(dst, 0.14))
-                    nxt = round(min(1.0, cur + step * (1.0 - cur)), 4)
+                    damp = ((1.0 - cur) ** 1.65) if cur > 0.70 else (1.0 - cur)
+                    nxt = round(min(1.0, cur + step * damp), 4)
                     self.synergy.setdefault(src, {})[dst] = nxt
                     ltp_edges.append(f"{src}->{dst}:{nxt:.3f}")
                 if ltp_edges:
@@ -1443,10 +1524,17 @@ class Organ103BioAutonomicNetwork:
             if edges
             else ""
         )
+        motifs = ignition.get("matched_motifs") or []
+        motif_str = (
+            " | Crystallized Circuit: " + ", ".join(f"{m['title']}({'+'.join(m['organs'])})" for m in motifs[:2])
+            if motifs
+            else ""
+        )
         return (
             f"[ORGAN 103 BIO-NETWORK ({q_state} | Q={ignition.get('quorum_score', 0.0):.2f} | "
+            f"theta_M={ignition.get('bcm_theta_m', self.bcm_theta_m):.2f} | "
             f"backend={ignition.get('embedding_backend', 'tfidf_cpu')})]: "
-            f"Autonomously bound complementary organ council -> {top_str}{edge_str}. "
+            f"Autonomously bound complementary organ council -> {top_str}{edge_str}{motif_str}. "
             "You do NOT need the user to name an organ; call whichever bound organ(s) verify exact equations, "
             "simulations, or formal Z3 proofs cleanly (use Organ16_PythonExec with raw Python code + numpy/scipy/mpmath "
             "whenever a domain organ has no matching preset)."
@@ -1480,6 +1568,13 @@ class Organ103BioAutonomicNetwork:
             "total_reflex_arcs_fired": self.total_reflex_arcs_fired,
             "total_ltp_updates": self.total_ltp_updates,
             "total_ltd_updates": self.total_ltd_updates,
+            "bcm_theta_m": round(self.bcm_theta_m, 4),
+            "bcm_global_rate": round(
+                (sum(self.recent_analytical_ignitions) / float(len(self.recent_analytical_ignitions)))
+                if self.recent_analytical_ignitions
+                else 0.0,
+                4,
+            ),
             "last_ignition": last_ig,
             "recent_reflex_arcs": recent,
             "gpu_vram_mb": 0.0,

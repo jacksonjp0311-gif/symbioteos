@@ -121,7 +121,8 @@ const ORG_SATELLITES = [
   { id: 'Organ100_SpatialCADLab', short: 'O100 CAD', kind: 'vis', shell: 'frontier', probe: 'Generate a watertight 3D printable SWCNT (8,6) cage STL/OBJ manifold with Euler characteristic audit.' },
   { id: 'Organ102_FormalProofKernel', short: 'O102 Z3', kind: 'formal', shell: 'frontier', probe: 'Formally prove symmetric optical cavity stability and our 10-invariant zero-trust sleep gate via Z3 SMT.' },
   { id: 'Organ103_BioNetwork', short: 'O103 BioNet', kind: 'bionet', shell: 'frontier', probe: 'Invoke Organ103_BioNetwork right now to inspect live receptor bindings, Quorum Ignition state, and Hebbian synergy weights.' },
-  { id: 'Organ104_CyberneticControlSpine', short: 'O104 PID', kind: 'bionet', shell: 'frontier', probe: 'Invoke Organ104_CyberneticControlSpine right now to inspect Conformal Risk PID thresholds, homeostatic organ gains, Blind-Spot Shields, and 3-factor neuromodulation.' },
+  { id: 'Organ104_CyberneticControlSpine', short: 'O104 PID', kind: 'bionet', shell: 'frontier', probe: 'Invoke Organ104_CyberneticControlSpine right now to inspect Conformal Risk PID thresholds, homeostatic organ gains, Blind-Spot Mastery Graduation, and 3-factor neuromodulation.' },
+  { id: 'Organ105_MotifCrystallizer', short: 'O105 Motif', kind: 'formal', shell: 'frontier', probe: 'Invoke Organ105_MotifCrystallizer right now to mine and inspect replay-verified crystallized triadic circuits from Organ 103 W_syn.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
@@ -267,6 +268,8 @@ const bioState = {
   lastTurnOrgan: '',
   cyberPidKd: 0.42,
   cyberShieldCount: 0,
+  crystallizedMotifs: [],
+  bcmThetaM: 0.70,
   lastRagSnap: null,
   lastWitnessSnap: null,
   lastWhisperSnap: null,
@@ -943,6 +946,12 @@ function syncLivingOrganism(d) {
     if (typeof lr.effective_kd === 'number') bioState.cyberPidKd = lr.effective_kd;
     else if (typeof lr.pid_kd === 'number') bioState.cyberPidKd = lr.pid_kd;
     if (Array.isArray(lr.active_shields)) bioState.cyberShieldCount = lr.active_shields.length;
+  }
+  if (d.organ103_bionet && typeof d.organ103_bionet.bcm_theta_m === 'number') {
+    bioState.bcmThetaM = d.organ103_bionet.bcm_theta_m;
+  }
+  if (d.organ105_motifs && Array.isArray(d.organ105_motifs.circuits)) {
+    bioState.crystallizedMotifs = d.organ105_motifs.circuits.slice(0, 6);
   }
   const sh = d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf) || null;
   if (sh) {
@@ -2432,6 +2441,30 @@ function drawLivingOrganism(t) {
     ctx.strokeStyle = webGlow > 0.16 ? _hexRgba(colA, 0.10 + webGlow * 0.24) : _hexRgba(colB, 0.07);
     ctx.lineWidth = 0.55 + webGlow * 0.65;
     ctx.stroke();
+  }
+
+  // 8a-ii. v76.0 Organ 105 Crystallized Procedural Motif Highways (zero extra GPU gradients, lightweight crystalline gold-emerald triangles!)
+  if (Array.isArray(bioState.crystallizedMotifs) && bioState.crystallizedMotifs.length) {
+    bioState.crystallizedMotifs.slice(0, 4).forEach((mot, mIdx) => {
+      const mOrgs = Array.isArray(mot.organs) ? mot.organs.map((o) => satById[_resolveBioSatId(o)]).filter(Boolean) : [];
+      if (mOrgs.length < 3) return;
+      const shimmer = 0.22 + 0.14 * (0.5 + 0.5 * Math.sin(t * 2.1 + mIdx * 1.4));
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(mOrgs[0].p.x, mOrgs[0].p.y);
+      ctx.lineTo(mOrgs[1].p.x, mOrgs[1].p.y);
+      ctx.lineTo(mOrgs[2].p.x, mOrgs[2].p.y);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(251, 191, 36, ${(shimmer * 0.18).toFixed(3)})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(251, 191, 36, ${(shimmer + 0.16).toFixed(3)})`;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([5, 4]);
+      ctx.lineDashOffset = -t * 14;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    });
   }
 
   // 8b. Persistent Living Gradient Neural/Vascular Pathways (Organ A <-> Organ B):

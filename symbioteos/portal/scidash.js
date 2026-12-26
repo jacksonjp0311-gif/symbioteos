@@ -166,14 +166,19 @@
       renderControlsDeck();
     } catch (_) {}
     try {
-      const cr = await fetch('/api/cybernetic');
-      if (cr.ok) {
-        const cd = await cr.json();
-        if (cd && cd.ok) {
-          state.cyberneticSnap = cd;
-          renderCyberneticCard();
-        }
-      }
+      const [cr, mr, br, o64r, o92r] = await Promise.all([
+        fetch('/api/cybernetic'),
+        fetch('/api/motifs'),
+        fetch('/api/bionet'),
+        fetch('/api/organ64/status'),
+        fetch('/api/research/telemetry'),
+      ]);
+      if (cr.ok) { const cd = await cr.json(); if (cd && cd.ok) state.cyberneticSnap = cd; }
+      if (mr.ok) { const md = await mr.json(); if (md && md.ok) state.motifsSnap = md; }
+      if (br.ok) { const bd = await br.json(); if (bd && bd.ok) state.bionetSnap = bd; }
+      if (o64r.ok) { const o64d = await o64r.json(); if (o64d && o64d.organ64_probe) state.organ64Snap = o64d.organ64_probe; }
+      if (o92r.ok) { const o92d = await o92r.json(); if (o92d && o92d.ok) state.researchSnap = o92d; }
+      renderCyberneticCard();
     } catch (_) {}
   }
 
@@ -1122,6 +1127,18 @@
     const z3 = cy.z3_bounds_cert || {};
     const topG = (cy.top_reliable_organs || []).slice(0, 3).map((x) => `${_esc(x.organ.replace(/^Organ\d+_/, ''))}:${Number(x.gain).toFixed(2)}`).join(' · ') || 'Initializing';
     const pids = Object.entries(cy.domain_pid || {}).slice(0, 4).map(([d, v]) => `${_esc(d)}: Kd=${Number(v.kd).toFixed(2)} (R=${(Number(v.ema_risk || 0) * 100).toFixed(1)}%)`).join(' | ') || 'Default Kd=0.42 (alpha=5%)';
+    const bn = state.bionetSnap || {};
+    const bcmTxt = `theta_M=${Number(bn.bcm_theta_m ?? 0.70).toFixed(2)} · Global ${bn.total_ignitions ?? 0} / Local ${bn.total_local_reflexes ?? 0}`;
+    const mot = state.motifsSnap || {};
+    const circs = Array.isArray(mot.circuits) ? mot.circuits : [];
+    const motTxt = circs.length
+      ? circs.slice(0, 2).map((c) => `${_esc(c.title)} (w=${Number(c.geom_weight || 0).toFixed(2)})`).join(' · ')
+      : 'None crystallized yet';
+    const o92m = (state.researchSnap && state.researchSnap.blind_spot_mastery_summary) || {};
+    const mastTxt = `Act ${(o92m.ACTIVE_HIGH || 0) + (o92m.ACTIVE_MEDIUM || 0)} · Prob ${o92m.PROBATION || 0} · Mastered ${o92m.MASTERED || 0}`;
+    const o64g = (state.organ64Snap && state.organ64Snap.head_temporal_gates) || {};
+    const liveHeads = Object.values(o64g).filter((g) => g && g.unlocked).length;
+    const totalHeads = Object.keys(o64g).length || 4;
     box.innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-family:var(--mono);font-size:9.8px">
         <div class="sci-kv"><div class="k">1st-Hop Pass</div><div class="v ok">${me.first_hop_verified_rate_pct ?? 100}%</div></div>
@@ -1131,8 +1148,11 @@
       <div style="font-family:var(--mono);font-size:9.8px;color:#7dd3fc;margin-top:4px;line-height:1.4">
         <div><strong>PID:</strong> ${pids}</div>
         <div><strong>Top Gains:</strong> ${topG}</div>
+        <div><strong>BCM Quorum:</strong> ${bcmTxt}</div>
+        <div><strong>Blind-Spot Mastery:</strong> <span style="color:#a7f3d0">${mastTxt}</span> · <strong>O64 Live Heads:</strong> ${liveHeads}/${totalHeads}</div>
+        <div><strong>O105 Motifs (${circs.length}):</strong> <span style="color:#fde68a">${motTxt}</span></div>
         <div><strong>3-Factor Neuromods:</strong> ${me.human_neuromods_total ?? 0} · <strong>Shields:</strong> ${me.shield_activations_total ?? 0} · <strong>Saved:</strong> ${me.est_seconds_saved_total ?? 0}s</div>
-        <div><strong>Z3 Bounds:</strong> <span style="color:#34d399">${_esc(z3.verdict || 'PENDING')}</span> ${z3.sha256 ? 'SHA:' + _esc(String(z3.sha256).slice(0, 12)) : ''}</div>
+        <div><strong>Z3 Certs:</strong> <span style="color:#34d399">${_esc(z3.verdict || 'PENDING')}</span> ${z3.sha256 ? 'PID:' + _esc(String(z3.sha256).slice(0, 8)) : ''}${z3.relapse_sha256 ? ' · Rel:' + _esc(String(z3.relapse_sha256).slice(0, 8)) : ''}${z3.bcm_sha256 ? ' · BCM:' + _esc(String(z3.bcm_sha256).slice(0, 8)) : ''}</div>
       </div>
     `;
   }
@@ -1162,6 +1182,8 @@
 
   function onTurnDone(payload, replyText) {
     if (replyText) state.lastReplyText = String(replyText).slice(0, 1200);
+    if (payload && payload.organ105_motifs) state.motifsSnap = payload.organ105_motifs;
+    if (payload && payload.organ103_bionet) state.bionetSnap = payload.organ103_bionet;
     if (payload && payload.organ104_cybernetic) onCyberneticUpdate(payload.organ104_cybernetic);
     if (payload && payload.mamba_ms != null) {
       state.mambaStats.ms = `${Number(payload.mamba_ms).toFixed(1)} ms`;
@@ -1470,9 +1492,12 @@
       </div>
 
       <div class="sci-ctrl-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <h5 style="margin:0">Organ 104 Cybernetic Control Spine</h5>
-          <button type="button" class="sci-mini-btn active" id="sciVerifyPidZ3">Verify PID (Z3)</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+          <h5 style="margin:0">Organ 104/105 Metaplastic Control</h5>
+          <div style="display:flex;gap:4px">
+            <button type="button" class="sci-mini-btn" id="sciMineMotifsBtn">Mine Motifs</button>
+            <button type="button" class="sci-mini-btn active" id="sciVerifyPidZ3">Verify Z3 (3)</button>
+          </div>
         </div>
         <div id="sciCyberBox" style="margin-top:5px"></div>
       </div>
@@ -1587,6 +1612,21 @@
       if (e.key === 'Enter') { e.preventDefault(); runTitans(); }
     });
     renderCyberneticCard();
+    document.getElementById('sciMineMotifsBtn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('sciMineMotifsBtn');
+      if (btn) btn.textContent = 'Mining...';
+      try {
+        const r = await fetch('/api/motifs/crystallize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const d = await r.json();
+        if (d.motifs) {
+          state.motifsSnap = d.motifs;
+          renderCyberneticCard();
+        }
+        if (btn) btn.textContent = d.ok ? `Sealed (${d.motifs ? d.motifs.circuits_total : 0})` : 'Mine Motifs';
+      } catch (_) {
+        if (btn) btn.textContent = 'Mine Motifs';
+      }
+    });
     document.getElementById('sciVerifyPidZ3')?.addEventListener('click', async () => {
       const btn = document.getElementById('sciVerifyPidZ3');
       if (btn) btn.textContent = 'Proving...';
@@ -1597,9 +1637,10 @@
           state.cyberneticSnap = d.cybernetic;
           renderCyberneticCard();
         }
-        if (btn) btn.textContent = d.z3_proof && d.z3_proof.verdict === 'PROVEN_UNSAT' ? 'Z3 PROVEN' : 'Verify PID (Z3)';
+        const allOk = d.z3_proof?.verdict === 'PROVEN_UNSAT' && d.z3_relapse_proof?.verdict === 'PROVEN_UNSAT' && d.z3_bcm_proof?.verdict === 'PROVEN_UNSAT';
+        if (btn) btn.textContent = allOk ? 'Z3 3/3 PROVEN' : 'Verify Z3 (3)';
       } catch (_) {
-        if (btn) btn.textContent = 'Verify PID (Z3)';
+        if (btn) btn.textContent = 'Verify Z3 (3)';
       }
     });
   }

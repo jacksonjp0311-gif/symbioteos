@@ -211,7 +211,7 @@ def test_v75_ui_cybernetic_wiring_and_zero_ai_dashes() -> None:
     ]
     idx_txt = files[-1].read_text(encoding="utf-8")
     assert len(idx_txt.splitlines()) < 1000
-    assert "v75." in idx_txt and "<code>xray-diff</code>" in idx_txt
+    assert "v7" in idx_txt and "<code>xray-diff</code>" in idx_txt
 
     assert "triggerCyberneticNeuromod" in files[1].read_text(encoding="utf-8")
     assert "Organ104_CyberneticControlSpine" in files[1].read_text(encoding="utf-8")

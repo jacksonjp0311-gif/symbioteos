@@ -1169,6 +1169,11 @@ class OrganDispatcherMixin:
             rcpt = self.organ104_cybernetic.execute(body)
             self._record_dag_hop("Organ104_CyberneticControlSpine", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="AUDIT")
             return rcpt
+        if low in ("organ105", "organ105_motifcrystallizer", "motif", "motifs", "crystallize", "procedural_circuits"):
+            syn_g = self.organ103_bionet.synergy if hasattr(self, "organ103_bionet") else {}
+            rcpt = self.organ105_motifs.execute(body, synergy=syn_g)
+            self._record_dag_hop("Organ105_MotifCrystallizer", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1683,7 +1688,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v75.3 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v76.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1814,7 +1819,7 @@ class OrganDispatcherMixin:
             hops = int(getattr(self, "hop_counter", 0))
             rag_c = len(getattr(getattr(self, "organ65_rag", None), "chunks", []) or [])
             return (
-                f"[GUARD v75.3 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
+                f"[GUARD v76.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
                 f"Sheaf=HARMONIC(H0={h1.get('h0_consensus', 1.0)}, E={ep}, W={sw}) | Wire=CALM | "
                 f"Merkle={hops}hops | RAG={rag_c}c | Respond warmly in plain human language; only discuss telemetry if asked.]"
             )

@@ -819,6 +819,7 @@ class Organ66ClosedLoopCritic:
         self.meta_router = ConformalMetaRouter(alpha=0.10)
         self.observatory = StateTraceObservatory(state_path=state_path)
         ica_path = (Path(state_path).parent / "organ71_decorrelated_sheaf_ica.json") if state_path else None
+        self._runtime_path = (Path(state_path).parent / "organ66_critic_runtime.json") if state_path else None
         self.decorrelated_sheaf = DecorrelatedTriSpeciesSheafEngine(coboundary_dim=32, state_path=ica_path)
         self.turns_evaluated: int = 0
         self.critic_interventions: int = 0
@@ -826,6 +827,69 @@ class Organ66ClosedLoopCritic:
         self.noise_blocks: int = 0
         self.last_pre_state: dict[str, Any] = {}
         self.last_post_verdict: dict[str, Any] = {}
+        self._load_runtime()
+
+    def _load_runtime(self) -> None:
+        """v76.0 Cures Organ 66 reboot amnesia: restores 56D Active-Inference matrix & conformal calibration ring."""
+        if self._runtime_path is None or not self._runtime_path.is_file():
+            return
+        try:
+            d = json.loads(self._runtime_path.read_text(encoding="utf-8"))
+            if not isinstance(d, dict):
+                return
+            self.turns_evaluated = int(d.get("turns_evaluated", 0))
+            self.critic_interventions = int(d.get("critic_interventions", 0))
+            self.paradox_blocks = int(d.get("paradox_blocks", 0))
+            self.noise_blocks = int(d.get("noise_blocks", 0))
+            sl = d.get("surprise_loop") or {}
+            if isinstance(sl, dict):
+                w_raw = sl.get("W")
+                if isinstance(w_raw, list) and len(w_raw) == self.surprise_loop.in_dim:
+                    arr = np.asarray(w_raw, dtype=np.float32)
+                    if arr.shape == (self.surprise_loop.in_dim, self.surprise_loop.out_dim) and np.isfinite(arr).all():
+                        self.surprise_loop.W = arr
+                self.surprise_loop.ema_err = float(sl.get("ema_err", self.surprise_loop.ema_err))
+                self.surprise_loop.n_updates = int(sl.get("n_updates", 0))
+                self.surprise_loop.last_surprise = float(sl.get("last_surprise", 0.0))
+                self.surprise_loop.last_ood_flag = bool(sl.get("last_ood_flag", False))
+            mr = d.get("meta_router") or {}
+            if isinstance(mr, dict) and isinstance(mr.get("cal_scores"), list):
+                self.meta_router.cal_scores = [float(x) for x in mr["cal_scores"][-self.meta_router.max_cal :]]
+        except Exception:
+            pass
+
+    def _save_runtime(self) -> None:
+        if self._runtime_path is None:
+            return
+        try:
+            self._runtime_path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "schema": "symbioteos.organ66.critic_runtime.v1",
+                "turns_evaluated": self.turns_evaluated,
+                "critic_interventions": self.critic_interventions,
+                "paradox_blocks": self.paradox_blocks,
+                "noise_blocks": self.noise_blocks,
+                "surprise_loop": {
+                    "W": [[round(float(v), 6) for v in row] for row in self.surprise_loop.W.tolist()],
+                    "ema_err": round(float(self.surprise_loop.ema_err), 6),
+                    "n_updates": int(self.surprise_loop.n_updates),
+                    "last_surprise": round(float(self.surprise_loop.last_surprise), 4),
+                    "last_ood_flag": bool(self.surprise_loop.last_ood_flag),
+                },
+                "meta_router": {
+                    "alpha": float(self.meta_router.alpha),
+                    "cal_scores": [round(float(x), 4) for x in self.meta_router.cal_scores[-self.meta_router.max_cal :]],
+                },
+                "updated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            }
+            payload["runtime_sha16"] = hashlib.sha256(
+                json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()[:16]
+            tmp = self._runtime_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp.replace(self._runtime_path)
+        except Exception:
+            pass
 
     def evaluate_pre_turn(
         self,
@@ -1055,6 +1119,7 @@ class Organ66ClosedLoopCritic:
             critic_verdict=verdict,
             turn_sha=turn_sha,
         )
+        self._save_runtime()
 
         post = {
             "ok": True,

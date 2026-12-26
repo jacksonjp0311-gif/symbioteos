@@ -1,4 +1,4 @@
-"""SymbioteOS v75.3: Zero-Freeze Streaming UI, Organ 104 Closed-Loop Cybernetic Control Spine, Media-Fair Replicator Gains, Clean Creative Law 39 & Dual-Shell Living Organism (0.0 MB Extra GPU VRAM)."""
+"""SymbioteOS v76.0: Self-Crystallizing Metaplastic Organism (Organ 105 Procedural Motif Crystallizer, Organ 103 BCM Metaplastic Quorum, Organ 92/104 Z3 Blind-Spot Mastery Graduation, Organ 64 Per-Head Gate & Persistent Organ 66, 0.0 MB Extra GPU VRAM)."""
 
-__version__ = "75.3.0"
+__version__ = "76.0.0"
 __all__ = ["__version__"]

@@ -488,6 +488,33 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Organ 104 Online Conformal Risk PID Step-Stability Bound (|dK| <= 0.25 for all L, L_prev in [0,1], I in [-0.35,0.35])",
             )
+        if p in ("blind_spot_relapse_safety", "prove_blind_spot_relapse_safety", "relapse_safety"):
+            return self.prove_inequality(
+                variables=["E", "gamma", "E_next"],
+                assumptions=[
+                    "E >= 0",
+                    "gamma >= 0.80",
+                    "gamma <= 0.98",
+                    "E_next == gamma * E + 1.0",
+                ],
+                goal="E_next >= 0.75",
+                domain="real",
+                title="Organ 92/104 Discounted Blind-Spot Relapse Safety Law (any +1 relapse from E >= 0 forces E_next >= 0.75 ACTIVE)",
+            )
+        if p in ("bcm_metaplastic_bounds", "prove_bcm_metaplastic_bounds", "bcm_bounds"):
+            return self.prove_inequality(
+                variables=["theta", "rho", "d_theta"],
+                assumptions=[
+                    "theta >= 0.58",
+                    "theta <= 0.84",
+                    "rho >= 0",
+                    "rho <= 1",
+                    "d_theta == 0.03 * (rho - 0.45)",
+                ],
+                goal="d_theta >= -0.02 and d_theta <= 0.02",
+                domain="real",
+                title="Organ 103 BCM Sliding Threshold Step-Stability Law (|d_theta| <= 0.02 for all rho in [0,1])",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -497,6 +524,10 @@ class Organ102FormalProofKernel:
             return self.prove_physics_domain("pythagorean_coherence")
         if action == "prove_cybernetic_pid_bounds":
             return self.prove_physics_domain("cybernetic_pid_bounds")
+        if action == "prove_blind_spot_relapse_safety":
+            return self.prove_physics_domain("blind_spot_relapse_safety")
+        if action == "prove_bcm_metaplastic_bounds":
+            return self.prove_physics_domain("bcm_metaplastic_bounds")
         if action == "prove_inequality":
             return self.prove_inequality(
                 variables=list(payload.get("variables") or ["x"]),

@@ -143,7 +143,7 @@ def test_v75_1_zero_lag_portal_invariants_and_zero_ai_dashes() -> None:
     assert "sym-streaming" in app_js
     assert "_alienRectCache" in sci_js
     assert "cv.offsetParent === null" not in sci_js
-    assert "v75.3" in idx and "<code>xray-diff</code>" in idx
+    assert "v7" in idx and "<code>xray-diff</code>" in idx
     css_txt = (root / "symbioteos" / "portal" / "styles.css").read_text(encoding="utf-8")
     assert "body.sym-streaming" in css_txt and "contain: layout style" in css_txt
 

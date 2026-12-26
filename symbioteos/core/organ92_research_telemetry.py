@@ -151,7 +151,15 @@ class Organ92ResearchTelemetryHub:
         ca_total = 0
         pr_total = 0
 
-        for r in self.records:
+        # v76.0 Discounted Online Conformal Blind-Spot Mastery Graduation (gamma = 0.90)
+        # Tracks both permanent all-time incident count AND exponentially recency-weighted effective pressure
+        # so healed blind spots graduate ACTIVE_HIGH -> ACTIVE_MEDIUM -> PROBATION -> MASTERED cleanly,
+        # while a single +1 relapse immediately re-arms ACTIVE_MEDIUM/HIGH (Z3 proven UNSAT!).
+        gamma_decay = 0.90
+        eff_pressure: dict[str, float] = {}
+        last_seen_idx: dict[str, int] = {}
+
+        for idx_r, r in enumerate(self.records):
             dom_counts[str(r.get("domain") or "GENERAL")] += 1
             for o in (r.get("organs_executed") or []):
                 org_counts[str(o)] += 1
@@ -169,9 +177,17 @@ class Organ92ResearchTelemetryHub:
             pr_total += pr
             if ca == 0 and pr == 0:
                 clean_turns += 1
+            age = max(0, (n - 1) - idx_r)
+            wt = gamma_decay ** age
+            turn_kinds = set()
             for k in (r.get("claim_audit_kinds") or []) + (r.get("peer_review_kinds") or []):
                 if k:
-                    audit_kind_counts[str(k)] += 1
+                    ks = str(k)
+                    audit_kind_counts[ks] += 1
+                    turn_kinds.add(ks)
+            for ks in turn_kinds:
+                eff_pressure[ks] = eff_pressure.get(ks, 0.0) + wt
+                last_seen_idx[ks] = idx_r
 
         # Shannon entropy over organ coverage
         tot_o = sum(org_counts.values())
@@ -181,15 +197,49 @@ class Organ92ResearchTelemetryHub:
                 p = c / tot_o
                 org_entropy -= p * math.log2(p)
 
-        blind_spots = [
-            {"target": k, "incidents": v, "priority": "HIGH" if v >= 3 else "MEDIUM"}
-            for k, v in audit_kind_counts.most_common(5)
-        ]
+        blind_spots: list[dict[str, Any]] = []
+        mastery_counts = {"ACTIVE_HIGH": 0, "ACTIVE_MEDIUM": 0, "PROBATION": 0, "MASTERED": 0}
+        ranked_kinds = sorted(
+            audit_kind_counts.items(),
+            key=lambda kv: (-eff_pressure.get(kv[0], 0.0), -kv[1], kv[0]),
+        )
+        for k, all_cnt in ranked_kinds[:8]:
+            ep = round(float(eff_pressure.get(k, 0.0)), 4)
+            clean_streak = max(0, (n - 1) - last_seen_idx.get(k, n - 1))
+            if ep >= 1.80:
+                m_state, prio = "ACTIVE_HIGH", "HIGH"
+            elif ep >= 0.75:
+                m_state, prio = "ACTIVE_MEDIUM", "MEDIUM"
+            elif ep >= 0.25 or clean_streak < 5:
+                m_state, prio = "PROBATION", "PROBATION"
+            else:
+                m_state, prio = "MASTERED", "MASTERED"
+            mastery_counts[m_state] += 1
+            blind_spots.append({
+                "target": k,
+                "incidents": all_cnt,
+                "all_time_incidents": all_cnt,
+                "effective_pressure": ep,
+                "clean_streak": clean_streak,
+                "mastery_state": m_state,
+                "priority": prio,
+                "gamma_decay": gamma_decay,
+            })
         if not blind_spots and fail_counts:
             blind_spots = [
-                {"target": k, "incidents": v, "priority": "MEDIUM"}
+                {
+                    "target": k,
+                    "incidents": v,
+                    "all_time_incidents": v,
+                    "effective_pressure": round(float(min(v, 2.0)), 4),
+                    "clean_streak": 0,
+                    "mastery_state": "ACTIVE_MEDIUM",
+                    "priority": "MEDIUM",
+                    "gamma_decay": gamma_decay,
+                }
                 for k, v in fail_counts.most_common(5)
             ]
+            mastery_counts["ACTIVE_MEDIUM"] = len(blind_spots)
 
         o78_list = (getattr(self.organ78_meta, "entries", None) or getattr(self.organ78_meta, "exclusions", None) or []) if self.organ78_meta is not None else []
         excl_count = len(o78_list)
@@ -232,13 +282,19 @@ class Organ92ResearchTelemetryHub:
             "top_organs": org_counts.most_common(8),
             "domain_distribution": dict(dom_counts),
             "blind_spot_curriculum": blind_spots,
+            "blind_spot_mastery_summary": mastery_counts,
             "chain_head_sha16": self._last_hash,
             "visual": visual,
             "elapsed_ms": ms,
             "gpu_vram_mb": 0.0,
         }
 
-    def export_cortex_sleep_pack(self, *, out_path: Path | None = None) -> dict[str, Any]:
+    def export_cortex_sleep_pack(
+        self,
+        *,
+        out_path: Path | None = None,
+        crystallized_motifs: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
         """
         Strictly PROPOSAL-ONLY exporter (ZERO automatic weight mutation!).
         Packages verified self-heal episodes, caught physics corrections, and Organ 78
@@ -283,6 +339,23 @@ class Organ92ResearchTelemetryHub:
                         samples.append(cand78)
                     else:
                         blocked_poison += 1
+        for mot in (crystallized_motifs or [])[-30:]:
+            if isinstance(mot, dict) and mot.get("replay_verified"):
+                cand105 = {
+                    "kind": "ORGAN105_CRYSTALLIZED_MOTIF",
+                    "motif_id": mot.get("motif_id"),
+                    "title": mot.get("title"),
+                    "organs": mot.get("organs"),
+                    "edges": mot.get("edges"),
+                    "geom_weight": mot.get("geom_weight"),
+                    "circuit_sha16": mot.get("circuit_sha16"),
+                    "receipt_sha": mot.get("circuit_sha16") or "motif_verified",
+                }
+                ok_buf, _ = validate_sleep_buffer_record(cand105)
+                if ok_buf:
+                    samples.append(cand105)
+                else:
+                    blocked_poison += 1
 
         payload_txt = "\n".join(json.dumps(s, ensure_ascii=False) for s in samples)
         pack_sha = hashlib.sha256(payload_txt.encode("utf-8")).hexdigest()[:16]

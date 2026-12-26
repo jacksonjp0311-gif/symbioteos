@@ -653,6 +653,11 @@ class ChatOrchestratorMixin:
         raw_npu_query_emb = npu_screen.get("npu_query_emb") if isinstance(npu_screen, dict) else None
         bio_ignition: dict[str, Any] = {}
         if hasattr(self, "organ103_bionet"):
+            _cryst_mots = (
+                list(self.organ105_motifs.circuits)
+                if hasattr(self, "organ105_motifs")
+                else None
+            )
             bio_ignition = self.organ103_bionet.sense_and_ignite(
                 user_message,
                 npu_query_emb=raw_npu_query_emb,
@@ -661,6 +666,7 @@ class ChatOrchestratorMixin:
                 sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
                 kd_override=cyber_pre.get("effective_kd") if cyber_pre else None,
                 organ_gains=cyber_pre.get("organ_gains") if cyber_pre else None,
+                crystallized_motifs=_cryst_mots,
                 max_bound=8,
             )
         # Strip non-JSON numpy embedding before SSE serialization
@@ -2450,6 +2456,9 @@ class ChatOrchestratorMixin:
                     reflex_arcs=turn_reflex_arcs,
                     claim_contradictions=int(claim_audit.get("contradiction_count", 0)),
                 )
+                # v76.0 Organ 105: crystallize newly strengthened read-only triads automatically after clean LTP (< 1 ms CPU)
+                if bionet_plasticity.get("ltp_edges") and hasattr(self, "organ105_motifs"):
+                    self.organ105_motifs.crystallize_and_verify(self.organ103_bionet.synergy)
             except Exception:
                 bionet_plasticity = {}
         cyber_post: dict[str, Any] = {}
@@ -2486,6 +2495,7 @@ class ChatOrchestratorMixin:
             "sheaf": sheaf_res,
             "organ103_bionet": self.organ103_bionet.snapshot() if hasattr(self, "organ103_bionet") else {},
             "organ104_cybernetic": self.organ104_cybernetic.snapshot() if hasattr(self, "organ104_cybernetic") else {},
+            "organ105_motifs": self.organ105_motifs.snapshot() if hasattr(self, "organ105_motifs") else {},
             "cybernetic_update": cyber_post,
             "bionet_plasticity": bionet_plasticity,
             "bionet_reflex_arcs": turn_reflex_arcs,

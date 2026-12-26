@@ -321,6 +321,8 @@ class Organ104CyberneticControlSpine:
 
         base_kd = float(pid_st["kd"])
         active_shields: list[dict[str, Any]] = []
+        probation_targets: list[str] = []
+        mastered_targets: list[str] = []
         shield_kd_delta = 0.0
         shield_boost_organs: dict[str, float] = {}
         reminders: list[str] = []
@@ -328,17 +330,27 @@ class Organ104CyberneticControlSpine:
         for bs in (blind_spot_curriculum or []):
             target = str(bs.get("target") or "").upper()
             prio = str(bs.get("priority") or "MEDIUM").upper()
+            m_state = str(bs.get("mastery_state") or ("ACTIVE_HIGH" if prio == "HIGH" else "ACTIVE_MEDIUM")).upper()
+            if m_state == "MASTERED":
+                mastered_targets.append(target)
+                continue
+            if m_state == "PROBATION":
+                probation_targets.append(target)
+                continue
             spec = BLIND_SPOT_IMMUNE_MAP.get(target)
             if not spec:
                 continue
             if any(cue in low for cue in spec["cues"]):
-                d_kd = float(spec["kd_shift"]) * (1.0 if prio == "HIGH" else 0.65)
+                is_high = m_state == "ACTIVE_HIGH" or prio == "HIGH"
+                d_kd = float(spec["kd_shift"]) * (1.0 if is_high else 0.55)
                 shield_kd_delta = min(shield_kd_delta, d_kd)
                 for org in spec["organs"]:
-                    shield_boost_organs[org] = max(shield_boost_organs.get(org, 1.0), 1.18 if prio == "HIGH" else 1.10)
+                    shield_boost_organs[org] = max(shield_boost_organs.get(org, 1.0), 1.18 if is_high else 1.10)
                 active_shields.append({
                     "target": target,
-                    "priority": prio,
+                    "priority": "HIGH" if is_high else "MEDIUM",
+                    "mastery_state": m_state,
+                    "effective_pressure": round(float(bs.get("effective_pressure", bs.get("incidents", 0))), 4),
                     "incidents": int(bs.get("incidents", 0)),
                     "kd_shift": round(d_kd, 4),
                     "rescuers": list(spec["organs"]),
@@ -363,6 +375,8 @@ class Organ104CyberneticControlSpine:
             "ema_risk": round(float(pid_st["ema_risk"]), 4),
             "alpha_target": self.ALPHA_TARGET,
             "active_shields": active_shields,
+            "probation_targets": probation_targets,
+            "mastered_targets": mastered_targets,
             "shield_reminders": reminders[:2],
             "organ_gains": eff_gains,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),

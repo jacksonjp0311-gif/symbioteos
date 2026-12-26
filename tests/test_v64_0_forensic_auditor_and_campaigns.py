@@ -92,7 +92,7 @@ def test_organ95_three_new_science_falsification_campaigns() -> None:
 def test_v64_prompt_budget_and_organ97_schema_registered() -> None:
     approx_tokens = len(CORE_STATIC_SYSTEM_PROMPT.split()) * 1.35
     assert approx_tokens <= 800, f"CORE_STATIC_SYSTEM_PROMPT bloated: {approx_tokens:.1f}"
-    assert "SymbioteOS v6" in CORE_STATIC_SYSTEM_PROMPT
+    assert "SymbioteOS v" in CORE_STATIC_SYSTEM_PROMPT
     names = {entry.name for entry in BUILTIN_TOOL_SCHEMAS}
     assert "Organ96_SalienceSpillMemory" in names
     assert "Organ97_ForensicPeerReviewer" in names

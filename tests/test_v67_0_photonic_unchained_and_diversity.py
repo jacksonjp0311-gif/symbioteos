@@ -197,7 +197,7 @@ def test_v67_manifests_and_stop_cleanup_invariants() -> None:
     assert major >= 67
     approx_tokens = len(CORE_STATIC_SYSTEM_PROMPT.split()) * 1.35
     assert approx_tokens <= 800, f"CORE_STATIC_SYSTEM_PROMPT bloated: {approx_tokens:.1f}"
-    assert "SymbioteOS v6" in CORE_STATIC_SYSTEM_PROMPT
+    assert "SymbioteOS v" in CORE_STATIC_SYSTEM_PROMPT
 
     idx_lines = Path("symbioteos/portal/index.html").read_text(encoding="utf-8").splitlines()
     assert len(idx_lines) < 1000

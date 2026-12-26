@@ -246,10 +246,13 @@ class Organ92ResearchTelemetryHub:
         CORTEX 1-ULP Anisotropic Lattice 4-bit sleep consolidation.
         """
         t0 = time.perf_counter()
+        from symbioteos.core.security_firewall import validate_sleep_buffer_record
+
         samples: list[dict[str, Any]] = []
+        blocked_poison = 0
         for r in self.records:
             if r.get("self_healed_organs") or int(r.get("claim_audit_catches") or 0) > 0 or int(r.get("peer_review_catches") or 0) > 0:
-                samples.append({
+                cand = {
                     "kind": "VERIFIED_REPAIR_TRACE",
                     "domain": r.get("domain"),
                     "prompt_snippet": r.get("prompt_snippet"),
@@ -257,18 +260,29 @@ class Organ92ResearchTelemetryHub:
                     "self_healed_organs": r.get("self_healed_organs"),
                     "caught_kinds": list(r.get("claim_audit_kinds") or []) + list(r.get("peer_review_kinds") or []),
                     "chain_sha16": r.get("chain_sha16"),
-                })
+                    "receipt_sha": r.get("chain_sha16") or "verified_trace",
+                }
+                ok_buf, _ = validate_sleep_buffer_record(cand)
+                if ok_buf:
+                    samples.append(cand)
+                else:
+                    blocked_poison += 1
         if self.organ78_meta is not None:
             o78_items = getattr(self.organ78_meta, "entries", None) or getattr(self.organ78_meta, "exclusions", None) or []
             for ex in o78_items[-50:]:
                 if isinstance(ex, dict):
-                    samples.append({
+                    cand78 = {
                         "kind": "ORGAN78_EXCLUSION_BOUND",
                         "domain": ex.get("domain"),
                         "hypothesis": ex.get("hypothesis"),
                         "avoidance_rule": ex.get("avoidance_rule"),
                         "id": ex.get("id"),
-                    })
+                    }
+                    ok_buf, _ = validate_sleep_buffer_record(cand78)
+                    if ok_buf:
+                        samples.append(cand78)
+                    else:
+                        blocked_poison += 1
 
         payload_txt = "\n".join(json.dumps(s, ensure_ascii=False) for s in samples)
         pack_sha = hashlib.sha256(payload_txt.encode("utf-8")).hexdigest()[:16]
@@ -288,10 +302,11 @@ class Organ92ResearchTelemetryHub:
             "proposal_only": True,
             "weights_mutated": False,
             "sample_count": len(samples),
+            "blocked_poison_count": blocked_poison,
             "pack_sha16": pack_sha,
             "output_path": str(dest) if dest else None,
             "written": written,
-            "note": "Proposal-only verified dataset for future user-approved CORTEX 1-ULP 4-bit consolidation; zero automatic weight writes.",
+            "note": "Proposal-only firewall-audited verified dataset for future user-approved CORTEX 4-bit consolidation; zero automatic weight writes.",
             "elapsed_ms": ms,
             "gpu_vram_mb": 0.0,
         }

@@ -752,6 +752,50 @@ class Organ72AlphaEvolveSearch:
             "gpu_vram_mb_python": 0.0,
         }
 
+    def verify_with_formal_kernel(
+        self,
+        *,
+        variables: list[str],
+        assumptions: list[str],
+        goal: str,
+        domain: str = "real",
+        title: str = "",
+    ) -> dict[str, Any]:
+        """
+        v70.0 ThetaEvolve -> Organ 102 Formal Proof Bridge:
+        Runs machine-checked Z3 SMT verification over an evolved mathematical/algorithmic
+        invariant and seals a formal proof certificate (0.0 MB GPU VRAM).
+        """
+        from symbioteos.core.organ102_formal_proof_kernel import Organ102FormalProofKernel
+        o102 = Organ102FormalProofKernel()
+        cert = o102.prove_inequality(
+            variables=variables,
+            assumptions=assumptions,
+            goal=goal,
+            domain=domain,
+            title=title or "Organ72_ThetaEvolve_Formal_Invariant",
+        )
+        if cert.get("proven"):
+            self.verified_discoveries += 1
+            self.history.append({
+                "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "problem": str(cert.get("title", ""))[:100],
+                "domain": "FORMAL_PROOF",
+                "verified": True,
+                "generations_used": 1,
+                "candidates_evaluated": 1,
+                "gen0_best_fitness": 1.0,
+                "final_best_fitness": 1.0,
+                "evolutionary_gain": 0.0,
+                "falsifier_catches": 0,
+                "falsifier_survived": True,
+                "best_runtime_ms": cert.get("elapsed_ms", 0.0),
+                "best_sha16": str(cert.get("formal_proof_sha256", ""))[:16],
+                "elapsed_ms": cert.get("elapsed_ms", 0.0),
+            })
+            self._save()
+        return cert
+
     def snapshot(self) -> dict[str, Any]:
         return {
             "organ": "Organ72_AlphaEvolve",

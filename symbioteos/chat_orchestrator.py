@@ -2146,6 +2146,25 @@ class ChatOrchestratorMixin:
             agree_js=float(sense.get("graded_agree", 1.0)), mean_entropy_bits=float(tok_summary.get("mean_entropy_bits", 0.0)), ssm_shift=float(ssm_sh),
         )
         turn_entry["p_correct"] = float(v395_post.get("adjusted_cal_p", turn_entry.get("p_correct", cal_p)))
+        if hasattr(self, "titans_memory") and (any_organ_fired or float(sheaf_res.get("sheaf_energy", 0.0)) >= 0.30):
+            try:
+                ver_summary = " | ".join(
+                    f"{r.get('organ')}:{str(r.get('exact_value', ''))[:120]}"
+                    for r in (turn_receipts_raw or [])[:3]
+                    if str(r.get("verifier_status", "")).upper() == "EXACT_VERIFIED"
+                )
+                fact_payload = ver_summary or "".join(reply_acc_parts)[:420]
+                if fact_payload.strip():
+                    self.titans_memory.write_trace(
+                        query_text=user_message[:360],
+                        fact_text=fact_payload,
+                        organ_name=str(turn_last_organ or "VERIFIED_TURN"),
+                        verified=bool(any_organ_fired and turn_last_vstatus == "EXACT_VERIFIED"),
+                        sheaf_h1=float(sheaf_res.get("sheaf_energy", 0.0)),
+                        salience=min(1.0, 0.55 + 0.35 * float(sheaf_res.get("sheaf_energy", 0.0))),
+                    )
+            except Exception:
+                pass
         if hasattr(self, "organ92_telemetry"):
             try:
                 self.organ92_telemetry.record_turn_telemetry(

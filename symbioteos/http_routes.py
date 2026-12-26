@@ -228,7 +228,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "bytes": p.stat().st_size,
                             })
                 self._send_json(200, {
-                    "version": "68.0",
+                    "version": "70.0",
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
                     "load_sec": engine.load_sec,
@@ -239,6 +239,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ72_jobs": engine.organ72_jobs.snapshot() if hasattr(engine, "organ72_jobs") else {},
                     "organ56_skills": engine.organ56_skills.snapshot() if hasattr(engine, "organ56_skills") else {},
                     "cortex_sleep_gate": engine.cortex_sleep_ledger.snapshot() if hasattr(engine, "cortex_sleep_ledger") else {},
+                    "titans_fast_memory": engine.titans_memory.snapshot() if hasattr(engine, "titans_memory") else {},
+                    "organ102_formal": engine.organ102_formal.snapshot() if hasattr(engine, "organ102_formal") else {},
                     "vasi_scorecard": engine.compute_vasi_scorecard_live() if hasattr(engine, "compute_vasi_scorecard_live") else {},
                     "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} L2-FastScan BF16 48L + 64D Bus + Law 38-39 + Organ 57-63 Precision & Z13 Governor + PEGASUS Suite (0 MB GPU VRAM)",
                     "fast_mamba_scan": fast_mamba_scan_status(),
@@ -546,12 +548,12 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 self._send_json(200, engine.organ68_observer.snapshot())
                 return
             if self.path == "/api/research/telemetry":
-                self._send_json(200, {"ok": True, "version": "68.0", **engine.organ92_telemetry.status_snapshot()})
+                self._send_json(200, {"ok": True, "version": "70.0", **engine.organ92_telemetry.status_snapshot()})
                 return
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "68.0",
+                    "version": "70.0",
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "organ96_salience": engine.organ96_salience.status_snapshot(),
                     "organ97_forensic": engine.organ97_forensic.status_snapshot(),
@@ -574,16 +576,28 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 return
             if self.path == "/api/evolve/templates":
                 from symbioteos.core.organ72_frontier_templates import list_frontier_templates
-                self._send_json(200, {"ok": True, "version": "68.0", "templates": list_frontier_templates()})
+                self._send_json(200, {"ok": True, "version": "70.0", "templates": list_frontier_templates()})
                 return
             if self.path == "/api/evolve/jobs":
-                self._send_json(200, {"ok": True, "version": "68.0", **engine.organ72_jobs.snapshot()})
+                self._send_json(200, {"ok": True, "version": "70.0", **engine.organ72_jobs.snapshot()})
+                return
+            if self.path == "/api/security/fortress":
+                from symbioteos.core.security_firewall import run_sleep_canary_self_test
+                self._send_json(200, {
+                    "ok": True,
+                    "version": "70.0",
+                    "gpu_vram_mb_python": 0.0,
+                    "canary_self_test": run_sleep_canary_self_test(),
+                    "cortex_sleep_gate": engine.cortex_sleep_ledger.snapshot() if hasattr(engine, "cortex_sleep_ledger") else {},
+                    "titans_fast_memory": engine.titans_memory.snapshot() if hasattr(engine, "titans_memory") else {},
+                    "organ102_formal": engine.organ102_formal.snapshot() if hasattr(engine, "organ102_formal") else {},
+                })
                 return
             if self.path == "/api/cortex/sleep_gate":
                 wb_p = MEMORY_DIR / "working_buffer_verified.jsonl"
                 self._send_json(200, {
                     "ok": True,
-                    "version": "68.0",
+                    "version": "70.0",
                     "sleep_gate": engine.cortex_sleep_ledger.snapshot(),
                     "working_buffer": {
                         "exists": wb_p.is_file(),
@@ -596,7 +610,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/evolve/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "68.0",
+                    "version": "70.0",
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
                     "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),
@@ -644,7 +658,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "68.0",
+                    "version": "70.0",
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
@@ -1940,6 +1954,31 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 except Exception as e:
                     self._send_json(500, {"ok": False, "error": str(e)})
                 return
+            if self.path == "/api/organ102/prove":
+                try:
+                    b = _read_json()
+                    res = engine.organ102_formal.execute(b)
+                    engine._record_dag_hop(
+                        "Organ102_FormalProofKernel",
+                        str(res.get("action") or "prove")[:48],
+                        f"{res.get('verdict')} sha={str(res.get('formal_proof_sha256') or '')[:12]}",
+                        kind="FORMAL",
+                    )
+                    self._send_json(200, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
+            if self.path == "/api/titans/recall":
+                try:
+                    b = _read_json()
+                    hits = engine.titans_memory.recall(
+                        str(b.get("query") or ""),
+                        top_k=int(b.get("top_k", 3)),
+                    )
+                    self._send_json(200, {"ok": True, "hits": hits, "snapshot": engine.titans_memory.snapshot()})
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                return
             if self.path == "/api/cortex/sleep_gate/evaluate":
                 try:
                     from symbioteos.core.cortex_sleep_gate import evaluate_sleep_candidate_gate
@@ -1947,6 +1986,10 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     verdict = evaluate_sleep_candidate_gate(
                         candidate_label=str(b.get("candidate_label") or "cortex_sleep_candidate"),
                         gguf_path=b.get("gguf_path"),
+                        escherdiff_path=b.get("escherdiff_path"),
+                        escherdiff_payload=b.get("escherdiff_payload"),
+                        max_flip_pct=float(b.get("max_flip_pct", 2.5)),
+                        expected_base_model=str(b.get("expected_base_model") or ""),
                         crucible_pass_rate=float(b.get("crucible_pass_rate", 0.0)),
                         ece_calibrated=float(b.get("ece_calibrated", 1.0)),
                         calibration_monotonic=bool(b.get("calibration_monotonic", True)),
@@ -1958,6 +2001,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         baseline_skill_pass_rate=float(b.get("baseline_skill_pass_rate", 0.0)),
                         working_buffer_sha256=str(b.get("working_buffer_sha256") or ""),
                         require_gguf_file=bool(b.get("require_gguf_file", False)),
+                        require_escherdiff=bool(b.get("require_escherdiff", False)),
+                        canary_pass_rate=(float(b["canary_pass_rate"]) if b.get("canary_pass_rate") is not None else None),
                     )
                     rec = engine.cortex_sleep_ledger.record_evaluation(verdict)
                     engine._record_dag_hop(

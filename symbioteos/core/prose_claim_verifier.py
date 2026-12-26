@@ -1009,6 +1009,7 @@ class ProseClaimVerifier:
                         contradictions.append(rec_cs)
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        suggested_heal_organ = suggest_self_heal_organ(contradictions)
         correction_note = ""
         if contradictions:
             bullets = "\n".join(f"- {c['detail']}" for c in contradictions[:4])
@@ -1023,7 +1024,30 @@ class ProseClaimVerifier:
             "contradiction_count": len(contradictions),
             "contradictions": contradictions,
             "checked": checked[:12],
+            "suggested_heal_organ": suggested_heal_organ,
             "correction_note": correction_note,
             "elapsed_ms": elapsed_ms,
             "gpu_vram_mb": 0.0,
         }
+
+
+def suggest_self_heal_organ(contradictions: list[dict[str, Any]]) -> str:
+    """
+    v69.0 Pre-Commit Process Verifier (PRM) router:
+    Maps empirical Organ 92 blind-spot contradiction kinds to the exact CPU organ
+    capable of deterministically resolving the slip (raising self-heal closure rate).
+    """
+    if not contradictions:
+        return ""
+    kinds = {str(c.get("kind") or "").upper() for c in contradictions}
+    if any(k in kinds for k in ("QUADRATIC_RESIDUE", "MODULAR_ARITHMETIC", "PRIMALITY", "EXACT_ARITHMETIC")):
+        return "Organ102_FormalProofKernel"
+    if "ISOTOPE_MZ_CONTRADICTION" in kinds:
+        return "Organ73_ChemLab"
+    if "OPTICAL_CAVITY_FORMULA_ERROR" in kinds or "EXPONENT_OR_DEFAULT_DRIFT" in kinds:
+        return "Organ84_OpticsPhotonics"
+    if "UNEXECUTED_ORGAN_CLAIM" in kinds or "FAILED_RECEIPT_OVERCLAIM" in kinds:
+        return "Organ16_PythonExec"
+    if "PHANTOM_IMAGE_RECEIPT" in kinds:
+        return "Organ69_Imagine"
+    return "Organ16_PythonExec"

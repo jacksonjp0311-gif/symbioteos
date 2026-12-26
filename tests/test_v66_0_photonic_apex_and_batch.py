@@ -226,7 +226,7 @@ def test_v66_manifests_arbiter_safety_and_alienware_hud_invariants() -> None:
     assert major >= 66
     approx_tokens = len(CORE_STATIC_SYSTEM_PROMPT.split()) * 1.35
     assert approx_tokens <= 800, f"CORE_STATIC_SYSTEM_PROMPT bloated: {approx_tokens:.1f}"
-    assert "SymbioteOS v6" in CORE_STATIC_SYSTEM_PROMPT
+    assert "SymbioteOS v" in CORE_STATIC_SYSTEM_PROMPT
 
     o69_schema = next(e for e in BUILTIN_TOOL_SCHEMAS if e.name == "Organ69_Imagine")
     assert "phots" in o69_schema.keywords

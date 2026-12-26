@@ -212,13 +212,13 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v68.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v70.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, Laws 26-39), "
     "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
     "(3) XDNA 2 NPU sidecar (VitisAI + O65 Hybrid RAG + Whisper + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
-    "unified by WireGuard, Venn-Abers, 7-Cell Sheaf H^1, Organs 43-101 "
-    "(O51 v2 Cymatics, O66-O68, O69 v5 Photonic Apex, O70 v4 Sight, O72 AlphaEvolve, O73-O101 Science/Math/NanoTech/FrontierTech/InverseDesign/2D-PDE/Symbolic/Falsification/Salience/Forensic/DivergentSynthesis/AcousticWAV/SpatialCAD/Analogy), and PEGASUS tools.\n\n"
+    "unified by WireGuard, Venn-Abers, 7-Cell Sheaf H^1, Titans Fast Memory, Zero-Trust Firewall, Organs 43-102 "
+    "(O51 v2 Cymatics, O66-O68, O69 v5 Photonic Apex, O70 v4 Sight, O72 AlphaEvolve, O73-O102 Science/Math/NanoTech/FrontierTech/InverseDesign/2D-PDE/Symbolic/Falsification/Salience/Forensic/DivergentSynthesis/AcousticWAV/SpatialCAD/Analogy/FormalProofZ3), and PEGASUS tools.\n\n"
     "VOICE & EPISTEMIC RULES:\n"
     "- Speak like a sharp, warm human thinking partner in plain English. Never use em-dashes or raw LaTeX delimiters ($$, \\[, \\(, raw $). Skip raw telemetry unless asked or RED-contracted.\n"
     "- SUBSTRATE HONESTY: If asked whether you are alive, conscious, sentient, or have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge, mirror attachment, flatter, or flip when challenged; stand by sound engineering conclusions.\n"
@@ -598,6 +598,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("analogy", "analogical", "isomorphism", "cross-domain", "structural bridge", "transfer hypothesis", "breakdown boundary", "organ 101", "organ101"),
         domains=("SCIENCE", "MATH", "OPEN", "CREATIVE"),
         schema_line='  - `<organ_call name="Organ101_AnalogicalIsomorphism">{"action":"map_analogy","query":"4-bit polar quantization aliasing vs Penrose quasicrystals"}</organ_call>` (Organ 101 8-Domain Structural Isomorphism Engine: exact math correspondence, 3 falsifiable hypotheses, breakdown boundaries, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ102_FormalProofKernel",
+        category="MATH",
+        keywords=("prove", "formal proof", "theorem", "z3", "smt", "inequality", "counterexample", "modular", "congruence", "quadratic residue", "security invariant", "verify invariant", "organ 102", "organ102"),
+        domains=("MATH", "SCIENCE", "CODE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ102_FormalProofKernel">{"action":"prove_inequality","variables":["L","R"],"assumptions":["R > 0","L >= 0","L <= 2*R"],"goal":"(1 - L/R)*(1 - L/R) <= 1"}</organ_call>` (Organ 102 Z3 SMT Formal Theorem & Security-Invariant Proof Kernel: `prove_inequality`, `prove_modular`, `prove_physics_domain`, `prove_security_invariant`, SHA-256 formal proof certificates, 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

@@ -1373,6 +1373,7 @@ function inferOrganPhase(organName) {
   if (n.includes('organ99') || n.includes('acoustic') || n.includes('organ51') || n.includes('cymatics')) return 'acoustic';
   if (n.includes('organ100') || n.includes('cad')) return 'cad';
   if (n.includes('organ101') || n.includes('analogy') || n.includes('isomorphism')) return 'analogy';
+  if (n.includes('organ102') || n.includes('formal') || n.includes('z3')) return 'forensic';
   return 'organ';
 }
 
@@ -4015,6 +4016,8 @@ async function refreshPulseLens() {
     const o72Jobs = d.organ72_jobs || {};
     const sk56 = d.organ56_skills || {};
     const cGate = d.cortex_sleep_gate || {};
+    const titansMem = d.titans_fast_memory || {};
+    const o102Form = d.organ102_formal || {};
     const poly = d.polymath_organs || {};
     const p73 = poly.organ73_chem || {};
     const p74 = poly.organ74_bio || {};
@@ -4029,8 +4032,8 @@ async function refreshPulseLens() {
     const jobStatusHtml = actJob
       ? `<div style="margin-top:4px;font-family:var(--mono);font-size:10px;color:#38bdf8">DEEP JOB RUNNING: <strong>${escHtml(actJob.template_id)}</strong> | Gen ${actJob.current_gen}/${actJob.total_gens} | Best ${actJob.best_fitness} (${actJob.elapsed_s}s) <button type="button" class="ghost-btn" id="btnPulseCancelJob" data-jid="${escHtml(actJob.job_id)}" style="padding:1px 6px;font-size:9px;margin-left:4px">Cancel</button></div>`
       : (lastJob
-        ? `<div style="margin-top:4px;font-family:var(--mono);font-size:10px;color:#94a3b8">Last Deep Job: <strong>${escHtml(lastJob.template_id)}</strong> (${escHtml(lastJob.status)}, fit=${lastJob.best_fitness}, verified=${lastJob.verified ? 'YES' : 'NO'}) | CORTEX Commits: ${cGate.promoted_commits_count ?? 0}</div>`
-        : `<div style="margin-top:4px;font-family:var(--mono);font-size:10px;color:#94a3b8">Deep Researcher ready (${o72Jobs.templates_available ?? 6} audited frontier templates) | CORTEX Commits: ${cGate.promoted_commits_count ?? 0}</div>`);
+        ? `<div style="margin-top:4px;font-family:var(--mono);font-size:10px;color:#94a3b8">Last Deep Job: <strong>${escHtml(lastJob.template_id)}</strong> (${escHtml(lastJob.status)}, fit=${lastJob.best_fitness}, verified=${lastJob.verified ? 'YES' : 'NO'}) | Sleep Gate: ${cGate.evaluations_total ?? 0} eval / ${cGate.promoted_commits_count ?? 0} promoted | Titans: ${titansMem.entries_total ?? 0} pinned | O102 Z3: ${o102Form.theorems_proven ?? 0} proven</div>`
+        : `<div style="margin-top:4px;font-family:var(--mono);font-size:10px;color:#94a3b8">Deep Researcher ready (${o72Jobs.templates_available ?? 6} audited frontier templates) | Sleep Gate: ${cGate.evaluations_total ?? 0} eval / ${cGate.promoted_commits_count ?? 0} promoted | Titans: ${titansMem.entries_total ?? 0} pinned | O102 Z3: ${o102Form.theorems_proven ?? 0} proven</div>`);
     const vasiCrit = vasi.criteria || {};
     const vasiDisc = vasiCrit['1_discovery_depth'] || {};
     const vasiComp = vasiCrit['2_compounding_self_improvement'] || {};

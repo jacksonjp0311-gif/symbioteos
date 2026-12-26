@@ -110,7 +110,7 @@ def test_v65_manifest_prompt_budget_and_portal_invariants() -> None:
     assert major >= 65
     approx_tokens = len(CORE_STATIC_SYSTEM_PROMPT.split()) * 1.35
     assert approx_tokens <= 800, f"CORE_STATIC_SYSTEM_PROMPT bloated: {approx_tokens:.1f}"
-    assert "SymbioteOS v6" in CORE_STATIC_SYSTEM_PROMPT
+    assert "SymbioteOS v" in CORE_STATIC_SYSTEM_PROMPT
     names = {e.name for e in BUILTIN_TOOL_SCHEMAS}
     for req in (
         "Organ98_DivergentSynthesis",

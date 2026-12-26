@@ -48,6 +48,11 @@ from symbioteos.core.pegasus_agent_tools import (
 SCHEMA_VERSION = "1"
 MAX_FILE_BYTES_DEFAULT = 1_048_576
 MAX_MATCH_TEXT_CHARS = 32_000
+BINARY_CACHE_SKIP_EXTS = frozenset({
+    ".npz", ".npy", ".gguf", ".safetensors", ".pt", ".pth", ".bin", ".onnx",
+    ".pkl", ".pickle", ".tar", ".gz", ".zip", ".7z", ".mp4", ".webm", ".wav",
+    ".mp3", ".flac", ".png", ".jpg", ".jpeg", ".webp", ".exe", ".dll", ".pyd",
+})
 
 # Bounded local TF-IDF + Gram-Matrix Deflated LSA constants
 HYBRID_MAX_DOCUMENTS = 64
@@ -561,6 +566,9 @@ class PegasusAgentSearchEngine:
                                     if getattr(info, "st_nlink", 1) > 1:
                                         skipped["hardlinks"] += 1
                                         continue
+                                    if p.suffix.lower() in BINARY_CACHE_SKIP_EXTS:
+                                        skipped["binary_cache"] += 1
+                                        continue
                                     rel = p.relative_to(self.root).as_posix()
                                     self._conn.execute("INSERT OR IGNORE INTO scan_seen(rel_path) VALUES (?)", (rel,))
                                     seen_count += 1
@@ -652,6 +660,10 @@ class PegasusAgentSearchEngine:
                 }
                 self._set_meta("last_index", json.dumps(receipt))
                 self._conn.commit()
+                try:
+                    self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                except sqlite3.OperationalError:
+                    pass
                 self._metrics["total_elapsed_ms"] += elapsed_ms
                 return receipt
             except BaseException:

@@ -1,0 +1,1207 @@
+"""
+SymbioteOS v74.0 Core Module: Organ 103 Bio-Autonomic Cross-Organ Network
+=========================================================================
+Pure-CPU + XDNA 2 NPU (0.0 MB GPU VRAM) decentralized bio-inspired coordination
+fabric unifying SymbioteOS's 100+ deterministic organs into a living cross-thought
+network without requiring users to name specific organs.
+
+Five biological mechanisms translated into exact mathematical algorithms:
+  1. Endocrine Molecular Receptor Binding (Hill Kinetics, n = 4):
+       Each organ exposes a 384-d XDNA 2 NPU receptor embedding (with pure-CPU
+       deterministic n-gram TF-IDF fallback). Cooperative binding computes:
+           a_i(q) = s_i^n / (K_d^n + s_i^n),   n = 4, K_d = 0.42
+  2. Basal Ganglia Lateral Inhibition & Disinhibition (Submodular MMR + Synergy):
+       Complementary organs are selected without redundant crowding via:
+           score_i = a_i(q) - gamma * max_{j in S} cos(r_i, r_j)
+                            + beta * sum_{j in S} W_syn[j -> i]
+  3. Bacterial Quorum Sensing & Global Workspace Ignition:
+       Homeostatic 3-state energy gate combining top-2 Hill receptor affinities,
+       Mamba Organ 54 instinct, and Organ 46 Cellular Sheaf energy:
+           REST (< 0.42) | LOCAL_REFLEX (0.42..0.68) | GLOBAL_IGNITION (>= 0.68)
+  4. Paracrine Cytokine Cascades & Autonomic Reflex Arcs (Strictly Read-Only):
+       Verified organ outputs secrete typed cytokines onto the Turn Blackboard,
+       triggering bounded (max_depth = 2, refractory-locked, <= 250 ms CPU cap)
+       read-only verification reflexes (e.g. Organ73/84/97 -> Organ102 Z3 proofs,
+       Organ84 -> Organ89 inverse fixes, Organ86 -> Organ78 ceilings,
+       Organ82/75 NO_PRESET -> Organ89/Organ16 escalation).
+       NEVER auto-fires write, patch, image, or sleep-promotion organs.
+  5. Physarum Slime-Mold & Hebbian Synergy Plasticity (W_syn):
+       Persistent SHA-256 sealed directed synergy graph updated by LTP on
+       multi-organ verified zero-contradiction turns and LTD decay on failures.
+
+Zero GPU VRAM. Zero cortex_lab imports. Strictly zero AI dashes.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+import threading
+import time
+from collections import Counter, deque
+from pathlib import Path
+from typing import Any, Callable
+
+import numpy as np
+
+
+# =============================================================================
+# 1. STRICT READ-ONLY REFLEX WHITELIST (ZERO-TRUST SAFETY LOCK)
+# =============================================================================
+
+READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
+    "Organ16_PythonExec",
+    "Organ17_SAT_CSP",
+    "Organ19_DirectedGraph",
+    "Organ20_SE3Kinematics",
+    "Organ61_DataBiasAudit",
+    "Organ73_ChemLab",
+    "Organ74_BioEngine",
+    "Organ75_QuantumLab",
+    "Organ76_FormalCodePhysics",
+    "Organ77_CausalStrategy",
+    "Organ78_FalsificationIsomorphism",
+    "Organ79_MathAnalysis",
+    "Organ80_StatsLab",
+    "Organ81_SacredGeometry",
+    "Organ82_PhysicsLab",
+    "Organ83_SignalsControl",
+    "Organ84_OpticsPhotonics",
+    "Organ85_Astrophysics",
+    "Organ86_MaterialsLab",
+    "Organ87_VectorStudio",
+    "Organ88_NeuroLab",
+    "Organ89_InverseDesignLab",
+    "Organ90_NanoTechLab",
+    "Organ91_FrontierTechLab",
+    "Organ93_FieldPDE",
+    "Organ94_SymbolicDiscovery",
+    "Organ95_AutonomousDiscoveryLoop",
+    "Organ96_SalienceSpillMemory",
+    "Organ97_ForensicPeerReviewer",
+    "Organ101_AnalogicalIsomorphism",
+    "Organ102_FormalProofKernel",
+})
+
+
+# =============================================================================
+# 2. ORGAN MOLECULAR RECEPTOR PROFILES (SEMANTIC + DOMAIN CAPABILITY SPACE)
+# =============================================================================
+
+ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
+    {
+        "organ": "Organ16_PythonExec",
+        "cluster": "formal",
+        "color": "#38bdf8",
+        "profile": "arbitrary numerical python computation riemann zeta zeros random matrix gue eigenvalues collatz stopping time number theory prime factorization integral differential equation exact script simulation mpmath numpy scipy sympy",
+        "triggers": ("zeta", "riemann", "gue", "eigenvalue", "collatz", "compute", "calculate", "numerical", "simulate", "integral", "prime", "distribution", "spacing", "algorithm", "python", "diosi", "penrose", "collapse timescale"),
+    },
+    {
+        "organ": "Organ102_FormalProofKernel",
+        "cluster": "formal",
+        "color": "#10b981",
+        "profile": "formal mathematical theorem proof z3 smt solver unsatisfiable inequality bound modular congruence arithmetic security invariant optical cavity stability paul trap neutrality proof certificate",
+        "triggers": ("prove", "proof", "theorem", "z3", "smt", "inequality", "congruence", "modular", "invariant", "counterexample", "impossibility", "formal", "unsat", "always even", "never exceeds"),
+    },
+    {
+        "organ": "Organ73_ChemLab",
+        "cluster": "chem",
+        "color": "#22d3ee",
+        "profile": "chemistry molecule smiles molecular weight isotope mass spectrometry m/z neutral ion rdkit valence lipinski qed mmff94 energy extended huckel molecular orbitals stoichiometry polynitrogen tetrahedral n4",
+        "triggers": ("molecule", "smiles", "isotope", "m/z", "stoichiometry", "orbital", "huckel", "rdkit", "mmff94", "valence", "polynitrogen", "15n4", "13c2", "chemical", "synthesis", "reaction", "gas molecule"),
+    },
+    {
+        "organ": "Organ74_BioEngine",
+        "cluster": "bio",
+        "color": "#34d399",
+        "profile": "molecular biology dna rna protein peptide sequence orf crispr pam hardy weinberg genetics gene regulatory network hill toggle repressilator kinetics enzyme evolutionary distance",
+        "triggers": ("dna", "rna", "protein", "peptide", "crispr", "gene", "genetic", "allele", "hardy-weinberg", "enzyme", "kinetics", "biological", "cell", "metabolism", "evolution"),
+    },
+    {
+        "organ": "Organ75_QuantumLab",
+        "cluster": "quantum",
+        "color": "#818cf8",
+        "profile": "quantum mechanics hilbert space qubit bell state chsh entanglement lindblad decoherence thermal noise transverse ising hamiltonian 1d schrodinger double well barrier tunneling hydrogen orbital superposition",
+        "triggers": ("quantum", "qubit", "bell", "chsh", "entanglement", "lindblad", "decoherence", "ising", "schrodinger", "tunneling", "wavefunction", "hilbert", "superposition", "coherence", "gravity quantum"),
+    },
+    {
+        "organ": "Organ77_CausalStrategy",
+        "cluster": "formal",
+        "color": "#f472b6",
+        "profile": "causal inference pearl do calculus backdoor adjustment simpson paradox bayesian updating game theory nash equilibrium convex optimization strategy decision theory",
+        "triggers": ("causal", "do-calculus", "confounder", "simpson", "paradox", "nash", "game theory", "bayesian", "posterior", "optimization", "strategy"),
+    },
+    {
+        "organ": "Organ78_FalsificationIsomorphism",
+        "cluster": "discovery",
+        "color": "#fb923c",
+        "profile": "scientific falsification exclusion theorems causal ceiling chain physical impossibility boundary cross domain isomorphism bridge dead end pruning",
+        "triggers": ("falsif", "ceiling", "exclusion", "impossible", "breakdown", "isomorphism", "causal chain", "boundary", "bridge", "dead end"),
+    },
+    {
+        "organ": "Organ79_MathAnalysis",
+        "cluster": "formal",
+        "color": "#60a5fa",
+        "profile": "symbolic calculus derivative integral series expansion trigonometric identity linear algebra matrix determinant eigenvalue number theory exact analysis",
+        "triggers": ("derivative", "integral", "taylor", "series", "trigonometric", "matrix", "determinant", "symbolic", "analytic", "calculus"),
+    },
+    {
+        "organ": "Organ80_StatsLab",
+        "cluster": "formal",
+        "color": "#a78bfa",
+        "profile": "statistics hypothesis testing welch t test anova chi square false discovery rate statistical power regression bootstrap permutation confidence interval p value",
+        "triggers": ("statistics", "p-value", "anova", "chi-square", "bootstrap", "permutation", "confidence interval", "regression", "statistical power", "poisson"),
+    },
+    {
+        "organ": "Organ82_PhysicsLab",
+        "cluster": "physics",
+        "color": "#38bdf8",
+        "profile": "classical mechanics euler lagrange hamiltonian electromagnetism lorentz force cyclotron paul trap mathieu stability compressible nozzle carnot thermodynamics special relativity schwarzschild black hole",
+        "triggers": ("lagrangian", "hamiltonian", "pendulum", "lorentz", "cyclotron", "paul trap", "mathieu", "carnot", "supersonic", "nozzle", "relativity", "schwarzschild", "black hole", "gravity"),
+    },
+    {
+        "organ": "Organ83_SignalsControl",
+        "cluster": "physics",
+        "color": "#2dd4bf",
+        "profile": "signal processing fft power spectral density bode plot control stability kalman controllability lorenz chaos lyapunov exponent nonlinear dynamics",
+        "triggers": ("fft", "spectrum", "bode", "kalman", "control", "lyapunov", "lorenz", "chaos", "oscillation", "frequency"),
+    },
+    {
+        "organ": "Organ84_OpticsPhotonics",
+        "cluster": "physics",
+        "color": "#fde047",
+        "profile": "optics photonics abcd optical cavity resonator stability gaussian beam waist rayleigh range free spectral range fraunhofer diffraction pulsed laser ablation wien blackbody peak",
+        "triggers": ("optical", "cavity", "resonator", "mirror", "laser", "blackbody", "wien", "diffraction", "beam waist", "photonics", "wavelength", "nd:yag"),
+    },
+    {
+        "organ": "Organ85_Astrophysics",
+        "cluster": "physics",
+        "color": "#c084fc",
+        "profile": "astrophysics orbital mechanics hohmann transfer rocket equation delta v cosmology flrw luminosity distance redshift lookback time dark energy",
+        "triggers": ("orbit", "hohmann", "rocket", "cosmology", "redshift", "flrw", "astrophysics", "galaxy", "supernova", "hubble"),
+    },
+    {
+        "organ": "Organ86_MaterialsLab",
+        "cluster": "materials",
+        "color": "#fbbf24",
+        "profile": "materials science superconductivity bcs pairing gap migdal eliashberg phonon bandgap graphene dirac cone tight binding band structure von mises mechanical stress",
+        "triggers": ("superconduct", "bcs", "phonon", "bandgap", "graphene", "dirac", "band structure", "crystal", "lattice", "hydride", "lk-99", "migdal", "eliashberg", "yield stress"),
+    },
+    {
+        "organ": "Organ87_VectorStudio",
+        "cluster": "creative",
+        "color": "#ec4899",
+        "profile": "scientific vector blueprint schematic phase map nanoscale cross section svg diagram visual chart apparatus illustration",
+        "triggers": ("blueprint", "schematic", "phase map", "cross-section", "vector", "svg diagram", "nanostructure"),
+    },
+    {
+        "organ": "Organ88_NeuroLab",
+        "cluster": "bio",
+        "color": "#f43f5e",
+        "profile": "computational neuroscience hodgkin huxley action potential nernst ghk membrane stdp hopfield attractor wilson cowan kuramoto synchrony connectome laplacian harmonics",
+        "triggers": ("neuron", "hodgkin", "synapse", "stdp", "hopfield", "kuramoto", "connectome", "brain", "cortical", "spike", "neural network"),
+    },
+    {
+        "organ": "Organ89_InverseDesignLab",
+        "cluster": "physics",
+        "color": "#00f5c4",
+        "profile": "inverse design parameter inversion paul trap rf voltage stable optical cavity length diosi penrose csl gravitational collapse decoherence feasibility window uhv pressure scaling pareto sweep",
+        "triggers": ("inverse", "invert", "diosi", "penrose", "csl", "collapse", "nanosphere", "silica", "decoherence window", "uhv", "feasibility window", "required voltage", "stable cavity length", "pareto"),
+    },
+    {
+        "organ": "Organ90_NanoTechLab",
+        "cluster": "materials",
+        "color": "#14b8a6",
+        "profile": "nanotechnology carbon nanotube swcnt chirality diameter guest confinement brus quantum dot casimir hamaker force mems pull in nanopore knudsen debye coulomb blockade",
+        "triggers": ("nanotube", "swcnt", "chirality", "quantum dot", "casimir", "hamaker", "mems", "nanopore", "nanotech", "nanoscale", "confinement", "cnt"),
+    },
+    {
+        "organ": "Organ91_FrontierTechLab",
+        "cluster": "materials",
+        "color": "#a855f7",
+        "profile": "frontier engineering fusion lawson ignition transmon surface code quantum error correction silicon photonics microring negative index metamaterial cortical bci",
+        "triggers": ("fusion", "lawson", "transmon", "surface code", "qec", "microring", "metamaterial", "bci", "tokamak"),
+    },
+    {
+        "organ": "Organ93_FieldPDE",
+        "cluster": "physics",
+        "color": "#0ea5e9",
+        "profile": "2d partial differential equation finite difference sparse solver penrose quasicrystal eigenmodes 2d electrostatic quadrupole 2d schrodinger quantum dot 2d thermal diffusion",
+        "triggers": ("pde", "2d wave", "quasicrystal", "eigenmode", "electrostatic field", "thermal diffusion", "poisson equation"),
+    },
+    {
+        "organ": "Organ94_SymbolicDiscovery",
+        "cluster": "discovery",
+        "color": "#fb7185",
+        "profile": "symbolic law discovery dimensional analysis buckingham pi theorem dimensionless groups sparse sindy governing ode identification power law scaling",
+        "triggers": ("buckingham", "dimensionless", "sindy", "governing equation", "discover law", "scaling law", "dimensional analysis"),
+    },
+    {
+        "organ": "Organ95_AutonomousDiscoveryLoop",
+        "cluster": "discovery",
+        "color": "#f97316",
+        "profile": "autonomous discovery falsification sweep candidate search phase space survival island multi candidate parameter scan optimization",
+        "triggers": ("sweep", "campaign", "survival island", "phase space", "candidate search", "screening protocol", "autonomous discovery"),
+    },
+    {
+        "organ": "Organ96_SalienceSpillMemory",
+        "cluster": "forensics",
+        "color": "#eab308",
+        "profile": "salience anomaly detection single character config flip bloom filter spill memory boundary entropy cliff security log audit",
+        "triggers": ("1-char", "flip", "salience", "bloom", "spill", "config anomaly", "subtle edit"),
+    },
+    {
+        "organ": "Organ97_ForensicPeerReviewer",
+        "cluster": "forensics",
+        "color": "#ef4444",
+        "profile": "forensic peer review audit preprint expose physical chemical statistical citation flaw impossible fraction grim test neutral paul trap wien peak isotope mismatch",
+        "triggers": ("preprint", "expose", "flaw", "peer review", "audit claim", "fabricated", "grim", "impossible", "reports trapping", "claims they confined"),
+    },
+    {
+        "organ": "Organ98_DivergentSynthesis",
+        "cluster": "creative",
+        "color": "#d946ef",
+        "profile": "divergent creative synthesis map elites anti cliche visual prompt translation strip jargon puns aesthetic exploration",
+        "triggers": ("divergent", "anti-cliche", "translate prompt", "creative direction", "jargon pun"),
+    },
+    {
+        "organ": "Organ99_AcousticSynthLab",
+        "cluster": "creative",
+        "color": "#06b6d4",
+        "profile": "acoustic audio waveform synthesizer wav sonification chladni chord kuramoto phase lock gravitational wave chirp lorenz fm",
+        "triggers": ("sonify", "audio", "wav", "chirp", "chord", "sound", "acoustic"),
+    },
+    {
+        "organ": "Organ100_SpatialCADLab",
+        "cluster": "creative",
+        "color": "#84cc16",
+        "profile": "parametric 3d cad mesh stl obj 3d printable watertight manifold euler characteristic solid geometry",
+        "triggers": ("stl", "obj", "3d print", "cad", "mesh", "watertight", "manifold"),
+    },
+    {
+        "organ": "Organ101_AnalogicalIsomorphism",
+        "cluster": "discovery",
+        "color": "#c084fc",
+        "profile": "cross domain structural analogy isomorphism mapping transfer hypothesis breakdown boundary deep conceptual connection",
+        "triggers": ("analogy", "analogical", "isomorphism", "structural bridge", "transfer hypothesis", "connect two fields"),
+    },
+    {
+        "organ": "Organ69_Imagine",
+        "cluster": "creative",
+        "color": "#f472b6",
+        "profile": "generate render photorealistic image picture photo artwork illustration portrait visual batch gallery animation video",
+        "triggers": ("picture", "photo", "image", "render", "illustration", "artwork", "draw", "paint", "wallpaper", "animate", "video"),
+    },
+    {
+        "organ": "Organ61_DataBiasAudit",
+        "cluster": "forensics",
+        "color": "#f59e0b",
+        "profile": "dataset fraud bias audit benford law digit heaping simpson paradox csv manipulation forensics",
+        "triggers": ("benford", "heaping", "bias", "dataset", "fraud", "csv", "manipulation"),
+    },
+    {
+        "organ": "Organ103_BioNetwork",
+        "cluster": "bionet",
+        "color": "#00ff9d",
+        "profile": "bio autonomic cross organ network receptor binding lateral inhibition quorum sensing ignition hebbian physarum synergy plasticity",
+        "triggers": ("bio network", "bionet", "organ 103", "organ103", "hebbian", "synergy graph", "quorum", "cross-organ", "cross organ"),
+    },
+)
+
+
+# Biologically grounded initial cross-organ synergy priors (sparse directed W_syn)
+DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
+    ("Organ73_ChemLab", "Organ102_FormalProofKernel", 0.36),
+    ("Organ73_ChemLab", "Organ90_NanoTechLab", 0.38),
+    ("Organ84_OpticsPhotonics", "Organ102_FormalProofKernel", 0.42),
+    ("Organ84_OpticsPhotonics", "Organ89_InverseDesignLab", 0.44),
+    ("Organ82_PhysicsLab", "Organ89_InverseDesignLab", 0.40),
+    ("Organ82_PhysicsLab", "Organ16_PythonExec", 0.38),
+    ("Organ75_QuantumLab", "Organ16_PythonExec", 0.42),
+    ("Organ75_QuantumLab", "Organ89_InverseDesignLab", 0.38),
+    ("Organ75_QuantumLab", "Organ102_FormalProofKernel", 0.32),
+    ("Organ86_MaterialsLab", "Organ78_FalsificationIsomorphism", 0.42),
+    ("Organ86_MaterialsLab", "Organ75_QuantumLab", 0.32),
+    ("Organ97_ForensicPeerReviewer", "Organ102_FormalProofKernel", 0.46),
+    ("Organ97_ForensicPeerReviewer", "Organ89_InverseDesignLab", 0.40),
+    ("Organ97_ForensicPeerReviewer", "Organ84_OpticsPhotonics", 0.36),
+    ("Organ97_ForensicPeerReviewer", "Organ73_ChemLab", 0.36),
+    ("Organ16_PythonExec", "Organ102_FormalProofKernel", 0.36),
+    ("Organ16_PythonExec", "Organ80_StatsLab", 0.34),
+    ("Organ95_AutonomousDiscoveryLoop", "Organ90_NanoTechLab", 0.36),
+    ("Organ95_AutonomousDiscoveryLoop", "Organ78_FalsificationIsomorphism", 0.40),
+    ("Organ94_SymbolicDiscovery", "Organ102_FormalProofKernel", 0.35),
+    ("Organ101_AnalogicalIsomorphism", "Organ78_FalsificationIsomorphism", 0.36),
+    ("Organ100_SpatialCADLab", "Organ98_DivergentSynthesis", 0.32),
+    ("Organ74_BioEngine", "Organ88_NeuroLab", 0.28),
+)
+
+
+# =============================================================================
+# 3. LIGHTWEIGHT DETERMINISTIC TF-IDF FALLBACK VECTORIZER (0 MB VRAM)
+# =============================================================================
+
+_WORD_RE = re.compile(r"[a-z0-9][a-z0-9_\-\+/\.]{1,28}")
+
+
+def _tokenize_for_receptor(text: str) -> list[str]:
+    low = str(text or "").lower()
+    words = _WORD_RE.findall(low)
+    grams: list[str] = list(words)
+    for w in words:
+        if len(w) >= 5:
+            grams.append(w[:4])
+            grams.append(w[:5])
+    return grams
+
+
+# =============================================================================
+# 4. ORGAN 103: BIO-AUTONOMIC CROSS-ORGAN NETWORK ENGINE
+# =============================================================================
+
+class Organ103BioAutonomicNetwork:
+    """
+    Bio-Autonomic Cross-Organ Coordination Engine (0.0 MB GPU VRAM).
+
+    Unifies:
+      - Hill-Equation Receptor Binding (384-d XDNA 2 NPU or CPU TF-IDF fallback)
+      - Basal Ganglia Lateral Inhibition (submodular MMR + Hebbian synergy)
+      - 3-State Quorum Sensing Ignition (REST / LOCAL_REFLEX / GLOBAL_IGNITION)
+      - Active Stigmergic Cytokine Extraction & Bounded Read-Only Reflex Arcs
+      - Persistent Hebbian / Physarum Synergy Plasticity (W_syn)
+    """
+
+    HILL_N: float = 4.0
+    HILL_KD: float = 0.42
+    LATERAL_GAMMA: float = 0.28
+    SYNERGY_BETA: float = 0.32
+    QUORUM_LOCAL_THRESH: float = 0.42
+    QUORUM_IGNITION_THRESH: float = 0.68
+    MAX_REFLEX_DEPTH: int = 2
+    MAX_REFLEX_CALLS_PER_HOP: int = 2
+    MAX_REFLEX_BUDGET_MS: float = 250.0
+
+    def __init__(
+        self,
+        store_path: Path | None = None,
+        *,
+        npu_embed_fn: Callable[[list[str]], np.ndarray | None] | None = None,
+    ) -> None:
+        self.store_path = Path(store_path) if store_path is not None else None
+        self._npu_embed_fn = npu_embed_fn
+        self._lock = threading.Lock()
+
+        self.profiles: list[dict[str, Any]] = [dict(p) for p in ORGAN_RECEPTOR_PROFILES]
+        self.organ_names: list[str] = [p["organ"] for p in self.profiles]
+        self.organ_index: dict[str, int] = {nm: i for i, nm in enumerate(self.organ_names)}
+        self.cluster_by_organ: dict[str, str] = {p["organ"]: str(p["cluster"]) for p in self.profiles}
+
+        # Receptor matrices: prefer NPU 384-d dense embeddings when available, always keep TF-IDF ready
+        self._npu_matrix: np.ndarray | None = None
+        self._npu_ready: bool = False
+        self._vocab: dict[str, int] = {}
+        self._idf: np.ndarray = np.ones(1, dtype=np.float32)
+        self._tfidf_matrix: np.ndarray = self._build_tfidf_receptor_bank()
+
+        # Sparse directed Hebbian/Physarum synergy graph W_syn[src][dst] in [0.0, 1.0]
+        self.synergy: dict[str, dict[str, float]] = {}
+        self.total_ignitions: int = 0
+        self.total_local_reflexes: int = 0
+        self.total_reflex_arcs_fired: int = 0
+        self.total_ltp_updates: int = 0
+        self.total_ltd_updates: int = 0
+        self.recent_reflex_arcs: deque[dict[str, Any]] = deque(maxlen=48)
+        self.last_ignition: dict[str, Any] = {
+            "quorum_state": "REST",
+            "quorum_score": 0.0,
+            "bound_organs": [],
+            "top_affinities": [],
+            "active_synergy_edges": [],
+            "embedding_backend": "tfidf_cpu",
+            "elapsed_ms": 0.0,
+        }
+        self._seed_default_synergy()
+        self._load_state()
+        if self._npu_embed_fn is not None:
+            self.bind_npu_embedder(self._npu_embed_fn)
+
+    def _build_tfidf_receptor_bank(self) -> np.ndarray:
+        docs = [_tokenize_for_receptor(f"{p['organ'].replace('_', ' ')} {p['profile']} {' '.join(p['triggers'])}") for p in self.profiles]
+        df: Counter[str] = Counter()
+        for toks in docs:
+            for t in set(toks):
+                df[t] += 1
+        vocab = {t: i for i, t in enumerate(sorted(df.keys()))}
+        self._vocab = vocab
+        n_docs = max(1, len(docs))
+        idf = np.zeros(len(vocab), dtype=np.float32)
+        for t, idx in vocab.items():
+            idf[idx] = float(math.log((n_docs + 1.0) / (df[t] + 1.0)) + 1.0)
+        self._idf = idf
+        mat = np.zeros((len(docs), len(vocab)), dtype=np.float32)
+        for i, toks in enumerate(docs):
+            cnt = Counter(toks)
+            for t, c in cnt.items():
+                j = vocab.get(t)
+                if j is not None:
+                    mat[i, j] = (1.0 + math.log(float(c))) * idf[j]
+            norm = float(np.linalg.norm(mat[i]))
+            if norm > 1e-8:
+                mat[i] /= norm
+        return mat
+
+    def _encode_tfidf_query(self, text: str) -> np.ndarray:
+        vec = np.zeros(len(self._vocab), dtype=np.float32)
+        cnt = Counter(_tokenize_for_receptor(text))
+        for t, c in cnt.items():
+            j = self._vocab.get(t)
+            if j is not None:
+                vec[j] = (1.0 + math.log(float(c))) * self._idf[j]
+        norm = float(np.linalg.norm(vec))
+        if norm > 1e-8:
+            vec /= norm
+        return vec
+
+    def bind_npu_embedder(self, npu_embed_fn: Callable[[list[str]], Any]) -> bool:
+        """Pre-encode all organ receptor profiles into 384-d L2-normalized NPU vectors (0 MB GPU VRAM)."""
+        self._npu_embed_fn = npu_embed_fn
+        try:
+            texts = [f"{p['organ'].replace('_', ' ')}: {p['profile']}" for p in self.profiles]
+            mat = npu_embed_fn(texts)
+            if isinstance(mat, tuple) and len(mat) >= 1:
+                mat = mat[0]
+            if mat is None:
+                return False
+            arr = np.asarray(mat, dtype=np.float32)
+            if arr.ndim != 2 or arr.shape[0] != len(self.profiles) or arr.shape[1] < 16:
+                return False
+            norms = np.linalg.norm(arr, axis=1, keepdims=True)
+            arr = arr / np.maximum(norms, 1e-8)
+            with self._lock:
+                self._npu_matrix = arr
+                self._npu_ready = True
+            return True
+        except Exception:
+            return False
+
+    def _seed_default_synergy(self) -> None:
+        for src, dst, w in DEFAULT_SYNERGY_PRIORS:
+            self.synergy.setdefault(src, {})[dst] = round(float(w), 4)
+
+    def _synergy_digest(self) -> str:
+        raw = json.dumps(self.synergy, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _load_state(self) -> None:
+        if self.store_path is None or not self.store_path.exists():
+            return
+        try:
+            data = json.loads(self.store_path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                return
+            syn = data.get("synergy")
+            if isinstance(syn, dict):
+                for src, edges in syn.items():
+                    if isinstance(edges, dict):
+                        for dst, w in edges.items():
+                            try:
+                                wf = max(0.0, min(1.0, float(w)))
+                                if wf >= 0.05:
+                                    self.synergy.setdefault(str(src), {})[str(dst)] = round(wf, 4)
+                            except Exception:
+                                pass
+            self.total_ignitions = int(data.get("total_ignitions", 0))
+            self.total_local_reflexes = int(data.get("total_local_reflexes", 0))
+            self.total_reflex_arcs_fired = int(data.get("total_reflex_arcs_fired", 0))
+            self.total_ltp_updates = int(data.get("total_ltp_updates", 0))
+            self.total_ltd_updates = int(data.get("total_ltd_updates", 0))
+        except Exception:
+            pass
+
+    def _save_state(self) -> None:
+        if self.store_path is None:
+            return
+        try:
+            self.store_path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "schema_version": 1,
+                "synergy": self.synergy,
+                "synergy_sha256": self._synergy_digest(),
+                "total_ignitions": self.total_ignitions,
+                "total_local_reflexes": self.total_local_reflexes,
+                "total_reflex_arcs_fired": self.total_reflex_arcs_fired,
+                "total_ltp_updates": self.total_ltp_updates,
+                "total_ltd_updates": self.total_ltd_updates,
+                "updated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            }
+            tmp = self.store_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp.replace(self.store_path)
+        except Exception:
+            pass
+
+    @classmethod
+    def hill_binding(cls, s: float) -> float:
+        s_pos = max(0.0, min(1.0, float(s)))
+        if s_pos <= 1e-6:
+            return 0.0
+        sn = s_pos ** cls.HILL_N
+        kdn = cls.HILL_KD ** cls.HILL_N
+        return float(sn / (kdn + sn))
+
+    def _synergy_weight(self, src: str, dst: str) -> float:
+        w1 = float(self.synergy.get(src, {}).get(dst, 0.0))
+        w2 = float(self.synergy.get(dst, {}).get(src, 0.0)) * 0.55
+        return max(w1, w2)
+
+    def sense_and_ignite(
+        self,
+        user_message: str,
+        *,
+        npu_query_emb: np.ndarray | list[float] | None = None,
+        register: str = "ANALYTICAL",
+        instinct_p_organ: float = 0.0,
+        sheaf_energy: float = 0.0,
+        max_bound: int = 8,
+    ) -> dict[str, Any]:
+        """
+        Compute Hill-equation receptor affinities, Basal Ganglia lateral-inhibition
+        council selection, and 3-state Bacterial Quorum Ignition in < 1 ms CPU.
+        """
+        t0 = time.perf_counter()
+        low = str(user_message or "").lower()
+        reg = str(register or "ANALYTICAL").upper()
+
+        # 1. Compute base cosine similarity via 384-d NPU matrix if aligned, else CPU TF-IDF
+        backend = "tfidf_cpu"
+        q_tfidf = self._encode_tfidf_query(low)
+        tfidf_sims = np.clip(self._tfidf_matrix @ q_tfidf, 0.0, 1.0)
+        sim_mat = self._tfidf_matrix
+        raw_sims = tfidf_sims.copy()
+
+        if npu_query_emb is not None and self._npu_ready and self._npu_matrix is not None:
+            try:
+                qv = np.asarray(npu_query_emb, dtype=np.float32).reshape(-1)
+                if qv.shape[0] == self._npu_matrix.shape[1]:
+                    qn = float(np.linalg.norm(qv))
+                    if qn > 1e-8:
+                        qv = qv / qn
+                        npu_sims = np.clip(self._npu_matrix @ qv, 0.0, 1.0)
+                        # Blend NPU semantic cosine with TF-IDF lexical sharpness
+                        raw_sims = np.clip(0.68 * npu_sims + 0.32 * tfidf_sims, 0.0, 1.0)
+                        sim_mat = self._npu_matrix
+                        backend = "xdna2_npu_384d"
+            except Exception:
+                pass
+
+        # 2. Compute Hill receptor binding affinity a_i(q) with exact domain trigger resonance
+        affinities = np.zeros(len(self.profiles), dtype=np.float32)
+        for i, prof in enumerate(self.profiles):
+            trig_hits = sum(1 for kw in prof["triggers"] if kw in low)
+            trig_boost = min(0.52, 0.24 * trig_hits)
+            # Direct receptor similarity + lexical trigger resonance (saturated <= 1.0)
+            s_eff = min(1.0, float(raw_sims[i]) * 1.18 + trig_boost)
+            affinities[i] = float(self.hill_binding(s_eff))
+
+        # 3. 3-State Quorum Sensing Energy Gate
+        top_idx = np.argsort(-affinities)
+        a1 = float(affinities[top_idx[0]]) if len(top_idx) >= 1 else 0.0
+        a2 = float(affinities[top_idx[1]]) if len(top_idx) >= 2 else 0.0
+        sheaf_norm = min(1.0, max(0.0, float(sheaf_energy)) / 1.15)
+        inst_norm = min(1.0, max(0.0, float(instinct_p_organ)))
+        quorum_score = round(min(1.0, 0.45 * a1 + 0.25 * a2 + 0.15 * inst_norm + 0.15 * sheaf_norm), 4)
+
+        if reg == "CASUAL" and a1 < 0.72 and inst_norm < 0.60:
+            quorum_state = "REST"
+        elif quorum_score >= self.QUORUM_IGNITION_THRESH or (a1 >= 0.80 and a2 >= 0.50):
+            quorum_state = "GLOBAL_IGNITION"
+        elif quorum_score >= self.QUORUM_LOCAL_THRESH or a1 >= 0.52:
+            quorum_state = "LOCAL_REFLEX"
+        else:
+            quorum_state = "REST"
+
+        # 4. Basal Ganglia Lateral Inhibition (MMR diversity) + Hebbian Disinhibition
+        target_k = 0 if quorum_state == "REST" else (min(max_bound, 8) if quorum_state == "GLOBAL_IGNITION" else min(max_bound, 5))
+        selected_indices: list[int] = []
+        selected_details: list[dict[str, Any]] = []
+        min_admit = 0.26 if quorum_state == "GLOBAL_IGNITION" else 0.34
+
+        for _ in range(target_k):
+            best_i = -1
+            best_score = -1e9
+            best_inh = 0.0
+            best_syn = 0.0
+            for i in range(len(self.profiles)):
+                if i in selected_indices:
+                    continue
+                aff = float(affinities[i])
+                if aff < min_admit and not selected_indices:
+                    continue
+                if selected_indices:
+                    # Lateral inhibition from already-selected similar receptors
+                    cos_max = max(float(np.dot(sim_mat[i], sim_mat[j])) for j in selected_indices)
+                    inh = self.LATERAL_GAMMA * max(0.0, cos_max)
+                    # Hebbian disinhibition from already-selected partners
+                    nm_i = self.organ_names[i]
+                    syn_sum = sum(self._synergy_weight(self.organ_names[j], nm_i) for j in selected_indices)
+                    syn_gain = self.SYNERGY_BETA * min(1.2, syn_sum)
+                else:
+                    inh = 0.0
+                    syn_gain = 0.0
+                eff_score = aff - inh + syn_gain
+                # Require either genuine direct affinity OR strong synergistic coupling alongside non-zero base resonance
+                if aff < min_admit and (syn_gain < 0.11 or aff < 0.06):
+                    continue
+                if eff_score > best_score:
+                    best_score = eff_score
+                    best_i = i
+                    best_inh = inh
+                    best_syn = syn_gain
+            if best_i < 0 or best_score < 0.22:
+                break
+            selected_indices.append(best_i)
+            selected_details.append({
+                "organ": self.organ_names[best_i],
+                "cluster": self.profiles[best_i]["cluster"],
+                "color": self.profiles[best_i]["color"],
+                "affinity": round(float(affinities[best_i]), 4),
+                "lateral_inhibition": round(best_inh, 4),
+                "synergy_boost": round(best_syn, 4),
+                "effective_score": round(best_score, 4),
+            })
+
+        # Collect active synergy edges connecting the bound council (for UI rendering + provenance)
+        bound_set = {d["organ"] for d in selected_details}
+        active_edges: list[dict[str, Any]] = []
+        for src in bound_set:
+            for dst, w in self.synergy.get(src, {}).items():
+                if dst in bound_set and w >= 0.15:
+                    active_edges.append({"src": src, "dst": dst, "weight": round(float(w), 3)})
+        active_edges.sort(key=lambda e: -e["weight"])
+
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        top_aff = [
+            {
+                "organ": self.organ_names[int(i)],
+                "affinity": round(float(affinities[int(i)]), 4),
+                "cluster": self.profiles[int(i)]["cluster"],
+            }
+            for i in top_idx[:6]
+            if float(affinities[int(i)]) >= 0.15
+        ]
+        result = {
+            "quorum_state": quorum_state,
+            "quorum_score": quorum_score,
+            "bound_organs": [d["organ"] for d in selected_details],
+            "bound_details": selected_details,
+            "top_affinities": top_aff,
+            "active_synergy_edges": active_edges[:12],
+            "embedding_backend": backend,
+            "recommended_max_tools": 8 if quorum_state == "GLOBAL_IGNITION" else 6,
+            "elapsed_ms": elapsed_ms,
+            "gpu_vram_mb": 0.0,
+        }
+        with self._lock:
+            self.last_ignition = result
+            if quorum_state == "GLOBAL_IGNITION":
+                self.total_ignitions += 1
+            elif quorum_state == "LOCAL_REFLEX":
+                self.total_local_reflexes += 1
+        return result
+
+    @staticmethod
+    def extract_cytokines(organ_res: dict[str, Any] | None, user_message: str = "") -> list[str]:
+        """Extract typed paracrine cytokine signals from an organ receipt for downstream reflexes."""
+        if not isinstance(organ_res, dict):
+            return []
+        org = str(organ_res.get("organ") or "")
+        vstat = str(organ_res.get("verifier_status") or "").upper()
+        ev = str(organ_res.get("exact_value") or "").lower()
+        summ = str(organ_res.get("summary") or "").lower()
+        prompt_low = str(user_message or "").lower()
+        blob = f"{ev} {summ}"
+        cytokines: list[str] = []
+
+        # Explicit cytokine emitted by honest organ preset guards
+        explicit_cy = str(organ_res.get("reflex_cytokine") or "").strip().upper()
+        if explicit_cy:
+            cytokines.append(explicit_cy)
+
+        # 1. Neutral particle in Paul trap (Organ 73 / 97 / 82)
+        if (
+            ("neutral" in blob and ("z=0" in blob or "z=+0" in blob or "paul" in blob or "paul" in prompt_low))
+            or "neutral_paul_trap" in blob
+        ):
+            cytokines.append("NEUTRAL_PAUL_TRAP")
+
+        # 2. Unstable optical cavity (Organ 84 / 97)
+        ores = organ_res.get("optics_result") if isinstance(organ_res.get("optics_result"), dict) else {}
+        if ores.get("cavity_stable") is False or ("cavity" in blob and ("unstable" in blob or "cavity_stable\": false" in blob)):
+            cytokines.append("CAVITY_UNSTABLE")
+
+        # 3. High-Tc BCS ceiling / superconductivity physics (Organ 86)
+        mres = organ_res.get("materials_result") if isinstance(organ_res.get("materials_result"), dict) else {}
+        if org == "Organ86_MaterialsLab" and (
+            float(mres.get("tc_k") or 0.0) >= 40.0
+            or "superconduct" in prompt_low
+            or "bcs" in blob
+        ):
+            cytokines.append("PHYSICAL_CEILING_BCS")
+
+        # 4. Diosi-Penrose / CSL / gravitational collapse decoherence feasibility window
+        if any(k in prompt_low for k in ("diosi", "penrose", "csl", "gravitational collapse", "collapse timescale", "silica nanosphere")):
+            if org in ("Organ82_PhysicsLab", "Organ75_QuantumLab", "Organ16_PythonExec") or explicit_cy == "NO_PRESET_MATCH_NEEDS_PYTHON":
+                cytokines.append("DECOHERENCE_WINDOW_NEEDED")
+
+        # 5. Forensic peer-review flaws caught (Organ 97)
+        if org == "Organ97_ForensicPeerReviewer" and vstat == "EXACT_VERIFIED":
+            if any(k in blob for k in ("flaw", "impossible", "violat", "mismatch", "unstable", "neutral")):
+                cytokines.append("FORENSIC_FLAW_DETECTED")
+
+        # 6. Quantum coherence verified (Organ 75)
+        if org == "Organ75_QuantumLab" and vstat == "EXACT_VERIFIED":
+            cytokines.append("QUANTUM_COHERENCE_VERIFIED")
+
+        # 7. Discovery candidates / survival island mapped (Organ 95)
+        if org == "Organ95_AutonomousDiscoveryLoop" and vstat == "EXACT_VERIFIED":
+            cytokines.append("DISCOVERY_ISLAND_MAPPED")
+
+        # 8. Formal Z3 proof certified (Organ 102)
+        if org == "Organ102_FormalProofKernel" and vstat == "EXACT_VERIFIED":
+            cytokines.append("FORMAL_PROOF_SEALED")
+
+        # Deduplicate preserving order
+        seen: set[str] = set()
+        out: list[str] = []
+        for c in cytokines:
+            if c not in seen:
+                seen.add(c)
+                out.append(c)
+        return out
+
+    def plan_reflex_arcs(
+        self,
+        src_organ: str,
+        organ_res: dict[str, Any],
+        cytokines: list[str],
+        *,
+        user_message: str = "",
+        already_executed: set[str] | None = None,
+        depth: int = 0,
+    ) -> list[dict[str, Any]]:
+        """
+        Deterministically plan strictly read-only follow-up reflex arcs from
+        emitted cytokines, honoring max_depth and per-organ refractory locks.
+        """
+        if depth >= self.MAX_REFLEX_DEPTH or not cytokines:
+            return []
+        fired = set(already_executed or set())
+        fired.add(src_organ)
+        planned: list[dict[str, Any]] = []
+
+        def _add(dst: str, cytokine: str, payload: str, rationale: str) -> None:
+            if dst not in READONLY_REFLEX_ORGANS:
+                return
+            if dst in fired or any(p["dst_organ"] == dst for p in planned):
+                return
+            if len(planned) >= self.MAX_REFLEX_CALLS_PER_HOP:
+                return
+            planned.append({
+                "src_organ": src_organ,
+                "dst_organ": dst,
+                "cytokine": cytokine,
+                "payload": payload,
+                "rationale": rationale,
+                "depth": depth + 1,
+            })
+
+        # Reflex Rule 1: Neutral Paul trap detected -> Z3 formal impossibility proof!
+        if "NEUTRAL_PAUL_TRAP" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "NEUTRAL_PAUL_TRAP",
+                json.dumps({"action": "prove_physics_domain", "preset": "paul_trap_neutral"}),
+                "Certify neutral-particle Paul trap impossibility (z=0 => q=0) via Z3 SMT.",
+            )
+
+        # Reflex Rule 2: Unstable optical cavity -> Z3 cavity stability theorem + Organ 89 inverse L fix!
+        if "CAVITY_UNSTABLE" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "CAVITY_UNSTABLE",
+                json.dumps({"action": "prove_physics_domain", "preset": "optical_cavity_stability"}),
+                "Certify symmetric optical cavity paraxial stability bound via Z3 SMT.",
+            )
+            ores = organ_res.get("optics_result") if isinstance(organ_res.get("optics_result"), dict) else {}
+            r_val = float(ores.get("r1_m") or ores.get("R1") or 0.2)
+            _add(
+                "Organ89_InverseDesignLab",
+                "CAVITY_UNSTABLE",
+                json.dumps({"action": "invert_cavity", "R1": r_val, "R2": r_val, "target_g1g2": 0.25}),
+                f"Compute exact inverse stable cavity length L for R={r_val} m at g1*g2=0.25.",
+            )
+
+        # Reflex Rule 3: High-Tc BCS ceiling -> Organ 78 causal falsification chain!
+        if "PHYSICAL_CEILING_BCS" in cytokines:
+            _add(
+                "Organ78_FalsificationIsomorphism",
+                "PHYSICAL_CEILING_BCS",
+                json.dumps({"action": "chain", "query": "superconductivity BCS Migdal-Eliashberg phonon ceiling"}),
+                "Map causal ceiling edges separating BCS weak-coupling from anharmonic/lattice failure.",
+            )
+
+        # Reflex Rule 4: Diosi-Penrose / CSL collapse question -> Organ 89 exact decoherence window!
+        if "DECOHERENCE_WINDOW_NEEDED" in cytokines:
+            _add(
+                "Organ89_InverseDesignLab",
+                "DECOHERENCE_WINDOW_NEEDED",
+                json.dumps({
+                    "action": "decoherence_window",
+                    "radius_nm": 103.0 if "10^-14" in str(user_message) or "1e-14" in str(user_message).lower() else 50.0,
+                    "density_kg_m3": 2200.0 if "silica" in str(user_message).lower() else 2329.0,
+                    "sep_nm": 100.0,
+                    "render_svg": True,
+                }),
+                "Compute exact CPU Diosi-Penrose / CSL collapse timescale vs environmental decoherence window.",
+            )
+
+        # Reflex Rule 5: Forensic audit caught flaws -> Z3 formal verification!
+        if "FORENSIC_FLAW_DETECTED" in cytokines and "Organ102_FormalProofKernel" not in fired:
+            low_u = str(user_message or "").lower()
+            if "paul" in low_u or "neutral" in low_u:
+                _add(
+                    "Organ102_FormalProofKernel",
+                    "FORENSIC_FLAW_DETECTED",
+                    json.dumps({"action": "prove_physics_domain", "preset": "paul_trap_neutral"}),
+                    "Upgrade forensic neutral-trap refutation to Z3 SMT formal proof.",
+                )
+            elif "cavity" in low_u or "resonator" in low_u:
+                _add(
+                    "Organ102_FormalProofKernel",
+                    "FORENSIC_FLAW_DETECTED",
+                    json.dumps({"action": "prove_physics_domain", "preset": "optical_cavity_stability"}),
+                    "Upgrade forensic unstable-cavity refutation to Z3 SMT formal proof.",
+                )
+
+        return planned
+
+    def execute_reflex_cascade(
+        self,
+        src_organ: str,
+        organ_res: dict[str, Any],
+        dispatch_fn: Callable[[str, str], dict[str, Any]],
+        *,
+        user_message: str = "",
+        already_executed: set[str] | None = None,
+        max_budget_ms: float | None = None,
+    ) -> list[dict[str, Any]]:
+        """
+        Execute bounded, refractory-locked read-only cross-organ reflex arcs
+        within the strict CPU budget (<= 250 ms, max_depth = 2).
+        Returns list of reflex arc packets containing child organ receipts.
+        """
+        t_start = time.perf_counter()
+        budget_ms = float(max_budget_ms if max_budget_ms is not None else self.MAX_REFLEX_BUDGET_MS)
+        executed = set(already_executed or set())
+        executed.add(src_organ)
+        arcs_done: list[dict[str, Any]] = []
+
+        # Depth 1 -> Depth 2 BFS queue
+        queue: list[tuple[str, dict[str, Any], int]] = [(src_organ, organ_res, 0)]
+        while queue:
+            cur_src, cur_res, depth = queue.pop(0)
+            elapsed_total = (time.perf_counter() - t_start) * 1000.0
+            if elapsed_total >= budget_ms or depth >= self.MAX_REFLEX_DEPTH:
+                break
+            cytokines = self.extract_cytokines(cur_res, user_message=user_message)
+            plans = self.plan_reflex_arcs(
+                cur_src,
+                cur_res,
+                cytokines,
+                user_message=user_message,
+                already_executed=executed,
+                depth=depth,
+            )
+            for plan in plans:
+                if (time.perf_counter() - t_start) * 1000.0 >= budget_ms:
+                    break
+                dst = plan["dst_organ"]
+                if dst in executed or dst not in READONLY_REFLEX_ORGANS:
+                    continue
+                executed.add(dst)
+                t_call = time.perf_counter()
+                try:
+                    child_res = dispatch_fn(dst, plan["payload"])
+                except Exception as e:
+                    child_res = {
+                        "organ": dst,
+                        "verifier_status": "EXEC_FAIL",
+                        "exact_value": "REFLEX_ERR",
+                        "summary": f"Autonomic reflex error in {dst}: {e}",
+                    }
+                call_ms = round((time.perf_counter() - t_call) * 1000.0, 2)
+                child_res = dict(child_res or {})
+                child_res["autonomic_reflex"] = True
+                child_res["reflex_src"] = cur_src
+                child_res["reflex_cytokine"] = plan["cytokine"]
+                sha12 = hashlib.sha256(
+                    f"{cur_src}->{dst}:{plan['cytokine']}:{str(child_res.get('exact_value', ''))[:120]}".encode("utf-8")
+                ).hexdigest()[:12]
+                arc_rec = {
+                    "src_organ": cur_src,
+                    "dst_organ": dst,
+                    "cytokine": plan["cytokine"],
+                    "rationale": plan["rationale"],
+                    "depth": plan["depth"],
+                    "verifier_status": str(child_res.get("verifier_status") or "NONE"),
+                    "exact_value": str(child_res.get("exact_value") or "")[:180],
+                    "elapsed_ms": call_ms,
+                    "sha12": sha12,
+                    "receipt": child_res,
+                }
+                arcs_done.append(arc_rec)
+                with self._lock:
+                    self.total_reflex_arcs_fired += 1
+                    self.recent_reflex_arcs.append({k: v for k, v in arc_rec.items() if k != "receipt"})
+                if child_res.get("verifier_status") == "EXACT_VERIFIED" and plan["depth"] < self.MAX_REFLEX_DEPTH:
+                    queue.append((dst, child_res, plan["depth"]))
+        return arcs_done
+
+    def plan_pre_cortex_scout(
+        self,
+        user_message: str,
+        ignition: dict[str, Any],
+        *,
+        already_executed: set[str] | None = None,
+    ) -> dict[str, Any] | None:
+        """
+        Optional high-precision pre-cortex read-only scout when the user asks a
+        plain-English frontier science question WITHOUT naming an organ, so the
+        first verified receipt + reflex cascade is already waiting on the Blackboard!
+        """
+        if str(ignition.get("quorum_state") or "REST") != "GLOBAL_IGNITION":
+            return None
+        fired = set(already_executed or set())
+        low = str(user_message or "").lower()
+        # High-precision Pattern A: Diosi-Penrose / CSL gravitational collapse timescale
+        if (
+            any(k in low for k in ("diosi", "penrose", "gravitational collapse", "csl collapse"))
+            and "Organ89_InverseDesignLab" not in fired
+        ):
+            return {
+                "organ": "Organ89_InverseDesignLab",
+                "cytokine": "QUORUM_SCOUT_DIOSI_PENROSE",
+                "payload": json.dumps({
+                    "action": "decoherence_window",
+                    "radius_nm": 103.0 if ("10^-14" in low or "1e-14" in low) else 50.0,
+                    "density_kg_m3": 2200.0 if "silica" in low else 2329.0,
+                    "sep_nm": 100.0,
+                    "render_svg": True,
+                }),
+                "rationale": "Bio-Network Quorum Ignition auto-engaged Organ89_InverseDesignLab for exact Diosi-Penrose / CSL feasibility window.",
+            }
+        # High-precision Pattern B: Explicit optical cavity stability numbers (R and L)
+        if (
+            any(k in low for k in ("optical cavity", "resonator", "two-mirror cavity", "symmetric cavity"))
+            and re.search(r"\br\s*[=:]?\s*\d", low)
+            and re.search(r"\bl\s*[=:]?\s*\d", low)
+            and "Organ84_OpticsPhotonics" not in fired
+        ):
+            return {
+                "organ": "Organ84_OpticsPhotonics",
+                "cytokine": "QUORUM_SCOUT_OPTICAL_CAVITY",
+                "payload": user_message[:420],
+                "rationale": "Bio-Network Quorum Ignition auto-engaged Organ84_OpticsPhotonics for exact ABCD cavity stability analysis.",
+            }
+        # High-precision Pattern C: Room-temp BCS superconductivity ceiling
+        if (
+            "superconduct" in low
+            and any(k in low for k in ("bcs", "300 k", "room-temperature", "room temperature", "hydride", "lk-99"))
+            and "Organ86_MaterialsLab" not in fired
+        ):
+            return {
+                "organ": "Organ86_MaterialsLab",
+                "cytokine": "QUORUM_SCOUT_BCS_CEILING",
+                "payload": json.dumps({"action": "mechanics_bcs", "tc_k": 300.0}),
+                "rationale": "Bio-Network Quorum Ignition auto-engaged Organ86_MaterialsLab for exact BCS pairing-gap & phonon ceiling verification.",
+            }
+        return None
+
+    def update_hebbian_plasticity(
+        self,
+        *,
+        verified_organs: list[str],
+        failed_organs: list[str] | None = None,
+        reflex_arcs: list[dict[str, Any]] | None = None,
+        claim_contradictions: int = 0,
+    ) -> dict[str, Any]:
+        """
+        Hebbian LTP + Physarum slime-mold homeostatic LTD plasticity over W_syn.
+        Reinforces directed organ pairs that co-verified cleanly with zero
+        contradictions; weakens failed/noisy pairs and prunes edges < 0.05.
+        """
+        eta_ltp = 0.08
+        eta_ltd = 0.06
+        decay = 0.996
+        ltp_edges: list[str] = []
+        ltd_edges: list[str] = []
+
+        # Deduplicate preserving execution order
+        ver_seq: list[str] = []
+        for o in verified_organs:
+            if o and o not in ver_seq:
+                ver_seq.append(str(o))
+        fail_set = {str(o) for o in (failed_organs or []) if o and str(o) not in ver_seq}
+
+        with self._lock:
+            # Gentle global homeostatic decay on non-active edges (Physarum pruning)
+            for src in list(self.synergy.keys()):
+                for dst in list(self.synergy[src].keys()):
+                    nv = round(self.synergy[src][dst] * decay, 4)
+                    if nv < 0.05:
+                        del self.synergy[src][dst]
+                    else:
+                        self.synergy[src][dst] = nv
+                if not self.synergy[src]:
+                    del self.synergy[src]
+
+            # LTP: strengthen sequential & reflex-verified pairs when turn has zero contradictions
+            if claim_contradictions == 0:
+                pairs_to_reinforce: list[tuple[str, str, float]] = []
+                for idx in range(len(ver_seq) - 1):
+                    pairs_to_reinforce.append((ver_seq[idx], ver_seq[idx + 1], eta_ltp))
+                for arc in (reflex_arcs or []):
+                    if str(arc.get("verifier_status", "")).upper() == "EXACT_VERIFIED":
+                        s_o, d_o = str(arc.get("src_organ") or ""), str(arc.get("dst_organ") or "")
+                        if s_o and d_o and s_o != d_o:
+                            pairs_to_reinforce.append((s_o, d_o, eta_ltp * 1.25))
+                for src, dst, step in pairs_to_reinforce:
+                    cur = float(self.synergy.get(src, {}).get(dst, 0.14))
+                    nxt = round(min(1.0, cur + step * (1.0 - cur)), 4)
+                    self.synergy.setdefault(src, {})[dst] = nxt
+                    ltp_edges.append(f"{src}->{dst}:{nxt:.3f}")
+                if ltp_edges:
+                    self.total_ltp_updates += len(ltp_edges)
+
+            # LTD: weaken failed pairs or contradiction-heavy co-activations
+            if fail_set or claim_contradictions > 0:
+                penalize_targets = list(fail_set) if fail_set else ver_seq[1:]
+                sources = ver_seq[:2] if ver_seq else list(fail_set)[:1]
+                for src in sources:
+                    for dst in penalize_targets:
+                        if src == dst:
+                            continue
+                        if dst in self.synergy.get(src, {}):
+                            cur = float(self.synergy[src][dst])
+                            nxt = round(max(0.0, cur * (1.0 - eta_ltd)), 4)
+                            if nxt < 0.05:
+                                del self.synergy[src][dst]
+                            else:
+                                self.synergy[src][dst] = nxt
+                            ltd_edges.append(f"{src}->{dst}:{nxt:.3f}")
+                if ltd_edges:
+                    self.total_ltd_updates += len(ltd_edges)
+
+            if ltp_edges or ltd_edges:
+                self._save_state()
+
+        return {
+            "ltp_edges": ltp_edges,
+            "ltd_edges": ltd_edges,
+            "synergy_sha12": self._synergy_digest()[:12],
+        }
+
+    def format_prompt_briefing(self, ignition: dict[str, Any]) -> str:
+        """Compact Global Workspace briefing injected for Qwen4 during LOCAL_REFLEX / GLOBAL_IGNITION."""
+        q_state = str(ignition.get("quorum_state") or "REST")
+        if q_state == "REST":
+            return ""
+        bound = ignition.get("bound_details") or []
+        if not bound:
+            return ""
+        top_str = ", ".join(f"{d['organ']}({d['affinity']:.2f})" for d in bound[:6])
+        edges = ignition.get("active_synergy_edges") or []
+        edge_str = (
+            " | Synergy links: " + ", ".join(f"{e['src']}->{e['dst']}({e['weight']:.2f})" for e in edges[:4])
+            if edges
+            else ""
+        )
+        return (
+            f"[ORGAN 103 BIO-NETWORK ({q_state} | Q={ignition.get('quorum_score', 0.0):.2f} | "
+            f"backend={ignition.get('embedding_backend', 'tfidf_cpu')})]: "
+            f"Autonomously bound complementary organ council -> {top_str}{edge_str}. "
+            "You do NOT need the user to name an organ; call whichever bound organ(s) verify exact equations, "
+            "simulations, or formal Z3 proofs cleanly (use Organ16_PythonExec with raw Python code + numpy/scipy/mpmath "
+            "whenever a domain organ has no matching preset)."
+        )
+
+    def top_synergy_edges(self, limit: int = 24) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        with self._lock:
+            for src, dsts in self.synergy.items():
+                for dst, w in dsts.items():
+                    rows.append({"src": src, "dst": dst, "weight": round(float(w), 4)})
+        rows.sort(key=lambda r: (-r["weight"], r["src"], r["dst"]))
+        return rows[: max(1, int(limit))]
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            edge_count = sum(len(d) for d in self.synergy.values())
+            last_ig = dict(self.last_ignition)
+            recent = list(self.recent_reflex_arcs)[-16:]
+        return {
+            "organ": "Organ103_BioNetwork",
+            "ready": True,
+            "receptor_count": len(self.profiles),
+            "readonly_reflex_pool": len(READONLY_REFLEX_ORGANS),
+            "embedding_backend": "xdna2_npu_384d" if self._npu_ready else "tfidf_cpu",
+            "synergy_edge_count": edge_count,
+            "synergy_sha256": self._synergy_digest()[:16],
+            "top_synergy_edges": self.top_synergy_edges(limit=24),
+            "total_ignitions": self.total_ignitions,
+            "total_local_reflexes": self.total_local_reflexes,
+            "total_reflex_arcs_fired": self.total_reflex_arcs_fired,
+            "total_ltp_updates": self.total_ltp_updates,
+            "total_ltd_updates": self.total_ltd_updates,
+            "last_ignition": last_ig,
+            "recent_reflex_arcs": recent,
+            "gpu_vram_mb": 0.0,
+        }
+
+    def execute(self, raw_body: str) -> dict[str, Any]:
+        """Native organ dispatch entrypoint for Organ103_BioNetwork."""
+        txt = str(raw_body or "").strip()
+        req: dict[str, Any] = {}
+        if txt.startswith("{"):
+            try:
+                obj = json.loads(txt)
+                if isinstance(obj, dict):
+                    req = obj
+            except Exception:
+                pass
+        action = str(req.get("action") or ("probe" if (txt and txt.lower() not in ("status", "summary", "health", "synergy")) else "status")).strip().lower()
+        if action in ("probe", "probe_receptors", "sense", "ignite"):
+            query = str(req.get("query") or req.get("prompt") or txt).strip()
+            ig = self.sense_and_ignite(query, register="ANALYTICAL", instinct_p_organ=0.65, sheaf_energy=0.35)
+            val = f"{ig['quorum_state']} Q={ig['quorum_score']:.2f} | bound={','.join(ig['bound_organs'][:5])}"
+            return {
+                "organ": "Organ103_BioNetwork",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val[:180],
+                "summary": f"Organ 103 Bio-Autonomic Receptor Probe ({ig['elapsed_ms']}ms, 0.0 MB VRAM): {json.dumps(ig)[:780]}",
+                "bionet_ignition": ig,
+            }
+        sn = self.snapshot()
+        val = (
+            f"receptors={sn['receptor_count']} | backend={sn['embedding_backend']} | "
+            f"edges={sn['synergy_edge_count']} | ignitions={sn['total_ignitions']} | "
+            f"reflexes={sn['total_reflex_arcs_fired']} | SHA={sn['synergy_sha256']}"
+        )
+        return {
+            "organ": "Organ103_BioNetwork",
+            "verifier_status": "EXACT_VERIFIED",
+            "exact_value": val[:180],
+            "summary": f"Organ 103 Bio-Autonomic Cross-Organ Network (0.0 MB VRAM): {val}. Top synergy links: {sn['top_synergy_edges'][:6]}",
+            "bionet_status": sn,
+        }

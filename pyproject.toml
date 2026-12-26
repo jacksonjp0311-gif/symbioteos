@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "73.0.0"
-description = "SymbioteOS v73.0: Pythagorean Coherence Fortress (kappa_T), Z3 Formal 10-Gate Sleep Security & Live Qwen4-35B Continual Verification."
+version = "74.0.0"
+description = "SymbioteOS v74.0: Organ 103 Bio-Autonomic Cross-Organ Network, Quorum Sensing Ignition, Hebbian Synergy Plasticity & Interconnected Dual-Shell 3D Living Organism."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

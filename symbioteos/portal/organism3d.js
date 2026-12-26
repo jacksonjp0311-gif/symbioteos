@@ -103,6 +103,24 @@ const ORG_SATELLITES = [
   { id: 'Organ64_ActivationProbe', short: 'O64 Probe', kind: 'foresight', probe: 'Invoke Organ64_ActivationProbe right now to report 56D activation-to-failure probe probabilities, N>=40 cold-start gate, and temporal AUROC validation.' },
   { id: 'Organ65_HybridRAG', short: 'O65 NPU', kind: 'sleep', probe: 'Invoke Organ65_HybridRAG right now to report AMD XDNA 2 NPU VitisAI status, local workspace Hybrid RAG index, and 3rd witness alerts.' },
   { id: 'Organ69_Imagine', short: 'O69 Vis', kind: 'imagine', probe: 'Invoke Organ69_Imagine right now to report live Vulkan Visual Cortex status, resident hot speed pack, and buffered creations.' },
+  // v74.0 Frontier Scientific, Formal & Bio-Autonomic Outer Cortex Ring (Organs 70-103)
+  { id: 'Organ70_SymbioteSight', short: 'O70 Sight', kind: 'imagine', shell: 'frontier', probe: 'Invoke Organ70_SymbioteSight right now to report live Qwen3-VL visual cortex status.' },
+  { id: 'Organ73_ChemLab', short: 'O73 Chem', kind: 'chem', shell: 'frontier', probe: 'Analyze tetrahedral N4 (SMILES N12N3N1N23) molecular properties, valence, and isotope mass.' },
+  { id: 'Organ74_BioEngine', short: 'O74 Bio', kind: 'bio', shell: 'frontier', probe: 'Analyze DNA sequence ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG for GC%, melting temp, and ORFs.' },
+  { id: 'Organ75_QuantumLab', short: 'O75 Quant', kind: 'quantum', shell: 'frontier', probe: 'Simulate a 2-qubit Bell state with Lindblad T1/T2 decoherence and report purity and CHSH S.' },
+  { id: 'Organ77_CausalStrategy', short: 'O77 Caus', kind: 'formal', shell: 'frontier', probe: 'Run a Pearl do-calculus backdoor adjustment and Simpson paradox reversal check.' },
+  { id: 'Organ78_FalsificationIsomorphism', short: 'O78 Fals', kind: 'discovery', shell: 'frontier', probe: 'Map the causal ceiling chain separating BCS weak-coupling superconductors from room-temperature candidates.' },
+  { id: 'Organ82_PhysicsLab', short: 'O82 Phys', kind: 'physics', shell: 'frontier', probe: 'Compute Paul trap Mathieu q stability and Schwarzschild metric parameters.' },
+  { id: 'Organ84_OpticsPhotonics', short: 'O84 Opt', kind: 'physics', shell: 'frontier', probe: 'Analyze an optical cavity with R1=R2=0.2 m and L=1.0 m plus its 300 K Wien blackbody peak.' },
+  { id: 'Organ86_MaterialsLab', short: 'O86 Mat', kind: 'discovery', shell: 'frontier', probe: 'Compute BCS pairing gap at Tc=9.25 K and Tc=300 K plus graphene tight-binding Dirac cones.' },
+  { id: 'Organ87_VectorStudio', short: 'O87 Vec', kind: 'vis', shell: 'frontier', probe: 'Render a scientific schematic SVG blueprint of an optical cavity apparatus.' },
+  { id: 'Organ89_InverseDesignLab', short: 'O89 Inv', kind: 'physics', shell: 'frontier', probe: 'Compute the exact Diosi-Penrose / CSL gravitational collapse feasibility window and UHV pressure requirement.' },
+  { id: 'Organ90_NanoTechLab', short: 'O90 Nano', kind: 'chem', shell: 'frontier', probe: 'Analyze single-walled carbon nanotube (8,6) chirality diameter, Kataura transition, and 0.34 nm guest fit.' },
+  { id: 'Organ95_AutonomousDiscoveryLoop', short: 'O95 Loop', kind: 'discovery', shell: 'frontier', probe: 'Run an autonomous falsification sweep mapping the optical cavity paraxial stability island.' },
+  { id: 'Organ97_ForensicPeerReviewer', short: 'O97 Audit', kind: 'forensics', shell: 'frontier', probe: 'Run hostile physical, isotope, optical, and GRIM statistical forensic audit checks.' },
+  { id: 'Organ100_SpatialCADLab', short: 'O100 CAD', kind: 'vis', shell: 'frontier', probe: 'Generate a watertight 3D printable SWCNT (8,6) cage STL/OBJ manifold with Euler characteristic audit.' },
+  { id: 'Organ102_FormalProofKernel', short: 'O102 Z3', kind: 'formal', shell: 'frontier', probe: 'Formally prove symmetric optical cavity stability and our 10-invariant zero-trust sleep gate via Z3 SMT.' },
+  { id: 'Organ103_BioNetwork', short: 'O103 BioNet', kind: 'bionet', shell: 'frontier', probe: 'Invoke Organ103_BioNetwork right now to inspect live receptor bindings, Quorum Ignition state, and Hebbian synergy weights.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },
@@ -114,6 +132,14 @@ const ORGAN_PIGMENTS = {
   sleep: { a: '#a855f7', b: '#38bdf8', c: '#e9d5ff', label: 'Safe Sleep' },
   foresight: { a: '#00f5c4', b: '#f472b6', c: '#99f6e4', label: 'Law 37 Foresight' },
   immune: { a: '#ff2e63', b: '#f43f5e', c: '#fb7185', label: 'Immune Defense' },
+  chem: { a: '#22d3ee', b: '#10b981', c: '#67e8f9', label: 'Chem & Nano Lab' },
+  bio: { a: '#34d399', b: '#2dd4bf', c: '#a7f3d0', label: 'Bio & Neuro Lab' },
+  quantum: { a: '#818cf8', b: '#c084fc', c: '#38bdf8', label: 'Quantum Hilbert Lab' },
+  physics: { a: '#38bdf8', b: '#fde047', c: '#00f5c4', label: 'Physics & Optics' },
+  formal: { a: '#10b981', b: '#38bdf8', c: '#d1fae5', label: 'Formal Z3 Proof' },
+  discovery: { a: '#fb923c', b: '#fbbf24', c: '#fde68a', label: 'Discovery & Materials' },
+  forensics: { a: '#f43f5e', b: '#f59e0b', c: '#fda4af', label: 'Forensic Auditor' },
+  bionet: { a: '#00ff9d', b: '#38bdf8', c: '#e0f2fe', label: 'Bio-Autonomic Network' },
 };
 function _hexToRgb(h) {
   const s = String(h || '#00f5c4').replace('#', '');
@@ -228,6 +254,13 @@ const bioState = {
   npuVoiceLevel: 0.0,
   npuVoiceBins: Array(24).fill(0),
   lastNpuSnap: null,
+  // v74.0 Organ 103 Bio-Autonomic Cross-Organ Network (Receptors, Quorum Ignition, Reflex Arcs & Hebbian Synergy Web)
+  bioQuorumState: 'REST',
+  bioQuorumScore: 0.0,
+  bioQuorumWave: 0.0,
+  bioBoundAffinities: {},
+  bioSynergyEdges: [],
+  bioReflexArcs: [],
   lastRagSnap: null,
   lastWitnessSnap: null,
   lastWhisperSnap: null,
@@ -607,12 +640,95 @@ chatCol.addEventListener('pointerover', (e) => {
   }
 });
 
+function _resolveBioSatId(organName) {
+  const low = String(organName || '').toLowerCase();
+  if (!low) return ORG_SATELLITES[0].id;
+  const exact = ORG_SATELLITES.find((o) => o.id.toLowerCase() === low);
+  if (exact) return exact.id;
+  const numM = low.match(/organ[_\s]?(\d+)/);
+  if (numM) {
+    const byNum = ORG_SATELLITES.find((o) => o.id.toLowerCase().startsWith(`organ${numM[1]}_`) || o.id.toLowerCase().startsWith(`organ_${numM[1]}_`));
+    if (byNum) return byNum.id;
+  }
+  const fuzzy = ORG_SATELLITES.find((o) => low.includes(o.id.toLowerCase().split('_').pop()));
+  return (fuzzy || ORG_SATELLITES[0]).id;
+}
+
+function triggerBioNetIgnition(payload) {
+  if (!payload || typeof payload !== 'object') return;
+  const qState = String(payload.quorum_state || 'REST');
+  const qScore = Number(payload.quorum_score || 0);
+  bioState.bioQuorumState = qState;
+  bioState.bioQuorumScore = qScore;
+  const affMap = {};
+  (payload.bound_details || []).forEach((bd) => {
+    const sid = _resolveBioSatId(bd.organ);
+    const aff = Number(bd.affinity || 0.5);
+    affMap[sid] = aff;
+    bioState.organPulse[sid] = Math.max(bioState.organPulse[sid] || 0, 0.34 + 0.50 * aff);
+    bioState.firedOrgans.add(sid);
+  });
+  bioState.bioBoundAffinities = affMap;
+  if (Array.isArray(payload.active_synergy_edges) && payload.active_synergy_edges.length) {
+    const merged = new Map();
+    bioState.bioSynergyEdges.forEach((e) => merged.set(`${e.src}->${e.dst}`, e));
+    payload.active_synergy_edges.forEach((e) => {
+      const s = _resolveBioSatId(e.src);
+      const d = _resolveBioSatId(e.dst);
+      if (s !== d) merged.set(`${s}->${d}`, { src: s, dst: d, weight: Number(e.weight || 0.35), hot: true });
+    });
+    bioState.bioSynergyEdges = Array.from(merged.values()).slice(0, 32);
+  }
+  if (qState === 'GLOBAL_IGNITION') {
+    bioState.bioQuorumWave = 1.0;
+    bioState.organPulse.Organ103_BioNetwork = 1.0;
+    bioState.rings.push({ r: 0.14, alpha: 0.92, color: '#00ff9d' });
+    bioState.rings.push({ r: 0.28, alpha: 0.72, color: '#38bdf8' });
+    setBioTheme('sensing', `QUORUM IGNITION (${(payload.bound_organs || []).length} ORGANS · Q=${qScore.toFixed(2)})`);
+  } else if (qState === 'LOCAL_REFLEX') {
+    bioState.bioQuorumWave = Math.max(bioState.bioQuorumWave, 0.55);
+    bioState.organPulse.Organ103_BioNetwork = Math.max(bioState.organPulse.Organ103_BioNetwork || 0, 0.72);
+    bioState.rings.push({ r: 0.18, alpha: 0.68, color: '#38bdf8' });
+  }
+}
+
+function triggerBioNetReflex(arc) {
+  if (!arc || typeof arc !== 'object') return;
+  const srcId = _resolveBioSatId(arc.src_organ || 'Organ103_BioNetwork');
+  const dstId = _resolveBioSatId(arc.dst_organ || 'Organ102_FormalProofKernel');
+  bioState.organPulse[srcId] = 1.0;
+  bioState.organPulse[dstId] = 1.0;
+  bioState.organScale[dstId] = Math.max(bioState.organScale[dstId] || 1.0, 3.2);
+  bioState.firedOrgans.add(srcId);
+  bioState.firedOrgans.add(dstId);
+  const dstSat = ORG_SATELLITES.find((o) => o.id === dstId) || ORG_SATELLITES[0];
+  const pig = ORGAN_PIGMENTS[dstSat.kind] || ORGAN_PIGMENTS.bionet;
+  bioState.bioReflexArcs.push({
+    src: srcId,
+    dst: dstId,
+    cytokine: String(arc.cytokine || 'REFLEX').slice(0, 26),
+    color: pig.a,
+    colorB: pig.b,
+    alpha: 1.0,
+    prog: 0.0,
+    born: performance.now(),
+  });
+  if (bioState.bioReflexArcs.length > 14) bioState.bioReflexArcs.shift();
+  // Immediately reinforce visible mycelial edge
+  const ex = bioState.bioSynergyEdges.find((e) => e.src === srcId && e.dst === dstId);
+  if (ex) { ex.weight = Math.min(1.0, ex.weight + 0.08); ex.hot = true; }
+  else if (srcId !== dstId) bioState.bioSynergyEdges.push({ src: srcId, dst: dstId, weight: 0.45, hot: true });
+  bioState.rings.push({ r: 0.22, alpha: 0.85, color: pig.a });
+}
+
+window.triggerBioNetIgnition = triggerBioNetIgnition;
+window.triggerBioNetReflex = triggerBioNetReflex;
+
 function triggerOrganSynapse(organName, status) {
   const name = String(organName || '');
   bioState.activeOrgan = name;
-  const match = ORG_SATELLITES.find((o) => o.id.toLowerCase() === name.toLowerCase() || name.toLowerCase().includes(o.id.toLowerCase().split('_').pop()));
-  const sat = match || ORG_SATELLITES[0];
-  const key = sat.id;
+  const key = _resolveBioSatId(name);
+  const sat = ORG_SATELLITES.find((o) => o.id === key) || ORG_SATELLITES[0];
   bioState.organPulse[key] = 1.0;
   bioState.organScale[key] = Math.max(bioState.organScale[key] || 1.0, 3.6);
   bioState.firedOrgans.add(key);
@@ -657,6 +773,21 @@ function syncLivingOrganism(d) {
   }
   if (d.organ_lifecycle) {
     bioState.lastLifecycle = d.organ_lifecycle;
+  }
+  if (d.organ103_bionet && typeof d.organ103_bionet === 'object') {
+    const bn = d.organ103_bionet;
+    const rawEdges = Array.isArray(bn.top_synergy_edges) ? bn.top_synergy_edges : (Array.isArray(bn.active_synergy_edges) ? bn.active_synergy_edges : []);
+    if (rawEdges.length) {
+      bioState.bioSynergyEdges = rawEdges
+        .map((e) => ({ src: _resolveBioSatId(e.src), dst: _resolveBioSatId(e.dst), weight: Number(e.weight || 0.3), hot: false }))
+        .filter((e) => e.src !== e.dst)
+        .slice(0, 30);
+    }
+    const lig = bn.last_ignition || (bn.quorum_state ? bn : null);
+    if (lig && lig.quorum_state) {
+      bioState.bioQuorumState = String(lig.quorum_state);
+      bioState.bioQuorumScore = Number(lig.quorum_score || 0);
+    }
   }
   const sh = d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf) || null;
   if (sh) {
@@ -763,7 +894,8 @@ function syncLivingOrganism(d) {
     const mriTag = sp && sp.pr ? ` · 48L PR=${sp.pr} (${sp.tightness_vs_mp}x MP)` : '';
     const perTag = bioState.h1Persistence >= 2 ? ` · H1x${bioState.h1Persistence}` : '';
     const novTag = bioState.structuralNovelty >= 0.42 ? ` · Nov=${bioState.structuralNovelty.toFixed(2)}` : '';
-    chip.textContent = `Qwen4 k=8 + Mamba-370M · Sheaf E=${bioState.sheafEnergy.toFixed(2)} (${shortSh}${perTag}) · L32 w=${bioState.coronaWidth.toFixed(2)} · L33 E=${bioState.law33E.toFixed(2)}/${bioState.law33Ville.toFixed(0)}${mriTag}${novTag}`;
+    const bioTag = bioState.bioQuorumState && bioState.bioQuorumState !== 'REST' ? ` · BioNet:${bioState.bioQuorumState}(Q=${bioState.bioQuorumScore.toFixed(2)})` : '';
+    chip.textContent = `Qwen4 k=8 + Mamba-370M · Sheaf E=${bioState.sheafEnergy.toFixed(2)} (${shortSh}${perTag}) · L32 w=${bioState.coronaWidth.toFixed(2)} · L33 E=${bioState.law33E.toFixed(2)}/${bioState.law33Ville.toFixed(0)}${mriTag}${novTag}${bioTag}`;
   }
   const vl = document.getElementById('bioVitalLeft');
   if (vl) {
@@ -1242,7 +1374,35 @@ function drawMicroscopicOrganelle(ctx, kind, x, y, rad, t, pig, pulse, cx, cy, i
     ctx.stroke();
   }
 
-  if (kind === 'math') {
+  if (kind === 'bionet') {
+    // Organ 103 Bio-Autonomic Ganglion Hub: pulsing core + 8 radial synaptic dendrites + counter-rotating quorum ring
+    const rot = t * (0.75 + pulse * 1.6);
+    ctx.beginPath();
+    ctx.arc(0, 0, rad * 1.45, 0, Math.PI * 2);
+    ctx.fillStyle = colPrimary + (pulse > 0.08 ? '55' : '2c');
+    ctx.fill();
+    ctx.strokeStyle = colPrimary + 'ee';
+    ctx.lineWidth = pulse > 0.08 ? 1.8 : 1.15;
+    ctx.stroke();
+    for (let k = 0; k < 8; k++) {
+      const a = rot + (k / 8) * Math.PI * 2;
+      const tipR = rad * (1.85 + pulse * 0.45 + Math.sin(t * 4.2 + k) * 0.14);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * rad * 0.85, Math.sin(a) * rad * 0.85);
+      ctx.lineTo(Math.cos(a) * tipR, Math.sin(a) * tipR);
+      ctx.strokeStyle = colAccent + 'cc';
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * tipR, Math.sin(a) * tipR, Math.max(1.2, rad * 0.24), 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffffdd';
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(2.0, rad * 0.56), 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  } else if (kind === 'math' || kind === 'formal' || kind === 'chem') {
     // Hexagonal Radiolarian Crystal Cell with 6 micro-cilia & pulsing nucleus
     const rot = t * (0.55 + pulse * 1.9);
     ctx.rotate(rot);
@@ -1273,7 +1433,7 @@ function drawMicroscopicOrganelle(ctx, kind, x, y, rad, t, pig, pulse, cx, cy, i
     ctx.arc(0, 0, Math.max(1.6, rad * 0.48), 0, Math.PI * 2);
     ctx.fillStyle = pulse > 0.1 ? '#ffffff' : colPrimary;
     ctx.fill();
-  } else if (kind === 'logic') {
+  } else if (kind === 'logic' || kind === 'forensics' || kind === 'discovery') {
     // Star-Neuron / Macrophage with 5 undulating pseudopods orienting toward the Soma
     const arms = 5;
     ctx.beginPath();
@@ -1293,7 +1453,7 @@ function drawMicroscopicOrganelle(ctx, kind, x, y, rad, t, pig, pulse, cx, cy, i
     ctx.arc(0, 0, Math.max(1.5, rad * 0.42), 0, Math.PI * 2);
     ctx.fillStyle = isImmune ? '#ffffff' : colAccent;
     ctx.fill();
-  } else if (kind === 'vis') {
+  } else if (kind === 'vis' || kind === 'imagine' || kind === 'bio') {
     // Bioluminescent Medusa Bell + 4 sinuous violet-magenta ribbon tentacles
     ctx.rotate(angToSoma + Math.PI * 0.5);
     const bellR = rad * 1.18;
@@ -2032,44 +2192,141 @@ function drawLivingOrganism(t) {
       x: nProj.x, y: nProj.y, r: Math.max(18, npuRad * 1.5), probe: 'Invoke Organ65_HybridRAG right now to report AMD XDNA 2 NPU status, local Hybrid RAG index, and 3rd witness alerts.',
     },
   ];
+  if (bioState.bioQuorumWave > 0.005) bioState.bioQuorumWave *= 0.988;
   const cvsRect = canvas.getBoundingClientRect();
+  const coreSats = ORG_SATELLITES.filter((s) => s.shell !== 'frontier');
+  const frontSats = ORG_SATELLITES.filter((s) => s.shell === 'frontier');
+  let coreI = 0, frontI = 0;
   const satPoints = ORG_SATELLITES.map((sat, idx) => {
+    const isFrontier = sat.shell === 'frontier';
+    const localIdx = isFrontier ? frontI++ : coreI++;
+    const shellCount = isFrontier ? Math.max(1, frontSats.length) : Math.max(1, coreSats.length);
     const pulse = bioState.organPulse[sat.id] || 0;
     if (pulse > 0.006) bioState.organPulse[sat.id] = pulse * 0.991;
+    const boundAff = Number(bioState.bioBoundAffinities[sat.id] || 0);
     const metab = bioState.organMetabolism[sat.id];
     const restScale = metab && typeof metab.metabolic_scale === 'number'
       ? Math.max(0.72, Math.min(1.28, metab.metabolic_scale))
-      : (bioState.firedOrgans.has(sat.id) ? 1.06 : 0.78);
-    const targetScale = restScale + pulse * 2.85;
+      : (bioState.firedOrgans.has(sat.id) ? 1.08 : (isFrontier ? 0.92 : 0.76));
+    const targetScale = restScale + pulse * 2.65 + boundAff * 0.65;
     const curScale = (bioState.organScale[sat.id] || restScale);
     bioState.organScale[sat.id] = curScale + (targetScale - curScale) * 0.11;
-    // Active firing organelle blooms and glides inward from 1.36R -> 1.02R to dock with the Soma!
-    const satOrbitR = R * (1.36 - pulse * 0.34);
-    const a = (idx / ORG_SATELLITES.length) * Math.PI * 2 + t * 0.10;
-    const tilt = Math.sin(idx * 1.15) * 0.40;
+    // Dual-shell living cortex: Core organelles orbit 1.26R (+0.095t), Frontier Cortex (O70-O103) orbits 1.48R (-0.062t);
+    // Active / bound council organelles smoothly gravitate inward toward Soma!
+    const baseShellR = isFrontier ? 1.48 : 1.26;
+    const satOrbitR = R * (baseShellR - pulse * 0.30 - boundAff * 0.14);
+    const a = (localIdx / shellCount) * Math.PI * 2 + t * (isFrontier ? -0.062 : 0.095) + (isFrontier ? 0.45 : 0.0);
+    const tilt = Math.sin(localIdx * (isFrontier ? 1.42 : 1.15) + (isFrontier ? 0.7 : 0.0)) * (isFrontier ? 0.56 : 0.38);
     const p = proj(satOrbitR * Math.cos(tilt) * Math.cos(a), satOrbitR * Math.sin(tilt), satOrbitR * Math.cos(tilt) * Math.sin(a));
     bioState.organScreenPos[sat.id] = { x: cvsRect.left + p.x, y: cvsRect.top + p.y };
-    return { sat, idx, p, pulse, scale: bioState.organScale[sat.id], metab };
+    return { sat, idx, p, pulse, boundAff, isFrontier, scale: bioState.organScale[sat.id], metab };
   });
+  const satById = Object.create(null);
+  satPoints.forEach((sp) => { satById[sp.sat.id] = sp; });
 
-  // Gossamer interconnected synaptic perimeter web linking neighboring organelles + nearest sheaf ganglia!
+  // 8a. Gossamer perimeter web + Persistent Hebbian / Physarum Cross-Organ Mycelial Synergy Network (W_syn)!
   for (let i = 0; i < satPoints.length; i++) {
     const cur = satPoints[i], nxt = satPoints[(i + 1) % satPoints.length];
+    if (cur.isFrontier !== nxt.isFrontier) continue;
     const webGlow = Math.max(cur.pulse, nxt.pulse);
     ctx.beginPath();
     const wmx = (cur.p.x + nxt.p.x) * 0.5 + (cx - (cur.p.x + nxt.p.x) * 0.5) * 0.14;
     const wmy = (cur.p.y + nxt.p.y) * 0.5 + (cy - (cur.p.y + nxt.p.y) * 0.5) * 0.14;
     ctx.moveTo(cur.p.x, cur.p.y);
     ctx.quadraticCurveTo(wmx, wmy, nxt.p.x, nxt.p.y);
-    ctx.strokeStyle = webGlow > 0.12 ? (colA + '55') : (colB + '16');
-    ctx.lineWidth = webGlow > 0.12 ? 1.4 : 0.65;
+    ctx.strokeStyle = webGlow > 0.12 ? (colA + '50') : (colB + '14');
+    ctx.lineWidth = webGlow > 0.12 ? 1.3 : 0.6;
     ctx.stroke();
-    if (i % 4 === 0 && svPts[i % svPts.length]) {
+    if (i % 5 === 0 && svPts[i % svPts.length]) {
       const svp = svPts[i % svPts.length].p;
       ctx.beginPath(); ctx.moveTo(cur.p.x, cur.p.y);
       ctx.quadraticCurveTo((cur.p.x + svp.x) * 0.5, (cur.p.y + svp.y) * 0.5, svp.x, svp.y);
-      ctx.strokeStyle = colC + '1a'; ctx.lineWidth = 0.72; ctx.stroke();
+      ctx.strokeStyle = colC + '18'; ctx.lineWidth = 0.68; ctx.stroke();
     }
+  }
+
+  // Persistent Hebbian W_syn cross-organ filaments connecting learned scientific partners across shells!
+  if (Array.isArray(bioState.bioSynergyEdges) && bioState.bioSynergyEdges.length) {
+    bioState.bioSynergyEdges.forEach((edge, eIdx) => {
+      const sA = satById[edge.src];
+      const sB = satById[edge.dst];
+      if (!sA || !sB) return;
+      const w = Math.max(0.1, Math.min(1.0, Number(edge.weight || 0.3)));
+      const bothBound = (sA.boundAff > 0.15 && sB.boundAff > 0.15) || edge.hot || bioState.bioQuorumWave > 0.2;
+      const edgeEnergy = Math.max(sA.pulse, sB.pulse, bothBound ? 0.55 : 0.0);
+      const midX = (sA.p.x + sB.p.x) * 0.5 + (cx - (sA.p.x + sB.p.x) * 0.5) * 0.24 + Math.sin(t * 2.4 + eIdx) * 6;
+      const midY = (sA.p.y + sB.p.y) * 0.5 + (cy - (sA.p.y + sB.p.y) * 0.5) * 0.24 - Math.cos(t * 2.1 + eIdx) * 6;
+      const alphaHex = Math.round(Math.min(235, (bothBound ? 88 : 34) + w * 90 + edgeEnergy * 95)).toString(16).padStart(2, '0');
+      const pigB = ORGAN_PIGMENTS[sB.sat.kind] || ORGAN_PIGMENTS.bionet;
+      ctx.beginPath();
+      ctx.moveTo(sA.p.x, sA.p.y);
+      ctx.quadraticCurveTo(midX, midY, sB.p.x, sB.p.y);
+      ctx.strokeStyle = (bothBound ? '#00ff9d' : pigB.a) + alphaHex;
+      ctx.lineWidth = 0.65 + w * 1.65 + edgeEnergy * 1.1;
+      ctx.stroke();
+      // Bioluminescent nutrient pulse traveling along active/strong Hebbian filaments
+      if (w >= 0.34 || bothBound) {
+        const u = (t * (0.42 + w * 0.45) + eIdx * 0.19) % 1.0;
+        const iu = 1.0 - u;
+        const bx = iu * iu * sA.p.x + 2 * iu * u * midX + u * u * sB.p.x;
+        const by = iu * iu * sA.p.y + 2 * iu * u * midY + u * u * sB.p.y;
+        ctx.beginPath();
+        ctx.arc(bx, by, bothBound ? 2.4 : 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = bothBound ? '#e0f2feee' : (pigB.a + '99');
+        ctx.fill();
+      }
+    });
+  }
+
+  // 8b. Live Organ-to-Organ Synaptic Reflex Arcs (Cross-Thought Cytokine Cascades firing directly Organ A -> Organ B!)
+  for (let i = bioState.bioReflexArcs.length - 1; i >= 0; i--) {
+    const arc = bioState.bioReflexArcs[i];
+    arc.prog += 0.018;
+    arc.alpha *= 0.992;
+    if (arc.alpha < 0.05) { bioState.bioReflexArcs.splice(i, 1); continue; }
+    const sA = satById[arc.src];
+    const sB = satById[arc.dst];
+    if (!sA || !sB) continue;
+    const mx = (sA.p.x + sB.p.x) * 0.5 + (cx - (sA.p.x + sB.p.x) * 0.5) * 0.30 + Math.sin(t * 7.0 + i * 1.7) * 12;
+    const my = (sA.p.y + sB.p.y) * 0.5 + (cy - (sA.p.y + sB.p.y) * 0.5) * 0.30 - Math.cos(t * 6.5 + i * 1.3) * 12;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1.0, arc.alpha * 1.15);
+    // Glowing outer sheath + inner electric axon
+    ctx.beginPath();
+    ctx.moveTo(sA.p.x, sA.p.y);
+    ctx.quadraticCurveTo(mx, my, sB.p.x, sB.p.y);
+    ctx.strokeStyle = arc.color;
+    ctx.lineWidth = 4.6 * arc.alpha;
+    ctx.globalAlpha = arc.alpha * 0.28;
+    ctx.stroke();
+    ctx.globalAlpha = Math.min(1.0, arc.alpha);
+    ctx.lineWidth = 1.9 * arc.alpha + 0.7;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    // 3 rapid neurotransmitter boluses racing from Organ A -> Organ B!
+    for (let k = 0; k < 3; k++) {
+      const u = (arc.prog * 1.45 + k * 0.333) % 1.0;
+      const iu = 1.0 - u;
+      const px = iu * iu * sA.p.x + 2 * iu * u * mx + u * u * sB.p.x;
+      const py = iu * iu * sA.p.y + 2 * iu * u * my + u * u * sB.p.y;
+      ctx.beginPath();
+      ctx.arc(px, py, (3.8 - k * 0.6) * arc.alpha + 1.0, 0, Math.PI * 2);
+      ctx.fillStyle = k === 0 ? '#ffffff' : arc.color;
+      ctx.fill();
+    }
+    // Floating cytokine signal badge at arc midpoint
+    if (arc.alpha > 0.25 && arc.cytokine) {
+      const lx = 0.25 * sA.p.x + 0.5 * mx + 0.25 * sB.p.x;
+      const ly = 0.25 * sA.p.y + 0.5 * my + 0.25 * sB.p.y - 7;
+      ctx.font = 'bold 9.2px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#07101ecc';
+      const tw = ctx.measureText(arc.cytokine).width + 10;
+      ctx.fillRect(lx - tw * 0.5, ly - 10, tw, 13);
+      ctx.fillStyle = arc.color;
+      ctx.fillText(arc.cytokine, lx, ly);
+    }
+    ctx.restore();
   }
 
   satPoints.forEach(({ sat, idx, p, pulse, scale, metab }) => {

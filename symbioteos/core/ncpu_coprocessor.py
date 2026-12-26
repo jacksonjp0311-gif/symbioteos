@@ -347,6 +347,115 @@ def _detect_scientific_imports(code: str) -> list[str]:
     return sorted(found)
 
 
+def normalize_organ16_script(raw_body: str) -> str:
+    """
+    Cleanly normalize an LLM-emitted Organ 16 payload before AST audit and execution:
+      1. Strip optional markdown code fences (```python ... ```).
+      2. Unwrap JSON object envelopes ({"code": "..."}, {"script": "..."}, {"python": "..."})
+         so Organ 16 NEVER executes `print(repr({"code": "..."}))` and echoes source code as stdout!
+      3. Unescape single-line literal `\\n` / `\\t` sequences if needed to parse valid Python.
+      4. Dedent safely and auto-wrap a bare final expression in `print(repr(...))` when no
+         explicit print() call exists, ensuring numerical stdout is always captured.
+    """
+    script = str(raw_body or "").strip()
+    if not script:
+        return ""
+    # 1. Strip markdown code fences if present
+    if script.startswith("```"):
+        lines = script.splitlines()
+        if lines and lines[0].lstrip().startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        script = "\n".join(lines).strip()
+    # 2. Unwrap JSON code envelopes emitted by tool-calling models
+    if script.startswith("{") and script.endswith("}"):
+        try:
+            obj = json.loads(script)
+            if isinstance(obj, dict):
+                for key in ("code", "script", "python", "source", "expr", "expression", "payload"):
+                    val = obj.get(key)
+                    if isinstance(val, str) and val.strip():
+                        script = val.strip()
+                        if script.startswith("```"):
+                            flines = script.splitlines()
+                            if flines and flines[0].lstrip().startswith("```"):
+                                flines = flines[1:]
+                            if flines and flines[-1].strip() == "```":
+                                flines = flines[:-1]
+                            script = "\n".join(flines).strip()
+                        break
+        except Exception:
+            pass
+    # 3. Unescape single-line literal \n / \t when raw single line fails AST parse
+    if "\n" not in script and ("\\n" in script or "\\t" in script):
+        try:
+            ast.parse(script)
+        except SyntaxError:
+            cand = script.replace("\\n", "\n").replace("\\t", "\t")
+            try:
+                ast.parse(cand)
+                script = cand
+            except SyntaxError:
+                pass
+    script = textwrap.dedent(script).strip()
+    if not script:
+        return ""
+    # 4. Auto-print single expressions or scripts ending with a bare value expression when no print() exists
+    try:
+        tree = ast.parse(script)
+    except SyntaxError:
+        return script
+    if len(tree.body) == 1 and isinstance(tree.body[0], ast.Expr):
+        expr_val = tree.body[0].value
+        is_print = (
+            isinstance(expr_val, ast.Call)
+            and isinstance(expr_val.func, ast.Name)
+            and expr_val.func.id == "print"
+        )
+        if not is_print:
+            return f"print(repr({script}))\n"
+    elif tree.body and isinstance(tree.body[-1], ast.Expr):
+        has_any_print = any(
+            isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "print"
+            for n in ast.walk(tree)
+        )
+        if not has_any_print:
+            last_stmt = tree.body[-1]
+            src_lines = script.splitlines()
+            start_ln = getattr(last_stmt, "lineno", len(src_lines)) - 1
+            end_ln = getattr(last_stmt, "end_lineno", len(src_lines))
+            if 0 <= start_ln < end_ln <= len(src_lines):
+                tail_expr = "\n".join(src_lines[start_ln:end_ln]).strip()
+                head_code = "\n".join(src_lines[:start_ln])
+                if head_code:
+                    return f"{head_code}\nprint(repr({tail_expr}))\n"
+                return f"print(repr({tail_expr}))\n"
+    return script
+
+
+def adjust_prelude_error_line(error_text: str, user_script: str, prelude_lines: int) -> str:
+    """Translate prelude-shifted line numbers (e.g. 'line 164') back to user code line numbers."""
+    import re as _re
+
+    err = str(error_text or "")
+    if not err or prelude_lines <= 0:
+        return err
+    user_lines = str(user_script or "").splitlines()
+
+    def _repl(m: Any) -> str:
+        raw_ln = int(m.group(1))
+        if raw_ln > prelude_lines:
+            adj = raw_ln - prelude_lines
+            snippet = ""
+            if 1 <= adj <= len(user_lines):
+                snippet = f" -> `{user_lines[adj - 1].strip()[:90]}`"
+            return f"line {adj} (user code{snippet})"
+        return m.group(0)
+
+    return _re.sub(r"\bline\s+(\d+)\b", _repl, err)
+
+
 _HARDENED_RUNNER = r'''
 def _run_sandbox():
     import builtins, importlib, json, sys, types

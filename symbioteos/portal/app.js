@@ -2363,6 +2363,46 @@ async function sendMessage() {
           const elSec = Math.max(0.1, (performance.now() - thinkStartMs) / 1000).toFixed(1);
           if (cogTitle) cogTitle.textContent = `Thinking (${elSec}s · ${thinkTokenCount}t / ${lastTelemetry?.reasoning_budget || 1024}t)`;
           scheduleRender();
+        } else if (ev === 'bionet_ignition') {
+          ensureCogBuffer(false);
+          if (typeof window.triggerBioNetIgnition === 'function') window.triggerBioNetIgnition(payload);
+          if (window.SymbioteSciDash && typeof window.SymbioteSciDash.onBioNetIgnition === 'function') {
+            window.SymbioteSciDash.onBioNetIgnition(payload);
+          }
+          if (payload.quorum_state === 'GLOBAL_IGNITION') {
+            setAlienwarePhase('quantum', { organ: 'Organ103_BioNetwork', energy: 0.90 });
+          }
+          if (cogSpine && payload.quorum_state && payload.quorum_state !== 'REST') {
+            cogSpine.classList.add('has-items');
+            const bnNode = document.createElement('div');
+            bnNode.className = 'spine-node ok';
+            const boundTxt = (payload.bound_organs || []).slice(0, 6).join(', ');
+            bnNode.innerHTML =
+              `<div class="spine-pill" title="Organ 103 Bio-Autonomic Quorum Ignition">` +
+                `<span><strong>Bio-Net ${escHtml(payload.quorum_state)}</strong> · Q=${Number(payload.quorum_score || 0).toFixed(2)}</span>` +
+                `<span class="spine-val">${escHtml(boundTxt)}</span>` +
+                `<span class="pill GREEN">${escHtml(String(payload.embedding_backend || 'CPU'))}</span>` +
+              `</div>`;
+            cogSpine.appendChild(bnNode);
+          }
+        } else if (ev === 'bionet_reflex') {
+          ensureCogBuffer(false);
+          if (typeof window.triggerBioNetReflex === 'function') window.triggerBioNetReflex(payload);
+          if (window.SymbioteSciDash && typeof window.SymbioteSciDash.onBioNetReflex === 'function') {
+            window.SymbioteSciDash.onBioNetReflex(payload);
+          }
+          if (cogSpine) {
+            cogSpine.classList.add('has-items');
+            const rfNode = document.createElement('div');
+            rfNode.className = 'spine-node ok';
+            rfNode.innerHTML =
+              `<div class="spine-pill" title="${escHtml(payload.rationale || 'Autonomic Cross-Organ Reflex Arc')}">` +
+                `<span><strong>Cross-Organ Reflex</strong> · ${escHtml(payload.src_organ || 'BioNet')} -&gt; ${escHtml(payload.dst_organ || '')}</span>` +
+                `<span class="spine-val">[${escHtml(payload.cytokine || 'REFLEX')}] ${escHtml(String(payload.exact_value || '').slice(0, 120))}</span>` +
+                `<span class="pill ORGAN">${Number(payload.elapsed_ms || 0).toFixed(1)}ms</span>` +
+              `</div>`;
+            cogSpine.appendChild(rfNode);
+          }
         } else if (ev === 'organ_call') {
           ensureCogBuffer(false);
           setAlienwarePhase(inferOrganPhase(payload.organ), { organ: payload.organ, energy: 0.82 });

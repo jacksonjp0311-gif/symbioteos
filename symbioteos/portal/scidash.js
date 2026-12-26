@@ -1034,6 +1034,25 @@
     drawMambaScope();
   }
 
+  function onBioNetIgnition(payload) {
+    if (!payload || !payload.quorum_state || payload.quorum_state === 'REST') return;
+    const boundList = (payload.bound_organs || []).slice(0, 5).join(', ');
+    pushHop({
+      organ: `BioNet_${payload.quorum_state}`,
+      status: `Q=${Number(payload.quorum_score || 0).toFixed(2)}`,
+      summary: `Bound council (${payload.embedding_backend || 'CPU'}): ${boundList}`,
+    });
+  }
+
+  function onBioNetReflex(arc) {
+    if (!arc) return;
+    pushHop({
+      organ: `${arc.src_organ || 'BioNet'} -> ${arc.dst_organ || 'Organ'}`,
+      status: String(arc.cytokine || 'REFLEX'),
+      summary: `${String(arc.exact_value || arc.rationale || '').slice(0, 130)} (${Number(arc.elapsed_ms || 0).toFixed(1)}ms)`,
+    });
+  }
+
   function pushHop(hop) {
     if (!hop) return;
     state.hops.push(hop);
@@ -1492,6 +1511,8 @@
     onThoughtChunk,
     onTokenMri,
     onMtiInterrupt,
+    onBioNetIgnition,
+    onBioNetReflex,
     pushHop,
     onTurnDone,
     syncFromServer,

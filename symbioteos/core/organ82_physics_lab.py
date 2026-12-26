@@ -233,8 +233,23 @@ class Organ82PhysicsLab:
                 action = "fluid_thermo"
             elif any(k in low for k in ("relativ", "schwarzschild", "time dilation", "black hole", "isco")):
                 action = "relativity"
-            else:
+            elif any(k in low for k in ("lagrang", "euler", "hamilton", "pendulum", "harmonic", "oscillator", "spring")):
                 action = "lagrangian"
+            else:
+                err = (
+                    "No matching Organ82_PhysicsLab preset for this query. "
+                    "Valid actions: ['lagrangian', 'em_ion_optics', 'fluid_thermo', 'relativity']. "
+                    "Do NOT substitute pendulum; use Organ16_PythonExec (with math/numpy/scipy/mpmath) "
+                    "or Organ89_InverseDesignLab for custom physics equations (such as Diosi-Penrose collapse)."
+                )
+                return {
+                    "organ": "Organ82_PhysicsLab",
+                    "verifier_status": "EXEC_FAIL",
+                    "exact_value": err[:160],
+                    "summary": f"Organ 82 Physics Lab honest preset guard: {err}",
+                    "reflex_cytokine": "NO_PRESET_MATCH_NEEDS_PYTHON",
+                    "physics_result": {"ok": False, "error": err},
+                }
 
         if action in ("em_ion_optics", "paul_trap", "ion_trap", "lorentz", "cyclotron", "mathieu"):
             v_rf = float(req.get("rf_voltage_v", req.get("v_rf", req.get("V_RF", 500.0))))
@@ -270,8 +285,8 @@ class Organ82PhysicsLab:
             res = self.solve_euler_lagrange(preset=str(req.get("preset") or ("harmonic" if "harmonic" in low else "pendulum")))
             res["model_assumptions"] = "1D analytical Euler-Lagrange & Legendre Hamiltonian (presets: pendulum, harmonic)"
         else:
-            err = f"Unknown Organ82_PhysicsLab action '{action}'. Valid actions: ['lagrangian', 'em_ion_optics', 'fluid_thermo', 'relativity']. Do NOT substitute an unrelated preset."
-            return {"organ": "Organ82_PhysicsLab", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 82 Physics Lab contract rejection: {err}", "physics_result": {"ok": False, "error": err}}
+            err = f"Unknown Organ82_PhysicsLab action '{action}'. Valid actions: ['lagrangian', 'em_ion_optics', 'fluid_thermo', 'relativity']. Do NOT substitute an unrelated preset; escalate custom equations to Organ16_PythonExec."
+            return {"organ": "Organ82_PhysicsLab", "verifier_status": "EXEC_FAIL", "exact_value": err[:160], "summary": f"Organ 82 Physics Lab contract rejection: {err}", "reflex_cytokine": "NO_PRESET_MATCH_NEEDS_PYTHON", "physics_result": {"ok": False, "error": err}}
 
         clean_r = {k: v for k, v in res.items() if k not in ("ok", "gpu_vram_mb")}
         return {"organ": "Organ82_PhysicsLab", "verifier_status": "EXACT_VERIFIED", "exact_value": json.dumps(clean_r)[:180], "summary": f"Organ 82 Physics Lab ({res['elapsed_ms']}ms, 0.0 MB VRAM): {clean_r}", "physics_result": res}

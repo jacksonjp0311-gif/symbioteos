@@ -212,7 +212,7 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v73.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v74.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 GPU, -c 32768 Q8 KV, Laws 26-39), "
     "(2) air-gapped CPU BF16 Mamba-370M sentinel (48L, 0 MB VRAM), and "
@@ -606,6 +606,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("MATH", "SCIENCE", "CODE", "OPEN"),
         schema_line='  - `<organ_call name="Organ102_FormalProofKernel">{"action":"prove_inequality","variables":["L","R"],"assumptions":["R > 0","L >= 0","L <= 2*R"],"goal":"(1 - L/R)*(1 - L/R) <= 1"}</organ_call>` (Organ 102 Z3 SMT Formal Theorem & Security-Invariant Proof Kernel: `prove_inequality`, `prove_modular`, `prove_physics_domain`, `prove_security_invariant`, `prove_pythagorean_coherence`, SHA-256 formal proof certificates, 0 MB VRAM)',
     ),
+    ToolSchemaEntry(
+        name="Organ103_BioNetwork",
+        category="AUDIT",
+        keywords=("bio network", "bionet", "organ 103", "organ103", "hebbian", "synergy graph", "quorum", "receptor binding", "cross-organ", "cross organ"),
+        domains=("SCIENCE", "AUDIT", "OPEN"),
+        schema_line='  - `<organ_call name="Organ103_BioNetwork">{"action":"status"}</organ_call>` OR `{"action":"probe","query":"..."}` (Organ 103 Bio-Autonomic Cross-Organ Network: Hill receptor binding, Basal Ganglia lateral inhibition, Quorum Ignition, read-only reflex arcs & Hebbian W_syn synergy graph, 0 MB VRAM)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",
@@ -767,6 +774,7 @@ class DynamicOrganSchemaRouter:
         instinct_p_organ: float = 0.0,
         sheaf_escalate: bool = False,
         prev_assistant_text: str = "",
+        bio_ignition: dict[str, Any] | None = None,
         max_tools: int = 6,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -902,8 +910,33 @@ class DynamicOrganSchemaRouter:
                 line = f'  - `<organ_call name="{gname}">(arg_for_solve)</organ_call>`: {gspec[:140]}{ex_hint}'
                 scored.append((score, gname, line))
 
+        # v74.0 Organ 103 Bio-Autonomic Receptor Binding + Basal Ganglia Lateral Inhibition + Hebbian Synergy:
+        # Autonomously surfaces complementary organs on plain-English scientific prompts (ZERO organ names needed!)
+        bio_qstate = str((bio_ignition or {}).get("quorum_state") or "REST")
+        bio_bound_names: list[str] = []
+        if isinstance(bio_ignition, dict) and bio_qstate != "REST":
+            eff_max_tools = max(int(max_tools), int(bio_ignition.get("recommended_max_tools", max_tools)))
+            by_name_bio = {e.name: e.schema_line for e in BUILTIN_TOOL_SCHEMAS}
+            score_map_bio = {nm: (sc, ln) for sc, nm, ln in scored}
+            for bd in (bio_ignition.get("bound_details") or []):
+                bnm = str(bd.get("organ") or "")
+                if not bnm or bnm not in by_name_bio:
+                    continue
+                aff = float(bd.get("affinity", 0.0))
+                eff_s = float(bd.get("effective_score", aff))
+                bio_boost = 4.2 * eff_s + 2.0 * aff
+                bio_bound_names.append(bnm)
+                if bnm in score_map_bio:
+                    old_sc, ln = score_map_bio[bnm]
+                    score_map_bio[bnm] = (old_sc + bio_boost, ln)
+                else:
+                    score_map_bio[bnm] = (2.8 + bio_boost, by_name_bio[bnm])
+            scored = [(sc, nm, ln) for nm, (sc, ln) in score_map_bio.items()]
+        else:
+            eff_max_tools = int(max_tools)
+
         # On pure casual small talk with no explicit tool signals, inject ZERO tool schemas!
-        if reg == "CASUAL" and not forced_names and not is_audit_query and dom == "GENERAL" and instinct_p_organ < 0.55:
+        if reg == "CASUAL" and not forced_names and not is_audit_query and dom == "GENERAL" and instinct_p_organ < 0.55 and bio_qstate == "REST":
             scored = [item for item in scored if item[0] >= 6.0]
 
         scored.sort(key=lambda x: (-x[0], x[1]))
@@ -912,7 +945,7 @@ class DynamicOrganSchemaRouter:
         for sc, nm, line in scored:
             if nm in seen:
                 continue
-            if len(chosen) >= max_tools and nm not in forced_names:
+            if len(chosen) >= eff_max_tools and nm not in forced_names:
                 continue
             seen.add(nm)
             chosen.append((nm, line))
@@ -968,6 +1001,9 @@ class DynamicOrganSchemaRouter:
             "patch_corouted": bool(patch_intent and reg != "CASUAL"),
             "hybrid_rank_algorithm": str(hybrid_meta.get("algorithm") or "literal-token-overlap"),
             "hybrid_semantic_available": bool(hybrid_meta.get("semantic_available", False)),
+            "bionet_quorum_state": bio_qstate,
+            "bionet_bound_organs": bio_bound_names,
+            "bionet_backend": str((bio_ignition or {}).get("embedding_backend") or "none"),
             "schema_block": block,
             "static_sys_tokens_est": cls.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT),
             "dynamic_schema_tokens_est": cls.estimate_tokens(block) if block else 0,

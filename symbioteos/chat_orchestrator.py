@@ -633,6 +633,18 @@ class ChatOrchestratorMixin:
             register=str(register_info.get("register", "ANALYTICAL")), is_formal=is_formal_domain_pre, is_audit=is_audit_pre,
             qwen_emb=q4_emb, mamba_emb=mamba_emb,
         )
+        # Capture 384-d NPU embedding BEFORE stripping non-JSON array for Organ 103 Bio-Autonomic Receptor Binding (< 0.2 ms CPU)
+        raw_npu_query_emb = npu_screen.get("npu_query_emb") if isinstance(npu_screen, dict) else None
+        bio_ignition: dict[str, Any] = {}
+        if hasattr(self, "organ103_bionet"):
+            bio_ignition = self.organ103_bionet.sense_and_ignite(
+                user_message,
+                npu_query_emb=raw_npu_query_emb,
+                register=str(register_info.get("register", "ANALYTICAL")),
+                instinct_p_organ=float(instinct_res.get("p_needs_organ", 0.0)),
+                sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+                max_bound=8,
+            )
         # Strip non-JSON numpy embedding before SSE serialization
         if isinstance(npu_screen, dict) and "npu_query_emb" in npu_screen:
             npu_screen = {k: v for k, v in npu_screen.items() if k != "npu_query_emb"}
@@ -713,6 +725,7 @@ class ChatOrchestratorMixin:
             "outcome_calibration": cal_stab,
             "organ59_branch_lookup": {k: v for k, v in branch_hit.items() if k != "branch"},
             "organ63_governor": gov_policy, "organ64_probe": o64_pred, "xdna2_npu": npu_screen, "organ66_critic": v395_pre, "container_probe": v395_pre.get("container_probe"),
+            "organ103_bionet": bio_ignition,
             "conversational_register": register_info,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
@@ -816,6 +829,40 @@ class ChatOrchestratorMixin:
         }
         telemetry["turn_history"] = self.turn_history[-40:]
         yield ("meta", telemetry)
+        if bio_ignition and bio_ignition.get("quorum_state") != "REST":
+            yield ("bionet_ignition", bio_ignition)
+
+        # v74.0 Organ 103 Pre-Cortex Quorum Scout: on high-confidence GLOBAL_IGNITION frontier science prompts
+        # where the user named NO organ, automatically run the read-only primary scout before Qwen4 generates!
+        turn_reflex_arcs: list[dict[str, Any]] = []
+        turn_failed_organs: list[str] = []
+        if organ_res is None and hasattr(self, "organ103_bionet") and bio_ignition.get("quorum_state") == "GLOBAL_IGNITION":
+            scout_plan = self.organ103_bionet.plan_pre_cortex_scout(user_message, bio_ignition)
+            if scout_plan is not None:
+                t_sc = time.perf_counter()
+                scout_res = self._dispatch_native_organ_call(scout_plan["organ"], scout_plan["payload"])
+                sc_ms = round((time.perf_counter() - t_sc) * 1000.0, 2)
+                if isinstance(scout_res, dict) and scout_res.get("verifier_status") == "EXACT_VERIFIED":
+                    organ_res = scout_res
+                    epistemic_badge = "VERIFIED"
+                    turn_entry["organ"] = scout_res["organ"]
+                    turn_entry["organ_fired"] = True
+                    turn_entry["epistemic_badge"] = "VERIFIED"
+                    sc_arc = {
+                        "src_organ": "Organ103_BioNetwork",
+                        "dst_organ": scout_res["organ"],
+                        "cytokine": scout_plan["cytokine"],
+                        "rationale": scout_plan["rationale"],
+                        "depth": 1,
+                        "verifier_status": scout_res["verifier_status"],
+                        "exact_value": str(scout_res.get("exact_value") or "")[:180],
+                        "elapsed_ms": sc_ms,
+                        "sha12": hashlib.sha256(f"scout:{scout_res['organ']}:{scout_res.get('exact_value', '')}".encode("utf-8")).hexdigest()[:12],
+                    }
+                    turn_reflex_arcs.append(sc_arc)
+                    if hasattr(self, "turn_blackboard"):
+                        self.turn_blackboard.record_reflex_arc(sc_arc)
+                    yield ("bionet_reflex", sc_arc)
 
         if organ_res is not None and organ_res.get("verifier_status") == "STREAMING":
             for _ev_k, _ev_p in self.imagine_studio.stream_chat_organ(organ_res["streaming_req"], session_id=str(getattr(self, "_active_session_id", "default"))):
@@ -840,10 +887,14 @@ class ChatOrchestratorMixin:
                 "Organ86_MaterialsLab",
                 "Organ87_VectorStudio",
                 "Organ88_NeuroLab",
+                "Organ89_InverseDesignLab",
+                "Organ97_ForensicPeerReviewer",
+                "Organ102_FormalProofKernel",
             )
         ):
+            hop0_cytokines = self.organ103_bionet.extract_cytokines(organ_res, user_message=user_message) if hasattr(self, "organ103_bionet") else []
             if hasattr(self, "turn_blackboard"):
-                self.turn_blackboard.ingest_organ_result(organ_res, hop=0)
+                self.turn_blackboard.ingest_organ_result(organ_res, hop=0, cytokines=hop0_cytokines)
             yield ("organ_result", {
                 "hop": 0,
                 "organ": organ_res["organ"],
@@ -861,6 +912,44 @@ class ChatOrchestratorMixin:
                 "sleep_harvest_count": len(self.sleep_harvest),
                 "sleep_harvest": self.sleep_harvest[-20:],
             })
+            # v74.0 Autonomic Read-Only Reflex Cascade after Hop 0 (bounded <= 250 ms CPU, max_depth=2)
+            hop0_reflex_receipts: list[dict[str, Any]] = []
+            if hasattr(self, "organ103_bionet") and hop0_cytokines:
+                _arcs0 = self.organ103_bionet.execute_reflex_cascade(
+                    str(organ_res.get("organ") or ""),
+                    organ_res,
+                    self._dispatch_native_organ_call,
+                    user_message=user_message,
+                    already_executed={str(organ_res.get("organ") or "")},
+                )
+                for _arc in _arcs0:
+                    _child = _arc.get("receipt") or {}
+                    _arc_pub = {k: v for k, v in _arc.items() if k != "receipt"}
+                    turn_reflex_arcs.append(_arc_pub)
+                    if hasattr(self, "turn_blackboard"):
+                        self.turn_blackboard.record_reflex_arc(_arc_pub)
+                        self.turn_blackboard.ingest_organ_result(_child, hop=0, cytokines=self.organ103_bionet.extract_cytokines(_child, user_message=user_message))
+                    yield ("bionet_reflex", _arc_pub)
+                    if _child.get("verifier_status") == "EXACT_VERIFIED":
+                        hop0_reflex_receipts.append(_child)
+                        yield ("organ_result", {
+                            "hop": 0,
+                            "organ": _child["organ"],
+                            "epistemic_badge": "VERIFIED",
+                            "verifier_status": _child["verifier_status"],
+                            "exact_value": _child["exact_value"],
+                            "summary": _child["summary"],
+                            "autonomic_reflex": True,
+                            "reflex_src": _arc_pub["src_organ"],
+                            "reflex_cytokine": _arc_pub["cytokine"],
+                            "visual": _child.get("visual"),
+                            "dag_hops": self.hop_counter,
+                            "dag_root": self.dag.summary()["root_hash"],
+                            "dag_valid": self.dag.verify_merkle_chain(),
+                            "dag_log": self.dag_log[-30:],
+                        })
+        else:
+            hop0_reflex_receipts = []
 
         if verdict.abstain and organ_res and organ_res["verifier_status"] == "UNSAT":
             reply = (
@@ -1080,11 +1169,16 @@ class ChatOrchestratorMixin:
             instinct_p_organ=float(instinct_res.get("p_needs_organ", 0.0)),
             sheaf_escalate=bool(l38_act.get("escalate_verification_schemas", False)),
             prev_assistant_text=prev_assistant_text,
+            bio_ignition=bio_ignition,
             max_tools=6,
         )
         self.cognitive_bus.last_route_stats = {k: v for k, v in diet_res.items() if k != "schema_block"}
-        if diet_res.get("schema_block") and organ_res is None:
+        if diet_res.get("schema_block") and (organ_res is None or bio_ignition.get("quorum_state") == "GLOBAL_IGNITION"):
             parts.append(str(diet_res["schema_block"]))
+        if hasattr(self, "organ103_bionet") and bio_ignition:
+            bio_brief = self.organ103_bionet.format_prompt_briefing(bio_ignition)
+            if bio_brief:
+                parts.append(bio_brief)
         if o64_pred.get("pre_arm_organ61_boundary"):
             parts.append(
                 "[ORGAN 64 PRE-ARM: STRICT CITATION & DATA-BIAS BOUNDARY]: "
@@ -1155,6 +1249,10 @@ class ChatOrchestratorMixin:
         turn_receipts_raw: list[dict[str, Any]] = []
         if organ_res is not None:
             turn_receipts_raw.append(organ_res)
+        for _hr0 in hop0_reflex_receipts:
+            turn_receipts_raw.append(_hr0)
+            if _hr0.get("verifier_status") == "EXACT_VERIFIED":
+                executed_organs_turn.add(str(_hr0.get("organ") or ""))
         if organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
             executed_organs_turn.add(str(organ_res.get("organ") or ""))
             _ia0 = organ_res.get("imagine_asset")
@@ -1188,10 +1286,16 @@ class ChatOrchestratorMixin:
                 if missing_hop0
                 else ""
             )
-            bb0_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and self.turn_blackboard.turn_slots else ""
+            bb0_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and (self.turn_blackboard.turn_slots or self.turn_blackboard.reflex_arcs) else ""
+            hop0_reflex_block = ""
+            if hop0_reflex_receipts:
+                hop0_reflex_block = "\n" + "\n".join(
+                    f"[BIO-NET AUTONOMIC REFLEX RECEIPT ({hr.get('reflex_src', 'BioNet')}--[{hr.get('reflex_cytokine', 'REFLEX')}]-->{hr['organ']} | {hr['verifier_status']})]: {hr['summary'][:620]}"
+                    for hr in hop0_reflex_receipts
+                )
             parts.append(
                 f"[VERIFIED COPROCESSOR RECEIPT ({organ_res['organ']} | {organ_res['verifier_status']})]: "
-                f"{organ_res['summary']}{dedup_note}{pending_hop0}{bb0_line}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
+                f"{organ_res['summary']}{hop0_reflex_block}{dedup_note}{pending_hop0}{bb0_line}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
             )
         msgs.append({"role": "user", "content": "\n\n".join(parts)})
 
@@ -1815,6 +1919,50 @@ class ChatOrchestratorMixin:
                 for _ba_d in (dyn_res.get("batch_assets") or []):
                     if isinstance(_ba_d, dict) and isinstance(_ba_d.get("organ70_sight"), dict) and _ba_d["organ70_sight"].get("ok"):
                         executed_organs_turn.add("Organ70_SymbioteSight")
+            elif dyn_res.get("verifier_status") == "EXEC_FAIL":
+                turn_failed_organs.append(str(dyn_res.get("organ") or org_name))
+
+            # v74.0 Organ 103 Post-Hop Autonomic Cytokine Extraction & Bounded Read-Only Reflex Cascade
+            hop_cytokines = self.organ103_bionet.extract_cytokines(dyn_res, user_message=user_message) if hasattr(self, "organ103_bionet") else []
+            hop_reflex_summaries: list[str] = []
+            if hasattr(self, "organ103_bionet") and hop_cytokines:
+                _arcs_h = self.organ103_bionet.execute_reflex_cascade(
+                    str(dyn_res.get("organ") or org_name),
+                    dyn_res,
+                    self._dispatch_native_organ_call,
+                    user_message=user_message,
+                    already_executed=set(executed_organs_turn) | {str(dyn_res.get("organ") or org_name)},
+                )
+                for _arc in _arcs_h:
+                    _child = _arc.get("receipt") or {}
+                    _arc_pub = {k: v for k, v in _arc.items() if k != "receipt"}
+                    turn_reflex_arcs.append(_arc_pub)
+                    if hasattr(self, "turn_blackboard"):
+                        self.turn_blackboard.record_reflex_arc(_arc_pub)
+                        self.turn_blackboard.ingest_organ_result(_child, hop=hop_i + 1, cytokines=self.organ103_bionet.extract_cytokines(_child, user_message=user_message))
+                    yield ("bionet_reflex", _arc_pub)
+                    if _child.get("verifier_status") == "EXACT_VERIFIED":
+                        turn_receipts_raw.append(_child)
+                        executed_organs_turn.add(str(_child.get("organ") or ""))
+                        hop_reflex_summaries.append(
+                            f"[BIO-NET AUTONOMIC REFLEX {_arc_pub['src_organ']}--[{_arc_pub['cytokine']}]-->{_child['organ']} ({_arc_pub['elapsed_ms']}ms)]: {_child['summary'][:520]}"
+                        )
+                        yield ("organ_result", {
+                            "hop": hop_i + 1,
+                            "organ": _child["organ"],
+                            "epistemic_badge": "VERIFIED",
+                            "verifier_status": _child["verifier_status"],
+                            "exact_value": _child["exact_value"],
+                            "summary": _child["summary"],
+                            "autonomic_reflex": True,
+                            "reflex_src": _arc_pub["src_organ"],
+                            "reflex_cytokine": _arc_pub["cytokine"],
+                            "visual": _child.get("visual"),
+                            "dag_hops": self.hop_counter,
+                            "dag_root": self.dag.summary()["root_hash"],
+                            "dag_valid": self.dag.verify_merkle_chain(),
+                            "dag_log": self.dag_log[-30:],
+                        })
             hop_pre_prose = "".join(reply_acc_parts[hop_reply_start:]).strip()
             if hop_pre_prose:
                 cur_msgs.append({"role": "assistant", "content": f'{hop_pre_prose[:1200]}\n<organ_call name="{org_name}">{org_payload}</organ_call>'})
@@ -1851,9 +1999,16 @@ class ChatOrchestratorMixin:
                 if failed_org == "Organ16_PythonExec":
                     next_hint = (
                         f"ORGAN EXEC_FAIL RECOVERY ({rem_hops} hops left): Exact failure reason -> {err_echo}. "
-                        "Fix that exact error and emit ONE clean `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` using pure Python stdlib "
-                        "(math, fractions, decimal, json; no sympy; preloaded helpers: det_exact, is_prime, factorint, gcd) with explicit int() casts where needed. "
+                        "Fix that exact line and emit ONE clean `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` containing RAW Python code "
+                        "(NO markdown ``` fences and NO JSON wrapper; whitelisted pure-CPU libraries: math, fractions, decimal, json, numpy, scipy, sympy, mpmath, networkx, z3; "
+                        "preloaded helpers: det_exact, is_prime, factorint, gcd_exact) and print() the exact numerical results clearly. "
                         "NEVER fabricate unverified arithmetic tables, prime factorizations, or ratios from weight memory!"
+                    )
+                elif "NO_PRESET_MATCH_NEEDS_PYTHON" in hop_cytokines:
+                    next_hint = (
+                        f"BIO-NET REFLEX ESCALATION ({rem_hops} hops left): `{failed_org}` honestly reported no fixed preset for this custom physics/quantum calculation -> {err_echo}. "
+                        "IMMEDIATELY pivot to `<organ_call name=\"Organ16_PythonExec\">...</organ_call>` using RAW Python code with numpy/scipy/mpmath/math and print() the exact numerical result (ZERO prose before the tag!). "
+                        "NEVER fabricate unverified numerical results!"
                     )
                 else:
                     next_hint = (
@@ -1891,12 +2046,13 @@ class ChatOrchestratorMixin:
             yield ("foresight_pulse", ckpt_hop)
             # Sanitize untrusted workspace/organ summaries through Organ 47 before re-injecting into LLM context
             if hasattr(self, "turn_blackboard"):
-                self.turn_blackboard.ingest_organ_result(dyn_res, hop=hop_i + 1)
-            bb_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and self.turn_blackboard.turn_slots else ""
+                self.turn_blackboard.ingest_organ_result(dyn_res, hop=hop_i + 1, cytokines=hop_cytokines)
+            bb_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and (self.turn_blackboard.turn_slots or self.turn_blackboard.reflex_arcs) else ""
+            reflex_block = ("\n" + "\n".join(hop_reflex_summaries)) if hop_reflex_summaries else ""
             safe_summary = ProactiveInputInjectionGuard.scan(dyn_res["summary"], source="organ_output")["sanitized_text"]
             cur_msgs.append({
                 "role": "user",
-                "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{repair_note}{bb_line}\n{next_hint}",
+                "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{reflex_block}{repair_note}{bb_line}\n{next_hint}",
             })
 
         # Pillar 2 (v31.0 + v36.0 + v37.0 + v55.1): Silent Claim-Level Prose Verifier (incl. Check #10 Unexecuted-Organ Guard!)
@@ -2197,6 +2353,22 @@ class ChatOrchestratorMixin:
                 )
             except Exception:
                 pass
+        bionet_plasticity: dict[str, Any] = {}
+        if hasattr(self, "organ103_bionet") and (executed_organs_turn or turn_failed_organs or turn_reflex_arcs):
+            try:
+                ver_order = [
+                    str(r.get("organ") or "")
+                    for r in turn_receipts_raw
+                    if str(r.get("verifier_status", "")).upper() == "EXACT_VERIFIED"
+                ]
+                bionet_plasticity = self.organ103_bionet.update_hebbian_plasticity(
+                    verified_organs=ver_order,
+                    failed_organs=turn_failed_organs,
+                    reflex_arcs=turn_reflex_arcs,
+                    claim_contradictions=int(claim_audit.get("contradiction_count", 0)),
+                )
+            except Exception:
+                bionet_plasticity = {}
         if v395_post.get("modulation_addendum"):
             yield ("token", {"text": v395_post["modulation_addendum"]})
         yield ("done", {
@@ -2213,6 +2385,9 @@ class ChatOrchestratorMixin:
             "cortex_mri": self.organ50_mri.last_mri,
             "cymatics": cym_post,
             "sheaf": sheaf_res,
+            "organ103_bionet": self.organ103_bionet.snapshot() if hasattr(self, "organ103_bionet") else {},
+            "bionet_plasticity": bionet_plasticity,
+            "bionet_reflex_arcs": turn_reflex_arcs,
             "self_model": self.organ52_self_model.snapshot(),
             "episodic_memory": self.organ53_episodic.summary(),
             "episodic_recorded": ep_recorded,

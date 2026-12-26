@@ -9,6 +9,10 @@ from typing import Any
 
 from symbioteos.core.law33_unknown_shift_conformal_cas import EXACT_CAS_PRELUDE
 from symbioteos.core.log_odds_fusion import compute_acute_drift_metrics
+from symbioteos.core.ncpu_coprocessor import (
+    adjust_prelude_error_line,
+    normalize_organ16_script,
+)
 from symbioteos.core.organ18_metacognition import SelfCapabilityEntry
 from symbioteos.core.organ49_typed_composition import adapt_live_arg_expr
 from symbioteos.core.organ_genesis import (
@@ -507,9 +511,15 @@ class OrganDispatcherMixin:
         if hasattr(self, "organ_lifecycle"):
             self.organ_lifecycle.wake_on_demand(name_clean, reason="native_dispatch")
         if low in ("organ16", "organ16_pythonexec", "python", "organ16_py"):
-            script = body
-            if "\n" not in script and not script.startswith(("def ", "for ", "if ", "import ", "print(", "from ")):
-                script = f"print(repr({script}))\n"
+            script = normalize_organ16_script(body)
+            if not script:
+                return {
+                    "organ": "Organ16_PythonExec",
+                    "verifier_status": "EXEC_FAIL",
+                    "exact_value": "EMPTY_SCRIPT",
+                    "summary": "Organ 16 sandbox received an empty Python script.",
+                }
+            prelude_lines = EXACT_CAS_PRELUDE.count("\n") + 1
             full_script = EXACT_CAS_PRELUDE + "\n" + script
             res = self.org16.execute_script(full_script)
             if res.get("ok"):
@@ -527,16 +537,22 @@ class OrganDispatcherMixin:
                     truncated = True
                 else:
                     val = raw_out
-                self._record_dag_hop("Organ16_PythonExec", body[:68], f"EXACT:{val[:72]}")
+                self._record_dag_hop("Organ16_PythonExec", script[:68], f"EXACT:{val[:72]}")
                 self.sleep_harvest.append({"organ": "Organ16_PythonExec", "result": val[:60], "sha": self.dag.summary()["root_hash"][:12]})
                 return {
                     "organ": "Organ16_PythonExec",
                     "verifier_status": "EXACT_VERIFIED",
                     "exact_value": val,
                     "stdout_truncated": truncated,
-                    "summary": f"AST-audited Organ 16 sandbox executed safely and returned: {val}",
+                    "summary": f"AST-audited Organ 16 sandbox executed safely and returned stdout:\n{val}",
                 }
-            return {"organ": "Organ16_PythonExec", "verifier_status": "EXEC_FAIL", "exact_value": "EXEC_FAIL", "summary": f"Organ 16 sandbox failed: {res.get('error', 'error')}"}
+            adj_err = adjust_prelude_error_line(str(res.get("error", "error")), script, prelude_lines)
+            return {
+                "organ": "Organ16_PythonExec",
+                "verifier_status": "EXEC_FAIL",
+                "exact_value": "EXEC_FAIL",
+                "summary": f"Organ 16 sandbox failed: {adj_err}",
+            }
 
         if low in ("organ17", "organ17_sat_csp", "sat", "csp"):
             try:
@@ -1145,6 +1161,11 @@ class OrganDispatcherMixin:
             except Exception as e:
                 return {"organ": "Organ102_FormalProofKernel", "verifier_status": "EXEC_FAIL", "exact_value": "FORMAL_ERR", "summary": f"Organ 102 formal proof error: {e}"}
 
+        if low in ("organ103", "organ103_bionetwork", "bionet", "bio_network", "synergy_graph"):
+            rcpt = self.organ103_bionet.execute(body)
+            self._record_dag_hop("Organ103_BioNetwork", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
+
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
                 rcpt = self.organ62_lab.render_organ_receipt()
@@ -1479,6 +1500,8 @@ class OrganDispatcherMixin:
                 from symbioteos.core.science_vault_seed import seed_science_vault_into_rag
                 self.xdna2_npu.ensure_aie2p_dpu_kernel()
                 self.xdna2_npu.ensure_bge_embedder(use_npu_vaip=False)
+                if hasattr(self, "organ103_bionet"):
+                    self.organ103_bionet.bind_npu_embedder(self.xdna2_npu.embed_texts)
                 if len(self.organ65_rag.chunks) < 400:
                     self.organ65_rag.index_workspace(max_files=140, max_chunks_total=1100, chunks_per_file=16)
                 seed_science_vault_into_rag(self.organ65_rag)
@@ -1656,7 +1679,7 @@ class OrganDispatcherMixin:
             return ""
 
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v73.0 (DO NOT misnumber organs or conflate benchmarks): "
+            " | VERIFIED_SELF_MANIFEST_v74.0 (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "
@@ -1704,6 +1727,7 @@ class OrganDispatcherMixin:
             "O100=Organ100_SpatialCADLab (parametric 3D mesh generator exporting .STL & .OBJ with Euler chi/watertight verification + isometric SVG, 0 MB VRAM), "
             "O101=Organ101_AnalogicalIsomorphism (8-domain structural isomorphism & falsifiable hypothesis transfer engine with explicit breakdown boundaries, 0 MB VRAM), "
             "O102=Organ102_FormalProofKernel (Z3 SMT machine-checked theorem prover, modular arithmetic & security-invariant verifier with SHA-256 formal proof certificates, 0 MB VRAM), "
+            "O103=Organ103_BioNetwork (Bio-Autonomic Cross-Organ Network: 384-d XDNA 2 NPU Hill-equation receptor binding, Basal Ganglia lateral inhibition, 3-state Quorum Sensing ignition, bounded read-only cytokine reflex arcs, and persistent Hebbian/Physarum synergy plasticity W_syn, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )
@@ -1785,7 +1809,7 @@ class OrganDispatcherMixin:
             hops = int(getattr(self, "hop_counter", 0))
             rag_c = len(getattr(getattr(self, "organ65_rag", None), "chunks", []) or [])
             return (
-                f"[GUARD v73.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
+                f"[GUARD v74.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
                 f"Sheaf=HARMONIC(H0={h1.get('h0_consensus', 1.0)}, E={ep}, W={sw}) | Wire=CALM | "
                 f"Merkle={hops}hops | RAG={rag_c}c | Respond warmly in plain human language; only discuss telemetry if asked.]"
             )

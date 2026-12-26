@@ -42,6 +42,7 @@ class BlackboardSlot:
     exact_value: str
     fields: dict[str, Any] = field(default_factory=dict)
     visual_cue: str = ""
+    cytokines: list[str] = field(default_factory=list)
     ts: float = field(default_factory=time.time)
 
     def to_dict(self) -> dict[str, Any]:
@@ -55,6 +56,7 @@ class BlackboardSlot:
             "exact_value": self.exact_value[:160],
             "fields": self.fields,
             "visual_cue": self.visual_cue[:220],
+            "cytokines": list(self.cytokines[:6]),
             "ts": round(self.ts, 2),
         }
 
@@ -66,6 +68,8 @@ class TypedTurnBlackboard:
         self.active_turn_id: int = 0
         self.turn_slots: dict[str, BlackboardSlot] = {}
         self.session_slots: dict[str, BlackboardSlot] = {}
+        self.turn_cytokines: list[str] = []
+        self.reflex_arcs: list[dict[str, Any]] = []
         self.history: deque[dict[str, Any]] = deque(maxlen=max(8, int(max_history)))
         self.writes_total: int = 0
         self.visual_enrichments_total: int = 0
@@ -73,6 +77,23 @@ class TypedTurnBlackboard:
     def begin_turn(self, turn_id: int) -> None:
         self.active_turn_id = int(turn_id)
         self.turn_slots.clear()
+        self.turn_cytokines.clear()
+        self.reflex_arcs.clear()
+
+    def record_reflex_arc(self, arc: dict[str, Any]) -> None:
+        if not isinstance(arc, dict):
+            return
+        self.reflex_arcs.append({
+            "src_organ": str(arc.get("src_organ") or ""),
+            "dst_organ": str(arc.get("dst_organ") or ""),
+            "cytokine": str(arc.get("cytokine") or ""),
+            "verifier_status": str(arc.get("verifier_status") or ""),
+            "exact_value": str(arc.get("exact_value") or "")[:140],
+            "elapsed_ms": float(arc.get("elapsed_ms") or 0.0),
+            "sha12": str(arc.get("sha12") or ""),
+        })
+        if len(self.reflex_arcs) > 16:
+            self.reflex_arcs = self.reflex_arcs[-16:]
 
     @staticmethod
     def _classify_slot(organ_name: str, organ_res: dict[str, Any]) -> str:
@@ -192,9 +213,14 @@ class TypedTurnBlackboard:
         *,
         hop: int = 0,
         turn_id: int | None = None,
+        cytokines: list[str] | None = None,
     ) -> BlackboardSlot | None:
         if not isinstance(organ_res, dict):
             return None
+        cy_list = [str(c) for c in (cytokines or []) if c]
+        for cy in cy_list:
+            if cy not in self.turn_cytokines:
+                self.turn_cytokines.append(cy)
         vstat = str(organ_res.get("verifier_status") or "NONE").upper()
         if vstat not in ("EXACT_VERIFIED", "AMBIGUOUS", "UNSAT"):
             return None
@@ -215,6 +241,7 @@ class TypedTurnBlackboard:
             exact_value=ev[:180],
             fields=fields,
             visual_cue=cue,
+            cytokines=cy_list,
         )
         self.turn_slots[slot_kind] = slot
         self.session_slots[slot_kind] = slot
@@ -222,16 +249,22 @@ class TypedTurnBlackboard:
         self.writes_total += 1
         return slot
 
-    def format_hop_context(self, *, max_chars: int = 640) -> str:
-        """Compact typed summary of verified turn-blackboard slots for downstream hops."""
-        if not self.turn_slots:
+    def format_hop_context(self, *, max_chars: int = 760) -> str:
+        """Compact typed summary of verified turn-blackboard slots and active Bio-Network reflex arcs."""
+        if not self.turn_slots and not self.reflex_arcs:
             return ""
         parts: list[str] = []
         for kind, slot in self.turn_slots.items():
             f_str = json.dumps(slot.fields, default=str)
-            if len(f_str) > 260:
-                f_str = f_str[:257] + "..."
+            if len(f_str) > 240:
+                f_str = f_str[:237] + "..."
             parts.append(f"{kind}({slot.organ}#h{slot.hop}, sha={slot.sha12}): {f_str}")
+        if self.reflex_arcs:
+            arc_txt = "; ".join(
+                f"{a['src_organ']}--[{a['cytokine']}]-->{a['dst_organ']}({a['verifier_status']}: {a['exact_value'][:80]})"
+                for a in self.reflex_arcs[-4:]
+            )
+            parts.append(f"bio_reflex_arcs: {arc_txt}")
         joined = " | ".join(parts)
         if len(joined) > max_chars:
             joined = joined[: max_chars - 3] + "..."
@@ -328,6 +361,8 @@ class TypedTurnBlackboard:
             "visual_enrichments_total": self.visual_enrichments_total,
             "turn_slots": {k: v.to_dict() for k, v in self.turn_slots.items()},
             "session_slots": {k: v.to_dict() for k, v in self.session_slots.items()},
+            "turn_cytokines": list(self.turn_cytokines),
+            "reflex_arcs": list(self.reflex_arcs),
             "recent_writes": list(self.history)[-8:],
             "gpu_vram_mb": 0.0,
         }

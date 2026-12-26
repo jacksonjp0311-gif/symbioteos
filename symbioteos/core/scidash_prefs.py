@@ -19,6 +19,8 @@ from typing import Any
 
 ALLOWED_API_PROBE_ENDPOINTS: tuple[str, ...] = (
     "/api/organ102/prove",
+    "/api/bionet",
+    "/api/bionet/probe",
     "/api/security/fortress",
     "/api/titans/recall",
     "/api/cortex/sleep_gate",
@@ -102,6 +104,19 @@ BUILTIN_CUSTOM_FUNCTIONS: list[dict[str, Any]] = [
         "api_method": "POST",
         "api_payload": {"action": "prove_pythagorean_coherence"},
         "description": "Formally prove orthogonal multi-night sleep obeys Pythagorean kappa_T <= 2.2 via Z3 SMT.",
+        "builtin": True,
+    },
+    {
+        "id": "fn_bionet_scan",
+        "title": "Bio-Net Matrix",
+        "category": "System",
+        "color": "#00ff9d",
+        "kind": "api_probe",
+        "mode": "fast",
+        "api_endpoint": "/api/bionet",
+        "api_method": "GET",
+        "api_payload": {},
+        "description": "Inspect Organ 103 Bio-Autonomic receptor bank, Quorum Ignition state, reflex arcs, and Hebbian synergy weights W_syn.",
         "builtin": True,
     },
     {

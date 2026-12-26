@@ -650,8 +650,27 @@ class Organ75QuantumLab:
                 action = "orbital"
             elif any(k in low for k in ("ising", "hamiltonian", "ground state", "spin chain")):
                 action = "ising"
-            else:
+            elif (
+                req.get("gates")
+                or req.get("preset")
+                or any(k in low for k in ("bell", "chsh", "ghz", "qubit", "circuit", "entangl", "gate", "hadamard", "cnot", "bloch", "fidelity", "purity", "density matrix", "superposition"))
+            ):
                 action = "circuit"
+            else:
+                err = (
+                    "No matching Organ75_QuantumLab preset for this query. "
+                    "Valid actions: ['circuit', 'lindblad', 'ising', 'schrodinger_1d', 'tunneling', 'orbital']. "
+                    "Do NOT substitute a Bell circuit; use Organ16_PythonExec (numpy/scipy/mpmath) "
+                    "for custom quantum spectra, random matrices (GUE), Riemann zeta zeros, or collapse timescales."
+                )
+                return {
+                    "organ": "Organ75_QuantumLab",
+                    "verifier_status": "EXEC_FAIL",
+                    "exact_value": err[:160],
+                    "summary": f"Organ 75 QuantumLab honest preset guard: {err}",
+                    "reflex_cytokine": "NO_PRESET_MATCH_NEEDS_PYTHON",
+                    "quantum_result": {"ok": False, "error": err},
+                }
 
         if action in ("schrodinger_1d", "schrodinger", "double_well"):
             res = self.solve_schrodinger_1d(
@@ -736,6 +755,7 @@ class Organ75QuantumLab:
                 "verifier_status": "EXEC_FAIL",
                 "exact_value": err[:160],
                 "summary": f"Organ 75 QuantumLab contract rejection: {err}",
+                "reflex_cytokine": "NO_PRESET_MATCH_NEEDS_PYTHON",
                 "quantum_result": {"ok": False, "error": err},
             }
 

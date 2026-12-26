@@ -123,6 +123,43 @@ class TestV72AlienwareUIAnd10GateZ3(unittest.TestCase):
         self.assertIn("mountAlienBackdrop", sc_js)
         self.assertIn("renderWorkSparks", sc_js)
 
+    def test_v72_1_precision_guards_denom_scope_aliases_and_native_sensors(self) -> None:
+        from symbioteos.core.organ102_formal_proof_kernel import Organ102FormalProofKernel
+        from symbioteos.core.organ84_optics_photonics import Organ84OpticsPhotonics
+        from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+
+        # 1. Organ 102 explicit soundness proof_scope + division-by-zero hint
+        k = Organ102FormalProofKernel()
+        sec = k.prove_security_invariant()
+        self.assertIn("NOT proven by UNSAT", sec.get("proof_scope", ""))
+        dz = k.prove_inequality(variables=["L", "R"], assumptions=[], goal="(1 - L/R)^2 <= 1", domain="real")
+        self.assertEqual(dz["verdict"], "COUNTEREXAMPLE_FOUND")
+        self.assertTrue(dz["division_by_zero_artifact"])
+        self.assertIn("R > 0", dz["hint"])
+
+        # 2. Organ 84 accepts nested params and R/roc/cavity_length aliases cleanly (zero 1.0m fallback!)
+        o84 = Organ84OpticsPhotonics()
+        r_cav = o84.execute('{"action":"cavity","params":{"roc":0.40,"cavity_length":0.17,"wavelength":532}}')
+        self.assertEqual(r_cav["verifier_status"], "EXACT_VERIFIED")
+        opt = r_cav["optics_result"]
+        self.assertAlmostEqual(opt["inputs_used"]["r1_m"], 0.40, places=4)
+        self.assertAlmostEqual(opt["inputs_used"]["length_m"], 0.17, places=4)
+        self.assertNotIn("defaults_used", opt)
+
+        # 3. Silent Claim Audit exempts always-on native sensors (Organ 18/46/64/66) from false positives
+        pcv = ProseClaimVerifier()
+        aud = pcv.audit_prose(
+            "Organ 18 verified GREEN with Organ 46 sheaf consensus and Organ 64 CALM.",
+            executed_organs=[],
+        )
+        self.assertEqual(aud["contradiction_count"], 0)
+        # Still catches genuinely unexecuted tool organs like Organ 89!
+        aud2 = pcv.audit_prose(
+            "Verified by Organ 89 InverseDesignLab: V_RF = 9942.71 V.",
+            executed_organs=[],
+        )
+        self.assertGreaterEqual(aud2["contradiction_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

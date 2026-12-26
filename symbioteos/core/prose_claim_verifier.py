@@ -865,10 +865,13 @@ class ProseClaimVerifier:
                 re.compile(r"\bOrgan[\s_]?(\d{2,3})(?!\d)(?:_[A-Za-z0-9_]+)?(?:\s*\([^)\n]{0,40}\))?\s+(?:verified|confirmed|computed|returned|sealed|proved|calculated|simulated)\b", re.I),
                 re.compile(r"(?:^|\n)\s*(?:#{1,4}\s*|\d+\.\s*)?[^\n]{0,75}\((?:[^)\n]{0,30})?Organ[\s_]?(\d{2,3})(?!\d)(?:[_\s,][^)\n]{0,45})?\)", re.I),
             )
+            # v72.1: Always-on per-turn native sensing organs execute automatically on every turn
+            # (never emit false-positive unexecuted-organ warnings when prose reads live sensing telemetry!)
+            native_sensing_nums = {18, 43, 44, 46, 48, 52, 53, 54, 55, 57, 59, 60, 63, 64, 66, 67, 68}
             for p_idx, pat_u in enumerate(claim_pats):
                 for m_u in pat_u.finditer(txt):
                     o_num = int(m_u.group(1))
-                    if o_num < 16 or o_num > 105 or o_num in exec_nums or o_num in unexec_flagged:
+                    if o_num < 16 or o_num > 105 or o_num in exec_nums or o_num in native_sensing_nums or o_num in unexec_flagged:
                         continue
                     s_pos, e_pos = m_u.start(), m_u.end()
                     win_local = txt[max(0, s_pos - 70): min(len(txt), e_pos + 70)]

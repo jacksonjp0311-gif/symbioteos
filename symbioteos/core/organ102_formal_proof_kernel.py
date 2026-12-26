@@ -174,6 +174,14 @@ class Organ102FormalProofKernel:
 
         s = z3.Solver()
         s.set("timeout", self.timeout_ms)
+        denom_vars: set[str] = set()
+        for expr_raw in [*assumptions, goal]:
+            t_ast = ast.parse(_normalize_math_expr(str(expr_raw)), mode="eval")
+            for sub in ast.walk(t_ast):
+                if isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.Div):
+                    for dn in ast.walk(sub.right):
+                        if isinstance(dn, ast.Name) and dn.id in env:
+                            denom_vars.add(dn.id)
         for a_expr in assumptions:
             s.add(_ast_to_z3(ast.parse(_normalize_math_expr(str(a_expr)), mode="eval"), env))
         goal_z3 = _ast_to_z3(ast.parse(_normalize_math_expr(str(goal)), mode="eval"), env)
@@ -183,6 +191,8 @@ class Organ102FormalProofKernel:
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         self.proofs_completed += 1
 
+        div_zero_artifact = False
+        hint = ""
         if res == z3.unsat:
             self.theorems_proven += 1
             verdict = "PROVEN_UNSAT"
@@ -192,6 +202,13 @@ class Organ102FormalProofKernel:
             verdict = "COUNTEREXAMPLE_FOUND"
             m = s.model()
             counterexample = {k: str(m.evaluate(var, model_completion=True)) for k, var in env.items()}
+            zero_denoms = sorted(dv for dv in denom_vars if counterexample.get(dv) in ("0", "0.0", "0/1"))
+            if zero_denoms:
+                div_zero_artifact = True
+                hint = (
+                    f"Division-by-zero artifact on denominator variable(s) {', '.join(zero_denoms)}; "
+                    f"add explicit assumption(s) such as {' and '.join(f'{dv} > 0' for dv in zero_denoms)}."
+                )
         else:
             verdict = "UNKNOWN_TIMEOUT"
             counterexample = {}
@@ -207,6 +224,8 @@ class Organ102FormalProofKernel:
             "verdict": verdict,
             "proven": verdict == "PROVEN_UNSAT",
             "counterexample": counterexample,
+            "division_by_zero_artifact": div_zero_artifact,
+            "hint": hint,
             "elapsed_ms": elapsed_ms,
         })
 
@@ -396,6 +415,11 @@ class Organ102FormalProofKernel:
             "proven": proven,
             "invariants_checked": 10,
             "invariants_list": invariants_list,
+            "proof_scope": (
+                "Soundness proof only: guarantees zero unsafe or human-unapproved promotions under the modeled "
+                "10-invariant predicate. False-positive rate on clean sleep packs is an empirical calibration "
+                "property and is NOT proven by UNSAT."
+            ),
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         })
 

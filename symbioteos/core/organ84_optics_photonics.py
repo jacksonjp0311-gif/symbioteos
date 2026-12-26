@@ -130,9 +130,20 @@ class Organ84OpticsPhotonics:
         is_cavity = action in ("cavity", "abcd", "abcd_cavity", "abcd_cavity_stability", "cavity_stability", "resonator", "gaussian_beam") or any(k in action for k in ("cavity", "abcd", "resonator"))
         is_laser = action in ("laser_diffraction", "diffraction", "laser", "fraunhofer", "fluence", "blackbody", "wien") or any(k in action for k in ("diffraction", "laser", "fraunhofer", "fluence", "wien", "blackbody"))
         if is_cavity:
-            # v64.1: Honor symmetric R/roc_m keys and parse explicit R, L, lambda from raw text!
-            r_sym = req.get("R", req.get("r", req.get("r_m", req.get("roc_m"))))
-            m_r_txt = re.search(r"\bR(?:1\s*=\s*R2)?\s*=\s*(\d+(?:\.\d+)?)\s*(cm|mm|m)\b", txt, re.I)
+            # v64.1 + v72.1: Flatten nested params dict & normalize case-insensitive R/roc/R1/R2/L/lambda aliases
+            flat: dict[str, Any] = {}
+            for src_d in (req, req.get("params") if isinstance(req.get("params"), dict) else {}, req.get("args") if isinstance(req.get("args"), dict) else {}):
+                for fk, fv in src_d.items():
+                    if fv is not None:
+                        flat[str(fk).strip().lower()] = fv
+            def _pick(*keys: str):
+                for k in keys:
+                    if k in flat and flat[k] is not None:
+                        return flat[k]
+                return None
+
+            r_sym = _pick("r", "r_m", "roc", "roc_m", "mirror_roc", "mirror_roc_m", "mirror_radius", "mirror_radius_m", "radius_m", "radius")
+            m_r_txt = re.search(r"\b(?:R(?:1\s*=\s*R2)?|ROC)\s*=\s*(\d+(?:\.\d+)?)\s*(cm|mm|m)\b", txt, re.I)
             m_l_txt = re.search(r"\bL\s*=\s*(\d+(?:\.\d+)?)\s*(cm|mm|m)\b", txt, re.I)
             m_wl_txt = re.search(r"\b(\d+(?:\.\d+)?)\s*nm\b", txt, re.I)
             def _u_m(v: float, u: str) -> float:
@@ -142,10 +153,18 @@ class Organ84OpticsPhotonics:
             l_txt_val = _u_m(float(m_l_txt.group(1)), m_l_txt.group(2)) if m_l_txt else None
             wl_txt_val = float(m_wl_txt.group(1)) if m_wl_txt else None
 
-            r1_raw = req.get("r1_m", req.get("R1", req.get("r1", r_sym if r_sym is not None else r_txt_val)))
-            r2_raw = req.get("r2_m", req.get("R2", req.get("r2", r_sym if r_sym is not None else r_txt_val)))
-            l_raw = req.get("length_m", req.get("L", req.get("l", l_txt_val)))
-            wl_raw = req.get("wavelength_nm", req.get("lambda_nm", wl_txt_val))
+            r1_raw = _pick("r1_m", "r1", "roc1", "roc1_m", "mirror_r1")
+            if r1_raw is None:
+                r1_raw = r_sym if r_sym is not None else r_txt_val
+            r2_raw = _pick("r2_m", "r2", "roc2", "roc2_m", "mirror_r2")
+            if r2_raw is None:
+                r2_raw = r_sym if r_sym is not None else r_txt_val
+            l_raw = _pick("length_m", "cavity_length_m", "cavity_length", "length", "l_m", "l")
+            if l_raw is None:
+                l_raw = l_txt_val
+            wl_raw = _pick("wavelength_nm", "lambda_nm", "wavelength", "wl_nm")
+            if wl_raw is None:
+                wl_raw = wl_txt_val
 
             r1_val = float(r1_raw) if r1_raw is not None else 1.0
             r2_val = float(r2_raw) if r2_raw is not None else 1.0

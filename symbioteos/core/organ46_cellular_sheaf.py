@@ -155,9 +155,15 @@ class CellularSheafConsensusEngine:
             h_branch = 0.18
 
         # v3: Organ 44 Lookahead stalk [lookahead_open_p, pred_margin_01, dir_calm]
+        # v78.0: Benign topic transitions (wire_hijack=False and lookahead_pred_margin >= -0.02)
+        # yield gentle caution (0.62) instead of false H1_OBSTRUCTION spiral, while genuine
+        # negative-margin or hijack alerts stay sharp at 0.15!
         l_open = _clamp01(lookahead_open_p)
         l_m01 = _margin_to_01(lookahead_pred_margin)
-        l_calm = 0.15 if lookahead_dir_alert else 0.94
+        if lookahead_dir_alert:
+            l_calm = 0.15 if (wire_hijack or float(lookahead_pred_margin) < -0.02) else 0.62
+        else:
+            l_calm = 0.94
 
         # v4: Conformal WireGuard stalk [wire_calm, conformal_tail_integrity]
         # A Uniform(0,1) conformal p-value > 0.05 is 100% inside the benign 95% bulk (= 1.0 integrity);

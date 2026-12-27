@@ -989,6 +989,19 @@ class ChatOrchestratorMixin:
                             "dag_valid": self.dag.verify_merkle_chain(),
                             "dag_log": self.dag_log[-30:],
                         })
+                # v78.0 Hodge-Helmholtz Cross-Organ Conflict Arbitration after Hop-0 reflex cascade
+                if hop0_reflex_receipts and hasattr(self.organ103_bionet, "arbitrate_receipt_conflicts"):
+                    _hodge0 = self.organ103_bionet.arbitrate_receipt_conflicts(
+                        [organ_res] + hop0_reflex_receipts,
+                        self._dispatch_native_organ_call,
+                        user_message=user_message,
+                    )
+                    for _res_h in (_hodge0.get("resolutions") or []):
+                        _tie_r = _res_h.get("receipt") or {}
+                        if _tie_r.get("verifier_status") == "EXACT_VERIFIED":
+                            hop0_reflex_receipts.append(_tie_r)
+                            if hasattr(self, "turn_blackboard"):
+                                self.turn_blackboard.ingest_organ_result(_tie_r, hop=0, cytokines=["HODGE_CONFLICT_RECONCILED"])
         else:
             hop0_reflex_receipts = []
 

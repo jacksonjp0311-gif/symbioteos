@@ -96,37 +96,63 @@ class Organ97ForensicPeerReviewer:
         findings: list[dict[str, Any]] = []
         inverse_fixes: list[dict[str, Any]] = []
 
-        # 1. Neutrality + Paul Trap / m/z Contradiction + Isotope Mass Audit
-        iso_match = re.search(r"\b(1[2-9]|2|[3][12])(H|C|N|O|F|P|S)(\d*)\b", src)
+        # 1. Neutrality + Paul Trap / m/z Contradiction + Unified Organ 73 IUPAC Multi-Isotope Mass Audit (v78.0)
         mass_da: float | None = None
         iso_label = ""
-        if iso_match:
-            mass_num = int(iso_match.group(1))
-            elem = iso_match.group(2)
-            count = int(iso_match.group(3)) if iso_match.group(3) else 1
-            iso_label = f"{mass_num}{elem}{count if count > 1 else ''}"
-            unit_m = ISOTOPE_MASSES_DA.get((mass_num, elem))
-            if unit_m is not None:
-                mass_da = unit_m * count
-                mz_match = re.search(r"m\s*/\s*z\s*(?:=|of|is|~|approx\.?)?\s*(\d+(?:\.\d+)?)", low)
-                if mz_match:
-                    claimed_mz = float(mz_match.group(1))
-                    if abs(claimed_mz - mass_da) > 0.6:
-                        findings.append({
-                            "category": "CHEMISTRY_ISOTOPE",
-                            "status": "MATH_OR_UNIT_SLIP",
-                            "claim": f"{iso_label} at m/z = {claimed_mz:g}",
-                            "computed": f"Exact mass({iso_label}) = {mass_da:.6f} Da (nominal m/z = {round(mass_da)} for z=+1)",
-                            "detail": f"Claimed m/z={claimed_mz:g} contradicts {iso_label} exact isotopic mass {mass_da:.4f} Da (mismatch {abs(claimed_mz - mass_da):.2f} Da).",
-                        })
-                    else:
-                        findings.append({
-                            "category": "CHEMISTRY_ISOTOPE",
-                            "status": "VERIFIED_PHYSICS",
-                            "claim": f"{iso_label} at m/z = {claimed_mz:g}",
-                            "computed": f"Exact mass({iso_label}) = {mass_da:.6f} Da",
-                            "detail": "Isotopic mass matches claimed m/z for singly charged ion (z=+1).",
-                        })
+        try:
+            from symbioteos.core.organ73_chemlab import EXACT_NUCLIDE_MASSES, Organ73ChemLab
+            _chem73 = Organ73ChemLab()
+            for m_iso in re.finditer(
+                r"\b(?:\[\d+[A-Z][a-z]?\](?:\d+)?|\d+[A-Z][a-z]?)(?:\d*[A-Z][a-z]?)*\d*(?:[+-]\d*|\d*[+-])?",
+                src,
+            ):
+                tok = m_iso.group(0)
+                iso_r = _chem73.compute_isotope_mz(tok)
+                comp = iso_r.get("composition") if isinstance(iso_r, dict) else None
+                if not (iso_r.get("ok") and comp and float(iso_r.get("exact_neutral_mass_da") or 0.0) > 1.0):
+                    continue
+                valid_nuc = True
+                for item in comp:
+                    mc = re.match(r"^(\d+)([A-Z][a-z]?)$", str(item.get("isotope") or ""))
+                    if not mc or (int(mc.group(1)), mc.group(2)) not in EXACT_NUCLIDE_MASSES:
+                        valid_nuc = False
+                        break
+                if valid_nuc:
+                    mass_da = float(iso_r["exact_neutral_mass_da"])
+                    iso_label = tok
+                    break
+        except Exception:
+            pass
+        if mass_da is None:
+            iso_match = re.search(r"\b(1[2-9]|2|[3][12])(H|C|N|O|F|P|S)(\d*)\b", src)
+            if iso_match:
+                mass_num = int(iso_match.group(1))
+                elem = iso_match.group(2)
+                count = int(iso_match.group(3)) if iso_match.group(3) else 1
+                iso_label = f"{mass_num}{elem}{count if count > 1 else ''}"
+                unit_m = ISOTOPE_MASSES_DA.get((mass_num, elem))
+                if unit_m is not None:
+                    mass_da = unit_m * count
+        if mass_da is not None:
+            mz_match = re.search(r"m\s*/\s*z\s*(?:=|of|is|~|approx\.?)?\s*(\d+(?:\.\d+)?)", low)
+            if mz_match:
+                claimed_mz = float(mz_match.group(1))
+                if abs(claimed_mz - mass_da) > 0.6:
+                    findings.append({
+                        "category": "CHEMISTRY_ISOTOPE",
+                        "status": "MATH_OR_UNIT_SLIP",
+                        "claim": f"{iso_label} at m/z = {claimed_mz:g}",
+                        "computed": f"Exact mass({iso_label}) = {mass_da:.6f} Da (nominal m/z = {round(mass_da)} for z=+1)",
+                        "detail": f"Claimed m/z={claimed_mz:g} contradicts {iso_label} exact isotopic mass {mass_da:.4f} Da (mismatch {abs(claimed_mz - mass_da):.2f} Da).",
+                    })
+                else:
+                    findings.append({
+                        "category": "CHEMISTRY_ISOTOPE",
+                        "status": "VERIFIED_PHYSICS",
+                        "claim": f"{iso_label} at m/z = {claimed_mz:g}",
+                        "computed": f"Exact mass({iso_label}) = {mass_da:.6f} Da",
+                        "detail": "Isotopic mass matches claimed m/z for singly charged ion (z=+1).",
+                    })
 
         is_neutral = bool(re.search(r"\bneutral\b|z\s*=\s*0", low))
         mentions_paul = bool(re.search(r"paul\s+trap|rf\s+trap|quadrupole\s+(?:mass|ion)\s+(?:filter|trap)", low))
@@ -154,7 +180,7 @@ class Organ97ForensicPeerReviewer:
             om = 2.0 * math.pi * f_mhz * 1e6
             q_val = (4.0 * E_CHARGE_C * v_rf) / (m_kg * (r0_m ** 2) * (om ** 2))
             v_req_045 = (0.45 * m_kg * (r0_m ** 2) * (om ** 2)) / (4.0 * E_CHARGE_C)
-            if q_val >= 0.908 or q_val < 0.08:
+            if q_val >= 0.908 or q_val < 0.15:
                 findings.append({
                     "category": "PAUL_TRAP_MATHIEU",
                     "status": "MATH_OR_UNIT_SLIP",

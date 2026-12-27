@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "76.4.0"
-description = "SymbioteOS v76.0: Self-Crystallizing Metaplastic Organism (Organ 105 Motif Crystallizer, Organ 103 BCM Quorum, Organ 92/104 Z3 Blind-Spot Mastery Graduation, Organ 64 Prior-Corrected Gate & Persistent Organ 66)."
+version = "80.0.0"
+description = "SymbioteOS v80.0: 108-Organ Tri-Species Cognitive OS (Photonic Apex 4K Sparse Laplacian Engine, Hodge-Helmholtz Cross-Organ Deconfliction, Organ 106 Genomics/RNA Biophysics, Organ 107 Living Organism Systems, Organ 108 Info/Game/Topology & 10-Gate Z3 Fortress)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

@@ -365,7 +365,7 @@ def test_pillar5_organ66_reboot_persistence_and_v76_ui_zero_ai_dashes(tmp_path: 
     assert "Organ105_MotifCrystallizer" in org3d_txt and "crystallizedMotifs" in org3d_txt
     assert "Organ 104/105 Metaplastic Control" in sci_txt
     assert "Mine Motifs" in sci_txt and "Verify Z3 (3)" in sci_txt
-    assert "v76." in idx_txt
+    assert ("v76." in idx_txt or "v80." in idx_txt)
 
     for p in files:
         txt = p.read_text(encoding="utf-8")

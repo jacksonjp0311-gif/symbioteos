@@ -52,6 +52,9 @@ _ORGAN_SHORT_ROLE: dict[str, str] = {
     "Organ100_SpatialCADLab": "SpatialCAD",
     "Organ103_BioNetwork": "BioNet",
     "Organ104_CyberneticControlSpine": "CyberneticPID",
+    "Organ106_GenomicsRNALab": "GenomicsRNA",
+    "Organ107_LivingOrganismLab": "LivingOrganism",
+    "Organ108_InfoGameTopologyLab": "InfoGameHodge",
 }
 
 _TRIGGERS_BY_ORGAN: dict[str, tuple[str, ...]] = {

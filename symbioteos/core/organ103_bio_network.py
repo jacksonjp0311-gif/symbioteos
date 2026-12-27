@@ -85,6 +85,9 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ102_FormalProofKernel",
     "Organ104_CyberneticControlSpine",
     "Organ105_MotifCrystallizer",
+    "Organ106_GenomicsRNALab",
+    "Organ107_LivingOrganismLab",
+    "Organ108_InfoGameTopologyLab",
 })
 
 
@@ -324,6 +327,27 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "procedural motif crystallizer skill graph triadic circuit mining workflow consolidation replay verified organ synergy motifs",
         "triggers": ("motif", "crystallize", "organ 105", "organ105", "procedural circuit", "triadic motif", "workflow crystallization"),
     },
+    {
+        "organ": "Organ106_GenomicsRNALab",
+        "cluster": "bio",
+        "color": "#10b981",
+        "profile": "genomics rna dna secondary structure thermodynamic zuker folding mccaskill partition function persistent sheaf rigidity variant missense nonsense frameshift grantham cpg epigenetic crispr off target pegrna",
+        "triggers": ("rna fold", "secondary structure", "zuker", "mccaskill", "mfe", "missense", "nonsense", "frameshift", "grantham", "cpg", "off-target", "offtarget", "pegrna", "organ 106", "organ106"),
+    },
+    {
+        "organ": "Organ107_LivingOrganismLab",
+        "cluster": "bio",
+        "color": "#2dd4bf",
+        "profile": "living organism systems biology gillespie ssa stochastic gene circuit bursty fano factor turing morphogenesis gray scott reaction diffusion eigen quasispecies error threshold moran fixation price equation kleiber allometric scaling",
+        "triggers": ("gillespie", "ssa", "fano factor", "turing morphogenesis", "gray-scott", "reaction-diffusion", "error threshold", "quasispecies", "moran fixation", "price equation", "kleiber", "organ 107", "organ107"),
+    },
+    {
+        "organ": "Organ108_InfoGameTopologyLab",
+        "cluster": "math",
+        "color": "#38bdf8",
+        "profile": "information theory blahut arimoto channel capacity mutual information landauer game theory nash equilibrium bimatrix shapley value coalition simplicial hodge decomposition betti numbers persistent homology",
+        "triggers": ("blahut-arimoto", "channel capacity", "nash equilibrium", "bimatrix", "shapley value", "simplicial hodge", "betti", "hodge decomposition", "organ 108", "organ108"),
+    },
 )
 
 
@@ -352,6 +376,12 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ101_AnalogicalIsomorphism", "Organ78_FalsificationIsomorphism", 0.36),
     ("Organ100_SpatialCADLab", "Organ98_DivergentSynthesis", 0.32),
     ("Organ74_BioEngine", "Organ88_NeuroLab", 0.28),
+    ("Organ74_BioEngine", "Organ106_GenomicsRNALab", 0.44),
+    ("Organ106_GenomicsRNALab", "Organ107_LivingOrganismLab", 0.42),
+    ("Organ107_LivingOrganismLab", "Organ102_FormalProofKernel", 0.38),
+    ("Organ107_LivingOrganismLab", "Organ88_NeuroLab", 0.36),
+    ("Organ108_InfoGameTopologyLab", "Organ102_FormalProofKernel", 0.40),
+    ("Organ108_InfoGameTopologyLab", "Organ77_CausalStrategy", 0.36),
 )
 
 
@@ -931,6 +961,27 @@ class Organ103BioAutonomicNetwork:
         ):
             cytokines.append("QUANTUM_BELL_CHSH")
 
+        # 9c. v79.0 Genomics / RNA folding / Variant / CRISPR off-target cytokine -> Organ 106
+        if (
+            org != "Organ106_GenomicsRNALab"
+            and any(k in prompt_low for k in ("rna fold", "secondary structure", "zuker", "mccaskill", "grantham", "missense", "frameshift", "off-target", "offtarget", "pegrna"))
+        ):
+            cytokines.append("GENOMICS_RNA_BIOPHYSICS")
+
+        # 9d. v79.0 Living organism stochastic gene circuit / Turing morphogenesis / Eigen error threshold -> Organ 107
+        if (
+            org != "Organ107_LivingOrganismLab"
+            and any(k in prompt_low for k in ("gillespie", "turing morphogenesis", "gray-scott", "error threshold", "quasispecies", "moran fixation", "price equation", "kleiber"))
+        ):
+            cytokines.append("LIVING_ORGANISM_SYSTEMS")
+
+        # 9e. v79.0 Information theory / Nash / Shapley / Simplicial Hodge -> Organ 108
+        if (
+            org != "Organ108_InfoGameTopologyLab"
+            and any(k in prompt_low for k in ("blahut-arimoto", "channel capacity", "nash equilibrium", "shapley value", "simplicial hodge", "hodge decomposition"))
+        ):
+            cytokines.append("INFOGAME_TOPOLOGY")
+
         # 10. v75.1 Explicit modular congruence claim in prompt -> Hop-0 exact Organ 102 prove_modular reflex!
         if re.search(
             r"\b\d+(?:\s*(?:\^|\*\*)\s*\d+)?\s*mod(?:ulo)?\s*\d+\s*(?:=|==|\u2261)\s*-?\d+\b",
@@ -1103,6 +1154,33 @@ class Organ103BioAutonomicNetwork:
                 "QUANTUM_BELL_CHSH",
                 json.dumps({"action": "bell_chsh"}),
                 "Verify exact Bell-CHSH quantum Tsirelson bound (2*sqrt(2)) vs classical limit (2).",
+            )
+
+        # Reflex Rule 5c (v79.0): Genomics & RNA Biophysics -> Organ 106!
+        if "GENOMICS_RNA_BIOPHYSICS" in cytokines:
+            _add(
+                "Organ106_GenomicsRNALab",
+                "GENOMICS_RNA_BIOPHYSICS",
+                str(user_message or ""),
+                "Run exact Zuker-Turner RNA MFE folding, Persistent Sheaf rigidity, variant impact, or CRISPR specificity.",
+            )
+
+        # Reflex Rule 5d (v79.0): Living Organism Systems Biology -> Organ 107!
+        if "LIVING_ORGANISM_SYSTEMS" in cytokines:
+            _add(
+                "Organ107_LivingOrganismLab",
+                "LIVING_ORGANISM_SYSTEMS",
+                str(user_message or ""),
+                "Run exact Gillespie SSA, Turing morphogenesis dispersion, or Eigen/Moran/Price evolutionary dynamics.",
+            )
+
+        # Reflex Rule 5e (v79.0): Information Theory, Game Theory & Simplicial Hodge -> Organ 108!
+        if "INFOGAME_TOPOLOGY" in cytokines:
+            _add(
+                "Organ108_InfoGameTopologyLab",
+                "INFOGAME_TOPOLOGY",
+                str(user_message or ""),
+                "Run exact Blahut-Arimoto capacity, Nash equilibrium, Shapley attribution, or Simplicial Hodge decomposition.",
             )
 
         # Reflex Rule 5: Forensic audit caught flaws -> Z3 formal verification!

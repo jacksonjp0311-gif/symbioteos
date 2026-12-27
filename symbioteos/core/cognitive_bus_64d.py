@@ -630,6 +630,27 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         domains=("SCIENCE", "AUDIT", "OPEN"),
         schema_line='  - `<organ_call name="Organ105_MotifCrystallizer">{"action":"crystallize"}</organ_call>` OR `{"action":"status"}` (Organ 105 Procedural Motif Crystallizer: mines Organ 103 W_syn for read-only triadic circuits, replay-verifies and SHA-256 seals workflows into Organ 56, 0 MB VRAM)',
     ),
+    ToolSchemaEntry(
+        name="Organ106_GenomicsRNALab",
+        category="SCIENCE",
+        keywords=("rna", "dna", "fold", "secondary structure", "zuker", "mccaskill", "mfe", "stem-loop", "hairpin", "variant", "missense", "nonsense", "frameshift", "grantham", "cpg", "epigenetic", "crispr", "off-target", "pegrna", "organ 106", "organ106"),
+        domains=("SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ106_GenomicsRNALab">{"action":"fold_rna","sequence":"GGGAAACCCUUUGGGCCC"}</organ_call>` OR `{"action":"variant_impact","wt_cds":"...","mut_cds":"..."}` OR `{"action":"crispr_offtarget","guide_20nt":"...","target_20nt":"..."}` (Organ 106 Genomics & RNA Biophysics Lab: Zuker-Turner MFE + McCaskill P_ij + Persistent Sheaf Laplacian RNA rigidity + Grantham variant audit + CRISPR off-target CFD + SVG, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ107_LivingOrganismLab",
+        category="SCIENCE",
+        keywords=("gillespie", "ssa", "stochastic gene", "fano", "turing", "morphogenesis", "gray-scott", "reaction-diffusion", "eigen", "error threshold", "quasispecies", "moran", "fixation", "price equation", "kleiber", "allometric", "living organism", "organ 107", "organ107"),
+        domains=("SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ107_LivingOrganismLab">{"action":"gillespie_ssa","circuit":"toggle_switch"}</organ_call>` OR `{"action":"turing_morphogenesis"}` OR `{"action":"evolution_dynamics","genome_length_nt":10000,"mutation_rate_per_nt":0.0001}` (Organ 107 Living Organism Systems Biology Lab: exact Gillespie SSA gene circuits, Turing morphogenesis dispersion + 2D PDE, Eigen error threshold, Moran/Kimura fixation, Price equation & Kleiber 3/4 scaling + SVG, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ108_InfoGameTopologyLab",
+        category="MATH",
+        keywords=("blahut-arimoto", "channel capacity", "mutual information", "information theory", "nash", "equilibrium", "game theory", "bimatrix", "shapley", "coalition", "vcg", "hodge", "simplicial", "betti", "homology", "curl", "harmonic flow", "organ 108", "organ108"),
+        domains=("MATH", "SCIENCE", "FINANCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ108_InfoGameTopologyLab">{"action":"channel_capacity","bsc_p":0.11}</organ_call>` OR `{"action":"nash_game","payoff_a":[[-1,-3],[0,-2]],"payoff_b":[[-1,0],[-3,-2]]}` OR `{"action":"shapley_value","players":["A","B"],"coalition_values":{"A":1,"B":1,"A,B":3}}` OR `{"action":"simplicial_hodge"}` (Organ 108 Info/Game/Topology Lab: Blahut-Arimoto exact capacity + Landauer work, exact Nash equilibria, Shapley attribution & Simplicial Hodge decomposition, 0 MB VRAM)',
+    ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(
         name="Organ38_ChartPlotter",

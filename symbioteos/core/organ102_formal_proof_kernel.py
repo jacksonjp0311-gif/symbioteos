@@ -458,6 +458,14 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Sub-ULP Frobenius Trust-Region Monotonicity Law",
             )
+        if p in ("eigen_error_threshold_bound", "eigen_error_threshold"):
+            return self.prove_inequality(
+                variables=["L", "mu", "ln_sigma"],
+                assumptions=["L > 0", "mu > 0", "ln_sigma > 0", "L * mu > ln_sigma"],
+                goal="L > ln_sigma / mu",
+                domain="real",
+                title="Eigen Quasispecies Error-Catastrophe Bound (L*mu > ln(sigma) => L > L_max = ln(sigma)/mu)",
+            )
         if p in ("pythagorean_coherence", "prove_pythagorean_coherence", "orthogonal_sleep"):
             return self.prove_inequality(
                 variables=["a_sq", "b_sq", "cross", "net_sq", "kappa_max"],

@@ -123,6 +123,9 @@ const ORG_SATELLITES = [
   { id: 'Organ103_BioNetwork', short: 'O103 BioNet', kind: 'bionet', shell: 'frontier', probe: 'Invoke Organ103_BioNetwork right now to inspect live receptor bindings, Quorum Ignition state, and Hebbian synergy weights.' },
   { id: 'Organ104_CyberneticControlSpine', short: 'O104 PID', kind: 'bionet', shell: 'frontier', probe: 'Invoke Organ104_CyberneticControlSpine right now to inspect Conformal Risk PID thresholds, homeostatic organ gains, Blind-Spot Mastery Graduation, and 3-factor neuromodulation.' },
   { id: 'Organ105_MotifCrystallizer', short: 'O105 Motif', kind: 'formal', shell: 'frontier', probe: 'Invoke Organ105_MotifCrystallizer right now to mine and inspect replay-verified crystallized triadic circuits from Organ 103 W_syn.' },
+  { id: 'Organ106_GenomicsRNALab', short: 'O106 RNA/DNA', kind: 'bio', shell: 'frontier', probe: 'Use Organ106_GenomicsRNALab to fold RNA GGGAAACCCUUUGGGCCC, compute MFE and Persistent Sheaf Laplacian rigidity, and score variant/CRISPR impact.' },
+  { id: 'Organ107_LivingOrganismLab', short: 'O107 Organism', kind: 'bio', shell: 'frontier', probe: 'Use Organ107_LivingOrganismLab to run a Gillespie SSA toggle switch, Turing morphogenesis dispersion, and Eigen quasispecies error-threshold audit.' },
+  { id: 'Organ108_InfoGameTopologyLab', short: 'O108 InfoGame', kind: 'math', shell: 'frontier', probe: 'Use Organ108_InfoGameTopologyLab to compute Blahut-Arimoto channel capacity, exact Nash equilibria, Shapley attribution, and Simplicial Hodge Betti numbers.' },
 ];
 const ORGAN_PIGMENTS = {
   math: { a: '#00ff9d', b: '#06b6d4', c: '#34d399', label: 'Exact Math' },

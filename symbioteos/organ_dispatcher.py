@@ -1174,6 +1174,18 @@ class OrganDispatcherMixin:
             rcpt = self.organ105_motifs.execute(body, synergy=syn_g)
             self._record_dag_hop("Organ105_MotifCrystallizer", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
+        if low in ("organ106", "organ106_genomicsrnalab", "genomics_rna", "rna_fold", "variant_impact", "crispr_offtarget"):
+            rcpt = self.organ106_genomics.execute(body)
+            self._record_dag_hop("Organ106_GenomicsRNALab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="BIO")
+            return rcpt
+        if low in ("organ107", "organ107_livingorganismlab", "living_organism", "gillespie", "turing_morphogenesis", "eigen_error"):
+            rcpt = self.organ107_organism.execute(body)
+            self._record_dag_hop("Organ107_LivingOrganismLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="BIO")
+            return rcpt
+        if low in ("organ108", "organ108_infogametopologylab", "infogame", "blahut_arimoto", "nash_game", "shapley", "simplicial_hodge"):
+            rcpt = self.organ108_infogame.execute(body)
+            self._record_dag_hop("Organ108_InfoGameTopologyLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="MATH")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):

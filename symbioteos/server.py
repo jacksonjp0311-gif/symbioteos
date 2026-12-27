@@ -247,6 +247,9 @@ from symbioteos.core.organ102_formal_proof_kernel import Organ102FormalProofKern
 from symbioteos.core.organ103_bio_network import Organ103BioAutonomicNetwork
 from symbioteos.core.organ104_cybernetic_spine import Organ104CyberneticControlSpine
 from symbioteos.core.organ105_motif_crystallizer import Organ105ProceduralMotifCrystallizer
+from symbioteos.core.organ106_genomics_rna_lab import Organ106GenomicsRNALab
+from symbioteos.core.organ107_organism_systems_lab import Organ107LivingOrganismLab
+from symbioteos.core.organ108_info_game_topology_lab import Organ108InfoGameTopologyLab
 from symbioteos.core.titans_fast_memory import TitansSurpriseFastMemory
 from symbioteos.core.scidash_prefs import SciDashStateManager
 from symbioteos.core.organ_lifecycle_v38 import DormantOnDemandLifecycleManager
@@ -471,6 +474,9 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
         self.organ103_bionet = Organ103BioAutonomicNetwork(store_path=MEMORY_DIR / "organ103_bionet_synergy.json")
         self.organ104_cybernetic = Organ104CyberneticControlSpine(store_path=MEMORY_DIR / "organ104_cybernetic_spine.json")
         self.organ105_motifs = Organ105ProceduralMotifCrystallizer(store_path=MEMORY_DIR / "organ56_procedural_circuits.json")
+        self.organ106_genomics = Organ106GenomicsRNALab(media_dir=MEDIA_DIR)
+        self.organ107_organism = Organ107LivingOrganismLab(media_dir=MEDIA_DIR)
+        self.organ108_infogame = Organ108InfoGameTopologyLab()
         if not self.organ104_cybernetic.z3_bounds_cert:
             try:
                 _z3_pid = self.organ102_formal.prove_physics_domain("cybernetic_pid_bounds")

@@ -181,6 +181,57 @@ def phase_locked_detail_transfer_rgb(
     return np.clip(base[:, :, :3] + float(gain) * hf, 0.0, 1.0)
 
 
+def anisotropic_structure_tensor_spa_v3(
+    rgb_f32: np.ndarray,
+    *,
+    strength: float = 0.22,
+    edge_tau: float = 0.018,
+    clamp_tau: float = 0.070,
+) -> np.ndarray:
+    """
+    v77.0 Anisotropic Structure-Tensor Coherence-Guided Sharpening (SPA-v3, 0.0 MB GPU VRAM).
+    Computes the 2x2 smoothed gradient structure tensor J = G * (grad I * grad I^T), exact
+    eigenvalues lambda_1 >= lambda_2, and directional coherence:
+      C = ((lambda_1 - lambda_2) / (lambda_1 + lambda_2 + eps))^2
+    Modulates high-frequency edge contrast strictly by C * E_edge * highlight_protection so
+    flat bokeh, sky, and specular highlights receive exact 0.0 noise gain while true edges
+    and physical micro-textures (pores, lichen, metalwork, droplets) sharpen cleanly.
+    """
+    s = float(strength)
+    arr = np.asarray(rgb_f32, dtype=np.float32)
+    if s <= 0.005 or arr.ndim != 3 or arr.shape[2] < 3 or arr.shape[0] < 16 or arr.shape[1] < 16:
+        return np.clip(arr, 0.0, 1.0)
+
+    lum = (0.2126 * arr[:, :, 0] + 0.7152 * arr[:, :, 1] + 0.0722 * arr[:, :, 2]).astype(np.float32)
+    # Central-difference spatial gradients
+    pad_l = np.pad(lum, ((1, 1), (1, 1)), mode="edge")
+    ix = 0.5 * (pad_l[1:-1, 2:] - pad_l[1:-1, :-2])
+    iy = 0.5 * (pad_l[2:, 1:-1] - pad_l[:-2, 1:-1])
+
+    # Stack J components into 3-channel tensor so O(N) _box_blur_sep smooths all 3 in one call!
+    j_stack = np.stack([ix * ix, iy * iy, ix * iy], axis=2).astype(np.float32)
+    j_sm = _box_blur_sep(j_stack, radius=2, passes=1)
+    jxx, jyy, jxy = j_sm[:, :, 0], j_sm[:, :, 1], j_sm[:, :, 2]
+
+    tr = jxx + jyy
+    disc = np.sqrt(np.maximum(0.0, (jxx - jyy) ** 2 + 4.0 * jxy * jxy))
+    lam1 = 0.5 * (tr + disc)
+    lam2 = 0.5 * np.maximum(0.0, tr - disc)
+
+    coherence = ((lam1 - lam2) / (lam1 + lam2 + 1e-7)) ** 2
+    tau2 = float(edge_tau) ** 2
+    edge_gate = lam1 / (lam1 + tau2 + 1e-9)
+    # Soft threshold kills micro-noise in flat bokeh (lam1 << tau^2 -> gate ~ 0.0)
+    aniso_mask = np.clip(edge_gate * (0.30 + 0.70 * coherence), 0.0, 1.0)
+
+    # Fine-scale unsharp luminance residual strictly gated by anisotropic coherence + highlight roll-off
+    low_lum = _box_blur_sep(lum[:, :, None], radius=2, passes=2)[:, :, 0]
+    hf_lum = lum - low_lum
+    hl_prot = np.clip(1.0 - np.power(np.clip(lum, 0.0, 1.0), 2.5), 0.14, 1.0).astype(np.float32)
+    delta = np.clip(hf_lum * aniso_mask * hl_prot * (s * 1.45), -float(clamp_tau), float(clamp_tau))[:, :, None]
+    return np.clip(arr[:, :, :3] + delta, 0.0, 1.0)
+
+
 def apply_optics_rgb(
     rgb_f32: np.ndarray,
     *,
@@ -189,7 +240,7 @@ def apply_optics_rgb(
     spa_override: float | None = None,
     detail_gain: float = 0.0,
 ) -> np.ndarray:
-    """Apply physical lens/emulsion optics + Multi-Octave SPA-v2 + optional Phase-Locked Detail Transfer."""
+    """Apply physical lens/emulsion optics + Multi-Octave SPA-v2 + Anisotropic Structure-Tensor SPA-v3."""
     spec = OPTICS_PRESETS.get(str(preset or "raw").strip().lower(), OPTICS_PRESETS["raw"])
     arr = np.asarray(rgb_f32, dtype=np.float32)
     if arr.ndim != 3 or arr.shape[2] < 3 or arr.shape[0] < 16 or arr.shape[1] < 16:
@@ -200,10 +251,11 @@ def apply_optics_rgb(
     h, w = arr.shape[0], arr.shape[1]
     lin = np.power(np.clip(arr[:, :, :3], 0.0, 1.0), 2.2)
 
-    # 0. Multi-Octave Spectral Prior Alignment v2 (phase-locked 1/f^beta micro-texture restoration)
+    # 0. Multi-Octave SPA-v2 + v77.0 Anisotropic Structure-Tensor SPA-v3 (coherence-directed edge clarity)
     spa_w = float(spa_override) if spa_override is not None else float(spec.get("spa_strength", 0.0))
     if spa_w > 0.0:
-        lin = spectral_prior_align_rgb(lin, strength=spa_w)
+        lin = spectral_prior_align_rgb(lin, strength=spa_w * 0.72)
+        lin = anisotropic_structure_tensor_spa_v3(lin, strength=min(0.32, spa_w * 1.10))
     if float(detail_gain) > 0.01:
         lin = phase_locked_detail_transfer_rgb(lin, lin, radius=2, gain=float(detail_gain), clamp_tau=0.085)
 
@@ -353,6 +405,7 @@ def apply_optics_file(
         "preset": p_key,
         "label": spec["label"],
         "spa_v2": bool(spa_eff > 0.0),
+        "spa_v3_anisotropic": bool(spa_eff > 0.0),
         "spa_strength": round(spa_eff, 3),
         "detail_transfer": bool(float(detail_gain) > 0.01),
         "detail_gain": round(float(detail_gain), 3),

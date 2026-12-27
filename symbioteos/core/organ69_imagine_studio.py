@@ -504,12 +504,14 @@ class Organ69ImagineStudio:
                 theme_clean = re.sub(r"\s{2,}", " ", theme_clean).strip(" ,.!?:;-")
                 if re.fullmatch(r"(?:you|them|it|to|creative|random|cool|awesome|interesting|something)?", theme_clean, re.I):
                     theme_clean = ""
+                wants_4k = bool(re.search(r"\b(?:4k|uhd|3840x2160|4096x4096|ultra\s*4k)\b", raw, re.I))
                 return {
                     "mode": "batch",
                     "count": req_n,
                     "prompt": theme_clean,
                     "style_intent": style_intent,
                     "raw_request": raw,
+                    "apex_4k": wants_4k,
                     "aspect": Organ69ImagineStudio._infer_aspect(raw, "image"),
                 }
 
@@ -636,7 +638,12 @@ class Organ69ImagineStudio:
             )
             # If the user said "a picture of that/this process and equipment", defer to Qwen4 Hop 1 so history resolves it!
             if (not is_declarative) and (not Organ69ImagineStudio._is_anaphoric_visual_prompt(pi)) and len(pi) >= 3:
-                return {"mode": "image", "prompt": pi, "aspect": Organ69ImagineStudio._infer_aspect(raw, "image")}
+                return {
+                    "mode": "image",
+                    "prompt": pi,
+                    "apex_4k": bool(re.search(r"\b(?:4k|uhd|3840x2160|4096x4096|ultra\s*4k)\b", raw, re.I)),
+                    "aspect": Organ69ImagineStudio._infer_aspect(raw, "image"),
+                }
 
         # 4b. Natural creation with visual noun AT THE END ("I want a neon sports car graphic", "make me a dark fantasy castle wallpaper", "give me a cybernetic phoenix photo")
         m_tail = re.match(

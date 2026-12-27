@@ -726,15 +726,44 @@ class ImagineEngine:
         want_grid4 = bool(route.use_grid4 or route_profile == "grid4") and (not is_vid)
         want_fk_steer = bool(route.use_fk_steer or route_profile == "fk_steer") and (not is_vid) and ("flux2_klein_turbo" in installed_set)
         want_fourier_split = bool(route.use_fourier_split or route_profile == "fourier") and (not is_vid) and ("z_image_turbo_hero" in installed_set)
-        want_canvasdrift = bool(route.use_canvasdrift or route_profile == "canvasdrift") and (not is_vid)
+        want_apex_4k = bool(
+            (not is_vid)
+            and (
+                bool(req.get("apex_4k"))
+                or bool(req.get("target_4k"))
+                or route_profile == "apex_4k"
+                or bool(re.search(r"\b(?:4k|uhd|3840x2160|4096x4096|ultra\s*4k)\b", raw_prompt, re.I))
+            )
+        )
+        want_canvasdrift = bool(route.use_canvasdrift or route_profile == "canvasdrift" or want_apex_4k) and (not is_vid)
         preset_sigmas_arg = str(req.get("preset_sigmas") or route.recommended_preset_sigmas or "")
         want_vid_tae_fast = bool(is_vid and route.use_video_tae_fast and not bool(req.get("video_master_vae", False)))
-        # v68.0 Photonic Ultra-Quality Native 1024px-1280px Base -> Clean 2K Super-Resolution:
-        # NEVER shrink 1024x1024 down to 768x768 or 16:9 down to 896x512 (0.45 MP)!
-        # On AC_TURBO, promote fast_sq (768) -> true native 1024x1024 and fast_wide (896x512) -> 1280x720
-        # so the DiT transformer synthesizes ~2x more genuine native geometry before neural SR!
-        apex_upscaler_model = str(hyper_cfg.get("upscaler") or route.recommended_upscaler or "RealESRGAN_x4plus.safetensors")
-        apex_2k_active = bool((not is_vid) and has_neural_up and route.recommended_neural_2x_apex and not req.get("disable_apex_2k"))
+        # v77.0 Photonic Apex 4K: lock Stage 1 at crisp 1024px (or 960x544 for exact 4x -> 3840x2160 UHD 16:9!),
+        # then lift via Vulkan 4x-UltraSharp -> Sparse Spectral-Deficit CanvasDrift 4K + Laplacian Bandpass + SPA-v3!
+        apex_upscaler_model = str(hyper_cfg.get("upscaler") or route.recommended_upscaler or "4x-UltraSharp.safetensors")
+        if want_apex_4k:
+            want_cascade = False
+            want_grid4 = False
+            want_fk_steer = False
+            want_fourier_split = False
+            if not req.get("width") and not req.get("height"):
+                if aspect in ("16:9", "fast_wide", "21:9"):
+                    width, height = 960, 544
+                elif aspect in ("9:16", "fast_tall"):
+                    width, height = 544, 960
+                elif aspect == "4:3":
+                    width, height = 960, 720
+                else:
+                    width, height = 1024, 1024
+            if not cache_mode and pack_id == "z_image_turbo_hero" and steps >= 6:
+                cache_mode = "spectrum"
+                cache_option = "w=0.4,m=3,lam=1.0,window=2,warmup=2"
+            if sampler == "euler" and pack_id == "z_image_turbo_hero":
+                sampler = "res_2s"
+            apex_2k_active = False
+            auto_upscale_2x = False
+        else:
+            apex_2k_active = bool((not is_vid) and has_neural_up and route.recommended_neural_2x_apex and not req.get("disable_apex_2k"))
         if apex_2k_active:
             if not req.get("width") and not req.get("height"):
                 if str(gov_now.get("profile", "AC_TURBO")) == "AC_TURBO":
@@ -1532,7 +1561,7 @@ class ImagineEngine:
                 if rw > 0 and rh > 0:
                     width, height = rw, rh
                 final_file = {"filename": out_name, "path": out_path, "poster_filename": None, "last_frame_filename": None}
-                # Optional CanvasDrift Native 2K Tiling stage while GPU lock is held!
+                # v77.0 Photonic Apex 2K/4K Sparse Spectral-Deficit Tiling + Neural 4x-UltraSharp Base + Laplacian Bandpass!
                 if want_canvasdrift and out_path.is_file():
                     ff_cd = self.registry.find_binary("ffmpeg.exe")
                     if ff_cd is not None:
@@ -1540,6 +1569,27 @@ class ImagineEngine:
                         cd_base_path = safe_resolve_under(self.media_dir, cd_base_name)
                         shutil.copyfile(out_path, cd_base_path)
                         compare_before_filename = cd_base_name
+                        cd_scale = 4 if want_apex_4k else 2
+                        pre_up_path: Path | None = None
+                        if has_neural_up:
+                            try:
+                                yield {
+                                    "event": "phase",
+                                    "phase": "NPU_UPSCALE",
+                                    "detail": f"Photonic Apex {'4K' if want_apex_4k else '2K'}: Stage 2 Vulkan Neural {Path(apex_upscaler_model).stem} {cd_scale}x lift...",
+                                }
+                                pre_up_p = safe_resolve_under(self.media_dir, f"{asset_id}_neural_base.png")
+                                shutil.copyfile(cd_base_path, pre_up_p)
+                                self._upscale_image_file(
+                                    pre_up_p,
+                                    scale=cd_scale,
+                                    engine="neural",
+                                    upscaler_model=apex_upscaler_model,
+                                )
+                                if pre_up_p.is_file():
+                                    pre_up_path = pre_up_p
+                            except Exception:
+                                pre_up_path = None
                         cd_pack = "z_image_turbo_hero" if "z_image_turbo_hero" in installed_set else pack_id
                         cd_srv = self.arbiter.get_resident_for_pack(cd_pack)
                         for cdev in run_canvasdrift_tiling(
@@ -1547,15 +1597,21 @@ class ImagineEngine:
                             dst_path=out_path,
                             prompt=hot_prompt,
                             negative_prompt=neg_prompt,
-                            target_scale=2,
+                            target_scale=cd_scale,
                             seed=seed,
                             srv=cd_srv,
                             pack_id=cd_pack,
                             ffmpeg_path=ff_cd,
-                            tile_size=1088,
-                            strength=0.28,
-                            steps=4,
+                            tile_size=1024 if want_apex_4k else 1088,
+                            strength=0.25 if want_apex_4k else 0.28,
+                            steps=3 if want_apex_4k else 4,
                             loras=hot_loras if cd_pack == "z_image_turbo_hero" else None,
+                            sparse_focal=True,
+                            max_focal_tiles=int(req.get("max_focal_tiles") or (5 if want_apex_4k else 4)),
+                            laplacian_bandpass=True,
+                            pre_upscaled_path=pre_up_path,
+                            sampler="res_2s",
+                            cache_mode="spectrum",
                             cancel_check=self.arbiter.is_cancelled,
                             on_job_id=lambda jid, _s=cd_srv: self.arbiter.register_active_async_job(jid, _s),
                         ):
@@ -1566,9 +1622,11 @@ class ImagineEngine:
                                 canvasdrift_meta = cdev
                                 width, height = int(cdev["width"]), int(cdev["height"])
                                 upscale_ms = float(cdev.get("elapsed_ms") or 0.0)
-                                upscaler_used = f"canvasdrift_{width}x{height}"
+                                upscaler_used = f"photonic_apex_{'4k' if want_apex_4k else '2k'}_{width}x{height}"
                             else:
                                 yield cdev
+                        if pre_up_path is not None:
+                            pre_up_path.unlink(missing_ok=True)
             else:
                 # CLI worker path: supports video (-M vid_gen + 4-step Turbo LoRA), LTX-2.3 Audio+Video, and non-resident packs
                 raw_ext = ".webm" if is_vid else ".png"
@@ -1747,7 +1805,7 @@ class ImagineEngine:
         # v68.0 Anti-Sandpaper Rule: when Vulkan Neural SR already synthesized crisp micro-detail, cap SPA-v2
         # to subtle photographic polish (<= 0.14) and detail_gain <= 0.04 so surfaces stay silky with zero halo grit!
         optics_info: dict[str, Any] = {"applied": False, "preset": optics_preset, "elapsed_ms": 0.0}
-        used_neural_sr = str(upscaler_used or "").startswith("vulkan_neural_")
+        used_neural_sr = str(upscaler_used or "").startswith(("vulkan_neural_", "photonic_apex_"))
         spa_w_learned = float(hyper_cfg.get("spa_strength", 0.14)) if hyper_cfg else None
         det_g_learned = float(hyper_cfg.get("detail_gain", 0.0)) if hyper_cfg else 0.0
         if used_neural_sr:

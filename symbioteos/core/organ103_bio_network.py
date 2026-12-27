@@ -926,10 +926,10 @@ class Organ103BioAutonomicNetwork:
         ):
             cytokines.append("MODULAR_CONGRUENCE_CLAIM")
 
-        # 11. v75.1 Ionized Paul-trap inverse RF voltage requested alongside neutral/forensic audit -> Hop-0 Organ 89 invert_trap reflex!
+        # 11. v76.4 Ionized Paul-trap inverse RF voltage requested -> Hop-0 Organ 89 invert_trap reflex ONLY when RF voltage/q target is actually asked!
         if (
             ("NEUTRAL_PAUL_TRAP" in cytokines or "paul" in prompt_low)
-            and any(k in prompt_low for k in ("rf voltage", "v_rf", "q = 0.", "q=0.", "singly ionized", "if ionized", "exact voltage"))
+            and any(k in prompt_low for k in ("rf voltage", "v_rf", "q = 0.", "q=0.", "exact voltage", "voltage needed", "voltage for"))
         ):
             cytokines.append("PAUL_TRAP_INVERSE_VRF")
 
@@ -1209,22 +1209,46 @@ class Organ103BioAutonomicNetwork:
     def _infer_paul_trap_params(user_message: str) -> dict[str, Any]:
         """Extract exact isotope mass (Da), RF frequency (MHz), r0 (mm), and target Mathieu q from prompt."""
         low = str(user_message or "").lower()
-        # Exact IUPAC monoisotopic masses for common lab/preprint trap species
-        iso_masses = (
-            ("13c2", 26.006710),
-            ("12c2", 24.000000),
-            ("15n4", 60.000436),
-            ("14n4", 56.012296),
-            ("15n2", 30.000218),
-            ("14n2", 28.006148),
-            ("18o2", 35.998322),
-            ("16o2", 31.989829),
-        )
         mass_amu = 0.0
-        for tok, mval in iso_masses:
-            if tok in low:
-                mass_amu = mval
-                break
+        # v76.4 Dynamic IUPAC isotope parser via Organ 73 (handles 13C15N, 13C18O, 18O2, 15N4, 2H218O, etc. cleanly,
+        # while ignoring physical unit tokens like 300K, 400V, or 3D by requiring exact IUPAC nuclide hits!)
+        try:
+            from symbioteos.core.organ73_chemlab import EXACT_NUCLIDE_MASSES, Organ73ChemLab
+            _chem73 = Organ73ChemLab()
+            for m_iso_tok in re.finditer(
+                r"\b(?:\[\d+[A-Z][a-z]?\](?:\d+)?|\d+[A-Z][a-z]?)(?:\d*[A-Z][a-z]?)*\d*(?:[+-]\d*|\d*[+-])?",
+                str(user_message or ""),
+            ):
+                iso_r = _chem73.compute_isotope_mz(m_iso_tok.group(0))
+                comp = iso_r.get("composition") if isinstance(iso_r, dict) else None
+                if not (iso_r.get("ok") and comp and float(iso_r.get("exact_neutral_mass_da") or 0.0) > 1.0):
+                    continue
+                valid_nuclides = True
+                for item in comp:
+                    m_c = re.match(r"^(\d+)([A-Z][a-z]?)$", str(item.get("isotope") or ""))
+                    if not m_c or (int(m_c.group(1)), m_c.group(2)) not in EXACT_NUCLIDE_MASSES:
+                        valid_nuclides = False
+                        break
+                if valid_nuclides:
+                    mass_amu = float(iso_r["exact_neutral_mass_da"])
+                    break
+        except Exception:
+            pass
+        if mass_amu <= 0.0:
+            iso_masses = (
+                ("13c2", 26.006710),
+                ("12c2", 24.000000),
+                ("15n4", 60.000436),
+                ("14n4", 56.012296),
+                ("15n2", 30.000218),
+                ("14n2", 28.006148),
+                ("18o2", 35.998322),
+                ("16o2", 31.989829),
+            )
+            for tok, mval in iso_masses:
+                if tok in low:
+                    mass_amu = mval
+                    break
         if mass_amu <= 0.0:
             m_mass = re.search(r"\b(\d+(?:\.\d+)?)\s*(?:da|amu|u)\b", low)
             mass_amu = float(m_mass.group(1)) if m_mass else 60.000436

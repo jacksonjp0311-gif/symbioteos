@@ -528,8 +528,8 @@ def test_v76_3_zero_surge_enter_and_wddm_gpu_pacing() -> None:
     # 2. Expanded DeltaNet KV-prefix preservation window (22,000 chars / 18 msgs)
     assert "raw_hist_chars > 22000 or len(raw_hist_clean) > 18" in orch_txt
 
-    # 3. Steady 1.5 DPR prevents full-screen GPU canvas texture destruction/reallocation on Enter
-    assert "const maxDpr = 1.5;" in org3d_txt
+    # 3. Steady 1.25 DPR prevents full-screen GPU canvas texture destruction/reallocation on Enter while slashing pixel fill load
+    assert "const maxDpr = 1.25;" in org3d_txt
 
     # 4. Prefill FPS pacer + rAF-batched tethers/phase/sync + telemetry-gated off-screen canvas draws
     assert "let isPrefilling = false;" in app_txt
@@ -541,6 +541,78 @@ def test_v76_3_zero_surge_enter_and_wddm_gpu_pacing() -> None:
     for txt in (q4_txt, orch_txt, org3d_txt, app_txt):
         assert "\u2014" not in txt and "\u2013" not in txt
         assert ("&" + "mdash;") not in txt and ("&" + "ndash;") not in txt
+
+
+def test_v76_4_ultra_light_organism_and_dynamic_paul_mass() -> None:
+    import re as _re
+
+    org3d_txt = (REPO_ROOT / "symbioteos" / "portal" / "organism3d.js").read_text(encoding="utf-8")
+    css_txt = (REPO_ROOT / "symbioteos" / "portal" / "styles.css").read_text(encoding="utf-8")
+    app_txt = (REPO_ROOT / "symbioteos" / "portal" / "app.js").read_text(encoding="utf-8")
+    o103_txt = (REPO_ROOT / "symbioteos" / "core" / "organ103_bio_network.py").read_text(encoding="utf-8")
+
+    # 1. Zero Skia CPU path dashing (`ctx.setLineDash(`) in hot drawLivingOrganism, drawMicroscopicOrganelle, & drawCortexXRay3D loops
+    m_org_fn = org3d_txt.split("function drawLivingOrganism(t) {", 1)[1].split("function drawCymaticsPlate(", 1)[0]
+    assert "ctx.setLineDash(" not in m_org_fn, "Hot drawLivingOrganism loop must not call ctx.setLineDash (Skia CPU dasher burn)"
+    m_glyph_fn = org3d_txt.split("function drawMicroscopicOrganelle(", 1)[1].split("function drawConstellation3D(", 1)[0]
+    assert "ctx.setLineDash(" not in m_glyph_fn, "Hot drawMicroscopicOrganelle loop must not call ctx.setLineDash"
+    m_xray_fn = org3d_txt.split("function drawCortexXRay3D(", 1)[1].split("function _hydrateBioWaves(", 1)[0]
+    assert "ctx.setLineDash(" not in m_xray_fn, "Hot drawCortexXRay3D loop must not call ctx.setLineDash"
+    assert "const maxDpr = 1.25;" in org3d_txt
+    assert "batched into 4 GPU paths" in org3d_txt
+
+    # 2. Zero live backdrop-filter blur overlays sitting over the 3D living organism canvas at idle
+    for sel in (".bio-hover-tip {", ".org-mode-seg {", ".org-ctrl-btn {", ".xray-scrubber-dock {", ".bio-actuator-card {", ".meta-pill {"):
+        idx = css_txt.find(sel)
+        assert idx != -1, f"Missing CSS selector {sel}"
+        block = css_txt[idx : css_txt.find("}", idx) + 1]
+        assert "backdrop-filter" not in block, f"backdrop-filter must not sit over live canvas in {sel}"
+
+    # 3. Steady 30 FPS idle (33ms) / 24 FPS streaming (42ms) / 20 FPS prefill (50ms) frame pacer in app.js
+    assert "const minIntervalMs = isPrefilling" in app_txt
+    assert "? (isEco ? 66 : 50)" in app_txt
+    assert ": (isStreaming ? (isEco ? 55 : 42) : ((isEco || isIdle) ? 45 : 33));" in app_txt
+
+    # 4. Dynamic Organ 73 IUPAC mass inference in Organ 103 (ignores 300K / 400V physical units cleanly!)
+    p_13c15n = Organ103BioAutonomicNetwork._infer_paul_trap_params(
+        "Inside a 300K cavity with 400V, confine singly ionized 13C15N+ in an 18 MHz Paul trap (r0 = 2.0 mm, q = 0.45)"
+    )
+    assert abs(p_13c15n["mass_amu"] - 28.003464) < 1e-4
+    assert p_13c15n["rf_freq_mhz"] == 18.0
+    assert p_13c15n["r0_mm"] == 2.0
+    assert p_13c15n["target_q"] == 0.45
+
+    p_13c18o = Organ103BioAutonomicNetwork._infer_paul_trap_params(
+        "Compute required RF voltage for q = 0.45 on 13C18O+ in a 15 MHz Paul trap with r0 = 2.5 mm"
+    )
+    assert abs(p_13c18o["mass_amu"] - 31.002514) < 1e-4
+
+    # 5. PAUL_TRAP_INVERSE_VRF does NOT over-fire when only neutrality is discussed (no RF voltage asked),
+    #    and DOES fire when RF voltage / q = 0.45 IS explicitly requested.
+    mock_chem = {
+        "organ": "Organ73_ChemLab",
+        "verifier_status": "EXACT_VERIFIED",
+        "exact_value": "13C18O+ | z=+1 | exact=31.001966 Da",
+        "summary": "Neutral 13C18O (z=0) experiences zero restoring force in a Paul trap.",
+    }
+    cy_no_vrf = Organ103BioAutonomicNetwork.extract_cytokines(
+        mock_chem,
+        user_message="Compute the exact monoisotopic mass of singly ionized 13C18O+ vs neutral 13C18O and prove why neutral feels zero Paul-trap restoring force.",
+    )
+    assert "NEUTRAL_PAUL_TRAP" in cy_no_vrf
+    assert "PAUL_TRAP_INVERSE_VRF" not in cy_no_vrf
+
+    cy_with_vrf = Organ103BioAutonomicNetwork.extract_cytokines(
+        mock_chem,
+        user_message="Compute the exact RF voltage needed for q = 0.45 if 13C18O were singly ionized in a 12 MHz Paul trap (r0 = 2.0 mm).",
+    )
+    assert "PAUL_TRAP_INVERSE_VRF" in cy_with_vrf
+
+    # 6. Strictly zero AI dashes across all v76.4 touched files
+    for txt in (org3d_txt, css_txt, app_txt, o103_txt):
+        assert "\u2014" not in txt and "\u2013" not in txt
+        assert ("&" + "mdash;") not in txt and ("&" + "ndash;") not in txt
+
 
 
 

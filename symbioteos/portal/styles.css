@@ -829,9 +829,9 @@
     position: absolute; z-index: 12; pointer-events: none; opacity: 0; transform: translateY(4px);
     transition: opacity 0.16s var(--ease), transform 0.16s var(--ease);
     padding: 8px 11px; border-radius: 10px; min-width: 170px; max-width: 260px;
-    background: rgba(5, 10, 22, 0.92); border: 1px solid var(--bio-border, rgba(0, 245, 196, 0.42));
+    background: rgba(5, 10, 22, 0.95); border: 1px solid var(--bio-border, rgba(0, 245, 196, 0.42));
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 16px var(--bio-glow);
-    backdrop-filter: blur(14px); font-family: var(--mono); font-size: 10.6px; color: #e2e8f0;
+    font-family: var(--mono); font-size: 10.6px; color: #e2e8f0;
   }
   .bio-hover-tip.show { opacity: 1; transform: translateY(0); }
   .bio-hover-tip .bht-title { font-weight: 700; color: #fff; font-size: 11.4px; margin-bottom: 3px; }
@@ -845,7 +845,7 @@
   .org-hud-group { display: flex; align-items: center; gap: 5px; pointer-events: auto; flex-wrap: wrap; }
   .org-mode-seg {
     display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px;
-    background: rgba(5, 9, 19, 0.84); border: 1px solid var(--border); backdrop-filter: blur(12px);
+    background: rgba(5, 9, 19, 0.92); border: 1px solid var(--border);
   }
   .org-mode-btn {
     background: transparent; border: 1px solid transparent; color: var(--muted);
@@ -858,9 +858,9 @@
     box-shadow: 0 0 14px var(--bio-glow);
   }
   .org-ctrl-btn {
-    background: rgba(5, 9, 19, 0.82); border: 1px solid var(--border); color: var(--text-2);
+    background: rgba(5, 9, 19, 0.92); border: 1px solid var(--border); color: var(--text-2);
     border-radius: 8px; padding: 5px 9px; font-size: 10.8px; font-family: var(--mono);
-    cursor: pointer; transition: all 0.18s; backdrop-filter: blur(10px);
+    cursor: pointer; transition: all 0.18s;
   }
   .org-ctrl-btn:hover, .org-ctrl-btn.active { color: #fff; border-color: var(--bio-border); background: var(--bio-glow); }
 
@@ -884,7 +884,7 @@
   .xray-scrubber-dock {
     position: relative; z-index: 7; flex-shrink: 0; margin: 0 18px 8px;
     padding: 8px 12px; border-radius: 12px;
-    background: rgba(4, 8, 19, 0.90); border: 1px solid var(--bio-border); backdrop-filter: blur(14px);
+    background: rgba(4, 8, 19, 0.94); border: 1px solid var(--bio-border);
     display: none; flex-direction: column; gap: 6px;
   }
   .xray-scrubber-dock.visible { display: flex; }
@@ -898,8 +898,8 @@
   .token-mri-overlay {
     position: absolute; inset: 62px 20px 104px 20px; z-index: 7;
     display: none; flex-direction: column; gap: 10px; padding: 14px;
-    border-radius: 14px; background: rgba(4, 8, 18, 0.88);
-    border: 1px solid var(--bio-border); backdrop-filter: blur(16px);
+    border-radius: 14px; background: rgba(4, 8, 18, 0.95);
+    border: 1px solid var(--bio-border);
     overflow-y: auto; transition: padding-bottom 0.24s var(--ease);
   }
   .token-mri-overlay.visible { display: flex; }
@@ -1361,8 +1361,8 @@
   .mfh-metric { color: var(--bio-a, #00f5c4); }
   .gov-metabolism-pill, .o64-aura-pill, .npu-uv-pill, .critic-pill {
     font-family: var(--mono); font-size: 9.8px; font-weight: 700; letter-spacing: 0.04em;
-    padding: 4px 9px; border-radius: 99px; backdrop-filter: blur(10px);
-    background: rgba(5, 10, 22, 0.84); border: 1px solid rgba(0, 245, 196, 0.36); color: #5eead4;
+    padding: 4px 9px; border-radius: 99px;
+    background: rgba(5, 10, 22, 0.92); border: 1px solid rgba(0, 245, 196, 0.36); color: #5eead4;
     cursor: pointer; transition: all 0.22s var(--ease); white-space: nowrap;
   }
   .critic-pill { border-color: rgba(56, 189, 248, 0.48); color: #bae6fd; }
@@ -1394,9 +1394,9 @@
     position: absolute; left: 18px; bottom: 12px; z-index: 14; width: min(390px, calc(100% - 36px));
     max-height: 298px; overflow: auto; display: none; flex-direction: column; gap: 8px;
     padding: 11px 13px; border-radius: 12px;
-    background: rgba(5, 10, 24, 0.95); border: 1px solid var(--bio-border, rgba(0, 245, 196, 0.48));
+    background: rgba(5, 10, 24, 0.96); border: 1px solid var(--bio-border, rgba(0, 245, 196, 0.48));
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 22px var(--bio-glow, rgba(0, 245, 196, 0.2));
-    backdrop-filter: blur(18px); font-family: var(--mono); font-size: 10.6px; color: #e2e8f0;
+    font-family: var(--mono); font-size: 10.6px; color: #e2e8f0;
   }
   .bio-actuator-card.open { display: flex; }
   .bac-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1457,8 +1457,8 @@
   .prov-pill.memory .prov-dot { background: #38bdf8; }
   .meta-pill {
     font-family: var(--mono); font-size: 9.8px; font-weight: 700; letter-spacing: 0.04em;
-    padding: 4px 9px; border-radius: 99px; backdrop-filter: blur(10px);
-    background: rgba(6, 18, 28, 0.86); border: 1px solid rgba(0, 245, 196, 0.48); color: #99f6e4;
+    padding: 4px 9px; border-radius: 99px;
+    background: rgba(6, 18, 28, 0.93); border: 1px solid rgba(0, 245, 196, 0.48); color: #99f6e4;
     cursor: pointer; transition: all 0.22s var(--ease); white-space: nowrap;
   }
   .meta-pill:hover { transform: translateY(-1px); filter: brightness(1.14); box-shadow: 0 0 14px rgba(0, 245, 196, 0.32); }

@@ -1647,23 +1647,27 @@ function drawMicroscopicOrganelle(ctx, kind, x, y, rad, t, pig, pulse, cx, cy, i
     ctx.fillStyle = '#ffffffcc';
     ctx.fill();
   } else {
-    // Acoustic Phase-Iris (X-Ray / Cymatics / Self-Model) with counter-rotating dashed phase-arcs
+    // Acoustic Phase-Iris (X-Ray / Cymatics / Self-Model): v76.4 zero-setLineDash pure-GPU segmented phase arcs!
     ctx.beginPath();
     ctx.arc(0, 0, rad * 1.1, 0, Math.PI * 2);
     ctx.fillStyle = colPrimary + (pulse > 0.08 ? '44' : '24');
     ctx.fill();
-    ctx.save();
-    ctx.rotate(t * 1.15);
-    ctx.setLineDash([Math.max(2.5, rad * 0.65), Math.max(2.0, rad * 0.42)]);
-    ctx.beginPath(); ctx.arc(0, 0, rad * 1.42, 0, Math.PI * 2);
+    ctx.beginPath();
+    const rot1 = t * 1.15;
+    for (let s = 0; s < 3; s++) {
+      const a0 = rot1 + s * (Math.PI * 2 / 3);
+      ctx.moveTo(Math.cos(a0) * rad * 1.42, Math.sin(a0) * rad * 1.42);
+      ctx.arc(0, 0, rad * 1.42, a0, a0 + 1.35);
+    }
     ctx.strokeStyle = colPrimary + 'dd'; ctx.lineWidth = pulse > 0.08 ? 1.7 : 1.05; ctx.stroke();
-    ctx.restore();
-    ctx.save();
-    ctx.rotate(-t * 1.65);
-    ctx.setLineDash([Math.max(2.0, rad * 0.48), Math.max(2.2, rad * 0.48)]);
-    ctx.beginPath(); ctx.arc(0, 0, rad * 0.85, 0, Math.PI * 2);
+    ctx.beginPath();
+    const rot2 = -t * 1.65;
+    for (let s = 0; s < 2; s++) {
+      const a0 = rot2 + s * Math.PI;
+      ctx.moveTo(Math.cos(a0) * rad * 0.85, Math.sin(a0) * rad * 0.85);
+      ctx.arc(0, 0, rad * 0.85, a0, a0 + 1.75);
+    }
     ctx.strokeStyle = colAccent + 'bb'; ctx.lineWidth = 1.0; ctx.stroke();
-    ctx.restore();
     ctx.beginPath();
     ctx.arc(0, 0, Math.max(1.5, rad * 0.40), 0, Math.PI * 2);
     ctx.fillStyle = '#ffffffdd';
@@ -1794,9 +1798,8 @@ function drawLivingOrganism(t) {
   if (!stage || stage.style.display === 'none') return;
 
   const nowMs = performance.now();
-  // v76.3 Steady DPR lock (1.5): prevents destroying/reallocating the full-screen WebView2 GPU backing texture
-  // right on the Enter keystroke frame when isStreaming toggles false -> true!
-  const maxDpr = 1.5;
+  // v76.4 Steady 1.25 DPR lock: razor-sharp on HiDPI displays while cutting Canvas2D pixel fill load by 31% vs 1.5 and 61% vs 2.0!
+  const maxDpr = 1.25;
   const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   if (_orgMetricsCache.dirty || _orgMetricsCache.cw < 40 || (nowMs - _orgMetricsCache.lastTs) > 1200) {
     const rect = canvas.getBoundingClientRect();
@@ -1919,18 +1922,22 @@ function drawLivingOrganism(t) {
   const morphAmp = ((isImmune || isWatchdog ? 0.19 : (isTension ? 0.095 : (isEco ? 0.034 : 0.048))) * (calmReading ? 0.62 : 1.0)) + (bioState.nutrientIntake || 0) * 0.024;
   const morphFreq = (isImmune || isWatchdog) ? 6.0 : (isTension ? 4.0 : 3.0);
 
-  // 0. Live Silicon Metabolism Ring (Organ 63 + Real Host OS CPU/RAM Arc) & Organ 64 Pre-Turn Risk Aura Halo
+  // 0. Live Silicon Metabolism Ring (Organ 63 + Real Host OS CPU/RAM Arc): v76.4 pure-GPU segmented arcs (zero Skia CPU setLineDash!)
   ctx.save();
   const silCol = isWatchdog ? '#ff2e63' : (isEco ? '#f59e0b' : '#00f5c4');
   const silR = R * (1.07 + 0.018 * Math.sin(t * 2.2 * siliconCadence * (calmReading ? 0.55 : 1.0)));
+  const silRot = t * (isWatchdog ? 0.45 : (isEco ? 0.12 : 0.24)) * (calmReading ? 0.45 : 1.0);
+  const silSegs = isWatchdog ? 12 : (isEco ? 8 : 6);
+  const segStep = (Math.PI * 2) / silSegs;
   ctx.beginPath();
-  ctx.arc(cx, cy, silR, 0, Math.PI * 2);
+  for (let si = 0; si < silSegs; si++) {
+    const a0 = silRot + si * segStep;
+    ctx.moveTo(cx + Math.cos(a0) * silR, cy + Math.sin(a0) * silR);
+    ctx.arc(cx, cy, silR, a0, a0 + segStep * 0.68);
+  }
   ctx.strokeStyle = silCol + (isWatchdog ? '99' : (isEco ? '55' : (calmReading ? '2b' : '42')));
   ctx.lineWidth = isWatchdog ? 2.2 : (isEco ? 1.5 : 1.2);
-  ctx.setLineDash(isEco ? [8, 7] : (isWatchdog ? [4, 4] : [18, 6]));
-  ctx.lineDashOffset = -t * (isWatchdog ? 28 : (isEco ? 6 : 16)) * (calmReading ? 0.45 : 1.0);
   ctx.stroke();
-  ctx.setLineDash([]);
   // Subtle real Host OS RAM Pressure & CPU Activity Arcs along the outer metabolism ring (zero popups!)
   if (ramPct > 1) {
     const ramCol = ramPct >= 92 ? '#ff2e63' : (ramPct >= 84 ? '#f59e0b' : '#38bdf8');
@@ -2056,45 +2063,67 @@ function drawLivingOrganism(t) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // 3. Organic Fibonacci Myelin Vascular Network & Surface Cilia
+  // 3. Organic Fibonacci Myelin Vascular Network & Surface Cilia: v76.4 batched into 4 GPU paths (cuts ~232 draw calls -> 4!)
   const memProj = BIO_MEMBRANE_NODES.pts.map((pt) => {
     const ripple = 1.0 + morphAmp * 0.75 * Math.sin(pt.x * morphFreq + pt.y * morphFreq + t * 1.7 + pt.phase);
     const spike = isImmune ? Math.max(0, Math.sin(pt.phase * 3.1 + t * 3.2)) * 0.15 : 0;
     const rr = R * breath * (ripple + spike);
     return { p: proj(pt.x * rr, pt.y * rr, pt.z * rr), pt, rr };
   });
-  BIO_MEMBRANE_NODES.edges.forEach(([i, j], eIdx) => {
+  ctx.beginPath();
+  for (let eIdx = 0; eIdx < BIO_MEMBRANE_NODES.edges.length; eIdx++) {
+    const [i, j] = BIO_MEMBRANE_NODES.edges[eIdx];
     const a = memProj[i].p, b = memProj[j].p;
-    const front = (a.z + b.z) < 25;
-    const pulseWave = 0.5 + 0.5 * Math.sin(t * 2.6 - eIdx * 0.35);
-    const alphaHex = front ? (pulseWave > 0.72 ? '44' : '24') : '10';
-    ctx.beginPath();
-    const mx = (a.x + b.x) * 0.5 + (cx - (a.x + b.x) * 0.5) * 0.08;
-    const my = (a.y + b.y) * 0.5 + (cy - (a.y + b.y) * 0.5) * 0.08;
-    ctx.moveTo(a.x, a.y);
-    ctx.quadraticCurveTo(mx, my, b.x, b.y);
-    ctx.strokeStyle = (pulseWave > 0.72 ? colA : colB) + alphaHex;
-    ctx.lineWidth = front ? 1.15 : 0.65;
-    ctx.stroke();
-  });
-  memProj.forEach((m) => {
-    if (m.p.z > 20) return;
-    ctx.beginPath();
-    ctx.arc(m.p.x, m.p.y, (isImmune ? 2.6 : 1.7) * m.p.s, 0, Math.PI * 2);
-    ctx.fillStyle = colA + '55';
-    ctx.fill();
-  });
+    if ((a.z + b.z) >= 25) {
+      const mx = (a.x + b.x) * 0.5 + (cx - (a.x + b.x) * 0.5) * 0.08;
+      const my = (a.y + b.y) * 0.5 + (cy - (a.y + b.y) * 0.5) * 0.08;
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(mx, my, b.x, b.y);
+    }
+  }
+  ctx.strokeStyle = colB + '16';
+  ctx.lineWidth = 0.65;
+  ctx.stroke();
 
-  // 4. Cytoplasmic Ribosome Micro-Vesicles & Double-Helical Merkle Strand
-  BIO_MEMBRANE_NODES.vesicles.forEach((v) => {
+  ctx.beginPath();
+  for (let eIdx = 0; eIdx < BIO_MEMBRANE_NODES.edges.length; eIdx++) {
+    const [i, j] = BIO_MEMBRANE_NODES.edges[eIdx];
+    const a = memProj[i].p, b = memProj[j].p;
+    if ((a.z + b.z) < 25) {
+      const mx = (a.x + b.x) * 0.5 + (cx - (a.x + b.x) * 0.5) * 0.08;
+      const my = (a.y + b.y) * 0.5 + (cy - (a.y + b.y) * 0.5) * 0.08;
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(mx, my, b.x, b.y);
+    }
+  }
+  ctx.strokeStyle = colA + '32';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  ctx.beginPath();
+  for (let mi = 0; mi < memProj.length; mi++) {
+    const m = memProj[mi];
+    if (m.p.z > 20) continue;
+    const dr = (isImmune ? 2.6 : 1.7) * m.p.s;
+    ctx.moveTo(m.p.x + dr, m.p.y);
+    ctx.arc(m.p.x, m.p.y, dr, 0, Math.PI * 2);
+  }
+  ctx.fillStyle = colA + '55';
+  ctx.fill();
+
+  // 4. Cytoplasmic Ribosome Micro-Vesicles (batched!) & Double-Helical Merkle Strand
+  ctx.beginPath();
+  for (let vi = 0; vi < BIO_MEMBRANE_NODES.vesicles.length; vi++) {
+    const v = BIO_MEMBRANE_NODES.vesicles[vi];
     const ang = v.a + t * v.spd;
     const rr = R * v.rad;
     const p = proj(rr * Math.cos(v.elev) * Math.cos(ang), rr * Math.sin(v.elev), rr * Math.cos(v.elev) * Math.sin(ang));
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, v.sz * p.s, 0, Math.PI * 2);
-    ctx.fillStyle = (p.z < 0 ? colA : colC) + '44';
-    ctx.fill();
-  });
+    const vr = v.sz * p.s;
+    ctx.moveTo(p.x + vr, p.y);
+    ctx.arc(p.x, p.y, vr, 0, Math.PI * 2);
+  }
+  ctx.fillStyle = colA + '3e';
+  ctx.fill();
 
   for (let strand = 0; strand < 2; strand++) {
     ctx.beginPath();
@@ -2245,19 +2274,16 @@ function drawLivingOrganism(t) {
       const mx = (pA.x + pB.x) * 0.5 + Math.sin(t * 7.5) * (isHaz ? 14 : 7);
       const my = (pA.y + pB.y) * 0.5 - Math.cos(t * 6.5) * (isHaz ? 14 : 7);
       ctx.save();
-      // v75.2 Zero-shadowBlur 2-pass H1 beam (eliminates per-frame GPU Gaussian blur stall during Immune Defense!)
+      // v76.4 Zero-shadowBlur & Zero-setLineDash pure-GPU 2-pass H1 beam!
       ctx.beginPath();
       ctx.moveTo(pA.x, pA.y);
       ctx.quadraticCurveTo(mx, my, pB.x, pB.y);
       ctx.strokeStyle = isHaz ? 'rgba(255, 46, 99, 0.28)' : 'rgba(251, 191, 36, 0.24)';
       ctx.lineWidth = isHaz ? 7.2 : 5.2;
       ctx.stroke();
-      ctx.setLineDash(isHaz ? [6, 4] : [4, 5]);
-      ctx.lineDashOffset = -t * 28;
       ctx.strokeStyle = h1Col;
-      ctx.lineWidth = isHaz ? 2.6 : 1.9;
+      ctx.lineWidth = isHaz ? 2.2 : 1.6;
       ctx.stroke();
-      ctx.setLineDash([]);
       ctx.font = 'bold 9.5px ui-monospace, Consolas, monospace';
       ctx.fillStyle = h1Col;
       ctx.textAlign = 'center';
@@ -2444,34 +2470,40 @@ function drawLivingOrganism(t) {
     ctx.stroke();
   }
 
-  // 8a-ii. v76.0 Organ 105 Crystallized Procedural Motif Highways (zero extra GPU gradients, lightweight crystalline gold-emerald triangles!)
+  // 8a-ii. v76.4 Organ 105 Crystallized Procedural Motif Highways (pure-GPU zero-setLineDash glowing golden-emerald triangles!)
   if (Array.isArray(bioState.crystallizedMotifs) && bioState.crystallizedMotifs.length) {
     bioState.crystallizedMotifs.slice(0, 4).forEach((mot, mIdx) => {
       const mOrgs = Array.isArray(mot.organs) ? mot.organs.map((o) => satById[_resolveBioSatId(o)]).filter(Boolean) : [];
       if (mOrgs.length < 3) return;
       const shimmer = 0.22 + 0.14 * (0.5 + 0.5 * Math.sin(t * 2.1 + mIdx * 1.4));
-      ctx.save();
       ctx.beginPath();
       ctx.moveTo(mOrgs[0].p.x, mOrgs[0].p.y);
       ctx.lineTo(mOrgs[1].p.x, mOrgs[1].p.y);
       ctx.lineTo(mOrgs[2].p.x, mOrgs[2].p.y);
       ctx.closePath();
-      ctx.fillStyle = `rgba(251, 191, 36, ${(shimmer * 0.18).toFixed(3)})`;
+      ctx.fillStyle = `rgba(251, 191, 36, ${(shimmer * 0.16).toFixed(3)})`;
       ctx.fill();
-      ctx.strokeStyle = `rgba(251, 191, 36, ${(shimmer + 0.16).toFixed(3)})`;
-      ctx.lineWidth = 1.25;
-      ctx.setLineDash([5, 4]);
-      ctx.lineDashOffset = -t * 14;
+      ctx.strokeStyle = `rgba(0, 245, 196, ${(shimmer * 0.55).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
       ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
+      ctx.strokeStyle = `rgba(251, 191, 36, ${(shimmer + 0.24).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      // Traveling crystalline photon along triangle perimeter (100% pure GPU arc, zero dash tessellation!)
+      const perim = (t * 0.35 + mIdx * 0.31) % 3.0;
+      const e0 = Math.floor(perim), u = perim - e0;
+      const p0 = mOrgs[e0].p, p1 = mOrgs[(e0 + 1) % 3].p;
+      ctx.beginPath();
+      ctx.arc(p0.x + (p1.x - p0.x) * u, p0.y + (p1.y - p0.y) * u, 2.3, 0, Math.PI * 2);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fill();
     });
   }
 
   // 8b. Persistent Living Gradient Neural/Vascular Pathways (Organ A <-> Organ B):
-  // Lines STAY in place like living pathways; directional GPU gradients fire ONLY on hot active routes (zero GPU starvation!).
+  // Lines STAY in place like living pathways; directional GPU gradients fire ONLY on top hot routes (zero GPU starvation!).
   const pwList = Object.values(bioState.bioPathways || {});
-  let _hotGradBudget = isStreaming ? 8 : 14;
+  let _hotGradBudget = isStreaming ? 3 : 5;
   pwList.forEach((pw, eIdx) => {
     const sA = satById[pw.src];
     const sB = satById[pw.dst];
@@ -2586,7 +2618,7 @@ function drawLivingOrganism(t) {
     }
   });
 
-  let _umbGradBudget = isStreaming ? 6 : 12;
+  let _umbGradBudget = isStreaming ? 3 : 5;
   satPoints.forEach(({ sat, idx, p, pulse, lock, scale, metab }) => {
     const pig = ORGAN_PIGMENTS[sat.kind] || ORGAN_PIGMENTS.math;
     const baseRad = (bioState.mode === 'organs' ? 5.2 : 3.5) * p.s;
@@ -2721,6 +2753,7 @@ function drawLivingOrganism(t) {
     ctx.fillStyle = isForkSp ? '#f472b6ee' : (sp.kind === 'thought' ? '#c084fccc' : (colA + 'dd'));
     ctx.fill();
   }
+  if (bioState.rings.length > 14) bioState.rings.splice(0, bioState.rings.length - 14);
   for (let i = bioState.rings.length - 1; i >= 0; i--) {
     const rg = bioState.rings[i];
     rg.r += 0.018; rg.alpha *= 0.962;
@@ -2857,31 +2890,27 @@ function drawCortexXRay3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC) {
   if (bioState.xrayShowMpNull) {
     const mpR = R * 1.24;
     ctx.save();
-    ctx.setLineDash([3, 5]);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
-    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
     for (let ring = -2; ring <= 2; ring++) {
       const lat = (ring / 3) * (Math.PI * 0.46);
       const cr = Math.cos(lat) * mpR, sy = Math.sin(lat) * mpR;
-      ctx.beginPath();
       for (let i = 0; i <= 48; i++) {
         const a = (i / 48) * Math.PI * 2;
         const p = proj(Math.cos(a) * cr, sy, Math.sin(a) * cr);
         if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
       }
-      ctx.stroke();
     }
     for (let m = 0; m < 4; m++) {
       const lon = (m / 4) * Math.PI;
-      ctx.beginPath();
       for (let i = 0; i <= 48; i++) {
         const a = (i / 48) * Math.PI * 2;
         const p = proj(Math.cos(a) * Math.cos(lon) * mpR, Math.sin(a) * mpR, Math.cos(a) * Math.sin(lon) * mpR);
         if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
       }
-      ctx.stroke();
     }
-    ctx.setLineDash([]);
+    ctx.stroke();
     const mpBot = proj(0, mpR * 1.07, 0);
     ctx.font = '10px ui-monospace, Consolas, monospace';
     ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';

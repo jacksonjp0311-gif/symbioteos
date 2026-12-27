@@ -279,15 +279,16 @@ function drawAura(canvas, t) {
 }
 let _auraLoopStarted = false;
 let _lastAuraFrameMs = 0;
+let isPrefilling = false;
 function animateAuras(ts) {
   if (!document.hidden) {
-    // v75.1 Zero-Lag Unified GPU Pacer: yield Radeon 8060S command queue during active streaming (especially on BATTERY_ECO)
-    // instead of running uncapped 60-120 FPS Canvas2D while llama-server is decoding Qwen4-35B!
+    // v76.3 Zero-Surge Unified GPU Pacer: yield Radeon 8060S gently during prompt prefill (between Enter and first token)
+    // and active streaming so WebView2 never fights llama-server for WDDM command queue slots!
     const isEco = typeof bioState !== 'undefined' && bioState.governorProfile === 'BATTERY_ECO';
     const isIdle = typeof bioState !== 'undefined' && bioState.humanState === 'AMBIENT_IDLE';
-    const minIntervalMs = isStreaming
-      ? (isEco ? 55 : 40)
-      : ((isEco || isIdle) ? 36 : 16);
+    const minIntervalMs = isPrefilling
+      ? (isEco ? 120 : 95)
+      : (isStreaming ? (isEco ? 55 : 40) : ((isEco || isIdle) ? 36 : 16));
     if ((ts - _lastAuraFrameMs) >= minIntervalMs) {
       _lastAuraFrameMs = ts;
       const sec = ts * 0.001;
@@ -634,6 +635,18 @@ function renderOscilloscope(turns) {
 }
 
 /* ---------- Sync All Tabs ---------- */
+let _syncTabsPending = null;
+let _syncTabsRaf = 0;
+function scheduleSyncAllTabs(d) {
+  _syncTabsPending = _syncTabsPending ? Object.assign({}, _syncTabsPending, d) : Object.assign({}, d);
+  if (_syncTabsRaf) return;
+  _syncTabsRaf = requestAnimationFrame(() => {
+    _syncTabsRaf = 0;
+    const merged = _syncTabsPending;
+    _syncTabsPending = null;
+    if (merged) syncAllTabs(merged);
+  });
+}
 function syncAllTabs(d) {
   latestStatus = { ...latestStatus, ...d };
   if (window.OrganismEventBus && (d.xdna2_npu || d.organ65_rag || d.organ65_witness)) {
@@ -744,7 +757,7 @@ function syncAllTabs(d) {
   if (activeTab === 'telemetry' && (d.sheaf || d.law31_sheaf || (d.sense && d.sense.sheaf))) {
     renderSheafCanvas(d.sheaf || d.law31_sheaf || d.sense.sheaf);
   }
-  if (d.arbiter || d.organ48_arbiter || d.law32 || d.law32_sheaf_conformal) {
+  if (activeTab === 'telemetry' && (d.arbiter || d.organ48_arbiter || d.law32 || d.law32_sheaf_conformal)) {
     renderLaw32Arbiter(
       d.arbiter || d.organ48_arbiter || {},
       d.law32 || d.law32_sheaf_conformal || {},
@@ -759,7 +772,7 @@ function syncAllTabs(d) {
       sp.className = `pill ${d.sr_detector.alarm_active ? 'RED' : (d.sr_detector.caution_active ? 'YELLOW' : 'GREEN')}`;
     }
   }
-  if (d.copula && d.hedge && Array.isArray(d.hedge.cartography)) {
+  if (activeTab === 'telemetry' && d.copula && d.hedge && Array.isArray(d.hedge.cartography)) {
     renderCartographyCanvas(d.hedge.cartography, d.copula.rho_t);
   }
   if (d.sense) {
@@ -1040,36 +1053,50 @@ const nutrientParticles = [];
 const synapticTethers = [];
 let nutrientRafId = null;
 
+const _pendingTetherQueue = [];
+let _tetherBatchRaf = 0;
 function spawnOrganTether(targetEl, colorHex, organKey) {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const org = document.getElementById('livingOrganismCanvas');
-  if (!org || org.offsetParent === null || !targetEl) return;
-  const or = org.getBoundingClientRect();
-  const tr = targetEl.getBoundingClientRect();
-  if (tr.width < 10 || tr.height < 6) return;
-  let sx = or.left + or.width * 0.5;
-  let sy = or.top + or.height * 0.48;
-  if (organKey && typeof bioState !== 'undefined' && bioState.organScreenPos) {
-    const oLow = String(organKey).toLowerCase();
-    const matchKey = Object.keys(bioState.organScreenPos).find((k) => k.toLowerCase() === oLow || oLow.includes(k.toLowerCase().split('_').pop()));
-    if (matchKey && bioState.organScreenPos[matchKey]) {
-      sx = bioState.organScreenPos[matchKey].x;
-      sy = bioState.organScreenPos[matchKey].y;
+  if (!targetEl || document.body.classList.contains('scidash-3doff')) return;
+  // v76.3 Defer DOM geometry reads into a single rAF batch so rapid Hop-0 organ_result bursts trigger ZERO forced reflows!
+  _pendingTetherQueue.push({ targetEl, colorHex, organKey });
+  if (_pendingTetherQueue.length > 6) _pendingTetherQueue.shift();
+  if (_tetherBatchRaf) return;
+  _tetherBatchRaf = requestAnimationFrame(() => {
+    _tetherBatchRaf = 0;
+    const batch = _pendingTetherQueue.splice(0, _pendingTetherQueue.length);
+    const org = document.getElementById('livingOrganismCanvas');
+    if (!org || document.body.classList.contains('scidash-3doff')) return;
+    const or = org.getBoundingClientRect();
+    if (or.width < 40 || or.height < 40) return;
+    for (const item of batch) {
+      const tr = item.targetEl && item.targetEl.isConnected ? item.targetEl.getBoundingClientRect() : null;
+      if (!tr || tr.width < 10 || tr.height < 6) continue;
+      let sx = or.left + or.width * 0.5;
+      let sy = or.top + or.height * 0.48;
+      if (item.organKey && typeof bioState !== 'undefined' && bioState.organScreenPos) {
+        const oLow = String(item.organKey).toLowerCase();
+        const matchKey = Object.keys(bioState.organScreenPos).find((k) => k.toLowerCase() === oLow || oLow.includes(k.toLowerCase().split('_').pop()));
+        if (matchKey && bioState.organScreenPos[matchKey]) {
+          sx = bioState.organScreenPos[matchKey].x;
+          sy = bioState.organScreenPos[matchKey].y;
+        }
+      }
+      const ex = Math.min(or.left - 18, tr.right - 14);
+      const ey = Math.max(70, Math.min(window.innerHeight - 90, tr.top + Math.min(28, tr.height * 0.5)));
+      synapticTethers.push({
+        sx, sy,
+        cx: (sx + ex) * 0.5,
+        cy: (sy + ey) * 0.5 - 38,
+        ex, ey,
+        life: 1.0,
+        phase: 0.0,
+        color: item.colorHex || '#00f5c4',
+      });
+      if (synapticTethers.length > 8) synapticTethers.shift();
     }
-  }
-  const ex = Math.min(or.left - 18, tr.right - 14);
-  const ey = Math.max(70, Math.min(window.innerHeight - 90, tr.top + Math.min(28, tr.height * 0.5)));
-  synapticTethers.push({
-    sx, sy,
-    cx: (sx + ex) * 0.5,
-    cy: (sy + ey) * 0.5 - 38,
-    ex, ey,
-    life: 1.0,
-    phase: 0.0,
-    color: colorHex || '#00f5c4',
+    if (synapticTethers.length && !nutrientRafId) nutrientRafId = requestAnimationFrame(_stepNutrientFlow);
   });
-  if (synapticTethers.length > 8) synapticTethers.shift();
-  if (!nutrientRafId) nutrientRafId = requestAnimationFrame(_stepNutrientFlow);
 }
 window.__spawnOrganTether = spawnOrganTether;
 let nutrientReturnTimer = null;
@@ -1419,20 +1446,31 @@ function inferOrganPhase(organName) {
   return 'organ';
 }
 
+let _pendingAlienPhase = null;
+let _alienPhaseRaf = 0;
 function setAlienwarePhase(phase, detail) {
   const p = String(phase || 'idle').toLowerCase();
   if (_alienPhaseSettleTimer) { clearTimeout(_alienPhaseSettleTimer); _alienPhaseSettleTimer = null; }
-  document.body.dataset.phase = p;
-  const info = Object.assign({ phase: p, ts: Date.now() }, detail || {});
-  if (window.OrganismEventBus) {
-    window.OrganismEventBus.emit('bio:phase_transition', info);
-    const legacy = (p === 'harmonic') ? 'seal' : (p === 'listening' ? 'sense' : p);
-    window.OrganismEventBus.emit('bio:phase', { phase: legacy, organ: info.organ || '' });
-  }
-  if (p === 'harmonic') {
-    _alienPhaseSettleTimer = setTimeout(() => {
-      if (!isStreaming) document.body.dataset.phase = 'idle';
-    }, 2400);
+  _pendingAlienPhase = { p, detail };
+  if (!_alienPhaseRaf) {
+    _alienPhaseRaf = requestAnimationFrame(() => {
+      _alienPhaseRaf = 0;
+      const item = _pendingAlienPhase;
+      _pendingAlienPhase = null;
+      if (!item) return;
+      if (document.body.dataset.phase !== item.p) document.body.dataset.phase = item.p;
+      const info = Object.assign({ phase: item.p, ts: Date.now() }, item.detail || {});
+      if (window.OrganismEventBus) {
+        window.OrganismEventBus.emit('bio:phase_transition', info);
+        const legacy = (item.p === 'harmonic') ? 'seal' : (item.p === 'listening' ? 'sense' : item.p);
+        window.OrganismEventBus.emit('bio:phase', { phase: legacy, organ: info.organ || '' });
+      }
+      if (item.p === 'harmonic') {
+        _alienPhaseSettleTimer = setTimeout(() => {
+          if (!isStreaming) document.body.dataset.phase = 'idle';
+        }, 2400);
+      }
+    });
   }
 }
 window.setAlienwarePhase = setAlienwarePhase;
@@ -1843,6 +1881,7 @@ async function discardPendingDream() {
 
 function setStreamingUI(active) {
   isStreaming = active;
+  isPrefilling = Boolean(active);
   document.body.classList.toggle('sym-streaming', Boolean(active));
   sendBtn.classList.toggle('stop', active);
   sendBtn.innerHTML = active ? '&#9632;' : '&#8593;';
@@ -2402,6 +2441,7 @@ async function sendMessage() {
           }
           scrollToBottom(false);
         } else if (ev === 'thought') {
+          isPrefilling = false;
           ensureCogBuffer(true);
           fullThought += payload.text;
           thinkTokenCount += 1;
@@ -2494,7 +2534,7 @@ async function sendMessage() {
           ensureCogBuffer(false);
           setCogPhase('organ');
           setAlienwarePhase(inferOrganPhase(payload.organ), { organ: payload.organ, status: payload.verifier_status, energy: 0.92 });
-          syncAllTabs(payload);
+          if (typeof scheduleSyncAllTabs === 'function') scheduleSyncAllTabs(payload); else syncAllTabs(payload);
           const tetherCol = String(payload.organ || '').startsWith('Pegasus_') ? '#38bdf8' : (payload.verifier_status === 'EXACT_VERIFIED' ? '#00ff9d' : '#fbbf24');
           if (window.OrganismEventBus) {
             window.OrganismEventBus.emit('bio:tether', { targetEl: cogBox || aMsg, organ: payload.organ, status: payload.verifier_status, color: tetherCol });
@@ -2693,6 +2733,7 @@ async function sendMessage() {
           if (cogTitle) cogTitle.textContent = `Law 35 MTI Cliff (tok #${payload.token_idx}, H=${payload.peak_h_bits}b) -> CPU Organ`;
           microStatus.textContent = `Law 35 MTI · Verifying mid-thought on CPU (tok #${payload.token_idx}, H=${payload.peak_h_bits}b)`;
         } else if (ev === 'token') {
+          isPrefilling = false;
           if (typeof emitBioSpark === 'function') emitBioSpark('token');
           foldCogBuffer();
           streamTokCount += 1;

@@ -1006,13 +1006,13 @@ class ChatOrchestratorMixin:
             yield ("done", {"latency_ms": lat_ms, "tok_s": 0.0, "turn_history": self.turn_history[-40:]})
             return
 
-        # Hard History Sanitizer + DeltaNet KV-Cache-Preserving Sliding Distiller:
-        # Keep conversation history 100% verbatim/append-only while <= 10,000 chars and <= 14 msgs so Slot-0's
-        # DeltaNet KV prefix stays HOT across turns (saving 2-4s of full prompt re-prefill per turn!).
+        # Hard History Sanitizer + DeltaNet KV-Cache-Preserving Sliding Distiller (v76.3):
+        # Keep conversation history 100% verbatim/append-only while <= 22,000 chars and <= 18 msgs so Slot-0's
+        # DeltaNet KV prefix checkpoints stay HOT across deep multi-turn sessions (prevents 37s full re-prefill surges!).
         msgs: list[dict[str, str]] = [{"role": "system", "content": self._build_system_prompt()}]
         raw_hist_clean = sanitize_history_for_context(history, max_turns=10)
         raw_hist_chars = sum(len(str(m.get("content", ""))) for m in raw_hist_clean)
-        if raw_hist_chars > 10000 or len(raw_hist_clean) > 14:
+        if raw_hist_chars > 22000 or len(raw_hist_clean) > 18:
             distilled_hist, hist_distill_stats = distill_sliding_history(raw_hist_clean, keep_recent_pairs=4, max_old_chars=260)
         else:
             distilled_hist = list(raw_hist_clean)

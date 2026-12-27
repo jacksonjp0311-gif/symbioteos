@@ -138,7 +138,7 @@ def test_v75_1_zero_lag_portal_invariants_and_zero_ai_dashes() -> None:
 
     assert "_orgMetricsCache" in org3d and "_orgCssCache" in org3d and "_hotGradBudget" in org3d
     assert "ctx.shadowBlur = isHaz" not in org3d
-    assert "minIntervalMs = isStreaming" in app_js
+    assert ("minIntervalMs = isPrefilling" in app_js or "minIntervalMs = isStreaming" in app_js)
     assert "ctx.shadowBlur = 12" not in app_js
     assert "sym-streaming" in app_js
     assert "_alienRectCache" in sci_js

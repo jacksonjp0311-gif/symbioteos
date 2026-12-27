@@ -110,6 +110,10 @@ class Qwen4ExclusiveGPURuntime:
         turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
         ctx_size = max(8192, min(65536, int(os.environ.get("SYMBIOTE_CTX_SIZE", "32768"))))
         self.ctx_size = ctx_size
+        # v76.3 WDDM Zero-Surge GPU Pacing: -ub 512 (overrideable via SYMBIOTE_UBATCH) splits long prompt prefills into
+        # ~250-500 ms micro-batches so Windows DWM + PyWebView Chromium share the Radeon 8060S with zero Enter-press freezes!
+        ubatch_size = max(256, min(2048, int(os.environ.get("SYMBIOTE_UBATCH", "512"))))
+        self.ubatch_size = ubatch_size
         self.slot_cache_dir = default_slot_cache_dir()
         self.slot_cache_dir.mkdir(parents=True, exist_ok=True)
         self.load_mode = resolve_llama_load_mode()
@@ -128,7 +132,7 @@ class Qwen4ExclusiveGPURuntime:
             "-ctk", "q8_0",
             "-ctv", "q8_0",
             "-b", "2048",
-            "-ub", "2048",
+            "-ub", str(ubatch_size),
             "--flash-attn", "on",
             "--ctx-checkpoints", "16",
             "--cache-reuse", "256",

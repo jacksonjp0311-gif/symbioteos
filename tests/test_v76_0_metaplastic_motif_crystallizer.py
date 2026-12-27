@@ -515,3 +515,32 @@ def test_v76_2_organ69_sight_gated_1retry_auto_rescue() -> None:
     assert ("&" + "mdash;") not in o69_txt and ("&" + "ndash;") not in o69_txt
 
 
+def test_v76_3_zero_surge_enter_and_wddm_gpu_pacing() -> None:
+    q4_txt = (REPO_ROOT / "symbioteos" / "qwen4_client.py").read_text(encoding="utf-8")
+    orch_txt = (REPO_ROOT / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    org3d_txt = (REPO_ROOT / "symbioteos" / "portal" / "organism3d.js").read_text(encoding="utf-8")
+    app_txt = (REPO_ROOT / "symbioteos" / "portal" / "app.js").read_text(encoding="utf-8")
+
+    # 1. WDDM-safe physical micro-batch default (-ub 512) instead of blocking -ub 2048 surges
+    assert 'SYMBIOTE_UBATCH", "512"' in q4_txt
+    assert '"-ub", str(ubatch_size)' in q4_txt
+
+    # 2. Expanded DeltaNet KV-prefix preservation window (22,000 chars / 18 msgs)
+    assert "raw_hist_chars > 22000 or len(raw_hist_clean) > 18" in orch_txt
+
+    # 3. Steady 1.5 DPR prevents full-screen GPU canvas texture destruction/reallocation on Enter
+    assert "const maxDpr = 1.5;" in org3d_txt
+
+    # 4. Prefill FPS pacer + rAF-batched tethers/phase/sync + telemetry-gated off-screen canvas draws
+    assert "let isPrefilling = false;" in app_txt
+    assert "function scheduleSyncAllTabs(" in app_txt
+    assert "_pendingTetherQueue" in app_txt
+    assert "_pendingAlienPhase" in app_txt
+    assert "if (activeTab === 'telemetry' && d.copula" in app_txt
+
+    for txt in (q4_txt, orch_txt, org3d_txt, app_txt):
+        assert "\u2014" not in txt and "\u2013" not in txt
+        assert ("&" + "mdash;") not in txt and ("&" + "ndash;") not in txt
+
+
+

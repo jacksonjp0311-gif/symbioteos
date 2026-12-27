@@ -1794,8 +1794,9 @@ function drawLivingOrganism(t) {
   if (!stage || stage.style.display === 'none') return;
 
   const nowMs = performance.now();
-  const isEcoEarly = String(bioState.governorProfile || 'AC_TURBO') === 'BATTERY_ECO';
-  const maxDpr = (isStreaming || isEcoEarly) ? 1.5 : 2.0;
+  // v76.3 Steady DPR lock (1.5): prevents destroying/reallocating the full-screen WebView2 GPU backing texture
+  // right on the Enter keystroke frame when isStreaming toggles false -> true!
+  const maxDpr = 1.5;
   const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   if (_orgMetricsCache.dirty || _orgMetricsCache.cw < 40 || (nowMs - _orgMetricsCache.lastTs) > 1200) {
     const rect = canvas.getBoundingClientRect();

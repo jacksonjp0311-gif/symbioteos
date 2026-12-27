@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760" role="img" aria-label="SymbioteOS v76.3 Tri-Species Closed-Loop Cybernetic Architecture">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050912"/>
+      <stop offset="50%" stop-color="#08111f"/>
+      <stop offset="100%" stop-color="#050a14"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00f5c4" stop-opacity="0.24"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#050912" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cardCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0e2238" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#0a1626" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="cardEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a2926" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#071a1c" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="cardGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#27200e" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#17130a" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="cardViolet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1d1433" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#110c21" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="goldLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="50%" stop-color="#00f5c4"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#00f5c4"/>
+    </marker>
+    <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background & Subtle Grid -->
+  <rect width="1280" height="760" rx="18" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="1.5"/>
+  <circle cx="640" cy="395" r="340" fill="url(#coreGlow)"/>
+  <g stroke="#1e293b" stroke-opacity="0.28" stroke-width="1">
+    <line x1="40" y1="96" x2="1240" y2="96"/>
+    <line x1="40" y1="686" x2="1240" y2="686"/>
+  </g>
+
+  <!-- Header -->
+  <text x="48" y="48" fill="#f8fafc" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="25" font-weight="700" letter-spacing="0.4">SYMBIOTEOS v76.3 ARCHITECTURE</text>
+  <text x="48" y="74" fill="#94a3b8" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="14">The Self-Crystallizing Metaplastic Organism | Tri-Species Local Silicon | 0.0 MB Extra Python GPU VRAM | Zero Unauthorized Weight Writes</text>
+  <rect x="978" y="26" width="256" height="44" rx="10" fill="#0c1c2e" stroke="#00f5c4" stroke-opacity="0.6" stroke-width="1.2"/>
+  <text x="1106" y="45" text-anchor="middle" fill="#00f5c4" font-family="Consolas, monospace" font-size="12" font-weight="700">10-GATE Z3 FORTRESS : PROVEN UNSAT</text>
+  <text x="1106" y="61" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="11">37/37 OVIP Bundles | 0 Security Findings</text>
+
+  <!-- LAYER 1: TRI-SPECIES HETEROGENEOUS SILICON -->
+  <text x="48" y="126" fill="#38bdf8" font-family="Consolas, monospace" font-size="12" font-weight="700" letter-spacing="1.2">LAYER 1 : HETEROGENEOUS TRI-SPECIES SILICON PARLIAMENT (ROG FLOW Z13)</text>
+
+  <!-- GPU Card -->
+  <rect x="48" y="140" width="372" height="114" rx="12" fill="url(#cardCyan)" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.4"/>
+  <circle cx="72" cy="166" r="6" fill="#38bdf8" filter="url(#softGlow)"/>
+  <text x="88" y="171" fill="#e0f2fe" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700">GPU Core: Qwen4-35B-A3B (Exclusive)</text>
+  <text x="66" y="195" fill="#94a3b8" font-family="Consolas, monospace" font-size="11.5">Radeon 8060S (64 GB VRAM) | llama-server</text>
+  <text x="66" y="214" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Full k=8 MoE, q8_0 KV, -ub 512 WDDM zero-surge</text>
+  <text x="66" y="234" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">Slot-0: Chat | Slot-1: 2048-d Internal Geometry</text>
+
+  <!-- CPU Card -->
+  <rect x="454" y="140" width="372" height="114" rx="12" fill="url(#cardEmerald)" stroke="#00f5c4" stroke-opacity="0.65" stroke-width="1.4"/>
+  <circle cx="478" cy="166" r="6" fill="#00f5c4" filter="url(#softGlow)"/>
+  <text x="494" y="171" fill="#d1fae5" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700">CPU Sentinel: Mamba-370M (AVX-512 BF16)</text>
+  <text x="472" y="195" fill="#94a3b8" font-family="Consolas, monospace" font-size="11.5">Ryzen AI MAX+ 395 | 0.0 MB GPU VRAM</text>
+  <text x="472" y="214" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Orthogonal State-Space trajectory check (L0..L48)</text>
+  <text x="472" y="234" fill="#00f5c4" font-family="Consolas, monospace" font-size="11">Hosts 68 Deterministic Organs + Z3 SMT Kernel</text>
+
+  <!-- NPU Card -->
+  <rect x="860" y="140" width="372" height="114" rx="12" fill="url(#cardViolet)" stroke="#a78bfa" stroke-opacity="0.65" stroke-width="1.4"/>
+  <circle cx="884" cy="166" r="6" fill="#a78bfa" filter="url(#softGlow)"/>
+  <text x="900" y="171" fill="#ede9fe" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700">NPU Witness: AMD XDNA 2 (50 TOPS)</text>
+  <text x="878" y="195" fill="#94a3b8" font-family="Consolas, monospace" font-size="11.5">Decoupled 384-d Semantic Embeddings</text>
+  <text x="878" y="214" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Independent 3rd witness + Hybrid RAG + Whisper</text>
+  <text x="878" y="234" fill="#c4b5fd" font-family="Consolas, monospace" font-size="11">Powers Organ 103 Receptor Affinity &amp; H^1 Triad</text>
+
+  <!-- Connectors Layer 1 -> Layer 2 -->
+  <line x1="234" y1="254" x2="234" y2="294" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowCyan)"/>
+  <line x1="640" y1="254" x2="640" y2="294" stroke="#00f5c4" stroke-width="1.8" marker-end="url(#arrowEmerald)"/>
+  <line x1="1046" y1="254" x2="1046" y2="294" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#arrowCyan)"/>
+
+  <!-- LAYER 2: PRE-SPEECH SENSING, CELLULAR SHEAF & CLOSED-LOOP CONTROL -->
+  <text x="48" y="286" fill="#00f5c4" font-family="Consolas, monospace" font-size="12" font-weight="700" letter-spacing="1.2">LAYER 2 : PRE-SPEECH FORESIGHT, BIO-AUTONOMIC QUORUM &amp; CLOSED-LOOP CYBERNETIC SPINE</text>
+
+  <!-- Organ 64 & 66 -->
+  <rect x="48" y="298" width="372" height="142" rx="12" fill="url(#cardCyan)" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.3"/>
+  <text x="66" y="324" fill="#e0f2fe" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700">Pre-Speech Foresight &amp; Active Inference</text>
+  <text x="66" y="346" fill="#38bdf8" font-family="Consolas, monospace" font-size="11.5">Organ 64 Temporal Probe (N = 520 live turns)</text>
+  <text x="66" y="365" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Head 4 Overconfidence AUROC: 0.872 (LIVE)</text>
+  <text x="66" y="383" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Head 1 Math/Logic Slip AUROC: 0.781 (LIVE)</text>
+  <text x="66" y="405" fill="#00f5c4" font-family="Consolas, monospace" font-size="11.5">Organ 66 Closed-Loop Critic + Sheaf H^0/H^1</text>
+  <text x="66" y="424" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="11.5">Reboot-persistent 56D surprise &amp; conformal ring</text>
+
+  <!-- Organ 103 & 104 -->
+  <rect x="454" y="298" width="372" height="142" rx="12" fill="url(#cardEmerald)" stroke="#00f5c4" stroke-opacity="0.65" stroke-width="1.4"/>
+  <text x="472" y="324" fill="#d1fae5" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700">Organ 103 Bio-Net &amp; Organ 104 Control Spine</text>
+  <text x="472" y="346" fill="#00f5c4" font-family="Consolas, monospace" font-size="11.5">BCM Sliding Quorum: REST | LOCAL | GLOBAL</text>
+  <text x="472" y="365" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">33 Receptors, Hill affinity + Basal Ganglia MMR</text>
+  <text x="472" y="383" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Conformal Risk PID on K_d in [0.24, 0.58]</text>
+  <text x="472" y="405" fill="#fbbf24" font-family="Consolas, monospace" font-size="11.5">3-Factor Neuromod + Discounted Mastery Shield</text>
+  <text x="472" y="424" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="11.5">Z3-proven PID, BCM &amp; 1-turn relapse safety</text>
+
+  <!-- Organ 105 Crystallizer -->
+  <rect x="860" y="298" width="372" height="142" rx="12" fill="url(#cardGold)" stroke="#fbbf24" stroke-opacity="0.75" stroke-width="1.5"/>
+  <text x="878" y="324" fill="#fef3c7" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700">Organ 105 Procedural Motif Crystallizer</text>
+  <text x="878" y="346" fill="#fbbf24" font-family="Consolas, monospace" font-size="11.5">Emergent Read-Only Triads (SHA-256 Sealed)</text>
+  <!-- Mini glowing triangle diagram inside O105 card -->
+  <polygon points="904,412 954,368 1004,412" fill="#fbbf24" fill-opacity="0.14" stroke="url(#goldLine)" stroke-width="2" stroke-dasharray="5 3"/>
+  <circle cx="904" cy="412" r="4.5" fill="#fb7185"/>
+  <circle cx="954" cy="368" r="4.5" fill="#00f5c4"/>
+  <circle cx="1004" cy="412" r="4.5" fill="#38bdf8"/>
+  <text x="1020" y="376" fill="#fde68a" font-family="Consolas, monospace" font-size="11">1. Forensic -&gt; Z3 &lt;-&gt; Inv</text>
+  <text x="1020" y="395" fill="#fde68a" font-family="Consolas, monospace" font-size="11">2. Optics   -&gt; Z3 &lt;-&gt; Inv</text>
+  <text x="1020" y="414" fill="#fde68a" font-family="Consolas, monospace" font-size="11">3. Chem     -&gt; Z3  -&gt; Inv</text>
+  <text x="878" y="431" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="11">Hard READONLY_REFLEX lock | Replay-verified</text>
+
+  <!-- Horizontal Closed-Loop Links Layer 2 -->
+  <line x1="420" y1="369" x2="452" y2="369" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowCyan)" marker-start="url(#arrowEmerald)"/>
+  <line x1="826" y1="369" x2="858" y2="369" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrowGold)" marker-start="url(#arrowGold)"/>
+
+  <!-- Connectors Layer 2 -> Layer 3 -->
+  <line x1="234" y1="440" x2="234" y2="480" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowCyan)"/>
+  <line x1="640" y1="440" x2="640" y2="480" stroke="#00f5c4" stroke-width="1.8" marker-end="url(#arrowEmerald)"/>
+  <line x1="1046" y1="440" x2="1046" y2="480" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrowGold)"/>
+
+  <!-- LAYER 3: EXACT VERIFICATION, PHOTONIC APEX & ZERO-TRUST SOVEREIGNTY -->
+  <text x="48" y="472" fill="#fbbf24" font-family="Consolas, monospace" font-size="12" font-weight="700" letter-spacing="1.2">LAYER 3 : DETERMINISTIC SCIENCE ORGANS, VISUAL SELF-AUDIT &amp; ZERO-TRUST HUMAN SOVEREIGNTY</text>
+
+  <!-- Science & Formal Proofs -->
+  <rect x="48" y="484" width="372" height="176" rx="12" fill="url(#cardEmerald)" stroke="#00f5c4" stroke-opacity="0.55" stroke-width="1.3"/>
+  <text x="66" y="510" fill="#d1fae5" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700">Exact Scientific &amp; Formal Proof Organs</text>
+  <text x="66" y="534" fill="#00f5c4" font-family="Consolas, monospace" font-size="11.5">Organ 102 Z3 SMT Kernel | Organ 16 AST CAS</text>
+  <text x="66" y="555" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Organ 97 Hostile Forensic Peer Reviewer</text>
+  <text x="66" y="575" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Organ 89 Inverse Design (Paul, Cavity, DP He)</text>
+  <text x="66" y="595" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Organ 73 IUPAC Multi-Isotope &amp; RDKit ChemLab</text>
+  <text x="66" y="615" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Organ 75 Quantum | O77 Causal | O84 Optics</text>
+  <text x="66" y="635" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Organ 90 NanoTech | Organ 100 CAD (.STL/.OBJ)</text>
+  <text x="66" y="652" fill="#94a3b8" font-family="Consolas, monospace" font-size="10.5">15 Permanent OBP-QR-1.0 Cartridge Organs</text>
+
+  <!-- Photonic Apex & Sight -->
+  <rect x="454" y="484" width="372" height="176" rx="12" fill="url(#cardViolet)" stroke="#e879f9" stroke-opacity="0.6" stroke-width="1.3"/>
+  <text x="472" y="510" fill="#fae8ff" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700">Organ 69 Photonic Apex &amp; Organ 70 Sight</text>
+  <text x="472" y="534" fill="#e879f9" font-family="Consolas, monospace" font-size="11.5">Native Local 2K Vulkan Diffusion + 4x Neural SR</text>
+  <text x="472" y="555" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Continuous multi-photo series (2 to 20 shots)</text>
+  <text x="472" y="575" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Organ 70 Sight inspects pixels &amp; refuses to bluff</text>
+  <text x="472" y="595" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">v76.2 Sight-Gated 1-Retry Auto-Rescue</text>
+  <text x="472" y="615" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Monotonic rank: 0.55 * Sight + 0.45 * Sharp</text>
+  <text x="472" y="635" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">3D Living Organism + SciDash Adaptive Portal</text>
+  <text x="472" y="652" fill="#94a3b8" font-family="Consolas, monospace" font-size="10.5">Media-fair Organ 104 gains + 3-factor feedback</text>
+
+  <!-- Zero-Trust Governance & CORTEX Bridge -->
+  <rect x="860" y="484" width="372" height="176" rx="12" fill="url(#cardGold)" stroke="#fbbf24" stroke-opacity="0.65" stroke-width="1.3"/>
+  <text x="878" y="510" fill="#fef3c7" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700">Zero-Trust Merkle &amp; CORTEX Sleep Bridge</text>
+  <text x="878" y="534" fill="#fbbf24" font-family="Consolas, monospace" font-size="11.5">Human Sovereignty Lock (Proposal-Only Bridge)</text>
+  <text x="878" y="555" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">2,468+ SHA-256 Merkle DAG verified hops</text>
+  <text x="878" y="575" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">10 Z3-Proven Sleep Invariants (kappa_T &lt;= 2.2)</text>
+  <text x="878" y="595" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">4-Layer Organ 16 Sandbox + CSRF + CSP + Audit</text>
+  <text x="878" y="615" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Organ 92 exports verified traces &amp; motifs</text>
+  <text x="878" y="635" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="12">Zero automatic GGUF / code / remote mutations</text>
+  <text x="878" y="652" fill="#94a3b8" font-family="Consolas, monospace" font-size="10.5">Strict isolation from cortex-artificial-cognition</text>
+
+  <!-- Footer Status Bar -->
+  <text x="48" y="724" fill="#64748b" font-family="Consolas, monospace" font-size="12">BUILT BY JAMES JACKSON | MIT LICENSE | NON-CLAIM LOCK: ENGINEERING ARCHITECTURE, NOT CONSCIOUSNESS OR SENTIENCE</text>
+  <text x="1232" y="724" text-anchor="end" fill="#00f5c4" font-family="Consolas, monospace" font-size="12">github.com/jacksonjp0311-gif/symbioteos</text>
+</svg>

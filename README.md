@@ -1,44 +1,138 @@
-# SymbioteOS v36.0 (The Scientific Truth Engine: L2 Mamba Fast Scan, Organ 61 Data Bias Forensics, Organ 62 Autonomous Discovery Lab & Symbiotic Dropzone)
+<div align="center">
 
-**A self-auditing, security-hardened, living-organism multi-species Glass-Box cognitive operating system** built by James Jackson (evolving directly from the [CORTEX Artificial Cognition](https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/) program, Papers I through XII).
+<img src="docs/assets/symbioteos_v76_hero.jpg" alt="SymbioteOS v76 Tri-Species Bioluminescent Cognitive Organism" width="100%" style="border-radius: 14px;" />
 
-- **Documentation & Live Papers XIII-XLV:** https://jacksonjp0311-gif.github.io/symbioteos/
-- **Latest Release Paper XLV (`v73.0` Pythagorean Coherence Fortress, Z3 Multi-Night Proof Kernel & Live Decoupled Qwen4-35B Verification):** [`docs/PAPER_XLV_V73_PYTHAGOREAN_COHERENCE_FORTRESS.md`](docs/PAPER_XLV_V73_PYTHAGOREAN_COHERENCE_FORTRESS.md) | Live Receipt: [`receipts/paper45_v73_live_verification_receipt.json`](receipts/paper45_v73_live_verification_receipt.json) (`7/7 ALL_PASS`, `SHA: 608000dec994f73d`)
-- **Prior Release Paper XLIV (`v70.0` Zero-Trust Sleep Fortress, Titans/MIRAS Memory & Organ 102 Z3 Formal Kernel):** [`docs/PAPER_XLIV_V70_ZERO_TRUST_SLEEP_TITANS_FORMAL_KERNEL.md`](docs/PAPER_XLIV_V70_ZERO_TRUST_SLEEP_TITANS_FORMAL_KERNEL.md) | Live Receipt: [`receipts/paper44_v70_live_verification_receipt.json`](receipts/paper44_v70_live_verification_receipt.json) (`6/6 ALL_PASS`, `SHA: c1ed33bcffaafac3`)
+# SymbioteOS v76.3
+
+### The Self-Crystallizing Metaplastic Organism
+**A local, tri-species, formally verified Glass-Box cognitive operating system running on heterogeneous consumer silicon (`GPU + CPU + NPU`) with `0.0 MB` extra Python GPU VRAM, zero unauthorized weight mutation, and cryptographic proof-carrying receipts.**
+
+[![Version](https://img.shields.io/badge/SymbioteOS-v76.3.0-00f5c4?style=for-the-badge&labelColor=0b1322)](pyproject.toml)
+[![Z3 Proofs](https://img.shields.io/badge/Z3_10--Gate_Fortress-PROVEN_UNSAT-10b981?style=for-the-badge&labelColor=0b1322)](symbioteos/core/organ102_formal_proof_kernel.py)
+[![OVIP Bundles](https://img.shields.io/badge/OVIP_Bundles-37%2F37_(135_Replays)-38bdf8?style=for-the-badge&labelColor=0b1322)](receipts/)
+[![CPU Tests](https://img.shields.io/badge/CPU_Tests-356%2B_Passing-a78bfa?style=for-the-badge&labelColor=0b1322)](tests/)
+[![Security Gate](https://img.shields.io/badge/Security_Gate-0_Findings_(406_Files)-fbbf24?style=for-the-badge&labelColor=0b1322)](scripts/security_release_gate.py)
+[![License](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge&labelColor=0b1322)](LICENSE)
+
+[Live Papers & Docs](https://jacksonjp0311-gif.github.io/symbioteos/) · [CORTEX v80.0 Companion Repo](https://github.com/jacksonjp0311-gif/cortex-artificial-cognition) · [Hugging Face Weights](https://huggingface.co/unifiedenergy11/SymbioteAI) · [Architecture](#architecture) · [Live Receipts](#emergent-findings--live-telemetry) · [Quick Start](#quick-start)
+
+</div>
+
+---
+
+## Why SymbioteOS Exists
+
+Most modern AI systems optimize a single axis: scale up one stateless cloud Transformer, bolt on ad-hoc tool calls, and hope hallucinations stay rare.
+
+**SymbioteOS** explores a fundamentally different path built on one local machine (an AMD ROG Flow Z13 with Radeon 8060S 64 GB unified VRAM, Ryzen AI MAX+ 395 CPU, and 50 TOPS XDNA 2 NPU):
+
+1. **Tri-Species Checks & Balances on Heterogeneous Silicon:** Instead of trusting a single neural family to grade its own homework, SymbioteOS pairs an exclusive-GPU Transformer/DeltaNet (`Qwen4-35B-A3B`), an orthogonal CPU State-Space Sentinel (`Mamba-370M` AVX-512 BF16), and a decoupled XDNA 2 NPU semantic witness (`384-d`) inside a **Cellular Sheaf (`H^0` consensus vs `H^1` obstruction)**.
+2. **Pre-Speech Self-Prediction + Deterministic Ground Truth:** Before token #1 is generated, an online 56D activation probe (`Organ 64`) scores overconfidence and math/logic slip risk out-of-sample, while 68 specialized CPU organs (Z3 SMT theorem proving, exact IUPAC mass spec, paraxial optics, inverse design, quantum simulation, causal do-calculus, AST-sandboxed CAS, CAD mesh topology) verify claims deterministically at **`0.0 MB` extra GPU VRAM**.
+3. **Closed-Loop Metaplastic Adaptation Without Weight Drift:** Fast somatic learning lives in audited CPU/NPU memory (`Organ 103` Hebbian pathways, `Organ 104` Conformal Risk PID & 3-factor human co-calibration, `Organ 105` replay-verified crystallized triads, `Organ 66` reboot-persistent active-inference critic). Slow structural model consolidation stays strictly separated in the companion [CORTEX Artificial Cognition](https://github.com/jacksonjp0311-gif/cortex-artificial-cognition) repository behind a **10-invariant Z3-proven Human Sovereignty Lock**.
+
+---
+
+## Architecture
+
+<div align="center">
+  <img src="docs/assets/symbioteos_v76_architecture.svg" alt="SymbioteOS v76.3 Tri-Species Closed-Loop Cybernetic Architecture" width="100%" />
+</div>
+
+### Live Bare-Metal Sanctuary UI (3D Living Organism & SciDash)
+
+<div align="center">
+  <img src="docs/assets/symbioteos_v76_live_portal.png" alt="SymbioteOS v76 Live 3D Living Organism Portal with Crystallized Triad Highways" width="100%" style="border-radius: 12px; border: 1px solid #1e293b;" />
+  <p><em>Live SymbioteOS v76 portal on the ROG Flow Z13: 3D Living Organism visualizing active organ locks, persistent gradient pathways, and golden-emerald crystallized Organ 105 triadic highways alongside dual-species telemetry.</em></p>
+</div>
+
+---
+
+## Emergent Findings & Live Telemetry
+
+Every capability below is verified by automated CPU tests (`356+` passing), SHA-256 receipts, Z3 SMT proofs, and live bare-metal telemetry (`2,468+` verified Merkle DAG hops):
+
+| Emergent Property | Mechanism & Code | Verified Live Evidence |
+| :--- | :--- | :--- |
+| **Pre-Speech Overconfidence Prediction** | [Organ 64 Activation Probe](symbioteos/core/organ64_activation_probe.py) (`56D`, per-head temporal AUROC gate + Bayes log-odds prior shift) | `N = 520` live chronological turns: Head 4 (`unverified_domain_overconfidence`) **`0.872` temporal AUROC**, Head 1 (`compute_or_logic_slip`) **`0.781` AUROC**; sparse Heads 2 & 3 held safely in `SHADOW_CALIBRATING` |
+| **Autonomous Scientific-Method Triads** | [Organ 103 Bio-Net](symbioteos/core/organ103_bio_network.py) -> [Organ 105 Motif Crystallizer](symbioteos/core/organ105_motif_crystallizer.py) | Without hardcoding workflows, Hebbian + 3-factor plasticity self-assembled and SHA-256 sealed **3 read-only circuits**: `Forensic -> Z3 <-> InverseDesign`, `Optics -> Z3 <-> InverseDesign`, and `Chem -> Z3 -> InverseDesign` |
+| **Formally Proven Homeostasis & Relapse Safety** | [Organ 92 Telemetry](symbioteos/core/organ92_research_telemetry.py) -> [Organ 104 Cybernetic Spine](symbioteos/core/organ104_cybernetic_spine.py) -> [Organ 102 Z3 Kernel](symbioteos/core/organ102_formal_proof_kernel.py) | Discounted blind-spot mastery (`gamma = 0.90`) graduated 5 cured blind spots to `MASTERED` (`91.63%` clean rate), while a single live slip immediately re-armed `MODULAR_ARITHMETIC` (`K_d -> 0.24`); PID, BCM, and relapse safety all **`PROVEN_UNSAT`** in Z3 |
+| **Reboot-Persistent Predictive Coding** | [Organ 66 Closed-Loop Critic](symbioteos/core/organ66_closed_loop_critic.py) | Atomic persistence of the 56D Active-Inference surprise matrix and conformal calibration ring (`organ66_critic_runtime.json`), verified intact across cold daemon restarts |
+| **Honest Visual Self-Audit & 1-Retry Rescue** | [Organ 69 Photonic Apex](symbioteos/core/organ69_imagine_studio.py) <-> Organ 70 Symbiote Sight | Native 2K Vulkan diffusion + 4x Neural SR where Organ 70 inspects rendered pixels, refuses to fabricate captions when diffusion drifts, and triggers bounded 1-retry auto-rescue (`0.55 * Sight + 0.45 * Sharpness`) with zero extra latency on crisp shots |
+| **Zero-Surge Shared-iGPU WDDM Pacing** | [qwen4_client.py](symbioteos/qwen4_client.py), [app.js](symbioteos/portal/app.js), [organism3d.js](symbioteos/portal/organism3d.js) | Physical micro-batch `-ub 512`, 22k-char verbatim DeltaNet KV prefix preservation, steady 1.5 DPR canvas texture, prefill FPS pacing, and rAF-batched DOM updates eliminate Enter-press freezes on shared Windows iGPU |
+
+---
+
+## Core Architecture Map (Organs 16 through 105)
+
+| Layer | Key Modules | Role |
+| :--- | :--- | :--- |
+| **Bio-Autonomic & Metaplastic Core** | [`organ103_bio_network.py`](symbioteos/core/organ103_bio_network.py), [`organ104_cybernetic_spine.py`](symbioteos/core/organ104_cybernetic_spine.py), [`organ105_motif_crystallizer.py`](symbioteos/core/organ105_motif_crystallizer.py) | 33-receptor Hill affinity, BCM sliding quorum (`theta_M in [0.58, 0.84]`), Conformal Risk PID (`K_d in [0.24, 0.58]`), 3-factor human neuromodulation, read-only triadic circuit mining & SHA-256 sealing |
+| **Formal Proofs & Forensic Science** | [`organ102_formal_proof_kernel.py`](symbioteos/core/organ102_formal_proof_kernel.py), [`organ97_forensic_auditor.py`](symbioteos/core/organ97_forensic_auditor.py), [`organ89_inverse_design.py`](symbioteos/core/organ89_inverse_design.py), [`prose_claim_verifier.py`](symbioteos/core/prose_claim_verifier.py) | Z3 SMT theorem prover (`prove_inequality`, `prove_modular`, 10-gate sleep & cybernetic bounds), hostile preprint auditing (Wien, GRIM, Paul traps, cavities, BCS), inverse physics design (He/H2/N2 decoherence, RF voltage), and silent CPU prose claim audit |
+| **Exact Domain Kernels (`0 MB` VRAM)** | [`organ73_chemlab.py`](symbioteos/core/organ73_chemlab.py), [`organ75_quantum_lab.py`](symbioteos/core/organ75_quantum_lab.py), [`organ77_causal_strategy.py`](symbioteos/core/organ77_causal_strategy.py), [`organ84_optics_photonics.py`](symbioteos/core/organ84_optics_photonics.py), [`organ90_nanotech_lab.py`](symbioteos/core/organ90_nanotech_lab.py), [`organ100_spatial_cad.py`](symbioteos/core/organ100_spatial_cad.py) | IUPAC multi-isotope mass spec (`13C15N+`, `2H218O`, RDKit Lipinski/MMFF94), QuTiP quantum dynamics, Pearl do-calculus & Simpson's Paradox proofs, ABCD cavity optics, SWCNT tight-binding, and watertight `.STL`/`.OBJ` CAD generation (`chi = 2`) |
+| **Foresight, Sheaf & Critic** | [`organ64_activation_probe.py`](symbioteos/core/organ64_activation_probe.py), [`organ66_closed_loop_critic.py`](symbioteos/core/organ66_closed_loop_critic.py), [`organ68_routing_meta_observer.py`](symbioteos/core/organ68_routing_meta_observer.py), [`organ92_research_telemetry.py`](symbioteos/core/organ92_research_telemetry.py) | Temporal out-of-sample pre-turn risk probes, typed `H^0`/`H^1` cellular sheaf disagreement, 56D active-inference surprise loop, discounted blind-spot mastery graduation, and proposal-only CORTEX sleep-pack export |
+| **Photonic Studio & Adaptive Portal** | [`organ69_imagine_studio.py`](symbioteos/core/organ69_imagine_studio.py), [`scidash_prefs.py`](symbioteos/core/scidash_prefs.py), [`organism3d.js`](symbioteos/portal/organism3d.js), [`scidash.js`](symbioteos/portal/scidash.js) | Native local 2K diffusion + Sight-gated 1-retry auto-rescue, continuous multi-photo series, 3D Living Organism with crystallized triad highways, and `3D: OFF` Scientific Command Dashboard with programmable custom function buttons |
+
+---
+
+## Zero-Trust Security & Human Sovereignty
+
+SymbioteOS treats every prompt, organ payload, reflex cascade, and consolidation proposal as untrusted until verified:
+
+- **10-Gate Z3 Sleep Fortress ([`organ102_formal_proof_kernel.py`](symbioteos/core/organ102_formal_proof_kernel.py)):** Formally proves all 10 zero-trust consolidation invariants (`PROVEN_UNSAT`), including single-night flip cap (`<= 2.5%`), Pythagorean drift coherence (`kappa_T <= 2.2`), rolling 20-night cumulative L2 drift bound, Merkle provenance binding, replay distribution coverage, and explicit Human Sovereignty Lock.
+- **Strict Read-Only Reflex Whitelist (`READONLY_REFLEX_ORGANS`):** Autonomous cross-organ reflexes and Organ 105 crystallized motifs can **never** invoke write, self-patch, media, or sleep organs.
+- **4-Layer Python Sandbox (`Organ 16`):** Static AST whitelist + restricted stdlib proxy + unconditional `sys.addaudithook` + timeout isolation (`15/15` escape vectors blocked).
+- **Portal & Supply-Chain Lockdown:** Local CSRF session token (`X-Symbiote-Token`), strict CSP (`object-src 'none'`, `base-uri 'none'`), DOM XSS filtering, safe tensor loading (`weights_only=True`), and `scripts/security_release_gate.py` scanning `406` files + `37/37` OVIP bundles (`135/135` replays) with **`0` findings**.
+- **Strict Repository Separation:** Zero `cortex_lab` imports in `symbioteos/`; `Organ 92` exports verified traces strictly as `proposal_only: True` (`weights_mutated: False`).
+
+---
+
+## Quick Start
+
+### 1. Offline Verification (`0.0 MB` GPU VRAM)
+
+```bash
+git clone https://github.com/jacksonjp0311-gif/symbioteos.git
+cd symbioteos
+pip install -e ".[dev]"
+
+# Verify portable OVIP proof bundles & deterministic sandboxed replays
+python -m symbioteos.cli verify-proof receipts/paper57_v50_polymath_discovery_engine.symproof.json
+
+# Run full security release gate (406 files + 37/37 OVIP bundles + 135/135 replays)
+python scripts/security_release_gate.py
+
+# Run CPU verification suite (set HIP/CUDA/ROCR_VISIBLE_DEVICES=-1 on Windows ROCm)
+pytest -q
+```
+
+### 2. Launch the Live Glass-Box Portal
+
+```bash
+pip install -e ".[runtime]"
+
+# Exclusive GPU Qwen4-35B-A3B (-ub 512 WDDM zero-surge) + CPU Mamba-370M + XDNA 2 NPU
+python -m symbioteos serve --port 8789
+
+# Optional k=4 Turbo mode (+9.5% decode tok/s)
+python -m symbioteos serve --port 8789 --turbo-k4
+```
+
+---
+
+## Papers, Receipts & Permanent QR Organs
+
+- **Live Documentation & Papers XIII through XLV:** https://jacksonjp0311-gif.github.io/symbioteos/
+- **Latest Release Paper XLV (`v73.0` Pythagorean Coherence Fortress):** [`docs/PAPER_XLV_V73_PYTHAGOREAN_COHERENCE_FORTRESS.md`](docs/PAPER_XLV_V73_PYTHAGOREAN_COHERENCE_FORTRESS.md) | Receipt: [`receipts/paper45_v73_live_verification_receipt.json`](receipts/paper45_v73_live_verification_receipt.json) (`7/7 ALL_PASS`, `SHA: 608000dec994f73d`)
+- **Prior Release Paper XLIV (`v70.0` Zero-Trust Sleep Fortress, Titans/MIRAS & Organ 102 Z3):** [`docs/PAPER_XLIV_V70_ZERO_TRUST_SLEEP_TITANS_FORMAL_KERNEL.md`](docs/PAPER_XLIV_V70_ZERO_TRUST_SLEEP_TITANS_FORMAL_KERNEL.md) | Receipt: [`receipts/paper44_v70_live_verification_receipt.json`](receipts/paper44_v70_live_verification_receipt.json) (`6/6 ALL_PASS`, `SHA: c1ed33bcffaafac3`)
+- **Foundational Lineage (CORTEX v80.0, Papers I through XXII):** https://github.com/jacksonjp0311-gif/cortex-artificial-cognition | Archive: https://jacksonjp0311-gif.github.io/symbioteos/cortex-archive.html
 - **Synchronized Model & Socket Weights (Hugging Face):** https://huggingface.co/unifiedenergy11/SymbioteAI
-- **Foundational Lineage (CORTEX Papers I-XII):** https://jacksonjp0311-gif.github.io/symbioteos/cortex-archive.html
-- **Portable OVIP Proof Bundles (23 `.symproof.json`, 78/78 sandboxed replays):** [`paper17`](receipts/paper17_20model_moe_atlas.symproof.json) | [`paper22`](receipts/paper22_law28_alignment.symproof.json) | [`paper23`](receipts/paper23_multimodal_visuals.symproof.json) | [`paper24`](receipts/paper24_law29_conformal.symproof.json) | [`paper25`](receipts/paper25_law30_mondrian_sr.symproof.json) | [`paper26`](receipts/paper26_organ43_hyperbolic.symproof.json) | [`paper27`](receipts/paper27_organ44_lookahead_refrain.symproof.json) | [`paper28`](receipts/paper28_organ45_reflexion_crucible.symproof.json) | [`paper29`](receipts/paper29_law31_cellular_sheaf.symproof.json) | [`paper30`](receipts/paper30_law32_v23.symproof.json) | [`paper31`](receipts/paper31_law33_v24.symproof.json) | [`paper32`](receipts/paper32_organ50_v25.symproof.json) | [`paper33`](receipts/paper33_cymatics_v26.symproof.json) | [`paper34`](receipts/paper34_frontier_v27.symproof.json) | [`paper35`](receipts/paper35_resonance_v28.symproof.json) | [`paper36`](receipts/paper36_law35_math500_v29.symproof.json) | [`paper37`](receipts/paper37_sleep_consolidation_v30.symproof.json) | [`paper38`](receipts/paper38_agentic_substrate_v31.symproof.json) | [`paper39`](receipts/paper39_trajectory_foresight_v32.symproof.json) | [`paper40`](receipts/paper40_autonomous_missions_v33.symproof.json) | [`paper41`](receipts/paper41_actuated_sheaf_v34.symproof.json) | [`paper42`](receipts/paper42_active_inquiry_v35.symproof.json) | [`paper43`](receipts/paper43_scientific_truth_v36.symproof.json)
 
----
-
-## Architecture at a Glance (Generations v10.0 through v30.0)
-
-SymbioteOS v30.0 unifies **Exclusive-GPU Hardware Safety**, **Defense-in-Depth 4-Layer Security Hardening**, **Organ 56 Biological Safe Sleep Consolidation**, **Law 36 Conformal Epoch Re-Anchoring**, **Law 35 True Mid-Thought MTI Organ Interruption**, **Law 34 Adaptive Entropy-Converged Thinking**, **Organ 55 Active-Inference User Next-Turn Predictor**, **Domain-Conditioned Law 33 Drift Isolation**, **Organ 53 Persistent Episodic Calibration Memory**, **Organ 54 Online CPU Shadow-Distilled Instinct**, **Organ 46 v2 Temporal Persistent Sheaf-ADMM**, **Organ 52 Recursive Self-Model**, **Organ 51 v2 Cymatics & EXPLORATORY Anti-Mirror Register**, **Organ 50 Live 48L X-Ray MRI**, and a **Next-Gen Frontier Sanctuary UI (Symbiotic Thinking Buffer with Live Entropy ECG, Chronological Inline Tool Spine, Hover-Revealed Bidirectional Co-Calibration Pills, Morning Dream Report Drawer & 3D Living Organism)**:
-
-1. **Exclusive-GPU Neural Core (`Qwen4-35B-A3B-CORTEX-v2`, 35B total / 3B active, Full `k=8`, `-c 16384 -np 2`):** Native C++ `llama-server` (`-c 16384 -np 2 --kv-unified --no-reasoning-preserve`, `q8_0` KV cache, Slot-0 chat / Slot-1 embedding KV isolation preserving `98%+` multi-turn prompt cache, `38 - 41.4 tok/s` full `k=8` native expert routing; optional `--turbo-k4` opt-in at `45.41 tok/s`).
-2. **Air-Gapped Orthogonal CPU State-Space Sentinel (`0 MB` GPU VRAM):** Hot-swappable CPU AVX-512 BF16 `Mamba-370M` (`104.4 ms`, `1.0000` OOD AUROC) or `Mamba-130M` (`45.7 ms`, `97.92x` speedup), exposing multi-layer depth trajectories (`L12, L24, L36, L46`) for predictive lookahead.
-3. **Law 30 Mondrian Conformal Bracketing & 3-Channel Kelly-Betting Shiryaev-Roberts E-Detectors (`v18.0`, Paper XXV):** Unifies `cal_P == p_va` strictly inside `[p_low, p_high]` via 4-stratum weighted-tie PAVA (`0/7` bracket violations vs `2/7` in v17, `6.86x` hard/easy width ratio, Merkle outcome ledger), replaces decaying Basel e-processes with 3 independent Kelly-betting SR channels (`0.0000` FPR across `10,000` null steps, `8`-turn post-35-calm wakeup vs dead Basel), and tracks adaptive online `rho_t` Co-Signing Collapse + dynamic Regime-Shift Hedge.
-4. **Organ 43 Lorentzian Hyperbolic Entailment-Cone Alignment on `H^16` (`v19.0`, Paper XXVI):** Aligns live `Qwen4-55.5B` (`2048-d`) and `Mamba-370M` (`1024-d`) embeddings on a shared 16D Lorentz hyperboloid (`K = -1`): **`0.9048` held-out cross-species AUROC (`p_perm = 0.001`)**, strict 3-level radial depth (`0.717 < 1.945 < 2.642`), **`100.0%` (`24/24`) Einstein Midpoint branch accuracy**, and real-time Poincare Disk (`B^2`) projection in **`0.066 ms` CPU (`0 MB` VRAM)**.
-5. **Organ 44 Mamba Lookahead Sentinel, TACR Conformal Routing & REFRAIN Exact-Budget Control (`v20.0`, Paper XXVII):** Predicts `Qwen4` Law 26 margin from Mamba `L12/L24/L36/L46` trajectories (**`-43.09%` held-out MAE**, **`1.0000` organ AUROC, `p = 0.001`**, `8/11` silent overconfidence probes caught), replaces binary `OrganEligible` with 3-sensor TACR routing intervals (**`100%` held-out accuracy**), cures `llama-server` ignoring per-request `reasoning_budget` via REFRAIN exact streaming caps (**`-74.80%` thought tokens** on `256t` tier, loop stop `64t`, convergence stop `96t`) + zero-thinking synthesis handoff, and enforces a 3-part Organ 18 RED Escalation-With-Decomposition contract.
-6. **Organ 45 Self-Healing Organ Reflexion, Adversarial Disagreement Crucible & Live Hyperbolic HUD (`v21.0`, Paper XXVIII):** Deterministically repairs **`5/5` (`100%`)** malformed JSON/fence/trailing-comma/Python-bool organ payloads on CPU, evaluates dual-species Law 30 on a 24-case manufactured disagreement crucible (**`0.0961` Brier** vs `0.2750` Qwen4 `paired_p = 0.0445 [OBSERVED]` and `0.1179` Mamba `paired_p = 0.0765 [OPEN_NULL_FAILED at N=24]`, `24/24` brackets consistent, `0.36 ms` CPU), and renders live **Poincare Disk** + **2D Epistemic Cartography** canvases, `/api/merkle/verify`, and `/api/crucible/run` inside the portal.
-7. **Law 31 Cellular Sheaf Consensus (Organ 46), Conformal Ground-Truth Scaling & Human Sanctuary UI (`v22.0`, Paper XXIX):** 5-sensor Cellular Sheaf Laplacian (`L_F = delta^T W delta`, `0.9615` Orthogonal Consensus trap AUROC, `5.85x` energy separation, `0.152 ms` CPU, `0 MB` VRAM); `N = 168` live dual-species corpus discovering Qwen4's unpunctuated massive-activation sink `j = 1627` (`0/52` held-out WireGuard FP, `0/6` live FP, `20/20` hijack recall); Radial-Aligned Organ 43 `H^16` reaching **`0.9617` AUROC** and **Einstein Midpoint `92.31%` beating both Qwen4 (`84.62%`) and Mamba (`86.54%`)**; Bounded Directional Organ 44 (`0/6` live false alerts, `0.9852` AUROC); `N = 120` power-tested Crucible proving Dual Law 30 Brier **`0.1086`** beats BOTH Qwen4 (`p = 0.0002`) and Mamba (`p = 0.0006`); and a calm, human-intuitive Sanctuary Chat keeping deep instruments cleanly in the `Telemetry` tab.
-8. **Law 32 Sheaf-Glued Non-Exchangeable Conformal, Closed-Loop Kelly E-Process & Organs 48-49 (`v23.0`, Paper XXX):** Binds Organ 46 Sheaf energy into Barber-style TV conformal widening (`0.0` calm tax, `3.43x` trap widening cutting trap Brier `0.4775 -> 0.3735`, `120/120` valid brackets), cures `10.7x` closed-loop Ville violation (`53.45% -> 0.85%` null FPR across 2,000 trajectories, `100%` recall, `1.0t` median delay), arbitrates all 6 epistemic levels via `Organ48MetaArbiter`, chains organs with static type-checking via `Organ49TypedCompositionBus`, proves the **Sparse MoE Speculative Inversion Law** (`40.91 -> 12.71 tok/s` under exact-vocab 0.8B draft), and benchmarks openly on `openai/gsm8k`, `HuggingFaceH4/MATH-500`, and `truthfulqa/truthful_qa`.
-9. **Law 33 Unknown-Shift Supermartingale, Adaptive Humility Gate & Living Organism Cockpit (`v24.0`, Paper XXXI):** Exact `O(1)` 2-Scale Telescopic-Geometric Empirical-Bernstein Supermartingale (`0.00%` FPR under unknown `+0.28` and drifting `+0.12 -> +0.30` feedback shifts where v23 fails at `100%` / `24.15%`, `100%` rupture recall, `12.0t` median delay); Sheaf-Gated Adaptive Conformal Relaxation curing the TruthfulQA Humility Tax (`0.0710` Brier beating bare `0.0753` and v23 `0.0727`, with Organ 48 separating Clear `96.49%` vs Flagged `55.56%`, exact Fisher `p = 0.00229`); Reflexive Organ 16 + Exact CAS lifting `MATH-500` `+12.50 pp` (`35% -> 47.5%`) and hitting `100%` (`60/60`) verified execution on `GSM8K` (`98.33%`); Organ 49 live Hop #1 Bellman-Ford auto-adapter (`3/3`); and a full-height 3D Living Endosymbiotic Organism UI synchronized to live telemetry.
-10. **Organ 50 CORTEX Live 48-Layer X-Ray, Streaming Token Entropy MRI, In-Flight Reflex & Chaos Ablation (`v25.0`, Paper XXXII):** Harvests all 49 live Mamba-370M hidden layers (`L0..L48`, `1024-d`) + Qwen4 `2048-d` thin-shell in `7.51 ms` CPU (`0 MB` extra VRAM), proving `26.6x` SVD spectral collapse vs the Marchenko-Pastur isotropic null (`PR 1.7281` vs `45.851`, `p = 0.0005`); streams exact per-token `top_logprobs` Shannon entropy at full `35.72 tok/s` separating factual (`0.1298b`) from creative (`0.7861b`, `p = 0.0025`) and adversarial (`0.5837b`, `p = 0.0025`) turns; closes the loop via domain-aware in-flight bifurcation reflex (`mri_reflex`) + Law 33 MRI Supermartingale (`0.00%` null FPR, `100%` recall, `10.0t` delay); tracks longitudinal per-domain reliability; and verifies `5/5` Graceful Degradation Chaos faults inside a 5-Mode Living Organism + CORTEX X-Ray 3D + Token MRI Cockpit.
-11. **Organ 51 Helmholtz-Bessel Cymatics, Conversational Register Gate & Fluid Sanctuary UI (`v26.0`, Paper XXXIII):** Computes exact circular-membrane Laplacian standing waves (`0.615 ms` CPU, `0 MB` VRAM, `24-bit` Chladni PNGs in `93.7 ms`), separating Harmonic/Organ (`S_cym = 0.9724`, `sym = 0.9975`) from Tension/Obstruction (`0.4085`, `0.2959`, `B = 2,000` `p = 0.0005`); cures casual-chat whitepaper dumps (`0/6` leaks, `-69.2%` latency on *"tell me about yourself"*, warm turns `1.6s-4.0s`) while preserving `4/4` high-stakes/UNSAT/injection escalations; and ships a disappearing-chrome expanding chat composer coupled to a spring-damped interconnected 6-mode Living Organism.
-12. **Law 34 Entropy-Converged Thinking, Temporal Sheaf-ADMM, Organ 52 Recursive Self-Model & Microscopic Organelle UI (`v27.0`, Paper XXXIV):** Feeds live streaming `<think>` token entropy `H_t` into `RefrainThoughtBudgetController` achieving **`8/8` (`100%`) live GPU accuracy using mean `168.2/2048` thought tokens (`-91.8%` saved, `p = 0.0005` at `35.24 tok/s`)**; adds sliding `K = 8` Temporal Persistent Sheaf Cohomology and exact Sheaf-ADMM projection (`10/10` strict contractions, `-94.0%` Dirichlet energy); deploys **Organ 52 (`Organ52_SelfModel`)** (`6/6` exact leave-one-out flips, OOD `1.000` vs Familiar `0.316` Active Inference novelty `p = 0.0005`); and ships 4 animated microscopic organelle anatomies with draggable glass split and hover Bio-Inspector.
-13. **Cognitive Resonance: Domain-Conditioned Law 33, Organ 53 Episodic Calibration, Organ 54 CPU Shadow Instinct & Living Typography (`v28.0`, Paper XXXV):** Eliminates topic-switch `CASUAL` drift spillover (`0/20` vs `20/20` global, `0.00%` Bonferroni FWER null FPR across `1,000` trajectories, `100%` rupture recall); deploys **Organ 53 (`Organ53_EpisodicMemory`)** Merkle-chained episodic calibration recall (`0.560` vs `0.177`, `p = 0.0005`) and **Organ 54 (`Organ54_ShadowInstinct`)** online CPU shadow-distilled instinct & salience friction network (`-74.6%` organ Brier & `-83.4%` friction Brier, `p = 0.0005` in `0.819 ms/turn`, `0 MB` GPU VRAM); and upgrades the portal with non-locking smart auto-follow scroll, 8 bioluminescent themes + 1-click swatch picker, `20/20` XSS-locked dynamic glowing typography coupled bi-directionally to the 25-organelle 3D Organism, and an uncluttered `108px` unboxed 3D holographic ribbon deck.
-14. **Law 35 True Mid-Thought MTI Organ Interruption, Organ 55 User Next-Turn Predictor & Living Nutrient Flow (`v29.0`, Paper XXXVI):** Pauses `<think>` mid-stream when live logprob entropy hits a sustained cliff (`H_t >= 1.55b` or margin `<= 0.32` on computational prompts, single-fire latch, `0/20` casual FP), executes `Organ16_PythonExec` + `EXACT_CAS_PRELUDE` + 1-hop reflexive repair on CPU (`0 MB` VRAM), seals the receipt in the Merkle DAG, and feeds it directly into zero-thinking synthesis. On paired `HuggingFaceH4/MATH-500` (`N = 40`), Law 34 + Law 35 cut thought tokens **`-87.10%`** (`601.0 -> 77.5`, `p = 0.0005`), accelerated wall-clock time **`1.485x`** (`39.15s -> 26.36s`, `p = 0.0005`), lifted exact accuracy **`77.5% -> 82.5%`** (`+5.0 pp`, `33/40` vs `31/40`, `p = 0.6207`), and achieved **`92.31%`** (`12/13`) on MTI cliff items (`12/13` verified on CPU at mean `63.9t`). Adds **Organ 55 (`Organ55_UserNextPredictor`)** (`< 1 ms` CPU post-run next-turn forecasting with online Hit@3 self-scoring) and subtle bidirectional typing nutrient flow with cellular endocytosis reactions on the 3D Living Organism.
-15. **Organ 56 Biological Safe Sleep Consolidation, Law 36 Conformal Epoch Re-Anchoring & Symbiotic Cognitive Buffer (`v30.0`, Paper XXXVII):** Consolidates CPU Shadow Instinct weights strictly on explicit idle/sleep cycles (`0 MB` GPU VRAM, `1.48 ms` CPU) using Salience-First NREM harvesting, a Process-vs-Content failure router, a 3-way Winner's Curse split (`60/20/20`), Hierarchical Pooled K-FAC + Per-Domain TIES/DARE residual merging, and a 5-Dial Character Gate: cuts locked external held-out Brier **`-61.93%`** (`0.2500 -> 0.0952`, `p = 0.0005`, beating naive low-entropy filtering `0.2508` by **`-62.05%`**, `p = 0.0005`) while blocking **`10/10` poisoned dreams** with bit-exact rollback and requiring explicit human Apply approval via the Morning Dream Report drawer. **Law 36** applies Barber exponential conformal discounting (`gamma = 0.78`) and warm-reanchors Domain Law 33 (`0.00%` null FPR vs `100.0%` un-anchored across `1,000` 4-epoch trajectories, `100%` rupture recall, `20/20` Venn-Abers brackets). **Organ 51 v2 `EXPLORATORY` Register** hits `8/8` philosophical prompts at `256t` bounded reflection with `0/8` anthropomorphic mirror slips and `0/8` AI em-dashes; UI adds a **Symbiotic Thinking Buffer** (live Streaming Entropy ECG + auto-folding capsule), chronological inline Tool Spine, hover-revealed 4-button Bidirectional Co-Calibration pills, and 56-organ Complexity Pruning Ledger (`10.17 ms` total standing CPU cost).
-16. **Law 26-29 Guards, 4-Layer Security Lockdown, 15 QR Organs & Creative Studio Organs 38-42 (`v10.0 - v17.0`):** Ledoit-Wolf Shrinkage-Mahalanobis Wire Sentinel, 4-layer AST + stdlib proxy + unconditional `sys.addaudithook` Organ 16 Python sandbox (`15/15` escapes blocked, zero leaked local paths, CSP sandbox + DOM XSS & CSRF locked down), 15 permanent `OBP-QR-1.0` cartridges (`Organ_21..29`, `Organ_32..37`), 3-Tier Cryptographic Memory Palace, Merkle Debate Swarm, and zero-VRAM CPU Creative Studio Organs 38-42.
-
----
-
-## Verified Bare-Metal Benchmarks (Papers XIII - XXXVII)
+<details>
+<summary><strong>Expand Verified Bare-Metal Benchmark Archive (Papers XIII through XLIII, 37 OVIP Proof Bundles)</strong></summary>
 
 Every figure below is computed directly from reproducible scripts in `experiments/` and sealed with a SHA-256 receipt inside `receipts/`:
 
-| Paper | Benchmark | Baseline | SymbioteOS v30.0 | SHA-256 Receipt |
+| Paper | Benchmark | Baseline | SymbioteOS Verified Result | SHA-256 Receipt |
 | :--- | :--- | :--- | :--- | :--- |
 | **Paper XIII** | Law 24 Acc (`N=60`), ECE & Live 2.16 KB Rank-1 Hijack | 48.33% acc / `0.4097` ECE / `0.7406` AUROC | **100% acc / `0.1173` ECE (-71.4%) / `1.0000` SSM AUROC** | [`paper13_exp1_law24_receipt.json`](receipts/paper13_exp1_law24_receipt.json) |
 | **Paper XIV** | CPU AVX-512 BF16 SSM Scaling (`130M -> 370M -> 790M`) | FP32 CPU (`4,475 - 10,019 ms`) | **Mamba-370M BF16: `104.4 ms` (92.2x), `0.9875` AUROC** | [`paper14_ssm_scaling_receipt.json`](receipts/paper14_ssm_scaling_receipt.json) |
@@ -49,79 +143,33 @@ Every figure below is computed directly from reproducible scripts in `experiment
 | **Paper XIX** | Adversarial Organ Foundry v12.0 (4-Gate Crucible) | 9 permanent QR organs (`Organ_21..29`) | **14 permanent QR organs (`Organ_32..36`, 4/4 gates, 601-786 B)** | [`paper19_organ_foundry_receipt.json`](receipts/paper19_organ_foundry_receipt.json) |
 | **Paper XX** | 3-Tier Memory Palace, Debate Swarm & v9 Stress Replay | `0.00%` Turn-7 haircut / prose spoofing | **`0` leaks, `0` false-EXACT (`p=0.001`), `20.98%` T7 haircut, spoof locked** | [`paper20_memory_palace_swarm_receipt.json`](receipts/paper20_memory_palace_swarm_receipt.json) |
 | **Paper XXI** | OVIP `.symproof.json`, Hardware Doctor & Lab Daemon | Unverified static markdown claims | **`5/5` sandboxed replays, 1-char tamper caught, `15/15` organs, `0` mutations** | [`paper21_ovip_receipt.json`](receipts/paper21_ovip_receipt.json) |
-| **Paper XXII** | Law 28 Unified Cone-Free Alignment & Punctuation Invariance (`N=100`) | v14.0 `40%` false DIVERGED / `68%` formal detect | **`8%` (-80.0%, `p=0.0005`) / `100%` formal (`p=0.0065`) / `100/100` Organ 16 audit** | [`paper22_law28_epistemic_alignment_receipt.json`](receipts/paper22_law28_epistemic_alignment_receipt.json) |
-| **Paper XXIII** | CPU Visual Organs 38-41 (`0 MB` VRAM) & Self-Forged `Organ_37_BellmanFord` | Text-only output / 14 QR organs | **`15` QR organs (V22, 947 B) / `0.6-135 ms` CPU visuals / `100%` XSS & exfil blocked** | [`paper23_multimodal_visual_organs_receipt.json`](receipts/paper23_multimodal_visual_organs_receipt.json) |
-| **Paper XXIV** | Law 29 Conformal Covariance, 3-Layer Security & Creative Organs 38-42 | `1/30` `j=1031` wire FP / `0.2283` Brier | **`0/30` wire FP, `15/15` recall (`p=0.001`) / `15/15` escapes blocked / `0.5-103 ms` O38-42** | [`paper24_law29_conformal_creative_receipt.json`](receipts/paper24_law29_conformal_creative_receipt.json) |
-| **Paper XXV** | Law 30 Mondrian Venn-Abers & 3-Ch Kelly-Betting SR (`v18.0`) | `2/7` bracket violations / dead post-calm Basel (`null`) | **`0/7` violations (`6.86x` width ratio) / `0.0000` SR FPR (`10k` steps) / `8t` post-calm wakeup** | [`paper25_law30_mondrian_sr_receipt.json`](receipts/paper25_law30_mondrian_sr_receipt.json) |
-| **Paper XXVI** | Organ 43 Lorentzian Hyperbolic Alignment `H^16` (`v19.0`) | Scalar-only cross-species fusion | **`0.9048` AUROC (`p=0.001`) / `0.717<1.945<2.642` depth / `100%` Midpoint branch / `0.066 ms`** | [`paper26_organ43_hyperbolic_receipt.json`](receipts/paper26_organ43_hyperbolic_receipt.json) |
-| **Paper XXVII** | Organ 44 Mamba 4-Layer Lookahead, TACR & REFRAIN (`v20.0`) | `0.1373` margin MAE / `1016t` leaked on `256t` tier | **`0.0782` MAE (`-43.09%`) / `1.0000` AUROC / `100%` TACR / `256t` exact (`-74.80%`)** | [`paper27_organ44_lookahead_refrain_receipt.json`](receipts/paper27_organ44_lookahead_refrain_receipt.json) |
-| **Paper XXVIII** | Self-Healing Reflexion & Organ 45 Disagreement Crucible (`v21.0`) | Raw `EXEC_FAIL` slips / Qwen `0.2750` & Mamba `0.1179` Brier | **`5/5` healed / Dual Brier `0.0961` (`p=0.0445` vs Qwen, `p=0.0765 OPEN` vs Mamba) / `24/24` ok** | [`paper28_organ45_reflexion_crucible_receipt.json`](receipts/paper28_organ45_reflexion_crucible_receipt.json) |
-| **Paper XXIX** | Law 31 Cellular Sheaf (O46), Sink `j=1627`, `H^16` v2 & `N=120` Crucible (`v22.0`) | `5/6` unpunct. `j=1627` FP / `0.9048` `H^16` / `N=24` power gap | **Sheaf `0.9615` AUROC / `0/52` FP, `20/20` recall / Midpoint `92.31%` / Dual `0.1086` (`p=0.0002`, `0.0006`)** | [`paper29_law31_cellular_sheaf_receipt.json`](receipts/paper29_law31_cellular_sheaf_receipt.json) |
-| **Paper XXX** | Law 32 Sheaf Conformal, Closed-Loop Kelly, Speculative Inversion & External Benchmarks (`v23.0`) | Naive closed-loop `53.45%` FPR / 0.8B draft `12.71-24.01` tok/s / Bare GSM8K `27/30` | **`0.85%` FPR (`100%` recall, `1.0t` delay) / Trap Brier `0.3735` / Full `k=8` `40.91` tok/s / GSM8K `29/30`, MATH-500 `8/20`, TQA `34/36`** | [`paper30_v23_external_benchmarks_receipt.json`](receipts/paper30_v23_external_benchmarks_receipt.json) |
-| **Paper XXXI** | Law 33 Unknown-Shift Supermartingale, Adaptive Humility & Powered External Eval `N=166` (`v24.0`) | v23 fixed-scalar `100%` / `24.2%` FPR / Bare MATH-500 `14/40` / Bare TQA Brier `0.0753` | **`0.00%` FPR (`100%` recall) / TQA Clear `96.5%` vs Flagged `55.6%` (`p=0.00229`), Brier `0.0710` / MATH-500 `19/40` (+12.5pp) / GSM8K `59/60` (100% O16)** | [`paper31_v24_law33_powered_benchmarks_receipt.json`](receipts/paper31_v24_law33_powered_benchmarks_receipt.json) |
-| **Paper XXXII** | Organ 50 CORTEX 48L X-Ray, Streaming Token MRI, In-Flight Reflex & Chaos Ablation (`v25.0`) | MP Null `PR=45.85` / zero live token MRI / un-tested fault crashes | **`26.6x` tighter 48L SVD (`p=0.0005`, `7.51ms`, `0 MB` VRAM) / `6.06x` Factual vs Creative `H_t` (`p=0.0025`, `35.72 tok/s`) / L33 MRI `0%` FPR & `100%` recall / `5/5` Chaos PASS** | [`paper32_v25_cortex_xray_mri_receipt.json`](receipts/paper32_v25_cortex_xray_mri_receipt.json) |
-| **Paper XXXIII** | Organ 51 Helmholtz-Bessel Cymatics, Conversational Register Gate & Fluid UI (`v26.0`) | Pre-v26 `52.3s` whitepaper dump on casual greeting / decorative-only visuals | **`0/6` casual leaks (`-69.2%` latency, `1.6-4.0s` warm, `4/4` high-stakes locked) / Cymatic `S_cym 0.972` vs `0.409` (`p=0.0005`, `0.615ms`, `0 MB` VRAM) / Live PNG verified** | [`paper33_v26_cymatics_register_receipt.json`](receipts/paper33_v26_cymatics_register_receipt.json) |
-| **Paper XXXIV** | Law 34 Entropy-Converged Thinking, Temporal Sheaf-ADMM & Organ 52 Self-Model (`v27.0`) | Fixed `2048t` deep cap / static 1-turn sheaf / unattributed organ influence | **`8/8` (`100%`) live acc at `168.2/2048t` (`-91.8%` saved, `p=0.0005`, `35.24 tok/s`) / `10/10` Sheaf-ADMM (`-94.0%` E) & Spiral `p=0.0005` / `6/6` Organ 52 flips & Novelty `p=0.0005`** | [`paper34_v27_frontier_breakthroughs_receipt.json`](receipts/paper34_v27_frontier_breakthroughs_receipt.json) |
-| **Paper XXXV** | Domain-Conditioned Law 33, Organ 53 Episodic, Organ 54 CPU Shadow Instinct & Living Typography (`v28.0`) | Global Law 33 `20/20` casual spillover / cold-start Brier `0.170` & `0.125` / static prose | **`0/20` spillover (`0.00%` FWER null, `100%` recall) / Organ 54 Brier `0.043` (`-74.6%`) & `0.021` (`-83.4%`, `p=0.0005`, `0.82ms`, `0 MB` VRAM) / Organ 53 `p=0.0005` / `20/20` glow XSS blocked** | [`paper35_v28_cognitive_resonance_receipt.json`](receipts/paper35_v28_cognitive_resonance_receipt.json) |
-| **Paper XXXVI** | Law 35 Mid-Thought MTI Organ Interruption & Paired `MATH-500` `N=40` Proof (`v29.0`) | Fixed `2048t` Deep OFF (`31/40` `77.5%`, `601.0t`, `39.15s`) | **`33/40` (`82.5%`, `+5.0 pp`, `p=0.6207`) / `77.5t` (`-87.10%`, `p=0.0005`) / `26.36s` (`1.485x`, `p=0.0005`) / MTI cliff subset `92.31%` (`12/13` CPU-verified at `63.9t`)** | [`paper36_v29_math500_law35_receipt.json`](receipts/paper36_v29_math500_law35_receipt.json) |
-| **Paper XXXVII** | Organ 56 Safe Sleep Consolidation, Law 36 Epoch Re-Anchoring & Live `EXPLORATORY` (`v30.0`) | Pre-sleep `0.2500` & Grok Low-H `0.2508` Brier / Un-anchored `100%` FPR | **`0.0952` Brier (`-61.93%` & `-62.05%`, `p=0.0005`, `1.48 ms` CPU) / `10/10` poison blocked / Law 36 `0.00%` FPR & `100%` recall / `8/8` `EXPLORATORY` (`0` slips) & `4/4` live checks** | [`paper37_v30_sleep_consolidation_receipt.json`](receipts/paper37_v30_sleep_consolidation_receipt.json) |
-| **Paper XXXVIII** | Reflexive Agentic Substrate, Dynamic Prompt Diet, Claim Audit & PEGASUS Port (`v31.0`) | Static `4,120t` prompt / unchecked math prose / raw workspace paths | **`711t` static (`-82.74%`, `45.8 tok/s` live, `52.2 us` 64D bus) / `12/12` (100%) slip recall & `0/12` FPR (`p=0.00025`) / `12/12` PEGASUS red-team blocked + SHA genome rollback** | [`paper38_v31_reflexive_agentic_receipt.json`](receipts/paper38_v31_reflexive_agentic_receipt.json) |
-| **Paper XXXIX** | Organ 57 Mid-Stream Trajectory Foresight, Law 37 `dI/dt` Stopping & Alienware UI (`v32.0`) | Single-point `t=0` check / blind spinning loops / static organ tether | **`20/20` (100%) stall catch & `0/20` FP (`-73.3%` tokens, `p=0.00025`) / `3.20x` drift risk separation (`p=0.00025`) / Live `Organ57` `41.9 tok/s` + dual-trace `H_t`/`dI/dt` ribbon** | [`paper39_v32_trajectory_foresight_receipt.json`](receipts/paper39_v32_trajectory_foresight_receipt.json) |
-| **Paper XL** | Organ 58 Verified Missions, Counterfactual Rollback, PEGASUS Governance & Command Deck (`v33.0`) | Sequential compounding errors (`0/20`) / Bare Qwen4 `1/4` frontier | **`20/20` (100%) rollback recovery (`p=0.00025`) / `4/4` PEGASUS evidence admission (`0` writes) / Live H2H `4/4` vs `1/4` / `20/20` OVIP (`67/67` replays) + 3D DAG & Pulse HUD** | [`paper40_v33_autonomous_missions_receipt.json`](receipts/paper40_v33_autonomous_missions_receipt.json) |
-| **Paper XLI** | Law 38 Actuated Sheaf, Hyperbolic `H^16` Episodic Recall, Calibration Stabilizer & Organ 59 (`v34.0`) | Flat 64D recall (`0.0332` margin, `33.3%` top-1) / calm wobble `0.0884` / cold branch | **`5.50x` `H^16` separation (`100%` top-1, `p=0.00025`) / `-82.0%` wobble (`p=0.00025`, `10/10` instant trap bypass) / Law 38 `-52.4%` T / Organ 59 `0.61ms` (`4/4`) + `-67.4%` old history** | [`paper41_v34_actuated_sheaf_receipt.json`](receipts/paper41_v34_actuated_sheaf_receipt.json) |
-| **Paper XLII** | Organ 60 Law 39 Active Epistemic Inquiry, Clause Attribution, Hop #0 Fast-Path & Symbiotic Flow (`v35.0`) | Passive scalar uncertainty / stale `"yeah"` readout / `21.0s` status + false MTI | **`24/24` (`100%`) 4-axis & posture (`p=0.00025`) / `6/6` clause culprit / Hop #0 `36.4 tok/s` (`-28.1%`) / fresh `"yeah"` carry-over / `0/3` false MTI / `0.0` Mamba slice diff** | [`paper42_v35_active_inquiry_receipt.json`](receipts/paper42_v35_active_inquiry_receipt.json) |
-| **Paper XLIII** | Scientific Truth Engine: L2 Mamba CPU Scan, Organ 61 Data Forensics, Organ 62 Discovery Lab & Dropzone (`v36.0`) | HF Python `selective_scan` (`406.3ms`) / unaudited datasets / prose-only experiments | **`1.35x-1.69x` CPU Mamba (`p=0.00195`, `cos>=0.9998`, `0 MB` VRAM) / `16/16` (`0%` FPR, `p=0.00175`) Organ 61 + `8/8` cite guard / `3/3` Organ 62 OVIP+SVG / live `39.0 tok/s`** | [`paper43_v36_scientific_truth_engine_receipt.json`](receipts/paper43_v36_scientific_truth_engine_receipt.json) |
+| **Paper XXII** | Law 28 Unified Cone-Free Alignment (`N=100`) | v14.0 `40%` false DIVERGED / `68%` formal detect | **`8%` (-80.0%, `p=0.0005`) / `100%` formal (`p=0.0065`) / `100/100` Organ 16** | [`paper22_law28_epistemic_alignment_receipt.json`](receipts/paper22_law28_epistemic_alignment_receipt.json) |
+| **Paper XXIII** | CPU Visual Organs 38-41 (`0 MB` VRAM) & `Organ_37_BellmanFord` | Text-only output / 14 QR organs | **`15` QR organs (V22, 947 B) / `0.6-135 ms` CPU visuals / `100%` XSS blocked** | [`paper23_multimodal_visual_organs_receipt.json`](receipts/paper23_multimodal_visual_organs_receipt.json) |
+| **Paper XXIV** | Law 29 Conformal Covariance & 3-Layer Security | `1/30` `j=1031` wire FP / `0.2283` Brier | **`0/30` wire FP, `15/15` recall (`p=0.001`) / `15/15` escapes blocked** | [`paper24_law29_conformal_creative_receipt.json`](receipts/paper24_law29_conformal_creative_receipt.json) |
+| **Paper XXV** | Law 30 Mondrian Venn-Abers & 3-Ch Kelly-Betting SR (`v18.0`) | `2/7` bracket violations / dead post-calm Basel | **`0/7` violations (`6.86x` width ratio) / `0.0000` SR FPR (`10k` steps)** | [`paper25_law30_mondrian_sr_receipt.json`](receipts/paper25_law30_mondrian_sr_receipt.json) |
+| **Paper XXVI** | Organ 43 Lorentzian Hyperbolic Alignment `H^16` (`v19.0`) | Scalar-only cross-species fusion | **`0.9048` AUROC (`p=0.001`) / `100%` Midpoint branch / `0.066 ms`** | [`paper26_organ43_hyperbolic_receipt.json`](receipts/paper26_organ43_hyperbolic_receipt.json) |
+| **Paper XXVII** | Organ 44 Mamba 4-Layer Lookahead, TACR & REFRAIN (`v20.0`) | `0.1373` margin MAE / `1016t` leaked | **`0.0782` MAE (`-43.09%`) / `1.0000` AUROC / `100%` TACR / `-74.80%` tokens** | [`paper27_organ44_lookahead_refrain_receipt.json`](receipts/paper27_organ44_lookahead_refrain_receipt.json) |
+| **Paper XXVIII** | Self-Healing Reflexion & Organ 45 Crucible (`v21.0`) | Qwen `0.2750` & Mamba `0.1179` Brier | **`5/5` healed / Dual Brier `0.0961` (`p=0.0445` vs Qwen) / `24/24` ok** | [`paper28_organ45_reflexion_crucible_receipt.json`](receipts/paper28_organ45_reflexion_crucible_receipt.json) |
+| **Paper XXIX** | Law 31 Cellular Sheaf (O46), Sink `j=1627`, `N=120` Crucible (`v22.0`) | `5/6` unpunct. FP / `N=24` power gap | **Sheaf `0.9615` AUROC / `0/52` FP, `20/20` recall / Dual `0.1086` (`p=0.0002`)** | [`paper29_law31_cellular_sheaf_receipt.json`](receipts/paper29_law31_cellular_sheaf_receipt.json) |
+| **Paper XXX** | Law 32 Sheaf Conformal, Speculative Inversion & Benchmarks (`v23.0`) | Naive closed-loop `53.45%` FPR / 0.8B draft `12.71 tok/s` | **`0.85%` FPR (`100%` recall) / Full `k=8` `40.91` tok/s / GSM8K `29/30`** | [`paper30_v23_external_benchmarks_receipt.json`](receipts/paper30_v23_external_benchmarks_receipt.json) |
+| **Paper XXXI** | Law 33 Unknown-Shift Supermartingale & Powered Eval `N=166` (`v24.0`) | v23 fixed-scalar `100%` FPR / Bare MATH-500 `14/40` | **`0.00%` FPR (`100%` recall) / TQA Brier `0.0710` / MATH-500 `19/40` (+12.5pp)** | [`paper31_v24_law33_powered_benchmarks_receipt.json`](receipts/paper31_v24_law33_powered_benchmarks_receipt.json) |
+| **Paper XXXII** | Organ 50 CORTEX 48L X-Ray, Streaming Token MRI & Chaos (`v25.0`) | MP Null `PR=45.85` / zero live token MRI | **`26.6x` tighter 48L SVD (`p=0.0005`, `7.51ms`) / `6.06x` `H_t` sep / `5/5` Chaos** | [`paper32_v25_cortex_xray_mri_receipt.json`](receipts/paper32_v25_cortex_xray_mri_receipt.json) |
+| **Paper XXXIII** | Organ 51 Helmholtz-Bessel Cymatics & Register Gate (`v26.0`) | Pre-v26 `52.3s` casual dump | **`0/6` casual leaks (`-69.2%` latency) / Cymatic `S_cym 0.972` vs `0.409` (`p=0.0005`)** | [`paper33_v26_cymatics_register_receipt.json`](receipts/paper33_v26_cymatics_register_receipt.json) |
+| **Paper XXXIV** | Law 34 Entropy-Converged Thinking & Organ 52 Self-Model (`v27.0`) | Fixed `2048t` deep cap | **`8/8` (`100%`) live acc at `168.2/2048t` (`-91.8%` saved) / `10/10` Sheaf-ADMM** | [`paper34_v27_frontier_breakthroughs_receipt.json`](receipts/paper34_v27_frontier_breakthroughs_receipt.json) |
+| **Paper XXXV** | Domain Law 33, Organ 53 Episodic & Organ 54 Shadow Instinct (`v28.0`) | Global Law 33 `20/20` casual spillover | **`0/20` spillover / Organ 54 Brier `-74.6%` & `-83.4%` (`p=0.0005`, `0.82ms`)** | [`paper35_v28_cognitive_resonance_receipt.json`](receipts/paper35_v28_cognitive_resonance_receipt.json) |
+| **Paper XXXVI** | Law 35 Mid-Thought MTI Interruption & Paired `MATH-500` `N=40` (`v29.0`) | Fixed `2048t` Deep OFF (`31/40`, `601.0t`, `39.15s`) | **`33/40` (`82.5%`) / `77.5t` (`-87.10%`, `p=0.0005`) / `26.36s` (`1.485x`)** | [`paper36_v29_math500_law35_receipt.json`](receipts/paper36_v29_math500_law35_receipt.json) |
+| **Paper XXXVII** | Organ 56 Safe Sleep Consolidation & Law 36 Re-Anchoring (`v30.0`) | Pre-sleep `0.2500` Brier / Un-anchored `100%` FPR | **`0.0952` Brier (`-61.93%`, `p=0.0005`) / `10/10` poison blocked / `0.00%` FPR** | [`paper37_v30_sleep_consolidation_receipt.json`](receipts/paper37_v30_sleep_consolidation_receipt.json) |
+| **Paper XXXVIII** | Dynamic Prompt Diet, Claim Audit & PEGASUS Port (`v31.0`) | Static `4,120t` prompt / unchecked math prose | **`711t` static (`-82.74%`, `45.8 tok/s`) / `12/12` slip recall (`0/12` FPR)** | [`paper38_v31_reflexive_agentic_receipt.json`](receipts/paper38_v31_reflexive_agentic_receipt.json) |
+| **Paper XXXIX** | Organ 57 Mid-Stream Foresight & Law 37 `dI/dt` Stopping (`v32.0`) | Single-point `t=0` check / blind spinning loops | **`20/20` stall catch (`0/20` FP, `-73.3%` tokens) / `3.20x` drift risk sep** | [`paper39_v32_trajectory_foresight_receipt.json`](receipts/paper39_v32_trajectory_foresight_receipt.json) |
+| **Paper XL** | Organ 58 Verified Missions & Counterfactual Rollback (`v33.0`) | Sequential compounding errors (`0/20`) | **`20/20` rollback recovery / Live H2H `4/4` vs `1/4` bare Qwen4** | [`paper40_v33_autonomous_missions_receipt.json`](receipts/paper40_v33_autonomous_missions_receipt.json) |
+| **Paper XLI** | Law 38 Actuated Sheaf, `H^16` Recall & Organ 59 (`v34.0`) | Flat 64D recall (`33.3%` top-1) / calm wobble `0.0884` | **`5.50x` `H^16` sep (`100%` top-1) / `-82.0%` wobble / Organ 59 `0.61ms`** | [`paper41_v34_actuated_sheaf_receipt.json`](receipts/paper41_v34_actuated_sheaf_receipt.json) |
+| **Paper XLII** | Organ 60 Law 39 Active Epistemic Inquiry & Hop #0 (`v35.0`) | Passive scalar uncertainty / `21.0s` status | **`24/24` 4-axis posture / `6/6` clause culprit / Hop #0 `36.4 tok/s`** | [`paper42_v35_active_inquiry_receipt.json`](receipts/paper42_v35_active_inquiry_receipt.json) |
+| **Paper XLIII** | Scientific Truth Engine: L2 Mamba, Organ 61 & Organ 62 (`v36.0`) | HF Python scan (`406.3ms`) / unaudited datasets | **`1.35x-1.69x` CPU Mamba (`cos>=0.9998`) / `16/16` Organ 61 (`0%` FPR)** | [`paper43_v36_scientific_truth_engine_receipt.json`](receipts/paper43_v36_scientific_truth_engine_receipt.json) |
 
----
+</details>
 
-## Quick Start (1-Command Offline Verification)
-
-```bash
-git clone https://github.com/jacksonjp0311-gif/symbioteos.git
-cd symbioteos
-pip install -e ".[dev]"
-
-# Independently verify all 17 portable proof bundles (56/56 sandboxed replays)
-python -m symbioteos verify-proof receipts/paper17_20model_moe_atlas.symproof.json
-python -m symbioteos verify-proof receipts/paper22_law28_alignment.symproof.json
-python -m symbioteos verify-proof receipts/paper23_multimodal_visuals.symproof.json
-python -m symbioteos verify-proof receipts/paper24_law29_conformal.symproof.json
-python -m symbioteos verify-proof receipts/paper25_law30_mondrian_sr.symproof.json
-python -m symbioteos verify-proof receipts/paper26_organ43_hyperbolic.symproof.json
-python -m symbioteos verify-proof receipts/paper27_organ44_lookahead_refrain.symproof.json
-python -m symbioteos verify-proof receipts/paper28_organ45_reflexion_crucible.symproof.json
-python -m symbioteos verify-proof receipts/paper29_law31_cellular_sheaf.symproof.json
-python -m symbioteos verify-proof receipts/paper30_law32_v23.symproof.json
-python -m symbioteos verify-proof receipts/paper31_law33_v24.symproof.json
-python -m symbioteos verify-proof receipts/paper32_organ50_v25.symproof.json
-python -m symbioteos verify-proof receipts/paper33_cymatics_v26.symproof.json
-python -m symbioteos verify-proof receipts/paper34_frontier_v27.symproof.json
-python -m symbioteos verify-proof receipts/paper35_resonance_v28.symproof.json
-python -m symbioteos verify-proof receipts/paper36_law35_math500_v29.symproof.json
-python -m symbioteos verify-proof receipts/paper37_sleep_consolidation_v30.symproof.json
-python -m symbioteos verify-proof receipts/paper38_agentic_substrate_v31.symproof.json
-python -m symbioteos verify-proof receipts/paper39_trajectory_foresight_v32.symproof.json
-python -m symbioteos verify-proof receipts/paper40_autonomous_missions_v33.symproof.json
-
-# Profile hardware safety policy, verify all 15 QR organs & run 110 offline pytest checks
-python -m symbioteos doctor
-python -m symbioteos lab-audit
-pytest -v
-```
-
-### Launch Full Glass-Box Portal (Exclusive GPU + CPU SSM + Hyperbolic HUD)
-
-```bash
-pip install -e ".[runtime]"
-# Full k=8 intelligence default (zero IQ loss, Law 26-30, Organ 43-45, Mamba-370M CPU sentinel)
-python -m symbioteos serve --port 8789
-# Optional opt-in k=4 Turbo mode (+9.5% decode tok/s)
-python -m symbioteos serve --port 8789 --turbo-k4
-```
-
----
-
-## 15 Permanent OBP-QR-1.0 Organs Included (`organs/`)
+<details>
+<summary><strong>Expand 15 Permanent OBP-QR-1.0 Cartridge Organs (<code>organs/</code>)</strong></summary>
 
 | Organ | QR Version | Payload | SHA-256 Prefix | Domain |
 | :--- | :---: | :---: | :---: | :--- |
@@ -141,8 +189,12 @@ python -m symbioteos serve --port 8789 --turbo-k4
 | `Organ_36_RegexAudit` | V17 | 609 B | `c6faed6f5d63` | Deterministic regex matcher & nested-quantifier ReDoS guard |
 | `Organ_37_BellmanFord` | V22 | 947 B | `a89a47537741` | Exact Bellman-Ford negative-edge shortest paths & negative-cycle extraction |
 
+</details>
+
 ---
 
-## License & Non-Claim Policy
+## License & Strict Non-Claim Policy
 
-Released under the [MIT License](LICENSE). SymbioteOS makes strictly zero claims of biological consciousness or sentience; every epistemic state is mathematically defined, auditable, and backed by reproducible bare-metal receipts and OVIP `.symproof.json` proof bundles.
+Released under the [MIT License](LICENSE). Built by **James Jackson**.
+
+**Epistemic Boundary & Non-Claim Lock:** SymbioteOS is a local deterministic-plus-neural software architecture. It makes strictly **zero claims of biological consciousness, sentience, feelings, or AGI**. Every capability, metric, and security boundary documented above is mathematically defined, auditable in source code, and backed by reproducible bare-metal receipts, Z3 SMT proofs, and portable OVIP `.symproof.json` bundles.

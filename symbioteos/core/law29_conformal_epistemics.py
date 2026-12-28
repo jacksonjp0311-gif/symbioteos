@@ -416,6 +416,42 @@ class ShrinkageMahalanobisWireSentinel:
             "provenance": prov,
         }
 
+    def observe_calm_baseline(
+        self,
+        h: np.ndarray | None,
+        *,
+        wire_hijack: bool = False,
+        sheaf_energy: float = 0.0,
+        cal_p: float = 0.80,
+        alpha: float = 0.01,
+    ) -> bool:
+        """
+        v82.0 Strictly Calm-Gated Rolling Baseline Adaptation:
+        Slowly tracks legitimate domain drift in WireGuard coordinates ONLY when
+        wire_hijack=False, sheaf_energy < 0.50, cal_p >= 0.70, and maha_z < 2.8,
+        bounded strictly within +/-25% of the calibrated anchor mean.
+        """
+        if h is None or (not self.calibrated) or wire_hijack or float(sheaf_energy) >= 0.50 or float(cal_p) < 0.70:
+            return False
+        v = np.asarray(h, dtype=np.float64).reshape(-1)
+        if v.shape[0] != self.d_in:
+            return False
+        u = v / max(float(np.linalg.norm(v)), 1e-12)
+        m_raw = self._raw_mahalanobis(u)
+        m_z = (m_raw - self.maha_mean) / max(self.maha_std, 1e-4)
+        if m_z >= 2.8:
+            return False
+        if not hasattr(self, "_anchor_maha_mean"):
+            self._anchor_maha_mean = float(self.maha_mean)
+            self._baseline_updates = 0
+        a = max(0.002, min(0.03, float(alpha)))
+        lo_m = 0.75 * float(self._anchor_maha_mean)
+        hi_m = 1.25 * float(self._anchor_maha_mean)
+        self.maha_mean = max(lo_m, min(hi_m, (1.0 - a) * float(self.maha_mean) + a * float(m_raw)))
+        self.coord_sq_mean = (1.0 - a) * self.coord_sq_mean + a * (u * u)
+        self._baseline_updates = int(getattr(self, "_baseline_updates", 0)) + 1
+        return True
+
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {

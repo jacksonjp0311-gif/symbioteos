@@ -112,6 +112,8 @@ class MambaPredictiveLookaheadSentinel:
         self.w_organ = np.zeros(11, dtype=np.float64)
         self.b_organ = 0.0
         self.surprise_std = 0.08
+        self.online_margin_bias = 0.0
+        self.online_updates = 0
         self.calibration_sha256 = ""
         self.metrics: dict[str, Any] = {}
 
@@ -167,7 +169,7 @@ class MambaPredictiveLookaheadSentinel:
                 "trajectory_curvature": round(float(x[4]), 4) if x.shape[0] > 4 else 0.0,
             }
         xn = (x - self.feat_mean) / self.feat_std
-        raw_pred_m = float(np.dot(xn, self.w_margin) + self.b_margin)
+        raw_pred_m = float(np.dot(xn, self.w_margin) + self.b_margin) + float(getattr(self, "online_margin_bias", 0.0))
         # Smooth physical tanh clamp to cosine margin domain [-0.30, +0.30] (cures out-of-range Ridge overshoot!)
         pred_m = 0.30 * math.tanh(raw_pred_m / 0.30)
         z_org = max(-15.0, min(15.0, float(np.dot(xn, self.w_organ) + self.b_organ)))
@@ -199,9 +201,19 @@ class MambaPredictiveLookaheadSentinel:
             and surp_z >= 3.0
         )
         alert = bool(silent_overconf or cross_boundary or boundary_stress)
+        # v82.0 Bounded Online EWMA Margin Residual Calibration:
+        # Eliminates chronic margin_QL Sheaf bias when Qwen4/Mamba distribution shifts, while freezing
+        # during genuine surprise/sign-flip alerts so real anomalies stay 100% sharp!
+        if realized_qwen_margin is not None and (not alert) and (not silent_overconf) and (not cross_boundary):
+            resid = float(realized_qwen_margin) - pred_m
+            if abs(resid) <= 0.25:
+                cur_b = float(getattr(self, "online_margin_bias", 0.0))
+                self.online_margin_bias = max(-0.18, min(0.18, cur_b + 0.15 * resid))
+                self.online_updates = int(getattr(self, "online_updates", 0)) + 1
         return {
             "calibrated": True,
             "predicted_qwen_margin": round(pred_m, 4),
+            "online_margin_bias": round(float(getattr(self, "online_margin_bias", 0.0)), 4),
             "lookahead_organ_p": round(p_org, 4),
             "epistemic_surprise": round(surprise, 4),
             "surprise_z": round(surp_z, 3),

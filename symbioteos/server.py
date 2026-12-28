@@ -736,9 +736,10 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             warnings.append(f"mamba_370m_layer_mismatch(actual={m_layers}, expected=48)")
         if "130m" in str(self.mamba_model_id) and m_layers != 24:
             warnings.append(f"mamba_130m_layer_mismatch(actual={m_layers}, expected=24)")
-        receptor_count = len(getattr(getattr(self, "organ103_bionet", None), "receptors", {}) or {})
+        receptor_count = len(getattr(getattr(self, "organ103_bionet", None), "organ_names", []) or [])
         if receptor_count < 30:
             warnings.append(f"bionet_receptors_low(count={receptor_count})")
+        topo = self.audit_organ_topology()
         return {
             "ok": len(warnings) == 0,
             "version": __version__,
@@ -748,9 +749,24 @@ class SymbioteSafeFlagshipEngine(ChatOrchestratorMixin, PersistenceCalibrationMi
             "mamba_anchor_layer": anchor,
             "mri_depth_matched": bool(0 < anchor < m_layers),
             "bionet_receptors": receptor_count,
+            "ecosystem_topology": topo,
             "warnings": warnings,
             "checked_at": round(time.time(), 2),
         }
+
+    def audit_organ_topology(self) -> dict[str, Any]:
+        """v82.0 Run Organ 108 Simplicial Betti/Hodge self-topology audit over Organ 103's live graph."""
+        if not (hasattr(self, "organ108_infogame") and hasattr(self, "organ103_bionet")):
+            return {"ok": False, "error": "organ108_or_organ103_missing"}
+        try:
+            res = self.organ108_infogame.audit_organ_ecosystem_topology(
+                receptors=getattr(self.organ103_bionet, "organ_names", None),
+                synergy=getattr(self.organ103_bionet, "synergy", None),
+            )
+            self.last_ecosystem_topology = res
+            return res
+        except Exception as exc:
+            return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
     def park_idle_gpu_workers_once(self) -> dict[str, Any]:
         """v81.0 Exclusive-GPU Idle Worker Reaper: parks idle Qwen3VL & sd-server daemons cleanly."""

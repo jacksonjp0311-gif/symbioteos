@@ -227,9 +227,10 @@ class Organ59CognitiveBranchPredictor:
     user reading idle time, achieving instant cognitive branch hits on match.
     """
 
-    def __init__(self, *, hit_cos_threshold: float = 0.72, min_prob_admit: float = 0.18) -> None:
+    def __init__(self, *, hit_cos_threshold: float = 0.58, min_prob_admit: float = 0.15, max_branches: int = 16) -> None:
         self.hit_cos_threshold = float(hit_cos_threshold)
         self.min_prob_admit = float(min_prob_admit)
+        self.max_branches = max(4, int(max_branches))
         self.prewarmed_branches: list[dict[str, Any]] = []
         self.lookups_total: int = 0
         self.hits_total: int = 0
@@ -237,6 +238,46 @@ class Organ59CognitiveBranchPredictor:
         self.gated_skipped_total: int = 0
         self.last_lookup: dict[str, Any] = {}
         self.last_prewarm_ms: float = 0.0
+
+    def ingest_high_value_turn(
+        self,
+        text: str,
+        *,
+        domain: str = "GENERAL",
+        register: str = "ANALYTICAL",
+        genesis_organs: list[dict[str, Any]] | None = None,
+        episodic_memory: Any = None,
+        source: str = "HighValueTurn",
+    ) -> bool:
+        """v82.0 Add a verified/high-value turn into the 16-slot CPU ring buffer (< 0.5 ms CPU, 0 MB VRAM)."""
+        clean = str(text or "").strip()
+        if len(clean) < 12:
+            return False
+        t64 = project_text_64d(clean, out_dim=64)
+        for existing in self.prewarmed_branches:
+            if cosine_64d(t64, existing["t64"]) >= 0.92:
+                return False
+        diet = DynamicOrganSchemaRouter.select_schemas(
+            clean,
+            prompt_domain=domain,
+            register=register,
+            genesis_organs=genesis_organs,
+            max_tools=6,
+        )
+        ep_hints = episodic_memory.recall_by_text(clean, domain=domain, top_k=2) if (episodic_memory is not None and hasattr(episodic_memory, "recall_by_text")) else []
+        self.prewarmed_branches.append({
+            "text": clean[:160],
+            "prob": 0.75,
+            "source": source,
+            "t64": t64,
+            "diet": diet,
+            "episodic_hints": ep_hints,
+            "conservative_hint": bool(any(k in clean.lower() for k in ("verify", "prove", "audit", "exact", "patch", "security"))),
+        })
+        if len(self.prewarmed_branches) > self.max_branches:
+            self.prewarmed_branches = self.prewarmed_branches[-self.max_branches:]
+        self.admitted_total += 1
+        return True
 
     def prewarm_from_predictions(
         self,
@@ -248,9 +289,9 @@ class Organ59CognitiveBranchPredictor:
         episodic_memory: Any = None,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
-        branches: list[dict[str, Any]] = []
-        seen_t64: list[Any] = []
-        for pred in (predictions or [])[:4]:
+        added = 0
+        seen_t64: list[Any] = [b["t64"] for b in self.prewarmed_branches]
+        for pred in (predictions or [])[:6]:
             txt = str(pred.get("text") or "").strip()
             prob = float(pred.get("prob", 0.0))
             if not txt or prob < self.min_prob_admit:
@@ -272,7 +313,7 @@ class Organ59CognitiveBranchPredictor:
             ep_hints = []
             if episodic_memory is not None and hasattr(episodic_memory, "recall_by_text"):
                 ep_hints = episodic_memory.recall_by_text(txt, domain=domain, top_k=2)
-            branches.append({
+            self.prewarmed_branches.append({
                 "text": txt[:160],
                 "prob": prob,
                 "source": str(pred.get("source", "Organ55")),
@@ -282,13 +323,16 @@ class Organ59CognitiveBranchPredictor:
                 "conservative_hint": bool(any(k in txt.lower() for k in ("verify", "prove", "audit", "exact", "patch", "security"))),
             })
             self.admitted_total += 1
-            if len(branches) >= 3:
+            added += 1
+            if added >= 4:
                 break
-        self.prewarmed_branches = branches
+        if len(self.prewarmed_branches) > self.max_branches:
+            self.prewarmed_branches = self.prewarmed_branches[-self.max_branches:]
         self.last_prewarm_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         return {
-            "branches_prewarmed": len(branches),
-            "prewarmed_texts": [b["text"] for b in branches],
+            "branches_prewarmed": added,
+            "branches_cached_total": len(self.prewarmed_branches),
+            "prewarmed_texts": [b["text"] for b in self.prewarmed_branches[-4:]],
             "prewarm_ms": self.last_prewarm_ms,
             "gpu_vram_mb": 0.0,
         }

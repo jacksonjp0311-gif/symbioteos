@@ -98,6 +98,9 @@ class StructuralNoveltyDetector:
         venn_abers_width: float = 0.08,
         sheaf_energy: float = 0.10,
         admit: bool = True,
+        domain_verified_n: int = 0,
+        domain_accuracy: float = 0.0,
+        wire_hijack: bool = False,
     ) -> dict[str, Any]:
         uq = self._unit(qwen_emb)
         um = self._unit(mamba_emb)
@@ -121,6 +124,12 @@ class StructuralNoveltyDetector:
         va_w = max(0.0, min(1.0, float(venn_abers_width)))
         is_novel = (not cold_start) and (nov_score >= self.novelty_thresh)
         is_ambig = (va_w >= 0.16) or (float(sheaf_energy) >= 0.55)
+        domain_mastered = bool(
+            (not wire_hijack)
+            and int(domain_verified_n) >= 20
+            and float(domain_accuracy) >= 0.92
+            and float(sheaf_energy) < 0.90
+        )
 
         if is_novel and (float(sheaf_energy) >= 0.90 or is_ambig):
             quadrant = "NOVEL_DANGER"
@@ -128,6 +137,9 @@ class StructuralNoveltyDetector:
         elif is_novel:
             quadrant = "NOVEL_EXPLORE"
             policy = "EXPLORATION_MODE"
+        elif is_ambig and domain_mastered:
+            quadrant = "FAMILIAR_CALIBRATED"
+            policy = "VERIFY_LIGHT"
         elif is_ambig:
             quadrant = "FAMILIAR_AMBIGUOUS"
             policy = "VERIFY_AND_HEDGE"
@@ -237,6 +249,8 @@ class Organ52RecursiveSelfModel:
         sheaf_energy: float = 0.10,
         active_organ: str | None = None,
         organ_verified: bool = False,
+        domain_verified_n: int = 0,
+        domain_accuracy: float = 0.0,
     ) -> dict[str, Any]:
         """
         Perform exact leave-one-out counterfactual attribution across all 6
@@ -296,6 +310,9 @@ class Organ52RecursiveSelfModel:
             venn_abers_width=venn_abers_width,
             sheaf_energy=sheaf_energy,
             admit=True,
+            domain_verified_n=domain_verified_n,
+            domain_accuracy=domain_accuracy,
+            wire_hijack=bool(arbiter_kwargs.get("wire_hijack_alert", False)),
         )
         self._save()
 

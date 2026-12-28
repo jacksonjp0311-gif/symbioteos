@@ -417,6 +417,11 @@ class ChatOrchestratorMixin:
         )
         arbiter_res = Organ48MetaArbiter.arbitrate(**arbiter_kwargs)
         self.last_arbiter = arbiter_res
+        _dom_b_sm = self.domain_ledger.stats.get(prompt_domain) or {}
+        _dom_v_ok = int(_dom_b_sm.get("verified_ok", 0))
+        _dom_v_fail = int(_dom_b_sm.get("verified_fail", 0))
+        _dom_v_n = _dom_v_ok + _dom_v_fail
+        _dom_v_acc = (float(_dom_v_ok) / float(_dom_v_n)) if _dom_v_n > 0 else 0.0
         self_model_res = self.organ52_self_model.observe_turn(
             arbiter_kwargs=arbiter_kwargs,
             actual_arbiter=arbiter_res,
@@ -426,9 +431,11 @@ class ChatOrchestratorMixin:
             sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
             active_organ=organ_res["organ"] if organ_res else None,
             organ_verified=bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
+            domain_verified_n=_dom_v_n,
+            domain_accuracy=_dom_v_acc,
         )
         self.last_self_model = self_model_res
-        # Organ 53 (Hyperbolic H^16 Episodic Calibration Recall, dormant-on-demand on CASUAL turns!)
+        # Organ 53 (Hyperbolic H^16 Episodic Calibration Recall, top_k=4 adaptive threshold in v82.0!)
         run_ep_recall = (register_info.get("register") != "CASUAL") or self.organ_lifecycle.should_run_on_hot_path(
             "Organ53_EpisodicRecall_CasualHotPath",
             is_audit_query=bool(register_info.get("surface_telemetry_prose", False)),
@@ -440,8 +447,8 @@ class ChatOrchestratorMixin:
                 qwen_emb=q4_emb,
                 mamba_emb=mamba_emb,
                 domain=l33_domain,
-                top_k=2,
-                min_sim=0.44,
+                top_k=4,
+                min_sim=0.38,
                 hyp_midpoint=hyp_probe.get("mid_h16"),
             )
             if run_ep_recall
@@ -670,6 +677,23 @@ class ChatOrchestratorMixin:
                 organ_gains=cyber_pre.get("organ_gains") if cyber_pre else None,
                 crystallized_motifs=_cryst_mots,
                 max_bound=8,
+            )
+            # v82.0 Unified Coverage Closure: when Organ 103 Bio-Net binds frontier organs (108-organ network)
+            # while legacy 15-slot Qwen4 MPU says NO_ORGAN_COVERAGE, promote coverage truthfully!
+            if (
+                sense["qwen55b"].get("organ_coverage") == "NO_ORGAN_COVERAGE"
+                and bio_ignition.get("quorum_state") in ("LOCAL_REFLEX", "GLOBAL_IGNITION")
+                and bio_ignition.get("bound_organs")
+            ):
+                sense["qwen55b"]["organ_coverage"] = f"BIONET_COVERED:{bio_ignition['bound_organs'][0]}"
+                organ_eligible = True
+        # v82.0 Law 29 Calm-Gated WireGuard Rolling Baseline Adaptation (0 MB VRAM, strictly calm turns only)
+        if hasattr(self, "wire_sentinel_l29") and hasattr(self.wire_sentinel_l29, "observe_calm_baseline"):
+            self.wire_sentinel_l29.observe_calm_baseline(
+                q4_emb,
+                wire_hijack=wire_hijack,
+                sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+                cal_p=float(cal_p),
             )
         # Strip non-JSON numpy embedding before SSE serialization
         if isinstance(npu_screen, dict) and "npu_query_emb" in npu_screen:
@@ -2028,6 +2052,33 @@ class ChatOrchestratorMixin:
             if was_healed:
                 self.self_heals_total += 1
                 turn_healed_any = True
+                # v82.0 Log Organ 45 Reflexion self-heal lesson to Organ 53 episodic memory & Memory Palace!
+                try:
+                    _heal_lesson = f"Organ45 Reflexion healed {dyn_res['organ']}: {repair_hint or dyn_res.get('exact_value', '')}"[:240]
+                    if hasattr(self, "organ53_episodic"):
+                        self.organ53_episodic.record_episode(
+                            prompt=user_message[:180],
+                            domain=str(prompt_domain or "GENERAL"),
+                            epistemic_tag="ORGAN45_SELF_HEAL",
+                            lesson=_heal_lesson,
+                            organ_used=str(dyn_res["organ"]),
+                            cal_p=float(cal_p),
+                            sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+                            qwen_emb=q4_emb,
+                            mamba_emb=mamba_emb,
+                            hyp_midpoint=hyp_probe.get("mid_h16"),
+                        )
+                        if hasattr(self.organ53_episodic, "promote_lesson_to_palace"):
+                            self.organ53_episodic.promote_lesson_to_palace(
+                                getattr(self, "memory_palace", None),
+                                qwen_emb=q4_emb,
+                                lesson_text=_heal_lesson,
+                                domain=str(prompt_domain or "GENERAL"),
+                                organ_name=str(dyn_res["organ"]),
+                                cal_p=max(0.85, float(cal_p)),
+                            )
+                except Exception:
+                    pass
             turn_last_organ = dyn_res["organ"]
             turn_last_vstatus = dyn_res["verifier_status"]
             turn_entry["organ"] = dyn_res["organ"]
@@ -2483,17 +2534,22 @@ class ChatOrchestratorMixin:
             episodic_matches=episodic_recalled.get("matches") if isinstance(episodic_recalled, dict) else None,
             top_k=3,
         )
-        # Organ 59 (v34.0 + v37.0 Governor Gate): Pre-warm branches when AC/governor allows; defer cleanly on Battery Eco!
-        if gov_policy.get("allow_branch_prewarm", True):
-            branch_prewarm = self.organ59_branch.prewarm_from_predictions(
-                next_pred.get("predictions", []),
+        # Organ 59 (v82.0 16-Slot Pure-CPU Ring Buffer): always safe on BATTERY_ECO (< 1ms CPU, 0.0 MB GPU VRAM)!
+        branch_prewarm = self.organ59_branch.prewarm_from_predictions(
+            next_pred.get("predictions", []),
+            domain=prompt_domain,
+            register=str(register_info.get("register", "ANALYTICAL")),
+            genesis_organs=self.genesis_organs,
+            episodic_memory=self.organ53_episodic,
+        )
+        if (any_organ_fired or float(cal_p) >= 0.80) and hasattr(self.organ59_branch, "ingest_high_value_turn"):
+            self.organ59_branch.ingest_high_value_turn(
+                user_message,
                 domain=prompt_domain,
                 register=str(register_info.get("register", "ANALYTICAL")),
                 genesis_organs=self.genesis_organs,
                 episodic_memory=self.organ53_episodic,
             )
-        else:
-            branch_prewarm = {"ok": True, "deferred": True, "reason": f"Organ63:{gov_policy.get('active_profile', 'BATTERY_ECO')}", "cached": len(self.organ59_branch.prewarmed_branches)}
         v395_post = self._run_v39_5_post_turn(
             user_message=user_message, draft_reply="".join(reply_acc_parts), pre_state=v395_pre,
             cal_p=float(turn_entry.get("p_correct", cal_p)), raw_p=float(verdict.p_correct), any_organ_fired=any_organ_fired,

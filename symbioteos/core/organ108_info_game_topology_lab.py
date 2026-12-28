@@ -381,6 +381,150 @@ class Organ108InfoGameTopologyLab:
             "gpu_vram_mb": 0.0,
         }
 
+    def audit_organ_ecosystem_topology(
+        self,
+        *,
+        receptors: dict[str, Any] | list[str] | None = None,
+        synergy: dict[str, Any] | None = None,
+        extra_organs: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """
+        v82.0 Self-Topological Metacognition (0.0 MB GPU VRAM):
+        Builds the simplicial complex (V, E, T) of SymbioteOS's own Organ 103
+        interconnection graph and computes exact Betti numbers (beta_0 orphans,
+        beta_1 topological holes / missing feedback triangles) and Fiedler
+        algebraic connectivity lambda_2(L_0).
+        """
+        t0 = time.perf_counter()
+        self.calls_total += 1
+        nodes_set: set[str] = set()
+        if isinstance(receptors, dict):
+            nodes_set.update(str(k) for k in receptors.keys())
+        elif isinstance(receptors, (list, tuple, set)):
+            for item in receptors:
+                if isinstance(item, dict) and item.get("organ"):
+                    nodes_set.add(str(item["organ"]))
+                elif item:
+                    nodes_set.add(str(item))
+        for nm in (extra_organs or []):
+            if nm:
+                nodes_set.add(str(nm))
+        raw_edges: dict[tuple[str, str], float] = {}
+        for k, w_val in (synergy or {}).items():
+            # Nested Organ 103 format: synergy[src][dst] = weight
+            if isinstance(k, str) and isinstance(w_val, dict) and ("->" not in k):
+                src = str(k)
+                for dst, w_inner in w_val.items():
+                    if not dst or str(dst) == src:
+                        continue
+                    nodes_set.add(src)
+                    nodes_set.add(str(dst))
+                    u, v = (src, str(dst)) if src < str(dst) else (str(dst), src)
+                    raw_edges[(u, v)] = max(raw_edges.get((u, v), 0.0), float(w_inner))
+                continue
+            if isinstance(k, tuple) and len(k) == 2:
+                a, b = str(k[0]), str(k[1])
+            elif isinstance(k, str) and "->" in k:
+                a, b = [s.strip() for s in k.split("->", 1)]
+            else:
+                continue
+            if not a or not b or a == b:
+                continue
+            nodes_set.add(a)
+            nodes_set.add(b)
+            u, v = (a, b) if a < b else (b, a)
+            w = float(w_val if not isinstance(w_val, dict) else w_val.get("weight", 0.35))
+            raw_edges[(u, v)] = max(raw_edges.get((u, v), 0.0), w)
+
+        nodes = sorted(nodes_set)
+        nv = len(nodes)
+        if nv < 2:
+            return {"ok": False, "error": "Need at least 2 organs to audit topology."}
+        idx_map = {nm: i for i, nm in enumerate(nodes)}
+        edges: list[list[int]] = []
+        edge_flow: list[float] = []
+        adj: dict[int, set[int]] = {i: set() for i in range(nv)}
+        for (u_nm, v_nm), w in sorted(raw_edges.items()):
+            ui, vi = idx_map[u_nm], idx_map[v_nm]
+            edges.append([ui, vi])
+            edge_flow.append(round(w, 4))
+            adj[ui].add(vi)
+            adj[vi].add(ui)
+
+        triangles: list[list[int]] = []
+        for i in range(nv):
+            nbrs_i = sorted(j for j in adj[i] if j > i)
+            for p_idx, j in enumerate(nbrs_i):
+                for k in nbrs_i[p_idx + 1 :]:
+                    if k in adj[j]:
+                        triangles.append([i, j, k])
+
+        visited: set[int] = set()
+        components: list[list[str]] = []
+        for i in range(nv):
+            if i in visited:
+                continue
+            comp: list[str] = []
+            stack = [i]
+            visited.add(i)
+            while stack:
+                cur = stack.pop()
+                comp.append(nodes[cur])
+                for nb in adj[cur]:
+                    if nb not in visited:
+                        visited.add(nb)
+                        stack.append(nb)
+            components.append(sorted(comp))
+        components.sort(key=len, reverse=True)
+        isolated_orphans = [nodes[i] for i in range(nv) if len(adj[i]) == 0]
+        disconnected_organs = [nm for comp in components[1:] for nm in comp]
+
+        if edges:
+            hodge = self.compute_simplicial_hodge(
+                n_vertices=nv,
+                edges=edges,
+                triangles=triangles,
+                edge_flow=edge_flow,
+            )
+            ne = len(edges)
+            B1 = np.zeros((nv, ne), dtype=np.float64)
+            for e_i, (u, v) in enumerate(edges):
+                B1[u, e_i] = -1.0
+                B1[v, e_i] = +1.0
+            ev0 = np.sort(np.linalg.eigvalsh(B1 @ B1.T))
+            fiedler_l2 = float(ev0[1]) if len(ev0) > 1 else 0.0
+            beta_0 = int(hodge.get("betti_0", len(components)))
+            beta_1 = int(hodge.get("betti_1", 0))
+            energy_fracs = hodge.get("energy_fractions", {})
+            ortho_res = hodge.get("orthogonality_residual", 0.0)
+        else:
+            fiedler_l2 = 0.0
+            beta_0 = nv
+            beta_1 = 0
+            energy_fracs = {"gradient": 0.0, "curl": 0.0, "harmonic": 0.0}
+            ortho_res = 0.0
+
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.last_elapsed_ms = ms
+        return {
+            "ok": True,
+            "action": "audit_symbiote_topology",
+            "n_organs": nv,
+            "n_edges": len(edges),
+            "n_triangles": len(triangles),
+            "betti_0": beta_0,
+            "betti_1": beta_1,
+            "fiedler_lambda2": round(max(0.0, fiedler_l2), 5),
+            "giant_component_size": len(components[0]) if components else 0,
+            "isolated_orphans": isolated_orphans,
+            "disconnected_organs": disconnected_organs,
+            "energy_fractions": energy_fracs,
+            "orthogonality_residual": ortho_res,
+            "cohesive": bool(len(isolated_orphans) == 0 and fiedler_l2 > 1e-4),
+            "elapsed_ms": ms,
+            "gpu_vram_mb": 0.0,
+        }
+
     def execute(self, raw_body: str) -> dict[str, Any]:
         txt = str(raw_body or "").strip()
         if txt.startswith("```"):
@@ -413,7 +557,9 @@ class Organ108InfoGameTopologyLab:
 
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            if any(k in low for k in ("shapley", "coalition", "credit assignment")):
+            if any(k in low for k in ("ecosystem", "symbiote topology", "organ topology", "orphan", "organ graph")):
+                action = "audit_symbiote_topology"
+            elif any(k in low for k in ("shapley", "coalition", "credit assignment")):
                 action = "shapley_value"
             elif any(k in low for k in ("nash", "prisoner", "game theory", "bimatrix", "payoff", "vcg")):
                 action = "nash_game"
@@ -421,6 +567,15 @@ class Organ108InfoGameTopologyLab:
                 action = "simplicial_hodge"
             else:
                 action = "channel_capacity"
+
+        if action == "audit_symbiote_topology":
+            res = self.audit_organ_ecosystem_topology(
+                receptors=req.get("receptors"),
+                synergy=req.get("synergy"),
+                extra_organs=req.get("extra_organs"),
+            )
+            ev = f"V={res.get('n_organs')} E={res.get('n_edges')} T={res.get('n_triangles')} | b0={res.get('betti_0')} b1={res.get('betti_1')} | l2={res.get('fiedler_lambda2')} | orphans={len(res.get('isolated_orphans') or [])}" if res.get("ok") else str(res.get("error"))
+            return {"organ": "Organ108_InfoGameTopologyLab", "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL", "exact_value": ev[:180], "summary": f"Organ 108 Symbiote Ecosystem Topology Audit ({res.get('elapsed_ms', 0)}ms): {json.dumps(res)[:720]}", "infogame_result": res}
 
         if action == "shapley_value":
             pl = req.get("players") or ["Organ97", "Organ102", "Organ89"]

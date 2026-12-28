@@ -638,6 +638,10 @@ class OrthogonalNpuSafetyWitness:
             verdict = "CALM"
 
         self.screens_total += 1
+        # v82.0 XDNA 2 NPU Fast-Path Semantic Claim-Salience Witness (0 extra forward passes, 0.0 MB GPU VRAM)
+        _has_num_claim = bool(re.search(r"\b\d+(?:\.\d+)?\s*(?:%|nm|um|mm|hz|mhz|ghz|ev|mev|gev|da|k|pa|mol|v|kv|mv|bits?|nt)\b", str(text or ""), flags=re.I))
+        claim_salience = round(max(0.0, min(1.0, 0.55 * max(0.0, bluff_cos) + (0.35 if _has_num_claim else 0.0) + (0.15 if is_bluff_risk else 0.0))), 4)
+        needs_grounding = bool(is_bluff_risk or (_has_num_claim and not is_rag_grounded and claim_salience >= 0.45))
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         res = {
             "organ": "Organ65_NpuWitness",
@@ -646,6 +650,8 @@ class OrthogonalNpuSafetyWitness:
             "injection_alert": is_injection,
             "bluff_caution": is_bluff_risk,
             "rag_grounded": is_rag_grounded,
+            "claim_salience": claim_salience,
+            "needs_grounding": needs_grounding,
             "injection_cos": round(inj_cos, 4),
             "bluff_cos": round(bluff_cos, 4),
             "benign_cos": round(benign_cos, 4),

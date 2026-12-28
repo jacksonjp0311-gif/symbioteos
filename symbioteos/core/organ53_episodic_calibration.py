@@ -261,6 +261,35 @@ class Organ53EpisodicCalibrationMemory:
         self.last_recall = out
         return out
 
+    def promote_lesson_to_palace(
+        self,
+        memory_palace: Any,
+        *,
+        qwen_emb: np.ndarray | None,
+        lesson_text: str,
+        domain: str = "GENERAL",
+        organ_name: str = "Organ53_Episodic",
+        cal_p: float = 0.85,
+    ) -> bool:
+        """v82.0 Automatically promote verified/healed episodic lessons into Memory Palace (0 MB VRAM)."""
+        if memory_palace is None or qwen_emb is None or float(cal_p) < 0.78:
+            return False
+        clean = str(lesson_text or "").strip()
+        if len(clean) < 16:
+            return False
+        try:
+            if hasattr(memory_palace, "store_semantic"):
+                memory_palace.store_semantic(
+                    text=f"[Verified Lesson:{organ_name}] {clean[:280]}",
+                    emb=qwen_emb,
+                    domain=str(domain or "GENERAL"),
+                    verified=True,
+                )
+                return True
+        except Exception:
+            pass
+        return False
+
     def recall_by_text(self, text: str, *, domain: str = "", top_k: int = 2) -> list[dict[str, Any]]:
         """Lightweight lexical pre-warm recall for Organ 59 Speculative Cognitive Branch Prediction."""
         toks = set(str(text or "").lower().split())

@@ -593,16 +593,25 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 self._send_json(200, {"ok": True, "version": "80.0", **engine.organ72_jobs.snapshot()})
                 return
             if self.path == "/api/scidash/prefs":
-                self._send_json(200, {"ok": True, "version": "80.0", **(engine.scidash_state.snapshot() if hasattr(engine, "scidash_state") else {})})
+                from symbioteos import SYMBIOTE_VERSION_SHORT
+                self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, **(engine.scidash_state.snapshot() if hasattr(engine, "scidash_state") else {})})
                 return
             if self.path == "/api/bionet":
-                self._send_json(200, {"ok": True, "version": "80.0", **(engine.organ103_bionet.snapshot() if hasattr(engine, "organ103_bionet") else {})})
+                from symbioteos import SYMBIOTE_VERSION_SHORT
+                self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, **(engine.organ103_bionet.snapshot() if hasattr(engine, "organ103_bionet") else {})})
+                return
+            if self.path == "/api/topology":
+                from symbioteos import SYMBIOTE_VERSION_SHORT
+                topo = engine.audit_organ_topology() if hasattr(engine, "audit_organ_topology") else {"ok": False}
+                self._send_json(200, {"ok": bool(topo.get("ok", False)), "version": SYMBIOTE_VERSION_SHORT, **topo})
                 return
             if self.path == "/api/cybernetic":
-                self._send_json(200, {"ok": True, "version": "80.0", **(engine.organ104_cybernetic.snapshot() if hasattr(engine, "organ104_cybernetic") else {})})
+                from symbioteos import SYMBIOTE_VERSION_SHORT
+                self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, **(engine.organ104_cybernetic.snapshot() if hasattr(engine, "organ104_cybernetic") else {})})
                 return
             if self.path == "/api/motifs":
-                self._send_json(200, {"ok": True, "version": "80.0", **(engine.organ105_motifs.snapshot() if hasattr(engine, "organ105_motifs") else {})})
+                from symbioteos import SYMBIOTE_VERSION_SHORT
+                self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, **(engine.organ105_motifs.snapshot() if hasattr(engine, "organ105_motifs") else {})})
                 return
             if self.path == "/api/security/fortress":
                 from symbioteos.core.security_firewall import run_sleep_canary_self_test

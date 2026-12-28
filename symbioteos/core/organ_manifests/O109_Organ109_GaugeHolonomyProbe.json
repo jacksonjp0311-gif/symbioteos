@@ -1,0 +1,40 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "inverse_bijection_holonomy",
+    "tri_species_parallel_transport",
+    "hopfield_ninio_stages",
+    "band_gated_actuation",
+    "holonomy_sleep_bundle"
+  ],
+  "class_name": "Organ109GaugeHolonomyProbe",
+  "cluster": "formal",
+  "description": "Black-box inverse-bijection holonomy, tri-species SO(64) parallel transport curl, Hopfield-Ninio stage allocation, and open sleep bundle export.",
+  "engine_attr": "organ109_holonomy",
+  "id": 109,
+  "manifest_sha256": "d19d4ce206162034ca357f1f9010a3700ee163b062f61a0677271a7f8ca58fe2",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ109_gauge_holonomy",
+  "optional": [
+    "Organ102_FormalProofKernel",
+    "Organ108_InfoGameTopologyLab"
+  ],
+  "organ": "Organ109_GaugeHolonomyProbe",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "holonomy",
+    "gauge curvature",
+    "inverse bijection",
+    "parallel transport",
+    "hopfield-ninio",
+    "proofreading stages",
+    "submodular",
+    "sleep bundle",
+    "organ 109",
+    "organ109"
+  ],
+  "version": "84.0.0"
+}

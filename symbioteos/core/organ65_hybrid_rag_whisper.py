@@ -421,10 +421,13 @@ class Organ65HybridRagEngine:
         rrf = (1.0 / (40.0 + bm25_rank)) + (1.25 / (40.0 + dense_rank))
         top_idx = np.argsort(-rrf)
         want_dom = str(vault_domain or "").strip().lower()
+        k_req = max(1, int(top_k))
+        pool_cap = min(n_docs, max(16, k_req * 6))
 
-        hits: list[dict[str, Any]] = []
+        cand_indices: list[int] = []
+        cand_scores: list[float] = []
         for idx in top_idx:
-            if len(hits) >= max(1, int(top_k)):
+            if len(cand_indices) >= pool_cap:
                 break
             score = float(rrf[idx])
             d_cos = float(dense_scores[idx])
@@ -435,15 +438,35 @@ class Organ65HybridRagEngine:
             ch_dom = str(ch.get("vault_domain") or "repo").lower()
             if want_dom and ch_dom != want_dom:
                 continue
+            cand_indices.append(int(idx))
+            cand_scores.append(score)
+
+        # v88.0 Submodular Facility-Location Max-Coverage Selection ((1 - 1/e) unique evidence guarantee!)
+        if len(cand_indices) > k_req and self.vectors.shape[0] >= max(cand_indices) + 1:
+            from symbioteos.core.organ109_gauge_holonomy import submodular_facility_location_select
+
+            with self._lock:
+                cand_vecs = self.vectors[cand_indices].copy()
+            local_sel = submodular_facility_location_select(cand_vecs, cand_scores, k_req, diversity_weight=0.40)
+            chosen_indices = [cand_indices[i] for i in local_sel]
+            sel_mode = "submodular_max_coverage"
+        else:
+            chosen_indices = cand_indices[:k_req]
+            sel_mode = "rrf_top_k"
+
+        hits: list[dict[str, Any]] = []
+        for idx in chosen_indices:
+            ch = chunks_snap[int(idx)]
+            ch_dom = str(ch.get("vault_domain") or "repo").lower()
             hits.append({
                 "path": ch["path"],
                 "vault_domain": ch_dom,
                 "line_start": ch["line_start"],
                 "line_end": ch["line_end"],
                 "sha12": ch["sha12"],
-                "dense_cos": round(d_cos, 4),
-                "bm25": round(b_sc, 3),
-                "rrf_score": round(score, 5),
+                "dense_cos": round(float(dense_scores[idx]), 4),
+                "bm25": round(float(bm25_scores[idx]), 3),
+                "rrf_score": round(float(rrf[idx]), 5),
                 "snippet": ch["text"][:420],
             })
 
@@ -455,6 +478,7 @@ class Organ65HybridRagEngine:
             "ok": True,
             "query": self.last_query,
             "hits": hits,
+            "selection_mode": sel_mode,
             "total_chunks": n_docs,
             "embed_ms": emb_ms,
             "elapsed_ms": ms,

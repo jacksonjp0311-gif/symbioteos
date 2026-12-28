@@ -243,8 +243,24 @@ class Organ53EpisodicCalibrationMemory:
             if sim >= min_sim:
                 scored.append((sim, metric_kind, ep))
         scored.sort(key=lambda tup: tup[0], reverse=True)
+        # v88.0 Submodular Facility-Location Max-Coverage deduplication across top episodic pool
+        k_req = max(1, int(top_k))
+        pool = scored[:max(12, k_req * 5)]
+        if len(pool) > k_req:
+            from symbioteos.core.organ109_gauge_holonomy import submodular_facility_location_select
+
+            ep_vecs = []
+            ep_rels = []
+            for sim, _mkind, ep in pool:
+                v = ep.get("q64") or ep.get("m64") or ([0.0] * 64)
+                ep_vecs.append(np.asarray(v, dtype=np.float32).reshape(-1)[:64])
+                ep_rels.append(float(sim))
+            pick = submodular_facility_location_select(np.stack(ep_vecs, axis=0), ep_rels, k_req, diversity_weight=0.45)
+            chosen_pool = [pool[i] for i in pick]
+        else:
+            chosen_pool = pool[:k_req]
         out = []
-        for sim, mkind, ep in scored[:top_k]:
+        for sim, mkind, ep in chosen_pool:
             out.append({
                 "id": ep["id"],
                 "similarity": round(float(sim), 4),

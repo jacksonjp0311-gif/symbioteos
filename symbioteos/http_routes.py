@@ -251,6 +251,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ106_genomics": engine.organ106_genomics.status_snapshot() if hasattr(engine, "organ106_genomics") else {},
                     "organ107_organism": engine.organ107_organism.status_snapshot() if hasattr(engine, "organ107_organism") else {},
                     "organ108_infogame": engine.organ108_infogame.status_snapshot() if hasattr(engine, "organ108_infogame") else {},
+                    "organ109_holonomy": engine.organ109_holonomy.status_snapshot() if hasattr(engine, "organ109_holonomy") else {},
                     "organ_registry": engine.organ_registry.snapshot() if hasattr(engine, "organ_registry") else {},
                     "topological_immune": engine.topological_immune.snapshot() if hasattr(engine, "topological_immune") else {},
                     "cognitive_epigenome": engine.cognitive_epigenome.snapshot(registry=getattr(engine, "organ_registry", None)) if hasattr(engine, "cognitive_epigenome") else {},
@@ -677,7 +678,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 else:
                     self._send_json(200, {"ok": True, "job": jb})
                 return
-            if self.path.startswith("/api/dna/"):
+            if self.path.startswith("/api/dna/") or self.path.split("?", 1)[0] == "/api/cortex/holonomy_bundle":
                 if handle_dna_get(self, engine, self.path):
                     return
             if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):

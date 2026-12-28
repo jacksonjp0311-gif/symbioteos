@@ -88,6 +88,7 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ106_GenomicsRNALab",
     "Organ107_LivingOrganismLab",
     "Organ108_InfoGameTopologyLab",
+    "Organ109_GaugeHolonomyProbe",
 })
 
 
@@ -348,6 +349,13 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "information theory blahut arimoto channel capacity mutual information landauer game theory nash equilibrium bimatrix shapley value coalition simplicial hodge decomposition betti numbers persistent homology",
         "triggers": ("blahut-arimoto", "channel capacity", "nash equilibrium", "bimatrix", "shapley value", "simplicial hodge", "betti", "hodge decomposition", "organ 108", "organ108"),
     },
+    {
+        "organ": "Organ109_GaugeHolonomyProbe",
+        "cluster": "formal",
+        "color": "#a855f7",
+        "profile": "gauge holonomy curvature inverse bijection round trip commutation loop parallel transport tri species hopfield ninio kinetic proofreading verification stages band gated actuation submodular max coverage sleep bundle",
+        "triggers": ("holonomy", "gauge curvature", "inverse bijection", "parallel transport", "hopfield-ninio", "proofreading stages", "submodular", "sleep bundle", "organ 109", "organ109"),
+    },
 )
 
 
@@ -382,6 +390,8 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ107_LivingOrganismLab", "Organ88_NeuroLab", 0.36),
     ("Organ108_InfoGameTopologyLab", "Organ102_FormalProofKernel", 0.40),
     ("Organ108_InfoGameTopologyLab", "Organ77_CausalStrategy", 0.36),
+    ("Organ109_GaugeHolonomyProbe", "Organ102_FormalProofKernel", 0.44),
+    ("Organ109_GaugeHolonomyProbe", "Organ108_InfoGameTopologyLab", 0.42),
     # v82.0 Connectome Closure (discovered by Organ 108 Simplicial Betti/Hodge Self-Topology Audit: beta_0 15 -> 1!)
     ("Organ61_DataBiasAudit", "Organ80_StatsLab", 0.40),
     ("Organ61_DataBiasAudit", "Organ97_ForensicPeerReviewer", 0.42),

@@ -301,7 +301,7 @@
     }
 
     const genes = (state.dnaState && state.dnaState.epigenome && state.dnaState.epigenome.genes) || [];
-    const N = Math.max(18, genes.length || 43);
+    const N = Math.max(18, genes.length || 44);
     const xStart = 30;
     const xEnd = W - 30;
     const cy = H * 0.54;
@@ -388,10 +388,12 @@
     if (epP) epP.textContent = 'Epoch ' + Number(epi.evolution_epoch || 0);
     if (prP) prP.textContent = String(epi.active_preset || 'balanced').replace(/_/g, ' ');
     if (subK) {
+      const holo = (d.organ109_holonomy && d.organ109_holonomy.last_holonomy) || {};
       subK.textContent =
-        (reg.total_manifests || 43) + ' Germline Genes · ' +
+        (reg.total_manifests || 44) + ' Germline Genes · ' +
         Number(imm.antibody_count || 0) + ' 64D Antibodies · ' +
-        'beta0=' + Number((imm.repertoire || {}).beta_0 || 0) + ' beta1=' + Number((imm.repertoire || {}).beta_1 || 0) +
+        'F_holo=' + Number(holo.f_holonomy || 0).toFixed(3) + ' · ' +
+        'n*=' + Number(holo.hopfield_stages || 1) +
         ' · 0.0 MB VRAM';
     }
     if (dot) dot.classList.toggle('alert', Boolean((imm.last_antigen_event || {}).fired));
@@ -467,6 +469,18 @@
           '<button type="button" class="dna-btn danger" onclick="window.SymbioteDNALab.rollbackEvolution()">Rollback Genome</button>' +
         '</div>' +
         evoHtml +
+      '</div>' +
+      '<div class="dna-card">' +
+        '<h4><span>10-Gate Z3 .escherdiff Sleep Auditor &amp; Holonomy Bridge</span><span class="dna-pill emerald">Human Sovereignty Lock</span></h4>' +
+        '<div class="dna-subkicker">Export proposal-only SHA-256 holonomy sleep bundles for offline CORTEX compilation, or audit any .escherdiff through all 10 Z3 Sleep Fortress invariants (never auto-applies weights).</div>' +
+        '<div class="dna-preset-row">' +
+          '<button type="button" class="dna-btn primary" onclick="window.SymbioteDNALab.exportHolonomyBundle()">Export Holonomy Bundle (v1 JSON)</button>' +
+          '<button type="button" class="dna-btn" onclick="window.SymbioteDNALab.auditSleepPatch()">Run 10-Gate Z3 Fortress Audit</button>' +
+        '</div>' +
+        '<textarea id="dnaEscherPatchInput" class="dna-textarea" style="min-height:54px" placeholder="Optional: paste CORTEX .escherdiff JSON payload here, or leave blank for live 10-Gate dry-run audit..."></textarea>' +
+        (state.lastSleepAudit
+          ? '<div class="dna-result-pre">' + esc(JSON.stringify(state.lastSleepAudit, null, 2)) + '</div>'
+          : '') +
       '</div>';
   }
 
@@ -525,7 +539,24 @@
           }, null, 2)) + '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="dna-card"><h4>Stored 64D Antibody Memory Traces</h4>' + abRows + '</div>';
+      '<div class="dna-card"><h4>Stored 64D Antibody Memory Traces</h4>' + abRows + '</div>' +
+      '<div class="dna-card">' +
+        '<h4><span>Organ 109 Gauge Holonomy &amp; Hopfield-Ninio Proofreading</span><span class="dna-pill violet">' + esc(((d.organ109_holonomy || {}).last_holonomy || {}).verdict || 'FLAT_GAUGE_IDLE') + '</span></h4>' +
+        '<div class="dna-stat-strip">' +
+          '<div class="dna-stat"><div class="k">F_holonomy</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).f_holonomy) || 0).toFixed(4) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">F_tri_species</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).f_tri_species) || 0).toFixed(4) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">Hopfield n*</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).hopfield_stages) || 1) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">Band Actuation</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).band_actuation) || 0).toFixed(3) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">Loops Audited</div><div class="v">' + Number((d.organ109_holonomy || {}).calls_total || 0) + '</div></div>' +
+        '</div>' +
+        '<div class="dna-preset-row">' +
+          '<button type="button" class="dna-btn primary" onclick="window.SymbioteDNALab.runHolonomyProbe(\'inverse_bijection\')">Probe Inverse Bijection</button>' +
+          '<button type="button" class="dna-btn" onclick="window.SymbioteDNALab.runHolonomyProbe(\'tri_species\')">Probe Tri-Species SO(64) Loop</button>' +
+        '</div>' +
+        (state.lastHolonomyProbe
+          ? '<div class="dna-result-pre">' + esc(JSON.stringify(state.lastHolonomyProbe, null, 2)) + '</div>'
+          : '') +
+      '</div>';
   }
 
   function renderBiophysicsTab(body) {
@@ -865,6 +896,70 @@
     renderGeneInspector();
   }
 
+  async function exportHolonomyBundle() {
+    try {
+      const r = await fetch('/api/cortex/holonomy_bundle', { cache: 'no-store' });
+      const d = await r.json();
+      if (d && d.ok && d.bundle) {
+        state.lastSleepAudit = {
+          exported_bundle_schema: d.bundle.schema,
+          bundle_sha256: d.bundle.bundle_sha256,
+          items_count: (d.bundle.items || []).length,
+          proposal_only: true,
+        };
+        const blob = new Blob([JSON.stringify(d.bundle, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'symbioteos.holonomy_sleep_bundle.v1.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        pulseGene('Organ109_GaugeHolonomyProbe', 4200);
+        renderSubConsole();
+      }
+    } catch (_) {}
+  }
+
+  async function auditSleepPatch() {
+    const raw = String((document.getElementById('dnaEscherPatchInput') || {}).value || '').trim();
+    try {
+      const body = { candidate_label: 'dna_lab_sleep_audit', pythagorean_kappa_t: 1.0 };
+      if (raw) body.escherdiff_payload = raw;
+      const r = await fetch('/api/dna/sleep/audit_patch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const d = await r.json();
+      state.lastSleepAudit = d;
+      pulseGene('Organ102_FormalProofKernel', 4800);
+      emitBus('bio:tether', { organ: 'Organ102_FormalProofKernel', status: (d.gate && d.gate.passed_all_gates) ? 'Z3_PASS' : 'AUDIT_BLOCKED', color: '#00f5c4' });
+      renderSubConsole();
+    } catch (_) {}
+  }
+
+  async function runHolonomyProbe(mode) {
+    try {
+      const r = await fetch('/api/dna/holonomy/probe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: mode || 'inverse_bijection' }),
+      });
+      const d = await r.json();
+      state.lastHolonomyProbe = {
+        action: d.action,
+        f_holonomy: d.f_holonomy,
+        f_tri_species: d.f_tri_species,
+        verdict: d.verdict,
+        hopfield_stages: d.hopfield && d.hopfield.recommended_stages,
+        receipt_sha256: d.receipt_sha256,
+      };
+      if (d && d.state) state.dnaState = d.state;
+      pulseGene('Organ109_GaugeHolonomyProbe', 4800);
+      updateHeaderBadges();
+      renderSubConsole();
+    } catch (_) {}
+  }
+
   window.SymbioteDNALab = {
     open,
     close,
@@ -884,6 +979,9 @@
     sendAssayToChat,
     probeGeneInChat,
     exportPlasmid,
+    exportHolonomyBundle,
+    auditSleepPatch,
+    runHolonomyProbe,
     pulseGene,
   };
 })();

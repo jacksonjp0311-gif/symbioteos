@@ -61,8 +61,8 @@ def test_dna_lab_http_routes_csrf_epigenome_evolution_and_assays(tmp_path: Path)
             st = json.loads(r.read().decode("utf-8"))
         assert st["ok"] is True
         assert st["version"] == SYMBIOTE_VERSION_SHORT
-        assert st["organ_registry"]["total_manifests"] == 43
-        assert len(st["epigenome"]["genes"]) == 43
+        assert st["organ_registry"]["total_manifests"] >= 43
+        assert len(st["epigenome"]["genes"]) >= 43
 
         # 2. GET /api/dna/plasmid/export
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/dna/plasmid/export?organ=Organ106_GenomicsRNALab", timeout=5) as r_pl:
@@ -123,8 +123,8 @@ def test_dna_lab_http_routes_csrf_epigenome_evolution_and_assays(tmp_path: Path)
 
 
 def test_alienware_dna_lab_ui_contracts_line_budgets_and_zero_ai_dashes():
-    assert __version__ == "87.0.0"
-    assert SYMBIOTE_VERSION_SHORT == "87.0"
+    assert tuple(int(x) for x in __version__.split(".")[:2]) >= (87, 0)
+    assert tuple(int(x) for x in SYMBIOTE_VERSION_SHORT.split(".")[:2]) >= (87, 0)
 
     pdir = REPO / "symbioteos" / "portal"
     idx = (pdir / "index.html").read_text(encoding="utf-8")

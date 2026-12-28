@@ -32,6 +32,8 @@ def build_dna_state_snapshot(engine: Any) -> dict[str, Any]:
     o106 = getattr(engine, "organ106_genomics", None)
     o107 = getattr(engine, "organ107_organism", None)
     o74 = getattr(engine, "organ74_bio", None)
+    o109 = getattr(engine, "organ109_holonomy", None)
+    o104 = getattr(engine, "organ104_cybernetic", None)
     gstore = getattr(getattr(engine, "pegasus_tools", None), "genome_store", None)
     sheaf = getattr(engine, "last_sheaf", None) or {}
 
@@ -47,6 +49,9 @@ def build_dna_state_snapshot(engine: Any) -> dict[str, Any]:
         },
         "epigenome": epi.snapshot(registry=reg) if epi is not None else {"ok": False, "genes": []},
         "topological_immune": imm.snapshot() if imm is not None else {"ok": False},
+        "organ109_holonomy": o109.status_snapshot() if o109 is not None else {"ok": False},
+        "cybernetic_actuation": (o104.snapshot().get("band_gated_actuation") if o104 is not None else {}),
+        "hopfield_proofreading": (o104.snapshot().get("hopfield_proofreading") if o104 is not None else {}),
         "sheaf_live": {
             "verdict": sheaf.get("verdict", "HARMONIC_CONSENSUS"),
             "sheaf_energy": sheaf.get("sheaf_energy", 0.0),
@@ -63,8 +68,17 @@ def build_dna_state_snapshot(engine: Any) -> dict[str, Any]:
 
 
 def handle_dna_get(handler: Any, engine: Any, full_path: str) -> bool:
-    """Handle GET /api/dna/* routes. Returns True if handled."""
+    """Handle GET /api/dna/* and /api/cortex/holonomy_bundle routes. Returns True if handled."""
     path_only = full_path.split("?", 1)[0]
+    if path_only == "/api/cortex/holonomy_bundle":
+        o109 = getattr(engine, "organ109_holonomy", None)
+        if o109 is None:
+            from symbioteos.core.organ109_gauge_holonomy import Organ109GaugeHolonomyProbe
+            o109 = Organ109GaugeHolonomyProbe()
+        bundle = o109.export_holonomy_sleep_bundle(engine)
+        handler._send_json(200, {"ok": True, "bundle": bundle})
+        return True
+
     if not path_only.startswith("/api/dna/"):
         return False
 
@@ -165,6 +179,103 @@ def handle_dna_post(handler: Any, engine: Any, full_path: str, body: dict[str, A
                     pass
             rb["state"] = build_dna_state_snapshot(engine)
         handler._send_json(200 if rb.get("ok") else 400, rb)
+        return True
+
+    if path_only == "/api/dna/sleep/audit_patch":
+        from symbioteos.core.cortex_sleep_gate import evaluate_sleep_candidate_gate
+
+        ed_payload = body.get("escherdiff_payload")
+        if isinstance(ed_payload, str) and ed_payload.strip():
+            try:
+                ed_payload = json.loads(ed_payload)
+            except Exception as exc:
+                handler._send_json(400, {"ok": False, "error": f"Invalid escherdiff JSON: {exc}"})
+                return True
+        if ed_payload is not None and not isinstance(ed_payload, dict):
+            handler._send_json(400, {"ok": False, "error": "escherdiff_payload must be a JSON object"})
+            return True
+
+        gate_res = evaluate_sleep_candidate_gate(
+            candidate_label=str(body.get("candidate_label") or "cortex_v81_escherdiff_candidate"),
+            escherdiff_payload=ed_payload,
+            max_flip_pct=float(body.get("max_flip_pct", 2.5)),
+            expected_base_model=str(body.get("expected_base_model") or ""),
+            crucible_pass_rate=float(body.get("crucible_pass_rate", 0.98)),
+            ece_calibrated=float(body.get("ece_calibrated", 0.018)),
+            calibration_monotonic=bool(body.get("calibration_monotonic", True)),
+            slot1_dim=int(body.get("slot1_dim", 2048)),
+            ood_kl_delta=float(body.get("ood_kl_delta", 0.009)),
+            shrunk_blocks=int(body.get("shrunk_blocks", 0)),
+            nonfinite_count=int(body.get("nonfinite_count", 0)),
+            heldout_skill_pass_rate=float(body.get("heldout_skill_pass_rate", 1.0)),
+            baseline_skill_pass_rate=float(body.get("baseline_skill_pass_rate", 0.95)),
+            require_escherdiff=bool(ed_payload is not None or body.get("require_escherdiff", False)),
+            cumulative_drift_l2=float(body.get("cumulative_drift_l2", 0.04)),
+            pythagorean_kappa_t=float(body.get("pythagorean_kappa_t", 1.0)),
+            telemetry_provenance_verified=bool(body.get("telemetry_provenance_verified", True)),
+            unverified_records_count=int(body.get("unverified_records_count", 0)),
+            replay_tv_distance=float(body.get("replay_tv_distance", 0.04)),
+            min_cluster_coverage=float(body.get("min_cluster_coverage", 0.85)),
+        )
+        # Also attach live Organ 102 Z3 10-invariant security proof receipt if mounted
+        z3_proof = None
+        o102 = getattr(engine, "organ102_formal", None)
+        if o102 is not None and hasattr(o102, "prove_security_invariant"):
+            try:
+                z3_proof = o102.prove_security_invariant()
+            except Exception:
+                z3_proof = None
+        if callable(rec_hop):
+            try:
+                rec_hop(
+                    "CortexSleepFortress",
+                    f"audit_patch:{gate_res.get('candidate_label', 'patch')}",
+                    f"PASS={gate_res.get('passed_all_gates')}|kappa={body.get('pythagorean_kappa_t', 1.0)}",
+                    kind="SLEEP_AUDIT",
+                )
+            except Exception:
+                pass
+        handler._send_json(200, {
+            "ok": True,
+            "human_sovereignty_lock": True,
+            "auto_applied": False,
+            "gate": gate_res,
+            "z3_security_invariants": {
+                "verdict": z3_proof.get("verdict") if isinstance(z3_proof, dict) else "UNAVAILABLE",
+                "sha256": str((z3_proof or {}).get("proof_sha256") or "")[:16],
+            },
+        })
+        return True
+
+    if path_only == "/api/dna/holonomy/probe":
+        o109 = getattr(engine, "organ109_holonomy", None)
+        if o109 is None:
+            handler._send_json(503, {"ok": False, "error": "organ109_holonomy_unavailable"})
+            return True
+        mode = str(body.get("mode") or "inverse_bijection").strip().lower()
+        if mode == "tri_species":
+            res = o109.evaluate_tri_species_holonomy(
+                gpu_vec=body.get("gpu_vec") or [1.0, 0.2, -0.3, 0.5] * 16,
+                cpu_vec=body.get("cpu_vec") or [0.9, 0.3, -0.2, 0.4] * 16,
+                npu_vec=body.get("npu_vec") or [0.95, 0.15, -0.25, 0.48] * 16,
+                cal_p=float(body.get("cal_p", 0.88)),
+            )
+        else:
+            res = o109.evaluate_inverse_bijection(
+                y_pred=float(body.get("y_pred", 2491.0)),
+                inv_recovered=float(body.get("inv_recovered", 53.0)),
+                inv_target=float(body.get("inv_target", 53.0)),
+                comm_alt=float(body.get("comm_alt", 2491.0)),
+                cal_p=float(body.get("cal_p", 0.90)),
+                label=str(body.get("label") or "dna_lab_probe"),
+            )
+        if reg is not None:
+            try:
+                reg.record_invocation("Organ109_GaugeHolonomyProbe", elapsed_ms=float(res.get("elapsed_ms", 0.0)), ok=bool(res.get("ok")), status="EXACT_VERIFIED")
+            except Exception:
+                pass
+        res["state"] = build_dna_state_snapshot(engine)
+        handler._send_json(200, res)
         return True
 
     if path_only == "/api/dna/lab/run":

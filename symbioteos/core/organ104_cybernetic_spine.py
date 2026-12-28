@@ -749,6 +749,25 @@ class Organ104CyberneticControlSpine:
         }
 
     # -------------------------------------------------------------------------
+    # 5B. v88.0 BAND-GATED EPISTEMIC ACTUATION & HOPFIELD-NINIO PROOFREADING
+    # -------------------------------------------------------------------------
+
+    def compute_band_gated_actuation(self, uncertainty: float, *, holonomy: float = 0.0) -> dict[str, Any]:
+        """Smooth band-gated epistemic actuation: zero calm-chat over-hedging, sharp fork lock."""
+        from symbioteos.core.organ109_gauge_holonomy import band_gate_epistemic_actuation
+
+        sig = max(0.0, float(uncertainty) + 0.65 * max(0.0, float(holonomy)))
+        act = band_gate_epistemic_actuation(sig, gamma=2.6, beta=0.35)
+        band = "CALM_PASSTHROUGH" if act < 0.22 else ("ACTIVE_FORK_LOCK" if act >= 0.45 else "MODERATE_WATCH")
+        return {"signal": round(sig, 4), "actuation": act, "band": band}
+
+    def recommend_proofreading_stages(self, cal_p: float, *, holonomy: float = 0.0, target_error: float = 1e-4) -> dict[str, Any]:
+        """Dynamic Hopfield-Ninio verification stage allocation n* in [1, 4]."""
+        from symbioteos.core.organ109_gauge_holonomy import allocate_hopfield_ninio_stages
+
+        return allocate_hopfield_ninio_stages(cal_p, f_holonomy=holonomy, target_error=target_error)
+
+    # -------------------------------------------------------------------------
     # 6. SNAPSHOT & NATIVE ORGAN EXECUTION
     # -------------------------------------------------------------------------
 
@@ -761,6 +780,9 @@ class Organ104CyberneticControlSpine:
             ttfv_list = list(self.ttfv_samples_ms)
             med_ttfv = round(sorted(ttfv_list)[len(ttfv_list) // 2], 1) if ttfv_list else 0.0
             fh_rate = round(100.0 * self.first_hop_verified_turns / max(1, self.total_verified_turns), 1) if self.total_verified_turns else 100.0
+            last_risk = float(self.last_regulation.get("ema_risk", 0.0)) if self.last_regulation else 0.0
+            bg_live = self.compute_band_gated_actuation(last_risk, holonomy=0.0)
+            hp_live = self.recommend_proofreading_stages(max(0.5, 1.0 - last_risk), holonomy=0.0)
             return {
                 "ok": True,
                 "organ": "Organ104_CyberneticControlSpine",
@@ -775,6 +797,8 @@ class Organ104CyberneticControlSpine:
                 "organ_gain_std": g_std,
                 "top_reliable_organs": [{"organ": k, "gain": v} for k, v in gains_sorted[:6]],
                 "watch_organs": [{"organ": k, "gain": v} for k, v in reversed(gains_sorted[-4:])] if len(gains_sorted) >= 4 else [],
+                "band_gated_actuation": bg_live,
+                "hopfield_proofreading": hp_live,
                 "marginal_epistemic": {
                     "first_hop_verified_rate_pct": fh_rate,
                     "median_ttfv_ms": med_ttfv,

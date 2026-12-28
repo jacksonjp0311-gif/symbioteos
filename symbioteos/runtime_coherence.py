@@ -6,6 +6,7 @@ import time
 from typing import Any
 
 from symbioteos.core.cognitive_epigenome import CognitiveEpigenome
+from symbioteos.core.organ109_gauge_holonomy import Organ109GaugeHolonomyProbe
 from symbioteos.core.organ_registry import OrganRegistry
 from symbioteos.core.topological_immune_memory import TopologicalImmuneMemory
 from symbioteos.runtime_paths import MEMORY_DIR
@@ -23,7 +24,9 @@ class RuntimeCoherenceMixin:
     """
 
     def init_organ_registry(self) -> dict[str, Any]:
-        """Boot Zero-Trust OrganRegistry, TopologicalImmuneMemory & CognitiveEpigenome (0.0 MB VRAM)."""
+        """Boot Zero-Trust OrganRegistry, Organ 109 Holonomy, TopologicalImmuneMemory & CognitiveEpigenome (0.0 MB VRAM)."""
+        if not hasattr(self, "organ109_holonomy"):
+            self.organ109_holonomy = Organ109GaugeHolonomyProbe()
         reg = OrganRegistry()
         snap = reg.boot(engine=self)
         self.organ_registry = reg
@@ -90,6 +93,7 @@ class RuntimeCoherenceMixin:
                 "registry_sha256": str(reg_snap.get("registry_sha256", "")),
             },
             "topological_immune": self.topological_immune.snapshot() if hasattr(self, "topological_immune") else {},
+            "organ109_holonomy": self.organ109_holonomy.status_snapshot() if hasattr(self, "organ109_holonomy") else {},
             "cognitive_epigenome": {
                 "active_preset": getattr(getattr(self, "cognitive_epigenome", None), "active_preset", "homeostatic_balanced"),
                 "evolution_epoch": int(getattr(getattr(self, "cognitive_epigenome", None), "evolution_epoch", 0)),

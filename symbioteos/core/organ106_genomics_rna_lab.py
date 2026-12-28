@@ -146,7 +146,7 @@ class Organ106GenomicsRNALab:
             "crispr_audits": self.crispr_audits,
             "last_elapsed_ms": self.last_elapsed_ms,
             "gpu_vram_mb": 0.0,
-            "actions": ["fold_rna", "variant_impact", "crispr_offtarget", "status"],
+            "actions": ["fold_rna", "fold_pseudoknot", "cotranscriptional_fold", "mrna_audit", "variant_impact", "crispr_offtarget", "status"],
         }
 
     def _render_rna_arc_svg(
@@ -618,6 +618,38 @@ class Organ106GenomicsRNALab:
             "gpu_vram_mb": 0.0,
         }
 
+    def fold_rna_pseudoknot(
+        self,
+        sequence: str,
+        *,
+        temp_c: float = 37.0,
+        na_mM: float = 150.0,
+        mg_mM: float = 2.0,
+        render_svg: bool = True,
+    ) -> dict[str, Any]:
+        from symbioteos.core.frontier_genetics_biophysics import fold_rna_pseudoknot_engine
+        return fold_rna_pseudoknot_engine(
+            self, sequence, temp_c=temp_c, na_mM=na_mM, mg_mM=mg_mM, render_svg=render_svg
+        )
+
+    def cotranscriptional_fold(
+        self,
+        sequence: str,
+        *,
+        step_nt: int = 12,
+        temp_c: float = 37.0,
+        na_mM: float = 150.0,
+        mg_mM: float = 2.0,
+    ) -> dict[str, Any]:
+        from symbioteos.core.frontier_genetics_biophysics import run_cotranscriptional_fold
+        return run_cotranscriptional_fold(
+            self, sequence, step_nt=step_nt, temp_c=temp_c, na_mM=na_mM, mg_mM=mg_mM
+        )
+
+    def audit_mrna_and_regulation(self, sequence: str) -> dict[str, Any]:
+        from symbioteos.core.frontier_genetics_biophysics import audit_mrna_and_regulation as _audit_mrna
+        return _audit_mrna(self, sequence)
+
     def execute(self, raw_body: str) -> dict[str, Any]:
         txt = str(raw_body or "").strip()
         if txt.startswith("```"):
@@ -650,12 +682,78 @@ class Organ106GenomicsRNALab:
 
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            if "wt_cds" in req or "mut_cds" in req or any(k in low for k in ("variant", "missense", "nonsense", "frameshift", "grantham", "mutant", "cpg")):
+            if any(k in low for k in ("pseudoknot", "kissing", "mg2+", "mg_mm", "salt")):
+                action = "fold_pseudoknot"
+            elif any(k in low for k in ("cotranscript", "co-transcript", "elongation")):
+                action = "cotranscriptional_fold"
+            elif any(k in low for k in ("cai", "mrna", "splice", "kozak", "tlr7", "promoter")):
+                action = "mrna_audit"
+            elif "wt_cds" in req or "mut_cds" in req or any(k in low for k in ("variant", "missense", "nonsense", "frameshift", "grantham", "mutant", "cpg")):
                 action = "variant_impact"
             elif "guide_20nt" in req or any(k in low for k in ("off-target", "offtarget", "pegrna", "cfd", "crispr")):
                 action = "crispr_offtarget"
             else:
                 action = "fold_rna"
+
+        if action == "fold_pseudoknot":
+            seq_in = str(req.get("sequence") or req.get("rna") or req.get("dna") or "").strip()
+            if not seq_in:
+                toks = re.findall(r"\b[ACGTUacgtu]{10,}\b", txt)
+                seq_in = max(toks, key=len) if toks else "GGGGAAACCCCAAAGGGGUUUCCCC"
+            res = self.fold_rna_pseudoknot(
+                seq_in,
+                temp_c=float(req.get("temp_c", 37.0)),
+                na_mM=float(req.get("na_mM", 150.0)),
+                mg_mM=float(req.get("mg_mM", 2.0)),
+                render_svg=bool(req.get("render_svg", True)),
+            )
+            ev = f"{res.get('topology_class')} | dG={res.get('total_mfe_kcal_mol')} kcal/mol | crossing={res.get('crossing_pair_count')} | {str(res.get('dot_bracket_pseudoknot', ''))[:38]}" if res.get("ok") else str(res.get("error"))
+            out_pk: dict[str, Any] = {
+                "organ": "Organ106_GenomicsRNALab",
+                "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL",
+                "exact_value": ev[:180],
+                "summary": f"Organ 106 v2 Pseudoknot & Ionic Salt Fold ({res.get('elapsed_ms', 0)}ms, 0 MB VRAM): {json.dumps({k: v for k, v in res.items() if k != 'visual'})[:720]}",
+                "genomics_result": res,
+            }
+            if res.get("visual"):
+                out_pk["visual"] = res["visual"]
+            return out_pk
+
+        if action == "cotranscriptional_fold":
+            seq_in = str(req.get("sequence") or req.get("rna") or req.get("dna") or "").strip()
+            if not seq_in:
+                toks = re.findall(r"\b[ACGTUacgtu]{16,}\b", txt)
+                seq_in = max(toks, key=len) if toks else "GGGAAACCCUUUGGGCCCAAACCCGGGUUUAAA"
+            res = self.cotranscriptional_fold(
+                seq_in,
+                step_nt=int(req.get("step_nt", 12)),
+                temp_c=float(req.get("temp_c", 37.0)),
+                na_mM=float(req.get("na_mM", 150.0)),
+                mg_mM=float(req.get("mg_mM", 2.0)),
+            )
+            ev = f"steps={res.get('steps_simulated')} | refolds={res.get('refold_events_total')} | {res.get('kinetic_trap_risk')}" if res.get("ok") else str(res.get("error"))
+            return {
+                "organ": "Organ106_GenomicsRNALab",
+                "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL",
+                "exact_value": ev[:180],
+                "summary": f"Organ 106 v2 Co-Transcriptional 5'->3' Fold ({res.get('elapsed_ms', 0)}ms): {json.dumps(res)[:720]}",
+                "genomics_result": res,
+            }
+
+        if action == "mrna_audit":
+            seq_in = str(req.get("sequence") or req.get("rna") or req.get("dna") or "").strip()
+            if not seq_in:
+                toks = re.findall(r"\b[ACGTUacgtu]{12,}\b", txt)
+                seq_in = max(toks, key=len) if toks else "GCCACCAUGGGCCUGAAGCUGCUGCUGAAGUGA"
+            res = self.audit_mrna_and_regulation(seq_in)
+            ev = f"CAI={res.get('human_cai')} | U={res.get('uridine_pct')}% | 5'dG={res.get('dg_5prime_36nt_kcal_mol')} | {res.get('innate_tlr_risk')}" if res.get("ok") else str(res.get("error"))
+            return {
+                "organ": "Organ106_GenomicsRNALab",
+                "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL",
+                "exact_value": ev[:180],
+                "summary": f"Organ 106 v2 mRNA & Splice/Regulatory Audit ({res.get('elapsed_ms', 0)}ms): {json.dumps(res)[:720]}",
+                "genomics_result": res,
+            }
 
         if action == "variant_impact":
             seqs = re.findall(r"\b[ACGTUacgtu]{6,}\b", txt)

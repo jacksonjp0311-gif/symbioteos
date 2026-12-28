@@ -56,7 +56,10 @@ class Organ107LivingOrganismLab:
             "evo_runs": self.evo_runs,
             "last_elapsed_ms": self.last_elapsed_ms,
             "gpu_vram_mb": 0.0,
-            "actions": ["gillespie_ssa", "turing_morphogenesis", "evolution_dynamics", "status"],
+            "actions": [
+                "gillespie_ssa", "turing_morphogenesis", "evolution_dynamics",
+                "phylogeny_dnds", "kinetic_proofreading", "epigenetics_epistasis", "status",
+            ],
         }
 
     def simulate_gillespie_ssa(
@@ -478,6 +481,50 @@ class Organ107LivingOrganismLab:
             "gpu_vram_mb": 0.0,
         }
 
+    def analyze_phylogeny_and_selection(
+        self,
+        sequences: dict[str, str],
+        *,
+        render_svg: bool = True,
+    ) -> dict[str, Any]:
+        from symbioteos.core.frontier_genetics_biophysics import analyze_phylogeny_and_selection as _phylo
+        self.calls_total += 1
+        self.evo_runs += 1
+        res = _phylo(sequences, media_dir=self.media_dir, render_svg=render_svg)
+        self.last_elapsed_ms = float(res.get("elapsed_ms", 0.0))
+        return res
+
+    def simulate_kinetic_proofreading(
+        self,
+        *,
+        ddg_kcal_mol: float = 4.2,
+        stages: int = 2,
+        temp_c: float = 37.0,
+        atp_dg_kcal_mol: float = 12.0,
+    ) -> dict[str, Any]:
+        from symbioteos.core.frontier_genetics_biophysics import simulate_kinetic_proofreading as _kp
+        self.calls_total += 1
+        res = _kp(ddg_kcal_mol=ddg_kcal_mol, stages=stages, temp_c=temp_c, atp_dg_kcal_mol=atp_dg_kcal_mol)
+        self.last_elapsed_ms = float(res.get("elapsed_ms", 0.0))
+        return res
+
+    def simulate_epigenetics_and_epistasis(
+        self,
+        *,
+        e_maint: float = 0.94,
+        e_denovo: float = 0.06,
+        d_tet: float = 0.05,
+        n_loci: int = 6,
+        k_epistasis: int = 2,
+        seed: int = 107,
+    ) -> dict[str, Any]:
+        from symbioteos.core.frontier_genetics_biophysics import simulate_epigenetics_and_epistasis as _epi
+        self.calls_total += 1
+        self.evo_runs += 1
+        res = _epi(e_maint=e_maint, e_denovo=e_denovo, d_tet=d_tet, n_loci=n_loci, k_epistasis=k_epistasis, seed=seed)
+        self.last_elapsed_ms = float(res.get("elapsed_ms", 0.0))
+        return res
+
     def execute(self, raw_body: str) -> dict[str, Any]:
         txt = str(raw_body or "").strip()
         if txt.startswith("```"):
@@ -510,12 +557,75 @@ class Organ107LivingOrganismLab:
 
         action = str(req.get("action") or req.get("mode") or "").strip().lower()
         if not action:
-            if any(k in low for k in ("turing", "morphogenesis", "gray-scott", "gray scott", "reaction-diffusion", "stripe", "spot")):
+            if "sequences" in req or any(k in low for k in ("phylogen", "cladogram", "neighbor-joining", "newick", "dn/ds", "ka/ks", "kimura")):
+                action = "phylogeny_dnds"
+            elif any(k in low for k in ("proofreading", "hopfield", "ninio", "atp discrimination")):
+                action = "kinetic_proofreading"
+            elif any(k in low for k in ("methylation", "dnmt1", "tet", "kauffman", "nk landscape", "epistasis")):
+                action = "epigenetics_epistasis"
+            elif any(k in low for k in ("turing", "morphogenesis", "gray-scott", "gray scott", "reaction-diffusion", "stripe", "spot")):
                 action = "turing_morphogenesis"
             elif any(k in low for k in ("eigen", "error threshold", "quasispecies", "moran", "fixation", "price equation", "kleiber", "allometr")):
                 action = "evolution_dynamics"
             else:
                 action = "gillespie_ssa"
+
+        if action == "phylogeny_dnds":
+            seqs = req.get("sequences") if isinstance(req.get("sequences"), dict) else {
+                "Ancestral": "ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG",
+                "Lineage_A": "ATGGCTATTGTAATGGGTCGCTGAAAGGGTGCTCGATAG",
+                "Lineage_B": "ATGGCCATCGTGATGGGCCGCTGGAAGGGTGCCCGATAG",
+                "Outgroup": "ATGGCAATTGTACTGGGTCGTTGAAAAGGCGCTCGCTAG",
+            }
+            res = self.analyze_phylogeny_and_selection(seqs, render_svg=bool(req.get("render_svg", True)))
+            dn = res.get("nei_gojobori_primary_pair") or {}
+            ev = f"taxa={len(res.get('taxa', []))} | dN/dS={dn.get('dN_over_dS')} ({dn.get('selection_regime')}) | {str(res.get('newick', ''))[:64]}" if res.get("ok") else str(res.get("error"))
+            out_ph: dict[str, Any] = {
+                "organ": "Organ107_LivingOrganismLab",
+                "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL",
+                "exact_value": ev[:180],
+                "summary": f"Organ 107 v2 Phylogeny & Nei-Gojobori dN/dS ({res.get('elapsed_ms', 0)}ms): {json.dumps({k: v for k, v in res.items() if k != 'visual'})[:720]}",
+                "organism_result": res,
+            }
+            if res.get("visual"):
+                out_ph["visual"] = res["visual"]
+            return out_ph
+
+        if action == "kinetic_proofreading":
+            res = self.simulate_kinetic_proofreading(
+                ddg_kcal_mol=float(req.get("ddg_kcal_mol", 4.2)),
+                stages=int(req.get("stages", 2)),
+                temp_c=float(req.get("temp_c", 37.0)),
+                atp_dg_kcal_mol=float(req.get("atp_dg_kcal_mol", 12.0)),
+            )
+            ev = f"stages={res['stages']} | f_eq={res['f_equilibrium']:.2e} -> f_KP={res['f_proofread']:.2e} | gain={res['error_reduction_factor']}x | dG_min={res['min_dissipation_kcal_mol']} kcal/mol"
+            return {
+                "organ": "Organ107_LivingOrganismLab",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": ev[:180],
+                "summary": f"Organ 107 v2 Hopfield-Ninio Kinetic Proofreading ({res['elapsed_ms']}ms): {json.dumps(res)[:720]}",
+                "organism_result": res,
+            }
+
+        if action == "epigenetics_epistasis":
+            res = self.simulate_epigenetics_and_epistasis(
+                e_maint=float(req.get("e_maint", 0.94)),
+                e_denovo=float(req.get("e_denovo", 0.06)),
+                d_tet=float(req.get("d_tet", 0.05)),
+                n_loci=int(req.get("n_loci", 6)),
+                k_epistasis=int(req.get("k_epistasis", 2)),
+                seed=int(req.get("seed", 107)),
+            )
+            mc = res["cpg_methylation_markov"]
+            nk = res["nk_epistasis_landscape"]
+            ev = f"CpG_t1/2={mc['epigenetic_memory_half_life_divisions']}div | pi_UHM={mc['stationary_U_H_M']} | NK({nk['N_loci']},{nk['K_epistasis']}) peaks={nk['local_optima_count']}"
+            return {
+                "organ": "Organ107_LivingOrganismLab",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": ev[:180],
+                "summary": f"Organ 107 v2 Epigenetic Methylation & NK Epistasis ({res['elapsed_ms']}ms): {json.dumps(res)[:720]}",
+                "organism_result": res,
+            }
 
         if action == "turing_morphogenesis":
             res = self.simulate_turing_morphogenesis(

@@ -726,6 +726,21 @@ class Organ74BioEngine:
             "gpu_vram_mb": 0.0,
         }
 
+    def audit_base_editing(
+        self,
+        sequence: str,
+        *,
+        editor: str = "ABE",
+        window_start: int = 4,
+        window_end: int = 8,
+    ) -> dict[str, Any]:
+        from symbioteos.core.frontier_genetics_biophysics import audit_crispr_base_editing
+        self.calls_total += 1
+        self.crispr_scans += 1
+        res = audit_crispr_base_editing(sequence, editor=editor, window_start=window_start, window_end=window_end)
+        self.last_elapsed_ms = float(res.get("elapsed_ms", 0.0))
+        return res
+
     def execute(self, raw_body: str) -> dict[str, Any]:
         """Unified Chat / Organ dispatcher entrypoint."""
         txt = str(raw_body or "").strip()
@@ -776,6 +791,8 @@ class Organ74BioEngine:
             elif any(k in low for k in ("orf", "translat", "santalucia", "hairpin", "restriction", "melting")):
                 # Full sequence audit (which also appends CRISPR scan if 'crispr'/'pam' is mentioned!)
                 action = "sequence"
+            elif any(k in low for k in ("base edit", "base_edit", "abe", "cbe", "bystander")):
+                action = "base_editing"
             elif "crispr" in low or "pam" in low or "cas9" in low or "cas12" in low:
                 action = "crispr"
             else:
@@ -853,6 +870,27 @@ class Organ74BioEngine:
         if not seq_in:
             dna_tokens = re.findall(r"\b[ACGTUacgtu]{12,}\b", txt)
             seq_in = max(dna_tokens, key=len) if dna_tokens else txt
+
+        if action == "base_editing":
+            seq_be = str(req.get("sequence") or req.get("dna") or "").strip()
+            if not seq_be:
+                dna_tokens = re.findall(r"\b[ACGTUacgtu]{23,}\b", txt)
+                seq_be = max(dna_tokens, key=len) if dna_tokens else txt
+            ed_mode = "CBE" if ("cbe" in low or str(req.get("editor", "")).upper() == "CBE") else "ABE"
+            res = self.audit_base_editing(
+                seq_be,
+                editor=ed_mode,
+                window_start=int(req.get("window_start", 4)),
+                window_end=int(req.get("window_end", 8)),
+            )
+            ev = f"{res.get('editor')} ({res.get('conversion')}) | sites={res.get('total_editable_sites')} | clean={res.get('clean_single_edit_sites')}" if res.get("ok") else str(res.get("error"))
+            return {
+                "organ": "Organ74_BioEngine",
+                "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL",
+                "exact_value": ev[:180],
+                "summary": f"Organ 74 v2 CRISPR Base Editing Audit ({res.get('elapsed_ms', 0)}ms): {json.dumps(res)[:720]}",
+                "bio_result": res,
+            }
 
         if action == "crispr":
             nuc = "cas12a" if "cas12" in low or str(req.get("nuclease", "")).lower() == "cas12a" else "cas9"

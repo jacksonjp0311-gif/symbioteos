@@ -242,7 +242,7 @@ def handle_dna_post(handler: Any, engine: Any, full_path: str, body: dict[str, A
             "gate": gate_res,
             "z3_security_invariants": {
                 "verdict": z3_proof.get("verdict") if isinstance(z3_proof, dict) else "UNAVAILABLE",
-                "sha256": str((z3_proof or {}).get("proof_sha256") or "")[:16],
+                "sha256": str((z3_proof or {}).get("formal_proof_sha256") or (z3_proof or {}).get("proof_sha256") or "")[:16],
             },
         })
         return True

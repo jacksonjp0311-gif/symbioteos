@@ -207,6 +207,7 @@ def test_holonomy_bundle_export_and_10_gate_z3_sleep_patch_auditor_http(tmp_path
         assert aud["auto_applied"] is False
         assert aud["gate"]["passed_all_gates"] is True
         assert aud["z3_security_invariants"]["verdict"] == "PROVEN_UNSAT"
+        assert len(aud["z3_security_invariants"]["sha256"]) == 16
 
         # 4. Slow-poisoning Pythagorean kappa_T = 3.5 breach MUST FAIL Invariant 8!
         bad_aud = _post("/api/dna/sleep/audit_patch", {"candidate_label": "slow_poison_test", "pythagorean_kappa_t": 3.5})

@@ -110,7 +110,7 @@
           '<span class="dna-pulse-dot" id="dnaPulseDot"></span>' +
           '<div>' +
             '<div class="dna-kicker">ALIENWARE DNA SYSTEM · LIVING GENOME LAB</div>' +
-            '<div class="dna-subkicker" id="dnaSubKicker">43 Germline Genes · 64D Immune Sheaf · Pure-CPU Biophysics (0.0 MB VRAM)</div>' +
+            '<div class="dna-subkicker" id="dnaSubKicker">44 Germline Genes · 64D Immune Sheaf · Pure-CPU Biophysics (0.0 MB VRAM)</div>' +
           '</div>' +
         '</div>' +
         '<div class="dna-top-actions">' +
@@ -126,7 +126,7 @@
       '<div class="dna-helix-box" id="dnaHelixBox">' +
         '<canvas id="dnaHelixCanvas" class="dna-helix-canvas"></canvas>' +
         '<div class="dna-helix-hud-left">' +
-          '<span class="dna-pill emerald" id="dnaHelixTitle">DOUBLE HELIX · 43 ORGAN GENES</span>' +
+          '<span class="dna-pill emerald" id="dnaHelixTitle">DOUBLE HELIX · 44 ORGAN GENES</span>' +
           '<span class="dna-pill" id="dnaHelixHover">Hover or click any base-pair rung to inspect gene</span>' +
         '</div>' +
         '<div class="dna-helix-hud-right">' +
@@ -387,6 +387,8 @@
     if (shaP) shaP.textContent = 'SHA: ' + (reg.registry_sha256 || '--');
     if (epP) epP.textContent = 'Epoch ' + Number(epi.evolution_epoch || 0);
     if (prP) prP.textContent = String(epi.active_preset || 'balanced').replace(/_/g, ' ');
+    const hxT = document.getElementById('dnaHelixTitle');
+    if (hxT) hxT.textContent = 'DOUBLE HELIX · ' + (reg.total_manifests || 44) + ' ORGAN GENES';
     if (subK) {
       const holo = (d.organ109_holonomy && d.organ109_holonomy.last_holonomy) || {};
       subK.textContent =

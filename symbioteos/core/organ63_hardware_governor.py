@@ -372,6 +372,8 @@ class Organ63HardwareGovernor:
             (False, "MRI"): collections.deque(maxlen=20),
         }
         self._recent_turns: collections.deque[dict[str, Any]] = collections.deque(maxlen=16)
+        self._ac_quality: collections.deque[float] = collections.deque(maxlen=24)
+        self._dc_quality: collections.deque[float] = collections.deque(maxlen=24)
         self._low_toks_streak: int = 0
         self.last_preflight_breakdown: dict[str, float] = {}
         self.turns_observed: int = 0
@@ -442,11 +444,13 @@ class Organ63HardwareGovernor:
         latency_ms: float = 0.0,
         logprobs_mode: str = "FAST_UNTHROTTLED",
         on_ac: bool | None = None,
+        quality_score: float | None = None,
     ) -> dict[str, Any]:
         pwr = read_power_status() if on_ac is None else {"on_ac": bool(on_ac)}
         is_ac = bool(pwr.get("on_ac", True))
         regime = _normalize_logprobs_regime(logprobs_mode)
         tok_val = max(0.0, float(tok_s))
+        q_val = max(0.0, min(1.0, float(quality_score))) if quality_score is not None else None
         with self._lock:
             self.turns_observed += 1
             hist = self._regime_toks[(is_ac, regime)]
@@ -456,6 +460,11 @@ class Organ63HardwareGovernor:
             elif tok_val >= 5.0:
                 self._low_toks_streak = 0
                 hist.append(tok_val)
+            if q_val is not None:
+                if is_ac:
+                    self._ac_quality.append(q_val)
+                else:
+                    self._dc_quality.append(q_val)
             self._recent_turns.append({
                 "ts": round(time.time(), 1),
                 "on_ac": is_ac,
@@ -464,6 +473,7 @@ class Organ63HardwareGovernor:
                 "ttft_ms": round(float(ttft_ms), 1),
                 "latency_ms": round(float(latency_ms), 1),
                 "logprobs_mode": str(logprobs_mode),
+                "quality_score": round(q_val, 4) if q_val is not None else None,
             })
         return self.sample(force_plan=False)
 
@@ -520,6 +530,9 @@ class Organ63HardwareGovernor:
             last_tok_s = self._recent_turns[-1]["tok_s"] if self._recent_turns else None
             streak = self._low_toks_streak
             preflight = dict(self.last_preflight_breakdown)
+            ac_q_mean = round(sum(self._ac_quality) / len(self._ac_quality), 4) if self._ac_quality else None
+            dc_q_mean = round(sum(self._dc_quality) / len(self._dc_quality), 4) if self._dc_quality else None
+            q_delta = round(dc_q_mean - ac_q_mean, 4) if (ac_q_mean is not None and dc_q_mean is not None) else None
 
         watchdog_reasons: list[str] = []
         if ram_used_pct >= self.ram_watchdog_pct:
@@ -577,6 +590,9 @@ class Organ63HardwareGovernor:
                 "cpu_pct": cpu_pct,
                 "ac_baseline_tok_s": ac_base,
                 "dc_baseline_tok_s": dc_base,
+                "ac_quality_mean": ac_q_mean,
+                "dc_quality_mean": dc_q_mean,
+                "throttle_quality_delta": q_delta,
                 "regime_baselines_tok_s": regime_baselines,
                 "last_tok_s": last_tok_s,
                 "low_toks_streak": streak,

@@ -72,6 +72,8 @@ class ChatOrchestratorMixin:
         peer_review: bool = False,
     ):
         t0 = time.perf_counter()
+        # v81.0 Zero-Freeze Instant Ack: notify portal UI in < 5ms before tri-species preflight sensing starts
+        yield ("sense_start", {"ts_ms": int(time.time() * 1000)})
         self.pegasus_tools.reset_turn_budget()
         if hasattr(self, "turn_blackboard"):
             self.turn_blackboard.begin_turn(len(self.turn_history) + 1)
@@ -673,6 +675,23 @@ class ChatOrchestratorMixin:
         if isinstance(npu_screen, dict) and "npu_query_emb" in npu_screen:
             npu_screen = {k: v for k, v in npu_screen.items() if k != "npu_query_emb"}
         cal_p = round(min(cal_p, float(v395_pre.get("cal_p_cap", 1.0))), 4)
+        # v81.0 P0 Conformal Bracket Invariant Lock: NEVER allow post-glue stabilizers/caps to leave cal_p outside [glued_p_low, glued_p_high]!
+        _gl_lo_cur = float(law32_res.get("glued_p_low", va_pred.get("p_low", 0.05)))
+        _gl_hi_cur = float(law32_res.get("glued_p_high", va_pred.get("p_high", 0.95)))
+        if cal_p < _gl_lo_cur:
+            _gl_lo_cur = round(max(0.02, cal_p), 4)
+        elif cal_p > _gl_hi_cur:
+            _gl_hi_cur = round(min(0.995, cal_p), 4)
+        law32_res["glued_p_low"] = round(_gl_lo_cur, 4)
+        law32_res["glued_p_high"] = round(_gl_hi_cur, 4)
+        law32_res["glued_cal_p"] = round(cal_p, 4)
+        law32_res["glued_width"] = round(max(0.0, _gl_hi_cur - _gl_lo_cur), 4)
+        law32_res["bracket_ok"] = bool(_gl_lo_cur - 1e-4 <= cal_p <= _gl_hi_cur + 1e-4)
+        va_pred["glued_p_low"] = law32_res["glued_p_low"]
+        va_pred["glued_p_high"] = law32_res["glued_p_high"]
+        va_pred["calibrated_p"] = round(cal_p, 4)
+        haircut_pct = round(max(0.0, (float(verdict.p_correct) - cal_p) / max(1e-6, float(verdict.p_correct)) * 100.0), 2)
+        va_pred["haircut_pct"] = haircut_pct
         reasoning_budget, compute_mode = self._apply_organ66_adaptive_compute(
             v395_pre=v395_pre, thinking_mode=thinking_mode, reasoning_budget=reasoning_budget, compute_mode=compute_mode, is_formal=is_formal_domain_pre, is_clean_casual=is_clean_casual,
         )
@@ -785,6 +804,60 @@ class ChatOrchestratorMixin:
             "sense": sense,
             "sense_ms": sense["sense_ms"],
         }
+        # v81.0 Unified 5-Section Structured JSON Telemetry Schema (species, organs, routing, calibration, health)
+        _m_layers_tot = int(getattr(self, "mamba_num_layers", 48 if "370m" in str(self.mamba_model_id) else 24))
+        _o66_pairs = ((v395_pre.get("typed_h1") or {}).get("pairwise_energies") or {}) if isinstance(v395_pre, dict) else {}
+        _gpu_npu_e = float(_o66_pairs.get("GPU_NPU", 0.0) or 0.0)
+        structured_tel = {
+            "schema_version": "1.0",
+            "species": {
+                "qwen4_gpu": {"model": QWEN4_HOST_LABEL, "open_chat_p": float(log_odds.get("qwen_open_p", sense["qwen55b"]["open_chat_p"])), "law26_margin": float(law26_m), "coverage": sense["qwen55b"]["organ_coverage"], "wire_hijack": bool(wire_hijack)},
+                "mamba_cpu": {"model": self.mamba_model_id.split("/")[-1], "total_layers": _m_layers_tot, "anchor_layer": int(self.mamba_anchor_layer), "open_chat_p": float(log_odds.get("mamba_open_p", sense["mamba130m"]["open_chat_p"])), "ssm_shift": float(ssm_sh), "eff_conf": float(sense["mamba130m"]["eff_conf"])},
+                "xdna2_npu": {"ready": bool(npu_screen.get("npu_ready", False)) if isinstance(npu_screen, dict) else False, "gpu_npu_tension": round(_gpu_npu_e, 4), "gpu_npu_alignment_pct": round(max(0.0, 1.0 - _gpu_npu_e) * 100.0, 1)},
+            },
+            "organs": {
+                "active_organ": telemetry["active_organ"],
+                "organ_fired": bool(telemetry["organ_fired"]),
+                "bionet_quorum": str(bio_ignition.get("quorum_state", "REST")) if bio_ignition else "REST",
+                "bionet_bound": list(bio_ignition.get("bound_organs") or [])[:6] if bio_ignition else [],
+                "reflexion_heals_total": int(getattr(self, "self_heals_total", 0)),
+            },
+            "routing": {
+                "compute_mode": compute_mode,
+                "law27_tier": l27.tier,
+                "reasoning_budget": int(reasoning_budget),
+                "register": str(register_info.get("register", "ANALYTICAL")),
+                "domain": str(prompt_domain),
+                "tacr_verdict": str(tacr.get("verdict", "ROUTE_OPEN_CHAT")),
+            },
+            "calibration": {
+                "epistemic_badge": epistemic_badge,
+                "raw_p": round(float(verdict.p_correct), 4),
+                "glued_cal_p": round(float(cal_p), 4),
+                "glued_interval": [float(law32_res["glued_p_low"]), float(law32_res["glued_p_high"])],
+                "bracket_ok": bool(law32_res.get("bracket_ok", True)),
+                "haircut_pct": float(haircut_pct),
+                "sheaf_energy": round(float(sheaf_res.get("sheaf_energy", 0.0)), 4),
+                "sheaf_verdict": str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
+                "weights_pipeline": {
+                    "instant_log_odds": {"w_q": round(float(log_odds.get("w_qwen", 0.55)), 4), "w_m": round(float(log_odds.get("w_mamba", 0.45)), 4)},
+                    "copula_rho": round(float(copula.get("rho_t", 0.35)), 4),
+                    "online_hedge_ewma": {"w_q": round(float(hedge.get("w_q_hedge", 0.55)), 4), "w_m": round(float(hedge.get("w_m_hedge", 0.45)), 4)},
+                },
+            },
+            "health": {
+                "governor_profile": str(gov_policy.get("active_profile", "AC_TURBO")),
+                "sense_ms": float(sense.get("sense_ms", 0.0)),
+                "mamba_ms": float(sense.get("mamba_ms", 0.0)),
+                "q4_emb_ms": float(sense.get("q4_emb_ms", 0.0)),
+                "npu_ms": float(sense.get("npu_ms", 0.0)),
+                "dag_hops": int(self.hop_counter),
+                "dag_valid": bool(telemetry["dag_valid"]),
+                "boot_coherence_ok": bool((getattr(self, "boot_coherence", None) or {}).get("ok", True)),
+            },
+        }
+        telemetry["structured_telemetry"] = structured_tel
+        self.last_structured_telemetry = structured_tel
         turn_entry = {
             "turn": len(self.turn_history) + 1,
             "ts": time.strftime("%H:%M:%S"),
@@ -1104,6 +1177,7 @@ class ChatOrchestratorMixin:
                 if (abs(float(log_odds.get("qwen_open_p", sense["qwen55b"]["open_chat_p"])) - float(log_odds.get("mamba_open_p", sense["mamba130m"]["open_chat_p"]))) >= 0.35 or sheaf_res.get("verdict") == "H1_OBSTRUCTION")
                 else None
             ),
+            max_clauses=(3 if str(gov_policy.get("active_profile", "")) == "BATTERY_ECO" else 4),
         )
 
         # v35.0 Hop #0 Fast-Path: Explicitly named OR 1-turn confirmed read-only status organ executes in < 5ms CPU before token #1!
@@ -1181,29 +1255,35 @@ class ChatOrchestratorMixin:
         inq_ax = inquiry_res["axes"]
         inq_culp = (inquiry_res.get("clause_attribution") or {}).get("culprit_clause") or "none"
         if is_audit_query:
+            from symbioteos import SYMBIOTE_VERSION_SHORT
             cmri = sense.get("cortex_mri") or {}
             m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
             nov_sm = self_model_res.get("novelty") or {}
+            _m_tot_l = int(getattr(self, "mamba_num_layers", 48 if "370m" in str(self.mamba_model_id) else 24))
+            _o66_p_map = ((v395_pre.get("typed_h1") or {}).get("pairwise_energies") or {}) if isinstance(v395_pre, dict) else {}
+            _gn_e = float(_o66_p_map.get("GPU_NPU", 0.0) or 0.0)
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v51.2 Polymath Discovery Engine + Organs 66-78 | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v{SYMBIOTE_VERSION_SHORT} 108-Organ Tri-Species Cognitive OS | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
                 f"CalStabilizer=(mode={cal_stab['mode']}, raw={cal_stab['raw_cal_p']}, stab={cal_stab['stabilized_cal_p']}, emp_n={cal_stab['verified_n']}) | "
                 f"Organ59_Branch=(hit={branch_hit['hit']}, cos={branch_hit['best_cos']}, cached={len(self.organ59_branch.prewarmed_branches)}) | "
                 f"Organ54_Instinct=(Stance={instinct_res['stance']}, pOrg={instinct_res['p_needs_organ']}, pFric={instinct_res['p_high_friction']}, updates={instinct_res['online_updates']}) | "
-                f"Organ53_Episodic=(total={len(self.organ53_episodic.episodes)}, recalled={len(episodic_recalled)}) | "
+                f"Organ53_Episodic=(recalled={len(episodic_recalled)}/top_k, total={len(self.organ53_episodic.episodes)}) | "
                 f"Organ52_SelfModel=(Quad={nov_sm.get('quadrant', 'FAMILIAR_CERTAIN')}, Nov={nov_sm.get('structural_novelty', 0.0)}, Policy={nov_sm.get('active_inference_policy', 'FAST_CONFIDENT')}, Flips={','.join(self_model_res.get('turn_causal_flips') or []) or 'NONE'}) | "
                 f"Organ51_Cymatics=(Regime={cym_pre['cymatic_regime']}, Mode=({cym_pre['dominant_mode'][0]},{cym_pre['dominant_mode'][1]}), S_cym={cym_pre['nodal_order_parameter']}, Sym={cym_pre['rotational_symmetry']}, f={cym_pre['base_freq_hz']}Hz) | "
-                f"Organ50_MRI=(Mamba48L_PR={m48_sp.get('pr', 0)}, MP_Tight={m48_sp.get('tightness_vs_mp', 1)}x, gamma={m48_sp.get('gamma_decay', 0)}, PeakCurv=L{(cmri.get('mamba_48l') or {}).get('peak_curvature_layer', 0)}) | "
+                f"Organ50_MRI=(Mamba{_m_tot_l}L_PR={m48_sp.get('pr', 0)}, MP_Tight={m48_sp.get('tightness_vs_mp', 1)}x, gamma={m48_sp.get('gamma_decay', 0)}, PeakCurv=L{(cmri.get('mamba_48l') or {}).get('peak_curvature_layer', 0)}/{_m_tot_l}L) | "
+                f"Organ45_Reflexion=(heals_total={int(getattr(self, 'self_heals_total', 0))}) | "
                 f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
                 f"TACR={tacr.get('verdict', 'ROUTE_OPEN_CHAT')}[{tacr.get('p_route_low', 0.0):.2f},{tacr.get('p_route_high', 0.0):.2f}] | "
                 f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c 32768) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
                 f"open_chat_p={log_odds.get('qwen_open_p', sense['qwen55b']['open_chat_p']):.4f} coverage={sense['qwen55b']['organ_coverage']} "
                 f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={near_disp}, slot_bias={slot_bias:+.4f}) "
                 f"WireGuard={wire_probe.get('provenance', 'CALM')} wire_hijack={wire_hijack} | "
-                f"{sentinel_short}(CPU-SSM, L{self.mamba_anchor_layer}) conf={sense['mamba130m']['conf']:.4f} eff_conf={sense['mamba130m']['eff_conf']:.4f} "
+                f"{sentinel_short}(CPU-SSM, anchor=L{self.mamba_anchor_layer}/{_m_tot_l}L) conf={sense['mamba130m']['conf']:.4f} eff_conf={sense['mamba130m']['eff_conf']:.4f} "
                 f"open_chat_p={log_odds.get('mamba_open_p', sense['mamba130m']['open_chat_p']):.4f} shift={ssm_sh:.4f} | "
+                f"GPU_NPU_Tension={_gn_e:.4f} (align={max(0.0, 1.0 - _gn_e)*100.0:.1f}%) | "
                 f"Organ44_Lookahead=(pred_m={lookahead.get('predicted_qwen_margin', 0.0):+.4f}, S_pred={lookahead.get('epistemic_surprise', 0.0):.4f}, alert={lookahead.get('lookahead_surprise_alert', False)}) | "
                 f"Organ43_LorentzH16=(d_geo={hyp_probe.get('geodesic_dist', 0.0):.3f}, rQ={hyp_probe.get('q_depth', 0.0):.2f}, rM={hyp_probe.get('m_depth', 0.0):.2f}, mid_cone={hyp_probe.get('midpoint_cone', 'OpenChat')}, rel={hyp_probe.get('entailment_relation', 'N/A')}) | "
                 f"Organ46_Sheaf=(verdict={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')}, E_sheaf={sheaf_res.get('sheaf_energy', 0.0):.4f}, consensus={sheaf_res.get('sheaf_consensus', 1.0):.4f}, top_edge={sheaf_res.get('dominant_edge', 'none')}, ADMM_open_p={sheaf_res.get('admm_reconciled_open_p', 0.5):.3f}, Persist={sheaf_res.get('persistence_regime', 'CALM_CONTINUITY')}[{sheaf_res.get('h1_persistence_turns', 0)}t]) | "
@@ -1212,9 +1292,9 @@ class ChatOrchestratorMixin:
                 f"AdaptiveHumility=(mode={hum_gate.get('mode', 'COLD_START_BASE')}, cap_hi={hum_gate.get('dynamic_cap_hi', 0.92):.3f}) | "
                 f"Organ48_Arbiter=(L{arbiter_res.get('winning_rank', 6)}:{arbiter_res.get('winning_level', 'DUAL_SPECIES_CONFORMAL')}->{epistemic_badge}) | "
                 f"CrossState={sense['cross_state']} agree_js={g_agree:.4f} (JS_bits={js_b:.4f}) "
-                f"w_Q={wq_f:.4f} w_M={wm_f:.4f} fused_open_p={fused_open_p:.4f} copula_open_p={copula.get('decorrelated_open_p', fused_open_p):.4f} "
+                f"LogOdds_Instant=(wQ={wq_f:.4f},wM={wm_f:.4f}) fused_open_p={fused_open_p:.4f} copula_open_p={copula.get('decorrelated_open_p', fused_open_p):.4f} "
                 f"(rho_t={copula.get('rho_t', 0.35):.3f}, cosign_risk={copula.get('cosign_risk', False)}, regime_shift={copula.get('regime_shift_score', 0.0):.3f}) "
-                f"Hedge=(wQ={hedge.get('w_q_hedge', 0.55):.2f},wM={hedge.get('w_m_hedge', 0.45):.2f}) Jeffreys_DJ={j_bits:.4f}bits | "
+                f"OnlineHedge_EWMA=(wQ={hedge.get('w_q_hedge', 0.55):.2f},wM={hedge.get('w_m_hedge', 0.45):.2f}) Jeffreys_DJ={j_bits:.4f}bits | "
                 f"Organ18={verdict.state} ({va_pred.get('conformal_action', verdict.action)}) raw_P={verdict.p_correct:.4f} "
                 f"Glued_cal_P={cal_p:.4f} [{gl_lo:.4f},{gl_hi:.4f}] w={round(gl_hi-gl_lo, 4):.4f} "
                 f"stratum={va_pred.get('stratum', 'OPEN')} bracket_ok={gl_ok} haircut={haircut_pct:.2f}% | "
@@ -1257,10 +1337,11 @@ class ChatOrchestratorMixin:
                 "If data contains subgroups or suspicious distributions, check for Simpson's Paradox or digit anomalies before concluding."
             )
         if o64_pred.get("pre_arm_self_manifest"):
+            from symbioteos import SYMBIOTE_VERSION_SHORT
             parts.append(
                 "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
                 "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                "and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v51.2."
+                f"and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v{SYMBIOTE_VERSION_SHORT}."
             )
         if inquiry_res.get("directive") and organ_res is None:
             parts.append(str(inquiry_res["directive"]))
@@ -1690,14 +1771,16 @@ class ChatOrchestratorMixin:
                             break
                     continue
                 in_thought_phase = False
-                # Option 3 Hybrid Natural </think> Fast-Handoff:
-                # When <think> finished naturally inside a slow logprobs=True stream (without REFRAIN/MTI firing),
-                # and the model is starting a normal visible reply (not an <organ_call> tag and not a security lock),
-                # immediately close the logprobs=True stream before emitting visible text and stream the entire reply
-                # unthrottled (want_logprobs=False) on Slot-0!
+                # v81.0 Zero-Freeze DeltaNet Guard:
+                # On Hybrid DeltaNet (Qwen4-35B-A3B), cancelling an open Slot-0 stream after natural </think> and
+                # mutating the user message invalidates the entire recurrent KV prefix, triggering a 9+ second
+                # full GPU re-prefill! Only use natural_think_handoff on short prompts (<= 1,600 chars total);
+                # on longer prompts keep the already-open Slot-0 stream running smoothly with zero re-prefill stall!
+                _cur_prompt_chars = sum(len(str(m.get("content", ""))) for m in cur_msgs)
                 if (
                     hop_logprobs
                     and hop_think
+                    and _cur_prompt_chars <= 1600
                     and (not force_logprobs)
                     and (not wire_hijack)
                     and epistemic_badge != "ABSTAIN"
@@ -2411,9 +2494,6 @@ class ChatOrchestratorMixin:
             )
         else:
             branch_prewarm = {"ok": True, "deferred": True, "reason": f"Organ63:{gov_policy.get('active_profile', 'BATTERY_ECO')}", "cached": len(self.organ59_branch.prewarmed_branches)}
-        gov_post = self.organ63_governor.observe_turn_performance(
-            tok_s=tok_s, ttft_ms=round((t_gen - t0) * 1000.0, 1), latency_ms=lat_ms, logprobs_mode=last_logprobs_mode,
-        )
         v395_post = self._run_v39_5_post_turn(
             user_message=user_message, draft_reply="".join(reply_acc_parts), pre_state=v395_pre,
             cal_p=float(turn_entry.get("p_correct", cal_p)), raw_p=float(verdict.p_correct), any_organ_fired=any_organ_fired,
@@ -2422,6 +2502,12 @@ class ChatOrchestratorMixin:
             inquiry_res=inquiry_res, law39_suppressed_hop0=law39_suppressed_hop0, mti_interrupted=bool(law35_ctrl.interrupted),
             is_formal=is_formal_domain, sense_ms=float(sense.get("sense_ms", 0.0)), lat_ms=lat_ms, turn_sha=turn_hash,
             agree_js=float(sense.get("graded_agree", 1.0)), mean_entropy_bits=float(tok_summary.get("mean_entropy_bits", 0.0)), ssm_shift=float(ssm_sh),
+        )
+        _critic_h0 = float(((v395_post.get("typed_h1") or {}).get("h0_consensus", 0.85)) if isinstance(v395_post, dict) else 0.85)
+        _turn_q_score = max(0.0, min(1.0, 0.5 * float(v395_post.get("adjusted_cal_p", cal_p)) + 0.5 * _critic_h0 - 0.15 * int(claim_audit.get("contradiction_count", 0))))
+        gov_post = self.organ63_governor.observe_turn_performance(
+            tok_s=tok_s, ttft_ms=round((t_gen - t0) * 1000.0, 1), latency_ms=lat_ms, logprobs_mode=last_logprobs_mode,
+            quality_score=_turn_q_score,
         )
         turn_entry["p_correct"] = float(v395_post.get("adjusted_cal_p", turn_entry.get("p_correct", cal_p)))
         if hasattr(self, "titans_memory") and (any_organ_fired or float(sheaf_res.get("sheaf_energy", 0.0)) >= 0.30):

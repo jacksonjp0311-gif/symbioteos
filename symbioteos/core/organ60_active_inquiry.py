@@ -172,13 +172,14 @@ class Organ60ActiveInquiryEngine:
         base_open_p: float,
         base_shift: float,
         clause_scorer: Callable[[str], dict[str, float]] | None = None,
+        max_clauses: int = 4,
     ) -> dict[str, Any]:
         """
         Counterfactual leave-one-clause-out attribution on CPU (0 MB GPU VRAM).
         Identifies which exact clause drives the species disagreement or shift.
         """
         t0 = time.perf_counter()
-        clauses = split_prompt_clauses(prompt, max_clauses=4)
+        clauses = split_prompt_clauses(prompt, max_clauses=max(2, int(max_clauses)))
         if len(clauses) < 2:
             return {
                 "ran": False,
@@ -254,6 +255,7 @@ class Organ60ActiveInquiryEngine:
         injection_alert: bool = False,
         register: str = "ANALYTICAL",
         clause_scorer: Callable[[str], dict[str, float]] | None = None,
+        max_clauses: int = 4,
     ) -> dict[str, Any]:
         """Full Law 39 Active Inquiry analysis for one turn (0 MB GPU VRAM)."""
         t0 = time.perf_counter()
@@ -324,6 +326,7 @@ class Organ60ActiveInquiryEngine:
                 base_open_p=mamba_open_p,
                 base_shift=ssm_shift,
                 clause_scorer=clause_scorer,
+                max_clauses=max_clauses,
             )
 
         culprit = clause_attr.get("culprit_clause") or ""

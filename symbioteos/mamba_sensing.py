@@ -168,6 +168,7 @@ class MambaSensingMixin:
             self.mamba_model_id = model_id
             self.tok_mamba = tok
             self.mod_mamba = mod
+            self.mamba_num_layers = int(m_layers)
             self.mamba_anchor_layer = anchor
             self.mamba_shift_scale = shift_scale
             self.mpu_mamba = mpu

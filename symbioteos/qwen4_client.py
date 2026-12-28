@@ -110,10 +110,14 @@ class Qwen4ExclusiveGPURuntime:
         turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
         ctx_size = max(8192, min(65536, int(os.environ.get("SYMBIOTE_CTX_SIZE", "32768"))))
         self.ctx_size = ctx_size
-        # v76.3 WDDM Zero-Surge GPU Pacing: -ub 512 (overrideable via SYMBIOTE_UBATCH) splits long prompt prefills into
-        # ~250-500 ms micro-batches so Windows DWM + PyWebView Chromium share the Radeon 8060S with zero Enter-press freezes!
-        ubatch_size = max(256, min(2048, int(os.environ.get("SYMBIOTE_UBATCH", "512"))))
+        # v81.0 WDDM Zero-Freeze GPU Pacing + 1:1 CCD1 Pinning:
+        # -t 8 -tb 8 matches the 8 physical CCD1 cores 1:1 (eliminates 16-on-8 spinlock thrashing!).
+        # -ub 256 (overrideable via SYMBIOTE_UBATCH) splits long prompt prefills into ~180 ms GPU micro-batches
+        # so Windows DWM + PyWebView WebView2 stay silky smooth even during 6K+ token prefills on DC power!
+        ubatch_size = max(128, min(2048, int(os.environ.get("SYMBIOTE_UBATCH", "256"))))
         self.ubatch_size = ubatch_size
+        llama_threads = max(4, min(16, int(os.environ.get("SYMBIOTE_LLAMA_THREADS", "8"))))
+        self.llama_threads = llama_threads
         self.slot_cache_dir = default_slot_cache_dir()
         self.slot_cache_dir.mkdir(parents=True, exist_ok=True)
         self.load_mode = resolve_llama_load_mode()
@@ -133,9 +137,10 @@ class Qwen4ExclusiveGPURuntime:
             "-ctv", "q8_0",
             "-b", "2048",
             "-ub", str(ubatch_size),
+            "-t", str(llama_threads),
+            "-tb", str(llama_threads),
             "--flash-attn", "on",
             "--ctx-checkpoints", "16",
-            "--cache-reuse", "256",
             "--threads-http", "4",
             "--embeddings",
             "--pooling", "last",
@@ -202,12 +207,14 @@ class Qwen4ExclusiveGPURuntime:
             self.log_f = None
 
     def embed_last(self, text: str) -> np.ndarray | None:
+        # v81.0 Slot-1 Cap: bound embedding input to 1024 chars so huge pasted logs never stall Slot-1!
+        clean_text = str(text or "")[:1024]
         try:
             with self.lock:
                 # Pin embeddings strictly to Slot 1 so Slot 0's persistent chat KV cache is NEVER evicted!
                 req = urllib.request.Request(
                     f"{self.base_url}/embedding",
-                    data=json.dumps({"content": text, "id_slot": 1}).encode("utf-8"),
+                    data=json.dumps({"content": clean_text, "id_slot": 1}).encode("utf-8"),
                     headers={"Content-Type": "application/json"},
                 )
                 with urllib.request.urlopen(req, timeout=20) as r:
@@ -226,10 +233,11 @@ class Qwen4ExclusiveGPURuntime:
             return None
         if not self.lock.acquire(blocking=False):
             return None
+        clean_text = str(text or "")[:1024]
         try:
             req = urllib.request.Request(
                 f"{self.base_url}/embedding",
-                data=json.dumps({"content": text, "id_slot": 1}).encode("utf-8"),
+                data=json.dumps({"content": clean_text, "id_slot": 1}).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
             )
             with urllib.request.urlopen(req, timeout=float(timeout)) as r:
@@ -242,6 +250,12 @@ class Qwen4ExclusiveGPURuntime:
             return None
         finally:
             self.lock.release()
+
+    def keepalive_slot1_if_idle(self) -> bool:
+        """v81.0 Lightweight 1-token non-blocking Slot-1 warm heartbeat preventing WDDM idle working-set eviction."""
+        if not self.available:
+            return False
+        return self.embed_last_if_idle("ok", timeout=4.0) is not None
 
     def stream_chat(
         self,

@@ -227,14 +227,17 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "url": f"/api/media/{p.name}",
                                 "bytes": p.stat().st_size,
                             })
+                from symbioteos import SYMBIOTE_VERSION_SHORT
                 self._send_json(200, {
-                    "version": "80.0",
+                    "version": SYMBIOTE_VERSION_SHORT,
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
+                    "boot_coherence": getattr(engine, "boot_coherence", None) or (engine.run_boot_coherence_check() if hasattr(engine, "run_boot_coherence_check") else {}),
+                    "structured_telemetry": getattr(engine, "last_structured_telemetry", None) or {},
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c {getattr(engine.qwen4, 'ctx_size', 32768)} -ctk q8_0 -ctv q8_0 -ub {getattr(engine.qwen4, 'ubatch_size', 512)} --cache-reuse 256, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38/39)",
+                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c {getattr(engine.qwen4, 'ctx_size', 32768)} -ctk q8_0 -ctv q8_0 -ub {getattr(engine.qwen4, 'ubatch_size', 256)} -t {getattr(engine.qwen4, 'llama_threads', 8)}, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38/39)",
                     "organ72_evolve": engine.organ72_evolve.snapshot() if hasattr(engine, "organ72_evolve") else {},
                     "organ72_jobs": engine.organ72_jobs.snapshot() if hasattr(engine, "organ72_jobs") else {},
                     "organ56_skills": engine.organ56_skills.snapshot() if hasattr(engine, "organ56_skills") else {},
@@ -305,6 +308,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "media_count": len(media_items),
                     "media_files": media_items,
                     "mamba_model_id": engine.mamba_model_id,
+                    "mamba_num_layers": int(getattr(engine, "mamba_num_layers", 48 if "370m" in str(engine.mamba_model_id) else 24)),
                     "mamba_anchor_layer": engine.mamba_anchor_layer,
                     "mamba_mpu_loaded": engine.mpu_mamba is not None,
                     "mamba_mpu_temp": engine.mamba_mpu_temp,

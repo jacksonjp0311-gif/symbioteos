@@ -2389,7 +2389,10 @@ async function sendMessage() {
         }
         if (!dataStr) continue;
         const payload = JSON.parse(dataStr);
-        if (ev === 'meta') {
+        if (ev === 'sense_start') {
+          setFluidHud('SENSE', 'Tri-Species Preflight (GPU + CPU + NPU)');
+          microStatus.textContent = 'Sensing · Tri-species preflight active';
+        } else if (ev === 'meta') {
           lastTelemetry = payload;
           if (window.SymbioteSciDash) {
             window.SymbioteSciDash.startNewTurn();
@@ -4307,7 +4310,7 @@ async function refreshPulseLens() {
     ).join('');
     body.innerHTML =
       `<div class="pulse-card" id="pulseVasiCard">` +
-        `<h4><span>v50.0 Living V-ASI Scorecard (Polymath Discovery Engine)</span><span class="pill ${vasiPillCls}">${escHtml(vasiLvl.replace(/_/g, ' '))}</span></h4>` +
+        `<h4><span>v${escHtml(latestStatus.version || '81.0')} Living V-ASI Scorecard (108-Organ Cognitive OS)</span><span class="pill ${vasiPillCls}">${escHtml(vasiLvl.replace(/_/g, ' '))}</span></h4>` +
         `<div><strong>${escHtml(vasi.level_label || 'Calibrated Cognitive OS')}</strong> | Ctx: <strong>${vasiComp.context_window_tokens ?? 32768}t</strong> | ECE: <strong>${vasiCal.ece_calibrated ?? '--'}</strong></div>` +
         `<div>Organ 16 Sci: <strong>${vasiDisc.instruments_ready ?? 0}/7</strong> | O72 Discoveries: <strong>${o72.verified_discoveries ?? vasiDisc.organ72_verified_discoveries ?? 0}</strong> (Pareto ${o72.pareto_improvements ?? 0}) | O56 Skills: <strong>${sk56.verified_skills_total ?? vasiComp.procedural_skills_verified ?? 0}</strong> | Min CHC: <strong>${vasiChc.min_pillar ?? '--'}</strong></div>` +
         `<div style="margin-top:4px">${vasiPilRows}</div>` +
@@ -4331,7 +4334,7 @@ async function refreshPulseLens() {
         `</div>` +
       `</div>` +
       `<div class="pulse-card" id="pulsePolymathCard">` +
-        `<h4><span>v50.0 Polymath Scientific Kernels (Organs 73-78 · 0 MB VRAM)</span><span class="pill ${polyReadyCount === 6 ? 'GREEN' : 'YELLOW'}">${polyReadyCount}/6 READY</span></h4>` +
+        `<h4><span>v${escHtml(latestStatus.version || '81.0')} Polymath &amp; Frontier Scientific Kernels (0 MB VRAM)</span><span class="pill ${polyReadyCount === 6 ? 'GREEN' : 'YELLOW'}">${polyReadyCount}/6 READY</span></h4>` +
         `<div style="font-family:var(--mono);font-size:10px;color:#cbd5e1">O73 Chem (RDKit): <strong>${p73.ready ? 'ON' : 'OFF'}</strong> (${p73.molecules_verified ?? 0} mol) · O74 Bio (Biopython): <strong>${p74.ready ? 'ON' : 'OFF'}</strong> (${p74.sequences_verified ?? 0} seq) · O75 Quantum (QuTiP): <strong>${p75.ready ? 'ON' : 'OFF'}</strong> (${p75.circuits_simulated ?? 0} circ)</div>` +
         `<div style="font-family:var(--mono);font-size:10px;color:#cbd5e1">O76 Formal (Z3/Hyp/Pint/SINDy/Numba): <strong>${p76.ready ? 'ON' : 'OFF'}</strong> · O77 Causal/Nash/CVXPY: <strong>${p77.ready ? 'ON' : 'OFF'}</strong> · Total Runs: <strong>${polyCallsTotal}</strong></div>` +
         `<div style="font-family:var(--mono);font-size:10px;color:#86efac">O78 Exclusion Memory: <strong>${p78.exclusions_total ?? 0} theorems</strong> (SHA chain ${p78.chain_valid ? 'VALID' : 'CHECK'}) · Isomorphism Bridges: <strong>${p78.isomorphism_bridges ?? 7}</strong></div>` +
@@ -4848,6 +4851,23 @@ function setHumanAttentionState(nextState) {
 })();
 
 let _osVitalsTimer = null;
+let _lastWindowActiveMs = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    const idleMs = Date.now() - _lastWindowActiveMs;
+    _lastWindowActiveMs = Date.now();
+    if (idleMs > 300000 && !isStreaming) {
+      fetch('/api/prewarm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'wake slot1 keepalive check for symbioteos', run_npu: false }),
+      }).catch(() => {});
+    }
+    pollOsVitalsOnce();
+  } else {
+    _lastWindowActiveMs = Date.now();
+  }
+});
 async function pollOsVitalsOnce() {
   if (document.hidden) return;
   try {

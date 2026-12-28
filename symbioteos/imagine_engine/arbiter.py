@@ -112,6 +112,18 @@ class ResidentSDServer:
     def is_running(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
+    def maybe_park_idle(self, *, idle_ttl_s: float = 600.0) -> bool:
+        """v81.0 Exclusive-GPU Idle Reaper: cleanly terminate resident sd-server after idle_ttl_s of non-use."""
+        with self._lock:
+            if not self.is_running():
+                return False
+            if self.last_used_ts <= 0.0:
+                return False
+            if (time.time() - self.last_used_ts) <= max(30.0, float(idle_ttl_s)):
+                return False
+        self.stop()
+        return True
+
     def _probe_alive(self) -> bool:
         headers = {"X-Api-Key": self._api_key, "Authorization": f"Bearer {self._api_key}"}
         for ep in ("/sdcpp/v1/capabilities", "/v1/models", "/"):

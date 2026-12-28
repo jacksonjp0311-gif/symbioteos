@@ -1699,8 +1699,9 @@ class OrganDispatcherMixin:
                 return f" | {h1_line}{dissent_part}"
             return ""
 
+        from symbioteos import SYMBIOTE_VERSION_SHORT
         manifest_ctx = (
-            " | VERIFIED_SELF_MANIFEST_v80.0 (DO NOT misnumber organs or conflate benchmarks): "
+            f" | VERIFIED_SELF_MANIFEST_v{SYMBIOTE_VERSION_SHORT} (DO NOT misnumber organs or conflate benchmarks): "
             "O16=PythonExec v2 Scientific CAS(SymPy, mpmath, SciPy, NumPy, NetworkX, Z3 SMT, check_physics_law, det_exact, 256KB cap, 0 MB VRAM), O17/19/20=SAT/Graph/SE3, O18=Metacognition, "
             "O31=MoE Router SVD X-Ray + xray-diff, O43=Lorentz H^16, O44=Lookahead, O45=Reflexion, O46=Sheaf Laplacian (H^0/H^1), "
             "O47=Input Injection + Prose-Citation Non-Fabrication Guard (NOT self-model!), O48=Meta-Arbiter, O49=Typed Composition, "

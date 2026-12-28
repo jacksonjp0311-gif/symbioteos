@@ -193,7 +193,8 @@ def test_v51_2_cross_turn_provenance_version_sync_and_small_store_memory(tmp_pat
     disp_src = (REPO / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
     orch_src = (REPO / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
     assert "GUARD v40.0" not in disp_src and "SymbioteOS v40.0" not in disp_src
-    assert f"GUARD v{ver_mm} LIVE" in disp_src and f"VERIFIED_SELF_MANIFEST_v{ver_mm}" in disp_src
+    assert (f"GUARD v{ver_mm} LIVE" in disp_src or "GUARD v{SYMBIOTE_VERSION_SHORT} LIVE" in disp_src)
+    assert (f"VERIFIED_SELF_MANIFEST_v{ver_mm}" in disp_src or "VERIFIED_SELF_MANIFEST_v{SYMBIOTE_VERSION_SHORT}" in disp_src)
     assert '"entire system"' in orch_src and '"did you invent"' in orch_src
     assert "format_session_provenance" in orch_src
 

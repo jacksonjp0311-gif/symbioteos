@@ -726,16 +726,26 @@ class ImagineEngine:
         want_grid4 = bool(route.use_grid4 or route_profile == "grid4") and (not is_vid)
         want_fk_steer = bool(route.use_fk_steer or route_profile == "fk_steer") and (not is_vid) and ("flux2_klein_turbo" in installed_set)
         want_fourier_split = bool(route.use_fourier_split or route_profile == "fourier") and (not is_vid) and ("z_image_turbo_hero" in installed_set)
+        want_apex_8k = bool(
+            (not is_vid)
+            and (
+                bool(req.get("apex_8k"))
+                or bool(req.get("target_8k"))
+                or route_profile == "apex_8k"
+                or bool(re.search(r"\b(?:8k|7680x4320|8192x8192|ultra\s*8k)\b", raw_prompt, re.I))
+            )
+        )
         want_apex_4k = bool(
             (not is_vid)
             and (
-                bool(req.get("apex_4k"))
+                want_apex_8k
+                or bool(req.get("apex_4k"))
                 or bool(req.get("target_4k"))
                 or route_profile == "apex_4k"
                 or bool(re.search(r"\b(?:4k|uhd|3840x2160|4096x4096|ultra\s*4k)\b", raw_prompt, re.I))
             )
         )
-        want_canvasdrift = bool(route.use_canvasdrift or route_profile == "canvasdrift" or want_apex_4k) and (not is_vid)
+        want_canvasdrift = bool(route.use_canvasdrift or route_profile == "canvasdrift" or want_apex_4k or want_apex_8k) and (not is_vid)
         preset_sigmas_arg = str(req.get("preset_sigmas") or route.recommended_preset_sigmas or "")
         want_vid_tae_fast = bool(is_vid and route.use_video_tae_fast and not bool(req.get("video_master_vae", False)))
         # v77.0 Photonic Apex 4K: lock Stage 1 at crisp 1024px (or 960x544 for exact 4x -> 3840x2160 UHD 16:9!),
@@ -1627,6 +1637,40 @@ class ImagineEngine:
                                 yield cdev
                         if pre_up_path is not None:
                             pre_up_path.unlink(missing_ok=True)
+                        # v83.0 Octave-2 Photonic Apex 8K (u + v Dyadic Quadtree + Osher-Rudin Phase Steepening + Streaming Strips!)
+                        if want_apex_8k and out_path.is_file():
+                            from symbioteos.imagine_engine.canvasdrift import run_canvasdrift_8k_tiling
+                            p4k_copy = safe_resolve_under(self.media_dir, f"{asset_id}_4k_master.png")
+                            shutil.copyfile(out_path, p4k_copy)
+                            for ev8k in run_canvasdrift_8k_tiling(
+                                src_4k_path=p4k_copy,
+                                dst_8k_path=out_path,
+                                prompt=hot_prompt,
+                                negative_prompt=neg_prompt,
+                                seed=seed,
+                                srv=cd_srv,
+                                pack_id=cd_pack,
+                                ffmpeg_path=ff_cd,
+                                parent_4k_boxes=(canvasdrift_meta or {}).get("selected_boxes"),
+                                max_micro_tiles=int(req.get("max_micro_tiles") or 6),
+                                strength=float(req.get("strength_8k") or 0.14),
+                                steps=2,
+                                loras=hot_loras if cd_pack == "z_image_turbo_hero" else None,
+                                cancel_check=self.arbiter.is_cancelled,
+                                on_job_id=lambda jid, _s=cd_srv: self.arbiter.register_active_async_job(jid, _s),
+                            ):
+                                if ev8k.get("event") == "cancelled":
+                                    p4k_copy.unlink(missing_ok=True)
+                                    yield {"event": "error", "code": "CANCELLED", "error": "Photonic Apex 8K cancelled by user."}
+                                    return
+                                if ev8k.get("event") == "canvasdrift_8k_done":
+                                    canvasdrift_meta = ev8k
+                                    width, height = int(ev8k["width"]), int(ev8k["height"])
+                                    upscale_ms += float(ev8k.get("elapsed_ms") or 0.0)
+                                    upscaler_used = f"photonic_apex_8k_uv_{width}x{height}"
+                                else:
+                                    yield ev8k
+                            p4k_copy.unlink(missing_ok=True)
             else:
                 # CLI worker path: supports video (-M vid_gen + 4-step Turbo LoRA), LTX-2.3 Audio+Video, and non-resident packs
                 raw_ext = ".webm" if is_vid else ".png"

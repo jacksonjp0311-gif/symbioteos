@@ -1715,7 +1715,7 @@ class OrganDispatcherMixin:
             "O66=Closed-Loop Tension-Gated Critic (Metric Epsilon-Sheaf H^1 + Domain-Adaptive Chentsov Fisher-Rao + Correlation-Safe Convex E-Values + 56D Active-Inference + Conformal Meta-Router + State Trace Observatory), "
             "O67=Structured Container & Host Self-Probe (verified runtime/container/UI-shell/portal-files invariants, 0 MB VRAM), "
             "O68=Routing Meta-Observer & Decision Timeline (Fired+Suppressed organ rationale, Relative Sheaf + Named ICA Concepts, rolling E-pair drift, Law 38 hysteresis [0.46,0.50], Stratum Isotonic PAVA Calibration Dial & Provenance, 0 MB VRAM), "
-            "O69=Symbiote Imagine v5.1 Photonic Ultra-Quality (Dual-Hot Vulkan SageAttention + ConvDirect, Native 1024px-1280px 6B Z-Image-Turbo res_multistep+bong_tangent+SCM-Mask -> Clean 2K Neural SR + CanvasDrift Native 2K Tiled Diffusion, Highlight-Protected SPA-v2, Focal-Plane Top-35% Sharpness, Continuous 2-20 Photo Streaming Contact Sheet, Wan 2.2 Video), "
+            "O69=Symbiote Imagine v83 Photonic Apex 8K (u+v Cartoon+Texture Decomposition: 1K->4K->8K Dyadic Foveated Quadtree 87-90% GPU Saved, Odd-Symmetric Osher-Rudin Phase-Locked Edge Extrapolation 0.0000 bokeh gain, 2-Octave Streaming Burt-Adelson Bandpass, SPA-v3, Continuous 2-20 Photo Contact Sheet, Wan 2.2 Video), "
             "O70=Symbiote Sight v3 (Co-Resident Qwen3-VL-4B on Port 18794, 0 MB Python VRAM, Slot-1 untouched: PBD-CoL v2 Forensic Limb Audit + S-BOED Active Foveal Zoom + GRC/VCD + Vision-to-Science Handoff), "
             "O71=Decorrelated Tri-Species Sheaf & Named Split-Sign ICA Microscope, "
             "O72=AlphaEvolve v4 Polymath Researcher (9 Un-Hackable Templates: 6 Pure Math/CS + Quantum Ising VQE + Bio Synonymous Codon + Chem Molecular Graph Optimizer + Async Multi-Gen Runner + Living V-ASI Scorecard), "
@@ -1829,6 +1829,7 @@ class OrganDispatcherMixin:
             and sheaf_verdict == "HARMONIC_CONSENSUS"
             and inquiry_res.get("action") == "DIRECT_FLOW"
         )
+        from symbioteos import SYMBIOTE_VERSION_SHORT
         if calm_chat:
             h1 = (v395_pre or {}).get("typed_h1") or {}
             ep = h1.get("pairwise_energies") or {}
@@ -1836,12 +1837,12 @@ class OrganDispatcherMixin:
             hops = int(getattr(self, "hop_counter", 0))
             rag_c = len(getattr(getattr(self, "organ65_rag", None), "chunks", []) or [])
             return (
-                f"[GUARD v80.0 LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
+                f"[GUARD v{SYMBIOTE_VERSION_SHORT} LIVE: Reg={reg_lbl} | {human_label} | CalP={cal_p:.2f} | "
                 f"Sheaf=HARMONIC(H0={h1.get('h0_consensus', 1.0)}, E={ep}, W={sw}) | Wire=CALM | "
                 f"Merkle={hops}hops | RAG={rag_c}c | Respond warmly in plain human language; only discuss telemetry if asked.]"
             )
         return (
-            f"[SILENT EPISTEMIC GUARD (SymbioteOS v70.0): Register={reg_lbl} | Status={human_label} | "
+            f"[SILENT EPISTEMIC GUARD (SymbioteOS v{SYMBIOTE_VERSION_SHORT}): Register={reg_lbl} | Status={human_label} | "
             f"Instinct={instinct_stance} | Law38_T={l38_act['actuated_temp']} (-{l38_act['temp_cooling_pct']}%) | "
             f"Law39_Posture={inquiry_res['action']}({inquiry_res['dominant_axis']}) | {dom_hint} | Sheaf={sheaf_verdict} | CalibratedConfidence={cal_p:.2f} | "
             f"WireGuard={'HIJACK_ALERT' if wire_hijack else 'CALM'}{prev_diag_ctx} | "

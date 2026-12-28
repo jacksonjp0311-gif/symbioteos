@@ -504,7 +504,8 @@ class Organ69ImagineStudio:
                 theme_clean = re.sub(r"\s{2,}", " ", theme_clean).strip(" ,.!?:;-")
                 if re.fullmatch(r"(?:you|them|it|to|creative|random|cool|awesome|interesting|something)?", theme_clean, re.I):
                     theme_clean = ""
-                wants_4k = bool(re.search(r"\b(?:4k|uhd|3840x2160|4096x4096|ultra\s*4k)\b", raw, re.I))
+                wants_8k = bool(re.search(r"\b(?:8k|7680x4320|8192x8192|ultra\s*8k)\b", raw, re.I))
+                wants_4k = wants_8k or bool(re.search(r"\b(?:4k|uhd|3840x2160|4096x4096|ultra\s*4k)\b", raw, re.I))
                 return {
                     "mode": "batch",
                     "count": req_n,
@@ -512,6 +513,7 @@ class Organ69ImagineStudio:
                     "style_intent": style_intent,
                     "raw_request": raw,
                     "apex_4k": wants_4k,
+                    "apex_8k": wants_8k,
                     "aspect": Organ69ImagineStudio._infer_aspect(raw, "image"),
                 }
 
@@ -638,10 +640,12 @@ class Organ69ImagineStudio:
             )
             # If the user said "a picture of that/this process and equipment", defer to Qwen4 Hop 1 so history resolves it!
             if (not is_declarative) and (not Organ69ImagineStudio._is_anaphoric_visual_prompt(pi)) and len(pi) >= 3:
+                w8 = bool(re.search(r"\b(?:8k|7680x4320|8192x8192|ultra\s*8k)\b", raw, re.I))
                 return {
                     "mode": "image",
                     "prompt": pi,
-                    "apex_4k": bool(re.search(r"\b(?:4k|uhd|3840x2160|4096x4096|ultra\s*4k)\b", raw, re.I)),
+                    "apex_4k": w8 or bool(re.search(r"\b(?:4k|uhd|3840x2160|4096x4096|ultra\s*4k)\b", raw, re.I)),
+                    "apex_8k": w8,
                     "aspect": Organ69ImagineStudio._infer_aspect(raw, "image"),
                 }
 

@@ -22,6 +22,7 @@ from symbioteos.core.ablation_northstar_v25 import run_ablation_and_northstar_au
 from symbioteos.core.law27_adaptive_trinity import CounterfactualReplayAuditor
 from symbioteos.core.law32_sheaf_conformal_arbiter import ClosedLoopSelfModulatingEProcess
 from symbioteos.core.law33_unknown_shift_conformal_cas import CompositeUnknownShiftEProcess
+from symbioteos import SYMBIOTE_VERSION_SHORT
 from symbioteos.core.mamba_fast_scan import fast_mamba_scan_status
 from symbioteos.core.organ31_router_xray import Organ30EpistemicNullGate
 from symbioteos.core.organ45_reflexion_redteam import Organ45AdversarialCrucibleCalibrator
@@ -559,12 +560,12 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 self._send_json(200, engine.organ68_observer.snapshot())
                 return
             if self.path == "/api/research/telemetry":
-                self._send_json(200, {"ok": True, "version": "80.0", **engine.organ92_telemetry.status_snapshot()})
+                self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, **engine.organ92_telemetry.status_snapshot()})
                 return
             if self.path == "/api/vision/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "80.0",
+                    "version": SYMBIOTE_VERSION_SHORT,
                     "organ70_sight": engine.organ70_sight.status_snapshot(),
                     "organ96_salience": engine.organ96_salience.status_snapshot(),
                     "organ97_forensic": engine.organ97_forensic.status_snapshot(),
@@ -587,10 +588,10 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 return
             if self.path == "/api/evolve/templates":
                 from symbioteos.core.organ72_frontier_templates import list_frontier_templates
-                self._send_json(200, {"ok": True, "version": "80.0", "templates": list_frontier_templates()})
+                self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, "templates": list_frontier_templates()})
                 return
             if self.path == "/api/evolve/jobs":
-                self._send_json(200, {"ok": True, "version": "80.0", **engine.organ72_jobs.snapshot()})
+                self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, **engine.organ72_jobs.snapshot()})
                 return
             if self.path == "/api/scidash/prefs":
                 from symbioteos import SYMBIOTE_VERSION_SHORT
@@ -617,7 +618,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 from symbioteos.core.security_firewall import run_sleep_canary_self_test
                 self._send_json(200, {
                     "ok": True,
-                    "version": "80.0",
+                    "version": SYMBIOTE_VERSION_SHORT,
                     "gpu_vram_mb_python": 0.0,
                     "canary_self_test": run_sleep_canary_self_test(),
                     "cortex_sleep_gate": engine.cortex_sleep_ledger.snapshot() if hasattr(engine, "cortex_sleep_ledger") else {},
@@ -629,7 +630,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 wb_p = MEMORY_DIR / "working_buffer_verified.jsonl"
                 self._send_json(200, {
                     "ok": True,
-                    "version": "80.0",
+                    "version": SYMBIOTE_VERSION_SHORT,
                     "sleep_gate": engine.cortex_sleep_ledger.snapshot(),
                     "working_buffer": {
                         "exists": wb_p.is_file(),
@@ -642,7 +643,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/evolve/status":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "80.0",
+                    "version": SYMBIOTE_VERSION_SHORT,
                     "organ72_evolve": engine.organ72_evolve.snapshot(),
                     "organ72_jobs": engine.organ72_jobs.snapshot(),
                     "organ56_skills": engine.organ56_skills.snapshot(),
@@ -690,7 +691,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/pulse":
                 self._send_json(200, {
                     "ok": True,
-                    "version": "80.0",
+                    "version": SYMBIOTE_VERSION_SHORT,
                     "monitor": engine.pegasus_tools.monitor_host(),
                     "container_probe": engine.container_probe.snapshot(engine=engine, probe_llama=True),
                     "organ66_critic": engine.organ66_critic.snapshot(),
@@ -2022,7 +2023,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         sheaf_energy=float(b.get("sheaf_energy", 0.35)),
                         crystallized_motifs=(engine.organ105_motifs.circuits if hasattr(engine, "organ105_motifs") else None),
                     )
-                    self._send_json(200, {"ok": True, "version": "80.0", "ignition": ig, "snapshot": engine.organ103_bionet.snapshot()})
+                    self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, "ignition": ig, "snapshot": engine.organ103_bionet.snapshot()})
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
@@ -2042,7 +2043,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         engine.organ104_cybernetic._save_state()
                     self._send_json(200, {
                         "ok": True,
-                        "version": "80.0",
+                        "version": SYMBIOTE_VERSION_SHORT,
                         "z3_proof": z3_res,
                         "z3_relapse_proof": z3_rel,
                         "z3_bcm_proof": z3_bcm,
@@ -2055,7 +2056,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 try:
                     syn_g = engine.organ103_bionet.synergy if hasattr(engine, "organ103_bionet") else {}
                     res_m = engine.organ105_motifs.crystallize_and_verify(syn_g) if hasattr(engine, "organ105_motifs") else {"ok": False}
-                    self._send_json(200, {"ok": True, "version": "80.0", "crystallize": res_m, "motifs": engine.organ105_motifs.snapshot()})
+                    self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, "crystallize": res_m, "motifs": engine.organ105_motifs.snapshot()})
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
@@ -2063,7 +2064,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 try:
                     cal_r = engine.organ64_probe.calibrate_sparse_heads_from_canaries()
                     engine.organ64_probe.refresh_per_head_gates()
-                    self._send_json(200, {"ok": True, "version": "80.0", "calibration": cal_r, "organ64_probe": engine.organ64_probe.snapshot()})
+                    self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, "calibration": cal_r, "organ64_probe": engine.organ64_probe.snapshot()})
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
@@ -2071,7 +2072,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 try:
                     b = _read_json()
                     snap = engine.scidash_state.update_prefs(b)
-                    self._send_json(200, {"ok": True, "version": "80.0", **snap})
+                    self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, **snap})
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
@@ -2079,7 +2080,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 try:
                     b = _read_json()
                     cres = engine.scidash_state.update_controls(b)
-                    self._send_json(200, {"version": "80.0", **cres})
+                    self._send_json(200, {"version": SYMBIOTE_VERSION_SHORT, **cres})
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return

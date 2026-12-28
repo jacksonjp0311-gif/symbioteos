@@ -232,6 +232,162 @@ def anisotropic_structure_tensor_spa_v3(
     return np.clip(arr[:, :, :3] + delta, 0.0, 1.0)
 
 
+def _osher_rudin_strip_core(
+    rgb_f32: np.ndarray,
+    *,
+    alpha: float = 0.24,
+    gamma: float = 18.0,
+    edge_tau: float = 0.022,
+    coherence_floor: float = 0.25,
+    upper_radius: int = 2,
+    clamp_tau: float = 0.065,
+) -> tuple[np.ndarray, dict[str, float]]:
+    """
+    v83.0 Core Odd-Symmetric Coherence-Gated Bandlimited Osher-Rudin Shock Extrapolator (0.0 MB VRAM).
+
+    Mathematical fix over naive even-symmetric `tanh(gamma * d_n I)`:
+      H_phase(x, y) = C(x, y) * E(x, y) * H_upper( -tanh(gamma * d_nn I) * |grad I| )
+    where d_nn I = n_x^2 I_xx + 2 n_x n_y I_xy + n_y^2 I_yy along the structure-tensor normal n(x, y).
+    - Odd-symmetric across every step edge: darkens low side, brightens high side, strictly 0 at edge center (0 deg phase shift).
+    - Local 3x3 Total-Variation min/max envelope strictly prevents halo overshoot or ringing.
+    - Smooth bokeh/sky (C -> 0 or |grad I| < edge_tau) receives exact 0.0000 noise gain.
+    """
+    arr = np.asarray(rgb_f32, dtype=np.float32)
+    if arr.ndim != 3 or arr.shape[2] < 3 or arr.shape[0] < 8 or arr.shape[1] < 8 or float(alpha) <= 1e-4:
+        return np.clip(arr, 0.0, 1.0), {"mean_abs_delta": 0.0, "active_edge_frac": 0.0}
+
+    lum = (0.2126 * arr[:, :, 0] + 0.7152 * arr[:, :, 1] + 0.0722 * arr[:, :, 2]).astype(np.float32)
+    pad = np.pad(lum, ((1, 1), (1, 1)), mode="edge")
+    ix = 0.5 * (pad[1:-1, 2:] - pad[1:-1, :-2])
+    iy = 0.5 * (pad[2:, 1:-1] - pad[:-2, 1:-1])
+    ixx = pad[1:-1, 2:] - 2.0 * lum + pad[1:-1, :-2]
+    iyy = pad[2:, 1:-1] - 2.0 * lum + pad[:-2, 1:-1]
+    ixy = 0.25 * (pad[2:, 2:] - pad[2:, :-2] - pad[:-2, 2:] + pad[:-2, :-2])
+
+    # 2x2 Weickert smoothed gradient structure tensor J = G * (grad I grad I^T)
+    j_stack = np.stack([ix * ix, iy * iy, ix * iy], axis=2).astype(np.float32)
+    j_sm = _box_blur_sep(j_stack, radius=2, passes=1)
+    jxx, jyy, jxy = j_sm[:, :, 0], j_sm[:, :, 1], j_sm[:, :, 2]
+
+    tr = jxx + jyy
+    disc = np.sqrt(np.maximum(0.0, (jxx - jyy) ** 2 + 4.0 * jxy * jxy))
+    lam1 = 0.5 * (tr + disc)
+    lam2 = 0.5 * np.maximum(0.0, tr - disc)
+
+    coherence = ((lam1 - lam2) / (lam1 + lam2 + 1e-7)) ** 2
+    # Hard bokeh dead-zone: flat bokeh/sky (grad energy << tau^2 or coherence < floor) -> exact 0.0000 gain
+    tau2 = float(edge_tau) ** 2
+    grad_mag = np.sqrt(ix * ix + iy * iy + 1e-10)
+    edge_gate = np.where(lam1 > tau2 * 0.65, lam1 / (lam1 + tau2 + 1e-9), 0.0).astype(np.float32)
+    coh_gate = np.where(coherence >= float(coherence_floor), (coherence - float(coherence_floor)) / max(1e-4, 1.0 - float(coherence_floor)), 0.0).astype(np.float32)
+    mask = (edge_gate * coh_gate).astype(np.float32)
+
+    # Exact principal eigenvector n = (nx, ny) of J (edge normal direction)
+    # For symmetric 2x2 [[jxx, jxy], [jxy, jyy]]: eigenvector for lam1 is (lam1 - jyy, jxy) or (jxy, lam1 - jxx)
+    vx1 = lam1 - jyy
+    vy1 = jxy
+    n1_sq = vx1 * vx1 + vy1 * vy1
+    vx2 = jxy
+    vy2 = lam1 - jxx
+    use_first = n1_sq >= (vx2 * vx2 + vy2 * vy2)
+    vx = np.where(use_first, vx1, vx2)
+    vy = np.where(use_first, vy1, vy2)
+    vn = np.sqrt(vx * vx + vy * vy + 1e-12)
+    nx = np.where(vn > 1e-5, vx / vn, ix / (grad_mag + 1e-6))
+    ny = np.where(vn > 1e-5, vy / vn, iy / (grad_mag + 1e-6))
+
+    # Exact second directional derivative along edge normal: d_nn I
+    d_nn = (nx * nx) * ixx + 2.0 * (nx * ny) * ixy + (ny * ny) * iyy
+
+    # Exact odd-symmetric Osher-Rudin shock residual: -tanh(gamma * d_nn I) * |grad I|
+    shock_raw = (-np.tanh(float(gamma) * d_nn) * grad_mag).astype(np.float32)
+    # Upper-octave high-pass filter H_upper so ONLY missing 8K sub-pixel harmonics are injected
+    shock_low = _box_blur_sep(shock_raw[:, :, None], radius=max(1, int(upper_radius)), passes=1)[:, :, 0]
+    shock_upper = shock_raw - 0.55 * shock_low
+
+    hl_prot = np.clip(1.0 - lum * lum * lum, 0.16, 1.0).astype(np.float32)
+    raw_delta = np.clip(float(alpha) * mask * hl_prot * shock_upper, -float(clamp_tau), float(clamp_tau))
+
+    # Fast separable 1D 3x3 Total-Variation min/max anti-ringing envelope (mathematically eliminates edge halos!)
+    h_min = np.minimum(np.minimum(pad[:, 0:-2], pad[:, 1:-1]), pad[:, 2:])
+    h_max = np.maximum(np.maximum(pad[:, 0:-2], pad[:, 1:-1]), pad[:, 2:])
+    local_min = np.minimum(np.minimum(h_min[0:-2, :], h_min[1:-1, :]), h_min[2:, :])
+    local_max = np.maximum(np.maximum(h_max[0:-2, :], h_max[1:-1, :]), h_max[2:, :])
+    lum_new = np.clip(lum + raw_delta, local_min, local_max)
+    # Guarantee exact zero change where mask == 0 (strict 0.0000 bokeh delta!)
+    delta_final = np.where(mask > 0.0, lum_new - lum, 0.0).astype(np.float32)
+    out = np.clip(arr[:, :, :3] + delta_final[:, :, None], 0.0, 1.0)
+    return out, {
+        "mean_abs_delta": float(np.mean(np.abs(delta_final))),
+        "active_edge_frac": float(np.mean(mask > 0.0)),
+    }
+
+
+def phase_locked_osher_rudin_8k_extrapolate_streaming(
+    rgb_f32: np.ndarray,
+    *,
+    alpha: float = 0.24,
+    gamma: float = 18.0,
+    edge_tau: float = 0.022,
+    coherence_floor: float = 0.25,
+    upper_radius: int = 2,
+    clamp_tau: float = 0.065,
+    strip_h: int = 512,
+    strip_overlap: int = 48,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """
+    v83.0 Out-of-Core Streaming Horizontal Strip Phase-Locked 8K Edge Extrapolator (0.0 MB GPU VRAM).
+    Processes 33.2 MP (7680x4320) canvases in cache-hot overlapping strips (overlap >= 48 px) so
+    peak CPU RAM stays laptop-safe while producing bit-consistent (< 1e-5) output vs full-frame.
+    """
+    t0 = time.perf_counter()
+    arr = np.asarray(rgb_f32, dtype=np.float32)
+    if arr.ndim != 3 or arr.shape[2] < 3 or arr.shape[0] < 8 or arr.shape[1] < 8:
+        return np.clip(arr, 0.0, 1.0), {"strips": 0, "elapsed_ms": 0.0, "active_edge_frac": 0.0}
+
+    h, w = arr.shape[0], arr.shape[1]
+    sh = max(64, int(strip_h))
+    ov = max(24, int(strip_overlap))
+    out = np.empty((h, w, 3), dtype=np.float32)
+
+    strips = 0
+    edge_frac_acc = 0.0
+    delta_acc = 0.0
+    for y0 in range(0, h, sh):
+        y1 = min(h, y0 + sh)
+        sy0 = max(0, y0 - ov)
+        sy1 = min(h, y1 + ov)
+        sub_out, meta = _osher_rudin_strip_core(
+            arr[sy0:sy1, :, :3],
+            alpha=alpha,
+            gamma=gamma,
+            edge_tau=edge_tau,
+            coherence_floor=coherence_floor,
+            upper_radius=upper_radius,
+            clamp_tau=clamp_tau,
+        )
+        ky0 = y0 - sy0
+        ky1 = ky0 + (y1 - y0)
+        out[y0:y1, :, :] = sub_out[ky0:ky1, :, :]
+        rows_w = float(y1 - y0) / float(h)
+        edge_frac_acc += rows_w * meta["active_edge_frac"]
+        delta_acc += rows_w * meta["mean_abs_delta"]
+        strips += 1
+
+    return out, {
+        "method": "osher_rudin_odd_shock_streaming_8k",
+        "width": w,
+        "height": h,
+        "strips": strips,
+        "strip_h": sh,
+        "strip_overlap": ov,
+        "active_edge_frac": round(edge_frac_acc, 4),
+        "mean_abs_delta": round(delta_acc, 6),
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+        "gpu_vram_mb": 0.0,
+    }
+
+
 def apply_optics_rgb(
     rgb_f32: np.ndarray,
     *,

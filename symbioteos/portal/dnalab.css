@@ -1,12 +1,24 @@
 /* SymbioteOS v87.0 Alienware DNA Lab & Living Genome System (dnalab.css) */
+.organism-stage.dna-lab-active .org-hud-top {
+  z-index: 12;
+}
+.organism-stage.dna-lab-active .org-hud-top .org-hud-group:nth-child(2) {
+  display: none;
+}
+
 .dna-lab-overlay {
   position: absolute;
-  inset: 0;
-  z-index: 22;
+  top: 62px;
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  z-index: 7;
   display: none;
   flex-direction: column;
   gap: 8px;
-  padding: 56px 12px 34px;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(0, 245, 196, 0.24);
   background:
     radial-gradient(640px 320px at 18% 12%, rgba(0, 245, 196, 0.09), transparent 72%),
     radial-gradient(540px 340px at 85% 84%, rgba(167, 139, 250, 0.10), transparent 72%),
@@ -14,9 +26,24 @@
   overflow: hidden;
   color: var(--text);
   font-family: var(--sans);
+  cursor: default;
+  pointer-events: auto;
 }
 .dna-lab-overlay.visible {
   display: flex;
+}
+.dna-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.dna-field-lbl {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #7dd3fc;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
 }
 
 /* Wide Alienware Command Deck Expansion (1-click toggle) */

@@ -100,6 +100,10 @@
     const host = document.getElementById('dnaLabOverlay');
     if (!host || state.mounted) return host;
     state.mounted = true;
+    // Prevent parent #orgCanvasWrap orbit-drag handlers from stealing clicks inside DNA Lab
+    host.addEventListener('mousedown', (e) => e.stopPropagation());
+    host.addEventListener('pointerdown', (e) => e.stopPropagation());
+    host.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
     host.innerHTML =
       '<div class="dna-topbar">' +
         '<div class="dna-title-wrap">' +
@@ -115,6 +119,7 @@
           '<span class="dna-pill" id="dnaPresetPill">Balanced</span>' +
           '<button type="button" class="dna-btn" id="dnaWideBtn" onclick="window.SymbioteDNALab.toggleWide()">Expand Wide</button>' +
           '<button type="button" class="dna-btn" onclick="window.SymbioteDNALab.refresh()">Sync</button>' +
+          '<button type="button" class="dna-btn" id="dnaBackOrgBtn" onclick="if(typeof setOrganismMode===\'function\') setOrganismMode(\'organism\')" title="Return to 3D Organism">Organism</button>' +
         '</div>' +
       '</div>' +
 
@@ -560,19 +565,22 @@
       '<div class="dna-card">' +
         '<h4><span>Frontier RNA / DNA Biophysics Bench (Organ 106 v2 + Organ 74 v2)</span><span class="dna-pill">0.0 MB VRAM</span></h4>' +
         '<div class="dna-preset-row">' + presetChips + '</div>' +
-        '<div class="dna-param-row">' +
+        '<div class="dna-field">' +
+          '<label class="dna-field-lbl" for="dnaAssaySelect">Biophysics Assay</label>' +
           '<select id="dnaAssaySelect" class="dna-select">' +
-            '<option value="fold_pseudoknot">RNA Pseudoknot + Salt Fold (O106)</option>' +
-            '<option value="cotranscriptional_fold">Co-Transcriptional 5->3 Fold (O106)</option>' +
-            '<option value="mrna_audit">mRNA CAI, TLR7/8 &amp; Splice Audit (O106)</option>' +
-            '<option value="base_editing">CRISPR ABE/CBE Base Editing (O74)</option>' +
-            '<option value="variant_impact">Coding Variant &amp; Grantham Audit (O106)</option>' +
-            '<option value="crispr_offtarget">CRISPR Off-Target &amp; pegRNA (O106)</option>' +
+            '<option value="fold_pseudoknot">RNA Pseudoknot + Salt Fold (Organ 106)</option>' +
+            '<option value="cotranscriptional_fold">Co-Transcriptional 5->3 Fold (Organ 106)</option>' +
+            '<option value="mrna_audit">mRNA CAI, TLR7/8 &amp; Splice Audit (Organ 106)</option>' +
+            '<option value="base_editing">CRISPR ABE/CBE Base Editing (Organ 74)</option>' +
+            '<option value="variant_impact">Coding Variant &amp; Grantham Audit (Organ 106)</option>' +
+            '<option value="crispr_offtarget">CRISPR Off-Target &amp; pegRNA (Organ 106)</option>' +
           '</select>' +
-          '<input id="dnaTempInput" class="dna-input" type="number" step="1" value="37" title="Temperature (C)" placeholder="Temp C" />' +
-          '<input id="dnaNaInput" class="dna-input" type="number" step="10" value="150" title="[Na+] mM" placeholder="Na+ mM" />' +
-          '<input id="dnaMgInput" class="dna-input" type="number" step="0.5" value="2.0" title="[Mg2+] mM" placeholder="Mg2+ mM" />' +
-          '<select id="dnaEditorSelect" class="dna-select" title="Base Editor"><option value="ABE">ABE (A->G)</option><option value="CBE">CBE (C->T)</option></select>' +
+        '</div>' +
+        '<div class="dna-param-row">' +
+          '<div class="dna-field"><label class="dna-field-lbl" for="dnaTempInput">Temp (C)</label><input id="dnaTempInput" class="dna-input" type="number" step="1" value="37" /></div>' +
+          '<div class="dna-field"><label class="dna-field-lbl" for="dnaNaInput">Na+ (mM)</label><input id="dnaNaInput" class="dna-input" type="number" step="10" value="150" /></div>' +
+          '<div class="dna-field"><label class="dna-field-lbl" for="dnaMgInput">Mg2+ (mM)</label><input id="dnaMgInput" class="dna-input" type="number" step="0.5" value="2.0" /></div>' +
+          '<div class="dna-field"><label class="dna-field-lbl" for="dnaEditorSelect">Base Editor</label><select id="dnaEditorSelect" class="dna-select"><option value="ABE">ABE (A->G)</option><option value="CBE">CBE (C->T)</option></select></div>' +
         '</div>' +
         '<textarea id="dnaSeqInput" class="dna-textarea" placeholder="Paste RNA or DNA sequence (A/C/G/U/T)...">GGGGCCAACCCCCUUGGCCAAAAGGGGG</textarea>' +
         '<div style="display:flex;gap:7px;flex-wrap:wrap">' +
@@ -611,10 +619,10 @@
           '<button type="button" class="dna-btn" onclick="window.SymbioteDNALab.runEvoAssay(\'gillespie_ssa\')">Gillespie Toggle Switch SSA</button>' +
         '</div>' +
         '<div class="dna-param-row">' +
-          '<input id="dnaKpDdg" class="dna-input" type="number" step="0.2" value="4.2" title="ddG kcal/mol" placeholder="ddG kcal/mol" />' +
-          '<input id="dnaKpStages" class="dna-input" type="number" min="0" max="4" value="2" title="Proofreading stages" placeholder="Stages n" />' +
-          '<input id="dnaNkN" class="dna-input" type="number" min="3" max="9" value="6" title="NK Loci N" placeholder="NK N loci" />' +
-          '<input id="dnaNkK" class="dna-input" type="number" min="0" max="5" value="2" title="NK Epistasis K" placeholder="NK K" />' +
+          '<div class="dna-field"><label class="dna-field-lbl" for="dnaKpDdg">ddG (kcal/mol)</label><input id="dnaKpDdg" class="dna-input" type="number" step="0.2" value="4.2" /></div>' +
+          '<div class="dna-field"><label class="dna-field-lbl" for="dnaKpStages">Proofread Stages</label><input id="dnaKpStages" class="dna-input" type="number" min="0" max="4" value="2" /></div>' +
+          '<div class="dna-field"><label class="dna-field-lbl" for="dnaNkN">NK Loci (N)</label><input id="dnaNkN" class="dna-input" type="number" min="3" max="9" value="6" /></div>' +
+          '<div class="dna-field"><label class="dna-field-lbl" for="dnaNkK">NK Epistasis (K)</label><input id="dnaNkK" class="dna-input" type="number" min="0" max="5" value="2" /></div>' +
         '</div>' +
       '</div>' +
       '<div class="dna-card"><h4>Evolution &amp; Proofreading Receipt</h4>' + outHtml + '</div>';
@@ -809,6 +817,8 @@
     const host = ensureMounted();
     if (!host) return;
     state.open = true;
+    const stage = document.getElementById('organismStage');
+    if (stage) stage.classList.add('dna-lab-active');
     host.classList.add('visible');
     startHelixLoop();
     refresh();
@@ -816,6 +826,8 @@
 
   function close() {
     state.open = false;
+    const stage = document.getElementById('organismStage');
+    if (stage) stage.classList.remove('dna-lab-active');
     const host = document.getElementById('dnaLabOverlay');
     if (host) host.classList.remove('visible');
     const split = document.getElementById('chatSplit');

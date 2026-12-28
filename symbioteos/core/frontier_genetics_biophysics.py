@@ -269,7 +269,7 @@ def _render_pseudoknot_svg(
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">\n'
             '  <rect x="0" y="0" width="740" height="356" rx="14" fill="#050a14" stroke="#1e3a5f" stroke-width="1.5"/>\n'
             '  <rect x="16" y="14" width="708" height="46" rx="9" fill="#0b1729" stroke="#1f3b5c" stroke-width="1"/>\n'
-            f'  <text x="28" y="33" fill="#e2f1ff" font-family="Consolas,monospace" font-size="13" font-weight="bold">Organ 106 v2 RNA Pseudoknot &amp; Salt Fold ({n} nt) · {pk_tag} · dG = {mfe_total:.2f} kcal/mol</text>\n'
+            f'  <text x="26" y="33" fill="#e2f1ff" font-family="Consolas,monospace" font-size="11.5" font-weight="bold">Organ 106 v2 Pseudoknot Fold ({n} nt) · {pk_tag} · dG={mfe_total:.2f} kcal/mol</text>\n'
             f'  <text x="28" y="50" fill="#8ab4d6" font-family="Consolas,monospace" font-size="10.2">T={salt_info["temp_c"]}C · Na+={salt_info["na_mM"]}mM · Mg2+={salt_info["mg_mM"]}mM ({salt_info["ionic_regime"]}) · Sheaf lam2={lam2:.4f}</text>\n'
             f'  <line x1="{x0:.1f}" y1="{base_y:.1f}" x2="{x1:.1f}" y2="{base_y:.1f}" stroke="#1f3b5c" stroke-width="1.5"/>\n'
             + "\n".join(arcs) + "\n"

@@ -1,0 +1,300 @@
+"""
+SymbioteOS v87.0 HTTP Route Module: Alienware DNA Lab & Living Genome API
+=========================================================================
+Modular localhost HTTP routes mounted by `http_routes.py` (keeping server.py < 800
+lines and http_routes.py clean). All POST routes sit behind `http_routes.py`'s
+localhost origin check + `X-Symbiote-Token` CSRF guard.
+
+Routes:
+  GET  /api/dna/state                   Unified live genome, epigenome, immune & bio-lab state
+  GET  /api/dna/plasmid/export?organ=X  Export signed HGT symbioteos.plasmid.v1 JSON
+  POST /api/dna/epigenome/modulate      Modulate chromatin acetylation/methylation or preset
+  POST /api/dna/evolve/propose          Eigen + Z3 bounded somatic mutation (verify or commit)
+  POST /api/dna/evolve/rollback         Atomic 1-click rollback via PegasusAdaptiveGenomeStore
+  POST /api/dna/lab/run                 Run real pure-CPU Organ 106/74/107 biophysics assays
+
+Strictly 0.0 MB GPU VRAM in Python. Zero AI dashes.
+"""
+from __future__ import annotations
+
+import json
+import urllib.parse
+from typing import Any
+
+
+def build_dna_state_snapshot(engine: Any) -> dict[str, Any]:
+    """Assemble unified 0-MB-VRAM DNA Lab state across OrganRegistry, Epigenome, Immune & Bio Labs."""
+    from symbioteos import SYMBIOTE_VERSION_SHORT
+
+    reg = getattr(engine, "organ_registry", None)
+    epi = getattr(engine, "cognitive_epigenome", None)
+    imm = getattr(engine, "topological_immune", None)
+    o106 = getattr(engine, "organ106_genomics", None)
+    o107 = getattr(engine, "organ107_organism", None)
+    o74 = getattr(engine, "organ74_bio", None)
+    gstore = getattr(getattr(engine, "pegasus_tools", None), "genome_store", None)
+    sheaf = getattr(engine, "last_sheaf", None) or {}
+
+    return {
+        "ok": True,
+        "version": SYMBIOTE_VERSION_SHORT,
+        "gpu_vram_mb": 0.0,
+        "organ_registry": {
+            "ok": bool(reg.snapshot().get("ok")) if reg is not None else False,
+            "total_manifests": len(reg.manifests) if reg is not None else 0,
+            "readonly_reflex_count": len(reg.readonly_reflex_organs()) if reg is not None else 0,
+            "registry_sha256": str(getattr(reg, "registry_sha256", "")),
+        },
+        "epigenome": epi.snapshot(registry=reg) if epi is not None else {"ok": False, "genes": []},
+        "topological_immune": imm.snapshot() if imm is not None else {"ok": False},
+        "sheaf_live": {
+            "verdict": sheaf.get("verdict", "HARMONIC_CONSENSUS"),
+            "sheaf_energy": sheaf.get("sheaf_energy", 0.0),
+            "dominant_edge": sheaf.get("dominant_edge", "none"),
+            "consensus": sheaf.get("sheaf_consensus", 1.0),
+        },
+        "bio_labs": {
+            "organ74_bio": o74.status_snapshot() if o74 is not None else {},
+            "organ106_genomics": o106.status_snapshot() if o106 is not None else {},
+            "organ107_organism": o107.status_snapshot() if o107 is not None else {},
+        },
+        "genome_store": gstore.snapshot() if gstore is not None else {},
+    }
+
+
+def handle_dna_get(handler: Any, engine: Any, full_path: str) -> bool:
+    """Handle GET /api/dna/* routes. Returns True if handled."""
+    path_only = full_path.split("?", 1)[0]
+    if not path_only.startswith("/api/dna/"):
+        return False
+
+    if path_only == "/api/dna/state":
+        handler._send_json(200, build_dna_state_snapshot(engine))
+        return True
+
+    if path_only == "/api/dna/plasmid/export":
+        qs = urllib.parse.parse_qs(full_path.split("?", 1)[1]) if "?" in full_path else {}
+        org = (qs.get("organ") or [""])[0].strip()
+        epi = getattr(engine, "cognitive_epigenome", None)
+        reg = getattr(engine, "organ_registry", None)
+        if epi is None or reg is None:
+            handler._send_json(503, {"ok": False, "error": "epigenome_or_registry_unavailable"})
+            return True
+        res = epi.export_plasmid(org, registry=reg)
+        handler._send_json(200 if res.get("ok") else 400, res)
+        return True
+
+    return False
+
+
+def handle_dna_post(handler: Any, engine: Any, full_path: str, body: dict[str, Any]) -> bool:
+    """Handle CSRF-authenticated POST /api/dna/* routes. Returns True if handled."""
+    path_only = full_path.split("?", 1)[0]
+    if not path_only.startswith("/api/dna/"):
+        return False
+
+    epi = getattr(engine, "cognitive_epigenome", None)
+    reg = getattr(engine, "organ_registry", None)
+    rec_hop = getattr(engine, "_record_dag_hop", None)
+
+    if path_only == "/api/dna/epigenome/modulate":
+        if epi is None:
+            handler._send_json(503, {"ok": False, "error": "cognitive_epigenome_unavailable"})
+            return True
+        res = epi.modulate(
+            cluster=body.get("cluster"),
+            organ=body.get("organ"),
+            expression=float(body["expression"]) if body.get("expression") is not None else None,
+            preset=body.get("preset"),
+        )
+        if res.get("ok") and callable(rec_hop):
+            try:
+                tgt = str(res.get("preset") or res.get("target") or "epigenome")
+                rec_hop("CognitiveEpigenome", f"modulate:{tgt}", json.dumps(res)[:84], kind="EPIGENOME")
+            except Exception:
+                pass
+        if res.get("ok"):
+            res["state"] = build_dna_state_snapshot(engine)
+        handler._send_json(200 if res.get("ok") else 400, res)
+        return True
+
+    if path_only == "/api/dna/evolve/propose":
+        if epi is None:
+            handler._send_json(503, {"ok": False, "error": "cognitive_epigenome_unavailable"})
+            return True
+        gstore = getattr(getattr(engine, "pegasus_tools", None), "genome_store", None)
+        res = epi.propose_bounded_somatic_mutation(
+            target_cluster=str(body.get("cluster") or "bio"),
+            delta=float(body.get("delta", 0.08)),
+            organ102=getattr(engine, "organ102_formal", None),
+            organ107=getattr(engine, "organ107_organism", None),
+            genome_store=gstore,
+            apply=bool(body.get("apply", False)),
+        )
+        if res.get("ok") and res.get("committed") and callable(rec_hop):
+            try:
+                rec_hop(
+                    "CognitiveEpigenome",
+                    f"evolve:{res['cluster']}:{res['current_value']}->{res['proposed_value']}",
+                    f"Z3:{(res.get('z3_gate') or {}).get('sha16', 'ok')}|EIGEN_OK",
+                    kind="EVOLUTION",
+                )
+            except Exception:
+                pass
+        if res.get("ok"):
+            res["state"] = build_dna_state_snapshot(engine)
+        handler._send_json(200 if res.get("ok") else 400, res)
+        return True
+
+    if path_only == "/api/dna/evolve/rollback":
+        gstore = getattr(getattr(engine, "pegasus_tools", None), "genome_store", None)
+        if gstore is None or not hasattr(gstore, "rollback"):
+            handler._send_json(503, {"ok": False, "error": "genome_store_unavailable"})
+            return True
+        rb = gstore.rollback(body.get("release_id"))
+        if rb.get("ok") and epi is not None:
+            rolled = rb.get("rolled_back_to") or {}
+            cfg = (rolled.get("config") or {}).get("epigenome_clusters")
+            if isinstance(cfg, dict):
+                for k, v in cfg.items():
+                    epi.modulate(cluster=str(k), expression=float(v))
+            if callable(rec_hop):
+                try:
+                    rec_hop("CognitiveEpigenome", "rollback", str(rolled.get("release_id", "prev"))[:72], kind="EVOLUTION")
+                except Exception:
+                    pass
+            rb["state"] = build_dna_state_snapshot(engine)
+        handler._send_json(200 if rb.get("ok") else 400, rb)
+        return True
+
+    if path_only == "/api/dna/lab/run":
+        assay = str(body.get("assay") or "fold_pseudoknot").strip().lower()
+        params = body.get("params") if isinstance(body.get("params"), dict) else body
+        o106 = getattr(engine, "organ106_genomics", None)
+        o107 = getattr(engine, "organ107_organism", None)
+        o74 = getattr(engine, "organ74_bio", None)
+        res: dict[str, Any]
+        organ_tag = "Organ106_GenomicsRNALab"
+
+        if assay == "fold_pseudoknot":
+            if o106 is None:
+                handler._send_json(503, {"ok": False, "error": "organ106_unavailable"})
+                return True
+            res = o106.fold_rna_pseudoknot(
+                str(params.get("sequence") or "GGGGCCAACCCCCUUGGCCAAAAGGGGG"),
+                temp_c=float(params.get("temp_c", 37.0)),
+                na_mM=float(params.get("na_mM", 150.0)),
+                mg_mM=float(params.get("mg_mM", 2.0)),
+                render_svg=bool(params.get("render_svg", True)),
+            )
+        elif assay == "cotranscriptional_fold":
+            if o106 is None:
+                handler._send_json(503, {"ok": False, "error": "organ106_unavailable"})
+                return True
+            res = o106.cotranscriptional_fold(
+                str(params.get("sequence") or "GGGAAACCCAAAGGGUUUCCCAAAGGGAAACCCUUUGGGCCC"),
+                step_nt=int(params.get("step_nt", 10)),
+                temp_c=float(params.get("temp_c", 37.0)),
+                na_mM=float(params.get("na_mM", 150.0)),
+                mg_mM=float(params.get("mg_mM", 2.0)),
+            )
+        elif assay == "mrna_audit":
+            if o106 is None:
+                handler._send_json(503, {"ok": False, "error": "organ106_unavailable"})
+                return True
+            res = o106.audit_mrna_and_regulation(
+                str(params.get("sequence") or "GCCACCAUGGGCCUGAAGGUGCUGAAGCUGCUGAGGUAAGUAAUAAA")
+            )
+        elif assay == "variant_impact":
+            if o106 is None:
+                handler._send_json(503, {"ok": False, "error": "organ106_unavailable"})
+                return True
+            res = o106.audit_variant_impact(
+                str(params.get("wt_cds") or "ATGGCCATTGTAATGGGCCGCTGA"),
+                str(params.get("mut_cds") or "ATGGCCATTTTAATGGGCCGCTGA"),
+            )
+        elif assay == "crispr_offtarget":
+            if o106 is None:
+                handler._send_json(503, {"ok": False, "error": "organ106_unavailable"})
+                return True
+            res = o106.score_crispr_offtarget(
+                str(params.get("guide_20nt") or "GAGTCCGAGCAGAAGAAGAA"),
+                str(params.get("target_20nt") or "GAGTCCGAGCAGAAGACGAA"),
+                pam=str(params.get("pam") or "AGG"),
+                peg_pbs_seq=str(params.get("peg_pbs_seq") or ""),
+            )
+        elif assay == "base_editing":
+            organ_tag = "Organ74_BioEngine"
+            if o74 is None:
+                handler._send_json(503, {"ok": False, "error": "organ74_unavailable"})
+                return True
+            res = o74.audit_base_editing(
+                str(params.get("sequence") or "ATGGCCAGACTGCAAGTCACTGGTCAGTCGGATCCCGG"),
+                editor=str(params.get("editor") or "ABE"),
+                window_start=int(params.get("window_start", 4)),
+                window_end=int(params.get("window_end", 8)),
+            )
+        elif assay == "phylogeny_dnds":
+            organ_tag = "Organ107_LivingOrganismLab"
+            if o107 is None:
+                handler._send_json(503, {"ok": False, "error": "organ107_unavailable"})
+                return True
+            seqs = params.get("sequences") if isinstance(params.get("sequences"), dict) else {
+                "Human_Ref": "ATGGCCATTGTAATGGGCCGCTGCAAGGGTGCCCGACTG",
+                "Chimp_Hom": "ATGGCTATTGTAATGGGTCGCTGCAAGGGTGCTCGACTG",
+                "Mouse_Hom": "ATGGCCATCGTGATGGGCCGCTGGAAGGGTGCCCGACTG",
+                "Zebrafish": "ATGGCAATTGTACTGGGTCGTTGAAAAGGCGCTCGCTCG",
+            }
+            res = o107.analyze_phylogeny_and_selection(seqs, render_svg=bool(params.get("render_svg", True)))
+        elif assay == "kinetic_proofreading":
+            organ_tag = "Organ107_LivingOrganismLab"
+            if o107 is None:
+                handler._send_json(503, {"ok": False, "error": "organ107_unavailable"})
+                return True
+            res = o107.simulate_kinetic_proofreading(
+                ddg_kcal_mol=float(params.get("ddg_kcal_mol", 4.2)),
+                stages=int(params.get("stages", 2)),
+                temp_c=float(params.get("temp_c", 37.0)),
+                atp_dg_kcal_mol=float(params.get("atp_dg_kcal_mol", 12.0)),
+            )
+        elif assay == "epigenetics_epistasis":
+            organ_tag = "Organ107_LivingOrganismLab"
+            if o107 is None:
+                handler._send_json(503, {"ok": False, "error": "organ107_unavailable"})
+                return True
+            res = o107.simulate_epigenetics_and_epistasis(
+                e_maint=float(params.get("e_maint", 0.94)),
+                e_denovo=float(params.get("e_denovo", 0.06)),
+                d_tet=float(params.get("d_tet", 0.05)),
+                n_loci=int(params.get("n_loci", 6)),
+                k_epistasis=int(params.get("k_epistasis", 2)),
+                seed=int(params.get("seed", 107)),
+            )
+        elif assay == "gillespie_ssa":
+            organ_tag = "Organ107_LivingOrganismLab"
+            if o107 is None:
+                handler._send_json(503, {"ok": False, "error": "organ107_unavailable"})
+                return True
+            res = o107.simulate_gillespie_ssa(
+                circuit=str(params.get("circuit") or "toggle_switch"),
+                t_max=float(params.get("t_max", 120.0)),
+                render_svg=bool(params.get("render_svg", True)),
+            )
+        else:
+            handler._send_json(400, {"ok": False, "error": f"Unknown DNA Lab assay: {assay!r}"})
+            return True
+
+        if res.get("ok") and callable(rec_hop):
+            try:
+                rec_hop(organ_tag, f"dna_lab:{assay}", json.dumps({k: v for k, v in res.items() if k != "visual"})[:84], kind="DNA_LAB")
+            except Exception:
+                pass
+        if reg is not None:
+            try:
+                reg.record_invocation(organ_tag, elapsed_ms=float(res.get("elapsed_ms", 0.0)), ok=bool(res.get("ok")), status="EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL")
+            except Exception:
+                pass
+        handler._send_json(200 if res.get("ok") else 400, {"organ": organ_tag, "assay": assay, **res})
+        return True
+
+    return False

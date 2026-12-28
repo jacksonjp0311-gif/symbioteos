@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SymbioteOS v84.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
+SymbioteOS v87.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
 ===================================================================
 HARDWARE-SAFE SINGLE-GPU-OWNER ARCHITECTURE (Zero Vulkan/ROCm Driver Contention):
   - GPU OWNER (100% Exclusive): `Qwen4-35B-A3B` (35B total, 3B active MoE) via

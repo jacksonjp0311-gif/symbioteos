@@ -350,7 +350,9 @@ class CognitiveEpigenome:
                     try:
                         gr = genome_store.commit_release(
                             {"epigenome_clusters": dict(self.cluster_expression), "epoch": self.evolution_epoch},
-                            note=f"v85 somatic mutation {cl}: {cur_v} -> {cand_v} (Z3={z3_sha or 'ok'})",
+                            source="cognitive_epigenome",
+                            reason=f"v85 somatic mutation {cl}: {cur_v} -> {cand_v} (Z3={z3_sha or 'ok'})",
+                            epoch_id=self.evolution_epoch,
                         )
                         genome_release_id = str((gr or {}).get("release_id") or "")
                     except Exception:

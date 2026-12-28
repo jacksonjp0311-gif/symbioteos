@@ -397,6 +397,10 @@ function setOrganismMode(m) {
   if (m === 'cymatics') updateCymaticsReadout();
   if (m === 'token_mri') { renderTokenMriHud(); drawTokenMriCanvas(); }
   if (m === 'dag3d') fetchConstellation3D();
+  if (window.SymbioteDNALab) {
+    if (m === 'dna_lab') window.SymbioteDNALab.open();
+    else window.SymbioteDNALab.close();
+  }
 }
 let constellationData = { merkle_nodes: [], latest_mission: null, total_verified_nodes: 0, total_rollbacks: 0 };
 async function fetchConstellation3D() {

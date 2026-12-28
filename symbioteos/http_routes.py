@@ -34,6 +34,7 @@ from symbioteos.core.ovip_protocol_v14 import (
     SymProofBundle,
 )
 from symbioteos.core.visual_organs_v16 import Organ38ChartPlotter
+from symbioteos.dna_lab_routes import handle_dna_get, handle_dna_post
 from symbioteos.imagine_engine.http_api import handle_imagine_get, handle_imagine_post
 from symbioteos.local_security import (
     MAX_JSON_BODY_BYTES,
@@ -252,6 +253,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ107_organism": engine.organ107_organism.status_snapshot() if hasattr(engine, "organ107_organism") else {},
                     "organ108_infogame": engine.organ108_infogame.status_snapshot() if hasattr(engine, "organ108_infogame") else {},
                     "organ_registry": engine.organ_registry.snapshot() if hasattr(engine, "organ_registry") else {},
+                    "topological_immune": engine.topological_immune.snapshot() if hasattr(engine, "topological_immune") else {},
+                    "cognitive_epigenome": engine.cognitive_epigenome.snapshot(registry=getattr(engine, "organ_registry", None)) if hasattr(engine, "cognitive_epigenome") else {},
                     "llama_watchdog": engine.qwen4.watchdog_snapshot() if hasattr(engine.qwen4, "watchdog_snapshot") else {},
                     "scidash": engine.scidash_state.snapshot() if hasattr(engine, "scidash_state") else {},
                     "vasi_scorecard": engine.compute_vasi_scorecard_live() if hasattr(engine, "compute_vasi_scorecard_live") else {},
@@ -681,6 +684,9 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 else:
                     self._send_json(200, {"ok": True, "job": jb})
                 return
+            if self.path.startswith("/api/dna/"):
+                if handle_dna_get(self, engine, self.path):
+                    return
             if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):
                 if handle_imagine_get(self, engine.imagine_studio.imagine, self.path):
                     return
@@ -903,6 +909,14 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     return {}
                 return json.loads(self.rfile.read(length).decode("utf-8"))
 
+            if self.path.startswith("/api/dna/"):
+                try:
+                    dna_body = _read_json()
+                except Exception as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if handle_dna_post(self, engine, self.path, dna_body):
+                    return
             if self.path == "/api/registry/reload":
                 try:
                     b = _read_json()

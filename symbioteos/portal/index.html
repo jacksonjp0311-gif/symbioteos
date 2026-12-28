@@ -4,18 +4,19 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#050810" />
-<title>SymbioteOS v84.0 | 108-Organ Zero-Trust Tri-Species Cognitive OS &amp; Photonic Apex 8K</title>
+<title>SymbioteOS v87.0 | 108-Organ Living Genome, Alienware DNA Lab &amp; Photonic Apex 8K</title>
 <link rel="icon" href="/favicon.ico" />
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="stylesheet" href="/static/imagine.css">
   <link rel="stylesheet" href="/static/scidash.css">
+  <link rel="stylesheet" href="/static/dnalab.css">
 </head>
 <body class="awaken-active">
 <script>if(location.search.indexOf('shell=native')>=0||window.pywebview)document.body.classList.add('sym-native-shell');</script>
 <div class="bio-awaken-overlay" id="bioAwakenOverlay" aria-hidden="true">
   <canvas id="awakenCanvas"></canvas>
   <div class="bio-awaken-hud">
-    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v84.0 · ZERO-TRUST TRI-SPECIES SANCTUARY AWAKENING</div>
+    <div class="awaken-kicker" id="awakenKicker">SYMBIOTEOS v87.0 · LIVING GENOME &amp; TRI-SPECIES SANCTUARY AWAKENING</div>
     <div class="awaken-sub" id="awakenSub">IGNITING GPU QWEN4 · CPU MAMBA · NPU XDNA 2</div>
     <div class="awaken-lanes">
       <span class="awaken-pill gpu" id="awakenGpu">GPU QWEN4</span>
@@ -33,7 +34,7 @@
       <div class="brand" onclick="switchTab('chat')">
         <canvas id="miniAura" width="56" height="56"></canvas>
         <span class="brand-title">SymbioteOS</span>
-        <span class="brand-ver" id="brandVerBadge">v84.0</span>
+        <span class="brand-ver" id="brandVerBadge">v87.0</span>
       </div>
       <button class="silicon-rail" id="siliconDeckRail" onclick="togglePulseLens()" title="Tri-Species Silicon Link (GPU Qwen4 · CPU Mamba · NPU XDNA 2) · Click for Pulse HUD">
         <span class="si-diode gpu on" id="siGpuDot"><i></i>G</span>
@@ -223,7 +224,7 @@
                 <div class="hero-kicker" id="heroModeKicker">ALIENWARE TRI-SPECIES SANCTUARY · LIVE ORGANISM LINK</div>
                 <h2>Welcome home, James.</h2>
                 <p class="hero-sub">
-                  <strong>SymbioteOS v84.0</strong> · Qwen4-35B GPU · Mamba-370M CPU · XDNA 2 NPU · Zero-Trust Registry · Photonic 8K &amp; <code>xray-diff</code>
+                  <strong>SymbioteOS v87.0</strong> · Qwen4-35B GPU · Mamba-370M CPU · XDNA 2 NPU · Alienware DNA Lab · Photonic 8K &amp; <code>xray-diff</code>
                 </p>
                 <div class="work-sparks-wrap" id="workSparksWrap" aria-label="Suggested directions to work on"></div>
               </div>
@@ -333,6 +334,7 @@
             <div class="org-hud-group">
               <div class="org-mode-seg" role="tablist">
                 <button class="org-mode-btn active" data-orgmode="organism" onclick="setOrganismMode('organism')">Organism</button>
+                <button class="org-mode-btn" data-orgmode="dna_lab" onclick="setOrganismMode('dna_lab')" title="Alienware DNA System, Epigenome, Topological Immune Sheaf &amp; RNA/DNA Biophysics Lab">DNA Lab</button>
                 <button class="org-mode-btn" data-orgmode="cymatics" onclick="setOrganismMode('cymatics')">Cymatics</button>
                 <button class="org-mode-btn" data-orgmode="xray3d" onclick="setOrganismMode('xray3d')">X-Ray 3D</button>
                 <button class="org-mode-btn" data-orgmode="token_mri" onclick="setOrganismMode('token_mri')">Token MRI</button>
@@ -356,6 +358,7 @@
 
           <div class="org-canvas-wrap" id="orgCanvasWrap">
             <canvas id="livingOrganismCanvas"></canvas>
+            <div class="dna-lab-overlay" id="dnaLabOverlay" aria-label="Alienware DNA System &amp; Living Genome Lab"></div>
             <div class="bio-hover-tip" id="bioHoverTip">
               <div class="bht-title" id="bhtTitle">Qwen4 Soma</div>
               <div class="bht-meta" id="bhtMeta">GPU Primary Nucleus</div>
@@ -971,5 +974,6 @@
 <script src="/static/organism3d.js"></script>
 <script src="/static/imagine.js"></script>
 <script src="/static/scidash.js"></script>
+<script src="/static/dnalab.js"></script>
 </body>
 </html>

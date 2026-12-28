@@ -1,0 +1,28 @@
+{
+  "access_tier": "stateful_local",
+  "capabilities": [
+    "visual_inspection",
+    "limb_audit",
+    "foveal_zoom"
+  ],
+  "class_name": "Organ70SymbioteSight",
+  "cluster": "creative",
+  "description": "Co-resident Qwen3-VL-4B pixel inspection and forensic visual audit organ.",
+  "engine_attr": "organ70_sight",
+  "id": 70,
+  "manifest_sha256": "6c26aec9e6ef9dd5dadfd0f79d24fe844a1fc895d631c8abcb6b287550298bbf",
+  "max_vram_mb": 4000,
+  "module_path": "symbioteos.core.organ70_symbiote_sight",
+  "optional": [],
+  "organ": "Organ70_SymbioteSight",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "gpu",
+  "triggers": [
+    "visual_inspection",
+    "limb_audit",
+    "foveal_zoom"
+  ],
+  "version": "84.0.0"
+}

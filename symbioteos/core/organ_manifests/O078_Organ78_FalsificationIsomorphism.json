@@ -1,0 +1,35 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "falsification_check",
+    "exclusion_memory",
+    "ceiling_audit"
+  ],
+  "class_name": "Organ78FalsificationIsomorphism",
+  "cluster": "discovery",
+  "description": "Physical impossibility ceilings, exclusion theorem ledger, and cross-domain bridges.",
+  "engine_attr": "organ78_meta",
+  "id": 78,
+  "manifest_sha256": "513e1098afdbf54f58acb560dbcd94a4ac8113490278bb51f6eea8e4e3a05958",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ78_falsification_isomorphism",
+  "optional": [],
+  "organ": "Organ78_FalsificationIsomorphism",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "falsif",
+    "ceiling",
+    "exclusion",
+    "impossible",
+    "breakdown",
+    "isomorphism",
+    "causal chain",
+    "boundary",
+    "bridge",
+    "dead end"
+  ],
+  "version": "84.0.0"
+}

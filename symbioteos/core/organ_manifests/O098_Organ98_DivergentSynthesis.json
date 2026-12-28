@@ -1,0 +1,30 @@
+{
+  "access_tier": "stateful_local",
+  "capabilities": [
+    "anti_cliche_prompt",
+    "divergent_ideation",
+    "prompt_translation"
+  ],
+  "class_name": "Organ98DivergentSynthesis",
+  "cluster": "creative",
+  "description": "MAP-Elites divergent creative synthesis and literal anti-pun scientific prompt translator.",
+  "engine_attr": "organ98_creative",
+  "id": 98,
+  "manifest_sha256": "cad9187dadc8e053b4148962e34b01187e66d7330b128318df31579f62f3a836",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ98_divergent_synthesis",
+  "optional": [],
+  "organ": "Organ98_DivergentSynthesis",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "divergent",
+    "anti-cliche",
+    "translate prompt",
+    "creative direction",
+    "jargon pun"
+  ],
+  "version": "84.0.0"
+}

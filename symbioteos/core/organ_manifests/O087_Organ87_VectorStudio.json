@@ -1,0 +1,32 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "svg_schematics",
+    "scientific_plots",
+    "phase_maps"
+  ],
+  "class_name": "Organ87VectorStudio",
+  "cluster": "creative",
+  "description": "Deterministic SVG scientific schematics, phase maps, and labeled vector blueprints.",
+  "engine_attr": "organ87_vector",
+  "id": 87,
+  "manifest_sha256": "9631a3a818890d95cf795894176e21d2abf6914589f0ea80b6493b0dd59fbee5",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ87_vector_studio",
+  "optional": [],
+  "organ": "Organ87_VectorStudio",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "blueprint",
+    "schematic",
+    "phase map",
+    "cross-section",
+    "vector",
+    "svg diagram",
+    "nanostructure"
+  ],
+  "version": "84.0.0"
+}

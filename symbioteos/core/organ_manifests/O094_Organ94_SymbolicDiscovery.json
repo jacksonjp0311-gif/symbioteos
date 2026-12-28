@@ -1,0 +1,32 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "buckingham_pi",
+    "dimensional_analysis",
+    "scaling_laws"
+  ],
+  "class_name": "Organ94SymbolicDiscovery",
+  "cluster": "discovery",
+  "description": "Buckingham-Pi dimensionless group derivation and sparse symbolic ODE law discovery.",
+  "engine_attr": "organ94_discovery",
+  "id": 94,
+  "manifest_sha256": "d3b192b43520b85437bb9f4d2ddd50d58c3e4b389793885c790e7ad65abbbefb",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ94_symbolic_discovery",
+  "optional": [],
+  "organ": "Organ94_SymbolicDiscovery",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "buckingham",
+    "dimensionless",
+    "sindy",
+    "governing equation",
+    "discover law",
+    "scaling law",
+    "dimensional analysis"
+  ],
+  "version": "84.0.0"
+}

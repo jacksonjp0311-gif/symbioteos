@@ -1,0 +1,28 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "unit_verification",
+    "apparatus_audit",
+    "sindy_discovery"
+  ],
+  "class_name": "Organ76FormalCodePhysics",
+  "cluster": "formal",
+  "description": "Pint dimensional checks, Hypothesis/mutation checks, PySINDy, and apparatus auditing.",
+  "engine_attr": "organ76_formal",
+  "id": 76,
+  "manifest_sha256": "fb6776d4cf6fcd16baf0285e809c3a76cbfe4b5607d8e75878498212ec2b2fe1",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ76_formal_code_physics",
+  "optional": [],
+  "organ": "Organ76_FormalCodePhysics",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "unit_verification",
+    "apparatus_audit",
+    "sindy_discovery"
+  ],
+  "version": "84.0.0"
+}

@@ -1,0 +1,28 @@
+{
+  "access_tier": "stateful_local",
+  "capabilities": [
+    "telemetry_ledger",
+    "blind_spot_curriculum",
+    "proposal_export"
+  ],
+  "class_name": "Organ92ResearchTelemetryHub",
+  "cluster": "bionet",
+  "description": "Proposal-only verified research telemetry ledger and blind-spot curriculum tracker.",
+  "engine_attr": "organ92_telemetry",
+  "id": 92,
+  "manifest_sha256": "31f5d4255f9e971f0661aeda8c037afae0ed373dee880d06a7b91d3fe0f3de8e",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ92_research_telemetry",
+  "optional": [],
+  "organ": "Organ92_ResearchTelemetryHub",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "telemetry_ledger",
+    "blind_spot_curriculum",
+    "proposal_export"
+  ],
+  "version": "84.0.0"
+}

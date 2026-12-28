@@ -1,0 +1,32 @@
+{
+  "access_tier": "stateful_local",
+  "capabilities": [
+    "wav_synthesis",
+    "scientific_sonification",
+    "chirp_audio"
+  ],
+  "class_name": "Organ99AcousticSynthLab",
+  "cluster": "creative",
+  "description": "Deterministic PCM WAV waveform synthesizer and physical signal sonification lab.",
+  "engine_attr": "organ99_acoustic",
+  "id": 99,
+  "manifest_sha256": "b54ac4e70a7892e0be977e2bf339d9373eb468f934003e02986e2ef7a2aea81b",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ99_acoustic_synth",
+  "optional": [],
+  "organ": "Organ99_AcousticSynthLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "sonify",
+    "audio",
+    "wav",
+    "chirp",
+    "chord",
+    "sound",
+    "acoustic"
+  ],
+  "version": "84.0.0"
+}

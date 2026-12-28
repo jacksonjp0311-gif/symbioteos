@@ -251,6 +251,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ106_genomics": engine.organ106_genomics.status_snapshot() if hasattr(engine, "organ106_genomics") else {},
                     "organ107_organism": engine.organ107_organism.status_snapshot() if hasattr(engine, "organ107_organism") else {},
                     "organ108_infogame": engine.organ108_infogame.status_snapshot() if hasattr(engine, "organ108_infogame") else {},
+                    "organ_registry": engine.organ_registry.snapshot() if hasattr(engine, "organ_registry") else {},
+                    "llama_watchdog": engine.qwen4.watchdog_snapshot() if hasattr(engine.qwen4, "watchdog_snapshot") else {},
                     "scidash": engine.scidash_state.snapshot() if hasattr(engine, "scidash_state") else {},
                     "vasi_scorecard": engine.compute_vasi_scorecard_live() if hasattr(engine, "compute_vasi_scorecard_live") else {},
                     "cpu_sidecar": f"{engine.mamba_model_id.split('/')[-1]} L2-FastScan BF16 48L + 64D Bus + Law 38-39 + Organ 57-63 Precision & Z13 Governor + PEGASUS Suite (0 MB GPU VRAM)",
@@ -606,6 +608,22 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 topo = engine.audit_organ_topology() if hasattr(engine, "audit_organ_topology") else {"ok": False}
                 self._send_json(200, {"ok": bool(topo.get("ok", False)), "version": SYMBIOTE_VERSION_SHORT, **topo})
                 return
+            if path_only == "/api/registry":
+                from symbioteos import SYMBIOTE_VERSION_SHORT
+                reg = getattr(engine, "organ_registry", None)
+                if reg is None:
+                    self._send_json(503, {"ok": False, "version": SYMBIOTE_VERSION_SHORT, "error": "organ_registry_not_initialized"})
+                    return
+                qs = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+                snap = reg.snapshot()
+                q_txt = (qs.get("q") or [""])[0].strip()
+                sub_f = (qs.get("substrate") or [""])[0].strip().lower() or None
+                payload_reg: dict[str, Any] = {"version": SYMBIOTE_VERSION_SHORT, **snap}
+                if q_txt:
+                    payload_reg["route_query"] = q_txt
+                    payload_reg["route_matches"] = reg.route(q_txt, substrate=sub_f)
+                self._send_json(200, payload_reg)
+                return
             if self.path == "/api/cybernetic":
                 from symbioteos import SYMBIOTE_VERSION_SHORT
                 self._send_json(200, {"ok": True, "version": SYMBIOTE_VERSION_SHORT, **(engine.organ104_cybernetic.snapshot() if hasattr(engine, "organ104_cybernetic") else {})})
@@ -885,6 +903,22 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     return {}
                 return json.loads(self.rfile.read(length).decode("utf-8"))
 
+            if self.path == "/api/registry/reload":
+                try:
+                    b = _read_json()
+                    reg = getattr(engine, "organ_registry", None)
+                    if reg is None:
+                        self._send_json(503, {"ok": False, "error": "organ_registry_not_initialized"})
+                        return
+                    org_name = str(b.get("organ") or "").strip()
+                    if org_name:
+                        res_r = reg.reload_organ(org_name, engine=engine, reimport_module=bool(b.get("reimport", True)))
+                    else:
+                        res_r = reg.boot(engine=engine)
+                    self._send_json(200 if res_r.get("ok") else 400, res_r)
+                except Exception as exc:
+                    self._send_json(400, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+                return
             if self.path == "/api/imagine/batch":
                 try:
                     b = _read_json()

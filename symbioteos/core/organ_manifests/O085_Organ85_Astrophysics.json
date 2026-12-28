@@ -1,0 +1,35 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "orbital_mechanics",
+    "flrw_cosmology",
+    "delta_v"
+  ],
+  "class_name": "Organ85Astrophysics",
+  "cluster": "physics",
+  "description": "Hohmann transfers, Tsiolkovsky delta-v, and flat FLRW cosmological distance integrals.",
+  "engine_attr": "organ85_astro",
+  "id": 85,
+  "manifest_sha256": "3d6ec56d053f13d6e140d0334f23deff8586c014b752ed72741bf1369c6ffac5",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ85_astrophysics",
+  "optional": [],
+  "organ": "Organ85_Astrophysics",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "orbit",
+    "hohmann",
+    "rocket",
+    "cosmology",
+    "redshift",
+    "flrw",
+    "astrophysics",
+    "galaxy",
+    "supernova",
+    "hubble"
+  ],
+  "version": "84.0.0"
+}

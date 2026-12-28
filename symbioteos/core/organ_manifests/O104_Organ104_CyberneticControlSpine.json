@@ -1,0 +1,35 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "conformal_risk_pid",
+    "blind_spot_shield",
+    "three_factor_neuromodulation"
+  ],
+  "class_name": "Organ104CyberneticControlSpine",
+  "cluster": "bionet",
+  "description": "Closed-loop Conformal Risk PID, 3-factor human neuromodulation, and blind-spot immune shield.",
+  "engine_attr": "organ104_cybernetic",
+  "id": 104,
+  "manifest_sha256": "48b110d33357d2890bafad48b39fa0923fb462c51f7091a86c9c69d21c570afd",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ104_cybernetic_spine",
+  "optional": [
+    "Organ102_FormalProofKernel"
+  ],
+  "organ": "Organ104_CyberneticControlSpine",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "cybernetic",
+    "organ 104",
+    "organ104",
+    "pid threshold",
+    "eligibility trace",
+    "neuromodulation",
+    "blind spot shield",
+    "feedback loop"
+  ],
+  "version": "84.0.0"
+}

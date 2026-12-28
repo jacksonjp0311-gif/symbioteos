@@ -1,0 +1,32 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "parametric_cad",
+    "stl_export",
+    "manifold_euler_chi"
+  ],
+  "class_name": "Organ100SpatialCADLab",
+  "cluster": "creative",
+  "description": "Parametric watertight 3D printable STL/OBJ mesh generator with verified Euler characteristic.",
+  "engine_attr": "organ100_cad",
+  "id": 100,
+  "manifest_sha256": "874d7d21864fbdd3000017adb2523c290205ac77dff5ae2aec63e0f0bf9bd651",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ100_spatial_cad",
+  "optional": [],
+  "organ": "Organ100_SpatialCADLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "stl",
+    "obj",
+    "3d print",
+    "cad",
+    "mesh",
+    "watertight",
+    "manifold"
+  ],
+  "version": "84.0.0"
+}

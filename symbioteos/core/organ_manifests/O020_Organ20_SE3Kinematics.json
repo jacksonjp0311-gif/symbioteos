@@ -1,0 +1,28 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "se3_rigid_body",
+    "kinematics_3d",
+    "homogeneous_transforms"
+  ],
+  "class_name": "ExactSE3KinematicsCoprocessor",
+  "cluster": "physics",
+  "description": "Exact 3D SE(3) rigid-body kinematics and homogeneous coordinate transformation engine.",
+  "engine_attr": "",
+  "id": 20,
+  "manifest_sha256": "d3ab8e90a296397876ceeb8663d644de433712fcae2f90234a77fa2b01929359",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ_genesis",
+  "optional": [],
+  "organ": "Organ20_SE3Kinematics",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "se3_rigid_body",
+    "kinematics_3d",
+    "homogeneous_transforms"
+  ],
+  "version": "84.0.0"
+}

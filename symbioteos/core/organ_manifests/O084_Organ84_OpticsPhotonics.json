@@ -1,0 +1,37 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "cavity_stability",
+    "gaussian_optics",
+    "wien_blackbody"
+  ],
+  "class_name": "Organ84OpticsPhotonics",
+  "cluster": "physics",
+  "description": "ABCD Fabry-Perot optical cavity stability, Gaussian beam waist, FSR, and Wien blackbody lab.",
+  "engine_attr": "organ84_optics",
+  "id": 84,
+  "manifest_sha256": "9b28dd80eeadd80a6390d39dc6681df34bb0f27a8135894de08c0e1cffc2bfce",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ84_optics_photonics",
+  "optional": [],
+  "organ": "Organ84_OpticsPhotonics",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "optical",
+    "cavity",
+    "resonator",
+    "mirror",
+    "laser",
+    "blackbody",
+    "wien",
+    "diffraction",
+    "beam waist",
+    "photonics",
+    "wavelength",
+    "nd:yag"
+  ],
+  "version": "84.0.0"
+}

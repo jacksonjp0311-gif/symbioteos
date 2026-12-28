@@ -1,0 +1,42 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "chemistry_analysis",
+    "isotope_mass_spec",
+    "molecular_orbitals"
+  ],
+  "class_name": "Organ73ChemLab",
+  "cluster": "chem",
+  "description": "RDKit valence/QED/MMFF94, exact IUPAC isotope m/z, Eyring/WKB, and Extended-Huckel MO lab.",
+  "engine_attr": "organ73_chem",
+  "id": 73,
+  "manifest_sha256": "c3d8fdc5e83f313d36f1496ac6cbe9fb20ea36768d285fe05f4d7ae63667f1af",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ73_chemlab",
+  "optional": [],
+  "organ": "Organ73_ChemLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "molecule",
+    "smiles",
+    "isotope",
+    "m/z",
+    "stoichiometry",
+    "orbital",
+    "huckel",
+    "rdkit",
+    "mmff94",
+    "valence",
+    "polynitrogen",
+    "15n4",
+    "13c2",
+    "chemical",
+    "synthesis",
+    "reaction",
+    "gas molecule"
+  ],
+  "version": "84.0.0"
+}

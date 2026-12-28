@@ -1,0 +1,28 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "dijkstra_shortest_path",
+    "directed_graph_routing",
+    "graph_reachability"
+  ],
+  "class_name": "ExactDirectedGraphCoprocessor",
+  "cluster": "formal",
+  "description": "Exact weighted directed graph Dijkstra shortest-path and reachability solver.",
+  "engine_attr": "",
+  "id": 19,
+  "manifest_sha256": "ac5ddfb1fa41734b6d3d6671cacb05976c8f986496ad13e9f64981d1bca97410",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ_genesis",
+  "optional": [],
+  "organ": "Organ19_DirectedGraph",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "dijkstra_shortest_path",
+    "directed_graph_routing",
+    "graph_reachability"
+  ],
+  "version": "84.0.0"
+}

@@ -1,0 +1,37 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "blahut_arimoto",
+    "nash_equilibrium",
+    "shapley_value",
+    "simplicial_hodge",
+    "self_topology_audit"
+  ],
+  "class_name": "Organ108InfoGameTopologyLab",
+  "cluster": "math",
+  "description": "Blahut-Arimoto capacity, exact Nash/Shapley game theory, Simplicial Hodge decomposition, and Symbiote self-topology audit.",
+  "engine_attr": "organ108_infogame",
+  "id": 108,
+  "manifest_sha256": "44ab4f1abfd526425021115de4410fcfd69232b410b66957a81429a4d6dfd48e",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ108_info_game_topology_lab",
+  "optional": [],
+  "organ": "Organ108_InfoGameTopologyLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "blahut-arimoto",
+    "channel capacity",
+    "nash equilibrium",
+    "bimatrix",
+    "shapley value",
+    "simplicial hodge",
+    "betti",
+    "hodge decomposition",
+    "organ 108",
+    "organ108"
+  ],
+  "version": "84.0.0"
+}

@@ -87,6 +87,13 @@ class Qwen4ExclusiveGPURuntime:
         self.ccd_affinity: dict[str, Any] = {}
         self.slot_cache_dir: Path = default_slot_cache_dir()
         self.load_mode: str = resolve_llama_load_mode()
+        self.intentionally_suspended: bool = False
+        self.watchdog_recoveries_total: int = 0
+        self.watchdog_failures_total: int = 0
+        self.consecutive_health_failures: int = 0
+        self.last_recovery_ts: float = 0.0
+        self.last_watchdog_check_ts: float = 0.0
+        self.last_watchdog_event: str = "STANDBY"
         self.lock = threading.Lock()
 
     def _is_healthy(self) -> bool:
@@ -100,6 +107,9 @@ class Qwen4ExclusiveGPURuntime:
         if self._is_healthy():
             print(f"[Qwen4-55.5B GPU] Reusing healthy llama-server on port {self.port}", flush=True)
             self.available = True
+            self.intentionally_suspended = False
+            self.consecutive_health_failures = 0
+            self.last_watchdog_event = "REUSED_HEALTHY"
             self.status_detail = f"Reused active GPU core on :{self.port}"
             return True
         if not Path(QWEN4_SRV_EXE).exists() or not QWEN4_GGUF.exists():
@@ -175,6 +185,9 @@ class Qwen4ExclusiveGPURuntime:
                 raise RuntimeError(f"llama-server exited early (rc={self.proc.returncode}). Log: {log_path}")
             if self._is_healthy():
                 self.available = True
+                self.intentionally_suspended = False
+                self.consecutive_health_failures = 0
+                self.last_watchdog_event = "ONLINE"
                 dt = round(time.perf_counter() - t0, 2)
                 self.status_detail = f"Exclusive GPU online ({k_lbl}, {dt}s)"
                 print(f"[{QWEN4_HOST_LABEL} GPU] ONLINE in {dt:.2f}s (Exclusive GPU, ~38+ tok/s)!", flush=True)
@@ -205,6 +218,107 @@ class Qwen4ExclusiveGPURuntime:
             except Exception:
                 pass
             self.log_f = None
+
+    def suspend(self, reason: str = "Hibernated for Organ 69 Cinema 64 GB Lease") -> None:
+        """Gracefully suspend llama-server for exclusive Cinema GPU leases so the watchdog stands down."""
+        self.intentionally_suspended = True
+        self.consecutive_health_failures = 0
+        self.stop()
+        self.available = False
+        self.status_detail = str(reason)
+        self.last_watchdog_event = "INTENTIONALLY_SUSPENDED"
+
+    def resume(self) -> bool:
+        """Resume llama-server after an intentional GPU lease suspension."""
+        self.intentionally_suspended = False
+        self.consecutive_health_failures = 0
+        ok = bool(self.start())
+        if ok:
+            self.last_watchdog_event = "RESUMED"
+        return ok
+
+    def watchdog_snapshot(self) -> dict[str, Any]:
+        """Return non-blocking llama-server watchdog & process health telemetry (0 MB GPU VRAM)."""
+        proc_running = self.proc is not None and self.proc.poll() is None
+        return {
+            "available": bool(self.available),
+            "proc_running": bool(proc_running),
+            "pid": int(self.proc.pid) if proc_running and self.proc is not None else None,
+            "intentionally_suspended": bool(self.intentionally_suspended),
+            "consecutive_health_failures": int(self.consecutive_health_failures),
+            "recoveries_total": int(self.watchdog_recoveries_total),
+            "failures_total": int(self.watchdog_failures_total),
+            "last_recovery_ts": float(self.last_recovery_ts),
+            "last_check_ts": float(self.last_watchdog_check_ts),
+            "last_event": str(self.last_watchdog_event),
+            "status_detail": str(self.status_detail),
+        }
+
+    def ensure_alive_or_recover(self, *, fail_threshold: int = 3) -> dict[str, Any]:
+        """
+        v84.0 Crash/OOM Auto-Recovery Watchdog for llama-server.
+        Skips cleanly when intentionally suspended for Cinema leases or during active inference.
+        Restarts llama-server under lock with full CCD1 affinity if the process exited or failed
+        `fail_threshold` consecutive /health probes.
+        """
+        self.last_watchdog_check_ts = round(time.time(), 2)
+        if self.intentionally_suspended:
+            self.consecutive_health_failures = 0
+            self.last_watchdog_event = "SKIPPED_SUSPENDED"
+            return {"ok": True, "action": "skipped_suspended", **self.watchdog_snapshot()}
+
+        proc_dead = self.proc is not None and self.proc.poll() is not None
+        if self.lock.locked() and not proc_dead:
+            self.last_watchdog_event = "BUSY_SKIPPED"
+            return {"ok": True, "action": "busy_skipped", **self.watchdog_snapshot()}
+
+        healthy = (not proc_dead) and self._is_healthy()
+        if healthy:
+            self.consecutive_health_failures = 0
+            self.available = True
+            self.last_watchdog_event = "HEALTHY"
+            return {"ok": True, "action": "healthy", **self.watchdog_snapshot()}
+
+        self.consecutive_health_failures += 1
+        thresh = max(1, int(fail_threshold))
+        if (not proc_dead) and self.consecutive_health_failures < thresh:
+            self.last_watchdog_event = f"HEALTH_MISS_{self.consecutive_health_failures}"
+            return {"ok": False, "action": "health_miss", **self.watchdog_snapshot()}
+
+        if not self.lock.acquire(timeout=5.0):
+            self.last_watchdog_event = "RECOVERY_LOCK_BUSY"
+            return {"ok": False, "action": "lock_busy", **self.watchdog_snapshot()}
+        try:
+            if self.intentionally_suspended:
+                self.consecutive_health_failures = 0
+                self.last_watchdog_event = "SKIPPED_SUSPENDED"
+                return {"ok": True, "action": "skipped_suspended", **self.watchdog_snapshot()}
+            reason = "process_exited" if proc_dead else f"health_timeout_{self.consecutive_health_failures}"
+            print(f"[{QWEN4_HOST_LABEL} Watchdog] Recovering llama-server ({reason})...", flush=True)
+            self.stop()
+            self.available = False
+            ok = bool(self.start())
+            if ok:
+                self.watchdog_recoveries_total += 1
+                self.consecutive_health_failures = 0
+                self.last_recovery_ts = round(time.time(), 2)
+                self.last_watchdog_event = "RECOVERED_CRASH" if proc_dead else "RECOVERED_HEALTH_TIMEOUT"
+                return {"ok": True, "action": "recovered", "reason": reason, **self.watchdog_snapshot()}
+            self.watchdog_failures_total += 1
+            self.last_watchdog_event = "RECOVERY_START_FALSE"
+            return {"ok": False, "action": "recovery_failed", "reason": reason, **self.watchdog_snapshot()}
+        except Exception as exc:
+            self.watchdog_failures_total += 1
+            self.available = False
+            self.last_watchdog_event = f"RECOVERY_FAILED:{type(exc).__name__}"
+            return {
+                "ok": False,
+                "action": "recovery_failed",
+                "error": f"{type(exc).__name__}: {exc}",
+                **self.watchdog_snapshot(),
+            }
+        finally:
+            self.lock.release()
 
     def embed_last(self, text: str) -> np.ndarray | None:
         # v81.0 Slot-1 Cap: bound embedding input to 1024 chars so huge pasted logs never stall Slot-1!

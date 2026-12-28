@@ -1,0 +1,37 @@
+{
+  "access_tier": "stateful_local",
+  "capabilities": [
+    "image_generation",
+    "photonic_4k",
+    "photonic_8k",
+    "video_generation"
+  ],
+  "class_name": "Organ69ImagineStudio",
+  "cluster": "creative",
+  "description": "Photonic Apex 2K/4K/8K u+v sparse Vulkan visual studio (Osher-Rudin phase steepening + streaming strips).",
+  "engine_attr": "imagine_studio",
+  "id": 69,
+  "manifest_sha256": "85f5a265ad0de81f96406e6a9019b642ed20a63b486c0dbf24c2c084ff8faea0",
+  "max_vram_mb": 22000,
+  "module_path": "symbioteos.core.organ69_imagine_studio",
+  "optional": [],
+  "organ": "Organ69_Imagine",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "gpu",
+  "triggers": [
+    "picture",
+    "photo",
+    "image",
+    "render",
+    "illustration",
+    "artwork",
+    "draw",
+    "paint",
+    "wallpaper",
+    "animate",
+    "video"
+  ],
+  "version": "84.0.0"
+}

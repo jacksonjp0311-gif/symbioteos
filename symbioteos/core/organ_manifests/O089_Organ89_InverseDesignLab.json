@@ -1,0 +1,39 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "paul_trap_inversion",
+    "cavity_inversion",
+    "diosi_penrose_uhv"
+  ],
+  "class_name": "Organ89InverseDesignLab",
+  "cluster": "physics",
+  "description": "Exact inverse parameter design for Paul traps, optical cavities, and cryogenic Diosi-Penrose UHV.",
+  "engine_attr": "organ89_inverse",
+  "id": 89,
+  "manifest_sha256": "497929321dbfb9fb1ad81fc01782ce4ce9b224fa56c0e2a0d1ce50cb19ad6fd6",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ89_inverse_design",
+  "optional": [],
+  "organ": "Organ89_InverseDesignLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "inverse",
+    "invert",
+    "diosi",
+    "penrose",
+    "csl",
+    "collapse",
+    "nanosphere",
+    "silica",
+    "decoherence window",
+    "uhv",
+    "feasibility window",
+    "required voltage",
+    "stable cavity length",
+    "pareto"
+  ],
+  "version": "84.0.0"
+}

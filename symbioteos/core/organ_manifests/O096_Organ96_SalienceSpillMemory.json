@@ -1,0 +1,32 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "config_flip_audit",
+    "salience_anomaly",
+    "bloom_spill"
+  ],
+  "class_name": "Organ96SalienceSpillMemory",
+  "cluster": "forensics",
+  "description": "Single-character config flip detector and salience boundary anomaly memory.",
+  "engine_attr": "organ96_salience",
+  "id": 96,
+  "manifest_sha256": "03462c66fc5eba614c92c39b48176e5fa42b32cfdd9690fff5a687312b6aa665",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ96_salience_spill_memory",
+  "optional": [],
+  "organ": "Organ96_SalienceSpillMemory",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "1-char",
+    "flip",
+    "salience",
+    "bloom",
+    "spill",
+    "config anomaly",
+    "subtle edit"
+  ],
+  "version": "84.0.0"
+}

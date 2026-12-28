@@ -1,0 +1,40 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "classical_mechanics",
+    "electromagnetism",
+    "thermodynamics",
+    "relativity"
+  ],
+  "class_name": "Organ82PhysicsLab",
+  "cluster": "physics",
+  "description": "Lagrangian/Hamiltonian mechanics, Lorentz/Mathieu traps, Carnot bounds, and relativity lab.",
+  "engine_attr": "organ82_physics",
+  "id": 82,
+  "manifest_sha256": "2c5f41888970bc30e3d6ccc5f9c2c3b56932d7fbdf8eecbf8066f247156ac7b4",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ82_physics_lab",
+  "optional": [],
+  "organ": "Organ82_PhysicsLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "lagrangian",
+    "hamiltonian",
+    "pendulum",
+    "lorentz",
+    "cyclotron",
+    "paul trap",
+    "mathieu",
+    "carnot",
+    "supersonic",
+    "nozzle",
+    "relativity",
+    "schwarzschild",
+    "black hole",
+    "gravity"
+  ],
+  "version": "84.0.0"
+}

@@ -1,0 +1,41 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "dna_analysis",
+    "crispr_design",
+    "population_genetics",
+    "grn_ode"
+  ],
+  "class_name": "Organ74BioEngine",
+  "cluster": "bio",
+  "description": "Biopython ORF/CRISPR/alignment, Hardy-Weinberg/F_ST, and Hill GRN dynamics lab.",
+  "engine_attr": "organ74_bio",
+  "id": 74,
+  "manifest_sha256": "5ba6b9ec9ea7e0b2a41a2e02c84a7a49b88b33710cdcfe236b4770fd562221a7",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ74_bio_engine",
+  "optional": [],
+  "organ": "Organ74_BioEngine",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "dna",
+    "rna",
+    "protein",
+    "peptide",
+    "crispr",
+    "gene",
+    "genetic",
+    "allele",
+    "hardy-weinberg",
+    "enzyme",
+    "kinetics",
+    "biological",
+    "cell",
+    "metabolism",
+    "evolution"
+  ],
+  "version": "84.0.0"
+}

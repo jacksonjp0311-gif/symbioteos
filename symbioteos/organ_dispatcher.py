@@ -58,6 +58,12 @@ class OrganDispatcherMixin:
             "kind": kind,
             "root": root[:12],
         })
+        reg = getattr(self, "organ_registry", None)
+        if reg is not None:
+            try:
+                reg.record_invocation(organ, elapsed_ms=0.0, ok=True, status=kind)
+            except Exception:
+                pass
         try:
             MEMORY_DIR.mkdir(parents=True, exist_ok=True)
             with open(MERKLE_LEDGER_PATH, "a", encoding="utf-8") as f:
@@ -1412,6 +1418,13 @@ class OrganDispatcherMixin:
                 }
             except Exception as e:
                 return {"organ": "Organ42_CreativeCanvas", "verifier_status": "EXEC_FAIL", "exact_value": "DECK_ERR", "summary": f"Organ 42 deck error: {e}"}
+
+        # Phase-2 Dual-Mode Zero-Trust OrganRegistry dispatch for newly registered dynamic organs
+        reg = getattr(self, "organ_registry", None)
+        if reg is not None:
+            reg_res = reg.dispatch_registered(name_clean, body)
+            if reg_res is not None:
+                return reg_res
 
         # Otherwise check persistent mounted Genesis organs (Organ_21+)
         return self.execute_genesis_organ(name_clean, body)

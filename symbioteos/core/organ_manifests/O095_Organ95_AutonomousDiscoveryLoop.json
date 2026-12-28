@@ -1,0 +1,32 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "parameter_sweep",
+    "survival_islands",
+    "falsification_campaign"
+  ],
+  "class_name": "Organ95AutonomousDiscoveryLoop",
+  "cluster": "discovery",
+  "description": "Multi-candidate phase-space parameter sweep and survival-island discovery engine.",
+  "engine_attr": "organ95_autoloop",
+  "id": 95,
+  "manifest_sha256": "28f089c427c4cf6557da95a4541e3d9935f702e010e5ed646081f56525209d88",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ95_autonomous_discovery",
+  "optional": [],
+  "organ": "Organ95_AutonomousDiscoveryLoop",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "sweep",
+    "campaign",
+    "survival island",
+    "phase space",
+    "candidate search",
+    "screening protocol",
+    "autonomous discovery"
+  ],
+  "version": "84.0.0"
+}

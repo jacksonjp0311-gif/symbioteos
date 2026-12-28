@@ -1,0 +1,32 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "benford_audit",
+    "simpson_check",
+    "dataset_forensics"
+  ],
+  "class_name": "Organ61DataBiasAuditor",
+  "cluster": "forensics",
+  "description": "Dataset fraud, Benford digit-heaping, and Simpson paradox bias auditor.",
+  "engine_attr": "organ61_auditor",
+  "id": 61,
+  "manifest_sha256": "1bc486abefcba88805d6091c34930d6e3e6510467da4628a2d2d767541d9121c",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ61_data_bias_auditor",
+  "optional": [],
+  "organ": "Organ61_DataBiasAudit",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "benford",
+    "heaping",
+    "bias",
+    "dataset",
+    "fraud",
+    "csv",
+    "manipulation"
+  ],
+  "version": "84.0.0"
+}

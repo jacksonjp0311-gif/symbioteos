@@ -1,0 +1,37 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "swcnt_chirality",
+    "quantum_dots",
+    "casimir_hamaker"
+  ],
+  "class_name": "Organ90NanoTechLab",
+  "cluster": "materials",
+  "description": "SWCNT chirality & guest confinement, Brus quantum dots, Casimir/Hamaker, and nanopore lab.",
+  "engine_attr": "organ90_nanotech",
+  "id": 90,
+  "manifest_sha256": "6858b1e171e6dc68d5ee028f554d4f39c443a966dcc4dafbf89704ec992a6ace",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ90_nanotech_lab",
+  "optional": [],
+  "organ": "Organ90_NanoTechLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "nanotube",
+    "swcnt",
+    "chirality",
+    "quantum dot",
+    "casimir",
+    "hamaker",
+    "mems",
+    "nanopore",
+    "nanotech",
+    "nanoscale",
+    "confinement",
+    "cnt"
+  ],
+  "version": "84.0.0"
+}

@@ -1,0 +1,34 @@
+{
+  "access_tier": "stateful_local",
+  "capabilities": [
+    "receptor_binding",
+    "parallel_reflexes",
+    "hodge_arbitration"
+  ],
+  "class_name": "Organ103BioAutonomicNetwork",
+  "cluster": "bionet",
+  "description": "36-receptor Hill-kinetics Bio-Net, parallel CPU reflexes, and Hodge-Helmholtz conflict arbitration.",
+  "engine_attr": "organ103_bionet",
+  "id": 103,
+  "manifest_sha256": "ef001319672d45acedfc047a4d70b7ee0954144b154e67e75d2c103e4be14b3c",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ103_bio_network",
+  "optional": [],
+  "organ": "Organ103_BioNetwork",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "hybrid",
+  "triggers": [
+    "bio network",
+    "bionet",
+    "organ 103",
+    "organ103",
+    "hebbian",
+    "synergy graph",
+    "quorum",
+    "cross-organ",
+    "cross organ"
+  ],
+  "version": "84.0.0"
+}

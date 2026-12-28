@@ -1,0 +1,32 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "pde_2d_solver",
+    "electrostatic_quadrupole",
+    "thermal_diffusion"
+  ],
+  "class_name": "Organ93FieldPDE",
+  "cluster": "physics",
+  "description": "Sparse 2D finite-difference PDE solver for waves, electrostatics, quantum dots, and heat.",
+  "engine_attr": "organ93_field_pde",
+  "id": 93,
+  "manifest_sha256": "6c33fbee15a63c22eb44dbb0e2e443a9c0e67b810bd04feced9a6ac5e6b1d778",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ93_field_pde",
+  "optional": [],
+  "organ": "Organ93_FieldPDE",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "pde",
+    "2d wave",
+    "quasicrystal",
+    "eigenmode",
+    "electrostatic field",
+    "thermal diffusion",
+    "poisson equation"
+  ],
+  "version": "84.0.0"
+}

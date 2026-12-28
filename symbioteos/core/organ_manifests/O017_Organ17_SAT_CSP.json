@@ -1,0 +1,28 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "sat_csp_solver",
+    "total_order_constraints",
+    "unsat_detection"
+  ],
+  "class_name": "ExactConstraintSATCoprocessor",
+  "cluster": "formal",
+  "description": "Exact constraint satisfaction, ordering solver, and UNSAT contradiction prover.",
+  "engine_attr": "org17",
+  "id": 17,
+  "manifest_sha256": "4b5d97863a3c94f0e0cc22fa322c9af4fcde0fd8801be08e10b2771d16935c08",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ17_sat_csp",
+  "optional": [],
+  "organ": "Organ17_SAT_CSP",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "sat_csp_solver",
+    "total_order_constraints",
+    "unsat_detection"
+  ],
+  "version": "84.0.0"
+}

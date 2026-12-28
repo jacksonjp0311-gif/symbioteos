@@ -1,0 +1,35 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "symbolic_calculus",
+    "linear_algebra",
+    "series_expansion"
+  ],
+  "class_name": "Organ79MathAnalysis",
+  "cluster": "formal",
+  "description": "Exact SymPy calculus, series expansion, matrix determinant, and analytic identity lab.",
+  "engine_attr": "organ79_math",
+  "id": 79,
+  "manifest_sha256": "237b19c8550b919b22bb6f305e1c30cc657c37d91f1df64fa73dd59606c00926",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ79_math_analysis",
+  "optional": [],
+  "organ": "Organ79_MathAnalysis",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "derivative",
+    "integral",
+    "taylor",
+    "series",
+    "trigonometric",
+    "matrix",
+    "determinant",
+    "symbolic",
+    "analytic",
+    "calculus"
+  ],
+  "version": "84.0.0"
+}

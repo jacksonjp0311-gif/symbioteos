@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "83.0.0"
-description = "SymbioteOS v83.0: 108-Organ Tri-Species Cognitive OS (Zero-Freeze Silicon Runtime, Organ 108 Simplicial Betti/Hodge Self-Topology, Photonic Apex 8K u+v Engine with Osher-Rudin Phase Steepening, Hodge-Helmholtz Deconfliction & 10-Gate Z3 Fortress)."
+version = "84.0.0"
+description = "SymbioteOS v84.0: 108-Organ Tri-Species Cognitive OS (Zero-Trust Organ Registry, llama-server Auto-Recovery Watchdog, Zero-Freeze Silicon Runtime, Organ 108 Simplicial Betti/Hodge Self-Topology, Photonic Apex 8K u+v Engine & 10-Gate Z3 Fortress)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

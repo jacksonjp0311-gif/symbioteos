@@ -1,0 +1,35 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "spectral_fft",
+    "control_stability",
+    "nonlinear_chaos"
+  ],
+  "class_name": "Organ83SignalsControl",
+  "cluster": "physics",
+  "description": "FFT power spectra, Bode/Kalman stability, and Lorenz Lyapunov chaos analysis.",
+  "engine_attr": "organ83_signals",
+  "id": 83,
+  "manifest_sha256": "d512885cac335bde35c4dee7f649aa450c73270d8d601031bd6f3e644833ea7a",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ83_signals_control",
+  "optional": [],
+  "organ": "Organ83_SignalsControl",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "fft",
+    "spectrum",
+    "bode",
+    "kalman",
+    "control",
+    "lyapunov",
+    "lorenz",
+    "chaos",
+    "oscillation",
+    "frequency"
+  ],
+  "version": "84.0.0"
+}

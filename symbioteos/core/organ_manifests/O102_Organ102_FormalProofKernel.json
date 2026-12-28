@@ -1,0 +1,40 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "z3_smt_proof",
+    "security_invariants",
+    "modular_proofs"
+  ],
+  "class_name": "Organ102FormalProofKernel",
+  "cluster": "formal",
+  "description": "Z3 SMT theorem prover for 10 sleep invariants, cavity/Paul/Eigen laws, and SHA-256 certificates.",
+  "engine_attr": "organ102_formal",
+  "id": 102,
+  "manifest_sha256": "6eea38e2b73cf83f864b6a950481414a0c42491960042b6dfa46851bfd9ea0f8",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ102_formal_proof_kernel",
+  "optional": [],
+  "organ": "Organ102_FormalProofKernel",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "prove",
+    "proof",
+    "theorem",
+    "z3",
+    "smt",
+    "inequality",
+    "congruence",
+    "modular",
+    "invariant",
+    "counterexample",
+    "impossibility",
+    "formal",
+    "unsat",
+    "always even",
+    "never exceeds"
+  ],
+  "version": "84.0.0"
+}

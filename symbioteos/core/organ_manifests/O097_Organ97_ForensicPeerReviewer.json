@@ -1,0 +1,37 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "preprint_audit",
+    "grim_granularity",
+    "physics_forensics"
+  ],
+  "class_name": "Organ97ForensicPeerReviewer",
+  "cluster": "forensics",
+  "description": "Hostile scientific preprint auditor unifying Organ 73 IUPAC mass, Wien, cavity, Paul, and GRIM checks.",
+  "engine_attr": "organ97_forensic",
+  "id": 97,
+  "manifest_sha256": "e935841886d3d55428f4979846d5df29fc8e17d80eceb56287b803a502a2d631",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ97_forensic_auditor",
+  "optional": [],
+  "organ": "Organ97_ForensicPeerReviewer",
+  "requires": [
+    "Organ73_ChemLab"
+  ],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "preprint",
+    "expose",
+    "flaw",
+    "peer review",
+    "audit claim",
+    "fabricated",
+    "grim",
+    "impossible",
+    "reports trapping",
+    "claims they confined"
+  ],
+  "version": "84.0.0"
+}

@@ -58,9 +58,12 @@ class SymbioteEngineHostAdapter:
         if q4 is None:
             return True
         try:
-            q4.stop()
-            q4.available = False
-            q4.status_detail = "Hibernated for Organ 69 Cinema 64 GB Lease"
+            if hasattr(q4, "suspend"):
+                q4.suspend("Hibernated for Organ 69 Cinema 64 GB Lease")
+            else:
+                q4.stop()
+                q4.available = False
+                q4.status_detail = "Hibernated for Organ 69 Cinema 64 GB Lease"
             return True
         except Exception:
             return False
@@ -70,6 +73,8 @@ class SymbioteEngineHostAdapter:
         if q4 is None:
             return True
         try:
+            if hasattr(q4, "resume"):
+                return bool(q4.resume())
             return bool(q4.start())
         except Exception:
             return False

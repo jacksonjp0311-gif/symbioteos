@@ -1,0 +1,41 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "gillespie_ssa",
+    "turing_morphogenesis",
+    "eigen_error_threshold",
+    "price_equation"
+  ],
+  "class_name": "Organ107LivingOrganismLab",
+  "cluster": "bio",
+  "description": "Gillespie SSA stochastic gene circuits, Gray-Scott Turing PDE, Eigen threshold, Moran/Price, and Kleiber scaling.",
+  "engine_attr": "organ107_organism",
+  "id": 107,
+  "manifest_sha256": "a0fb871207350aaec81a02ec77082d55f3a8d19e0fa7a6a9ed3cab8a865e4dea",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ107_organism_systems_lab",
+  "optional": [
+    "Organ102_FormalProofKernel"
+  ],
+  "organ": "Organ107_LivingOrganismLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "gillespie",
+    "ssa",
+    "fano factor",
+    "turing morphogenesis",
+    "gray-scott",
+    "reaction-diffusion",
+    "error threshold",
+    "quasispecies",
+    "moran fixation",
+    "price equation",
+    "kleiber",
+    "organ 107",
+    "organ107"
+  ],
+  "version": "84.0.0"
+}

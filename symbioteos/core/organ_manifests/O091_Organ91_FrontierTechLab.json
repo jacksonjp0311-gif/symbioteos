@@ -1,0 +1,34 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "fusion_lawson",
+    "surface_code_qec",
+    "silicon_photonics"
+  ],
+  "class_name": "Organ91FrontierTechLab",
+  "cluster": "materials",
+  "description": "Bosch-Hale D-T fusion Lawson triple product, surface-code QEC, microrings, and cortical BCI.",
+  "engine_attr": "organ91_frontier",
+  "id": 91,
+  "manifest_sha256": "fb91f68b3cb55dff7270bf94abd535ea488c7c31be7380316316c0f6cc7454f3",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ91_frontier_tech",
+  "optional": [],
+  "organ": "Organ91_FrontierTechLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "fusion",
+    "lawson",
+    "transmon",
+    "surface code",
+    "qec",
+    "microring",
+    "metamaterial",
+    "bci",
+    "tokamak"
+  ],
+  "version": "84.0.0"
+}

@@ -1,0 +1,31 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "structural_analogy",
+    "cross_domain_transfer",
+    "breakdown_boundaries"
+  ],
+  "class_name": "Organ101AnalogicalIsomorphism",
+  "cluster": "discovery",
+  "description": "Cross-domain mathematical isomorphism mapping with explicit physical breakdown limits.",
+  "engine_attr": "organ101_analogy",
+  "id": 101,
+  "manifest_sha256": "2c76ea386c6cc4f4ae92f7231ec6ce0a895e9b1912b76a0d54a0b1ddb59cd29f",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ101_analogical_isomorphism",
+  "optional": [],
+  "organ": "Organ101_AnalogicalIsomorphism",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "analogy",
+    "analogical",
+    "isomorphism",
+    "structural bridge",
+    "transfer hypothesis",
+    "connect two fields"
+  ],
+  "version": "84.0.0"
+}

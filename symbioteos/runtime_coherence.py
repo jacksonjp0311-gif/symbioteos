@@ -1,19 +1,48 @@
-"""SymbioteOS v81.0-v83.0 Runtime Coherence, Self-Topology & Exclusive-GPU Idle Reaper Mixin."""
+"""SymbioteOS v81.0-v84.0 Runtime Coherence, Zero-Trust Organ Registry, Self-Topology & GPU Watchdog Mixin."""
 from __future__ import annotations
 
 import threading
 import time
 from typing import Any
 
+from symbioteos.core.organ_registry import OrganRegistry
+
 
 class RuntimeCoherenceMixin:
     """
     Keeps server.py strictly modular (< 800 lines) while providing:
+      - Zero-Trust Data-Driven OrganRegistry boot & live instance binding
       - Boot-time single-source-of-truth config & Mamba layer coherence assertions
       - Live Organ 108 Simplicial Betti/Hodge self-topology audit over Organ 103
+      - llama-server crash/OOM auto-recovery watchdog (Cinema lease aware)
       - Exclusive-GPU Idle Worker Reaper (auto-parks idle Qwen3VL & sd-server workers)
       - Non-blocking Slot-1 warm keepalive on AC (prevents WDDM idle page-out stalls)
     """
+
+    def init_organ_registry(self) -> dict[str, Any]:
+        """Boot Zero-Trust OrganRegistry, validate SHA-256 manifests & DAG acyclicity, and bind live organs."""
+        reg = OrganRegistry()
+        snap = reg.boot(engine=self)
+        self.organ_registry = reg
+        return snap
+
+    def watchdog_check_llama_server(self) -> dict[str, Any]:
+        """Run one llama-server health/crash watchdog check and log a Merkle hop on auto-recovery."""
+        q4 = getattr(self, "qwen4", None)
+        if q4 is None or not hasattr(q4, "ensure_alive_or_recover"):
+            return {"ok": True, "action": "unavailable"}
+        res = q4.ensure_alive_or_recover()
+        if res.get("action") == "recovered" and hasattr(self, "_record_dag_hop"):
+            try:
+                self._record_dag_hop(
+                    "Qwen4_GPUWatchdog",
+                    f"recover:{res.get('reason', 'crash')}",
+                    f"RECOVERED_TOTAL:{res.get('recoveries_total', 1)}",
+                    kind="WATCHDOG",
+                )
+            except Exception:
+                pass
+        return res
 
     def run_boot_coherence_check(self) -> dict[str, Any]:
         """Single-Source-of-Truth Boot Config Coherence Assertion (0.0 MB GPU VRAM)."""
@@ -31,7 +60,13 @@ class RuntimeCoherenceMixin:
         receptor_count = len(getattr(getattr(self, "organ103_bionet", None), "organ_names", []) or [])
         if receptor_count < 30:
             warnings.append(f"bionet_receptors_low(count={receptor_count})")
+        reg = getattr(self, "organ_registry", None)
+        reg_snap = reg.snapshot() if reg is not None else {"ok": False, "total_manifests": 0, "bound_instances": 0, "cycles_detected": [], "load_errors": ["not_initialized"], "registry_sha256": ""}
+        if not reg_snap.get("ok"):
+            warnings.append(f"organ_registry_unhealthy(errors={len(reg_snap.get('load_errors') or [])}, cycles={len(reg_snap.get('cycles_detected') or [])})")
         topo = self.audit_organ_topology()
+        q4 = getattr(self, "qwen4", None)
+        wd_snap = q4.watchdog_snapshot() if (q4 is not None and hasattr(q4, "watchdog_snapshot")) else {}
         return {
             "ok": len(warnings) == 0,
             "version": __version__,
@@ -41,6 +76,15 @@ class RuntimeCoherenceMixin:
             "mamba_anchor_layer": anchor,
             "mri_depth_matched": bool(0 < anchor < m_layers),
             "bionet_receptors": receptor_count,
+            "organ_registry": {
+                "ok": bool(reg_snap.get("ok")),
+                "total_manifests": int(reg_snap.get("total_manifests", 0)),
+                "bound_instances": int(reg_snap.get("bound_instances", 0)),
+                "readonly_reflex_count": int(reg_snap.get("readonly_reflex_count", 0)),
+                "cycles_detected": list(reg_snap.get("cycles_detected") or []),
+                "registry_sha256": str(reg_snap.get("registry_sha256", "")),
+            },
+            "llama_watchdog": wd_snap,
             "ecosystem_topology": topo,
             "warnings": warnings,
             "checked_at": round(time.time(), 2),
@@ -98,6 +142,10 @@ class RuntimeCoherenceMixin:
         def _loop() -> None:
             last_keepalive = time.monotonic()
             while not self._idle_reaper_stop.wait(60.0):
+                try:
+                    self.watchdog_check_llama_server()
+                except Exception:
+                    pass
                 try:
                     self.park_idle_gpu_workers_once()
                 except Exception:

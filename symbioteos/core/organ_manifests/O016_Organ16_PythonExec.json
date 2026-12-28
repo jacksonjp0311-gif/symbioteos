@@ -1,0 +1,43 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "python_sandbox",
+    "symbolic_cas",
+    "numerical_computation"
+  ],
+  "class_name": "SandboxedPythonExecCoprocessor",
+  "cluster": "formal",
+  "description": "4-layer AST-audited Python CAS sandbox (SymPy, mpmath, SciPy, NumPy, Z3, 0 MB VRAM).",
+  "engine_attr": "org16",
+  "id": 16,
+  "manifest_sha256": "64188fe237e14357b9fc5d1bdca70f0aa2571d607053d4b5eee39f3fa4416710",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.ncpu_coprocessor",
+  "optional": [],
+  "organ": "Organ16_PythonExec",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "zeta",
+    "riemann",
+    "gue",
+    "eigenvalue",
+    "collatz",
+    "compute",
+    "calculate",
+    "numerical",
+    "simulate",
+    "integral",
+    "prime",
+    "distribution",
+    "spacing",
+    "algorithm",
+    "python",
+    "diosi",
+    "penrose",
+    "collapse timescale"
+  ],
+  "version": "84.0.0"
+}

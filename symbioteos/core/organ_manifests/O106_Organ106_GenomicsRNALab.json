@@ -1,0 +1,41 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "rna_zuker_mfe",
+    "mccaskill_partition",
+    "sheaf_rigidity",
+    "crispr_offtarget"
+  ],
+  "class_name": "Organ106GenomicsRNALab",
+  "cluster": "bio",
+  "description": "Zuker-Turner MFE RNA folding, McCaskill partition function, Persistent Sheaf rigidity, and Grantham/CRISPR audit.",
+  "engine_attr": "organ106_genomics",
+  "id": 106,
+  "manifest_sha256": "701e25b53991c41fd269010e752ee69ee4677139e82f3e100a0d37afcd51a82d",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ106_genomics_rna_lab",
+  "optional": [],
+  "organ": "Organ106_GenomicsRNALab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "rna fold",
+    "secondary structure",
+    "zuker",
+    "mccaskill",
+    "mfe",
+    "missense",
+    "nonsense",
+    "frameshift",
+    "grantham",
+    "cpg",
+    "off-target",
+    "offtarget",
+    "pegrna",
+    "organ 106",
+    "organ106"
+  ],
+  "version": "84.0.0"
+}

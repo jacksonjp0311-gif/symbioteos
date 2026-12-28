@@ -1,0 +1,35 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "hypothesis_testing",
+    "fdr_control",
+    "bootstrap_ci"
+  ],
+  "class_name": "Organ80StatsLab",
+  "cluster": "formal",
+  "description": "Welch t-test, ANOVA, chi-square, Benjamini-Hochberg FDR, power analysis, and bootstrap lab.",
+  "engine_attr": "organ80_stats",
+  "id": 80,
+  "manifest_sha256": "c2a514ba6e31f88320377bbfe0cae918fa61296b47908ae0c8862f77e7fba7f8",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ80_stats_lab",
+  "optional": [],
+  "organ": "Organ80_StatsLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "statistics",
+    "p-value",
+    "anova",
+    "chi-square",
+    "bootstrap",
+    "permutation",
+    "confidence interval",
+    "regression",
+    "statistical power",
+    "poisson"
+  ],
+  "version": "84.0.0"
+}

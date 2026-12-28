@@ -1,0 +1,34 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "motif_mining",
+    "triadic_circuits",
+    "procedural_crystallization"
+  ],
+  "class_name": "Organ105ProceduralMotifCrystallizer",
+  "cluster": "bionet",
+  "description": "Replay-verified SHA-256 read-only triadic organ circuit miner and crystallizer.",
+  "engine_attr": "organ105_motifs",
+  "id": 105,
+  "manifest_sha256": "e477207316e01d21f5db2c38053ff699ba7a9332e176522b0f06943ea50c851b",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ105_motif_crystallizer",
+  "optional": [
+    "Organ103_BioNetwork"
+  ],
+  "organ": "Organ105_MotifCrystallizer",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "motif",
+    "crystallize",
+    "organ 105",
+    "organ105",
+    "procedural circuit",
+    "triadic motif",
+    "workflow crystallization"
+  ],
+  "version": "84.0.0"
+}

@@ -1,0 +1,37 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "causal_inference",
+    "simpson_adjustment",
+    "bayesian_update",
+    "convex_opt"
+  ],
+  "class_name": "Organ77CausalStrategy",
+  "cluster": "formal",
+  "description": "Pearl do-calculus/backdoor adjustment, Simpson paradox audit, Bayesian updating, and CVXPY.",
+  "engine_attr": "organ77_causal",
+  "id": 77,
+  "manifest_sha256": "3c11827fbb7ddad1565aec53232c4c94987d4535a5c7bb25d0d61043ed1197a9",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ77_causal_strategy",
+  "optional": [],
+  "organ": "Organ77_CausalStrategy",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "causal",
+    "do-calculus",
+    "confounder",
+    "simpson",
+    "paradox",
+    "nash",
+    "game theory",
+    "bayesian",
+    "posterior",
+    "optimization",
+    "strategy"
+  ],
+  "version": "84.0.0"
+}

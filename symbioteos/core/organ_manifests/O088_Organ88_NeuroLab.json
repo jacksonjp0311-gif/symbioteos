@@ -1,0 +1,36 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "hodgkin_huxley",
+    "kuramoto_synchrony",
+    "connectome_laplacian"
+  ],
+  "class_name": "Organ88NeuroLab",
+  "cluster": "bio",
+  "description": "Hodgkin-Huxley spiking neurons, Nernst/GHK, STDP, Hopfield, and Kuramoto synchrony lab.",
+  "engine_attr": "organ88_neuro",
+  "id": 88,
+  "manifest_sha256": "f58a45e0410c48a01ba336662bf18df5a73c9b97a467fb083d82fb2634d083bf",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ88_neuro_lab",
+  "optional": [],
+  "organ": "Organ88_NeuroLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "neuron",
+    "hodgkin",
+    "synapse",
+    "stdp",
+    "hopfield",
+    "kuramoto",
+    "connectome",
+    "brain",
+    "cortical",
+    "spike",
+    "neural network"
+  ],
+  "version": "84.0.0"
+}

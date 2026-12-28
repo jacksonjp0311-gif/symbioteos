@@ -1,0 +1,39 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "superconductivity_bcs",
+    "band_structure",
+    "mechanical_stress"
+  ],
+  "class_name": "Organ86MaterialsLab",
+  "cluster": "materials",
+  "description": "BCS/Migdal-Eliashberg Tc bounds, graphene Dirac tight-binding, and von Mises stress lab.",
+  "engine_attr": "organ86_materials",
+  "id": 86,
+  "manifest_sha256": "2c127df16f20343d8f835c78fe2ae31337dbc4d0bbbc72a999b3c58eecccd2fb",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ86_materials_lab",
+  "optional": [],
+  "organ": "Organ86_MaterialsLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "superconduct",
+    "bcs",
+    "phonon",
+    "bandgap",
+    "graphene",
+    "dirac",
+    "band structure",
+    "crystal",
+    "lattice",
+    "hydride",
+    "lk-99",
+    "migdal",
+    "eliashberg",
+    "yield stress"
+  ],
+  "version": "84.0.0"
+}

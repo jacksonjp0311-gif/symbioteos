@@ -1,0 +1,41 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "quantum_circuits",
+    "bell_chsh",
+    "lindblad_decoherence",
+    "schrodinger_1d"
+  ],
+  "class_name": "Organ75QuantumLab",
+  "cluster": "quantum",
+  "description": "QuTiP Bell/CHSH, Lindblad decoherence, transverse Ising, and 1D Schrodinger barrier lab.",
+  "engine_attr": "organ75_quantum",
+  "id": 75,
+  "manifest_sha256": "52c06e29e3e24c678af0a15a4b8df582f875c8e254fe80cd4d3828dcc185f740",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ75_quantum_lab",
+  "optional": [],
+  "organ": "Organ75_QuantumLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "quantum",
+    "qubit",
+    "bell",
+    "chsh",
+    "entanglement",
+    "lindblad",
+    "decoherence",
+    "ising",
+    "schrodinger",
+    "tunneling",
+    "wavefunction",
+    "hilbert",
+    "superposition",
+    "coherence",
+    "gravity quantum"
+  ],
+  "version": "84.0.0"
+}

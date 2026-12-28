@@ -1,23 +1,18 @@
 #!/usr/bin/env python3
 """
-SymbioteOS v3.0 Safe-GPU Flagship Workstation (`http://127.0.0.1:8789`)
-=======================================================================
-HARDWARE-SAFE SINGLE-GPU-OWNER ARCHITECTURE (Zero Vulkan/ROCm Driver Contention!):
-  - GPU OWNER (100% Exclusive): `Qwen4-35B-A3B` (55.5B total, 3B active MoE) via
-    native C++ `llama-server.exe` (`~35-45 tok/s` streaming, `-c 4096 -np 1`, exact
-    proven flags from Papers V..XII!).
-  - PYTHON / PYTORCH LOCKED STRICTLY TO CPU (`torch.device("cpu")`, zero GPU allocs!):
-      * `ncpu_law18_mpu_15slot_55b_v2.pt` (`2.2 MB`, probes live `Qwen4-55.5B` `/embedding`)
-      * `Mamba-130M` (Pure SSM, `~0.5 GB` RAM, runs in ~30 ms on CPU!) + 10-slot MPU
-        for REAL Transformer (`55.5B`) <-> SSM (`130M`) cross-species telemetry!
-      * Organ 16 (Sandboxed Python Execution)
-      * Organ 17 (Exact SAT/CSP & UNSAT Contradiction Solver)
-      * Organ 18 (Functional Metacognitive Self-Awareness & Honest Abstention)
-      * Organ 19 (AI-Synthesized Directed Graph Dijkstra)
-      * Organ 20 (AI-Synthesized 3D SE(3) Rigid-Body Kinematics)
-      * Working Memory DAG (Live Merkle SHA-256 chain) & Live Qwen4 Organ Genesis!
-
-Never mixes PyTorch ROCm/HIP GPU allocations with `llama-server.exe`!
+SymbioteOS v84.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
+===================================================================
+HARDWARE-SAFE SINGLE-GPU-OWNER ARCHITECTURE (Zero Vulkan/ROCm Driver Contention):
+  - GPU OWNER (100% Exclusive): `Qwen4-35B-A3B` (35B total, 3B active MoE) via
+    native C++ `llama-server.exe` (`-c 32768 -np 2 --kv-unified -ctk q8_0 -ctv q8_0
+    -t 8 -tb 8 -ub 256`, CCD1 pinned, crash/OOM auto-recovery watchdog).
+  - PYTHON / PYTORCH LOCKED STRICTLY TO CPU (`0.0 MB` extra GPU VRAM):
+      * `Mamba-370M` (48L Pure SSM, L46 anchor, AVX-512 BF16, 4 threads default)
+      * Zero-Trust `OrganRegistry` (43 SHA-256 JSON manifests, DAG cycle validation)
+      * 108 Organs: Organ 16 CAS, Organ 69 Photonic 8K, Organ 102 Z3 Prover,
+        Organ 103 Bio-Net, Organ 104 Cybernetic Spine, Organ 106-108 Bio/Math Labs
+      * Working Memory Merkle DAG, Conformal Venn-Abers & Sheaf Cohomology
+  - XDNA 2 NPU SIDECAR (`0.0 MB` GPU VRAM): 384-d Hybrid RAG, Whisper STT, 3rd Witness.
 """
 from __future__ import annotations
 
@@ -55,7 +50,7 @@ import torch.nn.functional as F
 # Optimal AVX-512 BF16 thread count on Zen 5 CPU (140x faster than fp32/16-thread: 40.7ms vs 5695ms!)
 # Note: `transformers` (~17s cold import) is intentionally lazy-imported inside the parallel CPU boot
 # worker thread so HTTP :8789 binds in < 2s and GPU llama-server boots concurrently!
-torch.set_num_threads(4)
+torch.set_num_threads(max(1, min(8, int(os.environ.get("SYMBIOTE_TORCH_THREADS", "4")))))
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
@@ -435,7 +430,7 @@ class SymbioteSafeFlagshipEngine(RuntimeCoherenceMixin, ChatOrchestratorMixin, P
         self.organ58_missions = Organ58VerifiedMissionPlanner(MEMORY_DIR / "organ58_verified_missions.json")
         self.law38_sheaf_act = Law38ActuatedSheafController(lam_temp=0.45, tension_escalate_e=0.55)
         self.outcome_calibrator = OutcomeGroundedCalibrator()
-        self.organ59_branch = Organ59CognitiveBranchPredictor(hit_cos_threshold=0.72, min_prob_admit=0.18)
+        self.organ59_branch = Organ59CognitiveBranchPredictor(hit_cos_threshold=0.58, min_prob_admit=0.15, max_branches=16)
         self.organ60_inquiry = Organ60ActiveInquiryEngine(divergence_trigger=0.25, risk_escalate_cut=1.65)
         self.organ61_auditor = Organ61DataBiasAuditor()
         self.organ62_lab = Organ62AutonomousDiscoveryLab(timeout_sec=4.5)
@@ -532,6 +527,7 @@ class SymbioteSafeFlagshipEngine(RuntimeCoherenceMixin, ChatOrchestratorMixin, P
         self.org18 = MetacognitiveSelfModelOrgan(cap)
 
         self.qwen4 = Qwen4ExclusiveGPURuntime(QWEN4_PORT)
+        self.init_organ_registry()
         self._load_genesis_library()
         self._load_persistent_memory()
         for pt in self.calibration_log[-300:]:

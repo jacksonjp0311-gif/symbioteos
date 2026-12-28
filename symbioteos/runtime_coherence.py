@@ -5,7 +5,10 @@ import threading
 import time
 from typing import Any
 
+from symbioteos.core.cognitive_epigenome import CognitiveEpigenome
 from symbioteos.core.organ_registry import OrganRegistry
+from symbioteos.core.topological_immune_memory import TopologicalImmuneMemory
+from symbioteos.runtime_paths import MEMORY_DIR
 
 
 class RuntimeCoherenceMixin:
@@ -20,10 +23,12 @@ class RuntimeCoherenceMixin:
     """
 
     def init_organ_registry(self) -> dict[str, Any]:
-        """Boot Zero-Trust OrganRegistry, validate SHA-256 manifests & DAG acyclicity, and bind live organs."""
+        """Boot Zero-Trust OrganRegistry, TopologicalImmuneMemory & CognitiveEpigenome (0.0 MB VRAM)."""
         reg = OrganRegistry()
         snap = reg.boot(engine=self)
         self.organ_registry = reg
+        self.topological_immune = TopologicalImmuneMemory(MEMORY_DIR / "topological_antibodies.json")
+        self.cognitive_epigenome = CognitiveEpigenome(MEMORY_DIR / "cognitive_epigenome.json")
         return snap
 
     def watchdog_check_llama_server(self) -> dict[str, Any]:
@@ -83,6 +88,11 @@ class RuntimeCoherenceMixin:
                 "readonly_reflex_count": int(reg_snap.get("readonly_reflex_count", 0)),
                 "cycles_detected": list(reg_snap.get("cycles_detected") or []),
                 "registry_sha256": str(reg_snap.get("registry_sha256", "")),
+            },
+            "topological_immune": self.topological_immune.snapshot() if hasattr(self, "topological_immune") else {},
+            "cognitive_epigenome": {
+                "active_preset": getattr(getattr(self, "cognitive_epigenome", None), "active_preset", "homeostatic_balanced"),
+                "evolution_epoch": int(getattr(getattr(self, "cognitive_epigenome", None), "evolution_epoch", 0)),
             },
             "llama_watchdog": wd_snap,
             "ecosystem_topology": topo,

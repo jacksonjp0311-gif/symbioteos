@@ -658,6 +658,35 @@ class ChatOrchestratorMixin:
                 )
             except Exception:
                 cyber_pre = {}
+        # v85.0 Active Topological Immune Pre-Compensation & Cognitive Epigenome Expression Mask (< 0.5 ms CPU)
+        immune_pre: dict[str, Any] = {}
+        eff_organ_gains = cyber_pre.get("organ_gains") if cyber_pre else None
+        if hasattr(self, "topological_immune"):
+            try:
+                _th1_pre = v395_pre.get("typed_h1") if isinstance(v395_pre, dict) else {}
+                _base_w = (
+                    float((_th1_pre or {}).get("species_weights", {}).get("GPU", 0.34)),
+                    float((_th1_pre or {}).get("species_weights", {}).get("CPU", 0.33)),
+                    float((_th1_pre or {}).get("species_weights", {}).get("NPU", 0.33)),
+                )
+                immune_pre = self.topological_immune.pre_turn_sense_and_compensate(
+                    bus_vec_64d=getattr(bus_frame, "unified_64d", None),
+                    sheaf_res=sheaf_res,
+                    typed_h1=_th1_pre,
+                    base_weights=_base_w,
+                    prompt_preview=user_message,
+                )
+            except Exception:
+                immune_pre = {}
+        if hasattr(self, "cognitive_epigenome"):
+            try:
+                eff_organ_gains = self.cognitive_epigenome.compute_effective_organ_gains(
+                    registry=getattr(self, "organ_registry", None),
+                    base_gains=eff_organ_gains,
+                    prearm_boosts=immune_pre.get("prearm_boosts") if immune_pre else None,
+                )
+            except Exception:
+                pass
         # Capture 384-d NPU embedding BEFORE stripping non-JSON array for Organ 103 Bio-Autonomic Receptor Binding (< 0.2 ms CPU)
         raw_npu_query_emb = npu_screen.get("npu_query_emb") if isinstance(npu_screen, dict) else None
         bio_ignition: dict[str, Any] = {}
@@ -674,7 +703,7 @@ class ChatOrchestratorMixin:
                 instinct_p_organ=float(instinct_res.get("p_needs_organ", 0.0)),
                 sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
                 kd_override=cyber_pre.get("effective_kd") if cyber_pre else None,
-                organ_gains=cyber_pre.get("organ_gains") if cyber_pre else None,
+                organ_gains=eff_organ_gains,
                 crystallized_motifs=_cryst_mots,
                 max_bound=8,
             )
@@ -799,6 +828,8 @@ class ChatOrchestratorMixin:
             "organ63_governor": gov_policy, "organ64_probe": o64_pred, "xdna2_npu": npu_screen, "organ66_critic": v395_pre, "container_probe": v395_pre.get("container_probe"),
             "organ103_bionet": bio_ignition,
             "organ104_cybernetic": {k: v for k, v in cyber_pre.items() if k != "organ_gains"} if cyber_pre else {},
+            "topological_immune_pre": immune_pre,
+            "epigenome_preset": getattr(getattr(self, "cognitive_epigenome", None), "active_preset", "homeostatic_balanced"),
             "conversational_register": register_info,
             "sr_detector": sr_snap,
             "hyperbolic": hyp_probe,
@@ -2321,6 +2352,27 @@ class ChatOrchestratorMixin:
         )
         claim_audit["citation_boundary"] = cite_boundary
         claim_audit["prose_citation_guard"] = prose_cite_guard
+        # v85.0 Self-Design Kinetic Proofreading Gate (catches substrate dim drift, miscounted DNA/RNA nt, unexecuted fold claims)
+        if hasattr(self, "topological_immune") and full_reply_draft and register_info.get("register") != "CASUAL":
+            try:
+                kin_audit = self.topological_immune.kinetic_proofread_self_design(
+                    full_reply_draft,
+                    executed_organs=executed_organs_turn,
+                )
+                claim_audit["kinetic_proofread"] = kin_audit
+                if not kin_audit.get("ok", True):
+                    self._record_dag_hop(
+                        "KineticProofreadingGate",
+                        f"catches={kin_audit.get('findings_count', 0)}",
+                        ",".join(f["kind"] for f in (kin_audit.get("findings") or [])[:3])[:84],
+                        kind="EPISTEMIC",
+                    )
+                    kf_txt = str(kin_audit.get("footnote") or "")
+                    if kf_txt:
+                        reply_acc_parts.append(kf_txt)
+                        yield ("token", {"text": kf_txt})
+            except Exception:
+                pass
         self.last_claim_audit = claim_audit
         if prose_cite_guard.get("flagged"):
             self._record_dag_hop(
@@ -2636,6 +2688,29 @@ class ChatOrchestratorMixin:
                 )
             except Exception:
                 cyber_post = {}
+        immune_post: dict[str, Any] = {}
+        if hasattr(self, "topological_immune"):
+            try:
+                _th1_post = v395_post.get("typed_h1") if isinstance(v395_post, dict) else {}
+                _sw_post = (_th1_post or {}).get("species_weights") or {}
+                _rw_post = (
+                    float(_sw_post.get("GPU", 0.34)),
+                    float(_sw_post.get("CPU", 0.33)),
+                    float(_sw_post.get("NPU", 0.33)),
+                )
+                immune_post = self.topological_immune.record_resolution(
+                    bus_vec_64d=getattr(bus_frame, "unified_64d", None),
+                    sheaf_res=sheaf_res,
+                    typed_h1=_th1_post,
+                    resolved_weights=_rw_post,
+                    rescuing_organs=list(executed_organs_turn),
+                    outcome_verified=(int(claim_audit.get("contradiction_count", 0)) == 0),
+                    domain=str(prompt_domain or "GENERAL"),
+                    prompt_preview=user_message,
+                    organ108=getattr(self, "organ108_infogame", None),
+                )
+            except Exception:
+                immune_post = {}
         if v395_post.get("modulation_addendum"):
             yield ("token", {"text": v395_post["modulation_addendum"]})
         yield ("done", {
@@ -2655,6 +2730,9 @@ class ChatOrchestratorMixin:
             "organ103_bionet": self.organ103_bionet.snapshot() if hasattr(self, "organ103_bionet") else {},
             "organ104_cybernetic": self.organ104_cybernetic.snapshot() if hasattr(self, "organ104_cybernetic") else {},
             "organ105_motifs": self.organ105_motifs.snapshot() if hasattr(self, "organ105_motifs") else {},
+            "topological_immune": self.topological_immune.snapshot() if hasattr(self, "topological_immune") else {},
+            "topological_immune_update": immune_post,
+            "cognitive_epigenome": self.cognitive_epigenome.snapshot(registry=getattr(self, "organ_registry", None)) if hasattr(self, "cognitive_epigenome") else {},
             "cybernetic_update": cyber_post,
             "bionet_plasticity": bionet_plasticity,
             "bionet_reflex_arcs": turn_reflex_arcs,

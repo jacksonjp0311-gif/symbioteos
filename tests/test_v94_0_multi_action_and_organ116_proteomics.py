@@ -172,6 +172,14 @@ def test_v94_organ116_tier2_dormant_optional_db_registry_and_hygiene(tmp_path: P
     assert st["result"]["tier2_foldseek_bridge"] == "DORMANT_OPTIONAL_DB_NOT_INSTALLED"
     srch = o116_empty.execute({"action": "foldseek_search", "query_fasta_seq": "MKTAYIAKQRQISFVK"})
     assert srch["ok"] is True and srch["result"]["status"] == "DORMANT_OPTIONAL_DB_NOT_INSTALLED"
+    # Natural-language prompt containing a raw protein sequence auto-dispatches foldseek_search alongside geometry checks!
+    nl_res = o116_empty.execute(
+        "Check local protein database status, run Kabsch RMSD/TM-score/LDDT geometry check, "
+        "and search my local PDB database via ProstT5 for MVLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHFDLS"
+    )
+    assert nl_res["ok"] is True and nl_res["result"]["tasks_run"] >= 4
+    assert any(r.get("action") == "foldseek_search" for r in nl_res["result"]["results"])
+    assert "PDB L=" not in nl_res["exact_value"]
     assert (REPO / "docs" / "FOLDSEEK_SETUP.md").is_file()
     assert (REPO / "scripts" / "setup_foldseek_local.py").is_file()
 

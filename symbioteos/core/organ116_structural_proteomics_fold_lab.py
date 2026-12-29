@@ -888,21 +888,33 @@ class Organ116StructuralProteomicsFoldLab:
                 req = {"action": "geometry_audit", "pdb_text": s}
             else:
                 low = s.lower()
-                matched: list[str] = []
+                tasks_auto: list[dict[str, Any]] = []
                 if any(k in low for k in ("ramachandran", "steric", "clash", "peptide bond", "geometry")):
-                    matched.append("geometry_audit")
+                    tasks_auto.append({"action": "geometry_audit"})
                 if any(k in low for k in ("tm-score", "tmscore", "lddt", "kabsch", "rmsd", "superpos", "align")):
-                    matched.append("align_structures")
+                    tasks_auto.append({"action": "align_structures"})
                 if any(k in low for k in ("hinge", "holonomy", "allosteric", "domain motion")):
-                    matched.append("holonomy_hinges")
+                    tasks_auto.append({"action": "holonomy_hinges"})
                 if any(k in low for k in ("pocket", "cavity", "betti", "fiedler", "rigidity", "contact complex")):
-                    matched.append("pocket_topology")
-                if any(k in low for k in ("foldseek", "3di", "prostt5", "database", "swiss-prot", "pdb search")):
-                    matched.append("foldseek_status")
-                if len(matched) >= 2:
-                    req = {"action": "batch", "tasks": [{"action": a} for a in matched]}
-                elif len(matched) == 1:
-                    req = {"action": matched[0]}
+                    tasks_auto.append({"action": "pocket_topology"})
+                if any(k in low for k in ("status", "database", "foldseek", "3di", "prostt5", "swiss-prot")):
+                    tasks_auto.append({"action": "foldseek_status"})
+                # Auto-extract raw amino-acid FASTA sequence (>= 25 aa) for live local Foldseek/ProstT5 search!
+                m_aa = re.search(r"\b([ACDEFGHIKLMNPQRSTVWY]{25,})\b", s)
+                if m_aa and any(k in low for k in ("search", "homolog", "prostt5", "foldseek", "pdb", "swiss-prot", "swissprot")):
+                    aa_seq = m_aa.group(1)
+                    # Require at least one non-ACGTU residue so DNA/RNA strings are not mistaken for proteins
+                    if set(aa_seq) - set("ACGTU"):
+                        if "swiss" in low and "pdb" not in low:
+                            tasks_auto.append({"action": "foldseek_search", "query_fasta_seq": aa_seq, "database": "swissprot", "max_hits": 5})
+                        else:
+                            tasks_auto.append({"action": "foldseek_search", "query_fasta_seq": aa_seq, "database": "pdb", "max_hits": 5})
+                            if "swiss" in low:
+                                tasks_auto.append({"action": "foldseek_search", "query_fasta_seq": aa_seq, "database": "swissprot", "max_hits": 5})
+                if len(tasks_auto) >= 2:
+                    req = {"action": "batch", "tasks": tasks_auto}
+                elif len(tasks_auto) == 1:
+                    req = tasks_auto[0]
                 else:
                     req = {"action": "foldseek_status"}
 
@@ -945,7 +957,8 @@ class Organ116StructuralProteomicsFoldLab:
                     n_res=int(req.get("n_res", 28)),
                     clash_pair=tuple(req["clash_pair"]) if req.get("clash_pair") else None,
                 )
-                exact_val = f"PDB L={data['num_residues']} | CA={data['mean_ca_step_a']} A | clashes={data['steric_clash_count']} | valid={data['physically_valid_geometry']}"
+                src_lbl = "pdb_input" if req.get("pdb_text") else ("coords" if req.get("backbone") is not None else f"synthetic_{req.get('preset', 'alpha_helix')}")
+                exact_val = f"Geom({src_lbl}, {data['num_residues']} res) | CA_step={data['mean_ca_step_a']} A | clashes={data['steric_clash_count']} | valid={data['physically_valid_geometry']}"
             elif act in ("align_structures", "align", "kabsch", "tm_score", "lddt"):
                 data = solve_align_structures(
                     coords_a=req.get("coords_a"),
@@ -982,10 +995,19 @@ class Organ116StructuralProteomicsFoldLab:
                     max_hits=int(req.get("max_hits", 10)),
                     db_dir=req.get("db_dir") or self.db_dir,
                 )
-                exact_val = f"Foldseek {data['status']} | db={data.get('database', 'none')} | hits={data.get('hits_count', 0)}"
+                top_hits = data.get("hits") or []
+                hit_str = ", ".join(
+                    f"{h['target']}(id={round(100.0 * float(h.get('seq_identity', 0.0)), 1)}%,len={h.get('aln_len')},E={h.get('evalue'):.2e},bits={h.get('bits')})"
+                    for h in top_hits[:3]
+                )
+                exact_val = (
+                    f"Foldseek {data['status']} | db={data.get('database', 'none')} | hits={data.get('hits_count', 0)}"
+                    + (f" | top=[{hit_str}]" if hit_str else "")
+                )
             else:
                 data = probe_foldseek_runtime(db_dir=req.get("db_dir") or self.db_dir)
-                exact_val = f"Organ116 Tier1={data['tier1_native_geometry']} | Tier2={data['tier2_foldseek_bridge']} | dbs={list(data['databases_detected'].keys())}"
+                db_str = ", ".join(f"{k}({v.get('size_gb', 0)}GB)" for k, v in sorted(data["databases_detected"].items()))
+                exact_val = f"Organ116 Tier1={data['tier1_native_geometry']} | Tier2={data['tier2_foldseek_bridge']} | dbs=[{db_str}]"
 
             res = _seal({
                 "ok": True,

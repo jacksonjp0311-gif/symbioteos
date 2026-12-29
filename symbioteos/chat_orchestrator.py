@@ -1555,8 +1555,9 @@ class ChatOrchestratorMixin:
         _f_holo_cur = float(_o109_last.get("f_holonomy", 0.0) or 0.0)
         _user_b_ovr_v89 = int(((self.scidash_state.snapshot().get("controls") or {}).get("max_thought_budget_override") or 0)) if hasattr(self, "scidash_state") else 0
         _pending_forced_v89 = [t for t in forced_tools_turn if t not in executed_organs_turn]
+        _sparse_base_budget = max(int(reasoning_budget), int(_pre_hop0_reasoning_budget)) if (organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED") else int(reasoning_budget)
         sparse_compute_dec = compute_sparse_reasoning_budget(
-            base_budget=int(reasoning_budget),
+            base_budget=_sparse_base_budget,
             hop0_verified=bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
             hopfield_stages=_hopfield_n,
             f_holonomy=_f_holo_cur,
@@ -1836,8 +1837,10 @@ class ChatOrchestratorMixin:
             # Option 3 Hybrid Adaptive Logprobs Gating (v36.2 + v90.0 Zero-Logprobs 12.8% Tax Skip):
             # Unthrottled on calm chat AND on Hop-0 exact-verified DFlash-2 turns where 1-alpha covers local curvature!
             sheaf_obstructed = (float(sheaf_res.get("sheaf_energy", 0.0)) >= 1.15) or (str(sheaf_res.get("verdict", "")) == "H1_OBSTRUCTION")
+            _hop0_verified_exact = bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED")
             hop_logprobs = bool(force_logprobs or wire_hijack or epistemic_badge not in ("OPEN_CHAT", "VERIFIED") or sheaf_obstructed or is_audit_query or (hop_think and (is_formal_domain or law35_ctrl.eligible)))
-            if hop_logprobs and hasattr(self, "bifurcation_radar"):
+            _radar_skipped_lp = False
+            if (hop_logprobs or (_hop0_verified_exact and is_formal_domain)) and hasattr(self, "bifurcation_radar"):
                 _skip_lp = self.bifurcation_radar.should_skip_whitebox_logprobs(
                     force_logprobs=force_logprobs,
                     wire_hijack=wire_hijack,
@@ -1846,14 +1849,15 @@ class ChatOrchestratorMixin:
                     is_audit_query=is_audit_query,
                     hop_think=hop_think,
                     dflash2_active=bool(getattr(self.qwen4, "dflash2_active", False)),
-                    hop0_verified=bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
+                    hop0_verified=_hop0_verified_exact,
                 )
                 if _skip_lp:
                     hop_logprobs = False
+                    _radar_skipped_lp = True
             if hop_i == 0:
                 last_logprobs_mode = (
                     "FULL_SECURITY_MRI" if (wire_hijack or epistemic_badge == "ABSTAIN" or force_logprobs)
-                    else ("HYBRID_THINK_HANDOFF" if (hop_logprobs and hop_think) else ("AUDIT_MRI" if hop_logprobs else "FAST_UNTHROTTLED"))
+                    else ("HYBRID_THINK_HANDOFF" if (hop_logprobs and hop_think) else ("AUDIT_MRI" if hop_logprobs else ("DFLASH2_RADAR_FAST" if _radar_skipped_lp else "FAST_UNTHROTTLED")))
                 )
             for kind, piece in self.qwen4.stream_chat(
                 cur_msgs,

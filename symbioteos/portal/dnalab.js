@@ -253,10 +253,15 @@
         state.rafId = 0;
         return;
       }
-      const dt = state.lastFrameTs ? Math.min(0.05, (ts - state.lastFrameTs) / 1000) : 0.016;
-      state.lastFrameTs = ts;
-      if (state.spin) state.angle += dt * 0.85;
-      drawHelixFrame(ts);
+      if (!document.hidden) {
+        const elapsedMs = state.lastFrameTs ? (ts - state.lastFrameTs) : 34;
+        if (elapsedMs >= 32) {
+          const dt = Math.min(0.06, elapsedMs / 1000);
+          state.lastFrameTs = ts;
+          if (state.spin) state.angle += dt * 0.85;
+          drawHelixFrame(ts);
+        }
+      }
       state.rafId = requestAnimationFrame(step);
     };
     state.rafId = requestAnimationFrame(step);

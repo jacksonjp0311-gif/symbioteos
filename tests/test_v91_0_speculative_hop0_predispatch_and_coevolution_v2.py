@@ -134,7 +134,91 @@ def test_v91_coevolution_holonomy_bundle_v2_and_release_parity():
         REPO / "symbioteos" / "qwen4_client.py",
         REPO / "symbioteos" / "dna_lab_routes.py",
         REPO / "symbioteos" / "portal" / "dnalab.js",
+        REPO / "symbioteos" / "runtime_coherence.py",
     ):
         txt = fp.read_text(encoding="utf-8")
         assert "\u2014" not in txt and "\u2013" not in txt, f"AI dash in {fp.name}"
         assert "import cortex_lab" not in txt and "from cortex_lab" not in txt
+
+
+def test_v91_idle_gpu_reaper_arbiter_wiring_and_external_contender_vitals():
+    import time
+    from symbioteos.runtime_coherence import RuntimeCoherenceMixin
+    from symbioteos.imagine_engine.arbiter import ResidentSDServer
+    from symbioteos.imagine_engine.models import ModelRegistry
+
+    # 1. ResidentSDServer parks pre-warmed-but-unused server via _started_ts fallback
+    reg = ModelRegistry()
+    srv = ResidentSDServer(reg, port=18799)
+    stopped = {"called": False}
+
+    class _FakeProc:
+        pid = 999991
+        def poll(self):
+            return None
+
+    srv._proc = _FakeProc()  # type: ignore[assignment]
+    srv.last_used_ts = 0.0
+    srv._started_ts = time.time() - 700.0
+    srv.stop = lambda: stopped.__setitem__("called", True)  # type: ignore[method-assign]
+    assert srv.maybe_park_idle(idle_ttl_s=600.0) is True
+    assert stopped["called"] is True
+
+    # 2. RuntimeCoherenceMixin.park_idle_gpu_workers_once reaps arbiter.resident & arbiter.resident_hero
+    class _FakeSrv:
+        def __init__(self, running: bool = True, park_ok: bool = True) -> None:
+            self._running = running
+            self._park_ok = park_ok
+            self.parked = False
+
+        def is_running(self) -> bool:
+            return self._running
+
+        def maybe_park_idle(self, *, idle_ttl_s: float = 600.0) -> bool:
+            if self._park_ok:
+                self.parked = True
+                return True
+            return False
+
+    class _FakeArbiter:
+        lease_state = "IDLE"
+        resident = _FakeSrv(True, True)
+        resident_hero = _FakeSrv(True, True)
+
+    class _FakeImagine:
+        arbiter = _FakeArbiter()
+        gallery = []
+
+    class _FakeStudio:
+        imagine = _FakeImagine()
+
+    class _FakeEngine(RuntimeCoherenceMixin):
+        def __init__(self) -> None:
+            self.organ63_governor = Organ63HardwareGovernor()
+            self._imagine_studio_inst = _FakeStudio()
+
+    eng = _FakeEngine()
+    # 3. Organ 63 sample_os_vitals accurately detects DUAL_HOT via im.arbiter.resident/resident_hero
+    vit = eng.organ63_governor.sample_os_vitals(engine=eng)
+    assert vit["imagine_state"] == "DUAL_HOT"
+    assert isinstance(vit["external_gpu_contenders"], list)
+    assert isinstance(vit["gpu_contention_warning"], str)
+    assert vit["gpu_vram_mb"] == 0.0
+
+    res = eng.park_idle_gpu_workers_once()
+    assert "sd_server_flux" in res["parked"]
+    assert "sd_server_hero" in res["parked"]
+    assert _FakeArbiter.resident.parked is True
+    assert _FakeArbiter.resident_hero.parked is True
+
+    # 4. UI polling & 30fps DNA Lab throttle guards present
+    app_js = (REPO / "symbioteos" / "portal" / "app.js").read_text(encoding="utf-8")
+    dna_js = (REPO / "symbioteos" / "portal" / "dnalab.js").read_text(encoding="utf-8")
+    http_py = (REPO / "symbioteos" / "http_routes.py").read_text(encoding="utf-8")
+    chat_py = (REPO / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    assert "_statusInFlight" in app_js
+    assert "gpu_contention_warning" in app_js
+    assert "elapsedMs >= 32" in dna_js
+    assert '"/api/os/vitals' in http_py or "'\"GET /api/os/vitals HTTP/'" in http_py
+    assert "DFLASH2_RADAR_FAST" in chat_py
+    assert "_sparse_base_budget" in chat_py

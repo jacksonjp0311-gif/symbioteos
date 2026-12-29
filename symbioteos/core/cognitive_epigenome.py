@@ -140,6 +140,8 @@ class CognitiveEpigenome:
             pass
 
     def _save(self) -> None:
+        if len(self.history) > 64:
+            self.history = self.history[-64:]
         if self.store_path is None:
             return
         try:

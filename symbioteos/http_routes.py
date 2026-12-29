@@ -117,7 +117,10 @@ def make_handler(engine: Any, *, session_token: str | None = None):
         session_token: str = active_token
 
         def log_message(self, fmt: str, *args: Any) -> None:
-            print(f"[HTTP] {self.address_string()} - {fmt % args}", flush=True)
+            msg = fmt % args
+            if '"GET /api/os/vitals HTTP/' in msg and ' 200 ' in msg:
+                return
+            print(f"[HTTP] {self.address_string()} - {msg}", flush=True)
 
         def _is_trusted_request(self) -> bool:
             addr = getattr(self.server, "server_address", (HOST, PORT))

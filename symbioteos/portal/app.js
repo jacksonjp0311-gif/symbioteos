@@ -889,8 +889,16 @@ function syncAllTabs(d) {
   }
 }
 
-async function fetchStatus() {
+let _statusInFlight = false;
+let _lastStatusFetchMs = 0;
+async function fetchStatus(force = false) {
+  const now = Date.now();
+  if (_statusInFlight) return;
+  if (!force && (now - _lastStatusFetchMs) < 2000) return;
+  _statusInFlight = true;
+  _lastStatusFetchMs = now;
   try { const r = await fetch('/api/status'); syncAllTabs(await r.json()); } catch (_) {}
+  finally { _statusInFlight = false; }
 }
 
 /* ---------- Persistent Sessions & Semantic Memory ---------- */
@@ -4863,6 +4871,7 @@ function setHumanAttentionState(nextState) {
 })();
 
 let _osVitalsTimer = null;
+let _osVitalsInFlight = false;
 let _lastWindowActiveMs = Date.now();
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
@@ -4881,17 +4890,28 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 async function pollOsVitalsOnce() {
-  if (document.hidden) return;
+  if (document.hidden || _osVitalsInFlight) return;
+  if (isStreaming) {
+    scheduleNextOsVitals(8000);
+    return;
+  }
+  _osVitalsInFlight = true;
   try {
     const r = await fetch('/api/os/vitals', { cache: 'no-store' });
-    if (!r.ok) return;
+    if (!r.ok) { scheduleNextOsVitals(10000); return; }
     const v = await r.json();
-    if (!v || !v.ok) return;
+    if (!v || !v.ok) { scheduleNextOsVitals(10000); return; }
     if (window.OrganismEventBus) window.OrganismEventBus.emit('bio:os_vitals', v);
     const deck = document.getElementById('siliconDeckRail');
+    const warnTxt = String(v.gpu_contention_warning || '');
     if (deck) {
       const bat = v.battery_pct != null ? ` · Bat ${v.battery_pct}%` : '';
-      deck.title = `Host OS Vitals: CPU ${v.cpu_pct}% · RAM ${v.ram_used_pct}% (${v.ram_free_gb} GB free) · Qwen4 ${Math.round(v.llama_rss_mb || 0)} MB · Imagine ${v.imagine_state}${bat} · Click for Pulse HUD`;
+      const warnSuffix = warnTxt ? ` · WARN: ${warnTxt}` : '';
+      deck.title = `Host OS Vitals: CPU ${v.cpu_pct}% · RAM ${v.ram_used_pct}% (${v.ram_free_gb} GB free) · Qwen4 ${Math.round(v.llama_rss_mb || 0)} MB · Imagine ${v.imagine_state}${bat}${warnSuffix} · Click for Pulse HUD`;
+      deck.style.borderColor = warnTxt ? 'rgba(245, 158, 11, 0.72)' : '';
+    }
+    if (warnTxt && typeof microStatus !== 'undefined' && microStatus && !isStreaming) {
+      microStatus.textContent = `GPU shared: ${warnTxt}`;
     }
     const gDot = document.getElementById('siGpuDot');
     const cDot = document.getElementById('siCpuDot');
@@ -4899,16 +4919,19 @@ async function pollOsVitalsOnce() {
     if (gDot) gDot.classList.toggle('on', Boolean(v.gpu_qwen_alive));
     if (cDot) cDot.classList.toggle('on', Boolean(v.cpu_mamba_alive));
     if (nDot) nDot.classList.toggle('on', Boolean(v.npu_ready));
-    const nextMs = v.active_profile === 'BATTERY_ECO' ? 5000 : 2500;
+    const srvPoll = Number(v.ui_poll_ms) || 8000;
+    const nextMs = v.active_profile === 'BATTERY_ECO' ? Math.max(10000, srvPoll) : Math.max(5000, srvPoll);
     scheduleNextOsVitals(nextMs);
   } catch (_) {
-    scheduleNextOsVitals(5000);
+    scheduleNextOsVitals(10000);
+  } finally {
+    _osVitalsInFlight = false;
   }
 }
 function scheduleNextOsVitals(delayMs) {
   if (_osVitalsTimer) { clearTimeout(_osVitalsTimer); _osVitalsTimer = null; }
   if (document.hidden) return;
-  _osVitalsTimer = setTimeout(pollOsVitalsOnce, Math.max(1500, Number(delayMs) || 2500));
+  _osVitalsTimer = setTimeout(pollOsVitalsOnce, Math.max(4000, Number(delayMs) || 8000));
 }
 
 /* ---------- Organ 97 Hostile Forensic Peer Reviewer (v64.0) ---------- */

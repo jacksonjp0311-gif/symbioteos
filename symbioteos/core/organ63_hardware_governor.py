@@ -389,6 +389,8 @@ class Organ63HardwareGovernor:
         self._last_snap: dict[str, Any] = {}
         self._vitals_cache: dict[str, Any] = {}
         self._vitals_cache_ts: float = 0.0
+        self._contenders_cache: list[dict[str, Any]] = []
+        self._contenders_cache_ts: float = 0.0
         self._boot_ts: float = time.time()
         self._last_cpu_times: Any = None
         self._last_cpu_ts: float = 0.0
@@ -509,6 +511,56 @@ class Organ63HardwareGovernor:
                 a_v = max(0.0, min(1.0, float(spec_alpha)))
                 (self._ac_spec_alpha if is_ac else self._dc_spec_alpha).append(a_v)
         return self.sample(force_plan=False)
+
+    def _detect_external_gpu_contenders(self, engine: Any = None) -> list[dict[str, Any]]:
+        """Zero-VRAM process check for external GPU workers (e.g. sd-cli video renders) competing with Qwen4."""
+        if psutil is None:
+            return []
+        now = time.time()
+        with self._lock:
+            if (now - self._contenders_cache_ts) < 4.0:
+                return list(self._contenders_cache)
+        owned_pids: set[int] = {os.getpid()}
+        if engine is not None:
+            for proc_obj in (
+                getattr(getattr(engine, "qwen4", None), "proc", None),
+                getattr(getattr(engine, "organ70_sight", None), "_proc", None),
+            ):
+                p_id = getattr(proc_obj, "pid", None)
+                if p_id:
+                    owned_pids.add(int(p_id))
+            ist = getattr(engine, "_imagine_studio_inst", None)
+            im = getattr(ist, "imagine", None) if ist is not None else None
+            arb = getattr(im, "arbiter", None) if im is not None else None
+            if arb is not None:
+                for sub_obj in (
+                    getattr(getattr(arb, "resident", None), "_proc", None),
+                    getattr(getattr(arb, "resident_hero", None), "_proc", None),
+                    getattr(arb, "_active_proc", None),
+                ):
+                    p_id = getattr(sub_obj, "pid", None)
+                    if p_id:
+                        owned_pids.add(int(p_id))
+        watch_names = {"sd-cli.exe", "sd-server.exe", "llama-server.exe", "ollama_llama_server.exe", "comfyui.exe"}
+        found: list[dict[str, Any]] = []
+        try:
+            for pr in psutil.process_iter(["pid", "name", "memory_info"]):
+                try:
+                    pid = int(pr.info.get("pid") or 0)
+                    name = str(pr.info.get("name") or "")
+                    if pid in owned_pids or name.lower() not in watch_names:
+                        continue
+                    mi = pr.info.get("memory_info")
+                    rss_mb = round(float(getattr(mi, "rss", 0) or 0) / (1024 ** 2), 1)
+                    found.append({"pid": pid, "name": name, "rss_mb": rss_mb})
+                except Exception:
+                    continue
+        except Exception:
+            pass
+        with self._lock:
+            self._contenders_cache = list(found)
+            self._contenders_cache_ts = now
+        return found
 
     def sample(
         self,
@@ -783,8 +835,12 @@ class Organ63HardwareGovernor:
                     imagine_gallery_count = len(getattr(im, "gallery", []) or [])
                     arb = getattr(im, "arbiter", None)
                     lease = str(getattr(arb, "lease_state", "IDLE") or "IDLE").upper()
-                    s_flux = getattr(im, "_hot_server_flux", None)
-                    s_hero = getattr(im, "_hot_server_hero", None)
+                    s_flux = getattr(arb, "resident", None) if arb is not None else None
+                    s_hero = getattr(arb, "resident_hero", None) if arb is not None else None
+                    if s_flux is None:
+                        s_flux = getattr(im, "_hot_server_flux", None)
+                    if s_hero is None:
+                        s_hero = getattr(im, "_hot_server_hero", None)
                     flux_up = bool(s_flux is not None and hasattr(s_flux, "is_running") and s_flux.is_running())
                     hero_up = bool(s_hero is not None and hasattr(s_hero, "is_running") and s_hero.is_running())
                     if lease not in ("IDLE", "NONE", ""):
@@ -802,6 +858,12 @@ class Organ63HardwareGovernor:
             except Exception:
                 pass
 
+        ext_contenders = self._detect_external_gpu_contenders(engine=engine)
+        gpu_warn = ""
+        if ext_contenders:
+            names = ", ".join(f"{c['name']} (PID {c['pid']})" for c in ext_contenders[:3])
+            gpu_warn = f"External GPU workload active: {names} (sharing Radeon 8060S with Qwen4)"
+
         vitals = {
             "ok": True,
             "ts": round(now, 2),
@@ -818,7 +880,7 @@ class Organ63HardwareGovernor:
             "active_profile": str(gov.get("active_profile", "AC_TURBO")),
             "power_plan": str(gov.get("power_plan", "Unknown")),
             "watchdog_alert": bool(gov.get("watchdog_alert", False)),
-            "ui_poll_ms": int(gov.get("ui_poll_ms", 2500) or 2500),
+            "ui_poll_ms": int(gov.get("ui_poll_ms", 8000) or 8000),
             "gpu_qwen_alive": gpu_qwen_alive,
             "cpu_mamba_alive": cpu_mamba_alive,
             "npu_ready": npu_ready,
@@ -826,6 +888,8 @@ class Organ63HardwareGovernor:
             "imagine_state": imagine_state,
             "imagine_gallery_count": imagine_gallery_count,
             "dag_hops": dag_hops,
+            "external_gpu_contenders": ext_contenders,
+            "gpu_contention_warning": gpu_warn,
             "gpu_vram_mb": 0.0,
         }
         with self._lock:

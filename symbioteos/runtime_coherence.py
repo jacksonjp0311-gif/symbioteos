@@ -146,8 +146,12 @@ class RuntimeCoherenceMixin:
         ist = getattr(self, "_imagine_studio_inst", None)
         im = getattr(ist, "imagine", None) if ist is not None else None
         if im is not None:
-            for attr, lbl in (("_hot_server_flux", "sd_server_flux"), ("_hot_server_hero", "sd_server_hero")):
-                srv = getattr(im, attr, None)
+            arb = getattr(im, "arbiter", None)
+            candidates = (
+                (getattr(arb, "resident", None) or getattr(im, "_hot_server_flux", None), "sd_server_flux"),
+                (getattr(arb, "resident_hero", None) or getattr(im, "_hot_server_hero", None), "sd_server_hero"),
+            )
+            for srv, lbl in candidates:
                 if srv is not None and hasattr(srv, "maybe_park_idle"):
                     try:
                         if srv.maybe_park_idle(idle_ttl_s=ttl_s):

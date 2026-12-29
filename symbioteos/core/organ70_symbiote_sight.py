@@ -318,7 +318,6 @@ class Organ70SymbioteSight:
             return False
 
     @staticmethod
-    @staticmethod
     def _is_garbled_vlm_output(txt: str) -> bool:
         """Detect KV/context-overflow token collapse such as 'mie???????????????'."""
         s = str(txt or "").strip()

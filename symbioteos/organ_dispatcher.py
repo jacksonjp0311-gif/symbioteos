@@ -1539,8 +1539,10 @@ class OrganDispatcherMixin:
                 if len(self.organ65_rag.chunks) < 400:
                     self.organ65_rag.index_workspace(max_files=140, max_chunks_total=1100, chunks_per_file=16)
                 seed_science_vault_into_rag(self.organ65_rag)
-                # v42.0: On AC_TURBO only, silently pre-warm hot Vulkan sd-server for zero-cold-start Turn-1 visuals!
-                self.imagine_studio.imagine.arbiter.background_prewarm_if_ac()
+                # v91.0 Exclusive-GPU VRAM Discipline: lazy-start sd-server on first image request
+                # so idle chat/math sessions never lock 15.5 GB VRAM. Set SYMBIOTE_PREWARM_IMAGINE=1 to opt in.
+                if os.environ.get("SYMBIOTE_PREWARM_IMAGINE", "0") == "1":
+                    self.imagine_studio.imagine.arbiter.background_prewarm_if_ac()
             except Exception:
                 pass
 

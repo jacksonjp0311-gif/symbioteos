@@ -105,6 +105,7 @@ class ResidentSDServer:
         self.status_detail: str = "Standby"
         self.last_boot_s: float | None = None
         self.last_used_ts: float = 0.0
+        self._started_ts: float = 0.0
         self.capabilities: dict[str, Any] = {}
         self._lock = threading.Lock()
         atexit.register(self.stop)
@@ -113,13 +114,14 @@ class ResidentSDServer:
         return self._proc is not None and self._proc.poll() is None
 
     def maybe_park_idle(self, *, idle_ttl_s: float = 600.0) -> bool:
-        """v81.0 Exclusive-GPU Idle Reaper: cleanly terminate resident sd-server after idle_ttl_s of non-use."""
+        """v81.0+ Exclusive-GPU Idle Reaper: cleanly terminate resident sd-server after idle_ttl_s of non-use."""
         with self._lock:
             if not self.is_running():
                 return False
-            if self.last_used_ts <= 0.0:
+            ref_ts = self.last_used_ts if self.last_used_ts > 0.0 else self._started_ts
+            if ref_ts <= 0.0:
                 return False
-            if (time.time() - self.last_used_ts) <= max(30.0, float(idle_ttl_s)):
+            if (time.time() - ref_ts) <= max(30.0, float(idle_ttl_s)):
                 return False
         self.stop()
         return True
@@ -226,7 +228,9 @@ class ResidentSDServer:
                 if self._probe_alive():
                     self.active_pack_id = pack_id
                     self.last_boot_s = round(time.perf_counter() - t0, 2)
-                    self.last_used_ts = time.time()
+                    now_ts = time.time()
+                    self._started_ts = now_ts
+                    self.last_used_ts = now_ts
                     self.status_detail = f"HOT in Vulkan VRAM ({pack_id}, boot {self.last_boot_s}s)"
                     return True
                 time.sleep(0.25)

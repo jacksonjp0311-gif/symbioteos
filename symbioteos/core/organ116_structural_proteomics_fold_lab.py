@@ -601,6 +601,29 @@ def solve_pocket_topology(
 # Tier 2: Optional External GPL-Safe Foldseek Bridge (Dormant Until Installed)
 # ---------------------------------------------------------------------------
 
+def _safe_dir_size_bytes(directory: Path) -> int:
+    """Compute directory size safely across Windows/WSL2 LXSS symlinks without raising WinError 1920."""
+    total = 0
+    stack = [directory]
+    while stack:
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    try:
+                        if entry.is_symlink():
+                            continue
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(Path(entry.path))
+                        elif entry.is_file(follow_symlinks=False):
+                            total += int(entry.stat(follow_symlinks=False).st_size)
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return total
+
+
 def probe_foldseek_runtime(db_dir: Path | str | None = None) -> dict[str, Any]:
     """
     Non-blocking (< 5 ms, 0.0 MB GPU VRAM) status probe for optional external Foldseek
@@ -637,9 +660,14 @@ def probe_foldseek_runtime(db_dir: Path | str | None = None) -> dict[str, Any]:
         for name in known_dbs:
             cand_dir = root / name
             cand_base = cand_dir / name
-            has_files = cand_dir.is_dir() and any(cand_dir.iterdir())
+            has_files = False
+            if cand_dir.is_dir():
+                try:
+                    has_files = any(cand_dir.iterdir())
+                except OSError:
+                    has_files = False
             if has_files or cand_base.exists():
-                tot_bytes = sum(p.stat().st_size for p in cand_dir.rglob("*") if p.is_file()) if cand_dir.is_dir() else 0
+                tot_bytes = _safe_dir_size_bytes(cand_dir) if cand_dir.is_dir() else 0
                 detected_dbs[name] = {
                     "path": str(cand_dir),
                     "size_gb": round(tot_bytes / (1024 ** 3), 3),
@@ -707,7 +735,7 @@ def run_external_foldseek_search(
     db_root = Path(st["db_dir"])
     db_base = db_root / db_key / db_key
 
-    with tempfile.TemporaryDirectory(prefix="sym_foldseek_") as tmpd:
+    with tempfile.TemporaryDirectory(prefix="sym_foldseek_", ignore_cleanup_errors=True) as tmpd:
         tmp_p = Path(tmpd)
         if query_pdb_text:
             q_file = tmp_p / "query.pdb"
@@ -727,7 +755,12 @@ def run_external_foldseek_search(
         out_tsv = tmp_p / "hits.tsv"
         scratch_dir = tmp_p / "tmp"
         scratch_dir.mkdir(exist_ok=True)
-        fmt = "query,target,fident,alnlen,evalue,bits,alntmscore,lddt"
+        # Note: ProstT5 sequence-only queries have no query C_alpha coordinates, so use universal 3Di+AA fields
+        fmt = (
+            "query,target,fident,alnlen,evalue,bits,qcov,tcov"
+            if query_fasta_seq
+            else "query,target,fident,alnlen,evalue,bits,alntmscore,lddt"
+        )
 
         env = os.environ.copy()
         env["HIP_VISIBLE_DEVICES"] = "-1"
@@ -744,13 +777,21 @@ def run_external_foldseek_search(
                     fs_bin = str(json.loads(meta_f.read_text(encoding="utf-8")).get("linux_bin") or "foldseek")
                 except Exception:
                     pass
-            cmd = [
-                "wsl.exe", "-d", distro, "--", fs_bin, "easy-search",
-                _to_wsl_path(q_file), _to_wsl_path(db_base), _to_wsl_path(out_tsv), _to_wsl_path(scratch_dir),
-                "--format-output", fmt, "--max-seqs", str(max(1, int(max_hits))), "--threads", "4",
-            ]
-            if query_fasta_seq and st.get("prostt5_available"):
-                cmd.extend(["--prostt5-model", _to_wsl_path(db_root / "prostt5")])
+            # Run scratch on native Linux /tmp (3-5x faster & avoids Windows/WSL2 LXSS symlink WinError 1920!)
+            run_tag = hashlib.sha256(f"{time.time_ns()}:{q_file}".encode("utf-8")).hexdigest()[:12]
+            wsl_tmp = f"/tmp/sym_fs_{run_tag}"
+            prost_flag = (
+                f" --prostt5-model '{_to_wsl_path(db_root / 'prostt5')}'"
+                if (query_fasta_seq and st.get("prostt5_available"))
+                else ""
+            )
+            sh_cmd = (
+                f"set -e; mkdir -p '{wsl_tmp}'; trap \"rm -rf '{wsl_tmp}'\" EXIT; "
+                f"'{fs_bin}' easy-search '{_to_wsl_path(q_file)}' '{_to_wsl_path(db_base)}' "
+                f"'{_to_wsl_path(out_tsv)}' '{wsl_tmp}' --format-output '{fmt}' "
+                f"--max-seqs {max(1, int(max_hits))} --threads 4{prost_flag}"
+            )
+            cmd = ["wsl.exe", "-d", distro, "-u", "root", "--", "bash", "-lc", sh_cmd]
         elif mode == "DOCKER":
             img = st["runner_path"]
             cmd = [
@@ -790,20 +831,28 @@ def run_external_foldseek_search(
             }
 
         hits: list[dict[str, Any]] = []
+        is_seq_only = bool(query_fasta_seq and not query_pdb_text)
         if out_tsv.is_file():
             for line in out_tsv.read_text(encoding="utf-8", errors="ignore").splitlines():
                 cols = line.strip().split("\t")
                 if len(cols) >= 6:
-                    hits.append({
+                    row: dict[str, Any] = {
                         "query": cols[0],
                         "target": cols[1],
                         "seq_identity": float(cols[2]) if cols[2] else 0.0,
                         "aln_len": int(cols[3]) if cols[3].isdigit() else 0,
                         "evalue": float(cols[4]) if cols[4] else 1.0,
                         "bits": float(cols[5]) if cols[5] else 0.0,
-                        "tm_score": float(cols[6]) if len(cols) > 6 and cols[6] else None,
-                        "lddt": float(cols[7]) if len(cols) > 7 and cols[7] else None,
-                    })
+                    }
+                    if is_seq_only:
+                        row["qcov"] = float(cols[6]) if len(cols) > 6 and cols[6] else None
+                        row["tcov"] = float(cols[7]) if len(cols) > 7 and cols[7] else None
+                        row["tm_score"] = None
+                        row["lddt"] = None
+                    else:
+                        row["tm_score"] = float(cols[6]) if len(cols) > 6 and cols[6] else None
+                        row["lddt"] = float(cols[7]) if len(cols) > 7 and cols[7] else None
+                    hits.append(row)
         return {
             "action": "foldseek_search",
             "status": "ONLINE_VERIFIED",

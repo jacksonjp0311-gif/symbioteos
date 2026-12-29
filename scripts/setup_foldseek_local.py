@@ -152,6 +152,9 @@ def main() -> int:
             ])
 
     (db_dir / "foldseek_runner.json").write_text(json.dumps(runner_meta, indent=2) + "\n", encoding="utf-8")
+    tmp_dir = db_dir / "_tmp"
+    if tmp_dir.is_dir():
+        shutil.rmtree(tmp_dir, ignore_errors=True)
     final_st = probe_foldseek_runtime(db_dir=db_dir)
     print("\n=== FINAL ORGAN 116 FOLDSEEK STATUS ===")
     print(json.dumps(final_st, indent=2))

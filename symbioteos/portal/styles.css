@@ -277,10 +277,43 @@
   }
   .sym-glow:hover { filter: brightness(1.18); }
   .msg.assistant { contain: layout style; }
-  .msg.assistant.streaming .msg-body { transition: border-color 0.25s var(--ease); }
-  .msg.assistant.streaming.high-entropy-pulse .msg-body {
-    border-left: 2px solid rgba(244, 114, 182, 0.48);
-    padding-left: 10px;
+  /* v94.1 Alienware Liquid-Ink Zero-Jitter Streaming: NEVER shift padding/border width during stream! */
+  .msg.assistant.streaming .msg-body {
+    position: relative;
+    padding-bottom: 6px;
+  }
+  .msg.assistant.streaming .msg-body::after {
+    content: "";
+    display: block;
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 2px;
+    border-radius: 99px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--bio-a, #00f5c4) 70%, transparent) 24%, color-mix(in srgb, var(--bio-b, #38bdf8) 92%, transparent) 52%, color-mix(in srgb, var(--bio-c, #818cf8) 72%, transparent) 78%, transparent 100%);
+    background-size: 200% 100%;
+    opacity: 0.78;
+    animation: alienWaveGlide 2.2s linear infinite;
+    transition: opacity 0.35s var(--ease);
+  }
+  .msg.assistant.streaming.high-entropy-pulse .msg-body::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.75) 26%, rgba(244, 114, 182, 0.9) 52%, rgba(192, 132, 252, 0.75) 78%, transparent 100%);
+    background-size: 200% 100%;
+  }
+  @keyframes alienWaveGlide {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+  }
+  @keyframes alienInkMaterialize {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .alien-ink-enter {
+    animation: alienInkMaterialize 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .alien-active-block {
+    text-shadow: 0 0 18px color-mix(in srgb, var(--bio-a, #00f5c4) 16%, transparent);
+    transition: text-shadow 0.4s var(--ease);
   }
   /* v75.2 Zero-Freeze Unified GPU Compositor Yield: disable heavy live backdrop-filter blur passes ONLY while llama-server is streaming on Radeon 8060S! */
   body.sym-streaming *, body.sym-streaming *::before, body.sym-streaming *::after {
@@ -617,12 +650,6 @@
   .visual-stage svg { max-width: 100%; height: auto; display: block; border-radius: 8px; }
   .visual-stage img { max-width: 100%; max-height: 460px; border-radius: 10px; cursor: zoom-in; border: 1px solid var(--border); display: block; }
   .visual-iframe { width: 100%; border: none; border-radius: 8px; background: #070c18; display: block; }
-  .stream-caret {
-    display: inline-block; width: 7px; height: 15px; margin-left: 3px; vertical-align: -2px;
-    border-radius: 2px; background: var(--accent); box-shadow: 0 0 10px var(--accent);
-    animation: caretPulse 0.85s ease-in-out infinite;
-  }
-  @keyframes caretPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.22; } }
 
   .lightbox-overlay {
     position: fixed; inset: 0; background: rgba(2, 5, 12, 0.90); backdrop-filter: blur(14px);

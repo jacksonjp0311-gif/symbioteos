@@ -1205,19 +1205,19 @@ class OrganDispatcherMixin:
             self._record_dag_hop("Organ112_ControlRoboticsAeroLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="PHYSICS")
             return rcpt
         if low in ("organ113", "organ113_cryptopqcsystemslab", "crypto_pqc", "ecc_finite_field", "ml_kem", "quantum_complexity", "consensus_bft"):
-            rcpt = self.organ113_crypto_pqc.execute(body)
+            rcpt = self.organ113_crypto_pqc.execute(body, context_text=getattr(self, "_active_turn_user_message", ""))
             self._record_dag_hop("Organ113_CryptoPQCSystemsLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
             return rcpt
         if low in ("organ114", "organ114_structuralmechthermallab", "structural_thermal", "beam_buckling", "mohr_von_mises", "heat_exchanger", "thermo_cycles"):
-            rcpt = self.organ114_structural_thermal.execute(body)
+            rcpt = self.organ114_structural_thermal.execute(body, context_text=getattr(self, "_active_turn_user_message", ""))
             self._record_dag_hop("Organ114_StructuralMechThermalLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="MATERIALS")
             return rcpt
         if low in ("organ115", "organ115_quanteconriskmechanismlab", "quant_econ", "black_scholes", "kelly_growth", "vcg_mechanism", "markowitz_cvar"):
-            rcpt = self.organ115_quant_econ.execute(body)
+            rcpt = self.organ115_quant_econ.execute(body, context_text=getattr(self, "_active_turn_user_message", ""))
             self._record_dag_hop("Organ115_QuantEconRiskMechanismLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
             return rcpt
         if low in ("organ116", "organ116_structuralproteomicsfoldlab", "proteomics", "foldseek", "tm_score", "lddt", "kabsch", "ramachandran"):
-            rcpt = self.organ116_proteomics.execute(body)
+            rcpt = self.organ116_proteomics.execute(body, context_text=getattr(self, "_active_turn_user_message", ""))
             self._record_dag_hop("Organ116_StructuralProteomicsFoldLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="BIO")
             return rcpt
 

@@ -247,6 +247,8 @@ def solve_thermo_cycles(
     second_law_violation = bool(claimed_eta is not None and float(claimed_eta) > eta_carnot + 1e-9)
     return {
         "action": "thermo_cycles",
+        "t_hot_k": round(th, 4),
+        "t_cold_k": round(tc, 4),
         "carnot_max_efficiency": round(eta_carnot, 6),
         "brayton_ideal_efficiency": round(eta_brayton, 6),
         "otto_ideal_efficiency": round(eta_otto, 6),
@@ -257,6 +259,58 @@ def solve_thermo_cycles(
     }
 
 
+def _extract_nl_thermo_params(text: str) -> dict[str, Any]:
+    import re as _re
+    out: dict[str, Any] = {}
+    if not text:
+        return out
+    low = text.lower()
+    # Focus on thermodynamic clause if present so unrelated % values do not collide
+    m_anchor = _re.search(r"(?:carnot|heat\s+engine|thermal\s+efficien|second\s+law|brayton|otto|cryo-power)", low)
+    seg = text[max(0, m_anchor.start() - 60): min(len(text), m_anchor.start() + 300)] if m_anchor else text
+    seg_low = seg.lower()
+    m_th = _re.search(r"\bt_?h\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*k\b", seg_low)
+    m_tc = _re.search(r"\bt_?c\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*k\b", seg_low)
+    if m_th and m_tc:
+        th_v, tc_v = float(m_th.group(1)), float(m_tc.group(1))
+        if th_v > tc_v > 0:
+            out["t_hot_k"] = th_v
+            out["t_cold_k"] = tc_v
+    else:
+        m_btw = _re.search(r"between\s+(?:t_?h\s*=\s*)?([0-9]+(?:\.[0-9]+)?)\s*k\s+and\s+(?:t_?c\s*=\s*)?([0-9]+(?:\.[0-9]+)?)\s*k", seg_low)
+        if m_btw:
+            t1, t2 = float(m_btw.group(1)), float(m_btw.group(2))
+            if max(t1, t2) > min(t1, t2) > 0:
+                out["t_hot_k"] = max(t1, t2)
+                out["t_cold_k"] = min(t1, t2)
+    m_eta = _re.search(r"(\d+(?:\.\d+)?)\s*%", seg_low)
+    if m_eta:
+        out["claimed_eta"] = round(float(m_eta.group(1)) / 100.0, 4)
+    return out
+
+
+def _extract_nl_stress_params(text: str) -> dict[str, Any]:
+    import re as _re
+    out: dict[str, Any] = {}
+    if not text:
+        return out
+    low = text.lower()
+    m_anchor = _re.search(r"(?:plane\s+stress|von\s+mises|mohr|cauchy\s+stress|principal\s+stress|sx\s*=|sigma_?x\s*=)", low)
+    seg = text[max(0, m_anchor.start() - 40): min(len(text), m_anchor.start() + 300)] if m_anchor else text
+    seg_low = seg.lower()
+    for pat, key in (
+        (r"(?:\bsx|sigma_?x)\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)", "sx_mpa"),
+        (r"(?:\bsy|sigma_?y)\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)", "sy_mpa"),
+        (r"(?:\bsz|sigma_?z)\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)", "sz_mpa"),
+        (r"(?:\btxy|tau_?xy)\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)", "txy_mpa"),
+        (r"yield(?:\s+strength)?\s*(?:=|of|is|:)?\s*([0-9]+(?:\.[0-9]+)?)\s*mpa", "yield_mpa"),
+    ):
+        m = _re.search(pat, seg_low)
+        if m:
+            out[key] = float(m.group(1))
+    return out
+
+
 class Organ114StructuralMechThermalLab:
     """SymbioteOS Organ 114: Structural, Mechanical & Thermal Engineering Lab."""
 
@@ -265,10 +319,11 @@ class Organ114StructuralMechThermalLab:
         self.last_action: str = "idle"
         self.last_sha16: str = ""
 
-    def execute(self, payload: str | dict[str, Any] | None = None) -> dict[str, Any]:
+    def execute(self, payload: str | dict[str, Any] | None = None, *, context_text: str = "") -> dict[str, Any]:
         t0 = time.perf_counter()
         self.calls_total += 1
         req: dict[str, Any] = {}
+        raw_nl_text = ""
         if isinstance(payload, dict):
             req = dict(payload)
         elif isinstance(payload, str) and payload.strip():
@@ -279,19 +334,19 @@ class Organ114StructuralMechThermalLab:
                 except Exception:
                     req = {"action": "beam_buckling", "query": s}
             else:
+                raw_nl_text = s
                 low = s.lower()
-                import re as _re
                 tasks_auto: list[dict[str, Any]] = []
                 if any(k in low for k in ("beam", "deflection", "buckling", "euler-bernoulli", "cantilever", "simply supported")):
                     tasks_auto.append({"action": "beam_buckling"})
-                if any(k in low for k in ("mohr", "von mises", "tresca", "principal stress", "shear stress", "cauchy stress")):
-                    tasks_auto.append({"action": "mohr_von_mises"})
+                if any(k in low for k in ("mohr", "von mises", "tresca", "principal stress", "shear stress", "cauchy stress", "plane stress")):
+                    st_p = _extract_nl_stress_params(s)
+                    tasks_auto.append({"action": "mohr_von_mises", **st_p})
                 if any(k in low for k in ("lmtd", "ntu", "heat exchanger", "counterflow")):
                     tasks_auto.append({"action": "heat_exchanger"})
                 if any(k in low for k in ("carnot", "brayton", "rankine", "otto", "cop", "heat pump", "heat engine", "thermal efficiency")):
-                    m_eta = _re.search(r"(\d+(?:\.\d+)?)\s*%", low)
-                    claimed_e = round(float(m_eta.group(1)) / 100.0, 4) if m_eta else None
-                    tasks_auto.append({"action": "thermo_cycles", "claimed_eta": claimed_e})
+                    th_p = _extract_nl_thermo_params(s)
+                    tasks_auto.append({"action": "thermo_cycles", **th_p})
                 if len(tasks_auto) >= 2:
                     req = {"action": "batch", "tasks": tasks_auto}
                 elif len(tasks_auto) == 1:
@@ -299,6 +354,7 @@ class Organ114StructuralMechThermalLab:
                 else:
                     req = {"action": "beam_buckling"}
 
+        src_ctx = raw_nl_text or str(context_text or "")
         act = str(req.get("action") or "beam_buckling").strip().lower()
         self.last_action = act
         try:
@@ -313,7 +369,7 @@ class Organ114StructuralMechThermalLab:
                 val_parts: list[str] = []
                 carnot_viol = False
                 for item in tasks[:8]:
-                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)}, context_text=src_ctx)
                     r_sub = sub.get("result") or sub
                     sub_results.append(r_sub)
                     if isinstance(r_sub, dict) and r_sub.get("second_law_violated") is True:
@@ -334,16 +390,26 @@ class Organ114StructuralMechThermalLab:
                 self.last_sha16 = res["proof_sha16"]
                 return res
             if act in ("mohr_von_mises", "mohr", "von_mises", "stress"):
+                inferred_st = _extract_nl_stress_params(src_ctx) if src_ctx else {}
+                sx_v = float(req.get("sx_mpa", inferred_st.get("sx_mpa", 120.0)))
+                sy_v = float(req.get("sy_mpa", inferred_st.get("sy_mpa", -40.0)))
+                sz_v = float(req.get("sz_mpa", inferred_st.get("sz_mpa", 0.0)))
+                txy_v = float(req.get("txy_mpa", inferred_st.get("txy_mpa", 50.0)))
+                yld_v = float(req.get("yield_mpa", inferred_st.get("yield_mpa", 250.0)))
                 data = solve_mohr_von_mises(
-                    sx_mpa=float(req.get("sx_mpa", 120.0)),
-                    sy_mpa=float(req.get("sy_mpa", -40.0)),
-                    sz_mpa=float(req.get("sz_mpa", 0.0)),
-                    txy_mpa=float(req.get("txy_mpa", 50.0)),
+                    sx_mpa=sx_v,
+                    sy_mpa=sy_v,
+                    sz_mpa=sz_v,
+                    txy_mpa=txy_v,
                     txz_mpa=float(req.get("txz_mpa", 0.0)),
                     tyz_mpa=float(req.get("tyz_mpa", 0.0)),
-                    yield_mpa=float(req.get("yield_mpa", 250.0)),
+                    yield_mpa=yld_v,
                 )
-                exact_val = f"VM={data['von_mises_mpa']} MPa (SF={data['sf_von_mises']}) | Tresca={data['tresca_max_shear_mpa']} MPa | princ={data['principal_stresses_mpa']}"
+                exact_val = (
+                    f"Stress(sx={sx_v},sy={sy_v},txy={txy_v},Sy={yld_v}) "
+                    f"VM={data['von_mises_mpa']} MPa (SF={data['sf_von_mises']}) | "
+                    f"Tresca={data['tresca_max_shear_mpa']} MPa | princ={data['principal_stresses_mpa']}"
+                )
             elif act in ("heat_exchanger", "lmtd", "ntu"):
                 data = solve_heat_exchanger(
                     mode=str(req.get("mode", "counterflow")),
@@ -356,14 +422,23 @@ class Organ114StructuralMechThermalLab:
                 )
                 exact_val = f"HX eps={data['effectiveness_epsilon']} | q={data['heat_transfer_kw']} kW | LMTD={data['lmtd_k']} K | S_gen={data['entropy_gen_w_k']}"
             elif act in ("thermo_cycles", "carnot", "brayton", "otto", "rankine"):
+                inferred_th = _extract_nl_thermo_params(src_ctx) if src_ctx else {}
+                th_k = float(req.get("t_hot_k", inferred_th.get("t_hot_k", 1400.0)))
+                tc_k = float(req.get("t_cold_k", inferred_th.get("t_cold_k", 300.0)))
+                cl_eta = req.get("claimed_eta") if req.get("claimed_eta") is not None else inferred_th.get("claimed_eta")
                 data = solve_thermo_cycles(
-                    t_hot_k=float(req.get("t_hot_k", 1400.0)),
-                    t_cold_k=float(req.get("t_cold_k", 300.0)),
+                    t_hot_k=th_k,
+                    t_cold_k=tc_k,
                     pressure_ratio_rp=float(req.get("pressure_ratio_rp", 12.0)),
                     compression_ratio_r=float(req.get("compression_ratio_r", 10.0)),
-                    claimed_eta=req.get("claimed_eta"),
+                    claimed_eta=cl_eta,
                 )
-                exact_val = f"Carnot={data['carnot_max_efficiency']} | Brayton={data['brayton_ideal_efficiency']} | Otto={data['otto_ideal_efficiency']}"
+                c_tag = f" | claimed={data['claimed_eta']} SECOND_LAW_VIOLATED={data['second_law_violated']}" if data["claimed_eta"] is not None else ""
+                exact_val = (
+                    f"Carnot(Th={data['t_hot_k']}K,Tc={data['t_cold_k']}K)={data['carnot_max_efficiency']} "
+                    f"({round(100.0 * data['carnot_max_efficiency'], 2)}%){c_tag} | "
+                    f"Brayton={data['brayton_ideal_efficiency']} | Otto={data['otto_ideal_efficiency']}"
+                )
             else:
                 data = solve_beam_buckling(
                     case=str(req.get("case", "simply_supported_center")),

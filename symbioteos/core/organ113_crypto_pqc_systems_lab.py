@@ -171,7 +171,8 @@ def solve_ml_kem_lattice(*, variant: str = "ml-kem-768") -> dict[str, Any]:
     v = str(variant or "ml-kem-768").strip().lower()
     sp = _ML_KEM_SPECS.get(v, _ML_KEM_SPECS["ml-kem-768"])
     n, q, k, eta1, beta = int(sp["n"]), int(sp["q"]), int(sp["k"]), int(sp["eta1"]), int(sp["bkz_beta"])
-    ntt_friendly = bool((q - 1) % n == 0)
+    q_is_prime = bool(q >= 2 and all(q % d != 0 for d in range(2, int(math.isqrt(q)) + 1)))
+    ntt_friendly = bool(q_is_prime and (q - 1) % n == 0)
     lattice_dim = k * n
     sigma_s = math.sqrt(eta1 / 2.0)
     # Standard Core-SVP exponents: 0.292*beta (classical sieving), 0.265*beta (quantum sieving)
@@ -185,6 +186,7 @@ def solve_ml_kem_lattice(*, variant: str = "ml-kem-768") -> dict[str, Any]:
         "nist_category": int(sp["nist_level"]),
         "ring_n": n,
         "modulus_q": q,
+        "q_is_prime": q_is_prime,
         "ntt_friendly_q_mod_n": ntt_friendly,
         "module_rank_k": k,
         "lattice_dimension_kn": lattice_dim,
@@ -256,19 +258,23 @@ def solve_consensus_bft(
     cft_safe = bool(N >= 2 * f + 1)
     bft_max_f = (N - 1) // 3
     cft_max_f = (N - 1) // 2
-    bft_quorum = 2 * f + 1 if bft_safe else N
+    # Liveness requires any quorum to remain reachable when f nodes are silent, so max quorum Q = N - f.
+    # Two quorums intersect in at least 2Q - N = N - 2f nodes, leaving at least max(0, N - 3f) honest nodes.
+    bft_quorum = max(1, N - f)
     min_overlap = max(0, 2 * bft_quorum - N)
     honest_in_overlap = max(0, min_overlap - f)
 
     if proto in ("raft", "paxos", "cft"):
         quorum = (N // 2) + 1
-        overlap_cft = 2 * quorum - N
+        overlap_cft = max(0, 2 * quorum - N)
         safe = cft_safe
+        min_nodes_req = 2 * f + 1
         msgs = 2 * (N - 1)
     else:
         quorum = bft_quorum
         overlap_cft = min_overlap
         safe = bft_safe
+        min_nodes_req = 3 * f + 1
         msgs = (2 * N * N) if proto == "pbft" else (4 * N)  # HotStuff linear O(N) vs PBFT O(N^2)
 
     return {
@@ -276,6 +282,7 @@ def solve_consensus_bft(
         "protocol": proto,
         "n_nodes": N,
         "faulty_f": f,
+        "min_nodes_required": min_nodes_req,
         "bft_3f_plus_1_satisfied": bft_safe,
         "cft_2f_plus_1_satisfied": cft_safe,
         "max_byzantine_faults_tolerated": bft_max_f,
@@ -296,7 +303,7 @@ class Organ113CryptoPQCSystemsLab:
         self.last_action: str = "idle"
         self.last_sha16: str = ""
 
-    def execute(self, payload: str | dict[str, Any] | None = None) -> dict[str, Any]:
+    def execute(self, payload: str | dict[str, Any] | None = None, *, context_text: str = "") -> dict[str, Any]:
         t0 = time.perf_counter()
         self.calls_total += 1
         req: dict[str, Any] = {}
@@ -331,7 +338,7 @@ class Organ113CryptoPQCSystemsLab:
                     for m_n in _re.finditer(r"(\d+)\s*-?\s*node\s+(pbft|hotstuff|raft|paxos)", low):
                         nn = int(m_n.group(1))
                         pr = m_n.group(2)
-                        m_f = _re.search(r"\bf\s*=\s*(\d+)", low[m_n.start():m_n.start() + 60])
+                        m_f = _re.search(r"\bf\s*=\s*(\d+)", low[m_n.start():m_n.start() + 140])
                         ff = int(m_f.group(1)) if m_f else (3 if pr in ("pbft", "hotstuff") else 2)
                         tasks_auto.append({"action": "consensus_bft", "protocol": pr, "n_nodes": nn, "faulty_f": ff})
                         added_c = True
@@ -405,10 +412,17 @@ class Organ113CryptoPQCSystemsLab:
                     faulty_f=int(req.get("faulty_f", 3)),
                     protocol=str(req.get("protocol", "pbft")),
                 )
-                exact_val = f"{data['protocol'].upper()} N={data['n_nodes']} f={data['faulty_f']} | safe={data['safety_verified']} | honest_overlap={data['guaranteed_honest_in_bft_overlap']}"
+                exact_val = (
+                    f"{data['protocol'].upper()} N={data['n_nodes']} f={data['faulty_f']} | "
+                    f"safe={data['safety_verified']} | Q={data['quorum_size']} overlap={data['min_quorum_intersection']} "
+                    f"honest_overlap={data['guaranteed_honest_in_bft_overlap']} (min_N={data['min_nodes_required']})"
+                )
             else:
                 data = solve_ml_kem_lattice(variant=str(req.get("variant", "ml-kem-768")))
-                exact_val = f"{data['variant'].upper()} L{data['nist_category']} | BKZ beta={data['bkz_blocksize_beta']} | class={data['core_svp_classical_bits']}b quant={data['core_svp_quantum_bits']}b"
+                exact_val = (
+                    f"{data['variant'].upper()} L{data['nist_category']} | q={data['modulus_q']}(prime={data['q_is_prime']}) | "
+                    f"BKZ beta={data['bkz_blocksize_beta']} | class={data['core_svp_classical_bits']}b quant={data['core_svp_quantum_bits']}b"
+                )
 
             res = _seal({
                 "ok": True,

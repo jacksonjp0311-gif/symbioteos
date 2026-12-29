@@ -278,6 +278,58 @@ def solve_markowitz_cvar(
     }
 
 
+def _extract_nl_bsm_params(text: str) -> dict[str, float]:
+    import re as _re
+    out: dict[str, float] = {}
+    if not text:
+        return out
+    low = text.lower()
+    m_anchor = _re.search(r"(?:black-scholes|bsm|european\s+(?:call|put)|call\s+option|put\s+option)", low)
+    seg = text[max(0, m_anchor.start() - 20): min(len(text), m_anchor.start() + 320)] if m_anchor else text
+    m_s = _re.search(r"\bS\s*=\s*\$?\s*([0-9]+(?:\.[0-9]+)?)", seg)
+    if m_s:
+        out["spot_s"] = float(m_s.group(1))
+    m_k = _re.search(r"\bK\s*=\s*\$?\s*([0-9]+(?:\.[0-9]+)?)", seg)
+    if m_k:
+        out["strike_k"] = float(m_k.group(1))
+    m_t = _re.search(r"\bT\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(months?|mos?|days?|yr|yrs|years?)?", seg, _re.I)
+    if m_t:
+        tv = float(m_t.group(1))
+        unit = (m_t.group(2) or "").lower()
+        if unit.startswith("mo"):
+            tv /= 12.0
+        elif unit.startswith("day"):
+            tv /= 365.0
+        out["time_t_yr"] = tv
+    m_r = _re.search(r"\br\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(%?)", seg, _re.I)
+    if m_r:
+        rv = float(m_r.group(1))
+        out["rate_r"] = (rv / 100.0) if (m_r.group(2) == "%" or rv > 1.0) else rv
+    m_sig = _re.search(r"(?:sigma|vol(?:atility)?)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(%?)", seg, _re.I)
+    if m_sig:
+        sv = float(m_sig.group(1))
+        out["sigma"] = (sv / 100.0) if (m_sig.group(2) == "%" or sv > 3.0) else sv
+    return out
+
+
+def _extract_nl_kelly_params(text: str) -> dict[str, float]:
+    import re as _re
+    out: dict[str, float] = {}
+    if not text:
+        return out
+    low = text.lower()
+    m_anchor = _re.search(r"(?:kelly|log-growth|bet\s+sizing|bet\s+fraction)", low)
+    seg = text[max(0, m_anchor.start() - 30): min(len(text), m_anchor.start() + 260)] if m_anchor else text
+    m_p = _re.search(r"\bp\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(%?)", seg, _re.I)
+    if m_p:
+        pv = float(m_p.group(1))
+        out["win_prob_p"] = (pv / 100.0) if (m_p.group(2) == "%" or pv > 1.0) else pv
+    m_b = _re.search(r"\bb\s*=\s*([0-9]+(?:\.[0-9]+)?)", seg, _re.I)
+    if m_b:
+        out["net_odds_b"] = float(m_b.group(1))
+    return out
+
+
 class Organ115QuantEconRiskMechanismLab:
     """SymbioteOS Organ 115: Quantitative Economics, Portfolio Risk & Mechanism Design Lab."""
 
@@ -286,10 +338,11 @@ class Organ115QuantEconRiskMechanismLab:
         self.last_action: str = "idle"
         self.last_sha16: str = ""
 
-    def execute(self, payload: str | dict[str, Any] | None = None) -> dict[str, Any]:
+    def execute(self, payload: str | dict[str, Any] | None = None, *, context_text: str = "") -> dict[str, Any]:
         t0 = time.perf_counter()
         self.calls_total += 1
         req: dict[str, Any] = {}
+        raw_nl_text = ""
         if isinstance(payload, dict):
             req = dict(payload)
         elif isinstance(payload, str) and payload.strip():
@@ -300,23 +353,25 @@ class Organ115QuantEconRiskMechanismLab:
                 except Exception:
                     req = {"action": "black_scholes_greeks", "query": s}
             else:
+                raw_nl_text = s
                 low = s.lower()
-                matched: list[str] = []
-                if any(k in low for k in ("black-scholes", "bsm", "european option", "put-call parity", "greeks", "implied volatility")):
-                    matched.append("black_scholes_greeks")
-                if any(k in low for k in ("kelly", "log-growth", "ruin", "bet sizing")):
-                    matched.append("kelly_growth")
+                matched: list[dict[str, Any]] = []
+                if any(k in low for k in ("black-scholes", "bsm", "european option", "call option", "put-call parity", "greeks", "implied volatility")):
+                    matched.append({"action": "black_scholes_greeks", **_extract_nl_bsm_params(s)})
+                if any(k in low for k in ("kelly", "log-growth", "ruin", "bet sizing", "bet fraction")):
+                    matched.append({"action": "kelly_growth", **_extract_nl_kelly_params(s)})
                 if any(k in low for k in ("vcg", "vickrey", "clarke", "auction", "mechanism", "dsic")):
-                    matched.append("vcg_mechanism")
+                    matched.append({"action": "vcg_mechanism"})
                 if any(k in low for k in ("markowitz", "cvar", "sharpe", "portfolio", "expected shortfall")):
-                    matched.append("markowitz_cvar")
+                    matched.append({"action": "markowitz_cvar"})
                 if len(matched) >= 2:
-                    req = {"action": "batch", "tasks": [{"action": a} for a in matched]}
+                    req = {"action": "batch", "tasks": matched}
                 elif len(matched) == 1:
-                    req = {"action": matched[0]}
+                    req = matched[0]
                 else:
-                    req = {"action": "black_scholes_greeks"}
+                    req = {"action": "black_scholes_greeks", **_extract_nl_bsm_params(s)}
 
+        src_ctx = raw_nl_text or str(context_text or "")
         act = str(req.get("action") or "black_scholes_greeks").strip().lower()
         self.last_action = act
         try:
@@ -330,7 +385,7 @@ class Organ115QuantEconRiskMechanismLab:
                 sub_results: list[dict[str, Any]] = []
                 val_parts: list[str] = []
                 for item in tasks[:8]:
-                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)}, context_text=src_ctx)
                     sub_results.append(sub.get("result") or sub)
                     if sub.get("exact_value"):
                         val_parts.append(str(sub["exact_value"]))
@@ -347,14 +402,20 @@ class Organ115QuantEconRiskMechanismLab:
                 self.last_sha16 = res["proof_sha16"]
                 return res
             if act in ("kelly_growth", "kelly"):
+                inf_k = _extract_nl_kelly_params(src_ctx) if src_ctx else {}
+                p_v = float(req.get("win_prob_p", inf_k.get("win_prob_p", 0.55)))
+                b_v = float(req.get("net_odds_b", inf_k.get("net_odds_b", 1.2)))
                 data = solve_kelly_growth(
-                    win_prob_p=float(req.get("win_prob_p", 0.55)),
-                    net_odds_b=float(req.get("net_odds_b", 1.2)),
+                    win_prob_p=p_v,
+                    net_odds_b=b_v,
                     mu_cont=float(req.get("mu_cont", 0.12)),
                     rf_cont=float(req.get("rf_cont", 0.04)),
                     sigma_cont=float(req.get("sigma_cont", 0.20)),
                 )
-                exact_val = f"Kelly f*={data['binary_kelly_f_star']} | g(f*)={data['expected_log_growth_full']} | overbet_ruin={data['overbet_destroys_growth']}"
+                exact_val = (
+                    f"Kelly(p={p_v},b={b_v}) f*={data['binary_kelly_f_star']} half={data['half_kelly_fraction']} | "
+                    f"g(f*)={data['expected_log_growth_full']} | overbet_ruin={data['overbet_destroys_growth']}"
+                )
             elif act in ("vcg_mechanism", "vcg", "auction"):
                 data = solve_vcg_mechanism(bids=req.get("bids"), slot_weights=req.get("slot_weights"))
                 exact_val = f"VCG welfare={data['social_welfare']} rev={data['total_revenue']} | DSIC={data['dsic_truthfulness_verified']} IR={data['individual_rationality_verified']}"
@@ -367,16 +428,27 @@ class Organ115QuantEconRiskMechanismLab:
                 )
                 exact_val = f"Markowitz Sharpe={data['tangency_sharpe_ratio']} | VaR={data['var_loss']} CVaR={data['cvar_expected_shortfall']} (subadd={data['cvar_subadditivity_verified']})"
             else:
+                inf_b = _extract_nl_bsm_params(src_ctx) if src_ctx else {}
+                s_v = float(req.get("spot_s", inf_b.get("spot_s", 100.0)))
+                k_v = float(req.get("strike_k", inf_b.get("strike_k", 100.0)))
+                t_v = float(req.get("time_t_yr", inf_b.get("time_t_yr", 1.0)))
+                r_v = float(req.get("rate_r", inf_b.get("rate_r", 0.05)))
+                sig_v = float(req.get("sigma", inf_b.get("sigma", 0.20)))
                 data = solve_black_scholes_greeks(
-                    spot_s=float(req.get("spot_s", 100.0)),
-                    strike_k=float(req.get("strike_k", 100.0)),
-                    time_t_yr=float(req.get("time_t_yr", 1.0)),
-                    rate_r=float(req.get("rate_r", 0.05)),
+                    spot_s=s_v,
+                    strike_k=k_v,
+                    time_t_yr=t_v,
+                    rate_r=r_v,
                     div_q=float(req.get("div_q", 0.0)),
-                    sigma=float(req.get("sigma", 0.20)),
+                    sigma=sig_v,
                     market_call_price=(float(req["market_call_price"]) if req.get("market_call_price") is not None else None),
                 )
-                exact_val = f"BSM Call={data['call_price']} Put={data['put_price']} | Delta={data['delta_call']} Gamma={data['gamma']} | parity={data['parity_verified']}"
+                exact_val = (
+                    f"BSM(S={s_v},K={k_v},T={t_v},r={r_v},sig={sig_v}) "
+                    f"Call={data['call_price']} Put={data['put_price']} | "
+                    f"Delta={data['delta_call']} Gamma={data['gamma']} Vega/1%={data['vega_per_1pct']} | "
+                    f"parity={data['parity_verified']}"
+                )
 
             res = _seal({
                 "ok": True,

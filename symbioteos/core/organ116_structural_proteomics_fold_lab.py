@@ -871,10 +871,33 @@ class Organ116StructuralProteomicsFoldLab:
         self.last_action: str = "idle"
         self.last_sha16: str = ""
 
-    def execute(self, payload: str | dict[str, Any] | None = None) -> dict[str, Any]:
+    @staticmethod
+    def _extract_sequence_search_tasks(text: str) -> list[dict[str, Any]]:
+        if not text:
+            return []
+        low = text.lower()
+        m_aa = re.search(r"\b([ACDEFGHIKLMNPQRSTVWY]{25,})\b", text)
+        if not m_aa:
+            return []
+        if not any(k in low for k in ("search", "homolog", "prostt5", "foldseek", "pdb", "swiss-prot", "swissprot", "fold family", "identify")):
+            return []
+        aa_seq = m_aa.group(1)
+        if not (set(aa_seq) - set("ACGTU")):
+            return []
+        out: list[dict[str, Any]] = []
+        if "swiss" in low and "pdb" not in low:
+            out.append({"action": "foldseek_search", "query_fasta_seq": aa_seq, "database": "swissprot", "max_hits": 5})
+        else:
+            out.append({"action": "foldseek_search", "query_fasta_seq": aa_seq, "database": "pdb", "max_hits": 5})
+            if "swiss" in low:
+                out.append({"action": "foldseek_search", "query_fasta_seq": aa_seq, "database": "swissprot", "max_hits": 5})
+        return out
+
+    def execute(self, payload: str | dict[str, Any] | None = None, *, context_text: str = "") -> dict[str, Any]:
         t0 = time.perf_counter()
         self.calls_total += 1
         req: dict[str, Any] = {}
+        raw_nl_text = ""
         if isinstance(payload, dict):
             req = dict(payload)
         elif isinstance(payload, str) and payload.strip():
@@ -887,8 +910,10 @@ class Organ116StructuralProteomicsFoldLab:
             elif "ATOM  " in s:
                 req = {"action": "geometry_audit", "pdb_text": s}
             else:
+                raw_nl_text = s
                 low = s.lower()
-                tasks_auto: list[dict[str, Any]] = []
+                # Prioritize live Foldseek/ProstT5 sequence search FIRST so exact PDB & Swiss-Prot hits are never truncated!
+                tasks_auto: list[dict[str, Any]] = self._extract_sequence_search_tasks(s)
                 if any(k in low for k in ("ramachandran", "steric", "clash", "peptide bond", "geometry")):
                     tasks_auto.append({"action": "geometry_audit"})
                 if any(k in low for k in ("tm-score", "tmscore", "lddt", "kabsch", "rmsd", "superpos", "align")):
@@ -899,18 +924,6 @@ class Organ116StructuralProteomicsFoldLab:
                     tasks_auto.append({"action": "pocket_topology"})
                 if any(k in low for k in ("status", "database", "foldseek", "3di", "prostt5", "swiss-prot")):
                     tasks_auto.append({"action": "foldseek_status"})
-                # Auto-extract raw amino-acid FASTA sequence (>= 25 aa) for live local Foldseek/ProstT5 search!
-                m_aa = re.search(r"\b([ACDEFGHIKLMNPQRSTVWY]{25,})\b", s)
-                if m_aa and any(k in low for k in ("search", "homolog", "prostt5", "foldseek", "pdb", "swiss-prot", "swissprot")):
-                    aa_seq = m_aa.group(1)
-                    # Require at least one non-ACGTU residue so DNA/RNA strings are not mistaken for proteins
-                    if set(aa_seq) - set("ACGTU"):
-                        if "swiss" in low and "pdb" not in low:
-                            tasks_auto.append({"action": "foldseek_search", "query_fasta_seq": aa_seq, "database": "swissprot", "max_hits": 5})
-                        else:
-                            tasks_auto.append({"action": "foldseek_search", "query_fasta_seq": aa_seq, "database": "pdb", "max_hits": 5})
-                            if "swiss" in low:
-                                tasks_auto.append({"action": "foldseek_search", "query_fasta_seq": aa_seq, "database": "swissprot", "max_hits": 5})
                 if len(tasks_auto) >= 2:
                     req = {"action": "batch", "tasks": tasks_auto}
                 elif len(tasks_auto) == 1:
@@ -918,17 +931,32 @@ class Organ116StructuralProteomicsFoldLab:
                 else:
                     req = {"action": "foldseek_status"}
 
+        src_ctx = raw_nl_text or str(context_text or "")
         act = str(req.get("action") or "foldseek_status").strip().lower()
         self.last_action = act
         try:
             if act in ("full_audit", "batch", "multi"):
-                tasks = req.get("tasks") if isinstance(req.get("tasks"), list) and req.get("tasks") else [
+                tasks = list(req["tasks"]) if isinstance(req.get("tasks"), list) and req.get("tasks") else [
                     {"action": "geometry_audit"},
                     {"action": "align_structures"},
                     {"action": "holonomy_hinges"},
                     {"action": "pocket_topology"},
                     {"action": "foldseek_status"},
                 ]
+                # If caller requested full_audit without repeating the raw protein sequence, pull it cleanly from active turn context!
+                has_fs = any(isinstance(t, dict) and str(t.get("action", "")).lower() in ("foldseek_search", "search") for t in tasks)
+                if not has_fs:
+                    if req.get("query_fasta_seq"):
+                        qseq = str(req["query_fasta_seq"]).strip()
+                        fs_auto = [
+                            {"action": "foldseek_search", "query_fasta_seq": qseq, "database": "pdb", "max_hits": 5},
+                            {"action": "foldseek_search", "query_fasta_seq": qseq, "database": "swissprot", "max_hits": 5},
+                        ]
+                        tasks = fs_auto + tasks
+                    elif src_ctx:
+                        fs_auto = self._extract_sequence_search_tasks(src_ctx)
+                        if fs_auto:
+                            tasks = fs_auto + tasks
                 sub_results: list[dict[str, Any]] = []
                 val_parts: list[str] = []
                 for item in tasks[:8]:

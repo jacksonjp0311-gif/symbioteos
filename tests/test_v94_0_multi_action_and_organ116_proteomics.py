@@ -273,3 +273,72 @@ def test_v94_blackboard_multi_organ_cross_turn_provenance_no_overwrite():
     assert "6isu-assembly1_C" in prov
     assert "AF-P68197-F1-model_v6" in prov
     assert bb.format_session_provenance(user_message="Are you alive or conscious when we talk deeply?") == ""
+
+
+def test_v94_1_smooth_alienware_streaming_and_exact_nl_param_extraction(tmp_path: Path):
+    from symbioteos.core.organ113_crypto_pqc_systems_lab import Organ113CryptoPQCSystemsLab
+    from symbioteos.core.organ114_structural_mech_thermal_lab import Organ114StructuralMechThermalLab
+    from symbioteos.core.organ115_quant_econ_risk_mechanism_lab import Organ115QuantEconRiskMechanismLab
+
+    # 1. Alienware Liquid-Ink zero-glitch streaming locks (no horizontal padding jitter, no typewriter caret, no mid-stream wipe)
+    app_js = (REPO / "symbioteos" / "portal" / "app.js").read_text(encoding="utf-8")
+    css = (REPO / "symbioteos" / "portal" / "styles.css").read_text(encoding="utf-8")
+    assert "function reconcileStreamingBody(" in app_js
+    assert "function sanitizeStreamingTailMarkdown(" in app_js
+    assert "const stepLiquidInk = (" in app_js
+    assert "const setThinkingPlaceholder = (" in app_js
+    assert "stream-caret" not in app_js
+    assert ".stream-caret" not in css
+    assert "padding-left: 10px;" not in css.split(".high-entropy-pulse .msg-body")[1][:180] if ".high-entropy-pulse .msg-body" in css else True
+    assert "@keyframes alienInkMaterialize" in css
+    assert "@keyframes alienWaveGlide" in css
+    assert "\u2014" not in app_js and "\u2013" not in app_js
+    assert "\u2014" not in css and "\u2013" not in css
+
+    # 2. Organ 113 PBFT N=7, f=3 exact honest overlap = 0 (not 4!) and ML-KEM-768 q=3329 prime check
+    o113 = Organ113CryptoPQCSystemsLab()
+    r_pbft = o113.execute({"action": "consensus_bft", "protocol": "pbft", "n_nodes": 7, "faulty_f": 3})
+    assert r_pbft["result"]["safety_verified"] is False
+    assert r_pbft["result"]["quorum_size"] == 4
+    assert r_pbft["result"]["min_quorum_intersection"] == 1
+    assert r_pbft["result"]["guaranteed_honest_in_bft_overlap"] == 0
+    assert r_pbft["result"]["min_nodes_required"] == 10
+    r_kem = o113.execute({"action": "ml_kem_lattice", "variant": "ml-kem-768"})
+    assert r_kem["result"]["q_is_prime"] is True
+    assert "q=3329(prime=True)" in r_kem["exact_value"]
+
+    # 3. Organ 114 & Organ 115 context-aware NL parameter extraction (never silently run defaults!)
+    dossier = (
+        "1. Blind Structural Proteomics: sequence RPDFCLEPPYTGPCKARIIRYFYNAKAGLCQTFVYGGCRAKRNNFKSAEDCMRTCGGA "
+        "searching BOTH local PDB and local Swiss-Prot databases via ProstT5. "
+        "3. Thermal & Structural: 80% thermal efficiency heat engine running between Th = 900 K and Tc = 300 K; "
+        "plane stress (sx = 140 MPa, sy = -30 MPa, txy = 45 MPa, yield strength 250 MPa). "
+        "4. Mission Funding: Black-Scholes European call option (S = 100, K = 105, T = 0.5 yr, r = 4%, sigma = 30%), "
+        "optimal full and half Kelly bet fractions with win probability p = 0.60 and net odds b = 1.5, and VCG auction."
+    )
+    o114 = Organ114StructuralMechThermalLab()
+    r114 = o114.execute({"action": "full_audit"}, context_text=dossier)
+    r114_by = {x["action"]: x for x in r114["result"]["results"]}
+    assert r114_by["thermo_cycles"]["t_hot_k"] == pytest.approx(900.0)
+    assert r114_by["thermo_cycles"]["carnot_max_efficiency"] == pytest.approx(2.0 / 3.0, rel=1e-4)
+    assert r114_by["thermo_cycles"]["second_law_violated"] is True
+    assert r114_by["mohr_von_mises"]["von_mises_mpa"] == pytest.approx(175.43, rel=2e-3)
+    assert r114_by["mohr_von_mises"]["sf_von_mises"] == pytest.approx(1.425, rel=2e-3)
+
+    o115 = Organ115QuantEconRiskMechanismLab()
+    r115 = o115.execute({"action": "full_audit"}, context_text=dossier)
+    r115_by = {x["action"]: x for x in r115["result"]["results"]}
+    assert r115_by["black_scholes_greeks"]["delta_call"] == pytest.approx(0.488172, abs=1e-4)
+    assert r115_by["black_scholes_greeks"]["call_price"] == pytest.approx(7.188443, abs=1e-3)
+    assert "BSM(S=100.0,K=105.0,T=0.5,r=0.04,sig=0.3)" in r115["exact_value"]
+    assert "Vega/1%=" in r115["exact_value"]
+    assert r115_by["kelly_growth"]["binary_kelly_f_star"] == pytest.approx(1.0 / 3.0, abs=1e-4)
+    assert r115_by["kelly_growth"]["half_kelly_fraction"] == pytest.approx(1.0 / 6.0, abs=1e-4)
+
+    # 4. Organ 116 full_audit pulls raw peptide sequence from context_text and puts Foldseek hits FIRST
+    o116 = Organ116StructuralProteomicsFoldLab(db_dir=tmp_path / "empty_fs")
+    r116 = o116.execute({"action": "full_audit"}, context_text=dossier)
+    assert r116["ok"] is True
+    assert r116["result"]["results"][0]["action"] == "foldseek_search"
+    assert r116["result"]["results"][1]["action"] == "foldseek_search"
+    assert r116["exact_value"].startswith("Foldseek ")

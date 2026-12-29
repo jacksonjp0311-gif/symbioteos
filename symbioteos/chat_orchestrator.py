@@ -84,6 +84,7 @@ class ChatOrchestratorMixin:
         # v81.0 Zero-Freeze Instant Ack: notify portal UI in < 5ms before tri-species preflight sensing starts
         yield ("sense_start", {"ts_ms": int(time.time() * 1000)})
         self.pegasus_tools.reset_turn_budget()
+        self._active_turn_user_message = str(user_message or "")
         if hasattr(self, "turn_blackboard"):
             self.turn_blackboard.begin_turn(len(self.turn_history) + 1)
         # Organ 47: Proactive Adversarial Input & Tool-Tag Injection Scan (0 MB GPU VRAM, <0.1 ms CPU)

@@ -427,6 +427,107 @@ function renderMarkdown(md) {
   return html || '<p></p>';
 }
 
+/* ---------- v94.1 Alienware Liquid-Ink Incremental Stream Reconciler (Zero Glitch, Zero Reset, Zero Typewriter) ---------- */
+function sanitizeStreamingTailMarkdown(md, finalPass) {
+  if (finalPass || !md) return md;
+  let s = String(md);
+  // Hold back an incomplete trailing pipe-table row or separator line until newline closes so tables never flap <p> <-> <table>
+  const lastNl = s.lastIndexOf('\n');
+  const tailLine = lastNl >= 0 ? s.slice(lastNl + 1) : s;
+  const trimmedTail = tailLine.trim();
+  if (trimmedTail.startsWith('|')) {
+    const isSep = /^\|?[\s:-]+\|[\s|:-]*$/.test(trimmedTail);
+    const closedRow = trimmedTail.length >= 3 && trimmedTail.endsWith('|');
+    if (!closedRow || isSep) {
+      s = lastNl >= 0 ? s.slice(0, lastNl) : '';
+    }
+  } else if (/^#{1,3}$/.test(trimmedTail) || /^[-*]$/.test(trimmedTail)) {
+    // Avoid flashing bare "#" or "-" right before heading/list text arrives
+    s = lastNl >= 0 ? s.slice(0, lastNl) : '';
+  }
+  // Hide dangling unclosed bold/code markers at the live frontier so styling never snaps back and forth
+  s = s.replace(/\*{1,2}$/, '').replace(/`{1,2}$/, '');
+  return s;
+}
+
+function _reconcileListChildren(existingList, incomingList, itemTag) {
+  const newItems = Array.from(incomingList.children).filter((el) => el.tagName === itemTag);
+  const oldItems = Array.from(existingList.children).filter((el) => el.tagName === itemTag);
+  for (let j = 0; j < newItems.length; j++) {
+    const inc = newItems[j];
+    const key = inc.innerHTML;
+    const cur = oldItems[j];
+    if (!cur) {
+      inc.dataset.blkKey = key;
+      inc.classList.add('alien-ink-enter');
+      existingList.appendChild(inc);
+    } else if (cur.dataset.blkKey !== key) {
+      cur.innerHTML = key;
+      cur.dataset.blkKey = key;
+    }
+  }
+  while (existingList.children.length > newItems.length) {
+    existingList.lastElementChild.remove();
+  }
+}
+
+function _reconcileTableNode(existingTable, incomingTable) {
+  const exBody = existingTable.tBodies && existingTable.tBodies[0] ? existingTable.tBodies[0] : existingTable;
+  const inBody = incomingTable.tBodies && incomingTable.tBodies[0] ? incomingTable.tBodies[0] : incomingTable;
+  _reconcileListChildren(exBody, inBody, 'TR');
+}
+
+function reconcileStreamingBody(bodyEl, renderedHtml, finalPass) {
+  if (!bodyEl) return;
+  // Clear transient pre-stream thinking spinner cleanly once real prose arrives
+  const firstChild = bodyEl.firstElementChild;
+  if (firstChild && firstChild.classList.contains('thinking')) {
+    firstChild.remove();
+  }
+  const tpl = document.createElement('template');
+  tpl.innerHTML = renderedHtml;
+  const incomingNodes = Array.from(tpl.content.children);
+  if (!incomingNodes.length) return;
+
+  for (let i = 0; i < incomingNodes.length; i++) {
+    const inc = incomingNodes[i];
+    const key = inc.tagName + '|' + inc.innerHTML;
+    const cur = bodyEl.children[i];
+    if (!cur) {
+      inc.dataset.blkKey = key;
+      if (!finalPass) inc.classList.add('alien-ink-enter');
+      bodyEl.appendChild(inc);
+    } else if (cur.dataset.blkKey === key) {
+      // Completed block unchanged: do NOT touch DOM node at all (zero flicker, preserves selection)
+      continue;
+    } else if (cur.tagName === inc.tagName) {
+      if (cur.tagName === 'UL' || cur.tagName === 'OL') {
+        _reconcileListChildren(cur, inc, 'LI');
+      } else if (cur.tagName === 'TABLE') {
+        _reconcileTableNode(cur, inc);
+      } else {
+        cur.innerHTML = inc.innerHTML;
+      }
+      cur.dataset.blkKey = key;
+    } else {
+      inc.dataset.blkKey = key;
+      if (!finalPass) inc.classList.add('alien-ink-enter');
+      bodyEl.replaceChild(inc, cur);
+    }
+  }
+  while (bodyEl.children.length > incomingNodes.length) {
+    bodyEl.lastElementChild.remove();
+  }
+  // Highlight ONLY the active trailing frontier block while streaming (no typewriter caret!)
+  const kids = bodyEl.children;
+  for (let k = 0; k < kids.length; k++) {
+    const shouldGlow = !finalPass && (k === kids.length - 1);
+    if (kids[k].classList.contains('alien-active-block') !== shouldGlow) {
+      kids[k].classList.toggle('alien-active-block', shouldGlow);
+    }
+  }
+}
+
 /* ---------- Tabs, Drawer & Spotlight Command Palette ---------- */
 function switchTab(name) {
   activeTab = name;
@@ -2214,7 +2315,8 @@ async function sendMessage() {
   chatCol.appendChild(aMsg);
   userNearBottom = true; scrollToBottom(true);
 
-  let fullReply = '', fullThought = '', lastTelemetry = null, renderTimer = null, thinkClosed = false;
+  let fullReply = '', fullThought = '', lastTelemetry = null, renderTimer = null, renderRafId = 0, thinkClosed = false;
+  let displayedReplyLen = 0, lastGlideMs = 0, lastThoughtGlideMs = 0, lastRenderedBodyH = 0, lastThoughtLen = 0;
   let seenGlowCount = 0;
   let thinkUserScrolled = false;
   let thinkStartMs = performance.now();
@@ -2339,15 +2441,32 @@ async function sendMessage() {
     const sec = Math.max(0.1, (performance.now() - thinkStartMs) / 1000).toFixed(1);
     if (cogTitle) cogTitle.textContent = buildCogSummaryTitle(sec);
   };
+  const setThinkingPlaceholder = (labelText) => {
+    // NEVER wipe already-streamed prose when a mid-turn organ or status event arrives!
+    if (fullReply) return;
+    const cur = bodyEl.firstElementChild;
+    if (cur && cur.classList.contains('thinking')) {
+      const txtEl = cur.querySelector('.thinking-txt');
+      if (txtEl) { txtEl.textContent = labelText; return; }
+    }
+    bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span><span class="thinking-txt">${escHtml(labelText)}</span></div>`;
+  };
   const flushRender = (finalPass = false) => {
     if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
-    if (fullThought && cogBody) {
+    if (renderRafId) { cancelAnimationFrame(renderRafId); renderRafId = 0; }
+    if (fullThought && cogBody && fullThought.length !== lastThoughtLen) {
+      lastThoughtLen = fullThought.length;
       cogBody.textContent = fullThought;
       if (!thinkClosed && !thinkUserScrolled) cogBody.scrollTop = cogBody.scrollHeight;
     }
     if (fullReply) {
-      const rendered = renderMarkdown(fullReply);
-      bodyEl.innerHTML = finalPass ? rendered : (rendered + '<span class="stream-caret" aria-hidden="true"></span>');
+      if (finalPass) displayedReplyLen = fullReply.length;
+      const slice = finalPass ? fullReply : fullReply.slice(0, displayedReplyLen);
+      const safeMd = sanitizeStreamingTailMarkdown(slice, finalPass);
+      if (safeMd || finalPass) {
+        const rendered = renderMarkdown(safeMd || fullReply);
+        reconcileStreamingBody(bodyEl, rendered, finalPass);
+      }
       const glowMatches = fullReply.match(/\[glow:(insight|exact|caution|resonance)\][^\n]+?\[\/glow\]|==[^\n=]{2,140}?==/gi) || [];
       if (glowMatches.length > seenGlowCount) {
         const lastM = glowMatches[glowMatches.length - 1] || '';
@@ -2357,12 +2476,56 @@ async function sendMessage() {
       }
     }
     if (finalPass) aMsg.classList.remove('streaming', 'high-entropy-pulse');
-    scrollToBottom(false);
+    const curH = bodyEl.scrollHeight;
+    if (finalPass || curH !== lastRenderedBodyH) {
+      lastRenderedBodyH = curH;
+      scrollToBottom(false);
+    }
+  };
+  const stepLiquidInk = (ts) => {
+    renderRafId = 0;
+    const now = typeof ts === 'number' ? ts : performance.now();
+    const isEcoStream = typeof bioState !== 'undefined' && bioState.governorProfile === 'BATTERY_ECO';
+    const minFrameMs = isEcoStream ? 36 : 16;
+    if (fullThought && cogBody && fullThought.length !== lastThoughtLen) {
+      if ((now - lastThoughtGlideMs) >= 48) {
+        lastThoughtGlideMs = now;
+        lastThoughtLen = fullThought.length;
+        cogBody.textContent = fullThought;
+        if (!thinkClosed && !thinkUserScrolled) cogBody.scrollTop = cogBody.scrollHeight;
+      }
+    }
+    const backlog = fullReply.length - displayedReplyLen;
+    if (backlog > 0) {
+      if ((now - lastGlideMs) >= minFrameMs) {
+        lastGlideMs = now;
+        // Fluid liquid-ink velocity: smooth proportional catch-up aligned to word boundaries (no typewriter tick, no burst stutter)
+        let step = Math.min(backlog, Math.max(4, Math.ceil(backlog * 0.24)));
+        let nextIdx = displayedReplyLen + step;
+        if (nextIdx < fullReply.length) {
+          const look = fullReply.slice(nextIdx, Math.min(fullReply.length, nextIdx + 14));
+          const mWord = look.search(/[\s.,;:!?)}\]]/);
+          if (mWord >= 0) nextIdx += mWord + 1;
+        }
+        displayedReplyLen = Math.min(fullReply.length, nextIdx);
+        const safeMd = sanitizeStreamingTailMarkdown(fullReply.slice(0, displayedReplyLen), false);
+        if (safeMd) {
+          reconcileStreamingBody(bodyEl, renderMarkdown(safeMd), false);
+          const curH = bodyEl.scrollHeight;
+          if (curH !== lastRenderedBodyH) {
+            lastRenderedBodyH = curH;
+            scrollToBottom(false);
+          }
+        }
+      }
+    }
+    if (displayedReplyLen < fullReply.length || (fullThought && cogBody && fullThought.length !== lastThoughtLen)) {
+      renderRafId = requestAnimationFrame(stepLiquidInk);
+    }
   };
   const scheduleRender = () => {
-    if (!renderTimer) {
-      const isEcoStream = typeof bioState !== 'undefined' && bioState.governorProfile === 'BATTERY_ECO';
-      renderTimer = setTimeout(() => flushRender(false), isEcoStream ? 150 : 110);
+    if (!renderRafId) {
+      renderRafId = requestAnimationFrame(stepLiquidInk);
     }
   };
   let lastMriUiMs = 0;
@@ -2431,7 +2594,7 @@ async function sendMessage() {
             memSlot.innerHTML = `<div class="mem-recall">Memory Recalled (${payload.recalled_memories.length}): ${payload.recalled_memories.map((m) => `${escHtml(m.text.slice(0, 72))} (cos ${m.cos})`).join(' | ')}</div>`;
           }
           renderReceipt(recWrap, payload, null, null, () => stripGlowShortcodes(fullReply));
-          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(payload.use_thinking ? 'Thinking carefully...' : 'Responding...')}</div>`;
+          setThinkingPlaceholder(payload.use_thinking ? 'Thinking carefully...' : 'Responding...');
           microStatus.textContent = `${payload.human_status ? payload.human_status.label : 'Active'} · ${payload.use_thinking ? 'Reasoning' : 'Streaming'}`;
         } else if (
           ev === 'imagine_start' || ev === 'imagine_director' || ev === 'imagine_step' ||
@@ -2452,7 +2615,7 @@ async function sendMessage() {
                 ? `Organ69_Imagine Shot ${payload.index || 1}/${payload.total || '?'}`
                 : 'Organ69_Imagine (Vulkan Photonic Apex)');
             setFluidHud('ORGAN', bLbl);
-            bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>${escHtml(ev === 'imagine_batch_item' ? `Rendering shot ${payload.index}/${payload.total}: ${payload.title || ''}...` : 'Synthesizing live in Organ 69 Photonic Apex...')}</div>`;
+            setThinkingPlaceholder(ev === 'imagine_batch_item' ? `Rendering shot ${payload.index}/${payload.total}: ${payload.title || ''}...` : 'Synthesizing live in Organ 69 Photonic Apex...');
           } else if (ev === 'imagine_batch_done') {
             setFluidHud('SEAL', `Organ69 Series Sealed (${payload.completed || 0}/${payload.requested || 0})`);
           }
@@ -2546,7 +2709,7 @@ async function sendMessage() {
           }
           if (cogTitle && !thinkClosed) cogTitle.textContent = `Executing ${payload.organ} on CPU (0 MB VRAM)...`;
           setFluidHud('ORGAN', `${payload.organ} (CPU 0 MB VRAM)`);
-          bodyEl.innerHTML = `<div class="thinking"><span class="spinner"></span>Verifying deterministic receipt (${escHtml(payload.organ)})...</div>`;
+          setThinkingPlaceholder(`Verifying deterministic receipt (${payload.organ})...`);
         } else if (ev === 'organ_result') {
           ensureCogBuffer(false);
           setCogPhase('organ');
@@ -2837,7 +3000,9 @@ async function sendMessage() {
           }, visualSlot);
         }
       }
-      if (fullReply) { bodyEl.innerHTML = renderMarkdown(fullReply + '\n\n*(Stopped)*'); history.push({ role: 'user', content: text }); history.push({ role: 'assistant', content: fullReply }); autoSaveSession(); }
+      if (renderRafId) { cancelAnimationFrame(renderRafId); renderRafId = 0; }
+      if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
+      if (fullReply) { reconcileStreamingBody(bodyEl, renderMarkdown(fullReply + '\n\n*(Stopped)*'), true); history.push({ role: 'user', content: text }); history.push({ role: 'assistant', content: fullReply }); autoSaveSession(); }
       else bodyEl.innerHTML = '<p style="color:var(--muted)">Generation stopped.</p>';
       setFluidHud('IDLE', 'Stopped | Ready');
       microStatus.textContent = 'Stopped | Ready';

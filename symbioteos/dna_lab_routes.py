@@ -78,12 +78,15 @@ def build_dna_state_snapshot(engine: Any) -> dict[str, Any]:
 def handle_dna_get(handler: Any, engine: Any, full_path: str) -> bool:
     """Handle GET /api/dna/* and /api/cortex/holonomy_bundle routes. Returns True if handled."""
     path_only = full_path.split("?", 1)[0]
-    if path_only == "/api/cortex/holonomy_bundle":
+    if path_only in ("/api/cortex/holonomy_bundle", "/api/cortex/wilson_bundle"):
         o109 = getattr(engine, "organ109_holonomy", None)
         if o109 is None:
             from symbioteos.core.organ109_gauge_holonomy import Organ109GaugeHolonomyProbe
             o109 = Organ109GaugeHolonomyProbe()
-        bundle = o109.export_holonomy_sleep_bundle(engine)
+        qs = urllib.parse.parse_qs(full_path.split("?", 1)[1]) if "?" in full_path else {}
+        default_v = "2" if path_only == "/api/cortex/wilson_bundle" else "1"
+        pver = int((qs.get("version") or [default_v])[0])
+        bundle = o109.export_holonomy_sleep_bundle(engine, protocol_version=pver)
         handler._send_json(200, {"ok": True, "bundle": bundle})
         return True
 

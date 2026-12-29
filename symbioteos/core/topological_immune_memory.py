@@ -327,6 +327,8 @@ class TopologicalImmuneMemory:
         domain: str = "GENERAL",
         prompt_preview: str = "",
         organ108: Any = None,
+        pre_turn_antigen_fired: bool = False,
+        w_holonomy: float = 0.0,
     ) -> dict[str, Any]:
         """
         Layer 2 + Layer 4:
@@ -352,15 +354,31 @@ class TopologicalImmuneMemory:
 
             stored = False
             ab_rec: dict[str, Any] | None = None
-            if (fired or sheaf_e >= 0.45) and float(np.linalg.norm(phi)) > 0.5:
+            has_rescue = bool(rescuing_organs) and bool(outcome_verified)
+            should_crystallize = bool(
+                fired
+                or sheaf_e >= 0.45
+                or pre_turn_antigen_fired
+                or (float(w_holonomy) >= 0.16 and has_rescue)
+            )
+            # Deduplicate near-identical antibody vectors (cos >= 0.988) to keep Vietoris-Rips repertoire diverse
+            near_dup = False
+            if should_crystallize and float(np.linalg.norm(phi)) > 0.5 and self.antibodies:
+                for existing in self.antibodies[-32:]:
+                    ev = _unit64(existing.get("phi_64d"))
+                    if float(np.dot(phi, ev)) >= 0.988 and str(existing.get("domain", "")) == str(domain or "GENERAL"):
+                        near_dup = True
+                        break
+            if should_crystallize and (not near_dup) and float(np.linalg.norm(phi)) > 0.5:
                 rw = [round(float(x), 4) for x in list(resolved_weights)[:3]]
                 if len(rw) < 3:
                     rw = [0.34, 0.33, 0.33]
                 body = {
                     "phi_64d": [round(float(x), 5) for x in phi.tolist()],
-                    "fired_edges": sorted(set(fired or [str((sheaf_res or {}).get("dominant_edge") or "routing_QM")])),
+                    "fired_edges": sorted(set(fired or [str((sheaf_res or {}).get("dominant_edge") or "wilson_loop_rescue")])),
                     "edge_residuals": residuals,
                     "sheaf_energy": round(sheaf_e, 4),
+                    "w_holonomy": round(float(w_holonomy), 5),
                     "resolved_weights": rw,
                     "rescuing_organs": sorted(set(str(o) for o in (rescuing_organs or []) if o))[:8],
                     "outcome_verified": bool(outcome_verified),

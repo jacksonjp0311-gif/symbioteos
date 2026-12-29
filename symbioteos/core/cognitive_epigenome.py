@@ -376,6 +376,72 @@ class CognitiveEpigenome:
             self.last_proposal = prop
             return prop
 
+    def observe_verified_turn_plasticity(
+        self,
+        *,
+        domain: str = "GENERAL",
+        verified_organs: list[str] | None = None,
+        claim_contradictions: int = 0,
+        w_joint: float = 0.0,
+        organ102: Any = None,
+        organ107: Any = None,
+        genome_store: Any = None,
+    ) -> dict[str, Any]:
+        """
+        v96.0 Bounded Homeostatic Cluster Plasticity ([0.85, 1.15] clamped, 0.0 MB VRAM):
+          When orthogonal multi-substrate verification succeeds cleanly on a turn,
+          gently acetylates the corresponding chromatin cluster within [0.85, 1.15]
+          via Eigen + Z3 verification, advancing `evolution_epoch` with instant rollback.
+        """
+        ver_list = [str(o) for o in (verified_organs or []) if o]
+        if not ver_list or int(claim_contradictions) > 0:
+            return {"ok": True, "evolved": False, "reason": "no_verified_rescue_or_contradiction", "evolution_epoch": self.evolution_epoch}
+
+        # Map verified organs/domain cleanly to one of the 11 chromatin clusters
+        joined = (str(domain or "") + " " + " ".join(ver_list)).lower()
+        if any(k in joined for k in ("proteomics", "fold", "genomics", "rna", "bio", "organism", "clinical", "neuro")):
+            cl = "bio"
+        elif any(k in joined for k in ("formal", "proof", "z3", "crypto", "pqc", "pbft")):
+            cl = "formal"
+        elif any(k in joined for k in ("physics", "optics", "orbital", "control", "aero", "thermal", "structural", "silicon")):
+            cl = "physics"
+        elif any(k in joined for k in ("quantum",)):
+            cl = "quantum"
+        elif any(k in joined for k in ("chem",)):
+            cl = "chem"
+        elif any(k in joined for k in ("forensic", "audit", "grim")):
+            cl = "forensics"
+        elif any(k in joined for k in ("math", "econ", "pythonexec", "symbolic", "holonomy")):
+            cl = "math"
+        else:
+            cl = "bionet"
+
+        with self._lock:
+            cur_v = float(self.cluster_expression.get(cl, 1.0))
+            # Bounded auto-plasticity stays strictly inside [0.85, 1.15]
+            step = 0.02 if float(w_joint) >= 0.10 or len(ver_list) >= 2 else 0.015
+            target_v = min(1.15, max(0.85, round(cur_v + step, 3)))
+            delta = round(target_v - cur_v, 4)
+            if abs(delta) < 0.005:
+                return {"ok": True, "evolved": False, "cluster": cl, "reason": "at_homeostatic_ceiling_1.15", "evolution_epoch": self.evolution_epoch}
+
+        res = self.propose_bounded_somatic_mutation(
+            target_cluster=cl,
+            delta=delta,
+            organ102=organ102,
+            organ107=organ107,
+            genome_store=genome_store,
+            apply=True,
+        )
+        return {
+            "ok": bool(res.get("ok")),
+            "evolved": bool(res.get("committed")),
+            "cluster": cl,
+            "from": res.get("current_value"),
+            "to": res.get("proposed_value"),
+            "evolution_epoch": int(res.get("evolution_epoch", self.evolution_epoch)),
+        }
+
     def export_plasmid(self, organ_name: str, *, registry: Any) -> dict[str, Any]:
         """Export a signed, portable Horizontal Gene Transfer plasmid for a read-only organ."""
         if registry is None:

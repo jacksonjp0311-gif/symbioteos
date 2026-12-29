@@ -691,7 +691,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 else:
                     self._send_json(200, {"ok": True, "job": jb})
                 return
-            if self.path.startswith("/api/dna/") or self.path.split("?", 1)[0] == "/api/cortex/holonomy_bundle":
+            if self.path.startswith("/api/dna/") or self.path.split("?", 1)[0] in ("/api/cortex/holonomy_bundle", "/api/cortex/wilson_bundle"):
                 if handle_dna_get(self, engine, self.path):
                     return
             if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):

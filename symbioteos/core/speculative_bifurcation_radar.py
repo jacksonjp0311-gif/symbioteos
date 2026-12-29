@@ -96,6 +96,10 @@ class SpeculativeBifurcationRadar:
             "rejection": 0.0,
             "kappa_spec": 0.0,
             "f_holonomy": 0.0,
+            "w_inv": 0.0,
+            "w_sym": 0.0,
+            "w_tri": 0.0,
+            "wilson_tensor": {"one_minus_alpha": 0.0, "w_inv": 0.0, "w_sym": 0.0, "w_tri": 0.0},
             "domain": "general",
             "regime": "STANDBY_GEODESIC",
             "policy": "SPRINT_PARALLEL",
@@ -124,11 +128,17 @@ class SpeculativeBifurcationRadar:
         domain: str = "general",
         register: str = "ANALYTICAL",
         f_holonomy: float = 0.0,
+        w_inv: float | None = None,
+        w_sym: float = 0.0,
+        w_tri: float = 0.0,
         on_ac: bool = True,
         prompt_preview: str = "",
     ) -> dict[str, Any]:
         dom = normalize_radar_domain(domain, register)
         fh = max(0.0, min(1.0, float(f_holonomy)))
+        w_inv_v = round(max(0.0, min(1.0, float(fh if w_inv is None else w_inv))), 5)
+        w_sym_v = round(max(0.0, min(1.0, float(w_sym))), 5)
+        w_tri_v = round(max(0.0, min(1.0, float(w_tri))), 5)
         tps = max(0.0, float(decode_tps))
         if tps > 0.0:
             (self._ac_tps if on_ac else self._dc_tps).append(tps)
@@ -146,7 +156,7 @@ class SpeculativeBifurcationRadar:
         kappa_spec = round(max(0.0, (dom_mean - a_eff) / max(0.06, dom_std)), 4)
 
         high_rej = rejection >= 0.50
-        high_holo = fh >= 0.10
+        high_holo = (fh >= 0.10) or (w_inv_v >= 0.15) or (w_sym_v >= 0.25)
         if not high_rej and not high_holo:
             regime = "FLAT_GEODESIC_SPRINT"
             policy = "SPRINT_ZERO_MONOLOGUE"
@@ -168,6 +178,15 @@ class SpeculativeBifurcationRadar:
             "rejection": rejection,
             "kappa_spec": kappa_spec,
             "f_holonomy": round(fh, 5),
+            "w_inv": w_inv_v,
+            "w_sym": w_sym_v,
+            "w_tri": w_tri_v,
+            "wilson_tensor": {
+                "one_minus_alpha": rejection,
+                "w_inv": w_inv_v,
+                "w_sym": w_sym_v,
+                "w_tri": w_tri_v,
+            },
             "domain": dom,
             "domain_alpha_expected": dom_mean,
             "regime": regime,

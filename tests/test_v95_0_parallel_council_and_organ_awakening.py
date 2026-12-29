@@ -43,7 +43,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def test_v95_full_51_bionet_awakening_schema_coverage_and_autonomic_metabolism(tmp_path: Path):
-    assert __version__ == "95.0.0"
+    assert tuple(int(x) for x in __version__.split(".")[:3]) >= (95, 0, 0)
 
     # 1. 51/51 registered organs have Bio-Net receptor profiles and form 1 cohesive component (beta_0 == 1, 0 orphans)
     reg = OrganRegistry()

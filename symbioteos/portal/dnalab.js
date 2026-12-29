@@ -1,6 +1,7 @@
-/* SymbioteOS v87.0 Alienware DNA Lab & Living Genome System (dnalab.js)
+/* SymbioteOS v96.0 Alienware DNA Lab & Living Genome System (dnalab.js)
  * Unifies 3D Double-Helix OrganRegistry Genome, Epigenetic Expression Control,
  * Active Topological Immunology (64D Antibody Memory Sheaf + O108 Betti/Hodge),
+ * Live 4-Axis Cognitive Wilson-Loop Tensor (1-alpha, W_inv, W_sym, W_tri),
  * Frontier RNA Pseudoknots / CRISPR Base-Editing / Phylogenetics / Hopfield-Ninio
  * Kinetic Proofreading directly atop the 3D Organism Stage via OrganismEventBus.
  */
@@ -396,10 +397,11 @@
     if (hxT) hxT.textContent = 'DOUBLE HELIX · ' + (reg.total_manifests || 44) + ' ORGAN GENES';
     if (subK) {
       const holo = (d.organ109_holonomy && d.organ109_holonomy.last_holonomy) || {};
+      const alTag = holo.procrustes_aligned ? 'O(64) Procrustes' : 'Calibrating';
       subK.textContent =
         (reg.total_manifests || 44) + ' Germline Genes · ' +
         Number(imm.antibody_count || 0) + ' 64D Antibodies · ' +
-        'F_holo=' + Number(holo.f_holonomy || 0).toFixed(3) + ' · ' +
+        'W_joint=' + Number(holo.w_joint != null ? holo.w_joint : (holo.f_holonomy || 0)).toFixed(3) + ' (' + alTag + ') · ' +
         'n*=' + Number(holo.hopfield_stages || 1) +
         ' · 0.0 MB VRAM';
     }
@@ -481,7 +483,8 @@
         '<h4><span>10-Gate Z3 .escherdiff Sleep Auditor &amp; Holonomy Bridge</span><span class="dna-pill emerald">Human Sovereignty Lock</span></h4>' +
         '<div class="dna-subkicker">Export proposal-only SHA-256 holonomy sleep bundles for offline CORTEX compilation, or audit any .escherdiff through all 10 Z3 Sleep Fortress invariants (never auto-applies weights).</div>' +
         '<div class="dna-preset-row">' +
-          '<button type="button" class="dna-btn primary" onclick="window.SymbioteDNALab.exportHolonomyBundle()">Export Holonomy Bundle (v1 JSON)</button>' +
+          '<button type="button" class="dna-btn primary" onclick="window.SymbioteDNALab.exportHolonomyBundle(2)">Export Wilson-Loop Bundle (v2 JSON)</button>' +
+          '<button type="button" class="dna-btn" onclick="window.SymbioteDNALab.exportHolonomyBundle(1)">Export Legacy v1</button>' +
           '<button type="button" class="dna-btn" onclick="window.SymbioteDNALab.auditSleepPatch()">Run 10-Gate Z3 Fortress Audit</button>' +
         '</div>' +
         '<textarea id="dnaEscherPatchInput" class="dna-textarea" style="min-height:54px" placeholder="Optional: paste CORTEX .escherdiff JSON payload here, or leave blank for live 10-Gate dry-run audit..."></textarea>' +
@@ -548,14 +551,17 @@
       '</div>' +
       '<div class="dna-card"><h4>Stored 64D Antibody Memory Traces</h4>' + abRows + '</div>' +
       '<div class="dna-card">' +
-        '<h4><span>Organ 109 Gauge Holonomy &amp; Hopfield-Ninio Proofreading</span><span class="dna-pill violet">' + esc(((d.organ109_holonomy || {}).last_holonomy || {}).verdict || 'FLAT_GAUGE_IDLE') + '</span></h4>' +
+        '<h4><span>Organ 109 Cognitive Wilson-Loop Tensor (1-alpha, W_inv, W_sym, W_tri) &amp; Proofreading</span><span class="dna-pill violet">' + esc(((d.organ109_holonomy || {}).last_holonomy || {}).verdict || 'FLAT_GAUGE_IDLE') + '</span></h4>' +
         '<div class="dna-stat-strip">' +
-          '<div class="dna-stat"><div class="k">F_holonomy</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).f_holonomy) || 0).toFixed(4) + '</div></div>' +
-          '<div class="dna-stat"><div class="k">F_tri_species</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).f_tri_species) || 0).toFixed(4) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">1 - alpha</div><div class="v">' + Number((((d.bifurcation_radar || {}).last_state || {}).rejection) != null ? (((d.bifurcation_radar || {}).last_state || {}).rejection) : ((((d.organ109_holonomy || {}).last_holonomy || {}).one_minus_alpha) || 0)).toFixed(3) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">W_inv</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).f_inv) || 0).toFixed(3) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">W_sym</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).w_sym) || 0).toFixed(3) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">W_tri (O64)</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).f_tri_species) || 0).toFixed(3) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">W_joint</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).w_joint != null ? (((d.organ109_holonomy || {}).last_holonomy || {}).w_joint) : ((((d.organ109_holonomy || {}).last_holonomy || {}).f_holonomy) || 0))).toFixed(3) + '</div></div>' +
           '<div class="dna-stat"><div class="k">Hopfield n*</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).hopfield_stages) || 1) + '</div></div>' +
-          '<div class="dna-stat"><div class="k">Band Actuation</div><div class="v">' + Number((((d.organ109_holonomy || {}).last_holonomy || {}).band_actuation) || 0).toFixed(3) + '</div></div>' +
           '<div class="dna-stat"><div class="k">Loops Audited</div><div class="v">' + Number((d.organ109_holonomy || {}).calls_total || 0) + '</div></div>' +
         '</div>' +
+        '<div class="dna-subkicker">Procrustes Gauge: ' + (((d.organ109_holonomy || {}).procrustes_aligned) ? 'ALIGNED (O(64), ' + Number((d.organ109_holonomy || {}).anchor_count || 0) + ' anchors)' : 'WARMING (' + Number((d.organ109_holonomy || {}).anchor_count || 0) + '/4 anchors)') + ' · Defects Queued (v2 Sleep): ' + Number((d.organ109_holonomy || {}).wilson_defects_queued || 0) + ' · Epigenome Epoch: ' + Number((d.epigenome || {}).evolution_epoch || 0) + '</div>' +
         '<div class="dna-preset-row">' +
           '<button type="button" class="dna-btn primary" onclick="window.SymbioteDNALab.runHolonomyProbe(\'inverse_bijection\')">Probe Inverse Bijection</button>' +
           '<button type="button" class="dna-btn" onclick="window.SymbioteDNALab.runHolonomyProbe(\'tri_species\')">Probe Tri-Species SO(64) Loop</button>' +
@@ -915,21 +921,24 @@
     renderGeneInspector();
   }
 
-  async function exportHolonomyBundle() {
+  async function exportHolonomyBundle(version) {
+    const ver = Number(version || 2);
+    const url = ver >= 2 ? '/api/cortex/wilson_bundle' : '/api/cortex/holonomy_bundle?version=1';
     try {
-      const r = await fetch('/api/cortex/holonomy_bundle', { cache: 'no-store' });
+      const r = await fetch(url, { cache: 'no-store' });
       const d = await r.json();
       if (d && d.ok && d.bundle) {
         state.lastSleepAudit = {
           exported_bundle_schema: d.bundle.schema,
           bundle_sha256: d.bundle.bundle_sha256,
           items_count: (d.bundle.items || []).length,
+          wilson_defects_count: (d.bundle.wilson_loop_defects || []).length,
           proposal_only: true,
         };
         const blob = new Blob([JSON.stringify(d.bundle, null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'symbioteos.holonomy_sleep_bundle.v1.json';
+        a.download = ver >= 2 ? 'symbioteos.wilson_loop_sleep_bundle.v2.json' : 'symbioteos.holonomy_sleep_bundle.v1.json';
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         pulseGene('Organ109_GaugeHolonomyProbe', 4200);

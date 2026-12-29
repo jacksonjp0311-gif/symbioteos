@@ -705,7 +705,7 @@ class ChatOrchestratorMixin:
                     float((_th1_pre or {}).get("species_weights", {}).get("NPU", 0.33)),
                 )
                 immune_pre = self.topological_immune.pre_turn_sense_and_compensate(
-                    bus_vec_64d=getattr(bus_frame, "unified_64d", None),
+                    bus_vec_64d=getattr(bus_frame, "fused64", None),
                     sheaf_res=sheaf_res,
                     typed_h1=_th1_pre,
                     base_weights=_base_w,
@@ -2867,11 +2867,37 @@ class ChatOrchestratorMixin:
             tok_s=tok_s, ttft_ms=round((t_gen - t0) * 1000.0, 1), latency_ms=lat_ms, logprobs_mode=last_logprobs_mode,
             quality_score=_turn_q_score,
         )
-        # v90.0 Zero-Logprobs Two-Axis 1-alpha/F_inv Bifurcation Radar + Closed Critic-Governor Loop
+        # v96.0 Live Per-Turn Organ 109 4-Axis Cognitive Wilson-Loop Tensor + Two-Axis Radar + Closed Critic-Governor Loop
         radar_post: dict[str, Any] = {}
+        wilson_post: dict[str, Any] = {}
         try:
             _cs_now = self.qwen4.cospeculative_snapshot() if hasattr(self.qwen4, "cospeculative_snapshot") else {}
-            _f_holo_post = float(((getattr(getattr(self, "organ109_holonomy", None), "last_holonomy", None) or {}).get("f_holonomy", 0.0)) or 0.0)
+            _o109_inst = getattr(self, "organ109_holonomy", None)
+            _ver_ans_preview = " | ".join(
+                f"{r.get('organ')}:{str(r.get('exact_value', ''))[:100]}"
+                for r in (turn_receipts_raw or [])[:2]
+                if str(r.get("verifier_status", "")).upper() == "EXACT_VERIFIED"
+            )
+            if _o109_inst is not None and hasattr(_o109_inst, "evaluate_turn_wilson_tensor"):
+                wilson_post = _o109_inst.evaluate_turn_wilson_tensor(
+                    gpu_vec=q4_emb,
+                    cpu_vec=mamba_emb,
+                    npu_vec=raw_npu_query_emb,
+                    spec_alpha=_cs_now.get("last_spec_alpha"),
+                    claim_contradictions=int(claim_audit.get("contradiction_count", 0)),
+                    any_organ_verified=bool(any_organ_fired and turn_last_vstatus == "EXACT_VERIFIED"),
+                    sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+                    cal_p=float(v395_post.get("adjusted_cal_p", cal_p)),
+                    domain=str(prompt_domain or "GENERAL"),
+                    prompt_preview=user_message,
+                    verified_answer=_ver_ans_preview or "".join(reply_acc_parts)[:180],
+                    organ_source=str(turn_last_organ or ""),
+                )
+            _f_holo_post = float(
+                wilson_post.get("w_joint")
+                if wilson_post
+                else (((getattr(_o109_inst, "last_holonomy", None) or {}).get("f_holonomy", 0.0)) or 0.0)
+            )
             if int(claim_audit.get("contradiction_count", 0)) > 0:
                 _f_holo_post = max(_f_holo_post, 0.50)
             if hasattr(self, "bifurcation_radar"):
@@ -2881,6 +2907,9 @@ class ChatOrchestratorMixin:
                     domain=str(prompt_domain or "general"),
                     register=str(register_info.get("register", "ANALYTICAL")),
                     f_holonomy=_f_holo_post,
+                    w_inv=float(wilson_post.get("w_inv", _f_holo_post)),
+                    w_sym=float(wilson_post.get("w_sym", 0.0)),
+                    w_tri=float(wilson_post.get("w_tri_species", 0.0)),
                     on_ac=bool(gov_post.get("on_ac", True)),
                     prompt_preview=user_message,
                 )
@@ -2977,7 +3006,7 @@ class ChatOrchestratorMixin:
                     float(_sw_post.get("NPU", 0.33)),
                 )
                 immune_post = self.topological_immune.record_resolution(
-                    bus_vec_64d=getattr(bus_frame, "unified_64d", None),
+                    bus_vec_64d=getattr(bus_frame, "fused64", None),
                     sheaf_res=sheaf_res,
                     typed_h1=_th1_post,
                     resolved_weights=_rw_post,
@@ -2986,9 +3015,31 @@ class ChatOrchestratorMixin:
                     domain=str(prompt_domain or "GENERAL"),
                     prompt_preview=user_message,
                     organ108=getattr(self, "organ108_infogame", None),
+                    pre_turn_antigen_fired=bool((immune_pre.get("antigen") or {}).get("fired")),
+                    w_holonomy=float(wilson_post.get("w_joint", 0.0)) if isinstance(wilson_post, dict) else 0.0,
                 )
             except Exception:
                 immune_post = {}
+        epigenome_post: dict[str, Any] = {}
+        if hasattr(self, "cognitive_epigenome") and executed_organs_turn and hasattr(self.cognitive_epigenome, "observe_verified_turn_plasticity"):
+            try:
+                _ver_orgs_epi = [
+                    str(r.get("organ") or "")
+                    for r in (turn_receipts_raw or [])
+                    if str(r.get("verifier_status", "")).upper() == "EXACT_VERIFIED"
+                ]
+                if _ver_orgs_epi:
+                    epigenome_post = self.cognitive_epigenome.observe_verified_turn_plasticity(
+                        domain=str(prompt_domain or "GENERAL"),
+                        verified_organs=_ver_orgs_epi,
+                        claim_contradictions=int(claim_audit.get("contradiction_count", 0)),
+                        w_joint=float(wilson_post.get("w_joint", 0.0)) if isinstance(wilson_post, dict) else 0.0,
+                        organ102=getattr(self, "organ102_formal", None),
+                        organ107=getattr(self, "organ107_organism", None),
+                        genome_store=getattr(getattr(self, "pegasus_tools", None), "genome_store", None),
+                    )
+            except Exception:
+                epigenome_post = {}
         if v395_post.get("modulation_addendum"):
             yield ("token", {"text": v395_post["modulation_addendum"]})
         yield ("done", {
@@ -3054,6 +3105,8 @@ class ChatOrchestratorMixin:
             "sparse_compute": self.sparse_compute.snapshot() if hasattr(self, "sparse_compute") else {},
             "bifurcation_radar": self.bifurcation_radar.snapshot() if hasattr(self, "bifurcation_radar") else {},
             "bifurcation_radar_turn": radar_post,
+            "organ109_wilson_tensor": wilson_post,
+            "epigenome_plasticity_turn": epigenome_post,
             "best_of_n_oracle": best_of_n_oracle_res,
             "history_distill": hist_distill_stats,
             "mamba_ms": self.last_mamba_ms,

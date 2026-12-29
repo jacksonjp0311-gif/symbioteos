@@ -41,6 +41,14 @@ import numpy as np
 
 
 HOLONOMY_BUNDLE_SCHEMA = "symbioteos.holonomy_sleep_bundle.v1"
+WILSON_LOOP_BUNDLE_SCHEMA_V2 = "symbioteos.wilson_loop_sleep_bundle.v2"
+
+
+def _fit_orthogonal_procrustes(X: np.ndarray, Y: np.ndarray) -> np.ndarray:
+    """Exact orthogonal Procrustes map R in O(d) minimizing ||X R - Y||_F via SVD."""
+    M = np.asarray(X, dtype=np.float64).T @ np.asarray(Y, dtype=np.float64)
+    U, _, Vt = np.linalg.svd(M, full_matrices=False)
+    return (U @ Vt).astype(np.float64)
 
 
 def _deterministic_proj64(vec: Any, seed: int) -> np.ndarray:
@@ -221,16 +229,47 @@ class Organ109GaugeHolonomyProbe:
         self.calls_total: int = 0
         self.flat_verdicts_total: int = 0
         self.curved_verdicts_total: int = 0
+        self._anchor_g: deque[np.ndarray] = deque(maxlen=32)
+        self._anchor_c: deque[np.ndarray] = deque(maxlen=32)
+        self._anchor_n: deque[np.ndarray] = deque(maxlen=32)
+        self._R_cg: np.ndarray | None = None
+        self._R_ng: np.ndarray | None = None
+        self.procrustes_aligned: bool = False
+        self.wilson_defect_queue: deque[dict[str, Any]] = deque(maxlen=64)
         self.last_holonomy: dict[str, Any] = {
             "f_holonomy": 0.0,
             "f_tri_species": 0.0,
+            "f_tri_unaligned": 0.0,
             "f_inv": 0.0,
+            "w_sym": 0.0,
+            "w_joint": 0.0,
+            "one_minus_alpha": 0.0,
+            "procrustes_aligned": False,
             "is_flat": True,
             "hopfield_stages": 1,
             "band_actuation": 0.0,
             "verdict": "FLAT_GAUGE_IDLE",
         }
         self.recent_loops: deque[dict[str, Any]] = deque(maxlen=32)
+
+    def _update_procrustes_anchors(
+        self, u_g: np.ndarray, u_c: np.ndarray, u_n: np.ndarray, *, is_calm: bool = True
+    ) -> None:
+        """Calibrate orthogonal O(64) inter-species gauge connections on calm geodesic turns."""
+        if not is_calm:
+            return
+        if float(np.linalg.norm(u_g)) < 0.5 or float(np.linalg.norm(u_c)) < 0.5 or float(np.linalg.norm(u_n)) < 0.5:
+            return
+        self._anchor_g.append(u_g.astype(np.float64).copy())
+        self._anchor_c.append(u_c.astype(np.float64).copy())
+        self._anchor_n.append(u_n.astype(np.float64).copy())
+        if len(self._anchor_g) >= 4:
+            G = np.vstack(list(self._anchor_g))
+            C = np.vstack(list(self._anchor_c))
+            N = np.vstack(list(self._anchor_n))
+            self._R_cg = _fit_orthogonal_procrustes(C, G)
+            self._R_ng = _fit_orthogonal_procrustes(N, G)
+            self.procrustes_aligned = True
 
     def evaluate_inverse_bijection(
         self,
@@ -334,10 +373,32 @@ class Organ109GaugeHolonomyProbe:
                 "gpu_vram_mb": 0.0,
             }
 
-        # Geodesic parallel transport around loop: G -> C -> N -> G
-        T_gc = _householder_transport(u_g, u_c)
-        T_cn = _householder_transport(u_c, u_n)
-        T_ng = _householder_transport(u_n, u_g)
+        # Geodesic parallel transport around unaligned loop: G -> C -> N -> G
+        T_gc_raw = _householder_transport(u_g, u_c)
+        T_cn_raw = _householder_transport(u_c, u_n)
+        T_ng_raw = _householder_transport(u_n, u_g)
+        H_raw = T_ng_raw @ T_cn_raw @ T_gc_raw
+        f_tri_unaligned = min(
+            1.0,
+            float(np.linalg.norm(H_raw - np.eye(64, dtype=np.float64), ord="fro")) / (2.0 * math.sqrt(2.0)),
+        )
+
+        # Paper XXVI (Pilot 0A-Strict): apply Procrustes inter-species gauge alignment when calibrated
+        # (reduces geodesic baseline 6.0x from ~0.57 to ~0.095 vs uncorrelated random projections)
+        if self._R_cg is not None and self._R_ng is not None:
+            uc_al = (u_c.astype(np.float64) @ self._R_cg)
+            un_al = (u_n.astype(np.float64) @ self._R_ng)
+            nc = float(np.linalg.norm(uc_al))
+            nn = float(np.linalg.norm(un_al))
+            uc_use = (uc_al / nc).astype(np.float32) if nc > 1e-8 else u_c
+            un_use = (un_al / nn).astype(np.float32) if nn > 1e-8 else u_n
+        else:
+            uc_use = u_c
+            un_use = u_n
+
+        T_gc = _householder_transport(u_g, uc_use)
+        T_cn = _householder_transport(uc_use, un_use)
+        T_ng = _householder_transport(un_use, u_g)
         H_loop = T_ng @ T_cn @ T_gc  # Orthogonal holonomy operator in SO(64) fixing u_g!
 
         # Deviation of H_loop from Identity on tangent space T_{u_g} S^63:
@@ -346,7 +407,7 @@ class Organ109GaugeHolonomyProbe:
         # For a 2-plane holonomy rotation by angle alpha, ||R(alpha) - I||_F = 2*sqrt(2)*|sin(alpha/2)|
         f_tri = min(1.0, diff_norm / (2.0 * math.sqrt(2.0)))
         holo_angle_deg = math.degrees(2.0 * math.asin(min(1.0, max(0.0, f_tri))))
-        is_flat = bool(f_tri < 0.12)
+        is_flat = bool(f_tri < (0.18 if self.procrustes_aligned else 0.12))
         if is_flat:
             self.flat_verdicts_total += 1
         else:
@@ -361,10 +422,12 @@ class Organ109GaugeHolonomyProbe:
             "organ": "Organ109_GaugeHolonomyProbe",
             "action": "tri_species_holonomy",
             "f_tri_species": round(f_tri, 5),
+            "f_tri_unaligned": round(f_tri_unaligned, 5),
+            "procrustes_aligned": bool(self.procrustes_aligned),
             "holonomy_angle_deg": round(holo_angle_deg, 2),
-            "cos_gc": round(float(np.dot(u_g, u_c)), 4),
-            "cos_cn": round(float(np.dot(u_c, u_n)), 4),
-            "cos_ng": round(float(np.dot(u_n, u_g)), 4),
+            "cos_gc": round(float(np.dot(u_g, uc_use)), 4),
+            "cos_cn": round(float(np.dot(uc_use, un_use)), 4),
+            "cos_ng": round(float(np.dot(un_use, u_g)), 4),
             "is_flat": is_flat,
             "verdict": verdict,
             "hopfield": hp,
@@ -379,7 +442,17 @@ class Organ109GaugeHolonomyProbe:
         self.last_holonomy = {
             "f_holonomy": round(max(f_tri, float(self.last_holonomy.get("f_inv", 0.0))), 5),
             "f_tri_species": round(f_tri, 5),
+            "f_tri_unaligned": round(f_tri_unaligned, 5),
             "f_inv": float(self.last_holonomy.get("f_inv", 0.0)),
+            "w_sym": float(self.last_holonomy.get("w_sym", 0.0)),
+            "w_joint": round(
+                0.55 * float(self.last_holonomy.get("f_inv", 0.0))
+                + 0.30 * float(self.last_holonomy.get("w_sym", 0.0))
+                + 0.15 * f_tri,
+                5,
+            ),
+            "one_minus_alpha": float(self.last_holonomy.get("one_minus_alpha", 0.0)),
+            "procrustes_aligned": bool(self.procrustes_aligned),
             "holonomy_angle_deg": round(holo_angle_deg, 2),
             "is_flat": is_flat,
             "hopfield_stages": int(hp["recommended_stages"]),
@@ -390,11 +463,152 @@ class Organ109GaugeHolonomyProbe:
         self.recent_loops.append(dict(self.last_holonomy))
         return res
 
-    def export_holonomy_sleep_bundle(self, engine: Any, *, max_items: int = 16) -> dict[str, Any]:
+    def evaluate_turn_wilson_tensor(
+        self,
+        *,
+        gpu_vec: Any = None,
+        cpu_vec: Any = None,
+        npu_vec: Any = None,
+        spec_alpha: float | None = None,
+        claim_contradictions: int = 0,
+        any_organ_verified: bool = False,
+        sheaf_energy: float = 0.0,
+        w_sym_override: float | None = None,
+        w_inv_override: float | None = None,
+        cal_p: float = 0.85,
+        domain: str = "GENERAL",
+        prompt_preview: str = "",
+        verified_answer: str = "",
+        organ_source: str = "",
+    ) -> dict[str, Any]:
+        """
+        Paper XXVI Per-Turn 4-Axis Cognitive Wilson-Loop Tensor (< 0.5 ms CPU, 0.0 MB VRAM):
+          Tensor = (one_minus_alpha, W_inv, W_sym, W_tri_aligned)
+        Calibrated directly from Phase 0 bare-metal findings:
+          - W_inv and W_sym are primary defect detectors (AUROC 0.90-1.00 across CoT & direct).
+          - W_tri_aligned is Procrustes-calibrated auxiliary tri-species loop geometry.
+          - Records verified high-Wilson-Loop defect rescues for decoupled CORTEX v84.0 sleep.
+        """
+        t0 = time.perf_counter()
+        has_tri = (gpu_vec is not None) and (cpu_vec is not None) and (npu_vec is not None)
+        u_g = _deterministic_proj64(gpu_vec, seed=10901) if gpu_vec is not None else np.zeros(64, dtype=np.float32)
+        u_c = _deterministic_proj64(cpu_vec, seed=10902) if cpu_vec is not None else np.zeros(64, dtype=np.float32)
+        u_n = _deterministic_proj64(npu_vec, seed=10903) if npu_vec is not None else np.zeros(64, dtype=np.float32)
+
+        # Calibrate Procrustes anchor basis strictly on calm, contradiction-free turns
+        is_calm_anchor = bool(has_tri and int(claim_contradictions) == 0 and float(sheaf_energy) < 0.35)
+        if is_calm_anchor:
+            self._update_procrustes_anchors(u_g, u_c, u_n, is_calm=True)
+
+        if has_tri and float(np.linalg.norm(u_g)) > 0.5 and float(np.linalg.norm(u_c)) > 0.5 and float(np.linalg.norm(u_n)) > 0.5:
+            tri_res = self.evaluate_tri_species_holonomy(
+                gpu_vec=gpu_vec, cpu_vec=cpu_vec, npu_vec=npu_vec, cal_p=cal_p,
+            )
+            w_tri = float(tri_res.get("f_tri_species", 0.0))
+            w_tri_unaligned = float(tri_res.get("f_tri_unaligned", w_tri))
+        else:
+            self.calls_total += 1
+            w_tri = 0.0
+            w_tri_unaligned = 0.0
+
+        one_minus_alpha = round(max(0.0, min(1.0, 1.0 - float(spec_alpha))), 5) if spec_alpha is not None else 0.0
+        if w_inv_override is not None:
+            w_inv = round(max(0.0, min(1.0, float(w_inv_override))), 5)
+        elif int(claim_contradictions) > 0:
+            w_inv = round(min(1.0, 0.55 + 0.20 * min(int(claim_contradictions), 3)), 5)
+        elif any_organ_verified:
+            w_inv = 0.0
+        else:
+            w_inv = round(min(0.45, max(0.0, (float(sheaf_energy) - 0.35) * 0.55)), 5)
+
+        if w_sym_override is not None:
+            w_sym = round(max(0.0, min(1.0, float(w_sym_override))), 5)
+        else:
+            # Cross-substrate gauge disagreement proxy when no explicit pi(x) probe was issued
+            w_sym = round(min(1.0, max(0.0, 0.5 * float(claim_contradictions > 0) + 0.35 * max(0.0, float(sheaf_energy) - 0.30))), 5)
+
+        w_joint = round(min(1.0, 0.55 * w_inv + 0.30 * w_sym + 0.15 * w_tri), 5)
+        is_flat = bool(w_inv < 0.05 and w_sym < 0.12 and w_joint < 0.15)
+        hp = allocate_hopfield_ninio_stages(cal_p, f_holonomy=w_joint)
+        act = band_gate_epistemic_actuation(w_joint + 0.35 * (1.0 - float(cal_p)))
+        if int(claim_contradictions) > 0 or w_joint >= 0.35:
+            verdict = "HIGH_WILSON_LOOP_DEFECT"
+        elif any_organ_verified and is_flat:
+            verdict = "ORTHOGONAL_LOOP_CLOSED"
+        elif is_flat:
+            verdict = "FLAT_GAUGE_GEODESIC"
+        else:
+            verdict = "MILD_GAUGE_CURVATURE"
+
+        rec = {
+            "ok": True,
+            "organ": "Organ109_GaugeHolonomyProbe",
+            "action": "turn_wilson_tensor",
+            "one_minus_alpha": one_minus_alpha,
+            "w_inv": w_inv,
+            "w_sym": w_sym,
+            "w_tri_species": round(w_tri, 5),
+            "w_tri_unaligned": round(w_tri_unaligned, 5),
+            "w_joint": w_joint,
+            "procrustes_aligned": bool(self.procrustes_aligned),
+            "anchor_count": len(self._anchor_g),
+            "is_flat": is_flat,
+            "verdict": verdict,
+            "hopfield": hp,
+            "band_actuation": act,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+            "gpu_vram_mb": 0.0,
+        }
+        rec["receipt_sha256"] = hashlib.sha256(
+            json.dumps(rec, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()[:16]
+
+        self.last_holonomy = {
+            "f_holonomy": w_joint,
+            "f_tri_species": round(w_tri, 5),
+            "f_tri_unaligned": round(w_tri_unaligned, 5),
+            "f_inv": w_inv,
+            "w_sym": w_sym,
+            "w_joint": w_joint,
+            "one_minus_alpha": one_minus_alpha,
+            "procrustes_aligned": bool(self.procrustes_aligned),
+            "is_flat": is_flat,
+            "hopfield_stages": int(hp["recommended_stages"]),
+            "band_actuation": act,
+            "verdict": verdict,
+            "receipt_sha256": rec["receipt_sha256"],
+        }
+        self.recent_loops.append(dict(self.last_holonomy))
+
+        # Queue verified high-curvature or rescued turns for offline CORTEX v84.0 sleep bundle v2
+        if (w_joint >= 0.14 or any_organ_verified) and str(prompt_preview or "").strip():
+            self.wilson_defect_queue.append({
+                "id": f"WL_{self.calls_total}",
+                "family": str(domain or "GENERAL").upper(),
+                "prompt": str(prompt_preview or "").strip()[:240],
+                "verified_answer": str(verified_answer or "").strip()[:240],
+                "organ_source": str(organ_source or "Organ109_GaugeHolonomyProbe"),
+                "one_minus_alpha": one_minus_alpha,
+                "w_inv": w_inv,
+                "w_sym": w_sym,
+                "w_tri_aligned": round(w_tri, 5),
+                "w_joint": w_joint,
+                "sheaf_energy": round(float(sheaf_energy), 4),
+                "receipt_sha256": rec["receipt_sha256"],
+                "ts": round(time.time(), 2),
+            })
+        return rec
+
+    def export_holonomy_sleep_bundle(
+        self, engine: Any, *, max_items: int = 16, protocol_version: int = 1
+    ) -> dict[str, Any]:
         """
         Build a proposal-only, SHA-256-sealed open protocol bundle
-        (`symbioteos.holonomy_sleep_bundle.v1`) ready for strictly decoupled
-        offline CORTEX compilation. Zero cortex_lab imports, zero weight writes!
+        (`symbioteos.holonomy_sleep_bundle.v1` by default for v88-v95 backward
+        compatibility, or `symbioteos.wilson_loop_sleep_bundle.v2` via
+        `protocol_version=2` / `export_wilson_loop_sleep_bundle_v2`) ready for
+        strictly decoupled offline CORTEX compilation. Zero cortex_lab imports,
+        zero weight writes!
         """
         from symbioteos import SYMBIOTE_VERSION_SHORT
 
@@ -431,6 +645,8 @@ class Organ109GaugeHolonomyProbe:
 
         imm = getattr(engine, "topological_immune", None)
         imm_snap = imm.snapshot() if (imm is not None and hasattr(imm, "snapshot")) else {}
+        epi = getattr(engine, "cognitive_epigenome", None)
+        epi_snap = epi.snapshot() if (epi is not None and hasattr(epi, "snapshot")) else {}
 
         polymath_snaps: dict[str, Any] = {}
         for attr_nm in (
@@ -470,8 +686,11 @@ class Organ109GaugeHolonomyProbe:
                 "verified_receipt_sha256": hashlib.sha256(b"paul_trap_neutral_z0_unsat").hexdigest()[:16],
             })
 
+        use_v2 = int(protocol_version) >= 2
+        wilson_defects = list(self.wilson_defect_queue)[-max_items:]
         bundle: dict[str, Any] = {
-            "schema": HOLONOMY_BUNDLE_SCHEMA,
+            "schema": WILSON_LOOP_BUNDLE_SCHEMA_V2 if use_v2 else HOLONOMY_BUNDLE_SCHEMA,
+            "wilson_loop_schema": WILSON_LOOP_BUNDLE_SCHEMA_V2,
             "bundle_protocol_version": 2,
             "proposal_only": True,
             "human_approval_required": True,
@@ -480,6 +699,8 @@ class Organ109GaugeHolonomyProbe:
             "exported_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "power_state": str(gov_snap.get("power_label", "UNKNOWN")),
             "organ109_holonomy": dict(self.last_holonomy),
+            "procrustes_gauge_aligned": bool(self.procrustes_aligned),
+            "wilson_loop_defects": wilson_defects,
             "cospeculative_engine": {
                 "dflash2_active": bool(cospec_snap.get("dflash2_active", False)),
                 "draft_model_name": str(cospec_snap.get("draft_model_name", "")),
@@ -500,7 +721,11 @@ class Organ109GaugeHolonomyProbe:
             "low_alpha_draft_spans": low_alpha_spans,
             "recommended_sleep_recipe": {
                 "recipe": "periodic_full_attn_q_o_r4",
+                "holonomy_objective": "zero_label_wilson_loop_v2",
                 "full_attn_layers": [3, 7, 11, 15, 19, 23, 27, 31, 35, 39],
+                "interior_target_layers": [3, 7, 11, 15, 19, 23, 27, 31, 35],
+                "terminal_slot1_layer": 39,
+                "l39_slot1_damping": 0.25,
                 "target_modules": ["attn_q", "attn_output"],
                 "forbid_deltanet": True,
                 "forbid_moe_experts": True,
@@ -510,12 +735,17 @@ class Organ109GaugeHolonomyProbe:
                 "max_patch_bytes": 10 * 1024 * 1024,
             },
             "blind_spot_classes": blind_spots,
-            "topological_antibodies_count": int(imm_snap.get("antibodies_total", 0)),
+            "topological_antibodies_count": int(imm_snap.get("antibody_count", imm_snap.get("antibodies_total", 0))),
+            "epigenome_epoch": int(epi_snap.get("evolution_epoch", 0)),
             "verified_polymath_organs": polymath_snaps,
             "items": items,
         }
         bundle["bundle_sha256"] = compute_holonomy_bundle_sha256(bundle)
         return bundle
+
+    def export_wilson_loop_sleep_bundle_v2(self, engine: Any, *, max_items: int = 16) -> dict[str, Any]:
+        """Export SHA-256-sealed `symbioteos.wilson_loop_sleep_bundle.v2` for CORTEX v84.0."""
+        return self.export_holonomy_sleep_bundle(engine, max_items=max_items, protocol_version=2)
 
     def run(self, action: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         """Standard SymbioteOS organ dispatch entry point (0.0 MB GPU VRAM)."""
@@ -569,6 +799,9 @@ class Organ109GaugeHolonomyProbe:
             "calls_total": self.calls_total,
             "flat_verdicts_total": self.flat_verdicts_total,
             "curved_verdicts_total": self.curved_verdicts_total,
+            "procrustes_aligned": bool(self.procrustes_aligned),
+            "anchor_count": len(self._anchor_g),
+            "wilson_defects_queued": len(self.wilson_defect_queue),
             "last_holonomy": dict(self.last_holonomy),
             "recent_loops": list(self.recent_loops)[-8:],
             "gpu_vram_mb": 0.0,

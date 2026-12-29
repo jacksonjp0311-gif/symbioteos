@@ -314,18 +314,51 @@ class Organ111ClinicalPhysiologyNeuroLab:
                     req = {"action": "neuro_biophysics", "query": s}
             else:
                 low = s.lower()
+                matched: list[str] = []
                 if any(k in low for k in ("pk", "pd", "pharmacokinet", "half-life", "half life", "clearance", "loading dose", "bateman")):
-                    req = {"action": "pk_pd"}
-                elif any(k in low for k in ("abg", "henderson", "anion gap", "alveolar", "poiseuille", "fick", "blood gas")):
-                    req = {"action": "abg_cardiopulm"}
-                elif any(k in low for k in ("seir", "epidemic", "ppv", "npv", "sensitivity", "specificity", "herd immunity")):
-                    req = {"action": "bayes_epi"}
+                    matched.append("pk_pd")
+                if any(k in low for k in ("abg", "henderson", "anion gap", "alveolar", "poiseuille", "fick", "blood gas", "arteriole", "vascular resistance")):
+                    matched.append("abg_cardiopulm")
+                if any(k in low for k in ("seir", "epidemic", "ppv", "npv", "sensitivity", "specificity", "herd immunity")):
+                    matched.append("bayes_epi")
+                if any(k in low for k in ("ghk", "goldman", "nernst", "cable theory", "dendrite", "lif", "stdp")):
+                    matched.append("neuro_biophysics")
+                if len(matched) >= 2:
+                    req = {"action": "batch", "tasks": [{"action": a} for a in matched]}
+                elif len(matched) == 1:
+                    req = {"action": matched[0]}
                 else:
                     req = {"action": "neuro_biophysics"}
 
         act = str(req.get("action") or "neuro_biophysics").strip().lower()
         self.last_action = act
         try:
+            if act in ("full_audit", "batch", "multi"):
+                tasks = req.get("tasks") if isinstance(req.get("tasks"), list) and req.get("tasks") else [
+                    {"action": "pk_pd"},
+                    {"action": "abg_cardiopulm"},
+                    {"action": "bayes_epi"},
+                    {"action": "neuro_biophysics"},
+                ]
+                sub_results: list[dict[str, Any]] = []
+                val_parts: list[str] = []
+                for item in tasks[:8]:
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    sub_results.append(sub.get("result") or sub)
+                    if sub.get("exact_value"):
+                        val_parts.append(str(sub["exact_value"]))
+                exact_val = " ; ".join(val_parts)
+                res = _seal({
+                    "ok": True,
+                    "organ": "Organ111_ClinicalPhysiologyNeuroLab",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": exact_val,
+                    "result": {"action": act, "tasks_run": len(sub_results), "results": sub_results},
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                    "summary": f"Organ 111 Clinical Physiology & Neuro Lab multi-action CPU model ({len(sub_results)} checks, educational modeling only, 0.0 MB VRAM): {exact_val}",
+                })
+                self.last_sha16 = res["proof_sha16"]
+                return res
             if act in ("pk_pd", "pk", "pharmacology"):
                 data = solve_pk_pd(
                     dose_mg=float(req.get("dose_mg", 500.0)),

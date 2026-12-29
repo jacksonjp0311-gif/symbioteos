@@ -95,6 +95,7 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ113_CryptoPQCSystemsLab",
     "Organ114_StructuralMechThermalLab",
     "Organ115_QuantEconRiskMechanismLab",
+    "Organ116_StructuralProteomicsFoldLab",
 })
 
 
@@ -404,6 +405,13 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "quantitative economics portfolio risk mechanism design black scholes merton call put greeks delta gamma vega theta rho put call parity implied volatility kelly criterion log growth ruin boundary vcg vickrey clarke groves auction dsic truthfulness markowitz sharpe tangency var cvar expected shortfall subadditivity",
         "triggers": ("black-scholes", "greeks", "put-call parity", "implied volatility", "kelly criterion", "log-growth", "vcg", "vickrey", "clarke", "dsic", "markowitz", "sharpe", "cvar", "expected shortfall", "portfolio risk", "mechanism design", "organ 115", "organ115"),
     },
+    {
+        "organ": "Organ116_StructuralProteomicsFoldLab",
+        "cluster": "bio",
+        "color": "#06b6d4",
+        "profile": "structural proteomics 3d protein fold pdb mmcif kabsch svd rmsd zhang skolnick tm score lddt ramachandran phi psi steric clash allosteric hinge so3 gauge holonomy simplicial hodge fiedler rigidity binding pocket betti cavity foldseek 3di prostt5 swiss-prot",
+        "triggers": ("protein fold", "pdb", "mmcif", "kabsch", "tm-score", "tmscore", "lddt", "ramachandran", "steric clash", "allosteric hinge", "binding pocket", "foldseek", "3di", "prostt5", "swiss-prot", "proteomics", "organ 116", "organ116"),
+    },
 )
 
 
@@ -466,6 +474,13 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ115_QuantEconRiskMechanismLab", "Organ80_StatsLab", 0.44),
     ("Organ115_QuantEconRiskMechanismLab", "Organ108_InfoGameTopologyLab", 0.46),
     ("Organ115_QuantEconRiskMechanismLab", "Organ102_FormalProofKernel", 0.38),
+    ("Organ116_StructuralProteomicsFoldLab", "Organ74_BioEngine", 0.46),
+    ("Organ116_StructuralProteomicsFoldLab", "Organ106_GenomicsRNALab", 0.46),
+    ("Organ116_StructuralProteomicsFoldLab", "Organ108_InfoGameTopologyLab", 0.44),
+    ("Organ116_StructuralProteomicsFoldLab", "Organ109_GaugeHolonomyProbe", 0.44),
+    ("Organ116_StructuralProteomicsFoldLab", "Organ73_ChemLab", 0.42),
+    ("Organ116_StructuralProteomicsFoldLab", "Organ100_SpatialCADLab", 0.38),
+    ("Organ116_StructuralProteomicsFoldLab", "Organ102_FormalProofKernel", 0.36),
     # v82.0 Connectome Closure (discovered by Organ 108 Simplicial Betti/Hodge Self-Topology Audit: beta_0 15 -> 1!)
     ("Organ61_DataBiasAudit", "Organ80_StatsLab", 0.40),
     ("Organ61_DataBiasAudit", "Organ97_ForensicPeerReviewer", 0.42),
@@ -1121,6 +1136,16 @@ class Organ103BioAutonomicNetwork:
         ):
             cytokines.append("SWCNT_CAD_REQUESTED")
 
+        # 13. v94.0 Polymath Z3 Proof Reflexes: BFT quorum violation (O113) & Carnot Second-Law violation (O114)
+        if org == "Organ113_CryptoPQCSystemsLab" and (
+            explicit_cy == "BFT_QUORUM_VIOLATION" or '"safety_verified": false' in blob or '"bft_violation_detected": true' in blob
+        ):
+            cytokines.append("BFT_QUORUM_VIOLATION")
+        if org == "Organ114_StructuralMechThermalLab" and (
+            explicit_cy == "CARNOT_SECOND_LAW_VIOLATION" or '"second_law_violated": true' in blob or '"carnot_violation_detected": true' in blob
+        ):
+            cytokines.append("CARNOT_SECOND_LAW_VIOLATION")
+
         # Deduplicate preserving order
         seen: set[str] = set()
         out: list[str] = []
@@ -1327,6 +1352,26 @@ class Organ103BioAutonomicNetwork:
                 "SWCNT_CAD_REQUESTED",
                 json.dumps({"preset": "swcnt_cage", "n": n_ch, "m": m_ch}),
                 f"Generate watertight 3D-printable STL/OBJ geometry with verified Euler chi=2 for ({n_ch},{m_ch}) SWCNT cage.",
+            )
+
+        # Reflex Rule 7 (v94.0): PBFT N < 3f+1 violation caught by O113 -> Z3 formal BFT quorum proof!
+        if "BFT_QUORUM_VIOLATION" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "BFT_QUORUM_VIOLATION",
+                json.dumps({"action": "prove_physics_domain", "preset": "pbft_bft_quorum"}),
+                "Certify Byzantine Fault-Tolerant quorum intersection law (N >= 3f + 1) via Z3 SMT.",
+                action_tag="pbft_bft_quorum",
+            )
+
+        # Reflex Rule 8 (v94.0): Carnot Second-Law violation caught by O114 -> Z3 formal Carnot ceiling proof!
+        if "CARNOT_SECOND_LAW_VIOLATION" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "CARNOT_SECOND_LAW_VIOLATION",
+                json.dumps({"action": "prove_physics_domain", "preset": "carnot_second_law"}),
+                "Certify Second Law Carnot efficiency ceiling (eta <= 1 - T_c/T_h) via Z3 SMT.",
+                action_tag="carnot_second_law",
             )
 
         return planned

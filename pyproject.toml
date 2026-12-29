@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "93.0.0"
-description = "SymbioteOS v93.0: 115-Organ Gauge-Geometric & Polymath Engineering Cognitive OS (DFlash-2 K*=3 p_split=0.00, Two-Axis 1-alpha/F_inv Radar, Z3 Sleep Fortress, Organs 110-115 Silicon/EE, Physiology/Neuro, Control/Aero, Crypto/PQC, Structural/Thermal & QuantEcon/VCG, 50 SHA-256 Manifests & Photonic Apex 8K)."
+version = "94.0.0"
+description = "SymbioteOS v94.0: 116-Organ Gauge-Geometric & Polymath Engineering/Proteomics Cognitive OS (DFlash-2 K*=3 p_split=0.00, Two-Axis Radar, Z3 Sleep Fortress, Multi-Action Organs 110-115 + Organ 116 Pure-MIT 3D Proteomics & Optional Foldseek Bridge, 51 SHA-256 Manifests & Photonic Apex 8K)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

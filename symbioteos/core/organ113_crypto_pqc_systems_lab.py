@@ -311,18 +311,78 @@ class Organ113CryptoPQCSystemsLab:
                     req = {"action": "ml_kem_lattice", "query": s}
             else:
                 low = s.lower()
-                if any(k in low for k in ("ecc", "ecdsa", "ecdh", "secp256", "p256", "elliptic")):
-                    req = {"action": "ecc_finite_field"}
-                elif any(k in low for k in ("grover", "shor", "rsa", "aes", "collision")):
-                    req = {"action": "quantum_complexity"}
-                elif any(k in low for k in ("pbft", "hotstuff", "raft", "paxos", "byzantine", "quorum", "consensus", "3f+1")):
-                    req = {"action": "consensus_bft"}
+                tasks_auto: list[dict[str, Any]] = []
+                if any(k in low for k in ("ecc", "ecdsa", "ecdh", "secp256", "p256", "p-256", "elliptic")):
+                    if "secp256" in low or ("p-256" not in low and "p256" not in low):
+                        tasks_auto.append({"action": "ecc_finite_field", "curve": "secp256k1"})
+                    if "p-256" in low or "p256" in low:
+                        tasks_auto.append({"action": "ecc_finite_field", "curve": "p256"})
+                if any(k in low for k in ("ml-kem", "kyber", "module-lwe", "bkz", "core-svp", "3329", "lattice")):
+                    found_v = [v for v in ("ml-kem-512", "ml-kem-768", "ml-kem-1024") if v in low]
+                    if not found_v:
+                        found_v = ["ml-kem-768"]
+                    for v in found_v:
+                        tasks_auto.append({"action": "ml_kem_lattice", "variant": v})
+                if any(k in low for k in ("grover", "shor", "rsa", "aes", "bht", "collision")):
+                    tasks_auto.append({"action": "quantum_complexity"})
+                if any(k in low for k in ("pbft", "hotstuff", "raft", "paxos", "byzantine", "quorum", "consensus", "3f+1")):
+                    import re as _re
+                    added_c = False
+                    for m_n in _re.finditer(r"(\d+)\s*-?\s*node\s+(pbft|hotstuff|raft|paxos)", low):
+                        nn = int(m_n.group(1))
+                        pr = m_n.group(2)
+                        m_f = _re.search(r"\bf\s*=\s*(\d+)", low[m_n.start():m_n.start() + 60])
+                        ff = int(m_f.group(1)) if m_f else (3 if pr in ("pbft", "hotstuff") else 2)
+                        tasks_auto.append({"action": "consensus_bft", "protocol": pr, "n_nodes": nn, "faulty_f": ff})
+                        added_c = True
+                    if not added_c:
+                        tasks_auto.append({"action": "consensus_bft", "protocol": "pbft", "n_nodes": 10, "faulty_f": 3})
+                if len(tasks_auto) >= 2:
+                    req = {"action": "batch", "tasks": tasks_auto}
+                elif len(tasks_auto) == 1:
+                    req = tasks_auto[0]
                 else:
                     req = {"action": "ml_kem_lattice"}
 
         act = str(req.get("action") or "ml_kem_lattice").strip().lower()
         self.last_action = act
         try:
+            if act in ("full_audit", "batch", "multi"):
+                tasks = req.get("tasks") if isinstance(req.get("tasks"), list) and req.get("tasks") else [
+                    {"action": "ecc_finite_field", "curve": "secp256k1"},
+                    {"action": "ecc_finite_field", "curve": "p256"},
+                    {"action": "ml_kem_lattice", "variant": "ml-kem-512"},
+                    {"action": "ml_kem_lattice", "variant": "ml-kem-768"},
+                    {"action": "ml_kem_lattice", "variant": "ml-kem-1024"},
+                    {"action": "quantum_complexity"},
+                    {"action": "consensus_bft", "protocol": "pbft", "n_nodes": 9, "faulty_f": 3},
+                    {"action": "consensus_bft", "protocol": "pbft", "n_nodes": 10, "faulty_f": 3},
+                    {"action": "consensus_bft", "protocol": "raft", "n_nodes": 5, "faulty_f": 2},
+                ]
+                sub_results: list[dict[str, Any]] = []
+                val_parts: list[str] = []
+                bft_violation = False
+                for item in tasks[:12]:
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    r_sub = sub.get("result") or sub
+                    sub_results.append(r_sub)
+                    if isinstance(r_sub, dict) and r_sub.get("action") == "consensus_bft" and r_sub.get("safety_verified") is False:
+                        bft_violation = True
+                    if sub.get("exact_value"):
+                        val_parts.append(str(sub["exact_value"]))
+                exact_val = " ; ".join(val_parts)
+                res = _seal({
+                    "ok": True,
+                    "organ": "Organ113_CryptoPQCSystemsLab",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": exact_val,
+                    "reflex_cytokine": "BFT_QUORUM_VIOLATION" if bft_violation else "",
+                    "result": {"action": act, "tasks_run": len(sub_results), "bft_violation_detected": bft_violation, "results": sub_results},
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                    "summary": f"Organ 113 Crypto/PQC/Consensus Lab multi-action CPU audit ({len(sub_results)} checks, 0.0 MB VRAM): {exact_val}",
+                })
+                self.last_sha16 = res["proof_sha16"]
+                return res
             if act in ("ecc_finite_field", "ecc", "ecdsa", "ecdh"):
                 data = solve_ecc_finite_field(
                     curve=str(req.get("curve", "secp256k1")),
@@ -355,6 +415,7 @@ class Organ113CryptoPQCSystemsLab:
                 "organ": "Organ113_CryptoPQCSystemsLab",
                 "verifier_status": "EXACT_VERIFIED",
                 "exact_value": exact_val,
+                "reflex_cytokine": "BFT_QUORUM_VIOLATION" if (isinstance(data, dict) and data.get("action") == "consensus_bft" and data.get("safety_verified") is False) else "",
                 "result": data,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 "summary": f"Organ 113 Crypto/PQC/Consensus Lab exact CPU verification ({exact_val}, 0.0 MB VRAM).",

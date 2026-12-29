@@ -1216,6 +1216,10 @@ class OrganDispatcherMixin:
             rcpt = self.organ115_quant_econ.execute(body)
             self._record_dag_hop("Organ115_QuantEconRiskMechanismLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
             return rcpt
+        if low in ("organ116", "organ116_structuralproteomicsfoldlab", "proteomics", "foldseek", "tm_score", "lddt", "kabsch", "ramachandran"):
+            rcpt = self.organ116_proteomics.execute(body)
+            self._record_dag_hop("Organ116_StructuralProteomicsFoldLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="BIO")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1800,7 +1804,8 @@ class OrganDispatcherMixin:
             "O112=Organ112_ControlRoboticsAeroLab (Exact LTI/PID/LQR CARE Riccati stability + Joseph PSD Kalman filter + N-DOF DH FK/IK & Yoshikawa manipulability + Reynolds/Colebrook/Mach normal-shock aero + Tsiolkovsky/Hohmann orbital maneuvers, 0 MB VRAM), "
             "O113=Organ113_CryptoPQCSystemsLab (Exact prime-field ECC secp256k1/P-256 ECDH & ECDSA + FIPS 203 ML-KEM Module-LWE Core-SVP lattice estimator + Grover/BHT/Shor surface-code resource bounds + PBFT 3f+1 & Raft 2f+1 quorum verification, 0 MB VRAM), "
             "O114=Organ114_StructuralMechThermalLab (Exact Euler-Bernoulli beams & Euler/Johnson buckling + 3D Cauchy stress/Mohr/Tresca/von Mises safety factors + LMTD/NTU heat exchangers with Second-Law entropy check + Carnot/Brayton/Otto cycles, 0 MB VRAM), "
-            "O115=Organ115_QuantEconRiskMechanismLab (Educational quant modeling: Black-Scholes/Greeks/Put-Call parity/IV + discrete/continuous Kelly optimal growth & ruin boundary + VCG k-slot Clarke pivot DSIC truthfulness audit + Markowitz/CVaR coherent risk, 0 MB VRAM), "
+            "O115=Organ115_QuantEconRiskMechanismLab (Educational quant modeling: Black-Scholes/Greeks/Put-Call parity/IV + discrete/continuous Kelly optimal growth & ruin boundary + VCG k-slot Clarke pivot DSIC truthfulness audit + Markowitz/CVaR coherent risk + full_audit multi-action, 0 MB VRAM), "
+            "O116=Organ116_StructuralProteomicsFoldLab (Pure-MIT 3D protein geometry: PDB/mmCIF Ramachandran/steric audit + exact Kabsch SVD RMSD + Zhang-Skolnick TM-score + Mariani LDDT + Organ 109 SO(3) allosteric hinge holonomy + Organ 108 Simplicial Hodge pocket beta_1/Fiedler rigidity + optional dormant-until-configured external GPL-safe Foldseek PDB/Swiss-Prot/ProstT5 DB bridge, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

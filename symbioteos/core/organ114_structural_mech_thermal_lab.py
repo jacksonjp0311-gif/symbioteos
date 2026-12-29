@@ -280,18 +280,59 @@ class Organ114StructuralMechThermalLab:
                     req = {"action": "beam_buckling", "query": s}
             else:
                 low = s.lower()
-                if any(k in low for k in ("mohr", "von mises", "tresca", "principal stress", "shear stress")):
-                    req = {"action": "mohr_von_mises"}
-                elif any(k in low for k in ("lmtd", "ntu", "heat exchanger", "counterflow")):
-                    req = {"action": "heat_exchanger"}
-                elif any(k in low for k in ("carnot", "brayton", "rankine", "otto", "cop", "heat pump")):
-                    req = {"action": "thermo_cycles"}
+                import re as _re
+                tasks_auto: list[dict[str, Any]] = []
+                if any(k in low for k in ("beam", "deflection", "buckling", "euler-bernoulli", "cantilever", "simply supported")):
+                    tasks_auto.append({"action": "beam_buckling"})
+                if any(k in low for k in ("mohr", "von mises", "tresca", "principal stress", "shear stress", "cauchy stress")):
+                    tasks_auto.append({"action": "mohr_von_mises"})
+                if any(k in low for k in ("lmtd", "ntu", "heat exchanger", "counterflow")):
+                    tasks_auto.append({"action": "heat_exchanger"})
+                if any(k in low for k in ("carnot", "brayton", "rankine", "otto", "cop", "heat pump", "heat engine", "thermal efficiency")):
+                    m_eta = _re.search(r"(\d+(?:\.\d+)?)\s*%", low)
+                    claimed_e = round(float(m_eta.group(1)) / 100.0, 4) if m_eta else None
+                    tasks_auto.append({"action": "thermo_cycles", "claimed_eta": claimed_e})
+                if len(tasks_auto) >= 2:
+                    req = {"action": "batch", "tasks": tasks_auto}
+                elif len(tasks_auto) == 1:
+                    req = tasks_auto[0]
                 else:
                     req = {"action": "beam_buckling"}
 
         act = str(req.get("action") or "beam_buckling").strip().lower()
         self.last_action = act
         try:
+            if act in ("full_audit", "batch", "multi"):
+                tasks = req.get("tasks") if isinstance(req.get("tasks"), list) and req.get("tasks") else [
+                    {"action": "beam_buckling"},
+                    {"action": "mohr_von_mises"},
+                    {"action": "heat_exchanger"},
+                    {"action": "thermo_cycles", "claimed_eta": req.get("claimed_eta")},
+                ]
+                sub_results: list[dict[str, Any]] = []
+                val_parts: list[str] = []
+                carnot_viol = False
+                for item in tasks[:8]:
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    r_sub = sub.get("result") or sub
+                    sub_results.append(r_sub)
+                    if isinstance(r_sub, dict) and r_sub.get("second_law_violated") is True:
+                        carnot_viol = True
+                    if sub.get("exact_value"):
+                        val_parts.append(str(sub["exact_value"]))
+                exact_val = " ; ".join(val_parts)
+                res = _seal({
+                    "ok": True,
+                    "organ": "Organ114_StructuralMechThermalLab",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": exact_val,
+                    "reflex_cytokine": "CARNOT_SECOND_LAW_VIOLATION" if carnot_viol else "",
+                    "result": {"action": act, "tasks_run": len(sub_results), "carnot_violation_detected": carnot_viol, "results": sub_results},
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                    "summary": f"Organ 114 Structural/Mechanical/Thermal Lab multi-action CPU audit ({len(sub_results)} checks, 0.0 MB VRAM): {exact_val}",
+                })
+                self.last_sha16 = res["proof_sha16"]
+                return res
             if act in ("mohr_von_mises", "mohr", "von_mises", "stress"):
                 data = solve_mohr_von_mises(
                     sx_mpa=float(req.get("sx_mpa", 120.0)),
@@ -342,6 +383,7 @@ class Organ114StructuralMechThermalLab:
                 "organ": "Organ114_StructuralMechThermalLab",
                 "verifier_status": "EXACT_VERIFIED",
                 "exact_value": exact_val,
+                "reflex_cytokine": "CARNOT_SECOND_LAW_VIOLATION" if (isinstance(data, dict) and data.get("second_law_violated") is True) else "",
                 "result": data,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 "summary": f"Organ 114 Structural/Mechanical/Thermal Lab exact CPU calculation ({exact_val}, 0.0 MB VRAM).",

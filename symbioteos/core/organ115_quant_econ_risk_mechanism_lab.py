@@ -301,18 +301,51 @@ class Organ115QuantEconRiskMechanismLab:
                     req = {"action": "black_scholes_greeks", "query": s}
             else:
                 low = s.lower()
+                matched: list[str] = []
+                if any(k in low for k in ("black-scholes", "bsm", "european option", "put-call parity", "greeks", "implied volatility")):
+                    matched.append("black_scholes_greeks")
                 if any(k in low for k in ("kelly", "log-growth", "ruin", "bet sizing")):
-                    req = {"action": "kelly_growth"}
-                elif any(k in low for k in ("vcg", "vickrey", "clarke", "auction", "mechanism", "dsic")):
-                    req = {"action": "vcg_mechanism"}
-                elif any(k in low for k in ("markowitz", "cvar", "sharpe", "portfolio", "expected shortfall")):
-                    req = {"action": "markowitz_cvar"}
+                    matched.append("kelly_growth")
+                if any(k in low for k in ("vcg", "vickrey", "clarke", "auction", "mechanism", "dsic")):
+                    matched.append("vcg_mechanism")
+                if any(k in low for k in ("markowitz", "cvar", "sharpe", "portfolio", "expected shortfall")):
+                    matched.append("markowitz_cvar")
+                if len(matched) >= 2:
+                    req = {"action": "batch", "tasks": [{"action": a} for a in matched]}
+                elif len(matched) == 1:
+                    req = {"action": matched[0]}
                 else:
                     req = {"action": "black_scholes_greeks"}
 
         act = str(req.get("action") or "black_scholes_greeks").strip().lower()
         self.last_action = act
         try:
+            if act in ("full_audit", "batch", "multi"):
+                tasks = req.get("tasks") if isinstance(req.get("tasks"), list) and req.get("tasks") else [
+                    {"action": "black_scholes_greeks"},
+                    {"action": "kelly_growth"},
+                    {"action": "vcg_mechanism"},
+                    {"action": "markowitz_cvar"},
+                ]
+                sub_results: list[dict[str, Any]] = []
+                val_parts: list[str] = []
+                for item in tasks[:8]:
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    sub_results.append(sub.get("result") or sub)
+                    if sub.get("exact_value"):
+                        val_parts.append(str(sub["exact_value"]))
+                exact_val = " ; ".join(val_parts)
+                res = _seal({
+                    "ok": True,
+                    "organ": "Organ115_QuantEconRiskMechanismLab",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": exact_val,
+                    "result": {"action": act, "tasks_run": len(sub_results), "results": sub_results},
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                    "summary": f"Organ 115 Quant Econ/Risk/Mechanism Lab multi-action CPU audit ({len(sub_results)} checks, educational modeling only, 0.0 MB VRAM): {exact_val}",
+                })
+                self.last_sha16 = res["proof_sha16"]
+                return res
             if act in ("kelly_growth", "kelly"):
                 data = solve_kelly_growth(
                     win_prob_p=float(req.get("win_prob_p", 0.55)),

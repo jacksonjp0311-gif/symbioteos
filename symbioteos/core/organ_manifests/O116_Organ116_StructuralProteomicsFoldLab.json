@@ -1,0 +1,52 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "geometry_audit",
+    "align_structures",
+    "holonomy_hinges",
+    "pocket_topology",
+    "foldseek_status",
+    "foldseek_search"
+  ],
+  "class_name": "Organ116StructuralProteomicsFoldLab",
+  "cluster": "bio",
+  "description": "Pure-MIT 3D structural proteomics (Kabsch RMSD, TM-score, LDDT, Ramachandran/steric audit, SO(3) hinge holonomy, Simplicial pocket beta_1) plus optional dormant-until-configured external Foldseek DB bridge.",
+  "engine_attr": "organ116_proteomics",
+  "id": 116,
+  "manifest_sha256": "ca7efe632bd3d0d2893cee95d9e0189fe8ce0aa50648db148d94b0790e8c94fd",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ116_structural_proteomics_fold_lab",
+  "optional": [
+    "Organ74_BioEngine",
+    "Organ106_GenomicsRNALab",
+    "Organ108_InfoGameTopologyLab",
+    "Organ109_GaugeHolonomyProbe",
+    "Organ73_ChemLab"
+  ],
+  "organ": "Organ116_StructuralProteomicsFoldLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "protein fold",
+    "pdb",
+    "mmcif",
+    "kabsch",
+    "tm-score",
+    "tmscore",
+    "lddt",
+    "ramachandran",
+    "steric clash",
+    "allosteric hinge",
+    "binding pocket",
+    "foldseek",
+    "3di",
+    "prostt5",
+    "swiss-prot",
+    "proteomics",
+    "organ 116",
+    "organ116"
+  ],
+  "version": "84.0.0"
+}

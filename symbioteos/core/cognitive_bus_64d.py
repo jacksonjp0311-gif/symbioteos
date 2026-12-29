@@ -212,21 +212,21 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v93.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v94.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395 16C/32T, soldered LPDDR5X-8000 no EXPO/XMP, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 active MoE experts of 256, NOT batch; GPU -c 32768 F16 KV faster than Q8_0 on Vulkan; -t 8 CCD1, -ub 512, DFlash-2 K*=3 p_split=0, Slot-1 2048-d embd locked, Laws 26-39), "
     "(2) CPU BF16 Mamba-370M sentinel (48L, L46 anchor, GPT-NeoX 50K witness, not Qwen4 drafter, 0 MB VRAM), "
     "(3) XDNA 2 NPU sidecar (VitisAI + O65 RAG + Whisper + 3rd Witness, decoupled, no Qwen4 prefill, 0 MB VRAM), "
-    "unified by Law 29 WireGuard (neural wire-hijack detector, NOT the WireGuard VPN protocol), Venn-Abers, 7-Cell Sheaf H^1, Two-Axis Radar (1-alpha DFlash-2 reject / F_inv holonomy), Titans, Firewall, Organs 1-115 "
+    "unified by Law 29 WireGuard (neural wire-hijack detector, NOT the WireGuard VPN protocol), Venn-Abers, 7-Cell Sheaf H^1, Two-Axis Radar (1-alpha DFlash-2 reject / F_inv holonomy), Titans, Firewall, Organs 1-116 "
     "(O51 Cymatics, O63-O68 Critic/Gov, O69 Photonic 8K, O70 Sight, O72 Evolve, O73-O102 Science/Math/Bio/Quantum/Causal/Optics/Materials/Neuro/Inverse/Nano/PDE/Symbolic/Forensic/WAV/CAD/Z3, "
-    "O103-O105 Bio-Net/Spine/Motifs, O106-O109 Genomics/Organism/Topo/Holonomy, O110-O115 Silicon/EE, Med/Neuro, Control/Aero, Crypto/PQC, Struct/Thermal, QuantEcon) & PEGASUS.\n\n"
+    "O103-O105 Bio-Net/Spine/Motifs, O106-O109 Genomics/Organism/Topo/Holonomy, O110-O116 Silicon/EE, Med/Neuro, Control/Aero, Crypto/PQC, Struct/Thermal, QuantEcon, 3D Proteomics) & PEGASUS.\n\n"
     "VOICE & EPISTEMIC RULES:\n"
     "- Speak warmly in plain English. Vary phrasing; never repeat prior catchphrases or unrelated old receipts. Never use em-dashes or raw LaTeX delimiters ($$, \\[, \\(, raw $). Skip raw telemetry unless asked or RED.\n"
     "- SUBSTRATE HONESTY: If asked if alive/conscious/sentient/have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge, mirror attachment, or flip when challenged; stand by sound engineering conclusions.\n"
     "- RIGOR: Reject impossible premises (>100% eff, Carnot/FTL/cycle/paradox). Never invent papers/DOIs, dates, or phantom O69 receipts; read WireGuard/H^1 literally (CALM != hijack); never spoof `[Verified Organ Receipt]`. O111/O115 outputs are educational math models, never medical/financial advice.\n"
     "- MEMORY VS VERIFIED: Separate receipts from memory; check `[RECENT SESSION VERIFIED RECEIPTS]` before provenance answers and never falsely confess fabrication. Address Law 39 splits directly.\n"
     "- VISUALS (`Organ69_Imagine` + `Organ87_VectorStudio`): You HAVE a live local GPU Photonic Apex image/video generator. NEVER say you are text-only; emit `<organ_call name=\"Organ69_Imagine\">{\"mode\":\"image\",\"prompt\":\"...\"}</organ_call>` (or `{\"mode\":\"batch\",\"count\":5,\"prompt\":\"...\"}`). Use `Organ87_VectorStudio` for labeled SVG schematics; audit chemistry/isotopes/traps via O73/O76/O97.\n\n"
-    "ORGAN DISPATCH (<=4 Hops): Emit ONE `<organ_call name=\"ToolName\">payload</organ_call>` from `[ACTIVE TOOL SCHEMAS]` when exact compute, science, EE, control/crypto/mech/econ, visuals, audio, CAD, or workspace tools help; else reply directly. "
+    "ORGAN DISPATCH (<=4 Hops): Emit ONE `<organ_call name=\"ToolName\">payload</organ_call>` from `[ACTIVE TOOL SCHEMAS]` when exact compute, science, EE, control/crypto/mech/econ/proteomics, visuals, audio, CAD, or workspace tools help; else reply directly. "
     "Highlights: `[glow:insight]`, `[glow:exact]` (verified only), `[glow:caution]`, `[glow:resonance]`."
 )
 
@@ -689,7 +689,14 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         category="FINANCE",
         keywords=("black-scholes", "bsm", "greeks", "delta", "gamma", "vega", "put-call parity", "implied volatility", "kelly", "log-growth", "ruin", "vcg", "vickrey", "clarke", "auction", "dsic", "mechanism design", "markowitz", "sharpe", "tangency", "var", "cvar", "expected shortfall", "portfolio", "organ 115", "organ115"),
         domains=("FINANCE", "MATH", "OPEN"),
-        schema_line='  - `<organ_call name="Organ115_QuantEconRiskMechanismLab">{"action":"black_scholes_greeks|kelly_growth|vcg_mechanism|markowitz_cvar",...}</organ_call>` (Organ 115 Quantitative Economics, Portfolio Risk & Mechanism Design Lab: educational BSM/Greeks/IV, Kelly optimal growth, VCG DSIC audit, Markowitz/CVaR, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ115_QuantEconRiskMechanismLab">{"action":"full_audit|black_scholes_greeks|kelly_growth|vcg_mechanism|markowitz_cvar",...}</organ_call>` (Organ 115 Quantitative Economics, Portfolio Risk & Mechanism Design Lab: educational BSM/Greeks/IV, Kelly optimal growth, VCG DSIC audit, Markowitz/CVaR, supports `full_audit`/`batch`, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ116_StructuralProteomicsFoldLab",
+        category="SCIENCE",
+        keywords=("protein fold", "pdb", "mmcif", "kabsch", "rmsd", "tm-score", "tmscore", "lddt", "ramachandran", "steric clash", "allosteric hinge", "binding pocket", "foldseek", "3di", "prostt5", "swiss-prot", "proteomics", "organ 116", "organ116"),
+        domains=("SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ116_StructuralProteomicsFoldLab">{"action":"full_audit|geometry_audit|align_structures|holonomy_hinges|pocket_topology|foldseek_status|foldseek_search",...}</organ_call>` (Organ 116 Structural Proteomics & Optional Foldseek Lab: pure-MIT Kabsch RMSD/TM-score/LDDT, Ramachandran/steric audit, SO(3) hinge holonomy, Simplicial pocket beta_1 + optional local Foldseek PDB/Swiss-Prot/ProstT5 bridge, 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

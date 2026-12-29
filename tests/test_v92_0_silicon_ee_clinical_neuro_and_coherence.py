@@ -163,7 +163,7 @@ def test_v92_registry_topology_science_vault_and_prompt_diet():
     assert "soldered LPDDR5X-8000" in CORE_STATIC_SYSTEM_PROMPT
     assert "Slot-1 2048-d embd locked" in CORE_STATIC_SYSTEM_PROMPT
     assert "1-alpha DFlash-2 reject" in CORE_STATIC_SYSTEM_PROMPT
-    assert "O110" in CORE_STATIC_SYSTEM_PROMPT and ("O111" in CORE_STATIC_SYSTEM_PROMPT or "O110-O115" in CORE_STATIC_SYSTEM_PROMPT)
+    assert "O110" in CORE_STATIC_SYSTEM_PROMPT and any(k in CORE_STATIC_SYSTEM_PROMPT for k in ("O111", "O110-O115", "O110-O116"))
 
     # Zero-Trust OrganRegistry >=46 manifests + Organ 110/111 + 0 cycles + exact READONLY parity
     reg = OrganRegistry()

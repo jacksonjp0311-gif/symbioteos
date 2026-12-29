@@ -352,20 +352,54 @@ class Organ110SiliconCircuitsEELab:
                     req = {"action": "roofline_silicon", "query": s}
             else:
                 low = s.lower()
+                matched: list[str] = []
+                if any(k in low for k in ("nodal", "kcl", "kvl", "kirchhoff", "divider", "resistor")):
+                    matched.append("dc_nodal")
                 if any(k in low for k in ("rlc", "reson", "impedance", "induct", "capacit", "bode")):
-                    req = {"action": "rlc_ac"}
-                elif any(k in low for k in ("mosfet", "cmos", "transistor", "diode", "leakage", "thermal")):
-                    req = {"action": "mosfet_cmos"}
-                elif any(k in low for k in ("nodal", "kcl", "kvl", "kirchhoff", "divider", "resistor")):
-                    req = {"action": "dc_nodal"}
-                elif any(k in low for k in ("shannon", "nyquist", "adc", "sqnr", "snr")):
-                    req = {"action": "comms_adc"}
+                    matched.append("rlc_ac")
+                if any(k in low for k in ("mosfet", "cmos", "transistor", "diode", "leakage", "thermal")):
+                    matched.append("mosfet_cmos")
+                if any(k in low for k in ("roofline", "arithmetic intensity", "amat", "amdahl", "decode", "memory-bandwidth", "compute-bound", "tflops")):
+                    matched.append("roofline_silicon")
+                if any(k in low for k in ("shannon", "nyquist", "adc", "sqnr", "snr")):
+                    matched.append("comms_adc")
+                if len(matched) >= 2:
+                    req = {"action": "batch", "tasks": [{"action": a} for a in matched]}
+                elif len(matched) == 1:
+                    req = {"action": matched[0]}
                 else:
                     req = {"action": "roofline_silicon"}
 
         act = str(req.get("action") or "roofline_silicon").strip().lower()
         self.last_action = act
         try:
+            if act in ("full_audit", "batch", "multi"):
+                tasks = req.get("tasks") if isinstance(req.get("tasks"), list) and req.get("tasks") else [
+                    {"action": "dc_nodal"},
+                    {"action": "rlc_ac"},
+                    {"action": "mosfet_cmos"},
+                    {"action": "roofline_silicon"},
+                    {"action": "comms_adc"},
+                ]
+                sub_results: list[dict[str, Any]] = []
+                val_parts: list[str] = []
+                for item in tasks[:8]:
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    sub_results.append(sub.get("result") or sub)
+                    if sub.get("exact_value"):
+                        val_parts.append(str(sub["exact_value"]))
+                exact_val = " ; ".join(val_parts)
+                res = _seal({
+                    "ok": True,
+                    "organ": "Organ110_SiliconCircuitsEELab",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": exact_val,
+                    "result": {"action": act, "tasks_run": len(sub_results), "results": sub_results},
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                    "summary": f"Organ 110 Silicon/Circuits/EE Lab multi-action CPU audit ({len(sub_results)} checks, 0.0 MB VRAM): {exact_val}",
+                })
+                self.last_sha16 = res["proof_sha16"]
+                return res
             if act in ("dc_nodal", "nodal", "circuit", "kcl"):
                 data = solve_dc_nodal(
                     num_nodes=int(req.get("num_nodes", 2)),

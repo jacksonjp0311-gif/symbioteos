@@ -256,6 +256,22 @@ def detect_polymath_science_pre_dispatch(prompt: str) -> tuple[str, str] | None:
     if any(k in low for k in ("structural isomorphism", "cross-domain isomorphism", "exclusion memory", "falsification memory")):
         return ("Organ78_FalsificationIsomorphism", txt)
 
+    # v94.0 Read-Only Hop-0 Polymath Pre-Dispatch for Organs 110-116 (bypasses monologue stalls on clear multi-parameter specs)
+    if sum(1 for k in ("lqr", "riccati", "kalman", "denavit-hartenberg", "rankine-hugoniot", "tsiolkovsky", "hohmann", "yoshikawa") if k in low) >= 2:
+        return ("Organ112_ControlRoboticsAeroLab", txt)
+    if sum(1 for k in ("secp256k1", "ml-kem", "core-svp", "grover", "shor", "pbft", "ecdsa", "ecdh", "raft") if k in low) >= 2:
+        return ("Organ113_CryptoPQCSystemsLab", txt)
+    if sum(1 for k in ("euler-bernoulli", "buckling", "mohr", "von mises", "tresca", "heat exchanger", "lmtd", "carnot", "brayton", "otto") if k in low) >= 2:
+        return ("Organ114_StructuralMechThermalLab", txt)
+    if sum(1 for k in ("black-scholes", "put-call parity", "kelly", "vickrey-clarke-groves", "vcg", "markowitz", "cvar", "implied volatility") if k in low) >= 2:
+        return ("Organ115_QuantEconRiskMechanismLab", txt)
+    if sum(1 for k in ("roofline", "kirchhoff", "rlc", "mosfet", "cmos", "shannon-hartley", "sqnr", "amat") if k in low) >= 2:
+        return ("Organ110_SiliconCircuitsEELab", txt)
+    if sum(1 for k in ("henderson-hasselbalch", "poiseuille", "pharmacokinet", "goldman-hodgkin-katz", "cable theory", "stdp", "seir") if k in low) >= 2:
+        return ("Organ111_ClinicalPhysiologyNeuroLab", txt)
+    if sum(1 for k in ("tm-score", "lddt", "kabsch", "ramachandran", "foldseek", "3di", "pdb", "mmcif", "allosteric hinge", "binding pocket") if k in low) >= 2:
+        return ("Organ116_StructuralProteomicsFoldLab", txt)
+
     return None
 
 

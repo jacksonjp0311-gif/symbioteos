@@ -539,6 +539,33 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Organ 103 BCM Sliding Threshold Step-Stability Law (|d_theta| <= 0.02 for all rho in [0,1])",
             )
+        if p in ("pbft_bft_quorum", "bft_quorum", "pbft_3f_plus_1"):
+            return self.prove_inequality(
+                variables=["N", "f", "Q"],
+                assumptions=[
+                    "f >= 0",
+                    "N >= 3 * f + 1",
+                    "Q == N - f",
+                ],
+                goal="2 * Q - N - f >= 1",
+                domain="int",
+                title="Byzantine Fault-Tolerant Quorum Intersection Law (N >= 3f + 1, Q = N - f => >= 1 honest node in every quorum overlap)",
+            )
+        if p in ("carnot_second_law", "carnot_bound", "second_law_carnot"):
+            return self.prove_inequality(
+                variables=["T_h", "T_c", "Q_h", "Q_c"],
+                assumptions=[
+                    "T_h > 0",
+                    "T_c > 0",
+                    "T_h > T_c",
+                    "Q_h > 0",
+                    "Q_c >= 0",
+                    "Q_h * T_c <= Q_c * T_h",
+                ],
+                goal="(Q_h - Q_c) * T_h <= Q_h * (T_h - T_c)",
+                domain="real",
+                title="Second Law Carnot Heat-Engine Ceiling (Clausius S_gen >= 0 => eta = (Q_h - Q_c)/Q_h <= 1 - T_c/T_h)",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:

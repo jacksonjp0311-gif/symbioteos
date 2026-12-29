@@ -403,20 +403,54 @@ class Organ112ControlRoboticsAeroLab:
                     req = {"action": "lti_lqr_riccati", "query": s}
             else:
                 low = s.lower()
+                matched: list[str] = []
+                if any(k in low for k in ("lqr", "riccati", "care", "hurwitz", "pendulum", "bode", "pid")):
+                    matched.append("lti_lqr_riccati")
                 if any(k in low for k in ("kalman", "covariance", "dare", "estimator")):
-                    req = {"action": "kalman_filter"}
-                elif any(k in low for k in ("kinemat", "denavit", "hartenberg", "jacobian", "manipulab", "robot")):
-                    req = {"action": "kinematics_dh"}
-                elif any(k in low for k in ("reynolds", "bernoulli", "mach", "shock", "colebrook", "darcy", "fluid")):
-                    req = {"action": "fluids_aero"}
-                elif any(k in low for k in ("tsiolkovsky", "rocket", "hohmann", "vis-viva", "orbit", "delta-v")):
-                    req = {"action": "orbital_rocket"}
+                    matched.append("kalman_filter")
+                if any(k in low for k in ("kinemat", "denavit", "hartenberg", "jacobian", "manipulab", "robot")):
+                    matched.append("kinematics_dh")
+                if any(k in low for k in ("reynolds", "bernoulli", "mach", "shock", "colebrook", "darcy", "fluid", "hugoniot")):
+                    matched.append("fluids_aero")
+                if any(k in low for k in ("tsiolkovsky", "rocket", "hohmann", "vis-viva", "orbit", "delta-v")):
+                    matched.append("orbital_rocket")
+                if len(matched) >= 2:
+                    req = {"action": "batch", "tasks": [{"action": a} for a in matched]}
+                elif len(matched) == 1:
+                    req = {"action": matched[0]}
                 else:
                     req = {"action": "lti_lqr_riccati"}
 
         act = str(req.get("action") or "lti_lqr_riccati").strip().lower()
         self.last_action = act
         try:
+            if act in ("full_audit", "batch", "multi"):
+                tasks = req.get("tasks") if isinstance(req.get("tasks"), list) and req.get("tasks") else [
+                    {"action": "lti_lqr_riccati"},
+                    {"action": "kalman_filter"},
+                    {"action": "kinematics_dh"},
+                    {"action": "fluids_aero"},
+                    {"action": "orbital_rocket"},
+                ]
+                sub_results: list[dict[str, Any]] = []
+                val_parts: list[str] = []
+                for item in tasks[:8]:
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    sub_results.append(sub.get("result") or sub)
+                    if sub.get("exact_value"):
+                        val_parts.append(str(sub["exact_value"]))
+                exact_val = " ; ".join(val_parts)
+                res = _seal({
+                    "ok": True,
+                    "organ": "Organ112_ControlRoboticsAeroLab",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": exact_val,
+                    "result": {"action": act, "tasks_run": len(sub_results), "results": sub_results},
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                    "summary": f"Organ 112 Control/Robotics/Aero Lab multi-action CPU verification ({len(sub_results)} checks, 0.0 MB VRAM): {exact_val}",
+                })
+                self.last_sha16 = res["proof_sha16"]
+                return res
             if act in ("kalman_filter", "kalman"):
                 data = solve_kalman_filter(
                     dt=float(req.get("dt", 0.1)),

@@ -432,6 +432,23 @@ class Organ109GaugeHolonomyProbe:
         imm = getattr(engine, "topological_immune", None)
         imm_snap = imm.snapshot() if (imm is not None and hasattr(imm, "snapshot")) else {}
 
+        polymath_snaps: dict[str, Any] = {}
+        for attr_nm in (
+            "organ110_silicon",
+            "organ111_clinical_neuro",
+            "organ112_control_aero",
+            "organ113_crypto_pqc",
+            "organ114_structural_thermal",
+            "organ115_quant_econ",
+            "organ116_proteomics",
+        ):
+            inst = getattr(engine, attr_nm, None)
+            if inst is not None and hasattr(inst, "status_snapshot"):
+                try:
+                    polymath_snaps[attr_nm] = inst.status_snapshot()
+                except Exception:
+                    pass
+
         q4 = getattr(engine, "qwen4", None)
         cospec_snap = q4.cospeculative_snapshot() if (q4 is not None and hasattr(q4, "cospeculative_snapshot")) else {}
         low_alpha_spans = list(cospec_snap.get("recent_low_alpha_spans") or [])
@@ -494,6 +511,7 @@ class Organ109GaugeHolonomyProbe:
             },
             "blind_spot_classes": blind_spots,
             "topological_antibodies_count": int(imm_snap.get("antibodies_total", 0)),
+            "verified_polymath_organs": polymath_snaps,
             "items": items,
         }
         bundle["bundle_sha256"] = compute_holonomy_bundle_sha256(bundle)

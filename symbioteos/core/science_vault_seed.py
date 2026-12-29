@@ -201,6 +201,19 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "CVaR (Expected Shortfall) is coherent and sub-additive unlike VaR."
         ),
     },
+    {
+        "id": "structural_proteomics_tmscore_lddt_foldseek",
+        "path": "science_vault/16_structural_proteomics_tmscore_lddt_foldseek.md",
+        "text": (
+            "Authoritative Reference: 3D Structural Proteomics, Superposition & Fold Homology: "
+            "Canonical trans peptide sequential C_alpha-C_alpha spacing is ~3.80 A (cis ~2.95 A); non-bonded C_alpha < 2.8 A indicates steric clash. "
+            "Kabsch SVD superposition computes reflection-safe R in SO(3) (det(R) = +1) minimizing RMSD. "
+            "Zhang-Skolnick TM-score normalizes length via d0 = 1.24*(L - 15)^(1/3) - 1.8 A: TM > 0.5 indicates same fold family, TM < 0.17 is random. "
+            "Mariani LDDT evaluates local inter-residue distance preservation at 0.5/1.0/2.0/4.0 A tolerances (superposition-free, immune to rigid-domain hinges). "
+            "Foldseek encodes local 3D tertiary interactions into a 20-state 3Di alphabet for fast structural homology search across PDB and AlphaFoldDB; "
+            "in SymbioteOS, external Foldseek binaries/DBs stay strictly outside the MIT repo and Organ 116 runs native Tier-1 geometry even when Tier-2 DBs are dormant."
+        ),
+    },
 )
 
 

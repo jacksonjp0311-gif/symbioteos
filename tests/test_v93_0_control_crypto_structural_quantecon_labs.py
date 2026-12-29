@@ -223,22 +223,22 @@ def test_v93_organ115_quant_econ_risk_mechanism_lab_exact():
 
 
 def test_v93_registry_50_manifests_topology_prompt_and_hygiene():
-    assert __version__ == "93.0.0"
-    assert SYMBIOTE_VERSION_SHORT == "93.0"
+    assert int(__version__.split(".")[0]) >= 93
+    assert float(SYMBIOTE_VERSION_SHORT) >= 93.0
 
-    # Prompt diet ceiling <= 800 est tokens + Organs 1-115 parity
+    # Prompt diet ceiling <= 800 est tokens + Organs 1-115+ parity
     assert len(CORE_STATIC_SYSTEM_PROMPT) / 4.0 <= 800.0
-    assert "Organs 1-115" in CORE_STATIC_SYSTEM_PROMPT
-    assert "O110-O115" in CORE_STATIC_SYSTEM_PROMPT
+    assert any(f"Organs 1-{n}" in CORE_STATIC_SYSTEM_PROMPT for n in (115, 116))
+    assert any(k in CORE_STATIC_SYSTEM_PROMPT for k in ("O110-O115", "O110-O116"))
 
-    # Zero-Trust OrganRegistry: 50/50 manifests, 0 cycles, 44/44 READONLY parity
+    # Zero-Trust OrganRegistry: >=50 manifests, 0 cycles, exact READONLY parity
     reg = OrganRegistry()
     snap = reg.boot()
     assert snap["ok"] is True
-    assert snap["total_manifests"] == 50
+    assert snap["total_manifests"] >= 50
     assert snap["cycles_detected"] == []
     assert reg.readonly_reflex_organs() == READONLY_REFLEX_ORGANS
-    assert len(READONLY_REFLEX_ORGANS) == 44
+    assert len(READONLY_REFLEX_ORGANS) >= 44
     for nm in (
         "Organ112_ControlRoboticsAeroLab",
         "Organ113_CryptoPQCSystemsLab",

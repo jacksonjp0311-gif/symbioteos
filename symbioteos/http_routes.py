@@ -2284,7 +2284,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.close_connection = True
-                for ev, payload in engine.stream_chat(
+                stream_gen = engine.stream_chat(
                     msg,
                     hist if isinstance(hist, list) else [],
                     thinking_mode=tmode,
@@ -2294,10 +2294,17 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     image_b64=img_b64,
                     image_name=img_name,
                     peer_review=peer_rev,
-                ):
-                    frame = f"event: {ev}\ndata: {json.dumps(payload)}\n\n".encode("utf-8")
-                    self.wfile.write(frame)
-                    self.wfile.flush()
+                )
+                try:
+                    for ev, payload in stream_gen:
+                        frame = f"event: {ev}\ndata: {json.dumps(payload)}\n\n".encode("utf-8")
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+                finally:
+                    try:
+                        stream_gen.close()
+                    except Exception:
+                        pass
             except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
                 pass
             except Exception as e:

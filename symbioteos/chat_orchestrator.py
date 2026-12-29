@@ -1863,139 +1863,162 @@ class ChatOrchestratorMixin:
                     "FULL_SECURITY_MRI" if (wire_hijack or epistemic_badge == "ABSTAIN" or force_logprobs)
                     else ("HYBRID_THINK_HANDOFF" if (hop_logprobs and hop_think) else ("AUDIT_MRI" if hop_logprobs else ("DFLASH2_RADAR_FAST" if _radar_skipped_lp else "FAST_UNTHROTTLED")))
                 )
-            for kind, piece in self.qwen4.stream_chat(
+            hop_stream = self.qwen4.stream_chat(
                 cur_msgs,
                 max_tokens=max_toks,
                 temperature=hop_temp,
                 enable_thinking=hop_think,
                 reasoning_budget=hop_budget,
                 want_logprobs=hop_logprobs,
-            ):
-                now_c = time.perf_counter()
-                if kind == "logprobs":
-                    step_mri = tok_mri.observe_logprobs_chunk(piece)
-                    if step_mri is not None:
-                        if refrain_ctrl is not None and in_thought_phase:
-                            last_thought_h_bits = float(step_mri.get("h_bits", 0.5))
-                            refrain_ctrl.observe_thought_entropy(
-                                last_thought_h_bits,
-                                float(step_mri.get("margin", 1.0)),
-                            )
-                        idx_m = int(step_mri.get("idx", 0))
-                        # v75.2 SSE Flood Protection: always evaluate 100% of tokens in Python (lossless Law 35 MTI & MRI),
-                        # but emit UI SSE packets at 1/6 rate (or every 2nd when explicit force_logprobs MRI view is open) + spikes!
-                        mri_stride = 2 if force_logprobs else 6
-                        if (idx_m <= 2) or (idx_m % mri_stride == 0) or float(step_mri.get("h_bits", 0.0)) >= 1.55 or step_mri.get("reflex_fired"):
-                            yield ("token_mri", {**step_mri, "di_dt": law37_ctrl.last_di_dt, "cusum_stall": round(law37_ctrl.cusum_stall, 3)})
-                        if in_thought_phase and can_call_organ and (not any_organ_fired):
-                            should_mti, mti_info = law35_ctrl.observe_thought_step(
-                                float(step_mri.get("h_bits", 0.5)),
-                                float(step_mri.get("margin", 1.0)),
-                                thought_tokens=max(thought_chunks, law35_ctrl.thought_steps_seen),
-                                partial_thought=(refrain_ctrl.buf if refrain_ctrl is not None else ""),
-                            )
-                            if should_mti:
-                                mti_interrupt_info = mti_info
-                                self.mti_interrupts_total += 1
-                                yield ("mti_interrupt", {**mti_info, "domain": prompt_domain})
-                                yield ("thought", {
-                                    "text": (
-                                        f"\n[Law 35 MTI Mid-Thought Organ Interrupt at tok #{mti_info['token_idx']}, "
-                                        f"H={mti_info['peak_h_bits']:.2f}b -> verifying deterministically on CPU]"
-                                    )
+            )
+            try:
+                for kind, piece in hop_stream:
+                    now_c = time.perf_counter()
+                    if kind == "logprobs":
+                        step_mri = tok_mri.observe_logprobs_chunk(piece)
+                        if step_mri is not None:
+                            if refrain_ctrl is not None and in_thought_phase:
+                                last_thought_h_bits = float(step_mri.get("h_bits", 0.5))
+                                refrain_ctrl.observe_thought_entropy(
+                                    last_thought_h_bits,
+                                    float(step_mri.get("margin", 1.0)),
+                                )
+                            idx_m = int(step_mri.get("idx", 0))
+                            # v75.2 SSE Flood Protection: always evaluate 100% of tokens in Python (lossless Law 35 MTI & MRI),
+                            # but emit UI SSE packets at 1/6 rate (or every 2nd when explicit force_logprobs MRI view is open) + spikes!
+                            mri_stride = 2 if force_logprobs else 6
+                            if (idx_m <= 2) or (idx_m % mri_stride == 0) or float(step_mri.get("h_bits", 0.0)) >= 1.55 or step_mri.get("reflex_fired"):
+                                yield ("token_mri", {**step_mri, "di_dt": law37_ctrl.last_di_dt, "cusum_stall": round(law37_ctrl.cusum_stall, 3)})
+                            if in_thought_phase and can_call_organ and (not any_organ_fired):
+                                should_mti, mti_info = law35_ctrl.observe_thought_step(
+                                    float(step_mri.get("h_bits", 0.5)),
+                                    float(step_mri.get("margin", 1.0)),
+                                    thought_tokens=max(thought_chunks, law35_ctrl.thought_steps_seen),
+                                    partial_thought=(refrain_ctrl.buf if refrain_ctrl is not None else ""),
+                                )
+                                if should_mti:
+                                    mti_interrupt_info = mti_info
+                                    self.mti_interrupts_total += 1
+                                    yield ("mti_interrupt", {**mti_info, "domain": prompt_domain})
+                                    yield ("thought", {
+                                        "text": (
+                                            f"\n[Law 35 MTI Mid-Thought Organ Interrupt at tok #{mti_info['token_idx']}, "
+                                            f"H={mti_info['peak_h_bits']:.2f}b -> verifying deterministically on CPU]"
+                                        )
+                                    })
+                                    break
+                            if step_mri.get("reflex_fired") and not any_organ_fired:
+                                yield ("mri_reflex", {
+                                    "domain": prompt_domain,
+                                    "token_idx": step_mri.get("idx", 0),
+                                    "rolling_h_bits": step_mri.get("rolling_h_bits", 0.0),
+                                    "event": tok_mri.reflex_event,
                                 })
+                        continue
+                    if hop_first_t is None:
+                        hop_first_t = now_c
+                    hop_last_t = now_c
+                    n_chunks += 1
+                    if kind == "thought":
+                        thought_chunks += 1
+                        l37_step = law37_ctrl.observe_step(last_thought_h_bits, str(piece))
+                        yield ("thought", {"text": piece})
+                        if thought_chunks > 0 and (thought_chunks % 128 == 0) and refrain_ctrl is not None:
+                            ckpt_mid = self.organ57_foresight.evaluate_checkpoint(
+                                prompt_text=user_message,
+                                partial_trace=refrain_ctrl.buf,
+                                hop_index=hop_i,
+                                prev_alignment=prev_o57_align,
+                                mean_entropy_bits=float(l37_step["h_cur_mean"]),
+                                di_dt=float(l37_step["di_dt"]),
+                                prior_exec_fail=False,
+                            )
+                            prev_o57_align = float(ckpt_mid["alignment"])
+                            last_o57_ckpt = ckpt_mid
+                            law37_ctrl.observe_drift_velocity(float(ckpt_mid["drift_velocity"]))
+                            yield ("foresight_pulse", ckpt_mid)
+                        if refrain_ctrl is not None:
+                            should_stop, stop_reason = refrain_ctrl.observe_chunk(piece)
+                            if should_stop:
+                                refrain_handoff = True
+                                self.refrain_stops_total += 1
+                                yield ("thought", {"text": f"\n[REFRAIN {stop_reason} -> fast synthesis handoff]"})
                                 break
-                        if step_mri.get("reflex_fired") and not any_organ_fired:
-                            yield ("mri_reflex", {
-                                "domain": prompt_domain,
-                                "token_idx": step_mri.get("idx", 0),
-                                "rolling_h_bits": step_mri.get("rolling_h_bits", 0.0),
-                                "event": tok_mri.reflex_event,
-                            })
-                    continue
-                if hop_first_t is None:
-                    hop_first_t = now_c
-                hop_last_t = now_c
-                n_chunks += 1
-                if kind == "thought":
-                    thought_chunks += 1
-                    l37_step = law37_ctrl.observe_step(last_thought_h_bits, str(piece))
-                    yield ("thought", {"text": piece})
-                    if thought_chunks > 0 and (thought_chunks % 128 == 0) and refrain_ctrl is not None:
-                        ckpt_mid = self.organ57_foresight.evaluate_checkpoint(
-                            prompt_text=user_message,
-                            partial_trace=refrain_ctrl.buf,
-                            hop_index=hop_i,
-                            prev_alignment=prev_o57_align,
-                            mean_entropy_bits=float(l37_step["h_cur_mean"]),
-                            di_dt=float(l37_step["di_dt"]),
-                            prior_exec_fail=False,
-                        )
-                        prev_o57_align = float(ckpt_mid["alignment"])
-                        last_o57_ckpt = ckpt_mid
-                        law37_ctrl.observe_drift_velocity(float(ckpt_mid["drift_velocity"]))
-                        yield ("foresight_pulse", ckpt_mid)
-                    if refrain_ctrl is not None:
-                        should_stop, stop_reason = refrain_ctrl.observe_chunk(piece)
-                        if should_stop:
-                            refrain_handoff = True
-                            self.refrain_stops_total += 1
-                            yield ("thought", {"text": f"\n[REFRAIN {stop_reason} -> fast synthesis handoff]"})
-                            break
-                    continue
-                in_thought_phase = False
-                # v81.0 Zero-Freeze DeltaNet Guard:
-                # On Hybrid DeltaNet (Qwen4-35B-A3B), cancelling an open Slot-0 stream after natural </think> and
-                # mutating the user message invalidates the entire recurrent KV prefix, triggering a 9+ second
-                # full GPU re-prefill! Only use natural_think_handoff on short prompts (<= 1,600 chars total);
-                # on longer prompts keep the already-open Slot-0 stream running smoothly with zero re-prefill stall!
-                _cur_prompt_chars = sum(len(str(m.get("content", ""))) for m in cur_msgs)
-                if (
-                    hop_logprobs
-                    and hop_think
-                    and _cur_prompt_chars <= 1600
-                    and (not force_logprobs)
-                    and (not wire_hijack)
-                    and epistemic_badge != "ABSTAIN"
-                    and refrain_ctrl is not None
-                    and thought_chunks >= 32
-                    and (not reply_acc_parts)
-                    and (not organ_buf)
-                    and (not str(piece or "").lstrip().startswith("<"))
-                ):
-                    natural_think_handoff = True
-                    break
-                for out_t in _consume_content_piece(piece):
-                    reply_acc_parts.append(out_t)
-                    yield ("token", {"text": out_t})
-                if captured_call is not None:
-                    break
+                        continue
+                    in_thought_phase = False
+                    # v81.0 Zero-Freeze DeltaNet Guard:
+                    # On Hybrid DeltaNet (Qwen4-35B-A3B), cancelling an open Slot-0 stream after natural </think> and
+                    # mutating the user message invalidates the entire recurrent KV prefix, triggering a 9+ second
+                    # full GPU re-prefill! Only use natural_think_handoff on short prompts (<= 1,600 chars total);
+                    # on longer prompts keep the already-open Slot-0 stream running smoothly with zero re-prefill stall!
+                    _cur_prompt_chars = sum(len(str(m.get("content", ""))) for m in cur_msgs)
+                    if (
+                        hop_logprobs
+                        and hop_think
+                        and _cur_prompt_chars <= 1600
+                        and (not force_logprobs)
+                        and (not wire_hijack)
+                        and epistemic_badge != "ABSTAIN"
+                        and refrain_ctrl is not None
+                        and thought_chunks >= 32
+                        and (not reply_acc_parts)
+                        and (not organ_buf)
+                        and (not str(piece or "").lstrip().startswith("<"))
+                    ):
+                        natural_think_handoff = True
+                        break
+                    for out_t in _consume_content_piece(piece):
+                        reply_acc_parts.append(out_t)
+                        yield ("token", {"text": out_t})
+                    if captured_call is not None:
+                        break
+            finally:
+                hop_stream.close()
             if refrain_ctrl is not None:
                 last_law34_summary = refrain_ctrl.entropy_summary()
             if hop_first_t is not None and hop_last_t is not None:
                 decode_sec_total += max(0.01, hop_last_t - hop_first_t)
 
             # Law 35 Mid-Thought MTI Organ Extraction Bridge: converts a paused reasoning cliff into an exact CPU organ check!
+            # v93.1 Zero-Zombie MTI Fix: early-stop on </organ_call> or prose drift, cap max_tokens=768,
+            # and emit periodic mti_progress SSE heartbeats so the UI stays live AND Stop cancels Slot-0 immediately!
             if mti_interrupt_info is not None and captured_call is None:
                 mti_msgs = build_mti_extraction_messages(
                     user_message,
                     refrain_ctrl.buf if refrain_ctrl is not None else "",
                     mti_interrupt_info,
-                    forced_schema_block=str(diet_res.get("schema_block") or "") if forced_tools_turn else "",
+                    forced_schema_block=str(diet_res.get("schema_block") or ""),
                 )
                 mti_raw_parts: list[str] = []
+                mti_tok_n = 0
                 mti_t0 = time.perf_counter()
-                for m_kind, m_piece in self.qwen4.stream_chat(
+                mti_stream = self.qwen4.stream_chat(
                     mti_msgs,
-                    max_tokens=1600,
+                    max_tokens=768,
                     temperature=0.0,
                     enable_thinking=False,
                     reasoning_budget=0,
                     want_logprobs=False,
-                ):
-                    if m_kind == "token":
-                        mti_raw_parts.append(str(m_piece))
-                        n_chunks += 1
+                )
+                try:
+                    for m_kind, m_piece in mti_stream:
+                        if m_kind == "token":
+                            mti_raw_parts.append(str(m_piece))
+                            mti_tok_n += 1
+                            n_chunks += 1
+                            mti_joined = "".join(mti_raw_parts)
+                            if mti_tok_n == 1 or (mti_tok_n % 8 == 0):
+                                yield ("mti_progress", {
+                                    "tokens": mti_tok_n,
+                                    "has_call": "<organ_call" in mti_joined,
+                                    "elapsed_ms": round((time.perf_counter() - mti_t0) * 1000.0, 1),
+                                })
+                            if "</organ_call>" in mti_joined or "NO_ORGAN" in mti_joined.upper():
+                                break
+                            if len(mti_joined) >= 260 and ("<organ_call" not in mti_joined) and ("```" not in mti_joined):
+                                break
+                finally:
+                    mti_stream.close()
                 decode_sec_total += max(0.01, time.perf_counter() - mti_t0)
                 mti_call = extract_mti_organ_call("".join(mti_raw_parts))
                 if mti_call is not None:
@@ -2039,38 +2062,42 @@ class ChatOrchestratorMixin:
                 hf_first: float | None = None
                 hf_last: float | None = None
                 handoff_lp = bool(force_logprobs or wire_hijack or epistemic_badge == "ABSTAIN")
-                for kind2, piece2 in self.qwen4.stream_chat(
+                handoff_stream = self.qwen4.stream_chat(
                     handoff_msgs,
                     max_tokens=4096,
                     temperature=0.45,
                     enable_thinking=False,
                     reasoning_budget=0,
                     want_logprobs=handoff_lp,
-                ):
-                    now_c2 = time.perf_counter()
-                    if kind2 == "logprobs":
-                        step_mri2 = tok_mri.observe_logprobs_chunk(piece2)
-                        if step_mri2 is not None:
-                            yield ("token_mri", step_mri2)
-                            if step_mri2.get("reflex_fired") and not any_organ_fired:
-                                yield ("mri_reflex", {
-                                    "domain": prompt_domain,
-                                    "token_idx": step_mri2.get("idx", 0),
-                                    "rolling_h_bits": step_mri2.get("rolling_h_bits", 0.0),
-                                    "event": tok_mri.reflex_event,
-                                })
-                        continue
-                    if hf_first is None:
-                        hf_first = now_c2
-                    hf_last = now_c2
-                    n_chunks += 1
-                    if kind2 == "thought":
-                        continue
-                    for out_t in _consume_content_piece(piece2):
-                        reply_acc_parts.append(out_t)
-                        yield ("token", {"text": out_t})
-                    if captured_call is not None:
-                        break
+                )
+                try:
+                    for kind2, piece2 in handoff_stream:
+                        now_c2 = time.perf_counter()
+                        if kind2 == "logprobs":
+                            step_mri2 = tok_mri.observe_logprobs_chunk(piece2)
+                            if step_mri2 is not None:
+                                yield ("token_mri", step_mri2)
+                                if step_mri2.get("reflex_fired") and not any_organ_fired:
+                                    yield ("mri_reflex", {
+                                        "domain": prompt_domain,
+                                        "token_idx": step_mri2.get("idx", 0),
+                                        "rolling_h_bits": step_mri2.get("rolling_h_bits", 0.0),
+                                        "event": tok_mri.reflex_event,
+                                    })
+                            continue
+                        if hf_first is None:
+                            hf_first = now_c2
+                        hf_last = now_c2
+                        n_chunks += 1
+                        if kind2 == "thought":
+                            continue
+                        for out_t in _consume_content_piece(piece2):
+                            reply_acc_parts.append(out_t)
+                            yield ("token", {"text": out_t})
+                        if captured_call is not None:
+                            break
+                finally:
+                    handoff_stream.close()
                 if hf_first is not None and hf_last is not None:
                     decode_sec_total += max(0.01, hf_last - hf_first)
 

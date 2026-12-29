@@ -283,3 +283,27 @@ def test_v93_registry_50_manifests_topology_prompt_and_hygiene():
         txt = fp.read_text(encoding="utf-8")
         assert "\u2014" not in txt and "\u2013" not in txt, f"AI dash in {fp.name}"
         assert "import cortex_lab" not in txt and "from cortex_lab" not in txt
+
+
+def test_v93_1_mti_zero_zombie_freeze_and_preloaded_scipy_fix():
+    from symbioteos.core.law35_mti_interruption import build_mti_extraction_messages
+
+    msgs = build_mti_extraction_messages(
+        "Solve LQR Riccati stability and Kalman DARE.",
+        "I will solve CARE with scipy.linalg.solve_continuous_are.",
+        {"token_idx": 313, "peak_h_bits": 2.28},
+    )
+    sys_txt = msgs[0]["content"]
+    assert "numpy (np), scipy, sympy" in sys_txt
+    assert "NEVER import sympy, numpy" not in sys_txt
+
+    orch = (REPO / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    routes = (REPO / "symbioteos" / "http_routes.py").read_text(encoding="utf-8")
+    appjs = (REPO / "symbioteos" / "portal" / "app.js").read_text(encoding="utf-8")
+    assert 'yield ("mti_progress"' in orch
+    assert "mti_stream.close()" in orch
+    assert "hop_stream.close()" in orch
+    assert "handoff_stream.close()" in orch
+    assert "stream_gen.close()" in routes
+    assert "ev === 'mti_progress'" in appjs
+

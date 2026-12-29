@@ -2749,6 +2749,11 @@ async function sendMessage() {
           if (typeof emitBioSpark === 'function') emitBioSpark('organ');
           if (cogTitle) cogTitle.textContent = `Law 35 MTI Cliff (tok #${payload.token_idx}, H=${payload.peak_h_bits}b) -> CPU Organ`;
           microStatus.textContent = `Law 35 MTI · Verifying mid-thought on CPU (tok #${payload.token_idx}, H=${payload.peak_h_bits}b)`;
+        } else if (ev === 'mti_progress') {
+          const tCnt = Number(payload.tokens || 0);
+          microStatus.textContent = payload.has_call
+            ? `Law 35 MTI · Compiling CPU organ call (${tCnt}t)...`
+            : `Law 35 MTI · Extracting exact CPU check (${tCnt}t)...`;
         } else if (ev === 'token') {
           isPrefilling = false;
           if (typeof emitBioSpark === 'function') emitBioSpark('token');

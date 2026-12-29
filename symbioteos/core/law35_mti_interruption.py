@@ -567,16 +567,17 @@ def build_mti_extraction_messages(
     sys_msg = (
         "You are SymbioteOS Law 35 v2 Mid-Thought Verification Bridge ('First, Do No Harm'). "
         "Your reasoning stream hit a localized calculation stall; translate the ALREADY-DERIVED setup into a concise, "
-        "exact deterministic CPU verification script.\n"
+        "exact deterministic CPU verification call.\n"
         "Output ONLY a single XML tag:\n"
         '<organ_call name="Organ16_PythonExec">\n'
-        "# concise pure Python 3 code. PRELOADED helpers (do NOT re-implement unnecessarily):\n"
-        "#   math, Fraction, Decimal, itertools, modinv(a,m), poly_eval(coeffs,x), det_exact(M),\n"
-        "#   is_prime(n), factorint(n), bellman_ford(n_nodes, edges, src=0), toposort_or_cycle(nodes, edges)\n"
+        "# concise Python 3 code. PRELOADED libraries & helpers (do NOT re-implement from scratch):\n"
+        "#   numpy (np), scipy, sympy, mpmath, networkx, z3, math, Fraction, Decimal, itertools,\n"
+        "#   modinv(a,m), poly_eval(coeffs,x), det_exact(M), is_prime(n), factorint(n),\n"
+        "#   bellman_ford(n_nodes, edges, src=0), toposort_or_cycle(nodes, edges)\n"
         "# RULES:\n"
         "#   1. Encode EVERY constraint, fraction, unit, and edge condition from the problem statement verbatim.\n"
         "#   2. Print key intermediate sanity checks AND the exact final answer so framing can be audited.\n"
-        "#   3. NEVER use .format() (use f-strings). NEVER import sympy, numpy, os, sys, open, input.\n"
+        "#   3. NEVER use .format() (use f-strings). NEVER import os, sys, open, input, subprocess, pathlib, socket.\n"
         "#   4. Keep scripts COMPACT (<= 45 lines, <= 2500 chars): NO ASCII-art banners (`'='*70`) and NO long prose essays inside print(\"\"\"...\"\"\"). Print ONLY compact verified values/tables.\n"
         "#   5. If the problem formulation in the reasoning sketch is NOT yet complete enough to model faithfully, output NO_ORGAN.\n"
         "</organ_call>\n"
@@ -607,10 +608,10 @@ def build_mti_repair_messages(
     """1-hop bounded reflexive repair prompt when an MTI Python script fails AST/runtime checks."""
     sys_msg = (
         "You are SymbioteOS Law 35 Reflexive Organ Repair Bridge. "
-        "Fix the Python script error cleanly using ONLY pure stdlib Python. "
-        "Preloaded helpers: math, Fraction, Decimal, itertools, modinv(a,m), poly_eval(coeffs,x), "
-        "det_exact(M), is_prime(n), factorint(n), bellman_ford(n_nodes, edges, src=0), toposort_or_cycle(nodes, edges). "
-        "NEVER use .format() (use f-strings), NEVER import sympy/numpy/os/sys/open/input, keep script COMPACT (<= 40 lines, zero ASCII banners or prose print essays). "
+        "Fix the Python script error cleanly using preloaded libraries and stdlib Python. "
+        "Preloaded: numpy (np), scipy, sympy, mpmath, networkx, z3, math, Fraction, Decimal, itertools, "
+        "modinv(a,m), poly_eval(coeffs,x), det_exact(M), is_prime(n), factorint(n), bellman_ford(n_nodes, edges, src=0), toposort_or_cycle(nodes, edges). "
+        "NEVER use .format() (use f-strings), NEVER import os/sys/open/input/subprocess/socket, keep script COMPACT (<= 40 lines, zero ASCII banners or prose print essays). "
         'Output ONLY `<organ_call name="Organ16_PythonExec">...</organ_call>`.'
     )
     usr_msg = (

@@ -187,6 +187,20 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "Kelly optimal log-growth fraction f* = (b*p - q)/b maximizes asymptotic wealth without ruin."
         ),
     },
+    {
+        "id": "structural_thermal_and_quant_risk",
+        "path": "science_vault/15_structural_thermal_and_quant_risk.md",
+        "text": (
+            "Authoritative Reference: Structural Mechanics, Heat Transfer & Quantitative Risk: "
+            "Euler-Bernoulli beam: simply supported center load d_max = P*L^3/(48*E*I), sigma_max = M*c/I; "
+            "Euler column buckling P_cr = pi^2*E*I/(K*L)^2 (Johnson parabolic formula when slenderness < sqrt(2*pi^2*E/S_y)). "
+            "3D von Mises equivalent stress sigma_v = sqrt(0.5*((s1-s2)^2 + (s2-s3)^2 + (s3-s1)^2)); Tresca tau_max = 0.5*(s1-s3). "
+            "Heat exchangers: Q = U*A*LMTD = eps*C_min*(T_h,in - T_c,in); Second Law requires total entropy generation S_gen >= 0. "
+            "Air-standard cycles: Carnot 1 - T_c/T_h, Brayton 1 - r_p^(-(g-1)/g), Otto 1 - r^(1-g). "
+            "Quantitative modeling (educational only): Black-Scholes Put-Call Parity C - P = S*e^(-qT) - K*e^(-rT); "
+            "CVaR (Expected Shortfall) is coherent and sub-additive unlike VaR."
+        ),
+    },
 )
 
 

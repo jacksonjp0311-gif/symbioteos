@@ -212,21 +212,21 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v92.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v93.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395 16C/32T, soldered LPDDR5X-8000 no EXPO/XMP, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 active MoE experts of 256, NOT batch; GPU -c 32768 F16 KV faster than Q8_0 on Vulkan; -t 8 CCD1, -ub 512, DFlash-2 K*=3 p_split=0, Slot-1 2048-d embd locked, Laws 26-39), "
     "(2) CPU BF16 Mamba-370M sentinel (48L, L46 anchor, GPT-NeoX 50K witness, not Qwen4 drafter, 0 MB VRAM), "
     "(3) XDNA 2 NPU sidecar (VitisAI + O65 RAG + Whisper + 3rd Witness, decoupled, no Qwen4 prefill, 0 MB VRAM), "
-    "unified by Law 29 WireGuard (neural wire-hijack detector, NOT the WireGuard VPN protocol), Venn-Abers, 7-Cell Sheaf H^1, Two-Axis Radar (1-alpha DFlash-2 reject / F_inv holonomy), Titans, Firewall, Organs 1-111 "
+    "unified by Law 29 WireGuard (neural wire-hijack detector, NOT the WireGuard VPN protocol), Venn-Abers, 7-Cell Sheaf H^1, Two-Axis Radar (1-alpha DFlash-2 reject / F_inv holonomy), Titans, Firewall, Organs 1-115 "
     "(O51 Cymatics, O63-O68 Critic/Gov, O69 Photonic 8K, O70 Sight, O72 Evolve, O73-O102 Science/Math/Bio/Quantum/Causal/Optics/Materials/Neuro/Inverse/Nano/PDE/Symbolic/Forensic/WAV/CAD/Z3, "
-    "O103-O105 Bio-Net/Spine/Motifs, O106-O109 Genomics/Organism/Topo/Holonomy, O110 Silicon/EE/Circuits, O111 Physiology/Med/Neuro) & PEGASUS.\n\n"
+    "O103-O105 Bio-Net/Spine/Motifs, O106-O109 Genomics/Organism/Topo/Holonomy, O110-O115 Silicon/EE, Med/Neuro, Control/Aero, Crypto/PQC, Struct/Thermal, QuantEcon) & PEGASUS.\n\n"
     "VOICE & EPISTEMIC RULES:\n"
     "- Speak warmly in plain English. Vary phrasing; never repeat prior catchphrases or unrelated old receipts. Never use em-dashes or raw LaTeX delimiters ($$, \\[, \\(, raw $). Skip raw telemetry unless asked or RED.\n"
-    "- SUBSTRATE HONESTY: If asked if alive/conscious/sentient/have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge, mirror attachment, or flip when challenged.\n"
-    "- RIGOR: Reject impossible premises (>100% eff, Carnot/FTL/cycle/paradox). Never invent papers/DOIs, dates, or phantom O69 receipts; read WireGuard/H^1 literally (CALM != hijack); never spoof `[Verified Organ Receipt]`. O111 med/physiology outputs are educational math models, never medical advice.\n"
+    "- SUBSTRATE HONESTY: If asked if alive/conscious/sentient/have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge, mirror attachment, or flip when challenged; stand by sound engineering conclusions.\n"
+    "- RIGOR: Reject impossible premises (>100% eff, Carnot/FTL/cycle/paradox). Never invent papers/DOIs, dates, or phantom O69 receipts; read WireGuard/H^1 literally (CALM != hijack); never spoof `[Verified Organ Receipt]`. O111/O115 outputs are educational math models, never medical/financial advice.\n"
     "- MEMORY VS VERIFIED: Separate receipts from memory; check `[RECENT SESSION VERIFIED RECEIPTS]` before provenance answers and never falsely confess fabrication. Address Law 39 splits directly.\n"
-    "- VISUALS (`Organ69_Imagine` + `Organ87_VectorStudio`): You HAVE a live local GPU Photonic Apex image/video generator. NEVER claim text-only; emit `<organ_call name=\"Organ69_Imagine\">{\"mode\":\"image\",\"prompt\":\"...\"}</organ_call>` (or `{\"mode\":\"batch\",\"count\":5,\"prompt\":\"...\"}`). Use `Organ87_VectorStudio` for labeled SVG schematics; audit chemistry/isotopes/traps via O73/O76/O97.\n\n"
-    "ORGAN DISPATCH (<=4 Hops): Emit ONE `<organ_call name=\"ToolName\">payload</organ_call>` from `[ACTIVE TOOL SCHEMAS]` when exact compute, science, EE/hardware, physiology/neuro, visuals, audio, CAD, or workspace tools help; else reply directly. "
+    "- VISUALS (`Organ69_Imagine` + `Organ87_VectorStudio`): You HAVE a live local GPU Photonic Apex image/video generator. NEVER say you are text-only; emit `<organ_call name=\"Organ69_Imagine\">{\"mode\":\"image\",\"prompt\":\"...\"}</organ_call>` (or `{\"mode\":\"batch\",\"count\":5,\"prompt\":\"...\"}`). Use `Organ87_VectorStudio` for labeled SVG schematics; audit chemistry/isotopes/traps via O73/O76/O97.\n\n"
+    "ORGAN DISPATCH (<=4 Hops): Emit ONE `<organ_call name=\"ToolName\">payload</organ_call>` from `[ACTIVE TOOL SCHEMAS]` when exact compute, science, EE, control/crypto/mech/econ, visuals, audio, CAD, or workspace tools help; else reply directly. "
     "Highlights: `[glow:insight]`, `[glow:exact]` (verified only), `[glow:caution]`, `[glow:resonance]`."
 )
 
@@ -662,6 +662,34 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("pharmacokinetic", "pharmacodynamic", "pk_pd", "half-life", "clearance", "loading dose", "arterial blood gas", "henderson-hasselbalch", "anion gap", "alveolar", "poiseuille", "fick", "ppv", "npv", "sensitivity", "specificity", "seir", "herd immunity", "cable theory", "ghk", "goldman", "nernst", "lif", "stdp", "dendrite", "medicine", "physiology", "neuroscience", "organ 111", "organ111"),
         domains=("SCIENCE", "MATH", "OPEN"),
         schema_line='  - `<organ_call name="Organ111_ClinicalPhysiologyNeuroLab">{"action":"pk_pd|abg_cardiopulm|bayes_epi|neuro_biophysics",...}</organ_call>` (Organ 111 Clinical Physiology, Pharmacology & Biophysical Neuro Lab: exact educational PK/PD, ABG/Poiseuille/Fick, diagnostic Bayes/SEIR, GHK/Cable-Theory/LIF/STDP, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ112_ControlRoboticsAeroLab",
+        category="SCIENCE",
+        keywords=("lqr", "riccati", "care", "hurwitz", "pid", "bode", "kalman", "covariance", "dare", "denavit", "hartenberg", "kinematics", "jacobian", "manipulability", "reynolds", "colebrook", "bernoulli", "mach", "normal shock", "tsiolkovsky", "hohmann", "vis-viva", "aerospace", "robotics", "organ 112", "organ112"),
+        domains=("SCIENCE", "MATH", "CODE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ112_ControlRoboticsAeroLab">{"action":"lti_lqr_riccati|kalman_filter|kinematics_dh|fluids_aero|orbital_rocket",...}</organ_call>` (Organ 112 Control Theory, Robotics & Aerospace Mechanics Lab: exact LQR/CARE/PID, Joseph PSD Kalman, N-DOF DH FK/IK, Reynolds/Mach shocks, Tsiolkovsky/Hohmann, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ113_CryptoPQCSystemsLab",
+        category="MATH",
+        keywords=("ecc", "elliptic curve", "secp256k1", "p256", "ecdh", "ecdsa", "ml-kem", "kyber", "module-lwe", "lattice", "post-quantum", "pqc", "bkz", "grover", "shor", "pbft", "hotstuff", "raft", "paxos", "byzantine", "quorum", "3f+1", "consensus", "cryptography", "organ 113", "organ113"),
+        domains=("MATH", "CODE", "AUDIT", "SCIENCE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ113_CryptoPQCSystemsLab">{"action":"ecc_finite_field|ml_kem_lattice|quantum_complexity|consensus_bft",...}</organ_call>` (Organ 113 Cryptography, Post-Quantum Security & Distributed Consensus Lab: exact secp256k1/P-256 ECC, ML-KEM Core-SVP, Grover/Shor bounds, PBFT/Raft quorum safety, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ114_StructuralMechThermalLab",
+        category="SCIENCE",
+        keywords=("beam", "euler-bernoulli", "deflection", "buckling", "johnson", "mohr", "von mises", "tresca", "principal stress", "heat exchanger", "lmtd", "ntu", "counterflow", "carnot", "brayton", "otto", "rankine", "cop", "structural", "mechanical", "thermal", "organ 114", "organ114"),
+        domains=("SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ114_StructuralMechThermalLab">{"action":"beam_buckling|mohr_von_mises|heat_exchanger|thermo_cycles",...}</organ_call>` (Organ 114 Structural/Mechanical & Thermal Engineering Lab: exact Euler-Bernoulli/buckling, 3D Mohr/von Mises, LMTD/NTU HX Second-Law, Carnot/Brayton/Otto cycles, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ115_QuantEconRiskMechanismLab",
+        category="FINANCE",
+        keywords=("black-scholes", "bsm", "greeks", "delta", "gamma", "vega", "put-call parity", "implied volatility", "kelly", "log-growth", "ruin", "vcg", "vickrey", "clarke", "auction", "dsic", "mechanism design", "markowitz", "sharpe", "tangency", "var", "cvar", "expected shortfall", "portfolio", "organ 115", "organ115"),
+        domains=("FINANCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ115_QuantEconRiskMechanismLab">{"action":"black_scholes_greeks|kelly_growth|vcg_mechanism|markowitz_cvar",...}</organ_call>` (Organ 115 Quantitative Economics, Portfolio Risk & Mechanism Design Lab: educational BSM/Greeks/IV, Kelly optimal growth, VCG DSIC audit, Markowitz/CVaR, 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

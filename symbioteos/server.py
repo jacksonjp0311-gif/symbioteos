@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SymbioteOS v92.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
+SymbioteOS v93.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
 ===================================================================
 HARDWARE-SAFE SINGLE-GPU-OWNER ARCHITECTURE (Zero Vulkan/ROCm Driver Contention):
   - GPU OWNER (100% Exclusive): `Qwen4-35B-A3B` (35B total, k=8 active MoE of 256)
@@ -9,8 +9,8 @@ HARDWARE-SAFE SINGLE-GPU-OWNER ARCHITECTURE (Zero Vulkan/ROCm Driver Contention)
     CCD1 pinned, non-evicting keepalive, crash/OOM auto-recovery watchdog).
   - PYTHON / PYTORCH LOCKED STRICTLY TO CPU (`0.0 MB` extra GPU VRAM):
       * `Mamba-370M` (48L Pure SSM, L46 anchor, AVX-512 BF16, 4 threads default)
-      * Zero-Trust `OrganRegistry` (44 SHA-256 JSON manifests, DAG cycle validation)
-      * 109 Organs + Two-Axis 1-alpha/F_inv Radar + Read-Only Hop-0 Pre-Dispatch
+      * Zero-Trust `OrganRegistry` (50 SHA-256 JSON manifests, DAG cycle validation)
+      * 115 Organs + Two-Axis 1-alpha/F_inv Radar + Read-Only Hop-0 Pre-Dispatch
       * Working Memory Merkle DAG, Conformal Venn-Abers & Sheaf Cohomology
   - XDNA 2 NPU SIDECAR (`0.0 MB` GPU VRAM): 384-d Hybrid RAG, Whisper STT, 3rd Witness.
 """

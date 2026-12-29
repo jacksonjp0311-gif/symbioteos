@@ -13,6 +13,10 @@ from symbioteos.core.longitudinal_bench_and_coverage import (
 from symbioteos.core.organ109_gauge_holonomy import Organ109GaugeHolonomyProbe
 from symbioteos.core.organ110_silicon_circuits_ee_lab import Organ110SiliconCircuitsEELab
 from symbioteos.core.organ111_clinical_physiology_neuro_lab import Organ111ClinicalPhysiologyNeuroLab
+from symbioteos.core.organ112_control_robotics_aero_lab import Organ112ControlRoboticsAeroLab
+from symbioteos.core.organ113_crypto_pqc_systems_lab import Organ113CryptoPQCSystemsLab
+from symbioteos.core.organ114_structural_mech_thermal_lab import Organ114StructuralMechThermalLab
+from symbioteos.core.organ115_quant_econ_risk_mechanism_lab import Organ115QuantEconRiskMechanismLab
 from symbioteos.core.organ_registry import OrganRegistry
 from symbioteos.core.sparse_verifier_compute import SparseVerifierComputeTracker
 from symbioteos.core.speculative_bifurcation_radar import SpeculativeBifurcationRadar
@@ -39,6 +43,14 @@ class RuntimeCoherenceMixin:
             self.organ110_silicon = Organ110SiliconCircuitsEELab()
         if not hasattr(self, "organ111_clinical_neuro"):
             self.organ111_clinical_neuro = Organ111ClinicalPhysiologyNeuroLab()
+        if not hasattr(self, "organ112_control_aero"):
+            self.organ112_control_aero = Organ112ControlRoboticsAeroLab()
+        if not hasattr(self, "organ113_crypto_pqc"):
+            self.organ113_crypto_pqc = Organ113CryptoPQCSystemsLab()
+        if not hasattr(self, "organ114_structural_thermal"):
+            self.organ114_structural_thermal = Organ114StructuralMechThermalLab()
+        if not hasattr(self, "organ115_quant_econ"):
+            self.organ115_quant_econ = Organ115QuantEconRiskMechanismLab()
         if not hasattr(self, "longitudinal_bench"):
             self.longitudinal_bench = LongitudinalBenchmarkLedger(MEMORY_DIR / "longitudinal_bench_ledger.json")
         if not hasattr(self, "sparse_compute"):
@@ -114,6 +126,10 @@ class RuntimeCoherenceMixin:
             "organ109_holonomy": self.organ109_holonomy.status_snapshot() if hasattr(self, "organ109_holonomy") else {},
             "organ110_silicon": self.organ110_silicon.status_snapshot() if hasattr(self, "organ110_silicon") else {},
             "organ111_clinical_neuro": self.organ111_clinical_neuro.status_snapshot() if hasattr(self, "organ111_clinical_neuro") else {},
+            "organ112_control_aero": self.organ112_control_aero.status_snapshot() if hasattr(self, "organ112_control_aero") else {},
+            "organ113_crypto_pqc": self.organ113_crypto_pqc.status_snapshot() if hasattr(self, "organ113_crypto_pqc") else {},
+            "organ114_structural_thermal": self.organ114_structural_thermal.status_snapshot() if hasattr(self, "organ114_structural_thermal") else {},
+            "organ115_quant_econ": self.organ115_quant_econ.status_snapshot() if hasattr(self, "organ115_quant_econ") else {},
             "longitudinal_bench": self.longitudinal_bench.snapshot() if hasattr(self, "longitudinal_bench") else {},
             "organ_coverage_audit": audit_organ_coverage_and_dormancy(reg),
             "cognitive_epigenome": {

@@ -1,0 +1,51 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "ecc_finite_field",
+    "ml_kem_lattice",
+    "quantum_complexity",
+    "consensus_bft"
+  ],
+  "class_name": "Organ113CryptoPQCSystemsLab",
+  "cluster": "formal",
+  "description": "Exact prime-field ECC (secp256k1/P-256 ECDH & ECDSA), FIPS 203 ML-KEM Module-LWE Core-SVP security, Grover/Shor resource bounds, and PBFT/Raft quorum intersection verification.",
+  "engine_attr": "organ113_crypto_pqc",
+  "id": 113,
+  "manifest_sha256": "5c3a1c8b936bf0400ae54f0a9e41f64b373665ebc03fd26167506fb5dbfdc15d",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ113_crypto_pqc_systems_lab",
+  "optional": [
+    "Organ16_PythonExec",
+    "Organ75_QuantumLab",
+    "Organ102_FormalProofKernel",
+    "Organ108_InfoGameTopologyLab"
+  ],
+  "organ": "Organ113_CryptoPQCSystemsLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "secp256k1",
+    "ecdh",
+    "ecdsa",
+    "elliptic curve",
+    "ml-kem",
+    "kyber",
+    "module-lwe",
+    "post-quantum",
+    "lattice",
+    "grover",
+    "shor",
+    "pbft",
+    "hotstuff",
+    "raft",
+    "byzantine",
+    "quorum",
+    "3f+1",
+    "cryptography",
+    "organ 113",
+    "organ113"
+  ],
+  "version": "84.0.0"
+}

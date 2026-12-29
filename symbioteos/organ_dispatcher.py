@@ -1200,6 +1200,22 @@ class OrganDispatcherMixin:
             rcpt = self.organ111_clinical_neuro.execute(body)
             self._record_dag_hop("Organ111_ClinicalPhysiologyNeuroLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="BIO")
             return rcpt
+        if low in ("organ112", "organ112_controlroboticsaerolab", "control_aero", "lqr", "riccati", "kalman_filter", "kinematics_dh", "fluids_aero", "orbital_rocket"):
+            rcpt = self.organ112_control_aero.execute(body)
+            self._record_dag_hop("Organ112_ControlRoboticsAeroLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="PHYSICS")
+            return rcpt
+        if low in ("organ113", "organ113_cryptopqcsystemslab", "crypto_pqc", "ecc_finite_field", "ml_kem", "quantum_complexity", "consensus_bft"):
+            rcpt = self.organ113_crypto_pqc.execute(body)
+            self._record_dag_hop("Organ113_CryptoPQCSystemsLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
+            return rcpt
+        if low in ("organ114", "organ114_structuralmechthermallab", "structural_thermal", "beam_buckling", "mohr_von_mises", "heat_exchanger", "thermo_cycles"):
+            rcpt = self.organ114_structural_thermal.execute(body)
+            self._record_dag_hop("Organ114_StructuralMechThermalLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="MATERIALS")
+            return rcpt
+        if low in ("organ115", "organ115_quanteconriskmechanismlab", "quant_econ", "black_scholes", "kelly_growth", "vcg_mechanism", "markowitz_cvar"):
+            rcpt = self.organ115_quant_econ.execute(body)
+            self._record_dag_hop("Organ115_QuantEconRiskMechanismLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1781,6 +1797,10 @@ class OrganDispatcherMixin:
             "O109=Organ109_GaugeHolonomyProbe (Zero-logit inverse-bijection holonomy F_inv + Tri-Species SO(64) parallel-transport loop curvature + Hopfield-Ninio kinetic proofreading stage allocator n* + Two-Axis 1-alpha/F_inv Bifurcation Radar + proposal-only CORTEX holonomy bundle exporter, 0 MB VRAM), "
             "O110=Organ110_SiliconCircuitsEELab (Exact DC MNA circuits + AC RLC resonance + MOSFET/CMOS power & junction thermals + silicon Roofline/AMAT/Amdahl + Shannon-Hartley & ADC SQNR, 0 MB VRAM), "
             "O111=Organ111_ClinicalPhysiologyNeuroLab (Educational systems physiology + 1-comp PK/PD + Henderson-Hasselbalch ABG/Poiseuille/Fick + diagnostic Bayes/SEIR + GHK/Cable-Theory/LIF/STDP neuro biophysics, 0 MB VRAM), "
+            "O112=Organ112_ControlRoboticsAeroLab (Exact LTI/PID/LQR CARE Riccati stability + Joseph PSD Kalman filter + N-DOF DH FK/IK & Yoshikawa manipulability + Reynolds/Colebrook/Mach normal-shock aero + Tsiolkovsky/Hohmann orbital maneuvers, 0 MB VRAM), "
+            "O113=Organ113_CryptoPQCSystemsLab (Exact prime-field ECC secp256k1/P-256 ECDH & ECDSA + FIPS 203 ML-KEM Module-LWE Core-SVP lattice estimator + Grover/BHT/Shor surface-code resource bounds + PBFT 3f+1 & Raft 2f+1 quorum verification, 0 MB VRAM), "
+            "O114=Organ114_StructuralMechThermalLab (Exact Euler-Bernoulli beams & Euler/Johnson buckling + 3D Cauchy stress/Mohr/Tresca/von Mises safety factors + LMTD/NTU heat exchangers with Second-Law entropy check + Carnot/Brayton/Otto cycles, 0 MB VRAM), "
+            "O115=Organ115_QuantEconRiskMechanismLab (Educational quant modeling: Black-Scholes/Greeks/Put-Call parity/IV + discrete/continuous Kelly optimal growth & ruin boundary + VCG k-slot Clarke pivot DSIC truthfulness audit + Markowitz/CVaR coherent risk, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

@@ -1,0 +1,50 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "beam_buckling",
+    "mohr_von_mises",
+    "heat_exchanger",
+    "thermo_cycles"
+  ],
+  "class_name": "Organ114StructuralMechThermalLab",
+  "cluster": "materials",
+  "description": "Exact Euler-Bernoulli beams and Euler/Johnson buckling, 3D Cauchy stress/Mohr/von Mises safety factors, LMTD/NTU heat exchangers with Second-Law checks, and Carnot/Brayton/Otto cycles.",
+  "engine_attr": "organ114_structural_thermal",
+  "id": 114,
+  "manifest_sha256": "266579f200875790b48d17a3c1b4d67ae1b42ffe05f15e18e237dd4e3f1858c2",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ114_structural_mech_thermal_lab",
+  "optional": [
+    "Organ82_PhysicsLab",
+    "Organ86_MaterialsLab",
+    "Organ93_FieldPDE",
+    "Organ100_SpatialCADLab",
+    "Organ102_FormalProofKernel"
+  ],
+  "organ": "Organ114_StructuralMechThermalLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "euler-bernoulli",
+    "beam deflection",
+    "buckling",
+    "mohr",
+    "von mises",
+    "tresca",
+    "principal stress",
+    "heat exchanger",
+    "lmtd",
+    "ntu",
+    "counterflow",
+    "carnot",
+    "brayton",
+    "otto",
+    "rankine",
+    "structural",
+    "organ 114",
+    "organ114"
+  ],
+  "version": "84.0.0"
+}

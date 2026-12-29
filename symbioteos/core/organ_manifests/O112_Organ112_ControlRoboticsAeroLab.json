@@ -1,0 +1,51 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "lti_lqr_riccati",
+    "kalman_filter",
+    "kinematics_dh",
+    "fluids_aero",
+    "orbital_rocket"
+  ],
+  "class_name": "Organ112ControlRoboticsAeroLab",
+  "cluster": "physics",
+  "description": "Exact LTI/PID/LQR CARE Riccati stability, Joseph PSD Kalman filtering, N-DOF DH FK/IK kinematics, Reynolds/Mach aerodynamics, and Tsiolkovsky/Hohmann orbital maneuvers.",
+  "engine_attr": "organ112_control_aero",
+  "id": 112,
+  "manifest_sha256": "96bac229b0879cf1635e4294062a8cd52881c882ef7be8df8e0bc8f2d49c7f8c",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ112_control_robotics_aero_lab",
+  "optional": [
+    "Organ82_PhysicsLab",
+    "Organ83_SignalsControl",
+    "Organ85_Astrophysics",
+    "Organ102_FormalProofKernel"
+  ],
+  "organ": "Organ112_ControlRoboticsAeroLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "lqr",
+    "riccati",
+    "care",
+    "hurwitz",
+    "kalman filter",
+    "denavit-hartenberg",
+    "inverse kinematics",
+    "manipulability",
+    "reynolds",
+    "colebrook",
+    "bernoulli",
+    "normal shock",
+    "tsiolkovsky",
+    "hohmann",
+    "vis-viva",
+    "aerospace",
+    "robotics",
+    "organ 112",
+    "organ112"
+  ],
+  "version": "84.0.0"
+}

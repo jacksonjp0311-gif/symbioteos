@@ -1,0 +1,49 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "black_scholes_greeks",
+    "kelly_growth",
+    "vcg_mechanism",
+    "markowitz_cvar"
+  ],
+  "class_name": "Organ115QuantEconRiskMechanismLab",
+  "cluster": "formal",
+  "description": "Educational quantitative modeling: exact Black-Scholes/Greeks/IV, Kelly optimal log-growth, VCG auction DSIC truthfulness verification, and Markowitz/CVaR coherent risk optimization.",
+  "engine_attr": "organ115_quant_econ",
+  "id": 115,
+  "manifest_sha256": "6b2b3e250a9b37b76fdc217cab9d886e17a98f38e0849addeda65e675368f8f5",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ115_quant_econ_risk_mechanism_lab",
+  "optional": [
+    "Organ77_CausalStrategy",
+    "Organ80_StatsLab",
+    "Organ108_InfoGameTopologyLab",
+    "Organ102_FormalProofKernel"
+  ],
+  "organ": "Organ115_QuantEconRiskMechanismLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "black-scholes",
+    "greeks",
+    "put-call parity",
+    "implied volatility",
+    "kelly criterion",
+    "log-growth",
+    "vcg",
+    "vickrey",
+    "clarke",
+    "dsic",
+    "markowitz",
+    "sharpe",
+    "cvar",
+    "expected shortfall",
+    "portfolio risk",
+    "mechanism design",
+    "organ 115",
+    "organ115"
+  ],
+  "version": "84.0.0"
+}

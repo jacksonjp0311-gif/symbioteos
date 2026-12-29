@@ -227,6 +227,10 @@ def audit_escherdiff_payload(
     max_flip_pct: float = DEFAULT_MAX_FLIP_PCT,
     forbidden_substrings: Sequence[str] = FORBIDDEN_SLEEP_TENSOR_SUBSTRINGS,
     expected_base_model: str = "",
+    enforce_periodic_full_attn: bool = False,
+    periodic_full_attn_layers: Sequence[int] = (3, 7, 11, 15, 19, 23, 27, 31, 35, 39),
+    max_rank: int = 4,
+    max_patch_bytes: int = 10 * 1024 * 1024,
 ) -> dict[str, Any]:
     """
     Standalone zero-import cryptographic & anti-poisoning verifier for portable
@@ -236,6 +240,7 @@ def audit_escherdiff_payload(
     if not isinstance(patch, Mapping):
         return {"ok": False, "violations": ["Patch payload is not a JSON object"]}
 
+    patch_bytes = len(json.dumps(patch, separators=(",", ":")).encode("utf-8"))
     fmt = str(patch.get("format", ""))
     if fmt != "cortex.escherdiff.v1":
         violations.append(f"Unsupported patch format '{fmt}'")
@@ -269,6 +274,27 @@ def audit_escherdiff_payload(
     if not meta_scan["safe"]:
         violations.append(f"Hostile metadata detected (risk={meta_scan['risk_score']})")
 
+    periodic_mode = bool(
+        enforce_periodic_full_attn
+        or str(meta.get("sleep_recipe") or "").strip().lower() == "periodic_full_attn_q_o_r4"
+    )
+    periodic_ok = False
+    if periodic_mode:
+        if patch_bytes > int(max_patch_bytes):
+            violations.append(f"Periodic Full-Attention patch size {patch_bytes}B exceeds {int(max_patch_bytes)}B cap")
+        meta_rank = int(meta.get("max_rank", 0) or 0)
+        meta_eff_rank = float(meta.get("max_effective_rank", 0.0) or 0.0)
+        if meta_rank > int(max_rank):
+            violations.append(f"Declared max_rank={meta_rank} exceeds cap {int(max_rank)}")
+        if meta_eff_rank > float(max_rank) + 1e-4:
+            violations.append(f"Effective rank {meta_eff_rank:.3f} exceeds cap {int(max_rank)}")
+        if int(meta.get("deltanet_touched", 0) or 0) != 0 or int(meta.get("moe_experts_touched", 0) or 0) != 0:
+            violations.append("Periodic Full-Attention policy forbids DeltaNet or MoE expert edits")
+
+    _blk_re = re.compile(r"^blk\.(\d+)\.(attn_q|attn_output)\.weight$")
+    _hf_re = re.compile(r"(?:^|\.)layers\.(\d+)\.self_attn\.(q_proj|o_proj)(?:\.weight)?$")
+    allowed_set = {int(x) for x in periodic_full_attn_layers}
+
     tensors = patch.get("tensors") or {}
     if not isinstance(tensors, Mapping) or not tensors:
         violations.append("Patch contains zero tensors")
@@ -278,6 +304,14 @@ def audit_escherdiff_payload(
             for bad in forbidden_substrings:
                 if bad.lower() in t_low:
                     violations.append(f"Forbidden tensor target '{tname}' matched guard '{bad}'")
+            if periodic_mode:
+                m_b = _blk_re.match(str(tname))
+                m_h = _hf_re.search(str(tname))
+                l_hit = int(m_b.group(1)) if m_b else (int(m_h.group(1)) if m_h else None)
+                if l_hit is None or l_hit not in allowed_set:
+                    violations.append(
+                        f"Tensor '{tname}' violates periodic Full-Attention q/o allowlist (layers {sorted(allowed_set)})"
+                    )
             t_flip = float(entry.get("flip_pct", 100.0))
             if t_flip > float(max_flip_pct) * 1.5:
                 violations.append(f"Tensor '{tname}' flip_pct {t_flip:.4f}% exceeds per-tensor cap")
@@ -301,6 +335,7 @@ def audit_escherdiff_payload(
             except Exception as exc:
                 violations.append(f"Sparse delta decode failed on '{tname}': {exc}")
 
+    periodic_ok = bool(periodic_mode and len(violations) == 0)
     return {
         "ok": len(violations) == 0,
         "format": fmt,
@@ -309,6 +344,8 @@ def audit_escherdiff_payload(
         "global_flip_pct": round(global_flip_pct, 4),
         "max_flip_pct_cap": float(max_flip_pct),
         "tensors_audited": len(tensors) if isinstance(tensors, Mapping) else 0,
+        "patch_bytes": patch_bytes,
+        "periodic_full_attn_verified": periodic_ok,
         "violations": violations,
     }
 
@@ -318,6 +355,9 @@ def audit_escherdiff_file(
     *,
     max_flip_pct: float = DEFAULT_MAX_FLIP_PCT,
     expected_base_model: str = "",
+    enforce_periodic_full_attn: bool = False,
+    max_rank: int = 4,
+    max_patch_bytes: int = 10 * 1024 * 1024,
 ) -> dict[str, Any]:
     p = Path(path)
     if not p.is_file():
@@ -329,7 +369,14 @@ def audit_escherdiff_file(
         patch = json.loads(p.read_text(encoding="utf-8"))
     except Exception as exc:
         return {"ok": False, "violations": [f"Invalid JSON in escherdiff: {exc}"]}
-    res = audit_escherdiff_payload(patch, max_flip_pct=max_flip_pct, expected_base_model=expected_base_model)
+    res = audit_escherdiff_payload(
+        patch,
+        max_flip_pct=max_flip_pct,
+        expected_base_model=expected_base_model,
+        enforce_periodic_full_attn=enforce_periodic_full_attn,
+        max_rank=max_rank,
+        max_patch_bytes=max_patch_bytes,
+    )
     res["file_bytes"] = int(sz)
     return res
 

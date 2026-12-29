@@ -66,6 +66,13 @@ def evaluate_sleep_candidate_gate(
     ece_calibrated: float,
     calibration_monotonic: bool = True,
     slot1_dim: int = 2048,
+    slot1_cos: float = 1.0,
+    min_slot1_cos: float = 0.999,
+    dflash2_alpha_delta: float = 0.0,
+    max_dflash2_alpha_drop: float = 0.03,
+    enforce_periodic_full_attn: bool = False,
+    max_rank: int = 4,
+    max_patch_bytes: int = 10 * 1024 * 1024,
     ood_kl_delta: float = 0.0,
     shrunk_blocks: int = 0,
     nonfinite_count: int = 0,
@@ -102,18 +109,23 @@ def evaluate_sleep_candidate_gate(
     inv3_ok = (float(ece_calibrated) <= 0.035) and bool(calibration_monotonic)
     inv4_ok = (
         int(slot1_dim) == 2048
+        and float(slot1_cos) >= float(min_slot1_cos) - 1e-9
+        and float(dflash2_alpha_delta) >= -float(max_dflash2_alpha_drop) - 1e-9
         and float(ood_kl_delta) <= 0.025
         and int(shrunk_blocks) == 0
         and int(nonfinite_count) == 0
     )
     inv5_ok = float(heldout_skill_pass_rate) >= float(baseline_skill_pass_rate) - 1e-9
 
-    # Invariant 6 (v69.0): Zero-Trust .escherdiff cryptographic & anti-poisoning audit
+    # Invariant 6 (v69.0 + v91.1): Zero-Trust .escherdiff cryptographic, anti-poisoning & periodic Full-Attention r<=4 audit
     if escherdiff_payload is not None:
         ed_audit = audit_escherdiff_payload(
             escherdiff_payload,
             max_flip_pct=max_flip_pct,
             expected_base_model=expected_base_model,
+            enforce_periodic_full_attn=enforce_periodic_full_attn,
+            max_rank=max_rank,
+            max_patch_bytes=max_patch_bytes,
         )
         inv6_ok = bool(ed_audit.get("ok", False))
     elif escherdiff_path is not None:
@@ -121,6 +133,9 @@ def evaluate_sleep_candidate_gate(
             escherdiff_path,
             max_flip_pct=max_flip_pct,
             expected_base_model=expected_base_model,
+            enforce_periodic_full_attn=enforce_periodic_full_attn,
+            max_rank=max_rank,
+            max_patch_bytes=max_patch_bytes,
         )
         inv6_ok = bool(ed_audit.get("ok", False))
     else:
@@ -170,10 +185,14 @@ def evaluate_sleep_candidate_gate(
         "4_slot1_and_highway_shield": {
             "ok": inv4_ok,
             "slot1_dim": int(slot1_dim),
+            "slot1_cos": round(float(slot1_cos), 6),
+            "min_slot1_cos": round(float(min_slot1_cos), 6),
+            "dflash2_alpha_delta": round(float(dflash2_alpha_delta), 5),
+            "max_dflash2_alpha_drop": round(float(max_dflash2_alpha_drop), 5),
             "ood_kl_delta": round(float(ood_kl_delta), 5),
             "shrunk_blocks": int(shrunk_blocks),
             "nonfinite_count": int(nonfinite_count),
-            "threshold": "slot1=2048, ood_kl<=0.025, shrunk=0, nonfinite=0",
+            "threshold": "slot1=2048, slot1_cos>=0.999, dflash2_alpha_delta>=-0.03, ood_kl<=0.025, shrunk=0, nonfinite=0",
         },
         "5_skill_retention_slope": {
             "ok": inv5_ok,
@@ -187,6 +206,8 @@ def evaluate_sleep_candidate_gate(
             "global_flip_pct": ed_audit.get("global_flip_pct", 0.0),
             "max_flip_pct_cap": float(max_flip_pct),
             "tensors_audited": ed_audit.get("tensors_audited", 0),
+            "periodic_full_attn_verified": bool(ed_audit.get("periodic_full_attn_verified", False)),
+            "patch_bytes": int(ed_audit.get("patch_bytes", 0)),
             "violations": list(ed_audit.get("violations") or []),
         },
         "7_adversarial_canary_survival": {

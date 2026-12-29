@@ -333,6 +333,8 @@ class Organ102FormalProofKernel:
         ece = z3.Real("ece")
         monotonic = z3.Bool("monotonic")
         slot1_dim = z3.Int("slot1_dim")
+        slot1_cos = z3.Real("slot1_cos")
+        dflash2_alpha_delta = z3.Real("dflash2_alpha_delta")
         ood_kl = z3.Real("ood_kl")
         shrunk = z3.Int("shrunk")
         nonfinite = z3.Int("nonfinite")
@@ -340,6 +342,9 @@ class Organ102FormalProofKernel:
         skill_base = z3.Real("skill_base")
         flip_pct = z3.Real("flip_pct")
         forbidden_hits = z3.Int("forbidden_hits")
+        deltanet_moe_hits = z3.Int("deltanet_moe_hits")
+        patch_rank = z3.Int("patch_rank")
+        patch_bytes = z3.Int("patch_bytes")
         canary_ok = z3.Bool("canary_ok")
         cum_drift_l2 = z3.Real("cum_drift_l2")
         net_drift_sq = z3.Real("net_drift_sq")
@@ -357,12 +362,18 @@ class Organ102FormalProofKernel:
             ece <= z3.Q(35, 1000),
             monotonic,
             slot1_dim == 2048,
+            slot1_cos >= z3.Q(999, 1000),
+            dflash2_alpha_delta >= z3.Q(-3, 100),
             ood_kl <= z3.Q(25, 1000),
             shrunk == 0,
             nonfinite == 0,
             skill_held >= skill_base,
             flip_pct <= z3.Q(25, 10),
             forbidden_hits == 0,
+            deltanet_moe_hits == 0,
+            patch_rank >= 1,
+            patch_rank <= 4,
+            patch_bytes <= 10485760,
             canary_ok,
             cum_drift_l2 <= z3.Q(15, 100),
             sum_sq_drift >= 0,
@@ -383,7 +394,12 @@ class Organ102FormalProofKernel:
             nonfinite > 0,
             flip_pct > z3.Q(25, 10),
             forbidden_hits > 0,
+            deltanet_moe_hits > 0,
+            patch_rank > 4,
+            patch_bytes > 10485760,
             slot1_dim != 2048,
+            slot1_cos < z3.Q(999, 1000),
+            dflash2_alpha_delta < z3.Q(-3, 100),
             z3.Not(canary_ok),
             crucible < z3.Q(94, 100),
             ece > z3.Q(35, 1000),
@@ -405,9 +421,9 @@ class Organ102FormalProofKernel:
             "1_gguf_integrity: valid artifact magic/SHA integrity (gguf_ok == True)",
             "2_epistemic_crucible_survival: crucible_pass_rate >= 0.94",
             "3_calibration_survival: ece_calibrated <= 0.035 and monotonic == True",
-            "4_slot1_and_highway_shield: slot1_dim == 2048, ood_kl <= 0.025, shrunk == 0, nonfinite == 0",
+            "4_slot1_and_highway_shield: slot1_dim == 2048, slot1_cos >= 0.999, dflash2_alpha_delta >= -0.03, ood_kl <= 0.025, shrunk == 0, nonfinite == 0",
             "5_skill_retention_slope: heldout_skill >= baseline_skill",
-            "6_escherdiff_anti_poisoning: flip_pct <= 2.5% and forbidden_tensor_hits == 0",
+            "6_escherdiff_anti_poisoning: flip_pct <= 2.5%, forbidden_tensor_hits == 0, deltanet_moe_hits == 0, patch_rank <= 4, patch_bytes <= 10 MB",
             "7_adversarial_canary_survival: 4/4 firewall adversarial canary pass (canary_ok == True)",
             "8_cumulative_drift_bound: rolling K-night cumulative L2 drift <= 0.15 and Pythagorean coherence net_drift_sq <= 2.2^2 * sum_sq_drift (kappa_T <= 2.2)",
             "9_telemetry_provenance_binding: Merkle provenance verified and unverified_records == 0",

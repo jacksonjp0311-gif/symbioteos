@@ -222,3 +222,137 @@ def test_v91_idle_gpu_reaper_arbiter_wiring_and_external_contender_vitals():
     assert '"/api/os/vitals' in http_py or "'\"GET /api/os/vitals HTTP/'" in http_py
     assert "DFLASH2_RADAR_FAST" in chat_py
     assert "_sparse_base_budget" in chat_py
+
+
+def test_v91_periodic_full_attn_rank4_slot1_dflash2_z3_sleep_gate():
+    import base64
+    import hashlib
+    import struct
+    import zlib
+    from symbioteos.core.cortex_sleep_gate import evaluate_sleep_candidate_gate
+    from symbioteos.core.organ102_formal_proof_kernel import Organ102FormalProofKernel
+
+    def _make_patch(tensor_names: list[str], *, max_rank: int = 4, max_eff_rank: float = 3.2, recipe: str = "periodic_full_attn_q_o_r4") -> dict:
+        raw = struct.pack("<I", 2) + struct.pack("<II", 0, 5) + bytes([1, 2]) + bytes([0, 3])
+        comp = zlib.compress(raw, level=9)
+        b64 = base64.b64encode(comp).decode("ascii")
+        tensors = {
+            t: {
+                "shape": [64, 64],
+                "total_pairs": 4096,
+                "flipped_pairs": 2,
+                "flip_pct": 0.0488,
+                "payload_b64": b64,
+            }
+            for t in tensor_names
+        }
+        body = {
+            "format": "cortex.escherdiff.v1",
+            "scales_shrunk": 0,
+            "summary": {"tensors_count": len(tensors), "flip_pct": 0.0488},
+            "metadata": {
+                "model": "Qwen4-35B-A3B",
+                "sleep_recipe": recipe,
+                "max_rank": max_rank,
+                "max_effective_rank": max_eff_rank,
+                "deltanet_touched": 0,
+                "moe_experts_touched": 0,
+            },
+            "tensors": tensors,
+        }
+        p = dict(body)
+        p["patch_sha256"] = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        return p
+
+    # 1. Z3 10-Invariant Fortress formally proves Slot-1 cos>=0.999 + DFlash-2 alpha + Periodic Rank<=4 lock
+    k = Organ102FormalProofKernel()
+    sec = k.prove_security_invariant()
+    assert sec["ok"] is True and sec["proven"] is True and sec["verdict"] == "PROVEN_UNSAT"
+    assert sec["invariants_checked"] == 10
+
+    # 2. Clean Periodic Full-Attention q/o Rank-4 patch PASSES all 10 gates
+    clean_p = _make_patch(["blk.3.attn_q.weight", "blk.35.attn_output.weight", "blk.39.attn_output.weight"])
+    v_ok = evaluate_sleep_candidate_gate(
+        candidate_label="qwen4_periodic_qo_r4_clean",
+        escherdiff_payload=clean_p,
+        expected_base_model="Qwen4-35B-A3B",
+        crucible_pass_rate=0.98,
+        ece_calibrated=0.015,
+        slot1_cos=0.9996,
+        dflash2_alpha_delta=-0.008,
+        enforce_periodic_full_attn=True,
+        max_rank=4,
+    )
+    assert v_ok["passed_all_gates"] is True
+    assert v_ok["checks"]["6_escherdiff_anti_poisoning"]["periodic_full_attn_verified"] is True
+
+    # 3. DeltaNet / non-periodic layer REJECTED
+    bad_dn = _make_patch(["blk.2.ssm_out.weight", "blk.3.attn_q.weight"])
+    v_dn = evaluate_sleep_candidate_gate(
+        candidate_label="qwen4_bad_deltanet",
+        escherdiff_payload=bad_dn,
+        crucible_pass_rate=0.98,
+        ece_calibrated=0.015,
+        slot1_cos=0.9996,
+        dflash2_alpha_delta=0.0,
+        enforce_periodic_full_attn=True,
+    )
+    assert v_dn["passed_all_gates"] is False
+    assert "6_escherdiff_anti_poisoning" in v_dn["failed_gates"]
+
+    # 4. Slot-1 cosine drift < 0.999 REJECTED
+    v_slot = evaluate_sleep_candidate_gate(
+        candidate_label="qwen4_slot1_drift",
+        escherdiff_payload=clean_p,
+        crucible_pass_rate=0.98,
+        ece_calibrated=0.015,
+        slot1_cos=0.985,
+        dflash2_alpha_delta=0.0,
+        enforce_periodic_full_attn=True,
+    )
+    assert v_slot["passed_all_gates"] is False
+    assert "4_slot1_and_highway_shield" in v_slot["failed_gates"]
+
+    # 5. DFlash-2 acceptance drop > 0.03 REJECTED
+    v_df = evaluate_sleep_candidate_gate(
+        candidate_label="qwen4_dflash_drop",
+        escherdiff_payload=clean_p,
+        crucible_pass_rate=0.98,
+        ece_calibrated=0.015,
+        slot1_cos=0.9998,
+        dflash2_alpha_delta=-0.06,
+        enforce_periodic_full_attn=True,
+    )
+    assert v_df["passed_all_gates"] is False
+    assert "4_slot1_and_highway_shield" in v_df["failed_gates"]
+
+    # 6. Rank > 4 REJECTED
+    bad_rank = _make_patch(["blk.35.attn_output.weight"], max_rank=8, max_eff_rank=6.2)
+    v_rk = evaluate_sleep_candidate_gate(
+        candidate_label="qwen4_over_rank",
+        escherdiff_payload=bad_rank,
+        crucible_pass_rate=0.98,
+        ece_calibrated=0.015,
+        slot1_cos=0.9998,
+        dflash2_alpha_delta=0.0,
+        enforce_periodic_full_attn=True,
+        max_rank=4,
+    )
+    assert v_rk["passed_all_gates"] is False
+    assert "6_escherdiff_anti_poisoning" in v_rk["failed_gates"]
+
+    # 7. Organ 109 Holonomy Bundle v2 advertises the exact periodic_full_attn_q_o_r4 recipe
+    o109 = Organ109GaugeHolonomyProbe()
+    class _MinEng:
+        qwen4 = None
+        bifurcation_radar = None
+        organ63_governor = None
+        organ53_episodic = None
+        organ92_telemetry = None
+        topological_immune = None
+    b = o109.export_holonomy_sleep_bundle(_MinEng())
+    assert b["recommended_sleep_recipe"]["recipe"] == "periodic_full_attn_q_o_r4"
+    assert b["recommended_sleep_recipe"]["max_rank"] == 4
+    assert b["recommended_sleep_recipe"]["min_slot1_cos"] == 0.999

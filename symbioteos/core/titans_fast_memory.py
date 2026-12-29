@@ -39,6 +39,7 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from symbioteos.core.phase_lattice_codec import PLV1_MAGIC, decode_vector_plv1, encode_vector_plv1
 from symbioteos.core.security_firewall import scan_untrusted_text
 
 
@@ -221,7 +222,11 @@ class TitansSurpriseFastMemory:
             v = np.asarray(slot1_vec, dtype=np.float32).ravel()
             nrm = float(np.linalg.norm(v))
             if nrm > 1e-9:
-                vec_blob = (v / nrm).astype(np.float16).tobytes()
+                v_unit = v / nrm
+                if v_unit.size >= 64 and (v_unit.size % 8 == 0):
+                    vec_blob = encode_vector_plv1(v_unit, preset="vq4d_256")
+                else:
+                    vec_blob = v_unit.astype(np.float16).tobytes()
 
         now = time.time()
         init_weight = min(2.0, (1.25 if verified else 0.65) + 0.55 * effective_surprise)
@@ -323,7 +328,14 @@ class TitansSurpriseFastMemory:
             lex_score = (len(q_terms & row_terms) / max(len(q_terms), 1)) if q_terms else 0.0
             cos_score = 0.0
             if q_vec is not None and vblob is not None:
-                rv = np.frombuffer(vblob, dtype=np.float16).astype(np.float32)
+                raw_b = bytes(vblob)
+                if len(raw_b) >= 10 and raw_b[:4] == PLV1_MAGIC:
+                    rv = decode_vector_plv1(raw_b)
+                    rn = float(np.linalg.norm(rv))
+                    if rn > 1e-9:
+                        rv = rv / rn
+                else:
+                    rv = np.frombuffer(raw_b, dtype=np.float16).astype(np.float32)
                 if rv.shape == q_vec.shape:
                     cos_score = max(0.0, float(np.dot(q_vec, rv)))
 
@@ -373,6 +385,21 @@ class TitansSurpriseFastMemory:
             n_tot = int(row[0] or 0)
             n_ver = int(row[1] or 0)
             avg_rw = round(float(row[2] or 0.0), 4)
+            v_rows = self._conn.execute("SELECT slot1_vec FROM fast_traces WHERE slot1_vec IS NOT NULL").fetchall()
+        plv1_cnt = 0
+        legacy_cnt = 0
+        stored_b = 0
+        fp32_eq_b = 0
+        for (vb,) in v_rows:
+            raw = bytes(vb)
+            stored_b += len(raw)
+            if len(raw) >= 10 and raw[:4] == PLV1_MAGIC:
+                plv1_cnt += 1
+                dim = int.from_bytes(raw[6:8], "little")
+                fp32_eq_b += dim * 4
+            else:
+                legacy_cnt += 1
+                fp32_eq_b += (len(raw) // 2) * 4
         return {
             "ok": True,
             "gpu_vram_mb_python": 0.0,
@@ -384,4 +411,12 @@ class TitansSurpriseFastMemory:
             "recalls_total": self._recalls_total,
             "blocked_firewall_total": self._blocked_firewall,
             "max_entries": self.max_entries,
+            "lattice_memory": {
+                "preset": "vq4d_256",
+                "plv1_compressed_vectors": plv1_cnt,
+                "legacy_fp16_vectors": legacy_cnt,
+                "stored_vector_bytes": stored_b,
+                "fp32_equiv_bytes": fp32_eq_b,
+                "compression_x_vs_fp32": round(fp32_eq_b / max(1, stored_b), 2) if stored_b > 0 else 1.0,
+            },
         }

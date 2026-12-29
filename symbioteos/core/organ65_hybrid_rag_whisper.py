@@ -42,6 +42,7 @@ from typing import Any
 
 import numpy as np
 
+from symbioteos.core.phase_lattice_codec import PhaseLatticeIndex
 from symbioteos.core.xdna2_npu_sidecar import BGE_DIM, XDNA2NpuRuntime
 
 WHISPER_REPO_ID = "onnx-community/whisper-tiny.en"
@@ -109,11 +110,13 @@ class Organ65HybridRagEngine:
         self.index_dir.mkdir(parents=True, exist_ok=True)
         self.meta_path = self.index_dir / "organ65_hybrid_rag_meta.json"
         self.vec_path = self.index_dir / "organ65_hybrid_rag_vecs.npz"
+        self.lattice_path = self.index_dir / "organ65_hybrid_rag_lattice.npz"
         self.workspace_root = Path(workspace_root).resolve() if workspace_root is not None else None
 
         self._lock = threading.Lock()
         self.chunks: list[dict[str, Any]] = []
         self.vectors: np.ndarray = np.zeros((0, BGE_DIM), dtype=np.float32)
+        self.lattice_index: PhaseLatticeIndex = PhaseLatticeIndex(dim=BGE_DIM, preset="vq4d_256", remove_carrier=True)
         self._doc_tfs: list[Counter[str]] = []
         self._doc_lens: list[int] = []
         self._df: Counter[str] = Counter()
@@ -144,13 +147,21 @@ class Organ65HybridRagEngine:
                 self._postings.setdefault(term, []).append((idx, cnt))
         self._avgdl = (sum(self._doc_lens) / max(1, len(self._doc_lens))) if self._doc_lens else 1.0
 
+    def _rebuild_lattice_index(self) -> None:
+        self.lattice_index = PhaseLatticeIndex(dim=BGE_DIM, preset="vq4d_256", remove_carrier=True)
+        if self.vectors.shape[0] > 0:
+            self.lattice_index.fit(self.vectors)
+
     def _save_index(self) -> None:
         try:
+            self._rebuild_lattice_index()
             self.meta_path.write_text(
-                json.dumps({"schema": "Organ65_HybridRAG_v39.0", "chunks": self.chunks}, separators=(",", ":")),
+                json.dumps({"schema": "Organ65_HybridRAG_v97.0", "chunks": self.chunks}, separators=(",", ":")),
                 encoding="utf-8",
             )
             np.savez_compressed(str(self.vec_path), vectors=self.vectors.astype(np.float16))
+            if self.lattice_index.n_vectors > 0:
+                self.lattice_index.save_npz(self.lattice_path)
         except Exception:
             pass
 
@@ -160,15 +171,27 @@ class Organ65HybridRagEngine:
         try:
             meta = json.loads(self.meta_path.read_text(encoding="utf-8"))
             chunks = meta.get("chunks") or []
-            npz = np.load(str(self.vec_path))
+            npz = np.load(str(self.vec_path), allow_pickle=False)
             vecs = npz["vectors"].astype(np.float32)
             if len(chunks) == vecs.shape[0] and vecs.ndim == 2 and vecs.shape[1] == BGE_DIM:
                 self.chunks = chunks
                 self.vectors = vecs
                 self._rebuild_bm25_stats()
+                if self.lattice_path.exists():
+                    try:
+                        loaded_lat = PhaseLatticeIndex.load_npz(self.lattice_path)
+                        if loaded_lat.n_vectors == len(chunks) and loaded_lat.dim == BGE_DIM:
+                            self.lattice_index = loaded_lat
+                        else:
+                            self._rebuild_lattice_index()
+                    except Exception:
+                        self._rebuild_lattice_index()
+                else:
+                    self._rebuild_lattice_index()
         except Exception:
             self.chunks = []
             self.vectors = np.zeros((0, BGE_DIM), dtype=np.float32)
+            self.lattice_index = PhaseLatticeIndex(dim=BGE_DIM, preset="vq4d_256", remove_carrier=True)
 
     def ingest_document(self, rel_path: str, text: str, *, max_chunks: int = 24) -> dict[str, Any]:
         """Index or update a single document into the Hybrid RAG store (0.0 MB VRAM)."""
@@ -371,8 +394,16 @@ class Organ65HybridRagEngine:
             "gpu_vram_mb": 0.0,
         }
 
-    def search(self, query: str, *, top_k: int = 4, min_rrf: float = 0.015, vault_domain: str | None = None) -> dict[str, Any]:
-        """Hybrid BM25 + 384-d NPU Dense Reciprocal Rank Fusion search (0.0 MB VRAM)."""
+    def search(
+        self,
+        query: str,
+        *,
+        top_k: int = 4,
+        min_rrf: float = 0.015,
+        vault_domain: str | None = None,
+        use_lattice_adc: bool = True,
+    ) -> dict[str, Any]:
+        """Hybrid BM25 + 384-d NPU Dense / PhaseLattice ADC Reciprocal Rank Fusion search (0.0 MB VRAM)."""
         t0 = time.perf_counter()
         self.queries_total += 1
         self.last_query = str(query or "")[:160]
@@ -391,7 +422,8 @@ class Organ65HybridRagEngine:
         q_toks = _tokenize_bm25(query)
         n_docs = len(self.chunks)
 
-        # 1. Exact inverted-index BM25 + 2. Dense 384-d cosine (thread-safe snapshot, < 5 ms at 1200+ chunks)
+        # 1. Exact inverted-index BM25 + 2. Carrier-removed PhaseLattice ADC (or exact FP32) dense scoring
+        dense_mode = "fp32_exact"
         with self._lock:
             n_docs = len(self.chunks)
             bm25_scores = np.zeros(n_docs, dtype=np.float32)
@@ -407,7 +439,11 @@ class Organ65HybridRagEngine:
                     for idx, tf in postings:
                         dl = self._doc_lens[idx]
                         bm25_scores[idx] += idf * ((tf * (k1 + 1.0)) / (tf + k1 * (1.0 - b + b * dl / avgdl)))
-            dense_scores = (self.vectors @ q_vec).astype(np.float32)
+            if use_lattice_adc and self.lattice_index.n_vectors == n_docs and n_docs >= 4:
+                dense_scores = self.lattice_index.score_adc(q_vec)
+                dense_mode = f"phase_lattice_adc_{self.lattice_index.spec.name}"
+            else:
+                dense_scores = (self.vectors @ q_vec).astype(np.float32)
             chunks_snap = list(self.chunks)
 
         # 3. Reciprocal Rank Fusion (RRF, k=40)
@@ -479,6 +515,7 @@ class Organ65HybridRagEngine:
             "query": self.last_query,
             "hits": hits,
             "selection_mode": sel_mode,
+            "dense_mode": dense_mode,
             "total_chunks": n_docs,
             "embed_ms": emb_ms,
             "elapsed_ms": ms,
@@ -499,6 +536,9 @@ class Organ65HybridRagEngine:
 
     def snapshot(self) -> dict[str, Any]:
         unique_files = len({c.get("path", "") for c in self.chunks})
+        if self.lattice_index.n_vectors != len(self.chunks) and self.vectors.shape[0] == len(self.chunks) and len(self.chunks) > 0:
+            with self._lock:
+                self._rebuild_lattice_index()
         return {
             "organ": "Organ65_HybridRAG",
             "total_chunks": len(self.chunks),
@@ -509,6 +549,7 @@ class Organ65HybridRagEngine:
             "last_index_ms": self.last_index_ms,
             "bge_provider": self.npu.bge_provider,
             "bge_backend": self.npu.bge_backend,
+            "lattice_memory": self.lattice_index.stats(),
             "gpu_vram_mb": 0.0,
             "slot1_geometry_locked": True,
         }

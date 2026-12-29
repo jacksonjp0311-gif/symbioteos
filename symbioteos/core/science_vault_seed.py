@@ -214,6 +214,21 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "in SymbioteOS, external Foldseek binaries/DBs stay strictly outside the MIT repo and Organ 116 runs native Tier-1 geometry even when Tier-2 DBs are dormant."
         ),
     },
+    {
+        "id": "phase_gauge_spherical_lattice_theory",
+        "path": "science_vault/17_phase_gauge_spherical_lattice_theory.md",
+        "text": (
+            "Authoritative Reference: Co-Rotating Pre-RoPE Gauge Framing & Spherical Lattice Vector Quantization: "
+            "Rotary Position Embeddings (RoPE) spin each Key pair via z_post(t) = exp(i * theta_m * t) * z_pre(t). "
+            "Unwinding RoPE via unitary inverse rotation exp(-i * theta_m * t) preserves Euclidean norms identically (Parseval identity) "
+            "and separates the stationary carrier mu_pre (~65-71% of total energy in both RoPE Keys and BGE/LLM embedding cones) from zero-mean residuals. "
+            "Orthogonal Randomized Sylvester Hadamard mixing (RH_d, H^T H = I) isotropicizes residuals without altering dot products. "
+            "By Zador's high-dimensional quantization theorem, non-separable spherical lattices strictly beat 1D Lloyd-Max scalar rounding: "
+            "4D VQ4D-256 (2.0 bpe, +0.74 dB), D_4 24-cell D4-32 (1.25 bpe), and the 8D E_8 Gosset lattice (240 minimal roots on S^7 + 16 inner = 256 centroids, 1.0 bpe, +0.62 dB). "
+            "Asymmetric Distance Computation (ADC) scores queries directly against packed uint8 lattice indices via an L1-cache lookup table (q . mu + sum_b LUT[b, idx_b] * rms), "
+            "and Asymmetric Key-Dominance (R_K > R_V) minimizes softmax exponential sensitivity under tight KV VRAM budgets."
+        ),
+    },
 )
 
 

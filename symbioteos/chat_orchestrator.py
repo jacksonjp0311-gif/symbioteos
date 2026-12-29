@@ -151,7 +151,7 @@ class ChatOrchestratorMixin:
         hop0_council_extra: list[dict[str, Any]] = []
         if organ_res is None:
             exp_hit = detect_explicit_named_organ(user_message)
-            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78", "Organ79", "Organ80", "Organ81", "Organ82", "Organ83", "Organ84", "Organ85", "Organ86", "Organ87", "Organ88", "Organ89", "Organ90", "Organ91", "Organ93", "Organ94", "Organ106", "Organ107", "Organ108", "Organ109", "Organ110", "Organ111", "Organ112", "Organ113", "Organ114", "Organ115", "Organ116")):
+            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78", "Organ79", "Organ80", "Organ81", "Organ82", "Organ83", "Organ84", "Organ85", "Organ86", "Organ87", "Organ88", "Organ89", "Organ90", "Organ91", "Organ93", "Organ94", "Organ106", "Organ107", "Organ108", "Organ109", "Organ110", "Organ111", "Organ112", "Organ113", "Organ114", "Organ115", "Organ116", "Organ117")):
                 organ_res = self._dispatch_native_organ_call(exp_hit[0], exp_hit[1])
         if organ_res is None:
             council_plan = plan_polymath_hop0_council(user_message, max_organs=4)

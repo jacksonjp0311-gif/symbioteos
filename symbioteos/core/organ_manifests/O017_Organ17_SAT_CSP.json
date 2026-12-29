@@ -10,7 +10,7 @@
   "description": "Exact constraint satisfaction, ordering solver, and UNSAT contradiction prover.",
   "engine_attr": "org17",
   "id": 17,
-  "manifest_sha256": "4b5d97863a3c94f0e0cc22fa322c9af4fcde0fd8801be08e10b2771d16935c08",
+  "manifest_sha256": "e91c4eb65adc6413c32d596ffd0fea483e588176aeb85bd47b93abb64f439790",
   "max_vram_mb": 0,
   "module_path": "symbioteos.core.organ17_sat_csp",
   "optional": [],
@@ -20,9 +20,13 @@
   "status": "active",
   "substrate": "cpu",
   "triggers": [
-    "sat_csp_solver",
-    "total_order_constraints",
-    "unsat_detection"
+    "sat",
+    "csp",
+    "constraint satisfaction",
+    "ordering cycle",
+    "topological order",
+    "organ 17",
+    "organ17"
   ],
   "version": "84.0.0"
 }

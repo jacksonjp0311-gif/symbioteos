@@ -10,7 +10,7 @@
   "description": "Exact weighted directed graph Dijkstra shortest-path and reachability solver.",
   "engine_attr": "",
   "id": 19,
-  "manifest_sha256": "ac5ddfb1fa41734b6d3d6671cacb05976c8f986496ad13e9f64981d1bca97410",
+  "manifest_sha256": "a29dc6a75a7e4ba033bf2392d00daaa3b08781264eac6b38730fca870468e0d6",
   "max_vram_mb": 0,
   "module_path": "symbioteos.core.organ_genesis",
   "optional": [],
@@ -20,9 +20,14 @@
   "status": "active",
   "substrate": "cpu",
   "triggers": [
-    "dijkstra_shortest_path",
-    "directed_graph_routing",
-    "graph_reachability"
+    "shortest path",
+    "dijkstra",
+    "bellman-ford",
+    "negative cycle",
+    "directed graph",
+    "arbitrage cycle",
+    "organ 19",
+    "organ19"
   ],
   "version": "84.0.0"
 }

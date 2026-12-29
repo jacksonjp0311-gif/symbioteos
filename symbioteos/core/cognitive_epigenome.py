@@ -442,7 +442,14 @@ class CognitiveEpigenome:
             "evolution_epoch": int(res.get("evolution_epoch", self.evolution_epoch)),
         }
 
-    def export_plasmid(self, organ_name: str, *, registry: Any) -> dict[str, Any]:
+    def export_plasmid(
+        self,
+        organ_name: str,
+        *,
+        registry: Any,
+        signature_vec: Any = None,
+        lattice_preset: str = "e8_256",
+    ) -> dict[str, Any]:
         """Export a signed, portable Horizontal Gene Transfer plasmid for a read-only organ."""
         if registry is None:
             return {"ok": False, "error": "organ_registry_unavailable"}
@@ -455,7 +462,7 @@ class CognitiveEpigenome:
         if m.access_tier != "read_only":
             return {"ok": False, "error": f"Only read_only organs may be exported as HGT plasmids ({canon} is {m.access_tier})"}
         expr = self.get_organ_expression(canon, m.cluster)
-        plasmid_body = {
+        plasmid_body: dict[str, Any] = {
             "schema": "symbioteos.plasmid.v1",
             "exported_at": round(time.time(), 2),
             "organ_manifest": m.to_dict(include_digest=True),
@@ -466,6 +473,19 @@ class CognitiveEpigenome:
             },
             "registry_sha256": str(getattr(registry, "registry_sha256", "")),
         }
+        if signature_vec is not None:
+            import numpy as _np
+            from symbioteos.core.phase_lattice_codec import encode_vector_b64
+
+            arr = _np.asarray(signature_vec, dtype=_np.float32).reshape(-1)
+            if arr.size >= 64 and (arr.size % 8 == 0):
+                b64_sig = encode_vector_b64(arr, preset=lattice_preset)
+                plasmid_body["phase_lattice_signature"] = {
+                    "format": "PLV1",
+                    "preset": str(lattice_preset),
+                    "dim": int(arr.size),
+                    "payload_b64": b64_sig,
+                }
         plasmid_sha = hashlib.sha256(
             json.dumps(plasmid_body, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()

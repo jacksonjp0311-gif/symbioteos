@@ -1,0 +1,47 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "pre_rope_gauge_audit",
+    "lattice_codec_bench",
+    "kv_vram_horizon_planner",
+    "memory_index_audit"
+  ],
+  "class_name": "Organ117PhaseGaugeLatticeLab",
+  "cluster": "formal",
+  "description": "Pure-NumPy U(1) Pre-RoPE gauge framing (Full & Partial RoPE), VQ4D/D4/E8 Gosset spherical lattice benchmarks, physical 4K-1M KV VRAM horizon planning, and SymbioteOS living memory carrier-cone audits.",
+  "engine_attr": "organ117_phase_lattice",
+  "id": 117,
+  "manifest_sha256": "eb231208efaeabb1638b69dad1e66cd70204050c5a446219578831004d190269",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ117_phase_gauge_lattice_lab",
+  "optional": [
+    "Organ102_FormalProofKernel",
+    "Organ108_InfoGameTopologyLab",
+    "Organ109_GaugeHolonomyProbe",
+    "Organ110_SiliconCircuitsEELab",
+    "Organ16_PythonExec"
+  ],
+  "organ": "Organ117_PhaseGaugeLatticeLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "pre-rope",
+    "phaseattn",
+    "vq4d",
+    "e8 lattice",
+    "gosset",
+    "d4 lattice",
+    "spherical lattice",
+    "rotary_dim",
+    "kv cache",
+    "kv vram",
+    "zador",
+    "plv1",
+    "carrier cone",
+    "organ 117",
+    "organ117"
+  ],
+  "version": "84.0.0"
+}

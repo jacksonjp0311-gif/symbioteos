@@ -345,10 +345,32 @@ class Organ53EpisodicCalibrationMemory:
             )
         return "[ORGAN 53 EPISODIC CALIBRATION RECALL (Prior Cognitive History)]:\n" + "\n".join(lines)
 
+    def export_lattice_repertoire(self, *, preset: str = "vq4d_256") -> dict[str, Any]:
+        """Compress stored 64D episodic vectors via carrier-removed spherical lattice (0.0 MB VRAM)."""
+        from symbioteos.core.phase_lattice_codec import PhaseLatticeIndex, encode_vector_b64
+
+        vecs = []
+        for ep in self.episodes:
+            v = ep.get("q64") or ep.get("m64")
+            if v:
+                arr = np.asarray(v, dtype=np.float32).reshape(-1)[:64]
+                if arr.size < 64:
+                    arr = np.pad(arr, (0, 64 - arr.size))
+                vecs.append(arr)
+        idx = PhaseLatticeIndex(dim=64, preset=preset, remove_carrier=True)
+        if vecs:
+            mat = np.stack(vecs, axis=0)
+            idx.fit(mat)
+            recent_b64 = [encode_vector_b64(row, preset=preset) for row in mat[-12:]]
+        else:
+            recent_b64 = []
+        return {"ok": True, "stats": idx.stats(), "recent_plv1_b64": recent_b64}
+
     def summary(self) -> dict[str, Any]:
         friction_n = sum(1 for e in self.episodes if e.get("epistemic_tag") == "FRICTION_OBSERVED")
         verified_n = sum(1 for e in self.episodes if e.get("epistemic_tag") == "EXACT_RECEIPT")
         healed_n = sum(1 for e in self.episodes if e.get("self_healed"))
+        lat_stats = self.export_lattice_repertoire(preset="vq4d_256")["stats"]
         return {
             "organ": "Organ53_EpisodicMemory",
             "total_episodes": len(self.episodes),
@@ -357,6 +379,7 @@ class Organ53EpisodicCalibrationMemory:
             "self_healed_episodes": healed_n,
             "chain_valid": self.verify_chain(),
             "head_sha": self.episodes[-1]["episode_sha"] if self.episodes else "GENESIS_EPISODIC_53",
+            "lattice_memory": lat_stats,
             "last_recall": self.last_recall,
             "recent": [
                 {k: v for k, v in e.items() if k not in ("q64", "m64", "h16")}

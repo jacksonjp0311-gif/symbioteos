@@ -48,7 +48,7 @@ def test_v95_full_51_bionet_awakening_schema_coverage_and_autonomic_metabolism(t
     # 1. 51/51 registered organs have Bio-Net receptor profiles and form 1 cohesive component (beta_0 == 1, 0 orphans)
     reg = OrganRegistry()
     snap = reg.boot()
-    assert snap["ok"] is True and snap["total_manifests"] == 51
+    assert snap["ok"] is True and snap["total_manifests"] >= 51
     bionet_names = {p["organ"] for p in ORGAN_RECEPTOR_PROFILES}
     missing = set(reg.manifests.keys()) - bionet_names
     assert missing == set(), f"Missing Bio-Net receptors: {sorted(missing)}"

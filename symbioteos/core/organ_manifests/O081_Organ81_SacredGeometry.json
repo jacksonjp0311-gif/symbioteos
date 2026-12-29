@@ -10,7 +10,7 @@
   "description": "Exact Platonic/Archimedean polyhedra, Fibonacci/golden ratio, and symmetry invariants.",
   "engine_attr": "organ81_sacred",
   "id": 81,
-  "manifest_sha256": "2dd682a35501fe38b6b95849c6e8fc03e7d98d1537eff6b184179b85adcec45c",
+  "manifest_sha256": "207ad90cc50f6825c1932dabd046ca0379cdb9b75942d6bf2101e249b25b6f7f",
   "max_vram_mb": 0,
   "module_path": "symbioteos.core.organ81_sacred_geometry",
   "optional": [],
@@ -20,9 +20,14 @@
   "status": "active",
   "substrate": "cpu",
   "triggers": [
-    "polyhedra_geometry",
-    "golden_ratio",
-    "symmetry_groups"
+    "platonic solid",
+    "phyllotaxis",
+    "golden ratio",
+    "icosahedron",
+    "dodecahedron",
+    "sacred geometry",
+    "organ 81",
+    "organ81"
   ],
   "version": "84.0.0"
 }

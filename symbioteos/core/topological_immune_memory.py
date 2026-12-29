@@ -592,7 +592,31 @@ class TopologicalImmuneMemory:
             self.last_proofread = res
         return res
 
+    def encode_lattice_repertoire(self, *, preset: str = "vq4d_256") -> dict[str, Any]:
+        """Compress stored 64D antibody centroids onto a carrier-removed spherical lattice (0.0 MB VRAM)."""
+        from symbioteos.core.phase_lattice_codec import PhaseLatticeIndex, encode_vector_b64
+
+        with self._lock:
+            vecs = [
+                np.asarray(a.get("phi_64d") or a.get("centroid_64d") or ([0.0] * 64), dtype=np.float32).reshape(-1)[:64]
+                for a in self.antibodies
+                if (a.get("phi_64d") or a.get("centroid_64d"))
+            ]
+        idx = PhaseLatticeIndex(dim=64, preset=preset, remove_carrier=True)
+        if vecs:
+            mat = np.stack([v if v.size == 64 else np.pad(v, (0, 64 - v.size)) for v in vecs], axis=0)
+            idx.fit(mat)
+            compact_b64 = [encode_vector_b64(row, preset=preset) for row in mat[-16:]]
+        else:
+            compact_b64 = []
+        return {
+            "ok": True,
+            "stats": idx.stats(),
+            "recent_plv1_b64": compact_b64,
+        }
+
     def snapshot(self) -> dict[str, Any]:
+        lat_rep = self.encode_lattice_repertoire(preset="vq4d_256")
         with self._lock:
             recent = [
                 {
@@ -621,6 +645,7 @@ class TopologicalImmuneMemory:
                 "last_precomp": dict(self.last_precomp),
                 "repertoire": dict(self.last_diversity),
                 "last_proofread": dict(self.last_proofread),
+                "lattice_repertoire": lat_rep["stats"],
                 "recent_antibodies": recent,
                 "gpu_vram_mb": 0.0,
             }

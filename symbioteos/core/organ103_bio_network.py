@@ -96,6 +96,7 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ114_StructuralMechThermalLab",
     "Organ115_QuantEconRiskMechanismLab",
     "Organ116_StructuralProteomicsFoldLab",
+    "Organ117_PhaseGaugeLatticeLab",
 })
 
 
@@ -412,6 +413,13 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "structural proteomics 3d protein fold pdb mmcif kabsch svd rmsd zhang skolnick tm score lddt ramachandran phi psi steric clash allosteric hinge so3 gauge holonomy simplicial hodge fiedler rigidity binding pocket betti cavity foldseek 3di prostt5 swiss-prot",
         "triggers": ("protein fold", "pdb", "mmcif", "kabsch", "tm-score", "tmscore", "lddt", "ramachandran", "steric clash", "allosteric hinge", "binding pocket", "foldseek", "3di", "prostt5", "swiss-prot", "proteomics", "organ 116", "organ116"),
     },
+    {
+        "organ": "Organ117_PhaseGaugeLatticeLab",
+        "cluster": "formal",
+        "color": "#ef4444",
+        "profile": "phaseattn co-rotating pre-rope gauge frame partial rope rotary_dim parseval unitarity stationary carrier cone randomized hadamard vq4d e8 gosset d4 spherical lattice vector quantization zador theorem asymmetric key dominance kv cache vram horizon adc lut memory compression plv1",
+        "triggers": ("pre-rope", "phaseattn", "vq4d", "e8 lattice", "gosset", "d4 lattice", "spherical lattice", "rotary_dim", "kv cache", "kv vram", "zador", "plv1", "carrier cone", "organ 117", "organ117"),
+    },
     # v95.0 51/51 Registry-to-BioNet Full Awakening (closing the final 7 receptor gaps!)
     {
         "organ": "Organ17_SAT_CSP",
@@ -531,6 +539,11 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ116_StructuralProteomicsFoldLab", "Organ73_ChemLab", 0.42),
     ("Organ116_StructuralProteomicsFoldLab", "Organ100_SpatialCADLab", 0.38),
     ("Organ116_StructuralProteomicsFoldLab", "Organ102_FormalProofKernel", 0.36),
+    ("Organ117_PhaseGaugeLatticeLab", "Organ102_FormalProofKernel", 0.46),
+    ("Organ117_PhaseGaugeLatticeLab", "Organ108_InfoGameTopologyLab", 0.46),
+    ("Organ117_PhaseGaugeLatticeLab", "Organ109_GaugeHolonomyProbe", 0.48),
+    ("Organ117_PhaseGaugeLatticeLab", "Organ110_SiliconCircuitsEELab", 0.42),
+    ("Organ117_PhaseGaugeLatticeLab", "Organ16_PythonExec", 0.40),
     # v82.0 Connectome Closure (discovered by Organ 108 Simplicial Betti/Hodge Self-Topology Audit: beta_0 15 -> 1!)
     ("Organ61_DataBiasAudit", "Organ80_StatsLab", 0.40),
     ("Organ61_DataBiasAudit", "Organ97_ForensicPeerReviewer", 0.42),
@@ -1209,6 +1222,25 @@ class Organ103BioAutonomicNetwork:
         ):
             cytokines.append("CARNOT_SECOND_LAW_VIOLATION")
 
+        # 14. v97.0 Phase-Gauge & Spherical Lattice Z3 Proof Reflexes (O117 -> O102)
+        if org == "Organ117_PhaseGaugeLatticeLab":
+            r117_d = organ_res.get("result") if isinstance(organ_res.get("result"), dict) else {}
+            if (
+                explicit_cy == "KV_VRAM_OVERFLOW"
+                or bool(r117_d.get("fp16_overflows_budget"))
+                or bool(r117_d.get("kv_vram_overflow_detected"))
+                or "overflow=true" in blob
+            ):
+                cytokines.append("KV_VRAM_OVERFLOW")
+            if (
+                explicit_cy == "PHASE_GAUGE_INVARIANCE_CHECK"
+                or bool(r117_d.get("parseval_unitary_verified"))
+                or bool(r117_d.get("parseval_checked"))
+                or "parseval_err=" in blob
+                or "unitary=true" in blob
+            ):
+                cytokines.append("PHASE_GAUGE_INVARIANCE_CHECK")
+
         # Deduplicate preserving order
         seen: set[str] = set()
         out: list[str] = []
@@ -1435,6 +1467,24 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "carnot_second_law"}),
                 "Certify Second Law Carnot efficiency ceiling (eta <= 1 - T_c/T_h) via Z3 SMT.",
                 action_tag="carnot_second_law",
+            )
+
+        # Reflex Rule 9 (v97.0): Phase-Gauge Parseval Unitarity & Asymmetric Key-Dominance Z3 Proofs!
+        if "PHASE_GAUGE_INVARIANCE_CHECK" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "PHASE_GAUGE_INVARIANCE_CHECK",
+                json.dumps({"action": "prove_physics_domain", "preset": "phase_gauge_parseval_unitarity"}),
+                "Certify U(1) Pre-RoPE Parseval norm invariance via Z3 SMT.",
+                action_tag="phase_gauge_parseval_unitarity",
+            )
+        if "KV_VRAM_OVERFLOW" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "KV_VRAM_OVERFLOW",
+                json.dumps({"action": "prove_physics_domain", "preset": "asymmetric_key_dominance"}),
+                "Certify Asymmetric Key-Dominant quantization optimality (R_K > R_V) under VRAM budget via Z3 SMT.",
+                action_tag="asymmetric_key_dominance",
             )
 
         return planned

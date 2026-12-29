@@ -1,0 +1,222 @@
+{
+  "schema": "symbioteos.paper47.phase_lattice_pilot.v1",
+  "version": "97.0.0",
+  "gpu_vram_mb": 0.0,
+  "elapsed_sec": 1.207,
+  "pilot_0a_live_organ65_rag": {
+    "source": "live_local_organ65_npz (organ65_hybrid_rag_vecs.npz, n=1228)",
+    "n_vectors": 1228,
+    "dim": 384,
+    "n_queries": 80,
+    "carrier_energy_pct": 64.61,
+    "configs": {
+      "raw_vq4d_256_no_carrier": {
+        "preset": "vq4d_256",
+        "dim": 384,
+        "vectors_indexed": 1228,
+        "remove_carrier": false,
+        "carrier_energy_pct": 0.0,
+        "fp32_bytes": 1886208,
+        "lattice_bytes": 121112,
+        "fp32_kb": 1842.0,
+        "lattice_kb": 118.27,
+        "compression_x": 15.57,
+        "physical_bpe": 2.055,
+        "gpu_vram_mb": 0.0,
+        "top4_recall_pct": 77.81,
+        "pool24_capture_of_top4_pct": 98.44,
+        "top1_match_pct": 97.5,
+        "cosine_mae": 0.05768,
+        "adc_query_ms": 0.363,
+        "fp32_query_ms": 0.7418
+      },
+      "carrier_rh_vq4d_256": {
+        "preset": "vq4d_256",
+        "dim": 384,
+        "vectors_indexed": 1228,
+        "remove_carrier": true,
+        "carrier_energy_pct": 64.61,
+        "fp32_bytes": 1886208,
+        "lattice_bytes": 121112,
+        "fp32_kb": 1842.0,
+        "lattice_kb": 118.27,
+        "compression_x": 15.57,
+        "physical_bpe": 2.055,
+        "gpu_vram_mb": 0.0,
+        "top4_recall_pct": 84.06,
+        "pool24_capture_of_top4_pct": 100.0,
+        "top1_match_pct": 97.5,
+        "cosine_mae": 0.00829,
+        "adc_query_ms": 0.3654,
+        "fp32_query_ms": 0.7418
+      },
+      "carrier_rh_vq4d_64": {
+        "preset": "vq4d_64",
+        "dim": 384,
+        "vectors_indexed": 1228,
+        "remove_carrier": true,
+        "carrier_energy_pct": 64.61,
+        "fp32_bytes": 1886208,
+        "lattice_bytes": 91640,
+        "fp32_kb": 1842.0,
+        "lattice_kb": 89.49,
+        "compression_x": 20.58,
+        "physical_bpe": 1.555,
+        "gpu_vram_mb": 0.0,
+        "top4_recall_pct": 79.38,
+        "pool24_capture_of_top4_pct": 99.69,
+        "top1_match_pct": 100.0,
+        "cosine_mae": 0.01211,
+        "adc_query_ms": 1.0187,
+        "fp32_query_ms": 0.7418
+      },
+      "carrier_rh_e8_256": {
+        "preset": "e8_256",
+        "dim": 384,
+        "vectors_indexed": 1228,
+        "remove_carrier": true,
+        "carrier_energy_pct": 64.61,
+        "fp32_bytes": 1886208,
+        "lattice_bytes": 62168,
+        "fp32_kb": 1842.0,
+        "lattice_kb": 60.71,
+        "compression_x": 30.34,
+        "physical_bpe": 1.055,
+        "gpu_vram_mb": 0.0,
+        "top4_recall_pct": 72.19,
+        "pool24_capture_of_top4_pct": 98.44,
+        "top1_match_pct": 96.25,
+        "cosine_mae": 0.01686,
+        "adc_query_ms": 0.2003,
+        "fp32_query_ms": 0.7418
+      }
+    },
+    "prereg_vq4d_gate_passed": true,
+    "prereg_e8_active_gate_passed": false,
+    "honest_selected_active_default": "vq4d_256",
+    "honest_archive_qr_preset": "e8_256"
+  },
+  "pilot_0b_codec_and_rope_physics": {
+    "lattice_gaussian_bench": {
+      "vq4d_256": {
+        "preset": "vq4d_256",
+        "block_dim": 4,
+        "bits_per_block": 8,
+        "bits_per_elem": 2.0,
+        "mse": 0.09896,
+        "lloyd_max_1d_ref_mse": 0.11749,
+        "zador_gain_db": 0.745,
+        "mean_cosine": 0.94966,
+        "bit_exact_roundtrip": true,
+        "gpu_vram_mb": 0.0
+      },
+      "vq4d_64": {
+        "preset": "vq4d_64",
+        "block_dim": 4,
+        "bits_per_block": 6,
+        "bits_per_elem": 1.5,
+        "mse": 0.18523,
+        "lloyd_max_1d_ref_mse": 0.214,
+        "zador_gain_db": 0.627,
+        "mean_cosine": 0.90317,
+        "bit_exact_roundtrip": true,
+        "gpu_vram_mb": 0.0
+      },
+      "d4_32": {
+        "preset": "d4_32",
+        "block_dim": 4,
+        "bits_per_block": 5,
+        "bits_per_elem": 1.25,
+        "mse": 0.2555,
+        "lloyd_max_1d_ref_mse": 0.36338,
+        "zador_gain_db": 1.53,
+        "mean_cosine": 0.86333,
+        "bit_exact_roundtrip": true,
+        "gpu_vram_mb": 0.0
+      },
+      "e8_256": {
+        "preset": "e8_256",
+        "block_dim": 8,
+        "bits_per_block": 8,
+        "bits_per_elem": 1.0,
+        "mse": 0.31456,
+        "lloyd_max_1d_ref_mse": 0.36338,
+        "zador_gain_db": 0.627,
+        "mean_cosine": 0.82836,
+        "bit_exact_roundtrip": true,
+        "gpu_vram_mb": 0.0
+      }
+    },
+    "rope_parseval_checks": {
+      "full_rope_hd128_split": {
+        "head_dim": 128,
+        "rotary_dim": 128,
+        "parseval_max_err": 3.552713678800501e-15,
+        "roundtrip_max_err": 8.881784197001252e-16,
+        "hf_variance_cut_x": 3.68,
+        "pass": true
+      },
+      "qwen4_partial_rope_hd256_r64_split": {
+        "head_dim": 256,
+        "rotary_dim": 64,
+        "parseval_max_err": 3.552713678800501e-15,
+        "roundtrip_max_err": 8.881784197001252e-16,
+        "hf_variance_cut_x": 3.718,
+        "pass": true
+      },
+      "partial_rope_hd256_r64_interleaved": {
+        "head_dim": 256,
+        "rotary_dim": 64,
+        "parseval_max_err": 3.552713678800501e-15,
+        "roundtrip_max_err": 8.881784197001252e-16,
+        "hf_variance_cut_x": 5.442,
+        "pass": true
+      }
+    },
+    "block_rh_max_err": {
+      "64": 1.1920928955078125e-06,
+      "128": 1.6689300537109375e-06,
+      "256": 2.2649765014648438e-06,
+      "384": 1.430511474609375e-06,
+      "1024": 2.384185791015625e-06,
+      "2048": 2.6226043701171875e-06
+    },
+    "bit_exact_packing": {
+      "3bit": true,
+      "4bit": true,
+      "5bit": true,
+      "6bit": true,
+      "8bit": true
+    },
+    "plv1_transport_checks": {
+      "slot1_2048d_vq4d_256": {
+        "fp32_bytes": 8192,
+        "plv1_bytes": 522,
+        "compression_x": 15.69,
+        "cosine_sim": 0.94971
+      },
+      "slot1_2048d_e8_256": {
+        "fp32_bytes": 8192,
+        "plv1_bytes": 266,
+        "compression_x": 30.8,
+        "cosine_sim": 0.82718
+      },
+      "immune_64d_vq4d_256": {
+        "fp32_bytes": 256,
+        "plv1_bytes": 26,
+        "compression_x": 9.85,
+        "cosine_sim": 0.94536
+      },
+      "immune_64d_e8_256": {
+        "fp32_bytes": 256,
+        "plv1_bytes": 18,
+        "compression_x": 14.22,
+        "cosine_sim": 0.85484
+      }
+    },
+    "all_pilot_0b_gates_passed": true
+  },
+  "overall_pass": true,
+  "receipt_sha256": "e9fd99a419f3d1a8231bba516058018759611b68bb2f5b324a33dfc983649633",
+  "receipt_sha16": "e9fd99a419f3d1a8"
+}

@@ -10,7 +10,7 @@
   "description": "Exact 3D SE(3) rigid-body kinematics and homogeneous coordinate transformation engine.",
   "engine_attr": "",
   "id": 20,
-  "manifest_sha256": "d3ab8e90a296397876ceeb8663d644de433712fcae2f90234a77fa2b01929359",
+  "manifest_sha256": "f4fd45994bdbfa42204e27c9f3725818ad586e9673c6d8c751a954cf84228076",
   "max_vram_mb": 0,
   "module_path": "symbioteos.core.organ_genesis",
   "optional": [],
@@ -20,9 +20,13 @@
   "status": "active",
   "substrate": "cpu",
   "triggers": [
-    "se3_rigid_body",
-    "kinematics_3d",
-    "homogeneous_transforms"
+    "se(3)",
+    "se3",
+    "quaternion",
+    "pitch yaw roll",
+    "rigid body pose",
+    "organ 20",
+    "organ20"
   ],
   "version": "84.0.0"
 }

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "96.0.0"
-description = "SymbioteOS v96.0: 116-Organ Gauge-Cohomological & Polymath Engineering/Proteomics Cognitive OS (Live 4-Axis Procrustes Wilson-Loop Tensor, Active 64D Antibody Crystallization, Bounded Epigenome Plasticity, Orthogonal Proofreading 29/30, Open wilson_loop_sleep_bundle.v2 Bridge to CORTEX v84.0, 51 SHA-256 Manifests & Photonic Apex 8K)."
+version = "97.0.0"
+description = "SymbioteOS v97.0: 117-Organ Stationary Gauge & Spherical Lattice Cognitive OS (Carrier-Removed VQ4D-256 / E8-256 Gosset ADC Living Memory, Organ 117 Phase-Gauge Lattice Lab + Z3 Parseval/Key-Dominance Reflexes, 4-Axis Procrustes Wilson-Loop Tensor, 52 SHA-256 Manifests & Photonic Apex 8K)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

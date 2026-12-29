@@ -34,12 +34,17 @@ def build_dna_state_snapshot(engine: Any) -> dict[str, Any]:
     o74 = getattr(engine, "organ74_bio", None)
     o109 = getattr(engine, "organ109_holonomy", None)
     o104 = getattr(engine, "organ104_cybernetic", None)
+    o117 = getattr(engine, "organ117_phase_lattice", None)
+    o65 = getattr(engine, "organ65_rag", None)
+    titans = getattr(engine, "titans_memory", None)
     q4 = getattr(engine, "qwen4", None)
     sp_comp = getattr(engine, "sparse_compute", None)
     radar = getattr(engine, "bifurcation_radar", None)
     gov = getattr(engine, "organ63_governor", None)
     gstore = getattr(getattr(engine, "pegasus_tools", None), "genome_store", None)
     sheaf = getattr(engine, "last_sheaf", None) or {}
+    o65_snap = o65.snapshot() if (o65 is not None and hasattr(o65, "snapshot")) else {}
+    titans_snap = titans.snapshot() if (titans is not None and hasattr(titans, "snapshot")) else {}
 
     return {
         "ok": True,
@@ -54,6 +59,11 @@ def build_dna_state_snapshot(engine: Any) -> dict[str, Any]:
         "epigenome": epi.snapshot(registry=reg) if epi is not None else {"ok": False, "genes": []},
         "topological_immune": imm.snapshot() if imm is not None else {"ok": False},
         "organ109_holonomy": o109.status_snapshot() if o109 is not None else {"ok": False},
+        "phase_lattice": {
+            "organ117": o117.status_snapshot() if o117 is not None else {"ok": False},
+            "organ65_rag_lattice": o65_snap.get("lattice_memory") or {},
+            "titans_plv1_lattice": titans_snap.get("lattice_memory") or {},
+        },
         "cospeculative_engine": q4.cospeculative_snapshot() if (q4 is not None and hasattr(q4, "cospeculative_snapshot")) else {},
         "sparse_compute": sp_comp.snapshot() if (sp_comp is not None and hasattr(sp_comp, "snapshot")) else {},
         "bifurcation_radar": radar.snapshot() if (radar is not None and hasattr(radar, "snapshot")) else {},

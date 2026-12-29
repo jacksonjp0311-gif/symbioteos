@@ -581,6 +581,18 @@
           '<div class="dna-stat"><div class="k">Critic-Gov</div><div class="v">' + esc(String((d.critic_governor_loop || {}).escalation_bias || 'NOMINAL').replace(/_/g, ' ')) + '</div></div>' +
         '</div>' +
         '<div class="dna-subkicker">Draft: ' + esc((d.cospeculative_engine || {}).draft_model_name || 'none') + ' · KV ' + esc(String((d.cospeculative_engine || {}).kv_type || 'f16').toUpperCase()) + ' · Logprobs Skips: ' + Number((d.bifurcation_radar || {}).logprobs_tax_skips_total || 0) + ' · Low-Alpha Spans: ' + Number((d.cospeculative_engine || {}).low_alpha_spans_logged || 0) + '</div>' +
+      '</div>' +
+      '<div class="dna-card">' +
+        '<h4><span>Phase-Gauge Spherical Lattice Memory (Organ 117 · Organ 65 ADC · Titans PLV1)</span><span class="dna-pill cyan">' + esc(String(((d.phase_lattice || {}).organ65_rag_lattice || {}).preset || 'vq4d_256').toUpperCase()) + '</span></h4>' +
+        '<div class="dna-stat-strip">' +
+          '<div class="dna-stat"><div class="k">RAG Cut</div><div class="v">' + Number((((d.phase_lattice || {}).organ65_rag_lattice || {}).compression_x) || 1).toFixed(2) + 'x</div></div>' +
+          '<div class="dna-stat"><div class="k">Carrier Cone</div><div class="v">' + Number((((d.phase_lattice || {}).organ65_rag_lattice || {}).carrier_energy_pct) || 0).toFixed(1) + '%</div></div>' +
+          '<div class="dna-stat"><div class="k">RAG Lattice</div><div class="v">' + Number((((d.phase_lattice || {}).organ65_rag_lattice || {}).lattice_kb) || 0).toFixed(1) + ' KB</div></div>' +
+          '<div class="dna-stat"><div class="k">Titans PLV1</div><div class="v">' + Number((((d.phase_lattice || {}).titans_plv1_lattice || {}).plv1_compressed_vectors) || 0) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">Titans Cut</div><div class="v">' + Number((((d.phase_lattice || {}).titans_plv1_lattice || {}).compression_x_vs_fp32) || 1).toFixed(1) + 'x</div></div>' +
+          '<div class="dna-stat"><div class="k">O117 Calls</div><div class="v">' + Number((((d.phase_lattice || {}).organ117 || {}).calls_total) || 0) + '</div></div>' +
+        '</div>' +
+        '<div class="dna-subkicker">Vectors Indexed (384-d NPU RAG): ' + Number((((d.phase_lattice || {}).organ65_rag_lattice || {}).vectors_indexed) || 0) + ' · FP32 Equiv: ' + Number((((d.phase_lattice || {}).organ65_rag_lattice || {}).fp32_kb) || 0).toFixed(1) + ' KB · Physical BPE: ' + Number((((d.phase_lattice || {}).organ65_rag_lattice || {}).physical_bpe) || 0).toFixed(2) + ' · 0.0 MB Extra GPU VRAM</div>' +
       '</div>';
   }
 

@@ -10,7 +10,7 @@
   "description": "Proposal-only verified research telemetry ledger and blind-spot curriculum tracker.",
   "engine_attr": "organ92_telemetry",
   "id": 92,
-  "manifest_sha256": "31f5d4255f9e971f0661aeda8c037afae0ed373dee880d06a7b91d3fe0f3de8e",
+  "manifest_sha256": "2908dfc343526ff1522d800f7bd3f9a019edbd507cee4434bf53e84107dad834",
   "max_vram_mb": 0,
   "module_path": "symbioteos.core.organ92_research_telemetry",
   "optional": [],
@@ -20,9 +20,12 @@
   "status": "active",
   "substrate": "cpu",
   "triggers": [
-    "telemetry_ledger",
-    "blind_spot_curriculum",
-    "proposal_export"
+    "research telemetry",
+    "telemetry hub",
+    "observatory",
+    "benchmark dashboard",
+    "organ 92",
+    "organ92"
   ],
   "version": "84.0.0"
 }

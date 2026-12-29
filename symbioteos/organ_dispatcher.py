@@ -571,6 +571,7 @@ class OrganDispatcherMixin:
                 "114": "organ114_structuralmechthermallab",
                 "115": "organ115_quanteconriskmechanismlab",
                 "116": "organ116_structuralproteomicsfoldlab",
+                "117": "organ117_phasegaugelatticelab",
             }
             if _org_num in _CANON_BY_NUM:
                 low = _CANON_BY_NUM[_org_num]
@@ -1281,6 +1282,15 @@ class OrganDispatcherMixin:
             rcpt = self.organ116_proteomics.execute(body, context_text=getattr(self, "_active_turn_user_message", ""))
             self._record_dag_hop("Organ116_StructuralProteomicsFoldLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="BIO")
             return rcpt
+        if low in ("organ117", "organ117_phasegaugelatticelab", "phase_gauge", "phaseattn", "spherical_lattice", "e8_lattice", "kv_horizon"):
+            live_rag_vecs = (
+                self.organ65_rag.vectors
+                if (hasattr(self, "organ65_rag") and getattr(self.organ65_rag, "vectors", None) is not None and self.organ65_rag.vectors.shape[0] >= 16)
+                else None
+            )
+            rcpt = self.organ117_phase_lattice.execute(body, live_vectors=live_rag_vecs)
+            self._record_dag_hop("Organ117_PhaseGaugeLatticeLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1867,6 +1877,7 @@ class OrganDispatcherMixin:
             "O114=Organ114_StructuralMechThermalLab (Exact Euler-Bernoulli beams & Euler/Johnson buckling + 3D Cauchy stress/Mohr/Tresca/von Mises safety factors + LMTD/NTU heat exchangers with Second-Law entropy check + Carnot/Brayton/Otto cycles, 0 MB VRAM), "
             "O115=Organ115_QuantEconRiskMechanismLab (Educational quant modeling: Black-Scholes/Greeks/Put-Call parity/IV + discrete/continuous Kelly optimal growth & ruin boundary + VCG k-slot Clarke pivot DSIC truthfulness audit + Markowitz/CVaR coherent risk + full_audit multi-action, 0 MB VRAM), "
             "O116=Organ116_StructuralProteomicsFoldLab (Pure-MIT 3D protein geometry: PDB/mmCIF Ramachandran/steric audit + exact Kabsch SVD RMSD + Zhang-Skolnick TM-score + Mariani LDDT + Organ 109 SO(3) allosteric hinge holonomy + Organ 108 Simplicial Hodge pocket beta_1/Fiedler rigidity + optional dormant-until-configured external GPL-safe Foldseek PDB/Swiss-Prot/ProstT5 DB bridge, 0 MB VRAM), "
+            "O117=Organ117_PhaseGaugeLatticeLab (Pure-NumPy U(1) Pre-RoPE Full/Partial-RoPE Parseval audit + VQ4D/D4/E8 Gosset spherical lattice Zador bench + 4K-1M physical KV VRAM horizon planner + live Organ 65/Titans carrier-cone ADC memory audit + Z3 Parseval & Key-Dominance reflexes, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

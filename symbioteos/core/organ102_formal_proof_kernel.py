@@ -33,10 +33,14 @@ import json
 import math
 import re
 import shutil
+import threading
 import time
 from typing import Any
 
 import z3
+
+# Z3's default global Context (`z3.main_ctx()`) is not thread-safe under concurrent ThreadPoolExecutor reflexes.
+_Z3_GLOBAL_LOCK = threading.RLock()
 
 
 _SAFE_BINOPS = {
@@ -151,6 +155,24 @@ class Organ102FormalProofKernel:
         self.counterexamples_found: int = 0
 
     def prove_inequality(
+        self,
+        *,
+        variables: list[str],
+        assumptions: list[str],
+        goal: str,
+        domain: str = "real",
+        title: str = "",
+    ) -> dict[str, Any]:
+        with _Z3_GLOBAL_LOCK:
+            return self._prove_inequality_unlocked(
+                variables=variables,
+                assumptions=assumptions,
+                goal=goal,
+                domain=domain,
+                title=title,
+            )
+
+    def _prove_inequality_unlocked(
         self,
         *,
         variables: list[str],
@@ -566,10 +588,37 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Second Law Carnot Heat-Engine Ceiling (Clausius S_gen >= 0 => eta = (Q_h - Q_c)/Q_h <= 1 - T_c/T_h)",
             )
+        if p in ("phase_gauge_parseval_unitarity", "rope_parseval", "phase_unitarity"):
+            return self.prove_inequality(
+                variables=["re", "im", "c", "s"],
+                assumptions=[
+                    "c * c + s * s == 1",
+                ],
+                goal="(re * c + im * s) * (re * c + im * s) + (im * c - re * s) * (im * c - re * s) == re * re + im * im",
+                domain="real",
+                title="U(1) Pre-RoPE Gauge Parseval Unitarity Law (c^2 + s^2 = 1 => |e^(-i*theta)*z|^2 = |z|^2)",
+            )
+        if p in ("asymmetric_key_dominance", "key_dominance_rate", "phase_asymmetric_kv"):
+            return self.prove_inequality(
+                variables=["a_k", "a_v", "e_hi", "e_lo"],
+                assumptions=[
+                    "a_k > a_v",
+                    "a_v > 0",
+                    "e_hi > e_lo",
+                    "e_lo >= 0",
+                ],
+                goal="a_k * e_lo + a_v * e_hi < a_k * e_hi + a_v * e_lo",
+                domain="real",
+                title="Asymmetric Key-Dominant Quantization Law (a_K > a_V and e_lo < e_hi => assigning finer lattice to Keys strictly reduces total distortion)",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Unified Organ 102 dispatch entrypoint."""
+        """Unified Organ 102 dispatch entrypoint (serialized over Z3 global context lock)."""
+        with _Z3_GLOBAL_LOCK:
+            return self._execute_unlocked(payload)
+
+    def _execute_unlocked(self, payload: dict[str, Any]) -> dict[str, Any]:
         action = str(payload.get("action") or "prove_security_invariant").strip().lower()
         if action == "prove_pythagorean_coherence":
             return self.prove_physics_domain("pythagorean_coherence")

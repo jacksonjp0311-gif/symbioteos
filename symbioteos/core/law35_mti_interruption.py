@@ -290,6 +290,8 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ110_SiliconCircuitsEELab", 0, "pure_cpu")
     if sum(1 for k in ("henderson-hasselbalch", "poiseuille", "pharmacokinet", "goldman-hodgkin-katz", "cable theory", "stdp", "seir", "anion gap") if k in low) >= 2:
         _add(tier0, "Organ111_ClinicalPhysiologyNeuroLab", 0, "pure_cpu")
+    if sum(1 for k in ("pre-rope", "phaseattn", "vq4d", "e8", "gosset", "d4-32", "rotary_dim", "kv cache", "kv-cache", "kv vram", "zador", "carrier cone", "plv1", "spherical lattice") if k in low) >= 2:
+        _add(tier0, "Organ117_PhaseGaugeLatticeLab", 0, "pure_cpu")
 
     # --- Tier 1: External-Dependency Organs (always ordered AFTER Tier-0 pure-CPU organs!) ---
     if sum(1 for k in ("tm-score", "tmscore", "lddt", "kabsch", "ramachandran", "foldseek", "3di", "prostt5", "pdb", "mmcif", "swiss-prot", "allosteric hinge", "binding pocket") if k in low) >= 2:

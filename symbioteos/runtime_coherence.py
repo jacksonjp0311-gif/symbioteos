@@ -18,6 +18,7 @@ from symbioteos.core.organ113_crypto_pqc_systems_lab import Organ113CryptoPQCSys
 from symbioteos.core.organ114_structural_mech_thermal_lab import Organ114StructuralMechThermalLab
 from symbioteos.core.organ115_quant_econ_risk_mechanism_lab import Organ115QuantEconRiskMechanismLab
 from symbioteos.core.organ116_structural_proteomics_fold_lab import Organ116StructuralProteomicsFoldLab
+from symbioteos.core.organ117_phase_gauge_lattice_lab import Organ117PhaseGaugeLatticeLab
 from symbioteos.core.organ_registry import OrganRegistry
 from symbioteos.core.sparse_verifier_compute import SparseVerifierComputeTracker
 from symbioteos.core.speculative_bifurcation_radar import SpeculativeBifurcationRadar
@@ -54,6 +55,8 @@ class RuntimeCoherenceMixin:
             self.organ115_quant_econ = Organ115QuantEconRiskMechanismLab()
         if not hasattr(self, "organ116_proteomics"):
             self.organ116_proteomics = Organ116StructuralProteomicsFoldLab()
+        if not hasattr(self, "organ117_phase_lattice"):
+            self.organ117_phase_lattice = Organ117PhaseGaugeLatticeLab()
         if not hasattr(self, "longitudinal_bench"):
             self.longitudinal_bench = LongitudinalBenchmarkLedger(MEMORY_DIR / "longitudinal_bench_ledger.json")
         if not hasattr(self, "sparse_compute"):
@@ -134,6 +137,7 @@ class RuntimeCoherenceMixin:
             "organ114_structural_thermal": self.organ114_structural_thermal.status_snapshot() if hasattr(self, "organ114_structural_thermal") else {},
             "organ115_quant_econ": self.organ115_quant_econ.status_snapshot() if hasattr(self, "organ115_quant_econ") else {},
             "organ116_proteomics": self.organ116_proteomics.status_snapshot() if hasattr(self, "organ116_proteomics") else {},
+            "organ117_phase_lattice": self.organ117_phase_lattice.status_snapshot() if hasattr(self, "organ117_phase_lattice") else {},
             "longitudinal_bench": self.longitudinal_bench.snapshot() if hasattr(self, "longitudinal_bench") else {},
             "organ_coverage_audit": audit_organ_coverage_and_dormancy(reg),
             "cognitive_epigenome": {

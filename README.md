@@ -15,7 +15,7 @@
 [![Security Gate](https://img.shields.io/badge/Security_Gate-0_Findings-fbbf24?style=for-the-badge&labelColor=0b1322)](scripts/security_release_gate.py)
 [![License](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge&labelColor=0b1322)](LICENSE)
 
-[Live Papers & Docs](https://jacksonjp0311-gif.github.io/symbioteos/) · [Photonic Apex Standalone](https://github.com/jacksonjp0311-gif/photonic-apex) · [CORTEX v82.0 Companion Repo](https://github.com/jacksonjp0311-gif/cortex-artificial-cognition) · [Hugging Face Weights](https://huggingface.co/unifiedenergy11/SymbioteAI) · [Architecture](#architecture) · [Verified Breakthroughs](#verified-v870-breakthroughs--live-telemetry) · [Quick Start](#quick-start)
+[Live Papers & Docs](https://jacksonjp0311-gif.github.io/symbioteos/) · [Photonic Apex Standalone](https://github.com/jacksonjp0311-gif/photonic-apex) · [CORTEX v82.0 Companion Repo](https://github.com/jacksonjp0311-gif/cortex-artificial-cognition) · [Hugging Face Weights](https://huggingface.co/unifiedenergy11/SymbioteAI) · [Architecture](#architecture) · [Verified Breakthroughs](#verified-v890-breakthroughs--live-telemetry) · [Quick Start](#quick-start)
 
 </div>
 
@@ -45,7 +45,14 @@ Most modern AI stacks scale a single stateless cloud Transformer, bolt on ad-hoc
   <img src="docs/assets/symbioteos_v80_architecture.svg" alt="SymbioteOS v80.0 108-Organ Tri-Species Closed-Loop Architecture" width="100%" />
 </div>
 
-### Live Bare-Metal Alienware DNA Lab (Integrated Directly Atop the 3D Organism Stage, `3%` OS CPU)
+### Live Bare-Metal v89.0 Co-Speculative Engine & Alienware DNA Lab (`68.2 - 75.7 tok/s`, `85.6%` KV Hit, `5%` OS CPU)
+
+<div align="center">
+  <img src="docs/assets/symbioteos_v89_cospeculative_dna_lab.png" alt="SymbioteOS v89.0 Live DFlash-2 Co-Speculative Engine & Alienware DNA Lab" width="100%" style="border-radius: 12px; border: 1px solid #1e293b;" />
+  <p><em>Live SymbioteOS v89.0 on the ROG Flow Z13: 44-gene SHA-256 Double-Helix atop the 3D Organism Stage, Organ 109 Gauge Holonomy (FLAT_BIJECTION_VERIFIED), and live DFlash-2 K*=3 Co-Speculative Engine telemetry (68.2 tok/s decode, 0.833 spec alpha, 85.6% Slot-0 KV cache hit, F16 KV, non-evicting keepalive, 5% idle OS CPU, 0.0 MB extra Python GPU VRAM).</em></p>
+</div>
+
+### Live Bare-Metal Alienware DNA Lab (RNA Pseudoknot Biophysics Bench, `3%` OS CPU)
 
 <div align="center">
   <img src="docs/assets/symbioteos_v87_alienware_dna_lab.png" alt="SymbioteOS v87.0 Live Alienware DNA Lab & RNA Pseudoknot Biophysics Bench" width="100%" style="border-radius: 12px; border: 1px solid #1e293b;" />
@@ -68,12 +75,14 @@ Most modern AI stacks scale a single stateless cloud Transformer, bolt on ad-hoc
 
 ---
 
-## Verified v87.0 Breakthroughs & Live Telemetry
+## Verified v89.0 Breakthroughs & Live Telemetry
 
-Every result below is verified by automated CPU tests (`403 passed, 16 subtests passed`), SHA-256 receipts, Z3 SMT proofs, live browser QA (`0` console errors), and live bare-metal Z13 runs (`2,549+` verified Merkle DAG hops):
+Every result below is verified by automated CPU tests (`411 passed, 16 subtests passed`), SHA-256 receipts, Z3 SMT proofs, live browser QA (`0` console errors), and live bare-metal Z13 runs (`2,572+` verified Merkle DAG hops):
 
 | Capability & Version | Mechanism & Code | Verified Bare-Metal Evidence |
 | :--- | :--- | :--- |
+| **DFlash-2 Co-Speculative Engine, Zero-Eviction KV & Sparse Verifier Compute (`v89.0`)** | [`qwen4_client.py`](symbioteos/qwen4_client.py), [`runtime_paths.py`](symbioteos/runtime_paths.py), [`sparse_verifier_compute.py`](symbioteos/core/sparse_verifier_compute.py), [`chat_orchestrator.py`](symbioteos/chat_orchestrator.py), [`dnalab.js`](symbioteos/portal/dnalab.js) | Native Apache-2.0 `DFlash-2 Q8_0` parallel block-diffusion drafting at Zipfian-MoE equilibrium **`K* = 3`** (`-ctk f16 -ctv f16 -ub 512 --cache-reuse 256 --override-kv qwen4exp.attention.indexer.top_k=int:256`, **`72.45 tok/s`** 6-workload mean / **`84.2 tok/s`** math = **`1.585x`**, exact **`Slot-1 2048-d cos = 1.000000`**), non-evicting `/health + /slots` keepalive (`0` Slot-0 evictions, live **`85.6% - 99.88%`** KV cache hits, **`920.4 tok/s`** cold prefill, **`75.7 tok/s`** verified Organ 16 synthesis), Hopfield-gated zero-waste thinking bypass, Deep Verifier-Guided Best-of-3 Oracle with seamless `<organ_call>` fallthrough, and automatic low-alpha span logging into `/api/cortex/holonomy_bundle` |
+| **Organ 109 Gauge Holonomy, Submodular Max-Coverage & 10-Gate Z3 Sleep Bridge (`v88.0`)** | [`organ109_gauge_holonomy.py`](symbioteos/core/organ109_gauge_holonomy.py), [`organ65_hybrid_rag_whisper.py`](symbioteos/core/organ65_hybrid_rag_whisper.py), [`organ53_episodic_calibration.py`](symbioteos/core/organ53_episodic_calibration.py), [`organ104_cybernetic_spine.py`](symbioteos/core/organ104_cybernetic_spine.py), [`dna_lab_routes.py`](symbioteos/dna_lab_routes.py) | `44/44` SHA-256 Zero-Trust `OrganRegistry` manifests (`38/38` `READONLY_REFLEX_ORGANS` parity, `Organ 108` `beta_0 = 1`), zero-logit inverse-bijection holonomy (`F_inv`) + live Tri-Species `SO(64)` parallel-transport loop curvature, Hopfield-Ninio stage allocation (`n*`), greedy `(1 - 1/e)` Submodular Facility-Location Max-Coverage in RAG & Episodic recall, Band-Gated Epistemic Actuation, and strictly zero-cross-import open sleep bridge (`GET /api/cortex/holonomy_bundle` + CSRF `POST /api/dna/sleep/audit_patch` with 10-Gate Z3 `formal_proof_sha256` & Human Sovereignty Lock) |
 | **Alienware DNA Lab Unified Organism UI (`v87.0`)** | [`dnalab.js`](symbioteos/portal/dnalab.js), [`dnalab.css`](symbioteos/portal/dnalab.css), [`dna_lab_routes.py`](symbioteos/dna_lab_routes.py), [`organism3d.js`](symbioteos/portal/organism3d.js) | `DNA Lab` tab directly atop the 3D Organism Stage (`index.html` `979 < 1000` lines, `server.py` `788 < 800` lines), live 43-gene Double-Helix synced via `OrganismEventBus`, 4 interactive consoles, CSRF-protected `/api/dna/*` (`403` unauthenticated / `200` authenticated), live browser QA `100%` normal-click PASS (`0` console errors, `3%` OS CPU) |
 | **Frontier RNA Pseudoknots, Base Editing & Molecular Evolution (`v86.0`)** | [`frontier_genetics_biophysics.py`](symbioteos/core/frontier_genetics_biophysics.py), [`organ106_genomics_rna_lab.py`](symbioteos/core/organ106_genomics_rna_lab.py), [`organ74_bio_engine.py`](symbioteos/core/organ74_bio_engine.py), [`organ107_organism_systems_lab.py`](symbioteos/core/organ107_organism_systems_lab.py) | Live pure-CPU H-type pseudoknot fold (`4` crossing bp, `dG = -16.99 kcal/mol` at `150 mM Na+ / 5 mM Mg2+` in `4.47 ms`), `5'->3'` co-transcriptional refolding, Human CAI/splice/TLR7/8 audit, CRISPR ABE/CBE bystander scan, Kimura 2P + Neighbor-Joining SVG cladogram + Nei-Gojobori `dN/dS` (`1.32 ms`), exact Hopfield-Ninio kinetic proofreading (`f_KP = f_eq^(n+1)`), DNMT1/TET methylation Markov & Kauffman NK epistasis |
 | **Active Topological Immunology & Cognitive Epigenome (`v85.0`)** | [`topological_immune_memory.py`](symbioteos/core/topological_immune_memory.py), [`cognitive_epigenome.py`](symbioteos/core/cognitive_epigenome.py), [`chat_orchestrator.py`](symbioteos/chat_orchestrator.py) | `64D` Antibody Memory Sheaf over real `2048-d GPU / 1024-d CPU / 384-d NPU` substrates, bounded kernel parallel-transport pre-compensation (`+/-0.12`), exact `Organ 108` Vietoris-Rips `beta_0 / beta_1` diversity, germline-locked chromatin marks (`>= 0.85` on `O16/O97/O102`), Eigen + Z3 `PROVEN_UNSAT` somatic evolution with 1-click rollback, signed `symbioteos.plasmid.v1` HGT export, and Self-Design Kinetic Proofreading Gate |
@@ -89,7 +98,7 @@ Every result below is verified by automated CPU tests (`403 passed, 16 subtests 
 
 ---
 
-## Core Architecture Map (Organs 1 through 108)
+## Core Architecture Map (Organs 1 through 109)
 
 | Layer | Key Modules | Role |
 | :--- | :--- | :--- |
@@ -108,7 +117,7 @@ SymbioteOS treats every prompt, organ payload, reflex cascade, and consolidation
 - **10-Gate Z3 Sleep Fortress ([`organ102_formal_proof_kernel.py`](symbioteos/core/organ102_formal_proof_kernel.py)):** Formally proves all 10 zero-trust consolidation invariants (`PROVEN_UNSAT`), including single-night flip cap (`<= 2.5%`), Pythagorean drift coherence (`kappa_T <= 2.2`), rolling 20-night cumulative L2 drift bound, Merkle provenance binding, replay distribution coverage, and explicit Human Sovereignty Lock.
 - **Strict Read-Only Reflex Whitelist (`READONLY_REFLEX_ORGANS`):** Autonomous cross-organ reflexes, Hodge tie-breakers, and Organ 105 crystallized motifs can **never** invoke write, self-patch, media, or sleep organs.
 - **4-Layer Python Sandbox (`Organ 16`):** Static AST whitelist + restricted stdlib proxy + unconditional `sys.addaudithook` + timeout isolation (`15/15` escape vectors blocked).
-- **Portal & Supply-Chain Lockdown:** Local CSRF session token (`X-Symbiote-Token`), strict CSP (`object-src 'none'`, `base-uri 'none'`), DOM XSS filtering, safe tensor loading (`weights_only=True`), and `scripts/security_release_gate.py` scanning **`470` files + `37/37` OVIP bundles (`135/135` replays) with `0` findings**.
+- **Portal & Supply-Chain Lockdown:** Local CSRF session token (`X-Symbiote-Token`), strict CSP (`object-src 'none'`, `base-uri 'none'`), DOM XSS filtering, safe tensor loading (`weights_only=True`), and `scripts/security_release_gate.py` scanning **`475` files + `37/37` OVIP bundles (`135/135` replays) with `0` findings**.
 - **Strict Repository Separation:** Zero `cortex_lab` imports in `symbioteos/`; `Organ 92` exports verified traces strictly as `proposal_only: True` (`weights_mutated: False`).
 
 ---
@@ -125,7 +134,7 @@ pip install -e ".[dev]"
 # Verify portable OVIP proof bundles & deterministic sandboxed replays
 python -m symbioteos.cli verify-proof receipts/paper57_v50_polymath_discovery_engine.symproof.json
 
-# Run full security release gate (470 files + 37/37 OVIP bundles + 135/135 replays)
+# Run full security release gate (475 files + 37/37 OVIP bundles + 135/135 replays)
 python scripts/security_release_gate.py
 
 # Run CPU verification suite (set HIP/CUDA/ROCR_VISIBLE_DEVICES=-1 on Windows ROCm)

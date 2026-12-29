@@ -501,6 +501,9 @@ class ProseClaimVerifier:
             # v76.1 Skip partial RHS of chained arithmetic products/sums (e.g. `5^12 = 5^8 x 5^4`)!
             if re.match(r"^\s*(?:[*^/+×·]|-\s*\d|x\s*\d)", ctx_post, re.I):
                 continue
+            # v96.1 Skip partial LHS of chained arithmetic expressions (e.g. `2(9) - 13 - 4 = 1` slicing `13 - 4 = 1`)!
+            if re.search(r"(?:[+\-*/^×·]|(?:\d|\))\s*-)\s*$", ctx_pre):
+                continue
             lhs_s, rhs_s = m.group(1).strip(), m.group(2).strip()
             # Avoid matching calendar dates like 2026-12-22
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}", lhs_s) or re.fullmatch(r"\d{4}-\d{2}-\d{2}", rhs_s):

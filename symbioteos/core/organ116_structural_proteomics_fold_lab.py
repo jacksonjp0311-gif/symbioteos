@@ -755,11 +755,11 @@ def run_external_foldseek_search(
         out_tsv = tmp_p / "hits.tsv"
         scratch_dir = tmp_p / "tmp"
         scratch_dir.mkdir(exist_ok=True)
-        # Note: ProstT5 sequence-only queries have no query C_alpha coordinates, so use universal 3Di+AA fields
+        # Note: ProstT5 sequence-only queries have no query C_alpha coordinates, so use universal 3Di+AA fields + target title (theader)
         fmt = (
-            "query,target,fident,alnlen,evalue,bits,qcov,tcov"
+            "query,target,fident,alnlen,evalue,bits,qcov,tcov,theader"
             if query_fasta_seq
-            else "query,target,fident,alnlen,evalue,bits,alntmscore,lddt"
+            else "query,target,fident,alnlen,evalue,bits,alntmscore,lddt,theader"
         )
 
         env = os.environ.copy()
@@ -852,6 +852,10 @@ def run_external_foldseek_search(
                     else:
                         row["tm_score"] = float(cols[6]) if len(cols) > 6 and cols[6] else None
                         row["lddt"] = float(cols[7]) if len(cols) > 7 and cols[7] else None
+                    raw_hdr = cols[8].strip() if len(cols) > 8 and cols[8] else ""
+                    if raw_hdr.startswith(row["target"]):
+                        raw_hdr = raw_hdr[len(row["target"]):].strip()
+                    row["title"] = raw_hdr[:96]
                     hits.append(row)
         return {
             "action": "foldseek_search",
@@ -916,7 +920,7 @@ def run_external_foldseek_multi_search(
             pass
 
     clean_seq = re.sub(r"[^A-Za-z]", "", str(query_fasta_seq)).upper()
-    fmt = "query,target,fident,alnlen,evalue,bits,qcov,tcov"
+    fmt = "query,target,fident,alnlen,evalue,bits,qcov,tcov,theader"
     env = os.environ.copy()
     env["HIP_VISIBLE_DEVICES"] = "-1"
     env["CUDA_VISIBLE_DEVICES"] = "-1"
@@ -977,9 +981,14 @@ def run_external_foldseek_multi_search(
                 for line in tsv.read_text(encoding="utf-8", errors="ignore").splitlines():
                     cols = line.strip().split("\t")
                     if len(cols) >= 6:
+                        tgt = cols[1]
+                        raw_hdr = cols[8].strip() if len(cols) > 8 and cols[8] else ""
+                        if raw_hdr.startswith(tgt):
+                            raw_hdr = raw_hdr[len(tgt):].strip()
                         hits.append({
                             "query": cols[0],
-                            "target": cols[1],
+                            "target": tgt,
+                            "title": raw_hdr[:96],
                             "seq_identity": float(cols[2]) if cols[2] else 0.0,
                             "aln_len": int(cols[3]) if cols[3].isdigit() else 0,
                             "evalue": float(cols[4]) if cols[4] else 1.0,
@@ -1120,7 +1129,9 @@ class Organ116StructuralProteomicsFoldLab:
                         sub_results.append(m_data)
                         top_hits = m_data.get("hits") or []
                         hit_str = ", ".join(
-                            f"{h['target']}(id={round(100.0 * float(h.get('seq_identity', 0.0)), 1)}%,len={h.get('aln_len')},E={h.get('evalue'):.2e},bits={h.get('bits')})"
+                            f"{h['target']}"
+                            + (f"['{str(h['title'])[:52]}']" if h.get("title") else "")
+                            + f"(id={round(100.0 * float(h.get('seq_identity', 0.0)), 1)}%,len={h.get('aln_len')},E={h.get('evalue'):.2e},bits={h.get('bits')})"
                             for h in top_hits[:3]
                         )
                         val_parts.append(
@@ -1226,7 +1237,9 @@ class Organ116StructuralProteomicsFoldLab:
                 )
                 top_hits = data.get("hits") or []
                 hit_str = ", ".join(
-                    f"{h['target']}(id={round(100.0 * float(h.get('seq_identity', 0.0)), 1)}%,len={h.get('aln_len')},E={h.get('evalue'):.2e},bits={h.get('bits')})"
+                    f"{h['target']}"
+                    + (f"['{str(h['title'])[:52]}']" if h.get("title") else "")
+                    + f"(id={round(100.0 * float(h.get('seq_identity', 0.0)), 1)}%,len={h.get('aln_len')},E={h.get('evalue'):.2e},bits={h.get('bits')})"
                     for h in top_hits[:3]
                 )
                 exact_val = (

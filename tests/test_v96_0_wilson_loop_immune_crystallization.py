@@ -192,3 +192,73 @@ def test_wilson_loop_sleep_bundle_v2_and_v1_compat() -> None:
     assert b2["human_approval_required"] is True
     assert len(b2["wilson_loop_defects"]) >= 1
     assert b2["bundle_sha256"] == compute_holonomy_bundle_sha256(b2)
+
+
+def test_v96_1_regression_fixes_claim_audit_organ114_blackboard_and_prompt_budget() -> None:
+    from symbioteos.core.cognitive_bus_64d import CORE_STATIC_SYSTEM_PROMPT
+    from symbioteos.core.organ114_structural_mech_thermal_lab import Organ114StructuralMechThermalLab
+    from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+    from symbioteos.core.turn_blackboard import TypedTurnBlackboard
+
+    # 1. CORE_STATIC_SYSTEM_PROMPT stays strictly <= 800 estimated tokens
+    est_tokens = len(CORE_STATIC_SYSTEM_PROMPT) / 4.0
+    assert est_tokens <= 800.0, f"Prompt budget exceeded: {est_tokens}"
+    assert "active GPU drafter" in CORE_STATIC_SYSTEM_PROMPT
+    assert "local ProstT5/Foldseek" in CORE_STATIC_SYSTEM_PROMPT
+
+    # 2. Chained subtraction `2(9) - 13 - 4 = 1` must NOT trigger false positive `13 - 4 = 1`
+    aud = ProseClaimVerifier()
+    clean_res = aud.audit_prose(
+        "Minimum node count required: N = 13 (with f = 4, quorum Q = 9, worst-case honest overlap = 2(9) - 13 - 4 = 1)."
+    )
+    assert clean_res["contradiction_count"] == 0
+    bad_res = aud.audit_prose("Direct check: 13 - 4 = 1.")
+    assert bad_res["contradiction_count"] == 1
+
+    # 3. Organ 114: 'Quantum' must NOT trigger NTU heat exchanger, and 'thermally efficient' MUST trigger Carnot + Z3 cytokine
+    o114 = Organ114StructuralMechThermalLab()
+    r114 = o114.execute(
+        "Post-Quantum Telemetry audit plus radiator vendor claiming a 72% thermally efficient cyclic power engine "
+        "operating between Th = 850 K and Tc = 275 K (Second Law of Thermodynamics), and plane stress "
+        "(sx = 165 MPa, sy = -75 MPa, txy = 55 MPa, yield strength 280 MPa)."
+    )
+    assert r114["verifier_status"] == "EXACT_VERIFIED"
+    assert "HX eps=" not in r114["exact_value"]
+    assert "VM=233.0236 MPa" in r114["exact_value"]
+    assert "SECOND_LAW_VIOLATED=True" in r114["exact_value"]
+    assert r114["reflex_cytokine"] == "CARNOT_SECOND_LAW_VIOLATION"
+
+    # 4. TurnBlackboard carries Organ 116 Foldseek protein titles onto follow-up 'smarter than base Qwen4' turns
+    bb = TypedTurnBlackboard()
+    bb.begin_turn(1)
+    bb.ingest_organ_result(
+        {
+            "organ": "Organ116_StructuralProteomicsFoldLab",
+            "verifier_status": "EXACT_VERIFIED",
+            "exact_value": "Foldseek ONLINE_VERIFIED | db=swissprot | hits=590 | top=[AF-P19909-F1-model_v6['Immunoglobulin G-binding protein G'](id=96.4%,len=56,E=2.66e-06,bits=280.0)]",
+            "result": {
+                "action": "batch",
+                "results": [
+                    {
+                        "action": "foldseek_search",
+                        "database": "swissprot",
+                        "hits": [
+                            {
+                                "target": "AF-P19909-F1-model_v6",
+                                "title": "Immunoglobulin G-binding protein G",
+                                "seq_identity": 0.964,
+                                "evalue": 2.66e-6,
+                            }
+                        ],
+                    }
+                ],
+            },
+        },
+        hop=0,
+        turn_id=1,
+    )
+    bb.begin_turn(2)
+    prov = bb.format_session_provenance(user_message="do you think you are smarter than the base QWEN4 model?")
+    assert "Immunoglobulin G-binding protein G" in prov
+    assert "Organ116_StructuralProteomicsFoldLab" in prov
+

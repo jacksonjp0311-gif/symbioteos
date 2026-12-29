@@ -266,7 +266,10 @@ def _extract_nl_thermo_params(text: str) -> dict[str, Any]:
         return out
     low = text.lower()
     # Focus on thermodynamic clause if present so unrelated % values do not collide
-    m_anchor = _re.search(r"(?:carnot|heat\s+engine|thermal\s+efficien|second\s+law|brayton|otto|cryo-power)", low)
+    m_anchor = _re.search(
+        r"(?:carnot|heat\s+engine|power\s+engine|cyclic\s+power|thermal(?:ly)?\s+efficien|second\s+law|brayton|otto|cryo-power)",
+        low,
+    )
     seg = text[max(0, m_anchor.start() - 60): min(len(text), m_anchor.start() + 300)] if m_anchor else text
     seg_low = seg.lower()
     m_th = _re.search(r"\bt_?h\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*k\b", seg_low)
@@ -337,14 +340,25 @@ class Organ114StructuralMechThermalLab:
                 raw_nl_text = s
                 low = s.lower()
                 tasks_auto: list[dict[str, Any]] = []
+                import re as _re
                 if any(k in low for k in ("beam", "deflection", "buckling", "euler-bernoulli", "cantilever", "simply supported")):
                     tasks_auto.append({"action": "beam_buckling"})
                 if any(k in low for k in ("mohr", "von mises", "tresca", "principal stress", "shear stress", "cauchy stress", "plane stress")):
                     st_p = _extract_nl_stress_params(s)
                     tasks_auto.append({"action": "mohr_von_mises", **st_p})
-                if any(k in low for k in ("lmtd", "ntu", "heat exchanger", "counterflow")):
+                if any(k in low for k in ("heat exchanger", "counterflow")) or _re.search(r"\b(?:lmtd|ntu)\b", low):
                     tasks_auto.append({"action": "heat_exchanger"})
-                if any(k in low for k in ("carnot", "brayton", "rankine", "otto", "cop", "heat pump", "heat engine", "thermal efficiency")):
+                if (
+                    any(
+                        k in low
+                        for k in (
+                            "carnot", "brayton", "rankine", "otto", "heat pump", "heat engine",
+                            "power engine", "cyclic power", "thermal efficiency", "thermally efficient",
+                            "second law of thermodynamics", "second law",
+                        )
+                    )
+                    or _re.search(r"\bcop\b", low)
+                ):
                     th_p = _extract_nl_thermo_params(s)
                     tasks_auto.append({"action": "thermo_cycles", **th_p})
                 if len(tasks_auto) >= 2:

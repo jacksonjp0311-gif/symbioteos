@@ -243,7 +243,11 @@ class TypedTurnBlackboard:
                 if act == "foldseek_search" and isinstance(item.get("hits"), list) and item["hits"]:
                     db_k = str(item.get("database") or "db")
                     fs_hits[db_k] = [
-                        f"{h.get('target')}({round(100.0 * float(h.get('seq_identity', 0.0)), 1)}%,E={float(h.get('evalue', 0.0)):.2e})"
+                        (
+                            f"{h.get('target')}"
+                            + (f"[{str(h.get('title'))[:40]}]" if h.get("title") else "")
+                            + f"({round(100.0 * float(h.get('seq_identity', 0.0)), 1)}%,E={float(h.get('evalue', 0.0)):.2e})"
+                        )
                         for h in item["hits"][:3]
                         if isinstance(h, dict)
                     ]
@@ -354,6 +358,8 @@ class TypedTurnBlackboard:
                 "earlier", "turn 1", "turn 2", "both turns", "from turn",
                 "did you invent", "invented", "made up", "synthesize", "combine",
                 "receipt", "provenance", "fabricat", "hallucinat", "verify", "audit", "source",
+                "smarter", "base model", "base qwen", "frozen", "weights", "scaffolding",
+                "local", "database", "foldseek", "prostt5", "protein", "dossier",
             )
         )
         msg_tokens = {w for w in msg_low.replace("-", " ").replace("/", " ").split() if len(w) >= 4}

@@ -230,6 +230,26 @@ def test_v97_organ117_multi_action_z3_reflexes_and_52_manifest_hygiene():
     assert r117["result"]["tasks_run"] >= 3
     assert r117["result"]["kv_vram_overflow_detected"] is True
     assert r117["reflex_cytokine"] == "KV_VRAM_OVERFLOW"
+    ev117 = str(r117["exact_value"])
+    assert "pre_rope_band_carrier=" in ev117
+    assert "VQ4D-64(1.5b)" in ev117 and "D4-32(1.25b)" in ev117
+    assert "1.25b-asym=" in ev117 and "1b-E8=" in ev117 and "budget=" in ev117
+
+    # 1b. HostilePeerReviewCouncil SHA-Receipt Grounding Guard (< 1 ms CPU)
+    from symbioteos.core.hostile_peer_review import HostilePeerReviewCouncil
+    mock_rec = [{
+        "organ": "Organ102_FormalProofKernel",
+        "verifier_status": "EXACT_VERIFIED",
+        "reflex_cytokine": "BFT_QUORUM_VIOLATION",
+        "formal_proof_sha256": "85fd7cf09c59be3f1122334455667788",
+        "summary": "PROVEN_UNSAT | SHA:85fd7cf09c59be3f",
+    }]
+    pr_ok = HostilePeerReviewCouncil.audit_against_receipts("Formal proof SHA-256: 85fd7cf09c59be3f confirmed.", mock_rec)
+    assert pr_ok["ok"] is True and pr_ok["findings_count"] == 0
+    pr_bad = HostilePeerReviewCouncil.audit_against_receipts("Formal proof SHA-256: 9a74ec6b5560 confirmed.", mock_rec)
+    assert pr_bad["ok"] is False and pr_bad["findings_count"] == 1
+    assert pr_bad["findings"][0]["kind"] == "UNVERIFIED_SHA_CITATION"
+    assert "85fd7cf09c59be3f" in pr_bad["findings"][0]["detail"]
 
     # 2. Organ 102 Z3 PROVEN_UNSAT presets + Organ 103 Reflex Rule 9 (both Parseval & Key-Dominance fire!)
     o102 = Organ102FormalProofKernel()

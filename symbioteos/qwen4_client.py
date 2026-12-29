@@ -286,8 +286,9 @@ class Qwen4ExclusiveGPURuntime:
             else f"spec={self.spec_type}"
         )
         self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}, {self.kv_type} KV, {spec_lbl}) on GPU..."
+        from symbioteos import SYMBIOTE_VERSION_SHORT
         print(
-            f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v91.0 silent llama-server "
+            f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v{SYMBIOTE_VERSION_SHORT} silent llama-server "
             f"(-c {self.ctx_size} -ctk {self.kv_type} -ctv {self.kv_type} -ub {self.ubatch_size} "
             f"--cache-reuse {self.cache_reuse} -np 2 --kv-unified --load-mode {self.load_mode}, "
             f"{k_lbl}, {spec_lbl}) on port {self.port}...",

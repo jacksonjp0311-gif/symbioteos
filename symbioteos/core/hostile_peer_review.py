@@ -87,6 +87,58 @@ class HostilePeerReviewCouncil:
                         "detail": f"{org} returned EXEC_FAIL in this turn and must not be cited as verified.",
                     })
 
+        # 5. v97.0 SHA-Receipt Grounding Guard (< 1 ms CPU): catch fabricated or scrambled SHA-256 hex citations!
+        valid_shas: set[str] = set()
+        valid_sha_labels: list[str] = []
+        for r in (receipts or []):
+            if not isinstance(r, dict):
+                continue
+            org = str(r.get("organ") or "UnknownOrgan")
+            cy_lbl = str(r.get("reflex_cytokine") or "").strip()
+            candidates: list[str] = []
+            for k in ("proof_sha256", "proof_sha16", "formal_proof_sha256", "receipt_sha256", "sha256", "proof_sha"):
+                v = str(r.get(k) or "").strip().lower()
+                if re.fullmatch(r"[0-9a-f]{6,64}", v):
+                    candidates.append(v)
+            sub_res = r.get("result")
+            if isinstance(sub_res, dict):
+                for k in ("proof_sha256", "proof_sha16", "formal_proof_sha256", "sha256"):
+                    v = str(sub_res.get(k) or "").strip().lower()
+                    if re.fullmatch(r"[0-9a-f]{6,64}", v):
+                        candidates.append(v)
+            for txt_field in (str(r.get("exact_value") or ""), str(r.get("summary") or "")):
+                for m_sh in re.finditer(r"\bsha(?:[-_]?256)?[:=\s]+([0-9a-f]{6,64})\b", txt_field, re.I):
+                    candidates.append(m_sh.group(1).lower())
+            for h in candidates:
+                valid_shas.add(h)
+            if candidates:
+                best_h = max(candidates, key=len)[:16]
+                tag = f"{org}({cy_lbl})" if cy_lbl else org
+                entry = f"{tag}={best_h}"
+                if entry not in valid_sha_labels:
+                    valid_sha_labels.append(entry)
+
+        if valid_shas:
+            cited_bad: list[str] = []
+            for m_cite in re.finditer(
+                r"\bsha(?:[-_]?256)?(?:\s+(?:certificate|hash|receipt|proof|digest|id))?[:=\s]+`?([0-9a-f]{6,64})`?",
+                txt,
+                re.I,
+            ):
+                tok_h = m_cite.group(1).lower()
+                if not any(vs.startswith(tok_h) or tok_h.startswith(vs) for vs in valid_shas):
+                    if tok_h not in cited_bad:
+                        cited_bad.append(tok_h)
+            if cited_bad:
+                findings.append({
+                    "kind": "UNVERIFIED_SHA_CITATION",
+                    "organ": "HostilePeerReviewCouncil",
+                    "detail": (
+                        f"Prose cited SHA prefix(es) {', '.join(cited_bad[:4])} that do NOT match any sealed receipt "
+                        f"from this turn. Actual verified receipt SHAs: {', '.join(valid_sha_labels[:6])}."
+                    ),
+                })
+
         note = ""
         if findings:
             bullets = "\n".join(f"- [{f['kind']} | {f['organ']}]: {f['detail']}" for f in findings[:4])

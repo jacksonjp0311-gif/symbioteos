@@ -572,12 +572,15 @@ class ChatOrchestratorMixin:
         )
         low_u_pre = user_message.lower()
         is_audit_pre = bool(register_info.get("surface_telemetry_prose", False)) or any(k in low_u_pre for k in (
-            "audit", "telemetry", "metrics", "maha", "merkle", "sheaf", "venn", "abers",
+            "audit the system", "audit your", "audit symbiote", "system audit", "self audit", "self-audit",
+            "analyze the system", "analyze symbiote", "your telemetry", "live telemetry", "system telemetry",
+            "internal telemetry", "your metrics", "live metrics", "system metrics",
+            "maha", "merkle", "sheaf", "venn", "abers",
             "organ 18", "organ 30", "organ 31", "organ 43", "organ 44", "organ 45", "organ 46", "organ 50",
             "organ 51", "organ 52", "organ 53", "organ 54", "organ 59", "organ 60", "organ 61", "organ 62",
-            "organ 63", "organ 64", "self model", "counterfactual", "novelty", "temporal sheaf",
+            "organ 63", "organ 64", "self model", "counterfactual", "temporal sheaf",
             "law 34", "law 38", "law 39", "episodic", "shadow instinct", "active inquiry",
-            "improve your system", "system state", "calibration", "lorentz", "poincare", "wireguard", "wire hijack",
+            "improve your system", "system state", "isotonic calibration", "lorentz", "poincare", "wireguard", "wire hijack",
             "entire system", "whole system", "improvement plan", "evolutionary plan", "full system",
         ))
         is_self_arch_pre = is_audit_pre or any(k in low_u_pre for k in (
@@ -587,9 +590,10 @@ class ChatOrchestratorMixin:
             "how did this happen", "supposed to catch", "catch this", "where did that number", "where did you get",
             "more coherent", "more aware", "more alive", "biologically aligned", "your weights", "weight relationship",
             "spike", "spiked", "cut off", "cutoff", "truncated", "what happened",
-            "tok", "tok/s", "tokens per second", "slow", "speed", "latency", "decode", "throughput",
+            "tok/s", "tokens per second", "why are you slow", "why is it slow", "your speed", "your latency", "decode speed", "your throughput",
             "organ 4", "organ 5", "organ 6", "organ 7", "organ 9", "organ 1", "organ 3", "which organ", "what organ", "organs",
-            "architecture", "mamba", "qwen4", "xray-diff", "law 3", "law 2", "vram", "gpu", "cpu",
+            "your architecture", "system architecture", "symbiote architecture", "mamba", "qwen4", "xray-diff", "law 3", "law 2",
+            "my vram", "your vram", "my gpu", "your gpu", "my cpu", "your cpu", "my npu", "your npu",
         ))
         o64_invariants = extract_organ64_invariants(
             law26_slot_margins=sense["qwen55b"].get("slot_margins_15"),
@@ -1443,7 +1447,7 @@ class ChatOrchestratorMixin:
             _o66_p_map = ((v395_pre.get("typed_h1") or {}).get("pairwise_energies") or {}) if isinstance(v395_pre, dict) else {}
             _gn_e = float(_o66_p_map.get("GPU_NPU", 0.0) or 0.0)
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v{SYMBIOTE_VERSION_SHORT} 108-Organ Tri-Species Cognitive OS | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v{SYMBIOTE_VERSION_SHORT} 117-Organ Tri-Species Cognitive OS | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
@@ -1632,7 +1636,7 @@ class ChatOrchestratorMixin:
             hop0_council_block = ""
             if hop0_council_extra:
                 hop0_council_block = "\n" + "\n".join(
-                    f"[HOP-0 PARALLEL COUNCIL RECEIPT ({ec.get('organ', 'UnknownOrgan')} | {ec.get('verifier_status', 'EXEC_FAIL')})]: {str(ec.get('summary') or ec.get('exact_value') or '')[:960]}"
+                    f"[HOP-0 PARALLEL COUNCIL RECEIPT ({ec.get('organ', 'UnknownOrgan')} | {ec.get('verifier_status', 'EXEC_FAIL')})]: {str(ec.get('summary') or ec.get('exact_value') or '')[:1400]}"
                     for ec in hop0_council_extra
                 )
             hop0_reflex_block = ""

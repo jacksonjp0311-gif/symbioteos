@@ -1787,9 +1787,10 @@ class OrganDispatcherMixin:
         """Build crystal-clear v40.0 manifest, Typed H^1 summary, and Organ 67 Container Probe line."""
         low = str(user_message or "").lower()
         wants_container = any(k in low for k in (
-            "container", "docker", "sandbox", "host", "os ", "operating system", "window", "shell",
-            "webview", "frameless", "pid", "port", "jail", "uptime", "memory", "ram", "vram", "environment",
-            "machine", "hardware", "z13", "npu", "gpu", "cpu", "what are you running", "where are you running",
+            "container", "docker", "sandbox", "operating system", "webview", "frameless",
+            "pid", "port 8789", "jail", "uptime", "z13", "rog flow", "my machine", "this machine",
+            "your hardware", "my hardware", "my gpu", "my cpu", "my npu", "my vram", "my ram",
+            "your memory", "what are you running", "where are you running",
             "ui code", "ui file", "your code", "portal", "frontend", "interface", "index.html", "styles.css", "organism3d", "app.js",
         ))
         c_line = self.container_probe.compact_prompt_line(v395_pre.get("container_probe"))
@@ -1806,8 +1807,8 @@ class OrganDispatcherMixin:
             f"paradox_noise={pn.get('kind', 'NONE')})"
         )
         dissent_part = f" | SENTINEL_DISSENT({h1.get('sentinel_dissent_note')})" if h1.get("sentinel_dissent") else ""
-        if not (is_self_arch_query or wants_container):
-            if pn.get("flagged") or h1.get("obstruction_active"):
+        if not is_self_arch_query:
+            if wants_container or pn.get("flagged") or h1.get("obstruction_active"):
                 return f" | {h1_line}{dissent_part} | {c_line}"
             if h1.get("sentinel_dissent"):
                 return f" | {h1_line}{dissent_part}"

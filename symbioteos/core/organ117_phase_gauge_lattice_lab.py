@@ -491,10 +491,10 @@ class Organ117PhaseGaugeLatticeLab:
                     style=str(req.get("style", "split_half")),
                 )
                 exact_val = (
-                    f"PreRoPE(hd={data['head_dim']},r={data['rotary_dim']},T={data['seq_len']}) "
-                    f"carrier={data['measured_carrier_energy_pct']}% | HF_cut={data['hf_variance_cut_x']}x "
-                    f"MF_cut={data['mf_variance_cut_x']}x | Parseval_err={data['parseval_max_norm_err']:.2e} "
-                    f"unitary={data['parseval_unitary_verified']}"
+                    f"PreRoPE(hd={data['head_dim']},r={data['rotary_dim']},nope={data['nope_stationary_dims']},T={data['seq_len']}) "
+                    f"pre_rope_band_carrier={data['measured_carrier_energy_pct']}% | HF_cut={data['hf_variance_cut_x']}x "
+                    f"MF_cut={data['mf_variance_cut_x']}x LF_cut={data['lf_variance_cut_x']}x | "
+                    f"Parseval_err={data['parseval_max_norm_err']:.2e} unitary={data['parseval_unitary_verified']}"
                 )
                 cy = "PHASE_GAUGE_INVARIANCE_CHECK"
             elif act in ("lattice_codec_bench", "lattice", "e8", "vq4d"):
@@ -504,9 +504,11 @@ class Organ117PhaseGaugeLatticeLab:
                 )
                 cb = data["codebooks"]
                 exact_val = (
-                    f"Lattice VQ4D-256 MSE={cb['vq4d_256']['mse']}(+{cb['vq4d_256']['zador_gain_db']}dB) | "
-                    f"E8-256 MSE={cb['e8_256']['mse']}(+{cb['e8_256']['zador_gain_db']}dB) | "
-                    f"D4-32 MSE={cb['d4_32']['mse']} | bit_exact={data['all_bit_exact']}"
+                    f"Lattice VQ4D-256(2.0b) MSE={cb['vq4d_256']['mse']}(+{cb['vq4d_256']['zador_gain_db']}dB) | "
+                    f"VQ4D-64(1.5b) MSE={cb['vq4d_64']['mse']}(+{cb['vq4d_64']['zador_gain_db']}dB) | "
+                    f"D4-32(1.25b) MSE={cb['d4_32']['mse']}(+{cb['d4_32']['zador_gain_db']}dB) | "
+                    f"E8-256(1.0b) MSE={cb['e8_256']['mse']}(+{cb['e8_256']['zador_gain_db']}dB) | "
+                    f"bit_exact={data['all_bit_exact']}"
                 )
                 cy = "PHASE_GAUGE_INVARIANCE_CHECK"
             elif act in ("kv_vram_horizon_planner", "kv_planner", "horizon", "vram"):
@@ -519,13 +521,17 @@ class Organ117PhaseGaugeLatticeLab:
                     head_dim=req.get("head_dim"),
                     rotary_dim=req.get("rotary_dim"),
                 )
-                p15 = data["presets"]["phase-1.5bit-asym (K2.0 VQ4D / V1.0 E8)"]
                 p20 = data["presets"]["phase-2bit (K2.0 VQ4D / V2.0 VQ4D)"]
+                p15 = data["presets"]["phase-1.5bit-asym (K2.0 VQ4D / V1.0 E8)"]
+                p125 = data["presets"]["phase-1.25bit-asym (K1.5 VQ4D / V1.0 E8)"]
+                p10 = data["presets"]["phase-1bit-e8 (K1.0 E8 / V1.0 E8)"]
                 exact_val = (
-                    f"KV({data['model_label'][:24]}, T={data['context_tokens']}) "
+                    f"KV({data['model_label'][:24]}, T={data['context_tokens']}, budget={data['vram_budget_gb']}GB) "
                     f"FP16={data['fp16_kv_gb']}GB(overflow={data['fp16_overflows_budget']}) | "
                     f"2bit={p20['total_gb']}GB({p20['vram_cut_x']}x) | "
-                    f"1.5b-asym={p15['total_gb']}GB({p15['vram_cut_x']}x) | rec={data['recommended_preset']}"
+                    f"1.5b-asym={p15['total_gb']}GB({p15['vram_cut_x']}x) | "
+                    f"1.25b-asym={p125['total_gb']}GB({p125['vram_cut_x']}x) | "
+                    f"1b-E8={p10['total_gb']}GB({p10['vram_cut_x']}x) | rec={data['recommended_preset']}"
                 )
                 if data["fp16_overflows_budget"]:
                     cy = "KV_VRAM_OVERFLOW"

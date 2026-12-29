@@ -9,6 +9,7 @@ from symbioteos.core.cognitive_epigenome import CognitiveEpigenome
 from symbioteos.core.organ109_gauge_holonomy import Organ109GaugeHolonomyProbe
 from symbioteos.core.organ_registry import OrganRegistry
 from symbioteos.core.sparse_verifier_compute import SparseVerifierComputeTracker
+from symbioteos.core.speculative_bifurcation_radar import SpeculativeBifurcationRadar
 from symbioteos.core.topological_immune_memory import TopologicalImmuneMemory
 from symbioteos.runtime_paths import MEMORY_DIR
 
@@ -30,6 +31,8 @@ class RuntimeCoherenceMixin:
             self.organ109_holonomy = Organ109GaugeHolonomyProbe()
         if not hasattr(self, "sparse_compute"):
             self.sparse_compute = SparseVerifierComputeTracker()
+        if not hasattr(self, "bifurcation_radar"):
+            self.bifurcation_radar = SpeculativeBifurcationRadar()
         reg = OrganRegistry()
         snap = reg.boot(engine=self)
         self.organ_registry = reg
@@ -104,6 +107,7 @@ class RuntimeCoherenceMixin:
             "llama_watchdog": wd_snap,
             "cospeculative_engine": q4.cospeculative_snapshot() if (q4 is not None and hasattr(q4, "cospeculative_snapshot")) else {},
             "sparse_compute": self.sparse_compute.snapshot() if hasattr(self, "sparse_compute") else {},
+            "bifurcation_radar": self.bifurcation_radar.snapshot() if hasattr(self, "bifurcation_radar") else {},
             "ecosystem_topology": topo,
             "warnings": warnings,
             "checked_at": round(time.time(), 2),

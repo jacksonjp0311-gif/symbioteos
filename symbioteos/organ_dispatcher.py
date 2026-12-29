@@ -1722,7 +1722,7 @@ class OrganDispatcherMixin:
             "O53=H^16 Episodic Calibration, O54=ShadowInstinct, O55=Next-Turn Predictor, O56=Safe Sleep + H_0 Persistent Homology + Replay-Verified Procedural Skill Compiler + CORTEX Verified Working-Buffer JSONL Exporter & 5-Invariant Post-Sleep Survival Gate, "
             "O57=128t Trajectory Foresight, O58=Verified Missions (NOT self-model!), O59=Branch Pre-Warmer + Law 38 Sheaf Cooling, "
             "O60=Law 39 Active Inquiry, O61=Data Bias & Citation Guard, O62=Discovery Lab, "
-            "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi, Qwen4 -c 32768 Q8_0 KV), "
+            "O63=Z13 Governor(AMD Ryzen AI MAX+ 395, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, NO NVIDIA/nvidia-smi, Qwen4-35B-A3B k=8 active MoE experts of 256 per token, -c 32768 F16 KV faster than Q8_0 on Vulkan, -ub 512, --cache-reuse 256, DFlash-2 K*=3 p_min=0.00 p_split=0.00, Closed-Loop Critic-Governor feedback; Law 29 WireGuard is Mahalanobis neural wire-hijack detection, NOT VPN; Mamba-370M uses GPT-NeoX 50K vocab as CPU witness, not Qwen4 drafter), "
             "O64=56D Activation Probe (held-out Temporal AUROC=0.7895, N>=40 gate; separate from the 50-Prompt Epistemic Crucible benchmark which scored 48/50=96%), "
             "O65=XDNA 2 NPU Sidecar v2(VitisAI AIE2P + 384-d Domain-Partitioned Scientific Vault Hybrid BM25/Dense RRF RAG [repo, ovip_proofs, skills, science_vault] + Whisper ONNX + 3rd Witness, 0 MB VRAM, Slot-1 locked), "
             "O66=Closed-Loop Tension-Gated Critic (Metric Epsilon-Sheaf H^1 + Domain-Adaptive Chentsov Fisher-Rao + Correlation-Safe Convex E-Values + 56D Active-Inference + Conformal Meta-Router + State Trace Observatory), "
@@ -1768,6 +1768,7 @@ class OrganDispatcherMixin:
             "O106=Organ106_GenomicsRNALab (Zuker-Turner MFE RNA thermodynamic folding + McCaskill partition function + Persistent Sheaf Laplacian rigidity + Grantham variant impact + CRISPR seed-weighted off-target/pegRNA + SVG, 0 MB VRAM), "
             "O107=Organ107_LivingOrganismLab (Gillespie SSA stochastic gene circuits + Turing Gray-Scott morphogenesis dispersion/2D PDE + Eigen error threshold + Moran/Kimura fixation + Price Equation + Kleiber 3/4 scaling + SVG, 0 MB VRAM), "
             "O108=Organ108_InfoGameTopologyLab (Blahut-Arimoto exact channel capacity & Landauer work + exact 2-player Nash equilibrium + Shapley coalition attribution + Simplicial Hodge decomposition & Betti numbers, 0 MB VRAM), "
+            "O109=Organ109_GaugeHolonomyProbe (Zero-logit inverse-bijection holonomy F_inv + Tri-Species SO(64) parallel-transport loop curvature + Hopfield-Ninio kinetic proofreading stage allocator n* + Two-Axis 1-alpha/F_inv Bifurcation Radar + proposal-only CORTEX holonomy bundle exporter, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

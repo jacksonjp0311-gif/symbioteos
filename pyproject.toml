@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "89.0.0"
-description = "SymbioteOS v89.0: 109-Organ Co-Speculative Gauge-Field Cognitive OS (DFlash-2 Q8_0 K*=3 Co-Speculation, F16 KV + Non-Evicting Slot-0 Keepalive, Sparse Hopfield Compute & Deep Best-of-3 Verifier Oracle, Organ 109 Gauge Holonomy, Alienware DNA Lab 10-Gate Z3 Sleep Bridge & Photonic Apex 8K)."
+version = "91.0.0"
+description = "SymbioteOS v91.0: 109-Organ Gauge-Geometric Cognitive OS (DFlash-2 K*=3 p_split=0.00, Two-Axis 1-alpha/F_inv Bifurcation Radar, Closed Critic-Governor Loop, Read-Only Hop-0 Speculative Pre-Dispatch, Organ 109 Holonomy, Alienware DNA Lab 10-Gate Z3 Sleep Bridge & Photonic Apex 8K)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

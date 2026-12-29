@@ -435,6 +435,10 @@ class Organ109GaugeHolonomyProbe:
         q4 = getattr(engine, "qwen4", None)
         cospec_snap = q4.cospeculative_snapshot() if (q4 is not None and hasattr(q4, "cospeculative_snapshot")) else {}
         low_alpha_spans = list(cospec_snap.get("recent_low_alpha_spans") or [])
+        radar = getattr(engine, "bifurcation_radar", None)
+        radar_snap = radar.snapshot() if (radar is not None and hasattr(radar, "snapshot")) else {}
+        gov = getattr(engine, "organ63_governor", None)
+        gov_snap = gov.snapshot() if (gov is not None and hasattr(gov, "snapshot")) else {}
 
         # Always include at least 1 canonical self-verification anchor if fresh instance has 0 episodes
         if not items:
@@ -451,19 +455,30 @@ class Organ109GaugeHolonomyProbe:
 
         bundle: dict[str, Any] = {
             "schema": HOLONOMY_BUNDLE_SCHEMA,
+            "bundle_protocol_version": 2,
             "proposal_only": True,
             "human_approval_required": True,
             "source_os": f"SymbioteOS v{SYMBIOTE_VERSION_SHORT}",
             "target_model": str(getattr(q4, "model_label", "Qwen4-35B-A3B")),
             "exported_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "power_state": str(gov_snap.get("power_label", "UNKNOWN")),
             "organ109_holonomy": dict(self.last_holonomy),
             "cospeculative_engine": {
                 "dflash2_active": bool(cospec_snap.get("dflash2_active", False)),
                 "draft_model_name": str(cospec_snap.get("draft_model_name", "")),
                 "spec_n_max": int(cospec_snap.get("spec_n_max", 0)),
+                "spec_p_min": float(cospec_snap.get("spec_p_min", 0.0)),
+                "spec_p_split": float(cospec_snap.get("spec_p_split", 0.0)),
                 "avg_decode_tps": float(cospec_snap.get("avg_decode_tps", 0.0)),
                 "avg_spec_alpha": cospec_snap.get("avg_spec_alpha"),
                 "low_alpha_spans_logged": int(cospec_snap.get("low_alpha_spans_logged", 0)),
+            },
+            "bifurcation_radar": {
+                "turns_observed": int(radar_snap.get("turns_observed", 0)),
+                "flat_confident_traps_caught": int(radar_snap.get("flat_confident_traps_caught", 0)),
+                "logprobs_tax_skips_total": int(radar_snap.get("logprobs_tax_skips_total", 0)),
+                "domain_alpha_means": dict(radar_snap.get("domain_alpha_means") or {}),
+                "last_state": dict(radar_snap.get("last_state") or {}),
             },
             "low_alpha_draft_spans": low_alpha_spans,
             "blind_spot_classes": blind_spots,

@@ -560,16 +560,16 @@
           : '') +
       '</div>' +
       '<div class="dna-card">' +
-        '<h4><span>Co-Speculative Engine (DFlash-2 K*=' + esc((d.cospeculative_engine || {}).spec_n_max || 0) + ' &amp; Sparse Verifier Compute)</span><span class="dna-pill emerald">' + ((d.cospeculative_engine || {}).dflash2_active ? 'DFLASH-2 ACTIVE' : 'PLAIN DECODE') + '</span></h4>' +
+        '<h4><span>Gauge-Geometric Compute (DFlash-2 K*=' + esc((d.cospeculative_engine || {}).spec_n_max || 0) + ' · p_split=' + Number((d.cospeculative_engine || {}).spec_p_split || 0).toFixed(2) + ' · Two-Axis Radar)</span><span class="dna-pill emerald">' + esc((((d.bifurcation_radar || {}).last_state || {}).regime) || ((d.cospeculative_engine || {}).dflash2_active ? 'DFLASH-2 ACTIVE' : 'PLAIN DECODE')) + '</span></h4>' +
         '<div class="dna-stat-strip">' +
           '<div class="dna-stat"><div class="k">Decode tok/s</div><div class="v">' + Number((d.cospeculative_engine || {}).last_decode_tps || (d.cospeculative_engine || {}).avg_decode_tps || 0).toFixed(1) + '</div></div>' +
           '<div class="dna-stat"><div class="k">Spec alpha</div><div class="v">' + ((d.cospeculative_engine || {}).last_spec_alpha != null ? Number((d.cospeculative_engine || {}).last_spec_alpha).toFixed(3) : '--') + '</div></div>' +
+          '<div class="dna-stat"><div class="k">kappa_spec</div><div class="v">' + Number((((d.bifurcation_radar || {}).last_state || {}).kappa_spec) || 0).toFixed(2) + '</div></div>' +
           '<div class="dna-stat"><div class="k">KV Cache Hit</div><div class="v">' + Number((d.cospeculative_engine || {}).last_cache_hit_pct || 0).toFixed(1) + '%</div></div>' +
-          '<div class="dna-stat"><div class="k">KV Precision</div><div class="v">' + esc(String((d.cospeculative_engine || {}).kv_type || 'f16').toUpperCase()) + '</div></div>' +
           '<div class="dna-stat"><div class="k">Tokens Saved</div><div class="v">' + Number((d.sparse_compute || {}).monologue_tokens_saved_total || 0) + '</div></div>' +
-          '<div class="dna-stat"><div class="k">Best-of-3 Runs</div><div class="v">' + Number((d.sparse_compute || {}).best_of_n_runs_total || 0) + '</div></div>' +
+          '<div class="dna-stat"><div class="k">Critic-Gov</div><div class="v">' + esc(String((d.critic_governor_loop || {}).escalation_bias || 'NOMINAL').replace(/_/g, ' ')) + '</div></div>' +
         '</div>' +
-        '<div class="dna-subkicker">Draft: ' + esc((d.cospeculative_engine || {}).draft_model_name || 'none') + ' · Slot-0 Non-Evicting Keepalive · Low-Alpha Spans: ' + Number((d.cospeculative_engine || {}).low_alpha_spans_logged || 0) + '</div>' +
+        '<div class="dna-subkicker">Draft: ' + esc((d.cospeculative_engine || {}).draft_model_name || 'none') + ' · KV ' + esc(String((d.cospeculative_engine || {}).kv_type || 'f16').toUpperCase()) + ' · Logprobs Skips: ' + Number((d.bifurcation_radar || {}).logprobs_tax_skips_total || 0) + ' · Low-Alpha Spans: ' + Number((d.cospeculative_engine || {}).low_alpha_spans_logged || 0) + '</div>' +
       '</div>';
   }
 

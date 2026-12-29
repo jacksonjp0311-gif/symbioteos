@@ -1,5 +1,5 @@
-"""SymbioteOS v89.0: 109-Organ Co-Speculative Gauge-Field Cognitive OS (DFlash-2 Q8_0 Block-Diffusion Co-Speculation K*=3 at 72.45 tok/s, F16 KV + Non-Evicting Slot-0 Keepalive, Sparse Hopfield Verifier Compute & Deep Best-of-3 Oracle, Organ 109 Gauge Holonomy, Alienware DNA Lab 10-Gate Z3 Sleep Bridge, Zero-Trust OrganRegistry, 0.0 MB Extra GPU VRAM)."""
+"""SymbioteOS v91.0: 109-Organ Gauge-Geometric Cognitive OS (DFlash-2 K*=3 p_split=0.00 Co-Speculation, Two-Axis 1-alpha/F_inv Bifurcation Radar, Closed Critic-Governor Loop, Read-Only Hop-0 Speculative Pre-Dispatch & Zero-Waste Bypass, Organ 109 Holonomy, Alienware DNA Lab 10-Gate Z3 Sleep Bridge, Zero-Trust OrganRegistry, 0.0 MB Extra GPU VRAM)."""
 
-__version__ = "89.0.0"
+__version__ = "91.0.0"
 SYMBIOTE_VERSION_SHORT = ".".join(__version__.split(".")[:2])
 __all__ = ["__version__", "SYMBIOTE_VERSION_SHORT"]

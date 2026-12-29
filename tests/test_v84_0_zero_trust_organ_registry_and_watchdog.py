@@ -267,7 +267,7 @@ def test_server_py_v84_hygiene_version_and_zero_ai_dashes():
     lines = server_src.splitlines()
     assert len(lines) < 800, f"server.py exceeded 800-line budget ({len(lines)} lines)"
     header = "\n".join(lines[:25])
-    assert "SymbioteOS v8" in header
+    assert f"SymbioteOS v{SYMBIOTE_VERSION_SHORT}" in header
     assert "-c 32768" in header
     assert "Mamba-370M" in header
     assert "OrganRegistry" in header

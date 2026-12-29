@@ -243,11 +243,12 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         f"-ctk {getattr(engine.qwen4, 'kv_type', 'f16')} -ctv {getattr(engine.qwen4, 'kv_type', 'f16')} "
                         f"-ub {getattr(engine.qwen4, 'ubatch_size', 512)} --cache-reuse {getattr(engine.qwen4, 'cache_reuse', 256)} "
                         f"-t {getattr(engine.qwen4, 'llama_threads', 8)}, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, "
-                        f"{('DFlash-2 K*=' + str(getattr(engine.qwen4, 'spec_n_max', 3))) if getattr(engine.qwen4, 'dflash2_active', False) else 'Plain Decode'}, "
-                        f"Dynamic Prompt Diet + Law 34/35/37/38/39)"
+                        f"{('DFlash-2 K*=' + str(getattr(engine.qwen4, 'spec_n_max', 3)) + ' p_split=' + format(float(getattr(engine.qwen4, 'spec_p_split', 0.0)), '.2f')) if getattr(engine.qwen4, 'dflash2_active', False) else 'Plain Decode'}, "
+                        f"Two-Axis 1-alpha/F_inv Radar + Law 34/35/37/38/39)"
                     ),
                     "cospeculative_engine": engine.qwen4.cospeculative_snapshot() if hasattr(engine.qwen4, "cospeculative_snapshot") else {},
                     "sparse_compute": engine.sparse_compute.snapshot() if hasattr(engine, "sparse_compute") else {},
+                    "bifurcation_radar": engine.bifurcation_radar.snapshot() if hasattr(engine, "bifurcation_radar") else {},
                     "organ72_evolve": engine.organ72_evolve.snapshot() if hasattr(engine, "organ72_evolve") else {},
                     "organ72_jobs": engine.organ72_jobs.snapshot() if hasattr(engine, "organ72_jobs") else {},
                     "organ56_skills": engine.organ56_skills.snapshot() if hasattr(engine, "organ56_skills") else {},

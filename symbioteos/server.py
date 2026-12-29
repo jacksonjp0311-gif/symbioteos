@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """
-SymbioteOS v89.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
+SymbioteOS v91.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
 ===================================================================
 HARDWARE-SAFE SINGLE-GPU-OWNER ARCHITECTURE (Zero Vulkan/ROCm Driver Contention):
-  - GPU OWNER (100% Exclusive): `Qwen4-35B-A3B` (35B total, 3B active MoE) via
-    native C++ `llama-server.exe` (`-c 32768 -np 2 --kv-unified -ctk f16 -ctv f16
-    -t 8 -tb 8 -ub 512 --cache-reuse 256 --spec-type draft-dflash2 -n 3`,
+  - GPU OWNER (100% Exclusive): `Qwen4-35B-A3B` (35B total, k=8 active MoE of 256)
+    via native C++ `llama-server.exe` (`-c 32768 -np 2 --kv-unified -ctk f16 -ctv f16
+    -t 8 -tb 8 -ub 512 --cache-reuse 256 --spec-type draft-dflash2 -n 3 p_split=0`,
     CCD1 pinned, non-evicting keepalive, crash/OOM auto-recovery watchdog).
   - PYTHON / PYTORCH LOCKED STRICTLY TO CPU (`0.0 MB` extra GPU VRAM):
       * `Mamba-370M` (48L Pure SSM, L46 anchor, AVX-512 BF16, 4 threads default)
       * Zero-Trust `OrganRegistry` (44 SHA-256 JSON manifests, DAG cycle validation)
-      * 109 Organs: Organ 16 CAS, Organ 69 Photonic 8K, Organ 102 Z3 Prover,
-        Organ 103 Bio-Net, Organ 104 Cybernetic Spine, Organ 106-109 Bio/Holonomy
+      * 109 Organs + Two-Axis 1-alpha/F_inv Radar + Read-Only Hop-0 Pre-Dispatch
       * Working Memory Merkle DAG, Conformal Venn-Abers & Sheaf Cohomology
   - XDNA 2 NPU SIDECAR (`0.0 MB` GPU VRAM): 384-d Hybrid RAG, Whisper STT, 3rd Witness.
 """

@@ -36,6 +36,8 @@ def build_dna_state_snapshot(engine: Any) -> dict[str, Any]:
     o104 = getattr(engine, "organ104_cybernetic", None)
     q4 = getattr(engine, "qwen4", None)
     sp_comp = getattr(engine, "sparse_compute", None)
+    radar = getattr(engine, "bifurcation_radar", None)
+    gov = getattr(engine, "organ63_governor", None)
     gstore = getattr(getattr(engine, "pegasus_tools", None), "genome_store", None)
     sheaf = getattr(engine, "last_sheaf", None) or {}
 
@@ -54,6 +56,8 @@ def build_dna_state_snapshot(engine: Any) -> dict[str, Any]:
         "organ109_holonomy": o109.status_snapshot() if o109 is not None else {"ok": False},
         "cospeculative_engine": q4.cospeculative_snapshot() if (q4 is not None and hasattr(q4, "cospeculative_snapshot")) else {},
         "sparse_compute": sp_comp.snapshot() if (sp_comp is not None and hasattr(sp_comp, "snapshot")) else {},
+        "bifurcation_radar": radar.snapshot() if (radar is not None and hasattr(radar, "snapshot")) else {},
+        "critic_governor_loop": ((gov.snapshot() or {}).get("critic_governor_loop") if gov is not None else {}),
         "cybernetic_actuation": (o104.snapshot().get("band_gated_actuation") if o104 is not None else {}),
         "hopfield_proofreading": (o104.snapshot().get("hopfield_proofreading") if o104 is not None else {}),
         "sheaf_live": {

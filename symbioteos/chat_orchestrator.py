@@ -58,6 +58,9 @@ from symbioteos.core.sparse_verifier_compute import (
     run_deep_best_of_n_verifier_oracle,
     split_immutable_prefix_and_suffix,
 )
+from symbioteos.core.speculative_bifurcation_radar import (
+    plan_readonly_hop0_predispatch,
+)
 from symbioteos.runtime_paths import QWEN4_HOST_LABEL
 
 
@@ -1243,9 +1246,19 @@ class ChatOrchestratorMixin:
             max_clauses=(3 if str(gov_policy.get("active_profile", "")) == "BATTERY_ECO" else 4),
         )
 
-        # v35.0 Hop #0 Fast-Path: Explicitly named OR 1-turn confirmed read-only status organ executes in < 5ms CPU before token #1!
+        # v35.0 + v91.0 Hop #0 Fast-Path & Speculative Read-Only Organ Pre-Dispatch:
+        # Execute explicitly named read-only organs OR verified modular/optics/Paul-trap/Z3 proofs in < 5ms CPU before token #1!
         if organ_res is None:
             named_fast = detect_explicit_named_organ(user_message) or detect_followup_offered_organ(user_message, prev_assistant_text)
+            if named_fast is None:
+                _ro_set = (
+                    self.organ_registry.readonly_reflex_organs()
+                    if hasattr(self, "organ_registry") and hasattr(self.organ_registry, "readonly_reflex_organs")
+                    else frozenset({"Organ102_FormalProofKernel", "Organ84_OpticsPhotonics"})
+                )
+                _spec_plan = plan_readonly_hop0_predispatch(user_message, readonly_organs=_ro_set)
+                if _spec_plan is not None:
+                    named_fast = (_spec_plan["organ"], _spec_plan["payload"])
             if named_fast is not None and named_fast[0] != "Organ30_TelemetryAudit":
                 organ_res = self._dispatch_native_organ_call(named_fast[0], named_fast[1])
                 if organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
@@ -1558,6 +1571,17 @@ class ChatOrchestratorMixin:
             use_thinking = bool(reasoning_budget > 0)
         if sys_extracted_dyn:
             parts.append(sys_extracted_dyn)
+        # v90.0 Closed Critic-Governor Battery Concise Pacing (keeps DC battery open chat snappy ~8-14s without restricting formal/math!)
+        if (
+            (gov_policy.get("critic_governor_loop") or {}).get("battery_concise_pacing")
+            and register_info.get("register") == "CASUAL"
+            and (not is_formal_domain)
+            and (not is_audit_query)
+            and thinking_mode != "deep"
+        ):
+            parts.append(
+                "[GOVERNOR BATTERY_ECO PACING]: Reply concisely and high-signal (target 3-5 crisp bullets or under 180 words) unless the user asked for an exhaustive breakdown."
+            )
         msgs.append({"role": "user", "content": "\n\n".join(parts)})
 
         t_gen = time.perf_counter()
@@ -1809,9 +1833,23 @@ class ChatOrchestratorMixin:
             hop_first_t: float | None = None
             hop_last_t: float | None = None
             hop_temp = float(l38_act["actuated_temp"]) if hop_i == 0 else (max(0.08, float(l38_act["actuated_temp"]) - 0.05) if is_formal_domain else min(0.35, float(l38_act["actuated_temp"])))
-            # Option 3 Hybrid Adaptive Logprobs Gating (v36.2): unthrottled on calm chat; logprobs=True on formal/audit/flagged.
+            # Option 3 Hybrid Adaptive Logprobs Gating (v36.2 + v90.0 Zero-Logprobs 12.8% Tax Skip):
+            # Unthrottled on calm chat AND on Hop-0 exact-verified DFlash-2 turns where 1-alpha covers local curvature!
             sheaf_obstructed = (float(sheaf_res.get("sheaf_energy", 0.0)) >= 1.15) or (str(sheaf_res.get("verdict", "")) == "H1_OBSTRUCTION")
             hop_logprobs = bool(force_logprobs or wire_hijack or epistemic_badge not in ("OPEN_CHAT", "VERIFIED") or sheaf_obstructed or is_audit_query or (hop_think and (is_formal_domain or law35_ctrl.eligible)))
+            if hop_logprobs and hasattr(self, "bifurcation_radar"):
+                _skip_lp = self.bifurcation_radar.should_skip_whitebox_logprobs(
+                    force_logprobs=force_logprobs,
+                    wire_hijack=wire_hijack,
+                    epistemic_badge=epistemic_badge,
+                    sheaf_obstructed=sheaf_obstructed,
+                    is_audit_query=is_audit_query,
+                    hop_think=hop_think,
+                    dflash2_active=bool(getattr(self.qwen4, "dflash2_active", False)),
+                    hop0_verified=bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
+                )
+                if _skip_lp:
+                    hop_logprobs = False
             if hop_i == 0:
                 last_logprobs_mode = (
                     "FULL_SECURITY_MRI" if (wire_hijack or epistemic_badge == "ABSTAIN" or force_logprobs)
@@ -2689,6 +2727,34 @@ class ChatOrchestratorMixin:
             tok_s=tok_s, ttft_ms=round((t_gen - t0) * 1000.0, 1), latency_ms=lat_ms, logprobs_mode=last_logprobs_mode,
             quality_score=_turn_q_score,
         )
+        # v90.0 Zero-Logprobs Two-Axis 1-alpha/F_inv Bifurcation Radar + Closed Critic-Governor Loop
+        radar_post: dict[str, Any] = {}
+        try:
+            _cs_now = self.qwen4.cospeculative_snapshot() if hasattr(self.qwen4, "cospeculative_snapshot") else {}
+            _f_holo_post = float(((getattr(getattr(self, "organ109_holonomy", None), "last_holonomy", None) or {}).get("f_holonomy", 0.0)) or 0.0)
+            if int(claim_audit.get("contradiction_count", 0)) > 0:
+                _f_holo_post = max(_f_holo_post, 0.50)
+            if hasattr(self, "bifurcation_radar"):
+                radar_post = self.bifurcation_radar.observe_turn(
+                    spec_alpha=_cs_now.get("last_spec_alpha"),
+                    decode_tps=float(_cs_now.get("last_decode_tps") or tok_s or 0.0),
+                    domain=str(prompt_domain or "general"),
+                    register=str(register_info.get("register", "ANALYTICAL")),
+                    f_holonomy=_f_holo_post,
+                    on_ac=bool(gov_post.get("on_ac", True)),
+                    prompt_preview=user_message,
+                )
+            if hasattr(self.organ63_governor, "record_critic_and_speculative_feedback"):
+                gov_post = self.organ63_governor.record_critic_and_speculative_feedback(
+                    critic_quality=_turn_q_score,
+                    sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
+                    spec_alpha=_cs_now.get("last_spec_alpha"),
+                    kappa_spec=float(radar_post.get("kappa_spec", 0.0)),
+                    gauge_regime=str(radar_post.get("regime", "FLAT_GEODESIC_SPRINT")),
+                    on_ac=bool(gov_post.get("on_ac", True)),
+                )
+        except Exception:
+            radar_post = {}
         turn_entry["p_correct"] = float(v395_post.get("adjusted_cal_p", turn_entry.get("p_correct", cal_p)))
         if hasattr(self, "titans_memory") and (any_organ_fired or float(sheaf_res.get("sheaf_energy", 0.0)) >= 0.30):
             try:
@@ -2846,6 +2912,8 @@ class ChatOrchestratorMixin:
             "fast_mamba_scan": fast_mamba_scan_status(),
             "cospeculative_engine": self.qwen4.cospeculative_snapshot() if hasattr(self.qwen4, "cospeculative_snapshot") else {},
             "sparse_compute": self.sparse_compute.snapshot() if hasattr(self, "sparse_compute") else {},
+            "bifurcation_radar": self.bifurcation_radar.snapshot() if hasattr(self, "bifurcation_radar") else {},
+            "bifurcation_radar_turn": radar_post,
             "best_of_n_oracle": best_of_n_oracle_res,
             "history_distill": hist_distill_stats,
             "mamba_ms": self.last_mamba_ms,

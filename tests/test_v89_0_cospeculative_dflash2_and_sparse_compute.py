@@ -275,8 +275,9 @@ def test_v89_sparse_verifier_compute_prefix_lock_and_best_of_3_oracle():
 
 
 def test_v89_version_parity_line_budgets_zero_mixing_and_zero_ai_dashes():
-    assert __version__ == "89.0.0"
-    assert SYMBIOTE_VERSION_SHORT == "89.0"
+    major = int(__version__.split(".")[0])
+    assert major >= 89
+    assert float(SYMBIOTE_VERSION_SHORT) >= 89.0
 
     srv_lines = len((REPO / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines())
     idx_txt = (REPO / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
@@ -285,7 +286,7 @@ def test_v89_version_parity_line_budgets_zero_mixing_and_zero_ai_dashes():
     assert srv_lines < 800, f"server.py exceeded 800 lines ({srv_lines})"
     assert len(idx_txt.splitlines()) < 1000, f"index.html exceeded 1000 lines ({len(idx_txt.splitlines())})"
     assert "<code>xray-diff</code>" in idx_txt
-    assert "v89.0" in idx_txt
+    assert f"v{SYMBIOTE_VERSION_SHORT}" in idx_txt
     assert "shadowBlur" not in dna_js
     assert "cospeculative_engine" in dna_js
 

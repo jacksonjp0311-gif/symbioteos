@@ -379,6 +379,13 @@ class Organ63HardwareGovernor:
         self.turns_observed: int = 0
         self.eco_adaptations_total: int = 0
         self.watchdog_alerts_total: int = 0
+        self._ac_spec_alpha: collections.deque[float] = collections.deque(maxlen=48)
+        self._dc_spec_alpha: collections.deque[float] = collections.deque(maxlen=48)
+        self._last_critic_quality: float = 0.85
+        self._last_sheaf_energy: float = 0.0
+        self._last_kappa_spec: float = 0.0
+        self._last_gauge_regime: str = "STANDBY_GEODESIC"
+        self.critic_governor_updates_total: int = 0
         self._last_snap: dict[str, Any] = {}
         self._vitals_cache: dict[str, Any] = {}
         self._vitals_cache_ts: float = 0.0
@@ -477,6 +484,32 @@ class Organ63HardwareGovernor:
             })
         return self.sample(force_plan=False)
 
+    def record_critic_and_speculative_feedback(
+        self,
+        *,
+        critic_quality: float,
+        sheaf_energy: float = 0.0,
+        spec_alpha: float | None = None,
+        kappa_spec: float = 0.0,
+        gauge_regime: str = "FLAT_GEODESIC_SPRINT",
+        on_ac: bool | None = None,
+    ) -> dict[str, Any]:
+        """Close the Critic (O66-O68) <-> Governor (O63) <-> Co-Speculative (DFlash-2) loop (0.0 MB VRAM)."""
+        is_ac = bool(read_power_status().get("on_ac", True)) if on_ac is None else bool(on_ac)
+        cq = max(0.0, min(1.0, float(critic_quality)))
+        se = max(0.0, float(sheaf_energy))
+        ks = max(0.0, float(kappa_spec))
+        with self._lock:
+            self._last_critic_quality = cq
+            self._last_sheaf_energy = se
+            self._last_kappa_spec = ks
+            self._last_gauge_regime = str(gauge_regime or "FLAT_GEODESIC_SPRINT")
+            self.critic_governor_updates_total += 1
+            if spec_alpha is not None:
+                a_v = max(0.0, min(1.0, float(spec_alpha)))
+                (self._ac_spec_alpha if is_ac else self._dc_spec_alpha).append(a_v)
+        return self.sample(force_plan=False)
+
     def sample(
         self,
         *,
@@ -533,6 +566,13 @@ class Organ63HardwareGovernor:
             ac_q_mean = round(sum(self._ac_quality) / len(self._ac_quality), 4) if self._ac_quality else None
             dc_q_mean = round(sum(self._dc_quality) / len(self._dc_quality), 4) if self._dc_quality else None
             q_delta = round(dc_q_mean - ac_q_mean, 4) if (ac_q_mean is not None and dc_q_mean is not None) else None
+            ac_alp_mean = round(sum(self._ac_spec_alpha) / len(self._ac_spec_alpha), 4) if self._ac_spec_alpha else None
+            dc_alp_mean = round(sum(self._dc_spec_alpha) / len(self._dc_spec_alpha), 4) if self._dc_spec_alpha else None
+            last_cq = float(self._last_critic_quality)
+            last_se = float(self._last_sheaf_energy)
+            last_ks = float(self._last_kappa_spec)
+            last_gr = str(self._last_gauge_regime)
+            cg_updates = int(self.critic_governor_updates_total)
 
         watchdog_reasons: list[str] = []
         if ram_used_pct >= self.ram_watchdog_pct:
@@ -568,6 +608,14 @@ class Organ63HardwareGovernor:
             casual_budget_cap = 1024
             ui_poll_ms = 12000
 
+        if last_cq < 0.65 or last_se >= 0.55 or last_ks >= 1.50 or last_gr in ("FLAT_CONFIDENT_TRAP", "CURVED_BIFURCATION_CLIFF"):
+            cg_escalation = "TIGHTEN_VERIFY"
+        elif last_cq >= 0.80 and last_se < 0.35 and last_gr == "FLAT_GEODESIC_SPRINT":
+            cg_escalation = "RELAX_GEODESIC"
+        else:
+            cg_escalation = "NOMINAL"
+        battery_concise_pacing = bool(active_profile in ("BATTERY_ECO", "PRE_CRASH_WATCHDOG") and cg_escalation != "TIGHTEN_VERIFY")
+
         with _CCD_PIN_LOCK:
             ccd_pinning_snap = {k: dict(v) for k, v in _LAST_CCD_PINS.items()}
 
@@ -590,9 +638,21 @@ class Organ63HardwareGovernor:
                 "cpu_pct": cpu_pct,
                 "ac_baseline_tok_s": ac_base,
                 "dc_baseline_tok_s": dc_base,
+                "ac_spec_alpha_mean": ac_alp_mean,
+                "dc_spec_alpha_mean": dc_alp_mean,
                 "ac_quality_mean": ac_q_mean,
                 "dc_quality_mean": dc_q_mean,
                 "throttle_quality_delta": q_delta,
+                "critic_governor_loop": {
+                    "closed_loop_active": True,
+                    "updates_total": cg_updates,
+                    "last_critic_quality": round(last_cq, 4),
+                    "last_sheaf_energy": round(last_se, 4),
+                    "last_kappa_spec": round(last_ks, 4),
+                    "last_gauge_regime": last_gr,
+                    "escalation_bias": cg_escalation,
+                    "battery_concise_pacing": battery_concise_pacing,
+                },
                 "regime_baselines_tok_s": regime_baselines,
                 "last_tok_s": last_tok_s,
                 "low_toks_streak": streak,

@@ -141,6 +141,8 @@ def build_llama_server_cmd(
     resolved_draft = Path(draft_gguf) if draft_gguf is not None else _discover_dflash2_draft_gguf(src)
     spec_env = str(src.get("SYMBIOTE_SPEC_TYPE", "auto")).strip().lower()
     spec_n_max = max(1, min(8, int(src.get("SYMBIOTE_SPEC_N_MAX", "3"))))
+    spec_p_min = max(0.0, min(0.95, float(src.get("SYMBIOTE_SPEC_P_MIN", "0.00"))))
+    spec_p_split = max(0.0, min(0.50, float(src.get("SYMBIOTE_SPEC_P_SPLIT", "0.00"))))
     dflash2_active = False
     spec_type_effective = "none"
     draft_model_name = ""
@@ -150,6 +152,8 @@ def build_llama_server_cmd(
             "--spec-type", "draft-dflash2",
             "--spec-draft-model", str(resolved_draft),
             "--spec-draft-n-max", str(spec_n_max),
+            "--spec-draft-p-min", f"{spec_p_min:.2f}",
+            "--spec-draft-p-split", f"{spec_p_split:.2f}",
         ])
         dflash2_active = True
         spec_type_effective = "draft-dflash2"
@@ -170,6 +174,8 @@ def build_llama_server_cmd(
         "dflash2_active": dflash2_active,
         "spec_type": spec_type_effective,
         "spec_n_max": spec_n_max if dflash2_active else 0,
+        "spec_p_min": round(spec_p_min, 2) if dflash2_active else 0.0,
+        "spec_p_split": round(spec_p_split, 2) if dflash2_active else 0.0,
         "draft_model_name": draft_model_name,
         "draft_model_path": str(resolved_draft) if dflash2_active and resolved_draft is not None else "",
     }
@@ -208,6 +214,8 @@ class Qwen4ExclusiveGPURuntime:
         self.dflash2_active: bool = bool(QWEN4_DFLASH2_GGUF is not None and QWEN4_DFLASH2_GGUF.is_file())
         self.spec_type: str = "draft-dflash2" if self.dflash2_active else "none"
         self.spec_n_max: int = 3 if self.dflash2_active else 0
+        self.spec_p_min: float = 0.0
+        self.spec_p_split: float = 0.0
         self.draft_model_name: str = QWEN4_DFLASH2_GGUF.name if self.dflash2_active and QWEN4_DFLASH2_GGUF is not None else ""
         self.model_label: str = QWEN4_HOST_LABEL
         self.last_keepalive_ts: float = 0.0
@@ -268,12 +276,18 @@ class Qwen4ExclusiveGPURuntime:
         self.dflash2_active = bool(launch_meta["dflash2_active"])
         self.spec_type = str(launch_meta["spec_type"])
         self.spec_n_max = int(launch_meta["spec_n_max"])
+        self.spec_p_min = float(launch_meta.get("spec_p_min", 0.0))
+        self.spec_p_split = float(launch_meta.get("spec_p_split", 0.0))
         self.draft_model_name = str(launch_meta["draft_model_name"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        spec_lbl = f"DFlash2 K*={self.spec_n_max} ({self.draft_model_name})" if self.dflash2_active else f"spec={self.spec_type}"
+        spec_lbl = (
+            f"DFlash2 K*={self.spec_n_max} p_min={self.spec_p_min:.2f} p_split={self.spec_p_split:.2f} ({self.draft_model_name})"
+            if self.dflash2_active
+            else f"spec={self.spec_type}"
+        )
         self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}, {self.kv_type} KV, {spec_lbl}) on GPU..."
         print(
-            f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v89.0 silent llama-server "
+            f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v91.0 silent llama-server "
             f"(-c {self.ctx_size} -ctk {self.kv_type} -ctv {self.kv_type} -ub {self.ubatch_size} "
             f"--cache-reuse {self.cache_reuse} -np 2 --kv-unified --load-mode {self.load_mode}, "
             f"{k_lbl}, {spec_lbl}) on port {self.port}...",
@@ -563,6 +577,8 @@ class Qwen4ExclusiveGPURuntime:
             "dflash2_active": bool(self.dflash2_active),
             "spec_type": str(self.spec_type),
             "spec_n_max": int(self.spec_n_max),
+            "spec_p_min": float(self.spec_p_min),
+            "spec_p_split": float(self.spec_p_split),
             "draft_model_name": str(self.draft_model_name),
             "kv_type": str(self.kv_type),
             "ubatch_size": int(self.ubatch_size),

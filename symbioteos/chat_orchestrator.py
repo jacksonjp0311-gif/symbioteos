@@ -1468,7 +1468,11 @@ class ChatOrchestratorMixin:
                 )
                 parts.append(f"[ORGAN 78 PROVEN EXCLUSION THEOREMS (Avoid Dead Ends)]:\n{ex_lines}")
         if hasattr(self, "turn_blackboard"):
-            sess_prov = self.turn_blackboard.format_session_provenance(max_slots=3, max_turn_age=6)
+            sess_prov = self.turn_blackboard.format_session_provenance(
+                max_slots=3,
+                max_turn_age=6,
+                user_message=user_message,
+            )
             if sess_prov:
                 parts.append(sess_prov)
         forced_tools_turn: list[str] = list(diet_res.get("forced_tools") or [])

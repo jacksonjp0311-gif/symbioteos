@@ -89,6 +89,8 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ107_LivingOrganismLab",
     "Organ108_InfoGameTopologyLab",
     "Organ109_GaugeHolonomyProbe",
+    "Organ110_SiliconCircuitsEELab",
+    "Organ111_ClinicalPhysiologyNeuroLab",
 })
 
 
@@ -356,6 +358,20 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "gauge holonomy curvature inverse bijection round trip commutation loop parallel transport tri species hopfield ninio kinetic proofreading verification stages band gated actuation submodular max coverage sleep bundle",
         "triggers": ("holonomy", "gauge curvature", "inverse bijection", "parallel transport", "hopfield-ninio", "proofreading stages", "submodular", "sleep bundle", "organ 109", "organ109"),
     },
+    {
+        "organ": "Organ110_SiliconCircuitsEELab",
+        "cluster": "physics",
+        "color": "#f59e0b",
+        "profile": "computer hardware chips circuits electrical engineering kirchhoff kcl kvl nodal analysis rlc resonance impedance mosfet cmos transistor leakage power thermal junction roofline arithmetic intensity cache amat amdahl shannon hartley nyquist adc sqnr",
+        "triggers": ("circuit", "nodal", "kirchhoff", "rlc", "impedance", "mosfet", "cmos", "transistor", "roofline", "amat", "amdahl", "shannon-hartley", "adc", "sqnr", "silicon", "chip", "electrical", "organ 110", "organ110"),
+    },
+    {
+        "organ": "Organ111_ClinicalPhysiologyNeuroLab",
+        "cluster": "bio",
+        "color": "#ec4899",
+        "profile": "clinical physiology medicine pharmacology pharmacokinetics pharmacodynamics half life clearance hill emax arterial blood gas henderson hasselbalch anion gap alveolar poiseuille fick diagnostic bayes ppv npv seir herd immunity neuroscience cable theory goldman hodgkin katz nernst lif stdp synapse",
+        "triggers": ("pharmacokinetic", "half-life", "clearance", "blood gas", "henderson-hasselbalch", "anion gap", "poiseuille", "fick", "ppv", "seir", "herd immunity", "cable theory", "goldman", "ghk", "stdp", "lif", "physiology", "medicine", "organ 111", "organ111"),
+    },
 )
 
 
@@ -392,6 +408,15 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ108_InfoGameTopologyLab", "Organ77_CausalStrategy", 0.36),
     ("Organ109_GaugeHolonomyProbe", "Organ102_FormalProofKernel", 0.44),
     ("Organ109_GaugeHolonomyProbe", "Organ108_InfoGameTopologyLab", 0.42),
+    ("Organ110_SiliconCircuitsEELab", "Organ82_PhysicsLab", 0.42),
+    ("Organ110_SiliconCircuitsEELab", "Organ83_SignalsControl", 0.44),
+    ("Organ110_SiliconCircuitsEELab", "Organ102_FormalProofKernel", 0.38),
+    ("Organ110_SiliconCircuitsEELab", "Organ108_InfoGameTopologyLab", 0.36),
+    ("Organ111_ClinicalPhysiologyNeuroLab", "Organ74_BioEngine", 0.44),
+    ("Organ111_ClinicalPhysiologyNeuroLab", "Organ88_NeuroLab", 0.46),
+    ("Organ111_ClinicalPhysiologyNeuroLab", "Organ106_GenomicsRNALab", 0.40),
+    ("Organ111_ClinicalPhysiologyNeuroLab", "Organ107_LivingOrganismLab", 0.40),
+    ("Organ111_ClinicalPhysiologyNeuroLab", "Organ80_StatsLab", 0.36),
     # v82.0 Connectome Closure (discovered by Organ 108 Simplicial Betti/Hodge Self-Topology Audit: beta_0 15 -> 1!)
     ("Organ61_DataBiasAudit", "Organ80_StatsLab", 0.40),
     ("Organ61_DataBiasAudit", "Organ97_ForensicPeerReviewer", 0.42),

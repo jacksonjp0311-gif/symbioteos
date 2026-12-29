@@ -111,21 +111,31 @@ class Organ68RoutingMetaObserver:
         except Exception:
             pass
 
-    def apply_law38_hysteresis(self, actuated_temp: float) -> dict[str, Any]:
+    def apply_law38_hysteresis(self, actuated_temp: float, *, domain: str = "GENERAL") -> dict[str, Any]:
         """
-        Apply a hysteresis deadband around T=0.50 (enter cautious below 0.46,
-        release back to calm above 0.50) so tiny -0.6% fluctuations never flip
-        posture on casual exchanges.
+        v92.0 Adaptive Domain-Aware Law 38 Hysteresis:
+          - EXPLORATORY / CREATIVE / CASUAL -> wider calm band [0.40, 0.46]
+            (reduces false cautious latches when creative/exploratory tension is productive)
+          - FACTUAL / FORMAL / MATH / SCIENCE / CODE -> tighter rigorous band [0.48, 0.52]
+          - GENERAL (default) -> classic [0.46, 0.50]
         """
         t_val = float(actuated_temp)
-        if not self._law38_cautious_latched and t_val < 0.46:
+        dom = str(domain or "GENERAL").strip().upper()
+        if any(k in dom for k in ("EXPLOR", "CREAT", "CASUAL", "OPEN", "PHILOS")):
+            lo, hi, mode = 0.40, 0.46, "EXPLORATORY_WIDE"
+        elif any(k in dom for k in ("FACT", "FORMAL", "MATH", "SCI", "CODE", "PHYS", "MED", "CIRCUIT")):
+            lo, hi, mode = 0.48, 0.52, "FORMAL_TIGHT"
+        else:
+            lo, hi, mode = 0.46, 0.50, "GENERAL_STANDARD"
+        if not self._law38_cautious_latched and t_val < lo:
             self._law38_cautious_latched = True
-        elif self._law38_cautious_latched and t_val >= 0.50:
+        elif self._law38_cautious_latched and t_val >= hi:
             self._law38_cautious_latched = False
         return {
             "actuated_temp": round(t_val, 3),
             "cautious_latched": self._law38_cautious_latched,
-            "band": "[0.46, 0.50]",
+            "band": f"[{lo:.2f}, {hi:.2f}]",
+            "band_mode": mode,
             "posture": "CAUTIOUS_HYSTERESIS" if self._law38_cautious_latched else "CALM_FLOW",
         }
 
@@ -166,7 +176,8 @@ class Organ68RoutingMetaObserver:
         e_gn = round(float(pairs.get("GPU_NPU", 0.0)), 4)
         e_cn = round(float(pairs.get("CPU_NPU", 0.0)), 4)
         h0 = round(float((typed_h1 or {}).get("h0_consensus", 1.0)), 4)
-        hyst = self.apply_law38_hysteresis(law38_temp)
+        _dom_h = "FORMAL" if is_formal else str((typed_h1 or {}).get("dominant_domain") or "GENERAL")
+        hyst = self.apply_law38_hysteresis(law38_temp, domain=_dom_h)
 
         fired: list[dict[str, Any]] = []
         suppressed: list[dict[str, Any]] = []

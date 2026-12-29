@@ -111,6 +111,82 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "must be suppressed below GRW/CSL rate (~lambda_0*(m/m_u)^2) or Diosi-Penrose rate (E_G/hbar ~ G*m^2/(R*hbar))."
         ),
     },
+    {
+        "id": "silicon_chips_circuits_ee",
+        "path": "science_vault/09_silicon_chips_circuits_ee.md",
+        "text": (
+            "Authoritative Reference: Computer Hardware, Chips, Circuits & Electrical Engineering: "
+            "Kirchhoff laws: KCL sum(I_node)=0, KVL sum(V_loop)=0. Series RLC resonance f_0 = 1/(2*pi*sqrt(L*C)), "
+            "Q = (1/R)*sqrt(L/C), bandwidth BW = f_0/Q, damping zeta = (R/2)*sqrt(C/L). "
+            "MOSFET square-law saturation I_D = 0.5*k_n*(V_GS - V_th)^2; CMOS power P = alpha*C*V_DD^2*f + I_leak*V_DD; "
+            "thermal junction T_j = T_a + P*theta_JA (<100 C limit); Elmore RC delay scales quadratically with wire length. "
+            "Roofline Model: ridge arithmetic intensity I* = Peak_FLOPs / Mem_BW; LLM single-token decode (AI ~ 1-10 FLOP/B) "
+            "is strictly memory-bandwidth bound. ROG Flow Z13 Strix Halo (Ryzen AI MAX+ 395: 16 Zen 5 cores / 32 threads, "
+            "Radeon 8060S 64 GB unified VRAM, soldered LPDDR5X-8000 with no EXPO/XMP DIMMs, 50 TOPS XDNA 2 NPU decoupled from Qwen4 prefill). "
+            "Shannon-Hartley capacity C = B*log2(1 + SNR); ideal ADC SQNR = 6.02*N + 1.76 dB; Amdahl speedup = 1/((1-p) + p/N)."
+        ),
+    },
+    {
+        "id": "clinical_medicine_physiology_pkpd",
+        "path": "science_vault/10_clinical_medicine_physiology_pkpd.md",
+        "text": (
+            "Authoritative Reference (Educational Physiological Modeling Only): Clinical Physiology & Pharmacology: "
+            "1-compartment pharmacokinetics: k_e = CL / V_d, half-life t_1/2 = ln(2)/k_e, steady-state C_ss,avg = (F*D)/(CL*tau), "
+            "loading dose D_L = C_target*V_d/F; Hill E_max pharmacodynamics E = E_max*C^n/(EC50^n + C^n). "
+            "Henderson-Hasselbalch arterial blood gas: pH = 6.1 + log10(HCO3- / (0.03 * PaCO2)), normal 7.35-7.45; "
+            "Anion Gap = Na+ - Cl- - HCO3- (normal ~8-12 mEq/L); Winter's metabolic acidosis compensation PaCO2 = 1.5*HCO3- + 8 +/- 2. "
+            "Alveolar Gas Equation PAO2 = FiO2*(Patm - 47) - PaCO2/R. Fick cardiac output CO = VO2/(CaO2 - CvO2). "
+            "Poiseuille laminar vascular resistance R = 8*eta*L/(pi*r^4) (20% radius narrowing raises resistance 2.44x). "
+            "Diagnostic Bayes: PPV = Se*Prev / (Se*Prev + (1-Sp)*(1-Prev)); SEIR herd immunity threshold = 1 - 1/R0."
+        ),
+    },
+    {
+        "id": "biophysical_neuroscience_synapses",
+        "path": "science_vault/11_biophysical_neuroscience_synapses.md",
+        "text": (
+            "Authoritative Reference: Biophysical Neuroscience, Cable Theory & Synaptic Plasticity: "
+            "Goldman-Hodgkin-Katz potential V_m = (RT/F)*ln((P_K[K+]o + P_Na[Na+]o + P_Cl[Cl-]i)/(P_K[K+]i + P_Na[Na+]i + P_Cl[Cl-]o)) "
+            "at 310.15 K (RT/F = 26.73 mV). Passive Dendritic Cable Theory: length constant lambda = sqrt((R_m*d)/(4*R_i)), "
+            "membrane time constant tau_m = R_m*C_m, steady-state voltage attenuation V(x) = V0*exp(-x/lambda). "
+            "Leaky Integrate-and-Fire (LIF) firing rate f(I) = 1 / (t_ref + tau_m*ln((V_inf - V_reset)/(V_inf - V_th))). "
+            "Bi-exponential STDP (Bi & Poo 1998): pre-before-post (dt > 0) drives LTP (+A+*exp(-dt/tau+)); post-before-pre (dt < 0) drives LTD."
+        ),
+    },
+    {
+        "id": "control_robotics_aero_thermo_fluids",
+        "path": "science_vault/12_control_robotics_aero_thermo_fluids.md",
+        "text": (
+            "Authoritative Reference: Control Theory, Robotics, Thermodynamics, Fluids & Aerospace: "
+            "LTI feedback stability requires all closed-loop poles Re(s) < 0 (Routh-Hurwitz / Nyquist criterion). "
+            "Kalman filter optimal linear minimum-variance state estimator (predict P = FPF^T + Q, gain K = PH^T(HPH^T+R)^-1). "
+            "Carnot maximum heat-engine efficiency eta_C = 1 - T_cold/T_hot (strict Kelvin); Second Law forbids eta > eta_C. "
+            "Fluid mechanics: Reynolds Re = rho*v*L/mu (laminar pipe Re < 2300, turbulent Re > 4000); incompressible Bernoulli P + 0.5*rho*v^2 + rho*g*h = const. "
+            "Astrodynamics: Tsiolkovsky rocket equation dv = I_sp*g0*ln(m0/mf); vis-viva orbital speed v^2 = GM*(2/r - 1/a)."
+        ),
+    },
+    {
+        "id": "cryptography_distributed_systems_pqc",
+        "path": "science_vault/13_cryptography_distributed_systems_pqc.md",
+        "text": (
+            "Authoritative Reference: Cryptography, Post-Quantum Security & Distributed Consensus: "
+            "NIST Post-Quantum standards: ML-KEM (Module-LWE lattice KEM, FIPS 203), ML-DSA (FIPS 204), SLH-DSA (hash-based, FIPS 205). "
+            "Quantum speedups: Grover gives quadratic O(2^(n/2)) search (AES-256 retains 128-bit PQ security); Shor breaks RSA/ECC in polynomial time. "
+            "Distributed systems: FLP impossibility proves no deterministic async consensus survives even 1 crash fault; "
+            "Byzantine Fault Tolerance (PBFT/HotStuff) requires N >= 3f + 1 replicas for safety + liveness under partial synchrony."
+        ),
+    },
+    {
+        "id": "earth_climate_astrophysics_economics",
+        "path": "science_vault/14_earth_climate_astrophysics_economics.md",
+        "text": (
+            "Authoritative Reference: Planetary Physics, Astrophysics & Mechanism Design: "
+            "Planetary radiative equilibrium T_eq = (S*(1 - A)/(4*sigma_SB))^(1/4) with sigma_SB = 5.670374419e-8 W/(m^2*K^4); "
+            "CO2 logarithmic radiative forcing dF ~ 5.35 * ln(C / C0) W/m^2. "
+            "Astrophysics: Schwarzschild radius r_s = 2GM/c^2; Eddington luminosity L_Edd = 4*pi*G*M*m_p*c/sigma_T. "
+            "Mechanism design & decision theory: VCG auctions are dominant-strategy incentive compatible; "
+            "Kelly optimal log-growth fraction f* = (b*p - q)/b maximizes asymptotic wealth without ruin."
+        ),
+    },
 )
 
 

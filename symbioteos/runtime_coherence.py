@@ -6,7 +6,13 @@ import time
 from typing import Any
 
 from symbioteos.core.cognitive_epigenome import CognitiveEpigenome
+from symbioteos.core.longitudinal_bench_and_coverage import (
+    LongitudinalBenchmarkLedger,
+    audit_organ_coverage_and_dormancy,
+)
 from symbioteos.core.organ109_gauge_holonomy import Organ109GaugeHolonomyProbe
+from symbioteos.core.organ110_silicon_circuits_ee_lab import Organ110SiliconCircuitsEELab
+from symbioteos.core.organ111_clinical_physiology_neuro_lab import Organ111ClinicalPhysiologyNeuroLab
 from symbioteos.core.organ_registry import OrganRegistry
 from symbioteos.core.sparse_verifier_compute import SparseVerifierComputeTracker
 from symbioteos.core.speculative_bifurcation_radar import SpeculativeBifurcationRadar
@@ -29,6 +35,12 @@ class RuntimeCoherenceMixin:
         """Boot Zero-Trust OrganRegistry, Organ 109 Holonomy, SparseVerifierCompute, TopologicalImmuneMemory & CognitiveEpigenome (0.0 MB VRAM)."""
         if not hasattr(self, "organ109_holonomy"):
             self.organ109_holonomy = Organ109GaugeHolonomyProbe()
+        if not hasattr(self, "organ110_silicon"):
+            self.organ110_silicon = Organ110SiliconCircuitsEELab()
+        if not hasattr(self, "organ111_clinical_neuro"):
+            self.organ111_clinical_neuro = Organ111ClinicalPhysiologyNeuroLab()
+        if not hasattr(self, "longitudinal_bench"):
+            self.longitudinal_bench = LongitudinalBenchmarkLedger(MEMORY_DIR / "longitudinal_bench_ledger.json")
         if not hasattr(self, "sparse_compute"):
             self.sparse_compute = SparseVerifierComputeTracker()
         if not hasattr(self, "bifurcation_radar"):
@@ -100,6 +112,10 @@ class RuntimeCoherenceMixin:
             },
             "topological_immune": self.topological_immune.snapshot() if hasattr(self, "topological_immune") else {},
             "organ109_holonomy": self.organ109_holonomy.status_snapshot() if hasattr(self, "organ109_holonomy") else {},
+            "organ110_silicon": self.organ110_silicon.status_snapshot() if hasattr(self, "organ110_silicon") else {},
+            "organ111_clinical_neuro": self.organ111_clinical_neuro.status_snapshot() if hasattr(self, "organ111_clinical_neuro") else {},
+            "longitudinal_bench": self.longitudinal_bench.snapshot() if hasattr(self, "longitudinal_bench") else {},
+            "organ_coverage_audit": audit_organ_coverage_and_dormancy(reg),
             "cognitive_epigenome": {
                 "active_preset": getattr(getattr(self, "cognitive_epigenome", None), "active_preset", "homeostatic_balanced"),
                 "evolution_epoch": int(getattr(getattr(self, "cognitive_epigenome", None), "evolution_epoch", 0)),
@@ -122,6 +138,8 @@ class RuntimeCoherenceMixin:
                 receptors=getattr(self.organ103_bionet, "organ_names", None),
                 synergy=getattr(self.organ103_bionet, "synergy", None),
             )
+            if isinstance(res, dict) and hasattr(self, "organ_registry"):
+                res["coverage_audit"] = audit_organ_coverage_and_dormancy(self.organ_registry)
             self.last_ecosystem_topology = res
             return res
         except Exception as exc:

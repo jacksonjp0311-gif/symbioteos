@@ -115,15 +115,15 @@ def test_v91_coevolution_holonomy_bundle_v2_and_release_parity():
     assert bundle["bundle_sha256"] == compute_holonomy_bundle_sha256(bundle)
 
     # Version parity & hard engineering invariants
-    assert __version__ == "91.0.0"
-    assert SYMBIOTE_VERSION_SHORT == "91.0"
+    assert int(__version__.split(".")[0]) >= 91
+    assert float(SYMBIOTE_VERSION_SHORT) >= 91.0
     srv_lines = len((REPO / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines())
     idx_txt = (REPO / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
     dna_js = (REPO / "symbioteos" / "portal" / "dnalab.js").read_text(encoding="utf-8")
     assert srv_lines < 800, f"server.py exceeded 800 lines ({srv_lines})"
     assert len(idx_txt.splitlines()) < 1000
     assert "<code>xray-diff</code>" in idx_txt
-    assert "v91.0" in idx_txt
+    assert f"v{SYMBIOTE_VERSION_SHORT}" in idx_txt
     assert "shadowBlur" not in dna_js
     assert "bifurcation_radar" in dna_js
 

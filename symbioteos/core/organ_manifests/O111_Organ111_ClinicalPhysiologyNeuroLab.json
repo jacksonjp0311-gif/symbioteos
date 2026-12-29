@@ -1,0 +1,51 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "pk_pd",
+    "abg_cardiopulm",
+    "bayes_epi",
+    "neuro_biophysics"
+  ],
+  "class_name": "Organ111ClinicalPhysiologyNeuroLab",
+  "cluster": "bio",
+  "description": "Educational systems physiology, pharmacokinetics/PD, arterial blood gas, diagnostic Bayes/SEIR, and GHK/Cable-Theory/LIF/STDP neuro biophysics.",
+  "engine_attr": "organ111_clinical_neuro",
+  "id": 111,
+  "manifest_sha256": "fe40188eec49473f95bda96be9b7e14d717740be53bf6f5da592725f2d2b2b32",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ111_clinical_physiology_neuro_lab",
+  "optional": [
+    "Organ74_BioEngine",
+    "Organ88_NeuroLab",
+    "Organ106_GenomicsRNALab",
+    "Organ107_LivingOrganismLab"
+  ],
+  "organ": "Organ111_ClinicalPhysiologyNeuroLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "pharmacokinetic",
+    "half-life",
+    "clearance",
+    "blood gas",
+    "henderson-hasselbalch",
+    "anion gap",
+    "poiseuille",
+    "fick",
+    "ppv",
+    "seir",
+    "herd immunity",
+    "cable theory",
+    "goldman",
+    "ghk",
+    "stdp",
+    "lif",
+    "physiology",
+    "medicine",
+    "organ 111",
+    "organ111"
+  ],
+  "version": "84.0.0"
+}

@@ -1,0 +1,50 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "dc_nodal",
+    "rlc_ac",
+    "mosfet_cmos",
+    "roofline_silicon",
+    "comms_adc"
+  ],
+  "class_name": "Organ110SiliconCircuitsEELab",
+  "cluster": "physics",
+  "description": "Exact DC MNA circuits, AC RLC resonance, MOSFET/CMOS power and thermals, silicon Roofline/AMAT/Amdahl, Shannon-Hartley and ADC SQNR.",
+  "engine_attr": "organ110_silicon",
+  "id": 110,
+  "manifest_sha256": "10997991cf7c6a94501d5bd52e4609762c49c6fe6c61c6b37343a6592b2336ff",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ110_silicon_circuits_ee_lab",
+  "optional": [
+    "Organ82_PhysicsLab",
+    "Organ83_SignalsControl",
+    "Organ102_FormalProofKernel"
+  ],
+  "organ": "Organ110_SiliconCircuitsEELab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "circuit",
+    "nodal",
+    "kirchhoff",
+    "rlc",
+    "impedance",
+    "mosfet",
+    "cmos",
+    "transistor",
+    "roofline",
+    "amat",
+    "amdahl",
+    "shannon-hartley",
+    "adc",
+    "sqnr",
+    "silicon",
+    "chip",
+    "electrical",
+    "organ 110",
+    "organ110"
+  ],
+  "version": "84.0.0"
+}

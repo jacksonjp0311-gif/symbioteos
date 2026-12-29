@@ -454,21 +454,28 @@ class Organ63HardwareGovernor:
         logprobs_mode: str = "FAST_UNTHROTTLED",
         on_ac: bool | None = None,
         quality_score: float | None = None,
+        external_gpu_contended: bool | None = None,
     ) -> dict[str, Any]:
         pwr = read_power_status() if on_ac is None else {"on_ac": bool(on_ac)}
         is_ac = bool(pwr.get("on_ac", True))
         regime = _normalize_logprobs_regime(logprobs_mode)
         tok_val = max(0.0, float(tok_s))
         q_val = max(0.0, min(1.0, float(quality_score))) if quality_score is not None else None
+        if external_gpu_contended is None:
+            with self._lock:
+                is_contended = bool(self._contenders_cache)
+        else:
+            is_contended = bool(external_gpu_contended)
         with self._lock:
             self.turns_observed += 1
             hist = self._regime_toks[(is_ac, regime)]
             baseline = (sum(hist) / len(hist)) if len(hist) >= 3 else 0.0
-            if baseline >= 15.0 and tok_val > 0.0 and tok_val < baseline * self.toks_collapse_ratio:
-                self._low_toks_streak += 1
-            elif tok_val >= 5.0:
-                self._low_toks_streak = 0
-                hist.append(tok_val)
+            if not is_contended:
+                if baseline >= 15.0 and tok_val > 0.0 and tok_val < baseline * self.toks_collapse_ratio:
+                    self._low_toks_streak += 1
+                elif tok_val >= 5.0:
+                    self._low_toks_streak = 0
+                    hist.append(tok_val)
             if q_val is not None:
                 if is_ac:
                     self._ac_quality.append(q_val)
@@ -483,6 +490,7 @@ class Organ63HardwareGovernor:
                 "latency_ms": round(float(latency_ms), 1),
                 "logprobs_mode": str(logprobs_mode),
                 "quality_score": round(q_val, 4) if q_val is not None else None,
+                "contended": is_contended,
             })
         return self.sample(force_plan=False)
 

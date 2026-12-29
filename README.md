@@ -1,17 +1,17 @@
 <div align="center">
 
-<img src="docs/assets/symbioteos_v76_hero.jpg" alt="SymbioteOS v91.0 Gauge-Geometric Living Genome & Tri-Species Cognitive Organism" width="100%" style="border-radius: 14px;" />
+<img src="docs/assets/symbioteos_v76_hero.jpg" alt="SymbioteOS v92.0 111-Organ Gauge-Geometric Living Genome & Tri-Species Cognitive Organism" width="100%" style="border-radius: 14px;" />
 
-# SymbioteOS v91.0
+# SymbioteOS v92.0
 
-### The 109-Organ Gauge-Geometric Living Genome, Alienware DNA Lab & Tri-Species Cognitive OS
-**A local, formally verified Glass-Box cognitive operating system unifying heterogeneous consumer silicon (`GPU + CPU + NPU`), `DFlash-2` Block-Diffusion Co-Speculation (`K* = 3`, `p_min = 0.00`, `p_split = 0.00`, `F16 KV`, `--cache-reuse 256`, non-evicting Slot-0 keepalive: `72.65 tok/s` geodesics / `84.2 tok/s` math at `Slot-1 cos = 1.000000`), a Two-Axis `1 - alpha / F_inv` Bifurcation Radar (`AUROC = 1.0000` geodesic vs branching, cutting the `12.78%` white-box logprobs tax), Closed Critic-Governor Feedback Loop, Read-Only Hop-0 Speculative Organ Pre-Dispatch & Zero-Waste Bypass, `Organ 109` Gauge Holonomy & Hopfield-Ninio Proofreading, Submodular Max-Coverage Hybrid RAG (`Organ 65`) & Episodic Recall (`Organ 53`), an interactive Alienware DNA Lab with a 10-Gate Z3 `.escherdiff` Sleep Patch Auditor & open SHA-256 Holonomy Bundle v2 bridge to `CORTEX v83.0`, Active Topological Immunology (`64D` antibody memory sheaf), a Real Cognitive Epigenome (`44` SHA-256 Zero-Trust `OrganRegistry` manifests), frontier RNA pseudoknot & molecular evolution biophysics (`Organ 74/106/107`), `Organ 108` live Simplicial Betti/Hodge self-topology (`beta_0 = 1`, `0` orphans), and Photonic Apex 8K (`u + v`) at `0.0 MB` extra Python GPU VRAM.**
+### The 111-Organ Gauge-Geometric, Silicon/EE & Clinical Neuro Living Genome, Alienware DNA Lab & Tri-Species Cognitive OS
+**A local, formally verified Glass-Box cognitive operating system unifying heterogeneous consumer silicon (`GPU + CPU + NPU`), `DFlash-2` Block-Diffusion Co-Speculation (`K* = 3`, `p_min = 0.00`, `p_split = 0.00`, `F16 KV`, `--cache-reuse 256`, non-evicting Slot-0 keepalive: `72.65 tok/s` geodesics / `84.2 tok/s` math at `Slot-1 cos = 1.000000`), a Two-Axis `1 - alpha / F_inv` Bifurcation Radar (`AUROC = 1.0000`, cutting the `12.78%` white-box logprobs tax), Closed Critic-Governor Loop with Contention-Immune Baselines & Adaptive Domain Law 38 Hysteresis, Read-Only Hop-0 Pre-Dispatch, `Organ 109` Gauge Holonomy, `Organ 110` Silicon Architecture / Circuits / EE Lab, `Organ 111` Clinical Physiology / Pharmacology / Biophysical Neuro Lab, `14` Authoritative Zero-VRAM Science Vault Curricula, Longitudinal Regression Benchmark Ledger & 111-Organ Coverage Auditor, Periodic Full-Attention Rank-4 10-Gate Z3 `.escherdiff` Sleep Bridge (`Slot-1 cos >= 0.999`, `0` DeltaNet/MoE hits) to `CORTEX v83.1`, Active Topological Immunology (`64D`), a Real Cognitive Epigenome (`46` SHA-256 Zero-Trust `OrganRegistry` manifests), `Organ 108` Simplicial Betti/Hodge self-topology (`beta_0 = 1`, `0` orphans), and Photonic Apex 8K (`u + v`) at `0.0 MB` extra Python GPU VRAM.**
 
-[![Version](https://img.shields.io/badge/SymbioteOS-v91.0.0-00f5c4?style=for-the-badge&labelColor=0b1322)](pyproject.toml)
-[![Organs](https://img.shields.io/badge/Verified_Organs-109_Deterministic-38bdf8?style=for-the-badge&labelColor=0b1322)](symbioteos/core/)
+[![Version](https://img.shields.io/badge/SymbioteOS-v92.0.0-00f5c4?style=for-the-badge&labelColor=0b1322)](pyproject.toml)
+[![Organs](https://img.shields.io/badge/Verified_Organs-111_Deterministic-38bdf8?style=for-the-badge&labelColor=0b1322)](symbioteos/core/)
 [![Z3 Proofs](https://img.shields.io/badge/Z3_10--Gate_Fortress-PROVEN_UNSAT-10b981?style=for-the-badge&labelColor=0b1322)](symbioteos/core/organ102_formal_proof_kernel.py)
 [![OVIP Bundles](https://img.shields.io/badge/OVIP_Bundles-37%2F37_(135_Replays)-a78bfa?style=for-the-badge&labelColor=0b1322)](receipts/)
-[![CPU Tests](https://img.shields.io/badge/CPU_Tests-418_Passing-00ff9d?style=for-the-badge&labelColor=0b1322)](tests/)
+[![CPU Tests](https://img.shields.io/badge/CPU_Tests-423_Passing-00ff9d?style=for-the-badge&labelColor=0b1322)](tests/)
 [![Security Gate](https://img.shields.io/badge/Security_Gate-0_Findings-fbbf24?style=for-the-badge&labelColor=0b1322)](scripts/security_release_gate.py)
 [![License](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge&labelColor=0b1322)](LICENSE)
 
@@ -82,12 +82,13 @@ Most modern AI stacks scale a single stateless cloud Transformer, bolt on ad-hoc
 
 ---
 
-## Verified v91.0 Breakthroughs & Live Telemetry
+## Verified v92.0 Breakthroughs & Live Telemetry
 
-Every result below is verified by automated CPU tests (`418 passed, 16 subtests passed`), SHA-256 receipts, Z3 SMT proofs, live browser QA (`0` console errors), and live bare-metal Z13 runs (`2,576+` verified Merkle DAG hops):
+Every result below is verified by automated CPU tests (`423 passed, 16 subtests passed`), SHA-256 receipts, Z3 SMT proofs, live browser QA (`0` console errors), and live bare-metal Z13 runs (`2,576+` verified Merkle DAG hops):
 
 | Capability & Version | Mechanism & Code | Verified Bare-Metal Evidence |
 | :--- | :--- | :--- |
+| **Organ 110 (Silicon/EE/Circuits), Organ 111 (Clinical Physiology/Med/Neuro), Periodic Full-Attention Rank-4 Z3 Sleep & Self-Optimizing Coherence (`v92.0`)** | [`organ110_silicon_circuits_ee_lab.py`](symbioteos/core/organ110_silicon_circuits_ee_lab.py), [`organ111_clinical_physiology_neuro_lab.py`](symbioteos/core/organ111_clinical_physiology_neuro_lab.py), [`longitudinal_bench_and_coverage.py`](symbioteos/core/longitudinal_bench_and_coverage.py), [`science_vault_seed.py`](symbioteos/core/science_vault_seed.py), [`turn_blackboard.py`](symbioteos/core/turn_blackboard.py), [`organ68_routing_meta_observer.py`](symbioteos/core/organ68_routing_meta_observer.py) | Exact DC MNA KCL/KVL circuits, AC RLC resonance, MOSFET/CMOS power & thermals, Silicon Roofline/AMAT/Amdahl, Shannon-Hartley/ADC SQNR (`Organ 110`); educational 1-comp PK/PD, Henderson-Hasselbalch ABG/Poiseuille/Fick, diagnostic Bayes/SEIR, GHK/Cable-Theory/LIF/STDP neuro (`Organ 111`); `14` authoritative Science Vault curricula; `46/46` SHA-256 manifests (`beta_0 = 1`, `0` orphans); Periodic Full-Attention `attn_q + attn_output` Rank-4 Z3 lock (`Slot-1 cos >= 0.999`, `DFlash-2 alpha >= -0.03`, `0` DeltaNet/MoE hits); Longitudinal SHA-256 Regression Ledger + 111-Organ Coverage Auditor; relevance-gated cross-turn blackboard, contention-immune `Organ 63` baselines & adaptive domain Law 38 hysteresis |
 | **Two-Axis `1 - alpha / F_inv` Bifurcation Radar, Closed Critic-Governor Loop & Read-Only Hop-0 Pre-Dispatch (`v90.0 - v91.0`)** | [`speculative_bifurcation_radar.py`](symbioteos/core/speculative_bifurcation_radar.py), [`organ63_hardware_governor.py`](symbioteos/core/organ63_hardware_governor.py), [`qwen4_client.py`](symbioteos/qwen4_client.py), [`chat_orchestrator.py`](symbioteos/chat_orchestrator.py), [`dnalab.js`](symbioteos/portal/dnalab.js) | Paper XXV Sparse-MoE Zero-Prune & Anti-Tree-Split tuning (`--spec-draft-p-min 0.00 --spec-draft-p-split 0.00`, `Slot-1 cos = 1.000000`), Two-Axis `1 - alpha / F_inv` Bifurcation Radar (zero-logprobs `AUROC = 1.0000` geodesic vs branching + cutting the `12.78%` logprobs decode tax on Hop-0 verified turns + catching `FLAT_CONFIDENT_TRAP` errors via Axis 2 `F_inv`), Closed `Critic (O66-O68) <-> Governor (O63)` loop with `BATTERY_ECO` concise pacing, Read-Only `READONLY_REFLEX_ORGANS` Hop-0 pre-dispatch triggering zero-waste `HOP0_SPARSE_BYPASS`, Co-Evolution Bundle v2, and all 5 self-manifest precision fixes (`O109`, `Law 29 WireGuard != VPN`, `k=8 MoE`, `F16 KV`, `Mamba-370M 50K`) |
 | **DFlash-2 Co-Speculative Engine, Zero-Eviction KV & Sparse Verifier Compute (`v89.0`)** | [`qwen4_client.py`](symbioteos/qwen4_client.py), [`runtime_paths.py`](symbioteos/runtime_paths.py), [`sparse_verifier_compute.py`](symbioteos/core/sparse_verifier_compute.py), [`chat_orchestrator.py`](symbioteos/chat_orchestrator.py), [`dnalab.js`](symbioteos/portal/dnalab.js) | Native Apache-2.0 `DFlash-2 Q8_0` parallel block-diffusion drafting at Zipfian-MoE equilibrium **`K* = 3`** (`-ctk f16 -ctv f16 -ub 512 --cache-reuse 256 --override-kv qwen4exp.attention.indexer.top_k=int:256`, **`72.45 tok/s`** 6-workload mean / **`84.2 tok/s`** math = **`1.585x`**, exact **`Slot-1 2048-d cos = 1.000000`**), non-evicting `/health + /slots` keepalive (`0` Slot-0 evictions, live **`85.6% - 99.88%`** KV cache hits, **`920.4 tok/s`** cold prefill, **`75.7 tok/s`** verified Organ 16 synthesis), Hopfield-gated zero-waste thinking bypass, Deep Verifier-Guided Best-of-3 Oracle with seamless `<organ_call>` fallthrough, and automatic low-alpha span logging into `/api/cortex/holonomy_bundle` |
 | **Organ 109 Gauge Holonomy, Submodular Max-Coverage & 10-Gate Z3 Sleep Bridge (`v88.0`)** | [`organ109_gauge_holonomy.py`](symbioteos/core/organ109_gauge_holonomy.py), [`organ65_hybrid_rag_whisper.py`](symbioteos/core/organ65_hybrid_rag_whisper.py), [`organ53_episodic_calibration.py`](symbioteos/core/organ53_episodic_calibration.py), [`organ104_cybernetic_spine.py`](symbioteos/core/organ104_cybernetic_spine.py), [`dna_lab_routes.py`](symbioteos/dna_lab_routes.py) | `44/44` SHA-256 Zero-Trust `OrganRegistry` manifests (`38/38` `READONLY_REFLEX_ORGANS` parity, `Organ 108` `beta_0 = 1`), zero-logit inverse-bijection holonomy (`F_inv`) + live Tri-Species `SO(64)` parallel-transport loop curvature, Hopfield-Ninio stage allocation (`n*`), greedy `(1 - 1/e)` Submodular Facility-Location Max-Coverage in RAG & Episodic recall, Band-Gated Epistemic Actuation, and strictly zero-cross-import open sleep bridge (`GET /api/cortex/holonomy_bundle` + CSRF `POST /api/dna/sleep/audit_patch` with 10-Gate Z3 `formal_proof_sha256` & Human Sovereignty Lock) |
@@ -106,7 +107,7 @@ Every result below is verified by automated CPU tests (`418 passed, 16 subtests 
 
 ---
 
-## Core Architecture Map (Organs 1 through 109)
+## Core Architecture Map (Organs 1 through 111)
 
 | Layer | Key Modules | Role |
 | :--- | :--- | :--- |
@@ -125,7 +126,7 @@ SymbioteOS treats every prompt, organ payload, reflex cascade, and consolidation
 - **10-Gate Z3 Sleep Fortress ([`organ102_formal_proof_kernel.py`](symbioteos/core/organ102_formal_proof_kernel.py)):** Formally proves all 10 zero-trust consolidation invariants (`PROVEN_UNSAT`), including single-night flip cap (`<= 2.5%`), Pythagorean drift coherence (`kappa_T <= 2.2`), rolling 20-night cumulative L2 drift bound, Merkle provenance binding, replay distribution coverage, and explicit Human Sovereignty Lock.
 - **Strict Read-Only Reflex Whitelist (`READONLY_REFLEX_ORGANS`):** Autonomous cross-organ reflexes, Hodge tie-breakers, and Organ 105 crystallized motifs can **never** invoke write, self-patch, media, or sleep organs.
 - **4-Layer Python Sandbox (`Organ 16`):** Static AST whitelist + restricted stdlib proxy + unconditional `sys.addaudithook` + timeout isolation (`15/15` escape vectors blocked).
-- **Portal & Supply-Chain Lockdown:** Local CSRF session token (`X-Symbiote-Token`), strict CSP (`object-src 'none'`, `base-uri 'none'`), DOM XSS filtering, safe tensor loading (`weights_only=True`), and `scripts/security_release_gate.py` scanning **`478` files + `37/37` OVIP bundles (`135/135` replays) with `0` findings**.
+- **Portal & Supply-Chain Lockdown:** Local CSRF session token (`X-Symbiote-Token`), strict CSP (`object-src 'none'`, `base-uri 'none'`), DOM XSS filtering, safe tensor loading (`weights_only=True`), and `scripts/security_release_gate.py` scanning **`484` files + `37/37` OVIP bundles (`135/135` replays) with `0` findings**.
 - **Strict Repository Separation:** Zero `cortex_lab` imports in `symbioteos/`; `Organ 92` exports verified traces strictly as `proposal_only: True` (`weights_mutated: False`).
 
 ---
@@ -142,7 +143,7 @@ pip install -e ".[dev]"
 # Verify portable OVIP proof bundles & deterministic sandboxed replays
 python -m symbioteos.cli verify-proof receipts/paper57_v50_polymath_discovery_engine.symproof.json
 
-# Run full security release gate (478 files + 37/37 OVIP bundles + 135/135 replays)
+# Run full security release gate (484 files + 37/37 OVIP bundles + 135/135 replays)
 python scripts/security_release_gate.py
 
 # Run CPU verification suite (set HIP/CUDA/ROCR_VISIBLE_DEVICES=-1 on Windows ROCm)

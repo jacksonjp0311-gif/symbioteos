@@ -1192,6 +1192,14 @@ class OrganDispatcherMixin:
             rcpt = self.organ108_infogame.execute(body)
             self._record_dag_hop("Organ108_InfoGameTopologyLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="MATH")
             return rcpt
+        if low in ("organ110", "organ110_siliconcircuitseelab", "silicon", "circuits", "ee_lab", "roofline", "mosfet", "rlc"):
+            rcpt = self.organ110_silicon.execute(body)
+            self._record_dag_hop("Organ110_SiliconCircuitsEELab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="PHYSICS")
+            return rcpt
+        if low in ("organ111", "organ111_clinicalphysiologyneurolab", "clinical_physiology", "pk_pd", "abg", "neuro_biophysics"):
+            rcpt = self.organ111_clinical_neuro.execute(body)
+            self._record_dag_hop("Organ111_ClinicalPhysiologyNeuroLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="BIO")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1771,6 +1779,8 @@ class OrganDispatcherMixin:
             "O107=Organ107_LivingOrganismLab (Gillespie SSA stochastic gene circuits + Turing Gray-Scott morphogenesis dispersion/2D PDE + Eigen error threshold + Moran/Kimura fixation + Price Equation + Kleiber 3/4 scaling + SVG, 0 MB VRAM), "
             "O108=Organ108_InfoGameTopologyLab (Blahut-Arimoto exact channel capacity & Landauer work + exact 2-player Nash equilibrium + Shapley coalition attribution + Simplicial Hodge decomposition & Betti numbers, 0 MB VRAM), "
             "O109=Organ109_GaugeHolonomyProbe (Zero-logit inverse-bijection holonomy F_inv + Tri-Species SO(64) parallel-transport loop curvature + Hopfield-Ninio kinetic proofreading stage allocator n* + Two-Axis 1-alpha/F_inv Bifurcation Radar + proposal-only CORTEX holonomy bundle exporter, 0 MB VRAM), "
+            "O110=Organ110_SiliconCircuitsEELab (Exact DC MNA circuits + AC RLC resonance + MOSFET/CMOS power & junction thermals + silicon Roofline/AMAT/Amdahl + Shannon-Hartley & ADC SQNR, 0 MB VRAM), "
+            "O111=Organ111_ClinicalPhysiologyNeuroLab (Educational systems physiology + 1-comp PK/PD + Henderson-Hasselbalch ABG/Poiseuille/Fick + diagnostic Bayes/SEIR + GHK/Cable-Theory/LIF/STDP neuro biophysics, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

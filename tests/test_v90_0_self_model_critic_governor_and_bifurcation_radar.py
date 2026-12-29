@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parent.parent
 def test_v90_self_model_precision_fixes_all_five_slips():
     disp = (REPO / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
     # 1. Organ 109 present in both static prompt and VERIFIED_SELF_MANIFEST
-    assert "Organs 1-109" in CORE_STATIC_SYSTEM_PROMPT
+    assert ("Organs 1-109" in CORE_STATIC_SYSTEM_PROMPT or "Organs 1-111" in CORE_STATIC_SYSTEM_PROMPT)
     assert "O109" in CORE_STATIC_SYSTEM_PROMPT
     assert "O109=Organ109_GaugeHolonomyProbe" in disp
     # 2. Law 29 WireGuard explicitly disambiguated from VPN

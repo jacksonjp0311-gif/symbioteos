@@ -276,15 +276,26 @@ class TypedTurnBlackboard:
         max_slots: int = 3,
         max_turn_age: int = 6,
         max_chars: int = 760,
+        user_message: str = "",
     ) -> str:
         """
         Compact cross-turn provenance ledger of recent verified organ receipts from prior turns.
-        Eliminates cross-turn receipt amnesia and false confessions when the user asks
-        where a recently reported metric (e.g. RDKit QED, lattice APF, Z3 proof) came from.
+        v92.0 Relevance-Gated: prevents echoing stale prior-turn physics receipts (e.g. optical
+        cavity numbers) into unrelated philosophical or architecture turns unless the user asks
+        about provenance/prior turns OR shares domain tokens with that slot.
         """
         if not self.session_slots:
             return ""
         cur_tid = int(self.active_turn_id)
+        msg_low = str(user_message or "").strip().lower()
+        provenance_ask = any(
+            k in msg_low
+            for k in (
+                "where did", "how did you get", "previous", "prior turn", "last turn",
+                "receipt", "provenance", "fabricat", "hallucinat", "verify", "audit", "source",
+            )
+        )
+        msg_tokens = {w for w in msg_low.replace("-", " ").replace("/", " ").split() if len(w) >= 4}
         candidates: list[BlackboardSlot] = []
         for kind, slot in self.session_slots.items():
             if kind in self.turn_slots and slot.turn_id == cur_tid:
@@ -292,6 +303,10 @@ class TypedTurnBlackboard:
             age = (cur_tid - int(slot.turn_id)) if cur_tid > 0 else 0
             if cur_tid > 0 and (age <= 0 or age > int(max_turn_age)):
                 continue
+            if msg_low and (not provenance_ask):
+                slot_blob = f"{slot.slot_kind} {slot.organ} {json.dumps(slot.fields, default=str)}".lower()
+                if not any(tok in slot_blob for tok in msg_tokens):
+                    continue
             candidates.append(slot)
         if not candidates:
             return ""

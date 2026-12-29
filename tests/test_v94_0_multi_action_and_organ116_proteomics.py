@@ -291,7 +291,9 @@ def test_v94_1_smooth_alienware_streaming_and_exact_nl_param_extraction(tmp_path
     assert ".stream-caret" not in css
     assert "padding-left: 10px;" not in css.split(".high-entropy-pulse .msg-body")[1][:180] if ".high-entropy-pulse .msg-body" in css else True
     assert "@keyframes alienInkMaterialize" in css
-    assert "@keyframes alienWaveGlide" in css
+    assert ".msg.assistant.streaming .receipt-bar" in css
+    assert ".msg-body::after" not in css
+    assert "padding: 18px 18px 58px;" in css
     assert "\u2014" not in app_js and "\u2013" not in app_js
     assert "\u2014" not in css and "\u2013" not in css
 
@@ -342,3 +344,12 @@ def test_v94_1_smooth_alienware_streaming_and_exact_nl_param_extraction(tmp_path
     assert r116["result"]["results"][0]["action"] == "foldseek_search"
     assert r116["result"]["results"][1]["action"] == "foldseek_search"
     assert r116["exact_value"].startswith("Foldseek ")
+
+    # 5. Atomic Track Isolation & sequence alias: bad inputs NEVER omit exact_value/summary or crash with KeyError
+    r116_alias = o116.execute({"action": "foldseek_search", "sequence": "TTCCPSIVARSNFNVCRLPGTPEAICATYTGCIIIPGATCPGDYAN", "database": "both"})
+    assert r116_alias["ok"] is True and r116_alias["result"]["tasks_run"] == 2
+    r114_err = o114.execute({"action": "thermo_cycles", "t_hot_k": 200.0, "t_cold_k": 400.0})
+    assert r114_err["ok"] is False and r114_err["verifier_status"] == "EXEC_FAIL"
+    assert "exact_value" in r114_err and "summary" in r114_err and r114_err["exact_value"]
+    orch_src = (REPO / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    assert 'dyn_res["exact_value"]' not in orch_src and 'dyn_res["summary"]' not in orch_src

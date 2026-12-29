@@ -789,7 +789,7 @@ def run_external_foldseek_search(
                 f"set -e; mkdir -p '{wsl_tmp}'; trap \"rm -rf '{wsl_tmp}'\" EXIT; "
                 f"'{fs_bin}' easy-search '{_to_wsl_path(q_file)}' '{_to_wsl_path(db_base)}' "
                 f"'{_to_wsl_path(out_tsv)}' '{wsl_tmp}' --format-output '{fmt}' "
-                f"--max-seqs {max(1, int(max_hits))} --threads 4{prost_flag}"
+                f"--max-seqs {max(1000, int(max_hits))} --threads 8{prost_flag}"
             )
             cmd = ["wsl.exe", "-d", distro, "-u", "root", "--", "bash", "-lc", sh_cmd]
         elif mode == "DOCKER":
@@ -800,7 +800,7 @@ def run_external_foldseek_search(
                 "-v", f"{str(tmp_p.resolve())}:/work",
                 img, "easy-search",
                 f"/work/{q_file.name}", f"/db/{db_key}/{db_key}", "/work/hits.tsv", "/work/tmp",
-                "--format-output", fmt, "--max-seqs", str(max(1, int(max_hits))), "--threads", "4",
+                "--format-output", fmt, "--max-seqs", str(max(1000, int(max_hits))), "--threads", "8",
             ]
             if query_fasta_seq and st.get("prostt5_available"):
                 cmd.extend(["--prostt5-model", "/db/prostt5"])
@@ -808,7 +808,7 @@ def run_external_foldseek_search(
             cmd = [
                 st["runner_path"], "easy-search",
                 str(q_file), str(db_base), str(out_tsv), str(scratch_dir),
-                "--format-output", fmt, "--max-seqs", str(max(1, int(max_hits))), "--threads", "4",
+                "--format-output", fmt, "--max-seqs", str(max(1000, int(max_hits))), "--threads", "8",
             ]
             if query_fasta_seq and st.get("prostt5_available"):
                 cmd.extend(["--prostt5-model", str(db_root / "prostt5")])
@@ -1015,11 +1015,41 @@ class Organ116StructuralProteomicsFoldLab:
                 )
                 exact_val = f"Pocket beta_1={data['betti_1_cavities']} | Fiedler={data['fiedler_rigidity_lambda2']} | edges={data['contact_edges']} | cavity={data['cavity_or_channel_detected']}"
             elif act in ("foldseek_search", "search"):
+                q_seq = (
+                    req.get("query_fasta_seq")
+                    or req.get("sequence")
+                    or req.get("fasta")
+                    or req.get("fasta_seq")
+                    or req.get("aa_sequence")
+                    or req.get("protein_sequence")
+                    or req.get("peptide")
+                )
+                if not q_seq and isinstance(req.get("query"), str):
+                    m_q = re.search(r"\b([ACDEFGHIKLMNPQRSTVWY]{15,})\b", str(req["query"]).upper())
+                    if m_q and (set(m_q.group(1)) - set("ACGTU")):
+                        q_seq = m_q.group(1)
+                if not q_seq and not req.get("query_pdb_text") and not req.get("query_path") and src_ctx:
+                    m_c = re.search(r"\b([ACDEFGHIKLMNPQRSTVWY]{20,})\b", src_ctx)
+                    if m_c and (set(m_c.group(1)) - set("ACGTU")):
+                        q_seq = m_c.group(1)
+                db_req = req.get("databases") or req.get("database", "pdb")
+                if isinstance(db_req, list) and len(db_req) >= 2:
+                    sub_tasks = [
+                        {"action": "foldseek_search", "query_fasta_seq": q_seq, "query_pdb_text": req.get("query_pdb_text"), "query_path": req.get("query_path"), "database": str(d), "max_hits": int(req.get("max_hits", 5))}
+                        for d in db_req[:3]
+                    ]
+                    return self.execute({"action": "batch", "tasks": sub_tasks}, context_text=src_ctx)
+                if isinstance(db_req, str) and db_req.strip().lower() in ("both", "all", "pdb+swissprot", "pdb,swissprot"):
+                    sub_tasks = [
+                        {"action": "foldseek_search", "query_fasta_seq": q_seq, "query_pdb_text": req.get("query_pdb_text"), "query_path": req.get("query_path"), "database": "pdb", "max_hits": int(req.get("max_hits", 5))},
+                        {"action": "foldseek_search", "query_fasta_seq": q_seq, "query_pdb_text": req.get("query_pdb_text"), "query_path": req.get("query_path"), "database": "swissprot", "max_hits": int(req.get("max_hits", 5))},
+                    ]
+                    return self.execute({"action": "batch", "tasks": sub_tasks}, context_text=src_ctx)
                 data = run_external_foldseek_search(
                     query_pdb_text=req.get("query_pdb_text"),
-                    query_fasta_seq=req.get("query_fasta_seq"),
+                    query_fasta_seq=q_seq,
                     query_path=req.get("query_path"),
-                    database=str(req.get("database", "pdb")),
+                    database=str(db_req or "pdb"),
                     max_hits=int(req.get("max_hits", 10)),
                     db_dir=req.get("db_dir") or self.db_dir,
                 )
@@ -1049,11 +1079,14 @@ class Organ116StructuralProteomicsFoldLab:
             self.last_sha16 = res["proof_sha16"]
             return res
         except Exception as exc:
+            err_msg = f"{type(exc).__name__}: {exc}"
             return _seal({
                 "ok": False,
                 "organ": "Organ116_StructuralProteomicsFoldLab",
-                "verifier_status": "ERROR",
-                "error": f"{type(exc).__name__}: {exc}",
+                "verifier_status": "EXEC_FAIL",
+                "exact_value": f"EXEC_FAIL({err_msg})",
+                "summary": f"Organ 116 Structural Proteomics Lab error: {err_msg}",
+                "error": err_msg,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             })
 

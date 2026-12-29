@@ -617,10 +617,12 @@ class ChatOrchestratorMixin:
         ).hexdigest()[:16]
 
         if organ_res is not None:
-            self._record_dag_hop(organ_res["organ"], user_message[:72], f"{organ_res['verifier_status']}:{organ_res['exact_value']}", kind="ORGAN")
-            if organ_res["verifier_status"] == "EXACT_VERIFIED":
-                self.sleep_harvest.append({"organ": organ_res["organ"], "result": organ_res["exact_value"], "sha": turn_hash[:12]})
-                self.record_calibration_outcome(verdict.p_correct, 1, sense["qwen55b"]["organ_coverage"], sense["cross_state"], f"Chat:{organ_res['organ']}")
+            _org_ev = str(organ_res.get("exact_value", "") or "")
+            _org_vs = str(organ_res.get("verifier_status", "EXEC_FAIL"))
+            self._record_dag_hop(organ_res.get("organ", "UnknownOrgan"), user_message[:72], f"{_org_vs}:{_org_ev}", kind="ORGAN")
+            if _org_vs == "EXACT_VERIFIED":
+                self.sleep_harvest.append({"organ": organ_res.get("organ", "UnknownOrgan"), "result": _org_ev, "sha": turn_hash[:12]})
+                self.record_calibration_outcome(verdict.p_correct, 1, sense["qwen55b"]["organ_coverage"], sense["cross_state"], f"Chat:{organ_res.get('organ', 'UnknownOrgan')}")
         else:
             self._record_dag_hop(
                 "Organ18_TurnAudit",
@@ -1076,11 +1078,11 @@ class ChatOrchestratorMixin:
                 self.turn_blackboard.ingest_organ_result(organ_res, hop=0, cytokines=hop0_cytokines)
             yield ("organ_result", {
                 "hop": 0,
-                "organ": organ_res["organ"],
+                "organ": organ_res.get("organ", "UnknownOrgan"),
                 "epistemic_badge": epistemic_badge,
-                "verifier_status": organ_res["verifier_status"],
-                "exact_value": organ_res["exact_value"],
-                "summary": organ_res["summary"],
+                "verifier_status": organ_res.get("verifier_status", "EXEC_FAIL"),
+                "exact_value": str(organ_res.get("exact_value", "") or ""),
+                "summary": str(organ_res.get("summary") or organ_res.get("error") or ""),
                 "visual": organ_res.get("visual"),
                 "imagine_asset": organ_res.get("imagine_asset"),
                 "calibration_stats": self.get_calibration_stats(),
@@ -1113,11 +1115,11 @@ class ChatOrchestratorMixin:
                         hop0_reflex_receipts.append(_child)
                         yield ("organ_result", {
                             "hop": 0,
-                            "organ": _child["organ"],
+                            "organ": _child.get("organ", "UnknownOrgan"),
                             "epistemic_badge": "VERIFIED",
-                            "verifier_status": _child["verifier_status"],
-                            "exact_value": _child["exact_value"],
-                            "summary": _child["summary"],
+                            "verifier_status": _child.get("verifier_status", "EXEC_FAIL"),
+                            "exact_value": str(_child.get("exact_value", "") or ""),
+                            "summary": str(_child.get("summary") or _child.get("error") or ""),
                             "autonomic_reflex": True,
                             "reflex_src": _arc_pub["src_organ"],
                             "reflex_cytokine": _arc_pub["cytokine"],
@@ -1278,11 +1280,11 @@ class ChatOrchestratorMixin:
                         compute_mode = "Hop-0 Verified Fast-Path"
                     yield ("organ_result", {
                         "hop": 0,
-                        "organ": organ_res["organ"],
+                        "organ": organ_res.get("organ", "UnknownOrgan"),
                         "epistemic_badge": "VERIFIED",
-                        "verifier_status": organ_res["verifier_status"],
-                        "exact_value": organ_res["exact_value"],
-                        "summary": organ_res["summary"],
+                        "verifier_status": organ_res.get("verifier_status", "EXEC_FAIL"),
+                        "exact_value": str(organ_res.get("exact_value", "") or ""),
+                        "summary": str(organ_res.get("summary") or organ_res.get("error") or ""),
                         "visual": organ_res.get("visual"),
                         "audio": organ_res.get("audio"),
                         "cad": organ_res.get("cad"),
@@ -2190,10 +2192,17 @@ class ChatOrchestratorMixin:
                 dyn_res, was_healed, repair_hint = SelfHealingOrganReflexion.dispatch_with_self_heal(
                     self._dispatch_native_organ_call, org_name, org_payload
                 )
+            # Atomic Track Isolation: normalize any organ error receipt so missing keys can NEVER crash the SSE stream
+            if isinstance(dyn_res, dict):
+                if str(dyn_res.get("verifier_status", "")).upper() == "ERROR":
+                    dyn_res["verifier_status"] = "EXEC_FAIL"
+                dyn_res.setdefault("organ", org_name)
+                dyn_res.setdefault("exact_value", str(dyn_res.get("error") or ""))
+                dyn_res.setdefault("summary", str(dyn_res.get("error") or dyn_res.get("exact_value") or f"{org_name} failed"))
             if mti_interrupt_info is not None:
                 mti_repaired = bool(was_healed)
-                if dyn_res["verifier_status"] == "EXEC_FAIL":
-                    rep_msgs = build_mti_repair_messages(user_message, org_payload, dyn_res["summary"])
+                if dyn_res.get("verifier_status") == "EXEC_FAIL":
+                    rep_msgs = build_mti_repair_messages(user_message, org_payload, str(dyn_res.get("summary") or ""))
                     rep_parts: list[str] = []
                     rep_t0 = time.perf_counter()
                     for r_kind, r_piece in self.qwen4.stream_chat(
@@ -2287,11 +2296,11 @@ class ChatOrchestratorMixin:
             )
             yield ("organ_result", {
                 "hop": hop_i + 1,
-                "organ": dyn_res["organ"],
+                "organ": dyn_res.get("organ", org_name),
                 "epistemic_badge": new_badge,
-                "verifier_status": dyn_res["verifier_status"],
-                "exact_value": dyn_res["exact_value"],
-                "summary": dyn_res["summary"],
+                "verifier_status": dyn_res.get("verifier_status", "EXEC_FAIL"),
+                "exact_value": str(dyn_res.get("exact_value", "") or ""),
+                "summary": str(dyn_res.get("summary") or dyn_res.get("error") or ""),
                 "auto_healed": was_healed,
                 "venn_abers": va_post,
                 "p_correct": va_post["calibrated_p"] if va_post else None,
@@ -2310,8 +2319,8 @@ class ChatOrchestratorMixin:
                 "sleep_harvest_count": len(self.sleep_harvest),
                 "sleep_harvest": self.sleep_harvest[-20:],
             })
-            if dyn_res["verifier_status"] == "UNSAT":
-                self.org18.blind_spot_buffer.record(dyn_res["organ"], user_message, dyn_res["summary"])
+            if dyn_res.get("verifier_status") == "UNSAT":
+                self.org18.blind_spot_buffer.record(dyn_res.get("organ", org_name), user_message, str(dyn_res.get("summary") or ""))
                 reply = (
                     f"**[Organ 18: HONEST ABSTENTION | Contradiction Proved by {dyn_res['organ']}]**\n\n"
                     f"{dyn_res['summary']}\n\nNo valid solution satisfies all premises simultaneously."
@@ -2361,11 +2370,11 @@ class ChatOrchestratorMixin:
                         )
                         yield ("organ_result", {
                             "hop": hop_i + 1,
-                            "organ": _child["organ"],
+                            "organ": _child.get("organ", "UnknownOrgan"),
                             "epistemic_badge": "VERIFIED",
-                            "verifier_status": _child["verifier_status"],
-                            "exact_value": _child["exact_value"],
-                            "summary": _child["summary"],
+                            "verifier_status": _child.get("verifier_status", "EXEC_FAIL"),
+                            "exact_value": str(_child.get("exact_value", "") or ""),
+                            "summary": str(_child.get("summary") or _child.get("error") or ""),
                             "autonomic_reflex": True,
                             "reflex_src": _arc_pub["src_organ"],
                             "reflex_cytokine": _arc_pub["cytokine"],
@@ -2467,7 +2476,7 @@ class ChatOrchestratorMixin:
                 self.turn_blackboard.ingest_organ_result(dyn_res, hop=hop_i + 1, cytokines=hop_cytokines)
             bb_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and (self.turn_blackboard.turn_slots or self.turn_blackboard.reflex_arcs) else ""
             reflex_block = ("\n" + "\n".join(hop_reflex_summaries)) if hop_reflex_summaries else ""
-            safe_summary = ProactiveInputInjectionGuard.scan(dyn_res["summary"], source="organ_output")["sanitized_text"]
+            safe_summary = ProactiveInputInjectionGuard.scan(str(dyn_res.get("summary") or dyn_res.get("error") or ""), source="organ_output")["sanitized_text"]
             cur_msgs.append({
                 "role": "user",
                 "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{reflex_block}{repair_note}{bb_line}\n{next_hint}",

@@ -277,32 +277,13 @@
   }
   .sym-glow:hover { filter: brightness(1.18); }
   .msg.assistant { contain: layout style; }
-  /* v94.1 Alienware Liquid-Ink Zero-Jitter Streaming: NEVER shift padding/border width during stream! */
-  .msg.assistant.streaming .msg-body {
-    position: relative;
-    padding-bottom: 6px;
+  /* v94.2 Alienware Liquid-Ink Zero-Conflict Streaming: zero padding/border jitter, hide bottom receipt bar while live HUD streams! */
+  .msg.assistant.streaming .receipt-bar,
+  .msg.assistant.streaming .cocal-row {
+    display: none;
   }
-  .msg.assistant.streaming .msg-body::after {
-    content: "";
-    display: block;
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 2px;
-    border-radius: 99px;
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--bio-a, #00f5c4) 70%, transparent) 24%, color-mix(in srgb, var(--bio-b, #38bdf8) 92%, transparent) 52%, color-mix(in srgb, var(--bio-c, #818cf8) 72%, transparent) 78%, transparent 100%);
-    background-size: 200% 100%;
-    opacity: 0.78;
-    animation: alienWaveGlide 2.2s linear infinite;
-    transition: opacity 0.35s var(--ease);
-  }
-  .msg.assistant.streaming.high-entropy-pulse .msg-body::after {
-    background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.75) 26%, rgba(244, 114, 182, 0.9) 52%, rgba(192, 132, 252, 0.75) 78%, transparent 100%);
-    background-size: 200% 100%;
-  }
-  @keyframes alienWaveGlide {
-    0% { background-position: 100% 0; }
-    100% { background-position: -100% 0; }
+  .msg.assistant:not(.streaming) .receipt-bar {
+    animation: alienInkMaterialize 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   @keyframes alienInkMaterialize {
     from { opacity: 0; transform: translateY(3px); }
@@ -954,10 +935,10 @@
 
   .chat-scroll {
     flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: auto;
-    padding: 18px 18px 26px; display: flex; flex-direction: column; align-items: center;
+    padding: 18px 18px 58px; display: flex; flex-direction: column; align-items: center;
     transition: padding 0.28s var(--ease);
   }
-  .chat-pane.typing-focus .chat-scroll { padding-top: 12px; padding-bottom: 24px; }
+  .chat-pane.typing-focus .chat-scroll { padding-top: 12px; padding-bottom: 54px; }
   .chat-col { width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 16px; }
 
   .hero { margin: 8px auto 6px; width: 100%; max-width: 780px; text-align: center; }
@@ -1146,7 +1127,7 @@
 
   /* Dynamically Deconflicted Minimal-Footprint Glass Composer Dock (v51.0 Adaptive Sanctuary) */
   .dock-wrap { position: relative; flex-shrink: 0; padding: 6px 16px 8px; background: var(--bg); border-top: 1px solid rgba(148, 163, 184, 0.08); display: flex; flex-direction: column; align-items: center; pointer-events: auto; z-index: 25; transition: border-color 0.3s var(--ease); }
-  .dock-wrap::before { content: ""; position: absolute; left: 0; right: 0; top: -22px; height: 22px; background: linear-gradient(to top, var(--bg), transparent); pointer-events: none; }
+  .dock-wrap::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; height: 12px; background: linear-gradient(to top, var(--bg), transparent); pointer-events: none; }
   .chat-pane.reading-deep .bio-pipe { padding-top: 3px; padding-bottom: 3px; opacity: 0.72; transition: padding 0.24s var(--ease), opacity 0.24s var(--ease); }
   .chat-pane.reading-deep .bio-pipe:hover { opacity: 1; }
   .chat-pane.reading-deep .dock-meta-strip { opacity: 0.56; transition: opacity 0.24s var(--ease); }

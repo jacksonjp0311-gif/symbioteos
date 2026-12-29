@@ -466,11 +466,14 @@ class Organ114StructuralMechThermalLab:
             self.last_sha16 = res["proof_sha16"]
             return res
         except Exception as exc:
+            err_msg = f"{type(exc).__name__}: {exc}"
             return _seal({
                 "ok": False,
                 "organ": "Organ114_StructuralMechThermalLab",
-                "verifier_status": "ERROR",
-                "error": f"{type(exc).__name__}: {exc}",
+                "verifier_status": "EXEC_FAIL",
+                "exact_value": f"EXEC_FAIL({err_msg})",
+                "summary": f"Organ 114 Structural/Mechanical/Thermal Lab error: {err_msg}",
+                "error": err_msg,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             })
 

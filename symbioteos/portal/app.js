@@ -4322,7 +4322,7 @@ async function refreshPulseLens() {
     ).join('');
     body.innerHTML =
       `<div class="pulse-card" id="pulseVasiCard">` +
-        `<h4><span>v${escHtml(latestStatus.version || '88.0')} Living V-ASI Scorecard (109-Organ Cognitive OS)</span><span class="pill ${vasiPillCls}">${escHtml(vasiLvl.replace(/_/g, ' '))}</span></h4>` +
+        `<h4><span>v${escHtml(latestStatus.version || '89.0')} Living V-ASI Scorecard (109-Organ Cognitive OS)</span><span class="pill ${vasiPillCls}">${escHtml(vasiLvl.replace(/_/g, ' '))}</span></h4>` +
         `<div><strong>${escHtml(vasi.level_label || 'Calibrated Cognitive OS')}</strong> | Ctx: <strong>${vasiComp.context_window_tokens ?? 32768}t</strong> | ECE: <strong>${vasiCal.ece_calibrated ?? '--'}</strong></div>` +
         `<div>Organ 16 Sci: <strong>${vasiDisc.instruments_ready ?? 0}/7</strong> | O72 Discoveries: <strong>${o72.verified_discoveries ?? vasiDisc.organ72_verified_discoveries ?? 0}</strong> (Pareto ${o72.pareto_improvements ?? 0}) | O56 Skills: <strong>${sk56.verified_skills_total ?? vasiComp.procedural_skills_verified ?? 0}</strong> | Min CHC: <strong>${vasiChc.min_pillar ?? '--'}</strong></div>` +
         `<div style="margin-top:4px">${vasiPilRows}</div>` +

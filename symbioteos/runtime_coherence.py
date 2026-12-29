@@ -8,6 +8,7 @@ from typing import Any
 from symbioteos.core.cognitive_epigenome import CognitiveEpigenome
 from symbioteos.core.organ109_gauge_holonomy import Organ109GaugeHolonomyProbe
 from symbioteos.core.organ_registry import OrganRegistry
+from symbioteos.core.sparse_verifier_compute import SparseVerifierComputeTracker
 from symbioteos.core.topological_immune_memory import TopologicalImmuneMemory
 from symbioteos.runtime_paths import MEMORY_DIR
 
@@ -24,9 +25,11 @@ class RuntimeCoherenceMixin:
     """
 
     def init_organ_registry(self) -> dict[str, Any]:
-        """Boot Zero-Trust OrganRegistry, Organ 109 Holonomy, TopologicalImmuneMemory & CognitiveEpigenome (0.0 MB VRAM)."""
+        """Boot Zero-Trust OrganRegistry, Organ 109 Holonomy, SparseVerifierCompute, TopologicalImmuneMemory & CognitiveEpigenome (0.0 MB VRAM)."""
         if not hasattr(self, "organ109_holonomy"):
             self.organ109_holonomy = Organ109GaugeHolonomyProbe()
+        if not hasattr(self, "sparse_compute"):
+            self.sparse_compute = SparseVerifierComputeTracker()
         reg = OrganRegistry()
         snap = reg.boot(engine=self)
         self.organ_registry = reg
@@ -99,6 +102,8 @@ class RuntimeCoherenceMixin:
                 "evolution_epoch": int(getattr(getattr(self, "cognitive_epigenome", None), "evolution_epoch", 0)),
             },
             "llama_watchdog": wd_snap,
+            "cospeculative_engine": q4.cospeculative_snapshot() if (q4 is not None and hasattr(q4, "cospeculative_snapshot")) else {},
+            "sparse_compute": self.sparse_compute.snapshot() if hasattr(self, "sparse_compute") else {},
             "ecosystem_topology": topo,
             "warnings": warnings,
             "checked_at": round(time.time(), 2),

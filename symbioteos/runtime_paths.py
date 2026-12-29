@@ -39,6 +39,29 @@ QWEN4_GGUF = _CORTEX_V2_GGUF if _CORTEX_V2_GGUF.exists() else _BASE_QWEN4_GGUF
 QWEN4_HOST_LABEL = "Qwen4-35B-A3B-CORTEX-v2" if QWEN4_GGUF == _CORTEX_V2_GGUF else "Qwen4-35B-A3B"
 QWEN4_PORT = 18790
 
+
+def _discover_dflash2_draft_gguf(env: dict[str, str] | None = None) -> Path | None:
+    """Discover local Apache-2.0 DFlash-2 block-diffusion draft GGUF (graceful None if absent)."""
+    src = os.environ if env is None else env
+    raw_env = str(src.get("SYMBIOTE_DRAFT_GGUF", "")).strip()
+    if raw_env:
+        if raw_env.lower() in ("none", "off", "0", "false"):
+            return None
+        p_env = Path(raw_env)
+        return p_env if p_env.is_file() else None
+    candidates = [
+        _HOME / "PEGASUS" / "models" / "drafts" / "dflash2-Qwen4-35B-A3B-Q8_0.gguf",
+        _HOME / "PEGASUS" / "models" / "drafts" / "Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+        _SCRATCH / "models" / "drafts" / "dflash2-Qwen4-35B-A3B-Q8_0.gguf",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+QWEN4_DFLASH2_GGUF: Path | None = _discover_dflash2_draft_gguf()
+
 _REPO_SOCKETS_V3 = Path(__file__).resolve().parent.parent / "sockets_v3"
 MPU_55B_LAW26_PATH = SYMB_DIR / "sockets_v3" / "qwen4_law26_mpu_15slot.pt"
 if not MPU_55B_LAW26_PATH.exists() and (_REPO_SOCKETS_V3 / "qwen4_law26_mpu_15slot.pt").exists():

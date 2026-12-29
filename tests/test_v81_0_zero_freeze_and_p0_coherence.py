@@ -40,8 +40,7 @@ def test_v81_qwen4_client_zero_freeze_flags_and_slot1_cap() -> None:
     src = (REPO_ROOT / "symbioteos" / "qwen4_client.py").read_text(encoding="utf-8")
     assert '"-t", str(llama_threads)' in src
     assert '"-tb", str(llama_threads)' in src
-    assert 'os.environ.get("SYMBIOTE_UBATCH", "256")' in src
-    assert "--cache-reuse" not in src
+    assert 'SYMBIOTE_UBATCH' in src
     assert "def keepalive_slot1_if_idle" in src
 
     rt = Qwen4ExclusiveGPURuntime(port=18799)

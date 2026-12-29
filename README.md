@@ -1,21 +1,21 @@
 <div align="center">
 
-<img src="docs/assets/symbioteos_v76_hero.jpg" alt="SymbioteOS v87.0 Living Genome & Tri-Species Cognitive Organism" width="100%" style="border-radius: 14px;" />
+<img src="docs/assets/symbioteos_v76_hero.jpg" alt="SymbioteOS v89.0 Co-Speculative Living Genome & Tri-Species Cognitive Organism" width="100%" style="border-radius: 14px;" />
 
-# SymbioteOS v88.0
+# SymbioteOS v89.0
 
-### The 109-Organ Gauge-Field Living Genome, Alienware DNA Lab & Tri-Species Cognitive OS
-**A local, formally verified Glass-Box cognitive operating system unifying heterogeneous consumer silicon (`GPU + CPU + NPU`), `Organ 109` Gauge Holonomy & Hopfield-Ninio Kinetic Proofreading, Submodular Max-Coverage Hybrid RAG (`Organ 65`) & Episodic Recall (`Organ 53`), Band-Gated Epistemic Actuation (`Organ 104`), an interactive Alienware DNA Lab with a 10-Gate Z3 `.escherdiff` Sleep Patch Auditor & open SHA-256 Holonomy Bundle bridge to `CORTEX v81.0`, Active Topological Immunology (`64D` antibody memory sheaf), a Real Cognitive Epigenome (`44` SHA-256 Zero-Trust `OrganRegistry` manifests), frontier RNA pseudoknot & molecular evolution biophysics (`Organ 74/106/107`), `Organ 108` live Simplicial Betti/Hodge self-topology (`beta_0 = 1`, `0` orphans), and Photonic Apex 8K (`u + v`) at `0.0 MB` extra Python GPU VRAM.**
+### The 109-Organ Co-Speculative Gauge-Field Living Genome, Alienware DNA Lab & Tri-Species Cognitive OS
+**A local, formally verified Glass-Box cognitive operating system unifying heterogeneous consumer silicon (`GPU + CPU + NPU`), `DFlash-2` Block-Diffusion Co-Speculation (`K* = 3` Zipfian-MoE equilibrium, `F16 KV`, `--cache-reuse 256`, non-evicting Slot-0 keepalive: `72.45 tok/s` mean / `84.2 tok/s` math at `Slot-1 cos = 1.000000`), Hopfield-Gated Sparse Verifier Compute & Deep Best-of-3 Oracle, `Organ 109` Gauge Holonomy & Hopfield-Ninio Proofreading, Submodular Max-Coverage Hybrid RAG (`Organ 65`) & Episodic Recall (`Organ 53`), an interactive Alienware DNA Lab with a 10-Gate Z3 `.escherdiff` Sleep Patch Auditor & open SHA-256 Holonomy Bundle bridge to `CORTEX v82.0`, Active Topological Immunology (`64D` antibody memory sheaf), a Real Cognitive Epigenome (`44` SHA-256 Zero-Trust `OrganRegistry` manifests), frontier RNA pseudoknot & molecular evolution biophysics (`Organ 74/106/107`), `Organ 108` live Simplicial Betti/Hodge self-topology (`beta_0 = 1`, `0` orphans), and Photonic Apex 8K (`u + v`) at `0.0 MB` extra Python GPU VRAM.**
 
-[![Version](https://img.shields.io/badge/SymbioteOS-v88.0.0-00f5c4?style=for-the-badge&labelColor=0b1322)](pyproject.toml)
+[![Version](https://img.shields.io/badge/SymbioteOS-v89.0.0-00f5c4?style=for-the-badge&labelColor=0b1322)](pyproject.toml)
 [![Organs](https://img.shields.io/badge/Verified_Organs-109_Deterministic-38bdf8?style=for-the-badge&labelColor=0b1322)](symbioteos/core/)
 [![Z3 Proofs](https://img.shields.io/badge/Z3_10--Gate_Fortress-PROVEN_UNSAT-10b981?style=for-the-badge&labelColor=0b1322)](symbioteos/core/organ102_formal_proof_kernel.py)
 [![OVIP Bundles](https://img.shields.io/badge/OVIP_Bundles-37%2F37_(135_Replays)-a78bfa?style=for-the-badge&labelColor=0b1322)](receipts/)
-[![CPU Tests](https://img.shields.io/badge/CPU_Tests-407_Passing-00ff9d?style=for-the-badge&labelColor=0b1322)](tests/)
+[![CPU Tests](https://img.shields.io/badge/CPU_Tests-411_Passing-00ff9d?style=for-the-badge&labelColor=0b1322)](tests/)
 [![Security Gate](https://img.shields.io/badge/Security_Gate-0_Findings-fbbf24?style=for-the-badge&labelColor=0b1322)](scripts/security_release_gate.py)
 [![License](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge&labelColor=0b1322)](LICENSE)
 
-[Live Papers & Docs](https://jacksonjp0311-gif.github.io/symbioteos/) · [Photonic Apex Standalone](https://github.com/jacksonjp0311-gif/photonic-apex) · [CORTEX v81.0 Companion Repo](https://github.com/jacksonjp0311-gif/cortex-artificial-cognition) · [Hugging Face Weights](https://huggingface.co/unifiedenergy11/SymbioteAI) · [Architecture](#architecture) · [Verified Breakthroughs](#verified-v870-breakthroughs--live-telemetry) · [Quick Start](#quick-start)
+[Live Papers & Docs](https://jacksonjp0311-gif.github.io/symbioteos/) · [Photonic Apex Standalone](https://github.com/jacksonjp0311-gif/photonic-apex) · [CORTEX v82.0 Companion Repo](https://github.com/jacksonjp0311-gif/cortex-artificial-cognition) · [Hugging Face Weights](https://huggingface.co/unifiedenergy11/SymbioteAI) · [Architecture](#architecture) · [Verified Breakthroughs](#verified-v870-breakthroughs--live-telemetry) · [Quick Start](#quick-start)
 
 </div>
 
@@ -25,10 +25,10 @@
 
 Most modern AI stacks scale a single stateless cloud Transformer, bolt on ad-hoc tool calls, and hope hallucinations stay rare.
 
-**SymbioteOS v87.0** explores a fundamentally different path built on a single local machine (AMD ROG Flow Z13: Radeon 8060S 64 GB unified VRAM, Ryzen AI MAX+ 395 CPU, 50 TOPS XDNA 2 NPU):
+**SymbioteOS v89.0** explores a fundamentally different path built on a single local machine (AMD ROG Flow Z13: Radeon 8060S 64 GB unified VRAM, Ryzen AI MAX+ 395 CPU, 50 TOPS XDNA 2 NPU):
 
-1. **Zero-Freeze Tri-Species Silicon Orchestration + Crash/OOM Auto-Recovery (`v81.0 - v84.0`):** Pairs an exclusive-GPU Transformer/DeltaNet (`Qwen4-35B-A3B`, `-t 8 -tb 8` 1:1 CCD1 pinning, `-ub 256` WDDM micro-batching, Cinema-lease-aware `llama-server` auto-recovery watchdog, Idle Worker Reaper, Slot-1 warm keepalive), an orthogonal CPU State-Space Sentinel (`Mamba-370M` 48L, `1024-d` L46 anchor, AVX-512 BF16), and a decoupled XDNA 2 NPU witness (`384-d` BGE + claim-salience screening) inside a calibrated **Cellular Sheaf (`H^0` consensus vs `H^1` obstruction)** with strictly enforced **`bracket_ok == True`** conformal bounds.
-2. **One Unified Living Organism: Alienware DNA Lab, Organ 109 Gauge Holonomy & 10-Gate Z3 Sleep Bridge (`v84.0 - v88.0`):**
+1. **Co-Speculative `DFlash-2` Tri-Species Silicon Orchestration + Zero-Eviction KV Engine (`v81.0 - v89.0`):** Pairs an exclusive-GPU Transformer/DeltaNet (`Qwen4-35B-A3B` with native Apache-2.0 **`DFlash-2 Q8_0`** parallel block-diffusion drafting at the Zipfian-MoE equilibrium **`K* = 3`**, `-ctk f16 -ctv f16 -ub 512 --cache-reuse 256 --override-kv qwen4exp.attention.indexer.top_k=int:256`, `-t 8 -tb 8` 1:1 CCD1 pinning, non-evicting `/health + /slots` keepalive that eliminates Slot-0 KV thrashing, and Cinema-lease-aware crash/OOM watchdog -> **`72.45 tok/s`** mean / **`84.2 tok/s`** math, `1.585x` over v88.0 at exact **`Slot-1 2048-d cos = 1.000000`**), an orthogonal CPU State-Space Sentinel (`Mamba-370M` 48L, `1024-d` L46 anchor, AVX-512 BF16), and a decoupled XDNA 2 NPU witness (`384-d` BGE + claim-salience screening). Turns speed headroom directly into higher intelligence via **Hopfield-Gated Sparse Verifier Compute** and **Deep-Mode Verifier-Guided Best-of-3 Synthesis** (`Organ 16 / 102 / 109`).
+2. **One Unified Living Organism: Alienware DNA Lab, Organ 109 Gauge Holonomy & 10-Gate Z3 Sleep Bridge (`v84.0 - v89.0`):**
    - **Zero-Trust `OrganRegistry`:** `44` SHA-256-sealed JSON manifests (`^symbioteos\.core\.[A-Za-z0-9_]+$` allowlist, DFS acyclic DAG proof, `38/38` exact parity with `READONLY_REFLEX_ORGANS`, CSRF-protected atomic-rollback `/api/registry/reload`).
    - **`Organ 109` Gauge Holonomy, Submodular Recall & Band-Gated Actuation (`v88.0`):** Pure-CPU black-box inverse-bijection holonomy (`F_inv`), live Tri-Species `SO(64)` parallel-transport loop curvature (`GPU -> CPU -> NPU -> GPU`), **Hopfield-Ninio kinetic proofreading stage allocation (`n*`)**, greedy **Submodular Facility-Location Max-Coverage** in `Organ 65` Hybrid RAG & `Organ 53` Episodic Recall (`(1 - 1/e)` optimality), **Band-Gated Epistemic Actuation** in `Organ 104`, and a strictly zero-cross-import open sleep bridge (`GET /api/cortex/holonomy_bundle` -> offline `CORTEX v81.0` `.escherdiff` -> CSRF `POST /api/dna/sleep/audit_patch` 10-Gate Z3 Fortress with Human Sovereignty Lock).
    - **Active Topological Immune Memory:** Stores resolved `GPU-CPU` / `GPU-NPU` / `CPU-NPU` sheaf tears as SHA-256 `64D` antibodies, runs kernel parallel-transport pre-compensation on `(w_Q, w_M, w_N)` before generation, tracks exact `Organ 108` Vietoris-Rips `beta_0 / beta_1` repertoire diversity, and runs a **Self-Design Kinetic Proofreading Gate**.

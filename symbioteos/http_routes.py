@@ -238,7 +238,16 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "load_sec": engine.load_sec,
                     "turbo_k4": turbo_k4,
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
-                    "gpu_owner": f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c {getattr(engine.qwen4, 'ctx_size', 32768)} -ctk q8_0 -ctv q8_0 -ub {getattr(engine.qwen4, 'ubatch_size', 256)} -t {getattr(engine.qwen4, 'llama_threads', 8)}, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, Dynamic Prompt Diet + Law 34/35/37/38/39)",
+                    "gpu_owner": (
+                        f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c {getattr(engine.qwen4, 'ctx_size', 32768)} "
+                        f"-ctk {getattr(engine.qwen4, 'kv_type', 'f16')} -ctv {getattr(engine.qwen4, 'kv_type', 'f16')} "
+                        f"-ub {getattr(engine.qwen4, 'ubatch_size', 512)} --cache-reuse {getattr(engine.qwen4, 'cache_reuse', 256)} "
+                        f"-t {getattr(engine.qwen4, 'llama_threads', 8)}, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, "
+                        f"{('DFlash-2 K*=' + str(getattr(engine.qwen4, 'spec_n_max', 3))) if getattr(engine.qwen4, 'dflash2_active', False) else 'Plain Decode'}, "
+                        f"Dynamic Prompt Diet + Law 34/35/37/38/39)"
+                    ),
+                    "cospeculative_engine": engine.qwen4.cospeculative_snapshot() if hasattr(engine.qwen4, "cospeculative_snapshot") else {},
+                    "sparse_compute": engine.sparse_compute.snapshot() if hasattr(engine, "sparse_compute") else {},
                     "organ72_evolve": engine.organ72_evolve.snapshot() if hasattr(engine, "organ72_evolve") else {},
                     "organ72_jobs": engine.organ72_jobs.snapshot() if hasattr(engine, "organ72_jobs") else {},
                     "organ56_skills": engine.organ56_skills.snapshot() if hasattr(engine, "organ56_skills") else {},

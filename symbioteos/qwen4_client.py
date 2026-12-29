@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import atexit
+from collections import deque
 import json
 import os
 import re
@@ -22,9 +23,20 @@ from symbioteos.local_security import (
     safe_resolve_under,
     silent_subprocess_kwargs,
 )
+from symbioteos.runtime_paths import (
+    QWEN4_DFLASH2_GGUF,
+    QWEN4_GGUF,
+    QWEN4_HOST_LABEL,
+    QWEN4_PORT,
+    QWEN4_SRV_EXE,
+    _discover_dflash2_draft_gguf,
+    _discover_llama_server,
+)
 
 _SLOT_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 _VALID_LOAD_MODES = frozenset({"none", "auto", "mmap", "mlock", "mmap+mlock", "dio"})
+_VALID_KV_TYPES = frozenset({"f16", "q8_0", "q4_0", "bf16"})
+_NGRAM_SPEC_TYPES = frozenset({"ngram-simple", "ngram-cache", "ngram-mod", "ngram-map-k", "ngram-map-k4v"})
 
 
 def default_slot_cache_dir() -> Path:
@@ -57,6 +69,113 @@ def resolve_llama_load_mode(env: dict[str, str] | None = None) -> str:
     return cand if cand in _VALID_LOAD_MODES else "none"
 
 
+def resolve_kv_cache_type(env: dict[str, str] | None = None) -> str:
+    """Resolve KV cache precision; defaults to 'f16' (Paper XXIV: eliminates Flash-Attn Q8 dequant tax)."""
+    src = os.environ if env is None else env
+    cand = str(src.get("SYMBIOTE_KV_TYPE", "f16")).strip().lower()
+    return cand if cand in _VALID_KV_TYPES else "f16"
+
+
+def build_llama_server_cmd(
+    *,
+    srv_exe: str = QWEN4_SRV_EXE,
+    model_gguf: Path | str = QWEN4_GGUF,
+    port: int = QWEN4_PORT,
+    slot_cache_dir: Path | None = None,
+    draft_gguf: Path | str | None = None,
+    env: dict[str, str] | None = None,
+) -> tuple[list[str], dict[str, Any]]:
+    """
+    Build the exact SymbioteOS v89.0 llama-server launch command with:
+      - F16 KV cache (-ctk f16 -ctv f16), -ub 512, --cache-reuse 256
+      - Sparse indexer cap (--override-kv qwen4exp.attention.indexer.top_k=int:256)
+      - DFlash-2 block-diffusion co-speculative drafting (K* = 3 Zipfian-MoE optimum)
+        when local draft GGUF is present, with graceful fallback if absent
+      - Slot-1 2048-d embedding geometry strictly locked (cos = 1.000000 vs plain k=8)
+    """
+    src = os.environ if env is None else env
+    turbo_k4 = str(src.get("SYMBIOTE_TURBO_K4", "0")).strip() == "1"
+    ctx_size = max(8192, min(65536, int(src.get("SYMBIOTE_CTX_SIZE", "32768"))))
+    ubatch_size = max(128, min(2048, int(src.get("SYMBIOTE_UBATCH", "512"))))
+    llama_threads = max(4, min(16, int(src.get("SYMBIOTE_LLAMA_THREADS", "8"))))
+    cache_reuse = max(0, min(4096, int(src.get("SYMBIOTE_CACHE_REUSE", "256"))))
+    indexer_topk = max(0, min(2048, int(src.get("SYMBIOTE_INDEXER_TOPK", "256"))))
+    load_mode = resolve_llama_load_mode(src)
+    kv_type = resolve_kv_cache_type(src)
+    cache_dir = slot_cache_dir if slot_cache_dir is not None else default_slot_cache_dir()
+
+    cmd = [
+        str(srv_exe),
+        "-m", str(model_gguf),
+        "--port", str(int(port)),
+        "--host", "127.0.0.1",
+        "-ngl", "99",
+        "-c", str(ctx_size),
+        "-np", "2",
+        "--kv-unified",
+        "--no-reasoning-preserve",
+        "--load-mode", load_mode,
+        "--slot-save-path", str(cache_dir),
+        "-ctk", kv_type,
+        "-ctv", kv_type,
+        "-b", "2048",
+        "-ub", str(ubatch_size),
+        "-t", str(llama_threads),
+        "-tb", str(llama_threads),
+        "--flash-attn", "on",
+        "--ctx-checkpoints", "16",
+        "--threads-http", "4",
+        "--embeddings",
+        "--pooling", "last",
+        "--embd-normalize", "-1",
+        "--reasoning-format", "deepseek",
+        "--reasoning-budget", "1024",
+    ]
+    if cache_reuse > 0:
+        cmd.extend(["--cache-reuse", str(cache_reuse)])
+    if indexer_topk > 0:
+        cmd.extend(["--override-kv", f"qwen4exp.attention.indexer.top_k=int:{indexer_topk}"])
+    if turbo_k4:
+        cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
+
+    resolved_draft = Path(draft_gguf) if draft_gguf is not None else _discover_dflash2_draft_gguf(src)
+    spec_env = str(src.get("SYMBIOTE_SPEC_TYPE", "auto")).strip().lower()
+    spec_n_max = max(1, min(8, int(src.get("SYMBIOTE_SPEC_N_MAX", "3"))))
+    dflash2_active = False
+    spec_type_effective = "none"
+    draft_model_name = ""
+
+    if spec_env in ("auto", "draft-dflash2", "dflash2") and resolved_draft is not None and resolved_draft.is_file():
+        cmd.extend([
+            "--spec-type", "draft-dflash2",
+            "--spec-draft-model", str(resolved_draft),
+            "--spec-draft-n-max", str(spec_n_max),
+        ])
+        dflash2_active = True
+        spec_type_effective = "draft-dflash2"
+        draft_model_name = resolved_draft.name
+    elif spec_env in _NGRAM_SPEC_TYPES:
+        cmd.extend(["--spec-type", spec_env])
+        spec_type_effective = spec_env
+
+    meta = {
+        "turbo_k4": turbo_k4,
+        "ctx_size": ctx_size,
+        "ubatch_size": ubatch_size,
+        "llama_threads": llama_threads,
+        "cache_reuse": cache_reuse,
+        "indexer_topk": indexer_topk,
+        "load_mode": load_mode,
+        "kv_type": kv_type,
+        "dflash2_active": dflash2_active,
+        "spec_type": spec_type_effective,
+        "spec_n_max": spec_n_max if dflash2_active else 0,
+        "draft_model_name": draft_model_name,
+        "draft_model_path": str(resolved_draft) if dflash2_active and resolved_draft is not None else "",
+    }
+    return cmd, meta
+
+
 def build_llama_child_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
     """Return child env for native C++ Vulkan llama-server.exe with Python GPU masks cleared."""
     env = dict(os.environ if base_env is None else base_env)
@@ -64,13 +183,6 @@ def build_llama_child_env(base_env: dict[str, str] | None = None) -> dict[str, s
     env.pop("CUDA_VISIBLE_DEVICES", None)
     env.pop("ROCR_VISIBLE_DEVICES", None)
     return env
-from symbioteos.runtime_paths import (
-    QWEN4_GGUF,
-    QWEN4_HOST_LABEL,
-    QWEN4_PORT,
-    QWEN4_SRV_EXE,
-    _discover_llama_server,
-)
 
 
 class Qwen4ExclusiveGPURuntime:
@@ -87,6 +199,26 @@ class Qwen4ExclusiveGPURuntime:
         self.ccd_affinity: dict[str, Any] = {}
         self.slot_cache_dir: Path = default_slot_cache_dir()
         self.load_mode: str = resolve_llama_load_mode()
+        self.kv_type: str = resolve_kv_cache_type()
+        self.ctx_size: int = 32768
+        self.ubatch_size: int = 512
+        self.llama_threads: int = 8
+        self.cache_reuse: int = 256
+        self.indexer_topk: int = 256
+        self.dflash2_active: bool = bool(QWEN4_DFLASH2_GGUF is not None and QWEN4_DFLASH2_GGUF.is_file())
+        self.spec_type: str = "draft-dflash2" if self.dflash2_active else "none"
+        self.spec_n_max: int = 3 if self.dflash2_active else 0
+        self.draft_model_name: str = QWEN4_DFLASH2_GGUF.name if self.dflash2_active and QWEN4_DFLASH2_GGUF is not None else ""
+        self.model_label: str = QWEN4_HOST_LABEL
+        self.last_keepalive_ts: float = 0.0
+        self.keepalive_slot0_evictions: int = 0
+        self.last_stream_timings: dict[str, Any] = {}
+        self._decode_tps_hist: deque[float] = deque(maxlen=64)
+        self._prompt_tps_hist: deque[float] = deque(maxlen=64)
+        self._cache_hit_hist: deque[float] = deque(maxlen=64)
+        self._spec_alpha_hist: deque[float] = deque(maxlen=64)
+        self.low_alpha_draft_spans: deque[dict[str, Any]] = deque(maxlen=32)
+        self.turns_measured: int = 0
         self.intentionally_suspended: bool = False
         self.watchdog_recoveries_total: int = 0
         self.watchdog_failures_total: int = 0
@@ -117,55 +249,36 @@ class Qwen4ExclusiveGPURuntime:
         t0 = time.perf_counter()
         log_path = Path(tempfile.gettempdir()) / f"symbiote_qwen4_safe_{self.port}.log"
         self.log_f = open(log_path, "w", encoding="utf-8")
-        turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
-        ctx_size = max(8192, min(65536, int(os.environ.get("SYMBIOTE_CTX_SIZE", "32768"))))
-        self.ctx_size = ctx_size
-        # v81.0 WDDM Zero-Freeze GPU Pacing + 1:1 CCD1 Pinning:
-        # -t 8 -tb 8 matches the 8 physical CCD1 cores 1:1 (eliminates 16-on-8 spinlock thrashing!).
-        # -ub 256 (overrideable via SYMBIOTE_UBATCH) splits long prompt prefills into ~180 ms GPU micro-batches
-        # so Windows DWM + PyWebView WebView2 stay silky smooth even during 6K+ token prefills on DC power!
-        ubatch_size = max(128, min(2048, int(os.environ.get("SYMBIOTE_UBATCH", "256"))))
-        self.ubatch_size = ubatch_size
-        llama_threads = max(4, min(16, int(os.environ.get("SYMBIOTE_LLAMA_THREADS", "8"))))
-        self.llama_threads = llama_threads
         self.slot_cache_dir = default_slot_cache_dir()
         self.slot_cache_dir.mkdir(parents=True, exist_ok=True)
-        self.load_mode = resolve_llama_load_mode()
-        cmd = [
-            QWEN4_SRV_EXE,
-            "-m", str(QWEN4_GGUF),
-            "--port", str(self.port),
-            "--host", "127.0.0.1",
-            "-ngl", "99",
-            "-c", str(ctx_size),
-            "-np", "2",
-            "--kv-unified",
-            "--no-reasoning-preserve",
-            "--load-mode", self.load_mode,
-            "--slot-save-path", str(self.slot_cache_dir),
-            "-ctk", "q8_0",
-            "-ctv", "q8_0",
-            "-b", "2048",
-            "-ub", str(ubatch_size),
-            "-t", str(llama_threads),
-            "-tb", str(llama_threads),
-            "--flash-attn", "on",
-            "--ctx-checkpoints", "16",
-            "--threads-http", "4",
-            "--embeddings",
-            "--pooling", "last",
-            "--embd-normalize", "-1",
-            "--reasoning-format", "deepseek",
-            "--reasoning-budget", "1024",
-        ]
-        if turbo_k4:
-            cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
-        spec_type = os.environ.get("SYMBIOTE_SPEC_TYPE", "none").strip().lower()
-        if spec_type in ("ngram-simple", "ngram-cache", "ngram-mod", "ngram-map-k", "ngram-map-k4v"):
-            cmd.extend(["--spec-type", spec_type])
+        cmd, launch_meta = build_llama_server_cmd(
+            srv_exe=QWEN4_SRV_EXE,
+            model_gguf=QWEN4_GGUF,
+            port=self.port,
+            slot_cache_dir=self.slot_cache_dir,
+        )
+        turbo_k4 = bool(launch_meta["turbo_k4"])
+        self.ctx_size = int(launch_meta["ctx_size"])
+        self.ubatch_size = int(launch_meta["ubatch_size"])
+        self.llama_threads = int(launch_meta["llama_threads"])
+        self.cache_reuse = int(launch_meta["cache_reuse"])
+        self.indexer_topk = int(launch_meta["indexer_topk"])
+        self.load_mode = str(launch_meta["load_mode"])
+        self.kv_type = str(launch_meta["kv_type"])
+        self.dflash2_active = bool(launch_meta["dflash2_active"])
+        self.spec_type = str(launch_meta["spec_type"])
+        self.spec_n_max = int(launch_meta["spec_n_max"])
+        self.draft_model_name = str(launch_meta["draft_model_name"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
-        self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}, lm={self.load_mode}) on GPU..."
-        print(f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v48.0 silent llama-server (-c {ctx_size} -ctk q8_0 -ctv q8_0 -np 2 --kv-unified --load-mode {self.load_mode} --slot-save-path, {k_lbl}, spec={spec_type}) on port {self.port}...", flush=True)
+        spec_lbl = f"DFlash2 K*={self.spec_n_max} ({self.draft_model_name})" if self.dflash2_active else f"spec={self.spec_type}"
+        self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}, {self.kv_type} KV, {spec_lbl}) on GPU..."
+        print(
+            f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v89.0 silent llama-server "
+            f"(-c {self.ctx_size} -ctk {self.kv_type} -ctv {self.kv_type} -ub {self.ubatch_size} "
+            f"--cache-reuse {self.cache_reuse} -np 2 --kv-unified --load-mode {self.load_mode}, "
+            f"{k_lbl}, {spec_lbl}) on port {self.port}...",
+            flush=True,
+        )
         self.proc = subprocess.Popen(
             cmd,
             stdout=self.log_f,
@@ -189,8 +302,12 @@ class Qwen4ExclusiveGPURuntime:
                 self.consecutive_health_failures = 0
                 self.last_watchdog_event = "ONLINE"
                 dt = round(time.perf_counter() - t0, 2)
-                self.status_detail = f"Exclusive GPU online ({k_lbl}, {dt}s)"
-                print(f"[{QWEN4_HOST_LABEL} GPU] ONLINE in {dt:.2f}s (Exclusive GPU, ~38+ tok/s)!", flush=True)
+                self.status_detail = f"Exclusive GPU online ({k_lbl}, {self.kv_type} KV, {spec_lbl}, {dt}s)"
+                print(
+                    f"[{QWEN4_HOST_LABEL} GPU] ONLINE in {dt:.2f}s "
+                    f"(Exclusive GPU, {self.kv_type} KV, {spec_lbl})!",
+                    flush=True,
+                )
                 return True
             if i > 0 and i % 8 == 0:
                 self.status_detail = f"Mounting GPU layers ({k_lbl}, {time.perf_counter() - t0:.1f}s)..."
@@ -366,10 +483,107 @@ class Qwen4ExclusiveGPURuntime:
             self.lock.release()
 
     def keepalive_slot1_if_idle(self) -> bool:
-        """v81.0 Lightweight 1-token non-blocking Slot-1 warm heartbeat preventing WDDM idle working-set eviction."""
-        if not self.available:
+        """
+        v89.0 Non-Evicting Keepalive Heartbeat:
+        llama-server b12977 ignores id_slot on /embedding and LRU-rotates across Slot 0 & Slot 1,
+        which previously evicted Slot 0's persistent chat KV cache during idle ticks!
+        Use a non-evicting /health + /slots poll instead (0 Slot-0 evictions, 0.0 MB extra VRAM).
+        """
+        if not self.available or self.intentionally_suspended:
             return False
-        return self.embed_last_if_idle("ok", timeout=4.0) is not None
+        if self.lock.locked():
+            return False
+        if not self._is_healthy():
+            return False
+        self.get_slots(timeout=2.0)
+        self.last_keepalive_ts = round(time.time(), 2)
+        return True
+
+    def record_timings(
+        self,
+        timings: dict[str, Any] | None,
+        *,
+        prompt_preview: str = "",
+    ) -> dict[str, Any]:
+        """Record live llama-server decode/prefill/KV-hit/DFlash-2 acceptance telemetry (0.0 MB VRAM)."""
+        if not isinstance(timings, dict) or not timings:
+            return {}
+        pred_tps = float(timings.get("predicted_per_second") or 0.0)
+        prompt_tps = float(timings.get("prompt_per_second") or 0.0)
+        cache_n = int(timings.get("cache_n") or 0)
+        prompt_n = int(timings.get("prompt_n") or 0)
+        pred_n = int(timings.get("predicted_n") or 0)
+        draft_n = int(timings.get("draft_n") or 0)
+        draft_acc = int(timings.get("draft_n_accepted") or 0)
+        tot_prompt = cache_n + prompt_n
+        cache_hit_pct = round(100.0 * cache_n / tot_prompt, 2) if tot_prompt > 0 else 0.0
+        spec_alpha = round(draft_acc / draft_n, 4) if draft_n > 0 else None
+
+        rec = {
+            "ts": round(time.time(), 2),
+            "decode_tps": round(pred_tps, 2),
+            "prompt_tps": round(prompt_tps, 2),
+            "cache_n": cache_n,
+            "prompt_n": prompt_n,
+            "predicted_n": pred_n,
+            "cache_hit_pct": cache_hit_pct,
+            "draft_n": draft_n,
+            "draft_n_accepted": draft_acc,
+            "spec_alpha": spec_alpha,
+        }
+        self.last_stream_timings = rec
+        self.turns_measured += 1
+        if pred_tps > 0.0:
+            self._decode_tps_hist.append(pred_tps)
+        if prompt_tps > 0.0:
+            self._prompt_tps_hist.append(prompt_tps)
+        if tot_prompt > 0:
+            self._cache_hit_hist.append(cache_hit_pct)
+        if spec_alpha is not None:
+            self._spec_alpha_hist.append(spec_alpha)
+            # Paper XXIV -> Paper XXIII Co-Evolution Bridge: log low-alpha disagreement spans for offline sleep
+            if draft_n >= 8 and spec_alpha < 0.45:
+                self.low_alpha_draft_spans.append({
+                    "ts": rec["ts"],
+                    "spec_alpha": spec_alpha,
+                    "draft_n": draft_n,
+                    "draft_n_accepted": draft_acc,
+                    "decode_tps": rec["decode_tps"],
+                    "prompt_preview": str(prompt_preview or "")[:160],
+                })
+        return rec
+
+    def cospeculative_snapshot(self) -> dict[str, Any]:
+        """Return live DFlash-2 co-speculative throughput, KV cache reuse, and low-alpha telemetry."""
+        avg_dec = round(sum(self._decode_tps_hist) / len(self._decode_tps_hist), 2) if self._decode_tps_hist else 0.0
+        avg_prm = round(sum(self._prompt_tps_hist) / len(self._prompt_tps_hist), 2) if self._prompt_tps_hist else 0.0
+        avg_hit = round(sum(self._cache_hit_hist) / len(self._cache_hit_hist), 2) if self._cache_hit_hist else 0.0
+        avg_alp = round(sum(self._spec_alpha_hist) / len(self._spec_alpha_hist), 4) if self._spec_alpha_hist else None
+        return {
+            "dflash2_active": bool(self.dflash2_active),
+            "spec_type": str(self.spec_type),
+            "spec_n_max": int(self.spec_n_max),
+            "draft_model_name": str(self.draft_model_name),
+            "kv_type": str(self.kv_type),
+            "ubatch_size": int(self.ubatch_size),
+            "cache_reuse": int(self.cache_reuse),
+            "indexer_topk": int(self.indexer_topk),
+            "slot0_keepalive_non_evicting": True,
+            "keepalive_slot0_evictions": int(self.keepalive_slot0_evictions),
+            "turns_measured": int(self.turns_measured),
+            "last_decode_tps": float(self.last_stream_timings.get("decode_tps", 0.0)),
+            "avg_decode_tps": avg_dec,
+            "last_prompt_tps": float(self.last_stream_timings.get("prompt_tps", 0.0)),
+            "avg_prompt_tps": avg_prm,
+            "last_cache_hit_pct": float(self.last_stream_timings.get("cache_hit_pct", 0.0)),
+            "avg_cache_hit_pct": avg_hit,
+            "last_cache_n": int(self.last_stream_timings.get("cache_n", 0)),
+            "last_prompt_n": int(self.last_stream_timings.get("prompt_n", 0)),
+            "last_spec_alpha": self.last_stream_timings.get("spec_alpha"),
+            "avg_spec_alpha": avg_alp,
+            "low_alpha_spans_logged": len(self.low_alpha_draft_spans),
+            "recent_low_alpha_spans": list(self.low_alpha_draft_spans)[-6:],
+        }
 
     def stream_chat(
         self,
@@ -395,6 +609,11 @@ class Qwen4ExclusiveGPURuntime:
             body["top_logprobs"] = 5
         if enable_thinking and reasoning_budget > 0:
             body["reasoning_budget"] = int(reasoning_budget)
+        prompt_preview = ""
+        for _m in reversed(messages):
+            if _m.get("role") == "user":
+                prompt_preview = str(_m.get("content") or "")[:160]
+                break
         req = urllib.request.Request(
             f"{self.base_url}/v1/chat/completions",
             data=json.dumps(body).encode("utf-8"),
@@ -412,7 +631,12 @@ class Qwen4ExclusiveGPURuntime:
                         break
                     try:
                         chunk = json.loads(payload_str)
-                        ch0 = chunk["choices"][0]
+                        if isinstance(chunk.get("timings"), dict):
+                            self.record_timings(chunk["timings"], prompt_preview=prompt_preview)
+                        choices = chunk.get("choices") or []
+                        if not choices:
+                            continue
+                        ch0 = choices[0]
                         delta = ch0.get("delta", {})
                         lp = ch0.get("logprobs")
                         if lp:
@@ -431,12 +655,22 @@ class Qwen4ExclusiveGPURuntime:
                 except Exception:
                     pass
 
-    def complete_once(self, messages: list[dict[str, str]], max_tokens: int = 420, temperature: float = 0.0) -> str:
+    def complete_once(
+        self,
+        messages: list[dict[str, str]],
+        max_tokens: int = 420,
+        temperature: float = 0.0,
+        *,
+        cache_prompt: bool = True,
+        id_slot: int = 0,
+    ) -> str:
         body = {
             "messages": messages,
             "max_tokens": int(max_tokens),
             "temperature": float(temperature),
             "stream": False,
+            "id_slot": int(id_slot),
+            "cache_prompt": bool(cache_prompt),
             "chat_template_kwargs": {"enable_thinking": False},
         }
         req = urllib.request.Request(
@@ -447,6 +681,8 @@ class Qwen4ExclusiveGPURuntime:
         with self.lock:
             with urllib.request.urlopen(req, timeout=120) as r:
                 d = json.loads(r.read().decode("utf-8"))
+        if isinstance(d.get("timings"), dict):
+            self.record_timings(d["timings"])
         return (d["choices"][0]["message"].get("content") or "").strip()
 
     def get_slots(self, timeout: float = 1.5) -> list[dict[str, Any]]:

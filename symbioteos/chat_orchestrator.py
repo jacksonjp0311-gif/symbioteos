@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import time
 from typing import Any
@@ -52,6 +53,11 @@ from symbioteos.core.hostile_peer_review import HostilePeerReviewCouncil
 from symbioteos.core.organ69_imagine_studio import Organ69ImagineStudio
 from symbioteos.core.pegasus_agent_tools import classify_effort_task_kind
 from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
+from symbioteos.core.sparse_verifier_compute import (
+    compute_sparse_reasoning_budget,
+    run_deep_best_of_n_verifier_oracle,
+    split_immutable_prefix_and_suffix,
+)
 from symbioteos.runtime_paths import QWEN4_HOST_LABEL
 
 
@@ -1147,10 +1153,12 @@ class ChatOrchestratorMixin:
             yield ("done", {"latency_ms": lat_ms, "tok_s": 0.0, "turn_history": self.turn_history[-40:]})
             return
 
-        # Hard History Sanitizer + DeltaNet KV-Cache-Preserving Sliding Distiller (v76.3):
+        # Hard History Sanitizer + DeltaNet KV-Cache-Preserving Sliding Distiller (v76.3 + v89.0 Immutable Prefix Lock):
         # Keep conversation history 100% verbatim/append-only while <= 22,000 chars and <= 18 msgs so Slot-0's
-        # DeltaNet KV prefix checkpoints stay HOT across deep multi-turn sessions (prevents 37s full re-prefill surges!).
+        # DeltaNet KV prefix checkpoints stay HOT across deep multi-turn sessions (prevents full re-prefill surges!).
         msgs: list[dict[str, str]] = [{"role": "system", "content": self._build_system_prompt()}]
+        sys_prefix_clean, sys_extracted_dyn = split_immutable_prefix_and_suffix(msgs[0]["content"])
+        msgs[0]["content"] = sys_prefix_clean
         raw_hist_clean = sanitize_history_for_context(history, max_turns=10)
         raw_hist_chars = sum(len(str(m.get("content", ""))) for m in raw_hist_clean)
         if raw_hist_chars > 22000 or len(raw_hist_clean) > 18:
@@ -1528,6 +1536,28 @@ class ChatOrchestratorMixin:
                 reasoning_budget = min(int(reasoning_budget), int(_comp["new_budget"]))
                 if reasoning_budget <= 0:
                     use_thinking = False
+        # v89.0 Hopfield-Gated Sparse Bifurcation-Only Test-Time Compute & Best-of-3 Oracle Arming:
+        _o109_last = getattr(getattr(self, "organ109_holonomy", None), "last_holonomy", None) or {}
+        _hopfield_n = int(_o109_last.get("hopfield_stages", 1) or 1)
+        _f_holo_cur = float(_o109_last.get("f_holonomy", 0.0) or 0.0)
+        _user_b_ovr_v89 = int(((self.scidash_state.snapshot().get("controls") or {}).get("max_thought_budget_override") or 0)) if hasattr(self, "scidash_state") else 0
+        _pending_forced_v89 = [t for t in forced_tools_turn if t not in executed_organs_turn]
+        sparse_compute_dec = compute_sparse_reasoning_budget(
+            base_budget=int(reasoning_budget),
+            hop0_verified=bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED"),
+            hopfield_stages=_hopfield_n,
+            f_holonomy=_f_holo_cur,
+            thinking_mode=thinking_mode,
+            user_override=_user_b_ovr_v89,
+            has_pending_forced_tools=bool(_pending_forced_v89),
+        )
+        if hasattr(self, "sparse_compute"):
+            self.sparse_compute.record_budget_decision(sparse_compute_dec)
+        if int(sparse_compute_dec["effective_budget"]) != int(reasoning_budget):
+            reasoning_budget = int(sparse_compute_dec["effective_budget"])
+            use_thinking = bool(reasoning_budget > 0)
+        if sys_extracted_dyn:
+            parts.append(sys_extracted_dyn)
         msgs.append({"role": "user", "content": "\n\n".join(parts)})
 
         t_gen = time.perf_counter()
@@ -1542,6 +1572,48 @@ class ChatOrchestratorMixin:
         reply_acc_parts: list[str] = []
         tok_mri = TokenEntropyMRIStream(is_factual_regime=is_factual_regime)
         cur_msgs = list(msgs)
+        last_law34_summary: dict[str, Any] | None = None
+        last_logprobs_mode = "FAST_UNTHROTTLED"
+        best_of_n_oracle_res: dict[str, Any] | None = None
+        # v89.0 Deep-Mode Verifier-Guided Best-of-3 Oracle (enabled by DFlash-2 ~72 tok/s speed headroom!):
+        # Triggers only on explicit Deep mode for formal/high-holonomy prompts when no pending forced tools remain.
+        if (
+            sparse_compute_dec.get("enable_best_of_n")
+            and os.environ.get("SYMBIOTE_DEEP_BEST_OF_N", "1") != "0"
+            and (is_formal_domain or _f_holo_cur >= 0.20)
+            and (not is_creative_imagine_turn)
+            and (not is_audit_query)
+            and (not forced_tools_turn)
+            and organ_res is None
+            and hasattr(self.qwen4, "complete_once")
+        ):
+            try:
+                _bon_t0 = time.perf_counter()
+                _bon = run_deep_best_of_n_verifier_oracle(
+                    self.qwen4,
+                    cur_msgs,
+                    prompt=user_message,
+                    n_candidates=3,
+                    max_tokens=512,
+                    verified_receipts=turn_receipts_raw,
+                    organ109=getattr(self, "organ109_holonomy", None),
+                )
+                if _bon.get("ok") and _bon.get("winner_text"):
+                    win_txt = str(_bon["winner_text"])
+                    # If the winning candidate wants to invoke an organ (<organ_call>) or failed verification,
+                    # fall through seamlessly to the multi-hop organ execution loop so CPU organs execute cleanly!
+                    if ("<organ_call" not in win_txt.lower()) and int((_bon.get("winner_audit") or {}).get("contradictions", 0)) == 0:
+                        best_of_n_oracle_res = {k: v for k, v in _bon.items() if k != "winner_text"}
+                        last_logprobs_mode = "BEST_OF_3_ORACLE"
+                        if hasattr(self, "sparse_compute"):
+                            self.sparse_compute.record_oracle_result(_bon)
+                        reply_acc_parts.append(win_txt)
+                        n_chunks += max(1, len(win_txt.split()))
+                        decode_sec_total += max(0.01, time.perf_counter() - _bon_t0)
+                        yield ("best_of_n_oracle", best_of_n_oracle_res)
+                        yield ("token", {"text": win_txt})
+            except Exception:
+                best_of_n_oracle_res = None
         # Allow up to 6 hops when >= 3 organs are explicitly requested in a multi-organ chain, else 4 hops.
         # v68.0: When Hop #0 already completed a streaming Organ69 batch, lock post-batch Qwen4 pass to summary-only
         # (max_hops=0 -> prevents surprise (N+1)th image & stuck 'thinking...' UI state!).
@@ -1555,7 +1627,7 @@ class ChatOrchestratorMixin:
         prev_o57_align: float | None = None
         last_o57_ckpt: dict[str, Any] | None = None
 
-        for hop_i in range(max_hops + 1):
+        for hop_i in range(0 if best_of_n_oracle_res is not None else (max_hops + 1)):
             hop_reply_start = len(reply_acc_parts)
             can_call_organ = (hop_i < max_hops)
             buf_mode = can_call_organ
@@ -2772,6 +2844,9 @@ class ChatOrchestratorMixin:
             },
             "organ_lifecycle": self.organ_lifecycle.snapshot(),
             "fast_mamba_scan": fast_mamba_scan_status(),
+            "cospeculative_engine": self.qwen4.cospeculative_snapshot() if hasattr(self.qwen4, "cospeculative_snapshot") else {},
+            "sparse_compute": self.sparse_compute.snapshot() if hasattr(self, "sparse_compute") else {},
+            "best_of_n_oracle": best_of_n_oracle_res,
             "history_distill": hist_distill_stats,
             "mamba_ms": self.last_mamba_ms,
             "epistemic_badge": turn_entry.get("epistemic_badge", epistemic_badge),

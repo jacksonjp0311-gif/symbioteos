@@ -432,6 +432,10 @@ class Organ109GaugeHolonomyProbe:
         imm = getattr(engine, "topological_immune", None)
         imm_snap = imm.snapshot() if (imm is not None and hasattr(imm, "snapshot")) else {}
 
+        q4 = getattr(engine, "qwen4", None)
+        cospec_snap = q4.cospeculative_snapshot() if (q4 is not None and hasattr(q4, "cospeculative_snapshot")) else {}
+        low_alpha_spans = list(cospec_snap.get("recent_low_alpha_spans") or [])
+
         # Always include at least 1 canonical self-verification anchor if fresh instance has 0 episodes
         if not items:
             items.append({
@@ -450,9 +454,18 @@ class Organ109GaugeHolonomyProbe:
             "proposal_only": True,
             "human_approval_required": True,
             "source_os": f"SymbioteOS v{SYMBIOTE_VERSION_SHORT}",
-            "target_model": str(getattr(getattr(engine, "qwen4", None), "model_label", "Qwen4-35B-A3B")),
+            "target_model": str(getattr(q4, "model_label", "Qwen4-35B-A3B")),
             "exported_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "organ109_holonomy": dict(self.last_holonomy),
+            "cospeculative_engine": {
+                "dflash2_active": bool(cospec_snap.get("dflash2_active", False)),
+                "draft_model_name": str(cospec_snap.get("draft_model_name", "")),
+                "spec_n_max": int(cospec_snap.get("spec_n_max", 0)),
+                "avg_decode_tps": float(cospec_snap.get("avg_decode_tps", 0.0)),
+                "avg_spec_alpha": cospec_snap.get("avg_spec_alpha"),
+                "low_alpha_spans_logged": int(cospec_snap.get("low_alpha_spans_logged", 0)),
+            },
+            "low_alpha_draft_spans": low_alpha_spans,
             "blind_spot_classes": blind_spots,
             "topological_antibodies_count": int(imm_snap.get("antibodies_total", 0)),
             "items": items,

@@ -98,6 +98,38 @@ class TypedTurnBlackboard:
     @staticmethod
     def _classify_slot(organ_name: str, organ_res: dict[str, Any]) -> str:
         org = str(organ_name or "").lower()
+        if "organ116" in org or "proteom" in org or "foldlab" in org:
+            return "proteomics"
+        if "organ115" in org or "quantecon" in org or "mechanism" in org:
+            return "quant_econ"
+        if "organ114" in org or "structuralmech" in org or "thermal" in org:
+            return "structural_thermal"
+        if "organ113" in org or "crypto" in org or "pqc" in org:
+            return "crypto_pqc"
+        if "organ112" in org or "controlrobotics" in org or "aerolab" in org:
+            return "control_aero"
+        if "organ111" in org or "clinical" in org or "neuro" in org:
+            return "clinical_neuro"
+        if "organ110" in org or "silicon" in org or "electronics" in org:
+            return "silicon_ee"
+        if "organ109" in org or "holonomy" in org or "gauge" in org:
+            return "gauge_holonomy"
+        if "organ108" in org or "infogame" in org or "topology" in org:
+            return "info_topology"
+        if "organ107" in org or "livingorganism" in org:
+            return "living_organism"
+        if "organ106" in org or "genomics" in org or "rnalab" in org:
+            return "genomics_rna"
+        if "organ102" in org or "formalproof" in org:
+            return "formal_proof"
+        if "organ97" in org or "forensic" in org:
+            return "forensic_audit"
+        if "organ84" in org or "optics" in org or "photonics" in org:
+            return "optics"
+        if "organ85" in org or "astro" in org or "orbital" in org:
+            return "orbital"
+        if "organ86" in org or "materials" in org:
+            return "materials"
         if "organ73" in org or "chem" in org:
             if isinstance(organ_res.get("lattice"), dict):
                 return "lattice"
@@ -200,11 +232,38 @@ class TypedTurnBlackboard:
             if isinstance(sight, dict) and sight.get("ok"):
                 fields["prompt_match"] = sight.get("prompt_match_score")
                 fields["observed_scene"] = str(sight.get("observed_scene") or "")[:180]
+        elif slot_kind == "proteomics":
+            res_obj = organ_res.get("result") if isinstance(organ_res.get("result"), dict) else {}
+            sub_list = res_obj.get("results") if isinstance(res_obj.get("results"), list) else ([res_obj] if res_obj else [])
+            fs_hits: dict[str, list[str]] = {}
+            for item in sub_list:
+                if not isinstance(item, dict):
+                    continue
+                act = str(item.get("action") or "").lower()
+                if act == "foldseek_search" and isinstance(item.get("hits"), list) and item["hits"]:
+                    db_k = str(item.get("database") or "db")
+                    fs_hits[db_k] = [
+                        f"{h.get('target')}({round(100.0 * float(h.get('seq_identity', 0.0)), 1)}%,E={float(h.get('evalue', 0.0)):.2e})"
+                        for h in item["hits"][:3]
+                        if isinstance(h, dict)
+                    ]
+                elif act == "holonomy_hinges":
+                    fields["hinge_peak_deg"] = item.get("peak_local_so3_twist_deg")
+                    fields["hinge_res"] = item.get("peak_hinge_residue_idx")
+                elif act == "pocket_topology":
+                    fields["pocket_beta1"] = item.get("betti_1_cavities")
+                    fields["fiedler_lambda2"] = item.get("fiedler_rigidity_lambda2")
+                elif act == "foldseek_status" and isinstance(item.get("databases_detected"), dict):
+                    fields["dbs"] = sorted(item["databases_detected"].keys())
+            if fs_hits:
+                fields["foldseek_hits"] = fs_hits
+            if not fields and ev:
+                fields["exact_value"] = ev[:360]
         else:
-            fields["exact_value"] = ev[:180]
+            fields["exact_value"] = ev[:360]
 
         if not fields and ev:
-            fields["exact_value"] = ev[:180]
+            fields["exact_value"] = ev[:360]
         return fields, cue
 
     def ingest_organ_result(
@@ -238,7 +297,7 @@ class TypedTurnBlackboard:
             hop=int(hop),
             verifier_status=vstat,
             sha12=sha12,
-            exact_value=ev[:180],
+            exact_value=ev[:360],
             fields=fields,
             visual_cue=cue,
             cytokines=cy_list,
@@ -273,16 +332,16 @@ class TypedTurnBlackboard:
     def format_session_provenance(
         self,
         *,
-        max_slots: int = 3,
+        max_slots: int = 5,
         max_turn_age: int = 6,
-        max_chars: int = 760,
+        max_chars: int = 1200,
         user_message: str = "",
     ) -> str:
         """
         Compact cross-turn provenance ledger of recent verified organ receipts from prior turns.
-        v92.0 Relevance-Gated: prevents echoing stale prior-turn physics receipts (e.g. optical
+        v92.0+ Relevance-Gated: prevents echoing stale prior-turn physics receipts (e.g. optical
         cavity numbers) into unrelated philosophical or architecture turns unless the user asks
-        about provenance/prior turns OR shares domain tokens with that slot.
+        about provenance/prior turns/cross-turn synthesis OR shares domain tokens with that slot.
         """
         if not self.session_slots:
             return ""
@@ -291,7 +350,9 @@ class TypedTurnBlackboard:
         provenance_ask = any(
             k in msg_low
             for k in (
-                "where did", "how did you get", "previous", "prior turn", "last turn",
+                "where did", "how did you get", "previous", "prior", "last turn",
+                "earlier", "turn 1", "turn 2", "both turns", "from turn",
+                "did you invent", "invented", "made up", "synthesize", "combine",
                 "receipt", "provenance", "fabricat", "hallucinat", "verify", "audit", "source",
             )
         )
@@ -315,8 +376,8 @@ class TypedTurnBlackboard:
         for slot in candidates[: max(1, int(max_slots))]:
             age = max(1, cur_tid - int(slot.turn_id)) if cur_tid > 0 else 1
             f_str = json.dumps(slot.fields, default=str)
-            if len(f_str) > 220:
-                f_str = f_str[:217] + "..."
+            if len(f_str) > 320:
+                f_str = f_str[:317] + "..."
             parts.append(
                 f"{slot.slot_kind}({slot.organ}, T-{age}, {slot.verifier_status}, sha={slot.sha12}): {f_str}"
             )

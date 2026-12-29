@@ -217,3 +217,59 @@ def test_v94_organ116_tier2_dormant_optional_db_registry_and_hygiene(tmp_path: P
         txt = fp.read_text(encoding="utf-8")
         assert "\u2014" not in txt and "\u2013" not in txt, f"AI dash in {fp.name}"
         assert "import cortex_lab" not in txt and "from cortex_lab" not in txt
+
+
+def test_v94_blackboard_multi_organ_cross_turn_provenance_no_overwrite():
+    from symbioteos.core.turn_blackboard import TypedTurnBlackboard
+
+    bb = TypedTurnBlackboard()
+    bb.begin_turn(1)
+    bb.ingest_organ_result(
+        {
+            "organ": "Organ116_StructuralProteomicsFoldLab",
+            "verifier_status": "EXACT_VERIFIED",
+            "exact_value": "Hinge peak@14=52.264 deg ; Pocket beta_1=1 ; Foldseek ONLINE | db=pdb | top=[6isu-assembly1_C]",
+            "result": {
+                "action": "batch",
+                "results": [
+                    {"action": "holonomy_hinges", "peak_hinge_residue_idx": 14, "peak_local_so3_twist_deg": 52.264},
+                    {"action": "pocket_topology", "betti_1_cavities": 1, "fiedler_rigidity_lambda2": 2.09455},
+                    {
+                        "action": "foldseek_search",
+                        "database": "pdb",
+                        "hits": [{"target": "6isu-assembly1_C", "seq_identity": 0.986, "evalue": 8.5e-15}],
+                    },
+                    {
+                        "action": "foldseek_search",
+                        "database": "swissprot",
+                        "hits": [{"target": "AF-P68197-F1-model_v6", "seq_identity": 1.0, "evalue": 3.13e-15}],
+                    },
+                ],
+            },
+        },
+        hop=1,
+    )
+    bb.begin_turn(2)
+    bb.ingest_organ_result(
+        {
+            "organ": "Organ112_ControlRoboticsAeroLab",
+            "verifier_status": "EXACT_VERIFIED",
+            "exact_value": "LQR Hurwitz=True | Hohmann dv=3935.4 m/s",
+        },
+        hop=1,
+    )
+    assert "proteomics" in bb.session_slots
+    assert "control_aero" in bb.session_slots
+
+    bb.begin_turn(3)
+    prov = bb.format_session_provenance(
+        max_slots=5,
+        max_turn_age=6,
+        max_chars=1200,
+        user_message="Synthesize both earlier turns and verify what came from local organs.",
+    )
+    assert "Organ116_StructuralProteomicsFoldLab" in prov
+    assert "Organ112_ControlRoboticsAeroLab" in prov
+    assert "6isu-assembly1_C" in prov
+    assert "AF-P68197-F1-model_v6" in prov
+    assert bb.format_session_provenance(user_message="Are you alive or conscious when we talk deeply?") == ""

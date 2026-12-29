@@ -802,14 +802,33 @@ class Organ76FormalCodePhysics:
                 "formal_result": res,
             }
 
-        # Default: Pint dimensional unit check (strip natural-language lead-ins cleanly!)
+        # Default: Pint dimensional unit check (strip natural-language lead-ins cleanly, and guard raw prose colons!)
         expr = str(req.get("expression") or txt).strip()
         if "expression" not in req:
-            m_of = re.search(r"(?:consistency|units?|dimensions?|firewall|value|check|convert|evaluate)\s+(?:of|for)\s+(.+)$", expr, re.I)
+            m_of = re.search(r"(?:consistency|units?|dimensions?|firewall|value|check|convert|evaluate)\s+(?:of|for)\s+([^\n:]{2,180})$", expr, re.I)
             if m_of:
                 expr = m_of.group(1).strip(" .?`\"'")
             else:
                 expr = re.sub(r"^(?:please\s+)?(?:check|verify|convert|compute|evaluate)\s+(?:pint\s+)?(?:dimensional\s+)?(?:units?\s+)?", "", expr, flags=re.I).strip(" .?`\"'")
+            # Guard against long multi-line / colon-laden narrative prose being fed raw into Pint's parser
+            if ("\n" in expr) or (":" in expr) or (len(expr) > 220):
+                bt_cands = [
+                    c.strip() for c in re.findall(r"`([^`\n:]{2,140})`", txt)
+                    if re.search(r"\d", c) and re.search(r"[*/+\-^]", c)
+                ]
+                if bt_cands:
+                    expr = bt_cands[0]
+                else:
+                    return {
+                        "organ": "Organ76_FormalCodePhysics",
+                        "verifier_status": "NO_EXPRESSION_SKIPPED",
+                        "exact_value": "NO_CONCRETE_UNIT_EXPRESSION_IN_PROSE",
+                        "summary": (
+                            "Organ 76 Pint Dimensional Firewall skipped narrative prose with no concrete numeric/unit "
+                            "expression; pass JSON {\"action\":\"units\",\"expression\":\"...\"} to verify an equation."
+                        ),
+                        "formal_result": {"ok": False, "skipped_prose": True},
+                    }
         res = self.check_dimensions_pint(expr, target_unit=str(req.get("target_unit") or ""))
         if not res.get("ok"):
             return {

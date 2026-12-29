@@ -249,8 +249,17 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
     ):
         _add(tier0, "Organ75_QuantumLab", 0, "pure_cpu")
 
+    _has_concrete_unit_expr = bool(
+        len(txt) <= 450
+        and ("\n" not in txt)
+        and re.search(
+            r"\bdimensional\s+(?:consistency|check|firewall)\s+(?:of|for)\s+[^:\n]{2,140}\d",
+            low,
+        )
+    )
     if "pysindy" in low or ("sindy" in low and any(k in low for k in ("discover", "equation", "ode", "run"))) or (
-        ("pint" in low and any(k in low for k in ("unit", "dimension", "check", "convert"))) or re.search(r"\bdimensional\s+(?:consistency|check|firewall)\b", low)
+        ("pint" in low and any(k in low for k in ("unit", "dimension", "check", "convert")))
+        or (bool(re.search(r"\bdimensional\s+(?:consistency|check|firewall)\b", low)) and _has_concrete_unit_expr)
     ):
         _add(tier0, "Organ76_FormalCodePhysics", 0, "pure_cpu")
 

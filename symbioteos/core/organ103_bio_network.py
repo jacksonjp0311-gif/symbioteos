@@ -1534,6 +1534,7 @@ class Organ103BioAutonomicNetwork:
                 arc_rec = {
                     "src_organ": cur_src,
                     "dst_organ": dst,
+                    "action_tag": str(plan.get("action_tag") or ""),
                     "cytokine": plan["cytokine"],
                     "rationale": plan["rationale"],
                     "depth": plan["depth"],

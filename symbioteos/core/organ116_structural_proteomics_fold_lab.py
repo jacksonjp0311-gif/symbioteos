@@ -1147,14 +1147,35 @@ class Organ116StructuralProteomicsFoldLab:
                     if sub.get("exact_value"):
                         val_parts.append(str(sub["exact_value"]))
                 exact_val = " ; ".join(val_parts)
+                _has_seq_fs = any(
+                    isinstance(r, dict) and r.get("action") == "foldseek_search"
+                    for r in sub_results
+                )
+                _has_synth_ctrl = any(
+                    "SYNTHETIC_CONTROL_NO_QUERY_PDB" in vp
+                    for vp in val_parts
+                )
+                _epistemic_note = (
+                    " [EPISTEMIC_NOTE: Geometry/Align/Hinge/Pocket receipts tagged SYNTHETIC_CONTROL_NO_QUERY_PDB "
+                    "ran on built-in 24-30 residue synthetic calibration backbones because only an amino-acid sequence "
+                    "(no 3D PDB coordinate file) was provided; report them strictly as calibration checks and do NOT "
+                    "attribute their residue indices or Betti numbers to the queried protein sequence.]"
+                    if (_has_seq_fs and _has_synth_ctrl)
+                    else ""
+                )
                 res = _seal({
                     "ok": True,
                     "organ": "Organ116_StructuralProteomicsFoldLab",
                     "verifier_status": "EXACT_VERIFIED",
                     "exact_value": exact_val,
-                    "result": {"action": act, "tasks_run": len(sub_results), "results": sub_results},
+                    "result": {
+                        "action": act,
+                        "tasks_run": len(sub_results),
+                        "synthetic_geometry_control_used": bool(_has_synth_ctrl),
+                        "results": sub_results,
+                    },
                     "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-                    "summary": f"Organ 116 Structural Proteomics multi-action CPU audit ({len(sub_results)} checks, 0.0 MB VRAM): {exact_val}",
+                    "summary": f"Organ 116 Structural Proteomics multi-action CPU audit ({len(sub_results)} checks, 0.0 MB VRAM): {exact_val}{_epistemic_note}",
                 })
                 self.last_sha16 = res["proof_sha16"]
                 return res
@@ -1167,7 +1188,7 @@ class Organ116StructuralProteomicsFoldLab:
                     n_res=int(req.get("n_res", 28)),
                     clash_pair=tuple(req["clash_pair"]) if req.get("clash_pair") else None,
                 )
-                src_lbl = "pdb_input" if req.get("pdb_text") else ("coords" if req.get("backbone") is not None else f"synthetic_{req.get('preset', 'alpha_helix')}")
+                src_lbl = "pdb_input" if req.get("pdb_text") else ("coords" if req.get("backbone") is not None else f"SYNTHETIC_CONTROL_NO_QUERY_PDB:{req.get('preset', 'alpha_helix')}")
                 exact_val = f"Geom({src_lbl}, {data['num_residues']} res) | CA_step={data['mean_ca_step_a']} A | clashes={data['steric_clash_count']} | valid={data['physically_valid_geometry']}"
             elif act in ("align_structures", "align", "kabsch", "tm_score", "lddt"):
                 data = solve_align_structures(
@@ -1179,7 +1200,8 @@ class Organ116StructuralProteomicsFoldLab:
                     noise_a=float(req.get("noise_a", 0.0)),
                     hinge_deg=float(req.get("hinge_deg", 0.0)),
                 )
-                exact_val = f"Align RMSD={data['kabsch_rmsd_a']} A | TM={data['tm_score']} | LDDT={data['lddt_global']} ({data['same_fold_verdict']})"
+                ctrl_tag = "" if (req.get("coords_a") is not None or req.get("coords_b") is not None) else "[SYNTHETIC_CONTROL_NO_QUERY_PDB] "
+                exact_val = f"Align {ctrl_tag}RMSD={data['kabsch_rmsd_a']} A | TM={data['tm_score']} | LDDT={data['lddt_global']} ({data['same_fold_verdict']})"
             elif act in ("holonomy_hinges", "hinges", "holonomy"):
                 data = solve_holonomy_hinges(
                     coords_a=req.get("coords_a"),
@@ -1187,7 +1209,8 @@ class Organ116StructuralProteomicsFoldLab:
                     n_res=int(req.get("n_res", 30)),
                     hinge_deg=float(req.get("hinge_deg", 55.0)),
                 )
-                exact_val = f"Hinge {data['regime']} | peak@{data['peak_hinge_residue_idx']}={data['peak_local_so3_twist_deg']} deg | RMSD={data['global_rmsd_a']} A | LDDT={data['lddt_global']}"
+                ctrl_tag = "" if (req.get("coords_a") is not None or req.get("coords_b") is not None) else "[SYNTHETIC_CONTROL_NO_QUERY_PDB] "
+                exact_val = f"Hinge {ctrl_tag}{data['regime']} | peak@{data['peak_hinge_residue_idx']}={data['peak_local_so3_twist_deg']} deg | RMSD={data['global_rmsd_a']} A | LDDT={data['lddt_global']}"
             elif act in ("pocket_topology", "pockets", "topology", "cavity"):
                 data = solve_pocket_topology(
                     coords=req.get("coords"),
@@ -1195,7 +1218,8 @@ class Organ116StructuralProteomicsFoldLab:
                     n_res=int(req.get("n_res", 24)),
                     contact_cutoff_a=float(req.get("contact_cutoff_a", 8.0)),
                 )
-                exact_val = f"Pocket beta_1={data['betti_1_cavities']} | Fiedler={data['fiedler_rigidity_lambda2']} | edges={data['contact_edges']} | cavity={data['cavity_or_channel_detected']}"
+                ctrl_tag = "" if req.get("coords") is not None else "[SYNTHETIC_CONTROL_NO_QUERY_PDB] "
+                exact_val = f"Pocket {ctrl_tag}beta_1={data['betti_1_cavities']} | Fiedler={data['fiedler_rigidity_lambda2']} | edges={data['contact_edges']} | cavity={data['cavity_or_channel_detected']}"
             elif act in ("foldseek_search", "search"):
                 q_seq = (
                     req.get("query_fasta_seq")

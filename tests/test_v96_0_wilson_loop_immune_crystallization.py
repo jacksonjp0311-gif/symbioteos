@@ -9,6 +9,7 @@ SymbioteOS v96.0 Pure-CPU Verification Suite (0.0 MB GPU VRAM):
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -261,4 +262,113 @@ def test_v96_1_regression_fixes_claim_audit_organ114_blackboard_and_prompt_budge
     prov = bb.format_session_provenance(user_message="do you think you are smarter than the base QWEN4 model?")
     assert "Immunoglobulin G-binding protein G" in prov
     assert "Organ116_StructuralProteomicsFoldLab" in prov
+
+
+def test_v96_polish_dual_z3_reflex_o116_control_o113_rank_and_o76_guard():
+    """Verify all 4 v96.0 polish fixes: simultaneous Z3 reflexes, O116 control label, O113 rank, O76 prose guard."""
+    from symbioteos.core.law35_mti_interruption import plan_polymath_hop0_council
+    from symbioteos.core.organ102_formal_proof_kernel import Organ102FormalProofKernel
+    from symbioteos.core.organ103_bio_network import Organ103BioAutonomicNetwork
+    from symbioteos.core.organ113_crypto_pqc_systems_lab import Organ113CryptoPQCSystemsLab
+    from symbioteos.core.organ114_structural_mech_thermal_lab import Organ114StructuralMechThermalLab
+    from symbioteos.core.organ116_structural_proteomics_fold_lab import Organ116StructuralProteomicsFoldLab
+    from symbioteos.core.organ76_formal_code_physics import Organ76FormalCodePhysics
+
+    # 1. Simultaneous Z3 reflexes across Hop-0 council (O114 Carnot + O113 PBFT both trigger Organ 102 via scoped keys)
+    o103 = Organ103BioAutonomicNetwork()
+    o102 = Organ102FormalProofKernel()
+    o113 = Organ113CryptoPQCSystemsLab()
+    o114 = Organ114StructuralMechThermalLab()
+
+    r113 = o113.execute("Verify ML-KEM-1024 q = 3329 primality and a 15-node PBFT validator ring tolerating f = 5 Byzantine faults.")
+    r114 = o114.execute("Audit a 76% thermally efficient cyclic power engine between Th = 1100 K and Tc = 300 K (Second Law of Thermodynamics).")
+    assert r113["reflex_cytokine"] == "BFT_QUORUM_VIOLATION"
+    assert r114["reflex_cytokine"] == "CARNOT_SECOND_LAW_VIOLATION"
+    # Bonus: ML-KEM-1024 explicitly reports NIST-L5 and module rank k=4, n=256
+    assert "ML-KEM-1024 NIST-L5 (k=4, n=256, dim=1024)" in r113["exact_value"]
+
+    council_seen = {"Organ113_CryptoPQCSystemsLab", "Organ114_StructuralMechThermalLab"}
+    reflex_keys: set[str] = set()
+    dispatched: list[tuple[str, str]] = []
+
+    def _dispatch(org_name: str, payload: str) -> dict:
+        dispatched.append((org_name, payload))
+        if org_name == "Organ102_FormalProofKernel":
+            fres = o102.execute(json.loads(payload))
+            return {
+                "organ": org_name,
+                "verifier_status": "EXACT_VERIFIED" if fres.get("ok") else "EXEC_FAIL",
+                "exact_value": f"{fres.get('verdict')} | {fres.get('action')} | SHA:{str(fres.get('formal_proof_sha256') or '')[:16]}",
+                "summary": str(fres),
+            }
+        return {"organ": org_name, "verifier_status": "EXEC_FAIL", "exact_value": "UNEXPECTED"}
+
+    # Fire O114 Carnot reflex first (the exact order that used to block O113 PBFT!)
+    arcs_114 = o103.execute_reflex_cascade(
+        "Organ114_StructuralMechThermalLab",
+        r114,
+        _dispatch,
+        already_executed=set(council_seen) | reflex_keys,
+    )
+    assert len(arcs_114) == 1
+    assert arcs_114[0]["cytokine"] == "CARNOT_SECOND_LAW_VIOLATION"
+    assert arcs_114[0]["action_tag"] == "carnot_second_law"
+    assert arcs_114[0]["verifier_status"] == "EXACT_VERIFIED"
+    reflex_keys.add(f"{arcs_114[0]['dst_organ']}::{arcs_114[0]['action_tag']}")
+
+    # Now fire O113 PBFT reflex with scoped reflex_keys -> MUST ALSO fire Organ 102!
+    arcs_113 = o103.execute_reflex_cascade(
+        "Organ113_CryptoPQCSystemsLab",
+        r113,
+        _dispatch,
+        already_executed=set(council_seen) | reflex_keys,
+    )
+    assert len(arcs_113) == 1
+    assert arcs_113[0]["cytokine"] == "BFT_QUORUM_VIOLATION"
+    assert arcs_113[0]["action_tag"] == "pbft_bft_quorum"
+    assert arcs_113[0]["verifier_status"] == "EXACT_VERIFIED"
+    reflex_keys.add(f"{arcs_113[0]['dst_organ']}::{arcs_113[0]['action_tag']}")
+
+    # Re-firing duplicate CARNOT_SECOND_LAW_VIOLATION MUST be deduplicated cleanly
+    arcs_dup = o103.execute_reflex_cascade(
+        "Organ114_StructuralMechThermalLab",
+        r114,
+        _dispatch,
+        already_executed=set(council_seen) | reflex_keys,
+    )
+    assert arcs_dup == []
+    assert len(dispatched) == 2
+
+    # 2. Organ 116 tags synthetic calibration backbones explicitly when no query PDB coordinates were supplied
+    o116 = Organ116StructuralProteomicsFoldLab()
+    g_ctrl = o116.execute({"action": "geometry_audit"})
+    h_ctrl = o116.execute({"action": "holonomy_hinges"})
+    p_ctrl = o116.execute({"action": "pocket_topology"})
+    assert "SYNTHETIC_CONTROL_NO_QUERY_PDB" in g_ctrl["exact_value"]
+    assert "[SYNTHETIC_CONTROL_NO_QUERY_PDB]" in h_ctrl["exact_value"]
+    assert "[SYNTHETIC_CONTROL_NO_QUERY_PDB]" in p_ctrl["exact_value"]
+
+    # 3. Organ 76 prose-colon guard + Hop-0 pre-dispatch precision on narrative research prompts
+    open_problem = (
+        "Here is an unsolved scientific problem connecting:\n"
+        "1. Minimum irreversible dissipation at 300 K,\n"
+        "2. Eigen error threshold L_max = ln(sigma)/mu and quasispecies proofreading,\n"
+        "Propose one explicit conjecture defining every variable, units, and dimensional consistency."
+    )
+    council_open = [c["organ"] for c in plan_polymath_hop0_council(open_problem)]
+    assert "Organ76_FormalCodePhysics" not in council_open
+    assert "Organ107_LivingOrganismLab" in council_open
+
+    # Concrete unit check still pre-dispatches Organ 76 cleanly
+    council_unit = [c["organ"] for c in plan_polymath_hop0_council("Check dimensional consistency of 100 joule + 50 newton")]
+    assert "Organ76_FormalCodePhysics" in council_unit
+
+    # Even if called directly on raw prose with colons, Organ 76 skips cleanly instead of false DIM_VIOLATION
+    o76 = Organ76FormalCodePhysics()
+    r76_prose = o76.execute(open_problem)
+    assert r76_prose["verifier_status"] == "NO_EXPRESSION_SKIPPED"
+    assert "DIM_VIOLATION" not in r76_prose["exact_value"]
+    r76_bad = o76.execute("Check Pint dimensional consistency of 100 joule + 50 newton")
+    assert r76_bad["verifier_status"] == "EXEC_FAIL" and "DIM_VIOLATION" in r76_bad["exact_value"]
+
 

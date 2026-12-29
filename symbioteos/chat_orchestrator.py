@@ -1116,9 +1116,17 @@ class ChatOrchestratorMixin:
                 "sleep_harvest_count": len(self.sleep_harvest),
                 "sleep_harvest": self.sleep_harvest[-20:],
             })
-            # v74.0 + v95.0 Dependency-Ordered Parallel Hop-0 Council + Autonomic Read-Only Reflex Cascade
+            # v74.0 + v95.0 + v96.0 Dependency-Ordered Parallel Hop-0 Council + Multi-Reflex Cascade
+            # Keep council_seen_organs strictly for Hop-0 primary/council organs, and track reflex
+            # deduplication by scoped (dst::action_tag) keys so distinct formal proofs (e.g. both
+            # PBFT BFT_QUORUM_VIOLATION and CARNOT_SECOND_LAW_VIOLATION) fire Organ 102 simultaneously!
             hop0_reflex_receipts: list[dict[str, Any]] = []
             council_seen_organs: set[str] = {str(organ_res.get("organ") or "")}
+            for _ex_c_pre in hop0_council_extra:
+                _pre_org = str(_ex_c_pre.get("organ") or "")
+                if _pre_org:
+                    council_seen_organs.add(_pre_org)
+            council_reflex_keys: set[str] = set()
             for _ex_c in hop0_council_extra:
                 _ex_org = str(_ex_c.get("organ") or "UnknownOrgan")
                 council_seen_organs.add(_ex_org)
@@ -1148,11 +1156,15 @@ class ChatOrchestratorMixin:
                         _ex_c,
                         self._dispatch_native_organ_call,
                         user_message=user_message,
-                        already_executed={_ex_org},
+                        already_executed=set(council_seen_organs) | council_reflex_keys,
                     )
                     for _arc_e in _arcs_ex:
                         _ch_e = _arc_e.get("receipt") or {}
                         _ap_e = {k: v for k, v in _arc_e.items() if k != "receipt"}
+                        _dst_e = str(_ap_e.get("dst_organ") or _ch_e.get("organ") or "")
+                        _tag_e = str(_ap_e.get("action_tag") or "")
+                        if _dst_e:
+                            council_reflex_keys.add(f"{_dst_e}::{_tag_e}" if _tag_e else _dst_e)
                         turn_reflex_arcs.append(_ap_e)
                         if hasattr(self, "turn_blackboard"):
                             self.turn_blackboard.record_reflex_arc(_ap_e)
@@ -1162,7 +1174,6 @@ class ChatOrchestratorMixin:
                             _ch_e["reflex_src"] = _ap_e.get("src_organ", _ex_org)
                             _ch_e["reflex_cytokine"] = _ap_e.get("cytokine", "REFLEX")
                             hop0_reflex_receipts.append(_ch_e)
-                            council_seen_organs.add(str(_ch_e.get("organ") or ""))
                             yield ("organ_result", {
                                 "hop": 0,
                                 "organ": _ch_e.get("organ", "UnknownOrgan"),
@@ -1185,17 +1196,23 @@ class ChatOrchestratorMixin:
                     organ_res,
                     self._dispatch_native_organ_call,
                     user_message=user_message,
-                    already_executed=set(council_seen_organs),
+                    already_executed=set(council_seen_organs) | council_reflex_keys,
                 )
                 for _arc in _arcs0:
                     _child = _arc.get("receipt") or {}
                     _arc_pub = {k: v for k, v in _arc.items() if k != "receipt"}
+                    _dst_0 = str(_arc_pub.get("dst_organ") or _child.get("organ") or "")
+                    _tag_0 = str(_arc_pub.get("action_tag") or "")
+                    if _dst_0:
+                        council_reflex_keys.add(f"{_dst_0}::{_tag_0}" if _tag_0 else _dst_0)
                     turn_reflex_arcs.append(_arc_pub)
                     if hasattr(self, "turn_blackboard"):
                         self.turn_blackboard.record_reflex_arc(_arc_pub)
                         self.turn_blackboard.ingest_organ_result(_child, hop=0, cytokines=self.organ103_bionet.extract_cytokines(_child, user_message=user_message))
                     yield ("bionet_reflex", _arc_pub)
                     if _child.get("verifier_status") == "EXACT_VERIFIED":
+                        _child["reflex_src"] = _arc_pub.get("src_organ", str(organ_res.get("organ") or "BioNet"))
+                        _child["reflex_cytokine"] = _arc_pub.get("cytokine", "REFLEX")
                         hop0_reflex_receipts.append(_child)
                         yield ("organ_result", {
                             "hop": 0,
@@ -1775,7 +1792,14 @@ class ChatOrchestratorMixin:
                 hop_think = False
                 hop_budget = 0
             prev_hop_was_mti_python = False
-            max_toks = max(4096, hop_budget + 2400) if hop_think else 4096
+            _dense_audit_turn = bool(
+                len(hop0_council_extra) >= 2
+                or len(user_message) >= 900
+                or is_audit_query
+                or ("verdict table" in user_message.lower())
+            )
+            audit_reply_cap = 6144 if _dense_audit_turn else 4096
+            max_toks = max(audit_reply_cap, hop_budget + (4600 if _dense_audit_turn else 2400)) if hop_think else audit_reply_cap
 
             def _clean_stream_dashes(seg: str, *, flush: bool = False) -> str:
                 nonlocal pending_space, last_emitted_end
@@ -2162,7 +2186,7 @@ class ChatOrchestratorMixin:
                 handoff_lp = bool(force_logprobs or wire_hijack or epistemic_badge == "ABSTAIN")
                 handoff_stream = self.qwen4.stream_chat(
                     handoff_msgs,
-                    max_tokens=4096,
+                    max_tokens=audit_reply_cap,
                     temperature=0.45,
                     enable_thinking=False,
                     reasoning_budget=0,

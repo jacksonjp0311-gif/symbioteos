@@ -420,7 +420,8 @@ class Organ113CryptoPQCSystemsLab:
             else:
                 data = solve_ml_kem_lattice(variant=str(req.get("variant", "ml-kem-768")))
                 exact_val = (
-                    f"{data['variant'].upper()} L{data['nist_category']} | q={data['modulus_q']}(prime={data['q_is_prime']}) | "
+                    f"{data['variant'].upper()} NIST-L{data['nist_category']} (k={data['module_rank_k']}, n={data['ring_n']}, dim={data['lattice_dimension_kn']}) | "
+                    f"q={data['modulus_q']}(prime={data['q_is_prime']}) | "
                     f"BKZ beta={data['bkz_blocksize_beta']} | class={data['core_svp_classical_bits']}b quant={data['core_svp_quantum_bits']}b"
                 )
 

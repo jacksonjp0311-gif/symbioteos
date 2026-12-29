@@ -862,6 +862,144 @@ def run_external_foldseek_search(
         }
 
 
+def run_external_foldseek_multi_search(
+    *,
+    query_fasta_seq: str,
+    databases: list[str] | tuple[str, ...] = ("pdb", "swissprot"),
+    max_hits: int = 5,
+    db_dir: Path | str | None = None,
+    timeout_s: int = 90,
+) -> list[dict[str, Any]]:
+    """
+    v95.0 Single-ProstT5 Multi-DB Foldseek Bridge (0.0 MB GPU VRAM):
+    Translates the amino-acid sequence to 3Di ONCE via `foldseek createdb --prostt5-model`
+    instead of loading the 2.25 GB ProstT5 GGUF twice, then searches all requested
+    databases sequentially with 8 threads (avoids WSL2 /mnt/c 9p I/O contention).
+    """
+    dbs_req = [re.sub(r"[^a-z0-9_]", "", str(d or "").lower()) for d in databases if d]
+    dbs_req = list(dict.fromkeys(dbs_req)) or ["pdb"]
+    st = probe_foldseek_runtime(db_dir=db_dir)
+    if st["tier2_foldseek_bridge"] != "ONLINE" or st.get("runner_mode") != "WSL2" or not st.get("prostt5_available") or len(dbs_req) < 2:
+        return [
+            run_external_foldseek_search(
+                query_fasta_seq=query_fasta_seq,
+                database=d,
+                max_hits=max_hits,
+                db_dir=db_dir,
+                timeout_s=timeout_s,
+            )
+            for d in dbs_req
+        ]
+
+    avail = st["databases_detected"]
+    dbs_valid = [d for d in dbs_req if d in avail]
+    if len(dbs_valid) < 2:
+        return [
+            run_external_foldseek_search(
+                query_fasta_seq=query_fasta_seq,
+                database=d,
+                max_hits=max_hits,
+                db_dir=db_dir,
+                timeout_s=timeout_s,
+            )
+            for d in dbs_req
+        ]
+
+    db_root = Path(st["db_dir"])
+    distro = st["runner_path"]
+    fs_bin = "foldseek"
+    meta_f = db_root / "foldseek_runner.json"
+    if meta_f.is_file():
+        try:
+            fs_bin = str(json.loads(meta_f.read_text(encoding="utf-8")).get("linux_bin") or "foldseek")
+        except Exception:
+            pass
+
+    clean_seq = re.sub(r"[^A-Za-z]", "", str(query_fasta_seq)).upper()
+    fmt = "query,target,fident,alnlen,evalue,bits,qcov,tcov"
+    env = os.environ.copy()
+    env["HIP_VISIBLE_DEVICES"] = "-1"
+    env["CUDA_VISIBLE_DEVICES"] = "-1"
+    env["ROCR_VISIBLE_DEVICES"] = "-1"
+
+    with tempfile.TemporaryDirectory(prefix="sym_foldseek_multi_", ignore_cleanup_errors=True) as tmpd:
+        tmp_p = Path(tmpd)
+        q_file = tmp_p / "query.fasta"
+        q_file.write_text(f">symbiote_query\n{clean_seq}\n", encoding="utf-8")
+        run_tag = hashlib.sha256(f"{time.time_ns()}:{q_file}".encode("utf-8")).hexdigest()[:12]
+        wsl_tmp = f"/tmp/sym_fsm_{run_tag}"
+        prost_wsl = _to_wsl_path(db_root / "prostt5")
+        out_files = {d: (tmp_p / f"hits_{d}.tsv") for d in dbs_valid}
+
+        # Sequential 8-thread searches reuse the single translated 3Di query DB cleanly without WSL2 9p contention!
+        search_cmds = []
+        for d in dbs_valid:
+            db_wsl = _to_wsl_path(db_root / d / d)
+            out_wsl = _to_wsl_path(out_files[d])
+            search_cmds.append(
+                f"'{fs_bin}' search '{wsl_tmp}/qdb' '{db_wsl}' '{wsl_tmp}/res_{d}' '{wsl_tmp}/tmp_{d}' "
+                f"--max-seqs {max(1000, int(max_hits))} --threads 8 -v 0; "
+                f"'{fs_bin}' convertalis '{wsl_tmp}/qdb' '{db_wsl}' '{wsl_tmp}/res_{d}' '{out_wsl}' "
+                f"--format-output '{fmt}' --threads 8 -v 0;"
+            )
+        sh_cmd = (
+            f"set -e; mkdir -p '{wsl_tmp}'; trap \"rm -rf '{wsl_tmp}'\" EXIT; "
+            f"'{fs_bin}' createdb '{_to_wsl_path(q_file)}' '{wsl_tmp}/qdb' --prostt5-model '{prost_wsl}' --threads 8 -v 0; "
+            + " ".join(search_cmds)
+        )
+        cmd = ["wsl.exe", "-d", distro, "-u", "root", "--", "bash", "-lc", sh_cmd]
+        proc = subprocess.run(
+            cmd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=int(timeout_s),
+            **silent_subprocess_kwargs(),
+        )
+        results_out: list[dict[str, Any]] = []
+        if proc.returncode != 0:
+            for d in dbs_valid:
+                results_out.append({
+                    "action": "foldseek_search",
+                    "status": "EXEC_ERROR",
+                    "database": d,
+                    "returncode": proc.returncode,
+                    "stderr": (proc.stderr or "")[-600:],
+                    "hits": [],
+                    "hits_count": 0,
+                })
+            return results_out
+
+        for d in dbs_valid:
+            hits: list[dict[str, Any]] = []
+            tsv = out_files[d]
+            if tsv.is_file():
+                for line in tsv.read_text(encoding="utf-8", errors="ignore").splitlines():
+                    cols = line.strip().split("\t")
+                    if len(cols) >= 6:
+                        hits.append({
+                            "query": cols[0],
+                            "target": cols[1],
+                            "seq_identity": float(cols[2]) if cols[2] else 0.0,
+                            "aln_len": int(cols[3]) if cols[3].isdigit() else 0,
+                            "evalue": float(cols[4]) if cols[4] else 1.0,
+                            "bits": float(cols[5]) if cols[5] else 0.0,
+                            "qcov": float(cols[6]) if len(cols) > 6 and cols[6] else None,
+                            "tcov": float(cols[7]) if len(cols) > 7 and cols[7] else None,
+                            "tm_score": None,
+                            "lddt": None,
+                        })
+            results_out.append({
+                "action": "foldseek_search",
+                "status": "ONLINE_VERIFIED",
+                "database": d,
+                "single_prostt5_shared": True,
+                "hits_count": len(hits),
+                "hits": hits[: int(max_hits)],
+            })
+        return results_out
+
+
 class Organ116StructuralProteomicsFoldLab:
     """SymbioteOS Organ 116: Native MIT 3D Structural Proteomics + Optional Foldseek Bridge."""
 
@@ -959,7 +1097,40 @@ class Organ116StructuralProteomicsFoldLab:
                             tasks = fs_auto + tasks
                 sub_results: list[dict[str, Any]] = []
                 val_parts: list[str] = []
-                for item in tasks[:8]:
+                # v95.0 Single-ProstT5 Dual-DB Acceleration: coalesce >=2 sequence foldseek_search tasks into one ProstT5 load!
+                seq_fs_tasks = [
+                    it for it in tasks[:8]
+                    if isinstance(it, dict)
+                    and str(it.get("action", "")).lower() in ("foldseek_search", "search")
+                    and it.get("query_fasta_seq")
+                    and not it.get("query_pdb_text")
+                ]
+                other_tasks = [it for it in tasks[:8] if it not in seq_fs_tasks]
+                if len(seq_fs_tasks) >= 2 and len({str(x.get("query_fasta_seq")) for x in seq_fs_tasks}) == 1:
+                    q_shared = str(seq_fs_tasks[0]["query_fasta_seq"])
+                    dbs_shared = [str(x.get("database", "pdb")) for x in seq_fs_tasks]
+                    mh_shared = max(int(x.get("max_hits", 5)) for x in seq_fs_tasks)
+                    multi_res = run_external_foldseek_multi_search(
+                        query_fasta_seq=q_shared,
+                        databases=dbs_shared,
+                        max_hits=mh_shared,
+                        db_dir=self.db_dir,
+                    )
+                    for m_data in multi_res:
+                        sub_results.append(m_data)
+                        top_hits = m_data.get("hits") or []
+                        hit_str = ", ".join(
+                            f"{h['target']}(id={round(100.0 * float(h.get('seq_identity', 0.0)), 1)}%,len={h.get('aln_len')},E={h.get('evalue'):.2e},bits={h.get('bits')})"
+                            for h in top_hits[:3]
+                        )
+                        val_parts.append(
+                            f"Foldseek {m_data.get('status', 'ONLINE_VERIFIED')} | db={m_data.get('database', 'none')} | hits={m_data.get('hits_count', 0)}"
+                            + (f" | top=[{hit_str}]" if hit_str else "")
+                        )
+                    rem_tasks = other_tasks
+                else:
+                    rem_tasks = list(tasks[:8])
+                for item in rem_tasks:
                     sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
                     sub_results.append(sub.get("result") or sub)
                     if sub.get("exact_value"):

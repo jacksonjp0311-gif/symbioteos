@@ -329,6 +329,51 @@ def solve_comms_adc(
     }
 
 
+def _extract_nl_o110_params(text: str) -> dict[str, dict[str, Any]]:
+    import re as _re
+    out: dict[str, dict[str, Any]] = {"rlc": {}, "comms": {}, "roofline": {}}
+    if not text:
+        return out
+    low = text.lower()
+    m_r = _re.search(r"\bR\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(k?ohm|ohm)?", text, _re.I)
+    if m_r:
+        rv = float(m_r.group(1))
+        if (m_r.group(2) or "").lower().startswith("k"):
+            rv *= 1e3
+        out["rlc"]["r_ohm"] = rv
+    m_l = _re.search(r"\bL\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(m|u|n)?h\b", text, _re.I)
+    if m_l:
+        lv = float(m_l.group(1))
+        u = (m_l.group(2) or "").lower()
+        lv *= (1e-3 if u == "m" else (1e-6 if u == "u" else (1e-9 if u == "n" else 1.0)))
+        out["rlc"]["l_henry"] = lv
+    m_c = _re.search(r"\bC\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(m|u|n|p)?f\b", text, _re.I)
+    if m_c:
+        cv = float(m_c.group(1))
+        u = (m_c.group(2) or "").lower()
+        cv *= (1e-3 if u == "m" else (1e-6 if u == "u" else (1e-9 if u == "n" else (1e-12 if u == "p" else 1.0))))
+        out["rlc"]["c_farad"] = cv
+    m_bw = _re.search(r"(?:bandwidth|B)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(g|m|k)?hz\b", low)
+    if m_bw:
+        bv = float(m_bw.group(1))
+        u = (m_bw.group(2) or "")
+        bv *= (1e9 if u == "g" else (1e6 if u == "m" else (1e3 if u == "k" else 1.0)))
+        out["comms"]["bandwidth_hz"] = bv
+    m_snr = _re.search(r"\bsnr\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*db", low)
+    if m_snr:
+        out["comms"]["snr_db"] = float(m_snr.group(1))
+    m_bits = _re.search(r"(\d+)\s*-?\s*bit\s+adc", low)
+    if m_bits:
+        out["comms"]["adc_bits"] = int(m_bits.group(1))
+    m_tf = _re.search(r"([0-9]+(?:\.[0-9]+)?)\s*tflops", low)
+    if m_tf:
+        out["roofline"]["peak_tflops"] = float(m_tf.group(1))
+    m_gb = _re.search(r"([0-9]+(?:\.[0-9]+)?)\s*gb/s", low)
+    if m_gb:
+        out["roofline"]["mem_bw_gb_s"] = float(m_gb.group(1))
+    return out
+
+
 class Organ110SiliconCircuitsEELab:
     """SymbioteOS Organ 110: Exact Silicon Architecture, Circuits & Electrical Engineering Lab."""
 
@@ -337,10 +382,11 @@ class Organ110SiliconCircuitsEELab:
         self.last_action: str = "idle"
         self.last_sha16: str = ""
 
-    def execute(self, payload: str | dict[str, Any] | None = None) -> dict[str, Any]:
+    def execute(self, payload: str | dict[str, Any] | None = None, *, context_text: str = "") -> dict[str, Any]:
         t0 = time.perf_counter()
         self.calls_total += 1
         req: dict[str, Any] = {}
+        raw_nl_text = ""
         if isinstance(payload, dict):
             req = dict(payload)
         elif isinstance(payload, str) and payload.strip():
@@ -351,6 +397,7 @@ class Organ110SiliconCircuitsEELab:
                 except Exception:
                     req = {"action": "roofline_silicon", "query": s}
             else:
+                raw_nl_text = s
                 low = s.lower()
                 matched: list[str] = []
                 if any(k in low for k in ("nodal", "kcl", "kvl", "kirchhoff", "divider", "resistor")):
@@ -370,6 +417,8 @@ class Organ110SiliconCircuitsEELab:
                 else:
                     req = {"action": "roofline_silicon"}
 
+        src_ctx = raw_nl_text or str(context_text or "")
+        inf = _extract_nl_o110_params(src_ctx) if src_ctx else {"rlc": {}, "comms": {}, "roofline": {}}
         act = str(req.get("action") or "roofline_silicon").strip().lower()
         self.last_action = act
         try:
@@ -384,7 +433,7 @@ class Organ110SiliconCircuitsEELab:
                 sub_results: list[dict[str, Any]] = []
                 val_parts: list[str] = []
                 for item in tasks[:8]:
-                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)}, context_text=src_ctx)
                     sub_results.append(sub.get("result") or sub)
                     if sub.get("exact_value"):
                         val_parts.append(str(sub["exact_value"]))
@@ -410,9 +459,9 @@ class Organ110SiliconCircuitsEELab:
                 exact_val = f"DC MNA {data['node_voltages_v']} | P={data['total_power_dissipated_mw']} mW | res={data['kcl_residual_norm']}"
             elif act in ("rlc_ac", "rlc", "ac", "impedance"):
                 data = solve_rlc_ac(
-                    r_ohm=float(req.get("r_ohm", 50.0)),
-                    l_henry=float(req.get("l_henry", 1e-3)),
-                    c_farad=float(req.get("c_farad", 100e-9)),
+                    r_ohm=float(req.get("r_ohm", inf["rlc"].get("r_ohm", 50.0))),
+                    l_henry=float(req.get("l_henry", inf["rlc"].get("l_henry", 1e-3))),
+                    c_farad=float(req.get("c_farad", inf["rlc"].get("c_farad", 100e-9))),
                     freq_hz=req.get("freq_hz"),
                     v_rms=float(req.get("v_rms", 5.0)),
                     topology=str(req.get("topology", "series")),
@@ -435,17 +484,17 @@ class Organ110SiliconCircuitsEELab:
                 exact_val = f"MOSFET {data['mosfet_region']} ID={data['drain_current_ma']} mA | CMOS P={data['cmos_total_power_w']} W | Tj={data['junction_temp_c']} C"
             elif act in ("comms_adc", "shannon", "adc", "nyquist"):
                 data = solve_comms_adc(
-                    bandwidth_hz=float(req.get("bandwidth_hz", 20e6)),
-                    snr_db=float(req.get("snr_db", 30.0)),
-                    adc_bits=int(req.get("adc_bits", 12)),
+                    bandwidth_hz=float(req.get("bandwidth_hz", inf["comms"].get("bandwidth_hz", 20e6))),
+                    snr_db=float(req.get("snr_db", inf["comms"].get("snr_db", 30.0))),
+                    adc_bits=int(req.get("adc_bits", inf["comms"].get("adc_bits", 12))),
                     temp_k=float(req.get("temp_k", 300.0)),
                     resistance_ohm=float(req.get("resistance_ohm", 50.0)),
                 )
                 exact_val = f"Shannon C={data['shannon_capacity_mbps']} Mbps | Noise={data['johnson_nyquist_noise_uv_rms']} uVrms | ADC SQNR={data['adc_ideal_sqnr_db']} dB"
             else:
                 data = solve_roofline_silicon(
-                    peak_tflops=float(req.get("peak_tflops", 59.4)),
-                    mem_bw_gb_s=float(req.get("mem_bw_gb_s", 256.0)),
+                    peak_tflops=float(req.get("peak_tflops", inf["roofline"].get("peak_tflops", 59.4))),
+                    mem_bw_gb_s=float(req.get("mem_bw_gb_s", inf["roofline"].get("mem_bw_gb_s", 256.0))),
                     active_weights_gb=float(req.get("active_weights_gb", 2.1)),
                     kv_read_gb_per_tok=float(req.get("kv_read_gb_per_tok", 0.15)),
                     flops_per_tok_gflop=float(req.get("flops_per_tok_gflop", 6.0)),

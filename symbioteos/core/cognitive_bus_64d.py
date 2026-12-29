@@ -212,7 +212,7 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v94.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v95.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395 16C/32T, soldered LPDDR5X-8000 no EXPO/XMP, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 active MoE experts of 256, NOT batch; GPU -c 32768 F16 KV faster than Q8_0 on Vulkan; -t 8 CCD1, -ub 512, DFlash-2 K*=3 p_split=0, Slot-1 2048-d embd locked, Laws 26-39), "
     "(2) CPU BF16 Mamba-370M sentinel (48L, L46 anchor, GPT-NeoX 50K witness, not Qwen4 drafter, 0 MB VRAM), "
@@ -657,6 +657,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         schema_line='  - `<organ_call name="Organ110_SiliconCircuitsEELab">{"action":"dc_nodal|rlc_ac|mosfet_cmos|roofline_silicon|comms_adc",...}</organ_call>` (Organ 110 Silicon Architecture, Circuits & EE Lab: exact DC MNA KCL/KVL, AC RLC resonance, MOSFET/CMOS power & thermals, silicon Roofline/AMAT/Amdahl, Shannon-Hartley & ADC SQNR, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
+        name="Organ109_GaugeHolonomyProbe",
+        category="AUDIT",
+        keywords=("holonomy", "gauge curvature", "inverse bijection", "parallel transport", "hopfield-ninio", "proofreading stages", "submodular", "sleep bundle", "organ 109", "organ109"),
+        domains=("AUDIT", "SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ109_GaugeHolonomyProbe">{"action":"status|gauge_holonomy|hopfield_ninio|band_actuation|sleep_bundle",...}</organ_call>` (Organ 109 Gauge Holonomy & Kinetic Proofreading Probe: tri-species parallel transport, SO(3) holonomy curvature, Hopfield-Ninio kinetic proofreading stages, submodular sleep bundle, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
         name="Organ111_ClinicalPhysiologyNeuroLab",
         category="SCIENCE",
         keywords=("pharmacokinetic", "pharmacodynamic", "pk_pd", "half-life", "clearance", "loading dose", "arterial blood gas", "henderson-hasselbalch", "anion gap", "alveolar", "poiseuille", "fick", "ppv", "npv", "sensitivity", "specificity", "seir", "herd immunity", "cable theory", "ghk", "goldman", "nernst", "lif", "stdp", "dendrite", "medicine", "physiology", "neuroscience", "organ 111", "organ111"),
@@ -1001,6 +1008,8 @@ class DynamicOrganSchemaRouter:
         bio_bound_names: list[str] = []
         if isinstance(bio_ignition, dict) and bio_qstate != "REST":
             eff_max_tools = max(int(max_tools), int(bio_ignition.get("recommended_max_tools", max_tools)))
+            if bio_qstate == "GLOBAL_IGNITION":
+                eff_max_tools = max(eff_max_tools, 8)
             by_name_bio = {e.name: e.schema_line for e in BUILTIN_TOOL_SCHEMAS}
             score_map_bio = {nm: (sc, ln) for sc, nm, ln in scored}
             for bd in (bio_ignition.get("bound_details") or []):

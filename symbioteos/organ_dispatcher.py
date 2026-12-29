@@ -513,6 +513,67 @@ class OrganDispatcherMixin:
     def _dispatch_native_organ_call(self, organ_name: str, payload: str) -> dict[str, Any]:
         name_clean = organ_name.strip()
         low = name_clean.lower()
+        # v95.0 Canonical Organ-Name Alias Resolver: cures LLM ghost-name variations (e.g. Organ79_MathCalculusLab -> organ79_mathanalysis)
+        _m_org_prefix = re.match(r"^organ[_\s]?(\d+)(?:[_\s].*)?$", low)
+        if _m_org_prefix:
+            _org_num = _m_org_prefix.group(1)
+            _CANON_BY_NUM = {
+                "16": "organ16_pythonexec",
+                "17": "organ17_sat_csp",
+                "19": "organ19_directedgraph",
+                "20": "organ20_se3kinematics",
+                "61": "organ61_databiasaudit",
+                "62": "organ62_discoverylab",
+                "69": "organ69_imagine",
+                "70": "organ70_symbiotesight",
+                "72": "organ72_alphaevolve",
+                "73": "organ73_chemlab",
+                "74": "organ74_bioengine",
+                "75": "organ75_quantumlab",
+                "76": "organ76_formalcodephysics",
+                "77": "organ77_causalstrategy",
+                "78": "organ78_falsificationisomorphism",
+                "79": "organ79_mathanalysis",
+                "80": "organ80_statslab",
+                "81": "organ81_sacredgeometry",
+                "82": "organ82_physicslab",
+                "83": "organ83_signalscontrol",
+                "84": "organ84_opticsphotonics",
+                "85": "organ85_astrophysics",
+                "86": "organ86_materialslab",
+                "87": "organ87_vectorstudio",
+                "88": "organ88_neurolab",
+                "89": "organ89_inversedesignlab",
+                "90": "organ90_nanotechlab",
+                "91": "organ91_frontiertechlab",
+                "92": "organ92_researchtelemetryhub",
+                "93": "organ93_fieldpde",
+                "94": "organ94_symbolicdiscovery",
+                "95": "organ95_autonomousdiscoveryloop",
+                "96": "organ96_saliencespillmemory",
+                "97": "organ97_forensicpeerreviewer",
+                "98": "organ98_divergentsynthesis",
+                "99": "organ99_acousticsynthlab",
+                "100": "organ100_spatialcadlab",
+                "101": "organ101_analogicalisomorphism",
+                "102": "organ102_formalproofkernel",
+                "103": "organ103_bionetwork",
+                "104": "organ104_cyberneticcontrolspine",
+                "105": "organ105_motifcrystallizer",
+                "106": "organ106_genomicsrnalab",
+                "107": "organ107_livingorganismlab",
+                "108": "organ108_infogametopologylab",
+                "109": "organ109_gaugeholonomyprobe",
+                "110": "organ110_siliconcircuitseelab",
+                "111": "organ111_clinicalphysiologyneurolab",
+                "112": "organ112_controlroboticsaerolab",
+                "113": "organ113_cryptopqcsystemslab",
+                "114": "organ114_structuralmechthermallab",
+                "115": "organ115_quanteconriskmechanismlab",
+                "116": "organ116_structuralproteomicsfoldlab",
+            }
+            if _org_num in _CANON_BY_NUM:
+                low = _CANON_BY_NUM[_org_num]
         body = payload.strip()
         if hasattr(self, "organ_lifecycle"):
             self.organ_lifecycle.wake_on_demand(name_clean, reason="native_dispatch")
@@ -1193,15 +1254,15 @@ class OrganDispatcherMixin:
             self._record_dag_hop("Organ108_InfoGameTopologyLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="MATH")
             return rcpt
         if low in ("organ110", "organ110_siliconcircuitseelab", "silicon", "circuits", "ee_lab", "roofline", "mosfet", "rlc"):
-            rcpt = self.organ110_silicon.execute(body)
+            rcpt = self.organ110_silicon.execute(body, context_text=getattr(self, "_active_turn_user_message", ""))
             self._record_dag_hop("Organ110_SiliconCircuitsEELab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="PHYSICS")
             return rcpt
         if low in ("organ111", "organ111_clinicalphysiologyneurolab", "clinical_physiology", "pk_pd", "abg", "neuro_biophysics"):
-            rcpt = self.organ111_clinical_neuro.execute(body)
+            rcpt = self.organ111_clinical_neuro.execute(body, context_text=getattr(self, "_active_turn_user_message", ""))
             self._record_dag_hop("Organ111_ClinicalPhysiologyNeuroLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="BIO")
             return rcpt
         if low in ("organ112", "organ112_controlroboticsaerolab", "control_aero", "lqr", "riccati", "kalman_filter", "kinematics_dh", "fluids_aero", "orbital_rocket"):
-            rcpt = self.organ112_control_aero.execute(body)
+            rcpt = self.organ112_control_aero.execute(body, context_text=getattr(self, "_active_turn_user_message", ""))
             self._record_dag_hop("Organ112_ControlRoboticsAeroLab", body[:56] or "status", str(rcpt.get("exact_value", ""))[:84], kind="PHYSICS")
             return rcpt
         if low in ("organ113", "organ113_cryptopqcsystemslab", "crypto_pqc", "ecc_finite_field", "ml_kem", "quantum_complexity", "consensus_bft"):

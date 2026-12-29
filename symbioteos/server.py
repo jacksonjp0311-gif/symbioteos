@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SymbioteOS v94.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
+SymbioteOS v95.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
 ===================================================================
 HARDWARE-SAFE SINGLE-GPU-OWNER ARCHITECTURE (Zero Vulkan/ROCm Driver Contention):
   - GPU OWNER (100% Exclusive): `Qwen4-35B-A3B` (35B total, k=8 active MoE of 256)
@@ -720,7 +720,7 @@ class SymbioteSafeFlagshipEngine(RuntimeCoherenceMixin, ChatOrchestratorMixin, P
         self.ready = True
         self._start_idle_gpu_reaper()
         from symbioteos import SYMBIOTE_VERSION_SHORT
-        print(f"[SymbioteOS v{SYMBIOTE_VERSION_SHORT} 108-Organ Tri-Species Cognitive OS] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v{SYMBIOTE_VERSION_SHORT} 116-Organ Tri-Species Cognitive OS] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def start_imagine_batch(self, *, count: int = 4, theme: str = "", prompts: list[str] | None = None, seed: int = 65) -> dict[str, Any]:
         return self._batch_runner.start(self, count=count, theme=theme, prompts=prompts, seed=seed)
@@ -757,7 +757,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v{SYMBIOTE_VERSION_SHORT} 108-Organ Tri-Species Cognitive OS] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v{SYMBIOTE_VERSION_SHORT} 116-Organ Tri-Species Cognitive OS] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

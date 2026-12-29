@@ -380,6 +380,38 @@ def solve_orbital_rocket(
     }
 
 
+def _extract_nl_o112_params(text: str) -> dict[str, dict[str, Any]]:
+    import re as _re
+    out: dict[str, dict[str, Any]] = {"kalman": {}, "kin": {}, "aero": {}, "orbital": {}}
+    if not text:
+        return out
+    low = text.lower()
+    for pat, grp, key in (
+        (r"\bdt\s*=\s*([0-9]+(?:\.[0-9]+)?)", "kalman", "dt"),
+        (r"\bq_var\s*=\s*([0-9]+(?:\.[0-9]+)?)", "kalman", "q_var"),
+        (r"\br_var\s*=\s*([0-9]+(?:\.[0-9]+)?)", "kalman", "r_var"),
+        (r"\bl1\s*=\s*([0-9]+(?:\.[0-9]+)?)", "kin", "l1"),
+        (r"\bl2\s*=\s*([0-9]+(?:\.[0-9]+)?)", "kin", "l2"),
+        (r"\bv\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*m/s", "aero", "velocity_m_s"),
+        (r"\bT\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*K\b", "aero", "temp_k"),
+        (r"\bisp\s*=\s*([0-9]+(?:\.[0-9]+)?)", "orbital", "isp_s"),
+        (r"\bm0\s*=\s*([0-9][0-9,]*(?:\.[0-9]+)?)", "orbital", "m0_kg"),
+        (r"\bmf\s*=\s*([0-9][0-9,]*(?:\.[0-9]+)?)", "orbital", "mf_kg"),
+    ):
+        m = _re.search(pat, text if key == "temp_k" else low)
+        if m:
+            out[grp][key] = float(m.group(1).replace(",", ""))
+    m_tgt = _re.search(r"target\s*\(\s*(-?[0-9]+(?:\.[0-9]+)?)\s*,\s*(-?[0-9]+(?:\.[0-9]+)?)\s*\)", low)
+    if m_tgt:
+        out["kin"]["target_x"] = float(m_tgt.group(1))
+        out["kin"]["target_y"] = float(m_tgt.group(2))
+    m_orb = _re.search(r"([0-9][0-9,]*(?:\.[0-9]+)?)\s*km\b[^.\n]{0,30}?\bto\s+([0-9][0-9,]*(?:\.[0-9]+)?)\s*km\b", low)
+    if m_orb:
+        out["orbital"]["alt1_km"] = float(m_orb.group(1).replace(",", ""))
+        out["orbital"]["alt2_km"] = float(m_orb.group(2).replace(",", ""))
+    return out
+
+
 class Organ112ControlRoboticsAeroLab:
     """SymbioteOS Organ 112: Control Theory, Robotics & Aerospace Mechanics Lab."""
 
@@ -388,10 +420,11 @@ class Organ112ControlRoboticsAeroLab:
         self.last_action: str = "idle"
         self.last_sha16: str = ""
 
-    def execute(self, payload: str | dict[str, Any] | None = None) -> dict[str, Any]:
+    def execute(self, payload: str | dict[str, Any] | None = None, *, context_text: str = "") -> dict[str, Any]:
         t0 = time.perf_counter()
         self.calls_total += 1
         req: dict[str, Any] = {}
+        raw_nl_text = ""
         if isinstance(payload, dict):
             req = dict(payload)
         elif isinstance(payload, str) and payload.strip():
@@ -402,6 +435,7 @@ class Organ112ControlRoboticsAeroLab:
                 except Exception:
                     req = {"action": "lti_lqr_riccati", "query": s}
             else:
+                raw_nl_text = s
                 low = s.lower()
                 matched: list[str] = []
                 if any(k in low for k in ("lqr", "riccati", "care", "hurwitz", "pendulum", "bode", "pid")):
@@ -421,6 +455,8 @@ class Organ112ControlRoboticsAeroLab:
                 else:
                     req = {"action": "lti_lqr_riccati"}
 
+        src_ctx = raw_nl_text or str(context_text or "")
+        inf = _extract_nl_o112_params(src_ctx) if src_ctx else {"kalman": {}, "kin": {}, "aero": {}, "orbital": {}}
         act = str(req.get("action") or "lti_lqr_riccati").strip().lower()
         self.last_action = act
         try:
@@ -435,7 +471,7 @@ class Organ112ControlRoboticsAeroLab:
                 sub_results: list[dict[str, Any]] = []
                 val_parts: list[str] = []
                 for item in tasks[:8]:
-                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)}, context_text=src_ctx)
                     sub_results.append(sub.get("result") or sub)
                     if sub.get("exact_value"):
                         val_parts.append(str(sub["exact_value"]))
@@ -453,40 +489,40 @@ class Organ112ControlRoboticsAeroLab:
                 return res
             if act in ("kalman_filter", "kalman"):
                 data = solve_kalman_filter(
-                    dt=float(req.get("dt", 0.1)),
-                    q_var=float(req.get("q_var", 0.05)),
-                    r_var=float(req.get("r_var", 0.5)),
+                    dt=float(req.get("dt", inf["kalman"].get("dt", 0.1))),
+                    q_var=float(req.get("q_var", inf["kalman"].get("q_var", 0.05))),
+                    r_var=float(req.get("r_var", inf["kalman"].get("r_var", 0.5))),
                     measurements=req.get("measurements"),
                 )
                 exact_val = f"Kalman est={data['final_state_est']} | tr(P)={data['final_cov_trace']} (PSD={data['cov_psd_verified']})"
             elif act in ("kinematics_dh", "kinematics", "dh", "robotics"):
                 data = solve_kinematics_dh(
                     dh_params=req.get("dh_params"),
-                    l1=float(req.get("l1", 1.0)),
-                    l2=float(req.get("l2", 0.8)),
-                    target_x=float(req.get("target_x", 1.2)),
-                    target_y=float(req.get("target_y", 0.7)),
+                    l1=float(req.get("l1", inf["kin"].get("l1", 1.0))),
+                    l2=float(req.get("l2", inf["kin"].get("l2", 0.8))),
+                    target_x=float(req.get("target_x", inf["kin"].get("target_x", 1.2))),
+                    target_y=float(req.get("target_y", inf["kin"].get("target_y", 0.7))),
                 )
                 exact_val = f"DH FK={data['fk_position_m']} | IK_err={data['planar_2link_ik'].get('roundtrip_pos_err_m', 'n/a')}"
             elif act in ("fluids_aero", "fluids", "aero", "mach"):
                 data = solve_fluids_aero(
                     rho_kg_m3=float(req.get("rho_kg_m3", 1.225)),
-                    velocity_m_s=float(req.get("velocity_m_s", 680.0)),
+                    velocity_m_s=float(req.get("velocity_m_s", inf["aero"].get("velocity_m_s", 680.0))),
                     diameter_m=float(req.get("diameter_m", 0.25)),
                     viscosity_pa_s=float(req.get("viscosity_pa_s", 1.81e-5)),
                     roughness_m=float(req.get("roughness_m", 1.5e-5)),
                     pipe_length_m=float(req.get("pipe_length_m", 10.0)),
-                    temp_k=float(req.get("temp_k", 288.15)),
+                    temp_k=float(req.get("temp_k", inf["aero"].get("temp_k", 288.15))),
                     gamma=float(req.get("gamma", 1.4)),
                 )
                 exact_val = f"Aero M={data['mach_number']} | Re={data['reynolds_number']} ({data['flow_regime']}) | f={data['darcy_friction_factor']}"
             elif act in ("orbital_rocket", "orbital", "rocket", "hohmann"):
                 data = solve_orbital_rocket(
-                    isp_s=float(req.get("isp_s", 348.0)),
-                    m0_kg=float(req.get("m0_kg", 500000.0)),
-                    mf_kg=float(req.get("mf_kg", 45000.0)),
-                    alt1_km=float(req.get("alt1_km", 200.0)),
-                    alt2_km=float(req.get("alt2_km", 35786.0)),
+                    isp_s=float(req.get("isp_s", inf["orbital"].get("isp_s", 348.0))),
+                    m0_kg=float(req.get("m0_kg", inf["orbital"].get("m0_kg", 500000.0))),
+                    mf_kg=float(req.get("mf_kg", inf["orbital"].get("mf_kg", 45000.0))),
+                    alt1_km=float(req.get("alt1_km", inf["orbital"].get("alt1_km", 200.0))),
+                    alt2_km=float(req.get("alt2_km", inf["orbital"].get("alt2_km", 35786.0))),
                     mu_m3_s2=float(req.get("mu_m3_s2", MU_EARTH)),
                     r_body_m=float(req.get("r_body_m", R_EARTH)),
                 )

@@ -197,82 +197,109 @@ def detect_explicit_named_organ(prompt: str) -> tuple[str, str] | None:
     return None
 
 
-def detect_polymath_science_pre_dispatch(prompt: str) -> tuple[str, str] | None:
+def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict[str, Any]]:
     """
-    Zero-VRAM (< 0.2ms) natural-language auto-dispatcher for v50.0 Polymath Scientific Organs
-    (Organs 73-78) so concrete Chemistry, Biology, Quantum, Formal Logic/SINDy/Pint, Causal/Nash,
-    and Structural Isomorphism requests execute exact domain verifiers at Hop #0 automatically!
+    v95.0 Dependency-Ordered Parallel Hop-0 Multi-Organ Council Planner (0.0 MB VRAM):
+    Detects ALL matching deterministic science/engineering specialist organs in a
+    multi-domain prompt (instead of stopping at the first `if` branch!) and orders
+    them strictly by Dependency Surface, NOT prompt narrative order:
+      - Tier 0 (Pure-CPU instant <5 ms, zero external deps): O73-O78, O106-O108, O110-O115
+      - Tier 1 (External DB / ProstT5 bridge, pre-flight probed): O116
+    Returns a bounded list of dicts: [{"organ": str, "payload": str, "tier": int, "dep_surface": str}].
     """
     txt = str(prompt or "").strip()
     if len(txt) < 10:
-        return None
+        return []
     low = txt.lower()
-    # Never hijack pure greetings, image requests, or explicit Organ 16/69/72 requests
     if _CASUAL_BLOCK_RE.search(txt):
-        return None
-    # Explicit named organ calls (Organ16..Organ89) belong to detect_explicit_named_organ, never hijacked!
+        return []
     if re.search(r"\b(?:organ[_\s]*(?:16|17|19|20|30|31|5\d|6\d|7\d|8\d)(?:_[A-Za-z0-9_]+)?|make me a (?:pic|picture|photo|image)|create a (?:pic|picture|photo|image))\b", low):
-        return None
+        return []
 
-    # Organ 73 ChemLab: explicit SMILES, stoichiometry reaction arrow, exact isotope m/z, crystal lattice geometry, or known molecule + chem audit words
+    tier0: list[dict[str, Any]] = []
+    tier1: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def _add(target: list[dict[str, Any]], org: str, tier: int, dep: str) -> None:
+        if org not in seen:
+            seen.add(org)
+            target.append({"organ": org, "payload": txt, "tier": tier, "dep_surface": dep})
+
+    # --- Tier 0: Pure-CPU Instant Organs (zero external dependencies) ---
     if re.search(r"\bsmiles\b", low) or (re.search(r"\bbalance\b", low) and "->" in txt and "+" in txt):
-        return ("Organ73_ChemLab", txt)
-    if re.search(r"\b(?:isotope|monoisotopic|m/z)\b", low) and re.search(r"(?:\d+[A-Z][a-z]?\d*|[A-Z][a-z]?\d+)", txt):
-        return ("Organ73_ChemLab", txt)
-    if re.search(r"\b(bcc|fcc|hcp|crystal\s+lattice|lattice\s+geometry|packing\s+factor|interstitial\s+void)\b", low) and any(
+        _add(tier0, "Organ73_ChemLab", 0, "pure_cpu")
+    elif re.search(r"\b(?:isotope|monoisotopic|m/z)\b", low) and re.search(r"(?:\d+[A-Z][a-z]?\d*|[A-Z][a-z]?\d+)", txt):
+        _add(tier0, "Organ73_ChemLab", 0, "pure_cpu")
+    elif re.search(r"\b(bcc|fcc|hcp|crystal\s+lattice|lattice\s+geometry|packing\s+factor|interstitial\s+void)\b", low) and any(
         v in low for v in ("comput", "calculat", "exact", "geometry", "packing", "radius", "void", "strain", "coord", "ratio", "analyz")
     ):
-        return ("Organ73_ChemLab", txt)
-    if any(k in low for k in ("lipinski", "qed", "mmff94", "pains", "drug-likeness", "molecular weight", "gibbs free energy", "delta g")) and any(
+        _add(tier0, "Organ73_ChemLab", 0, "pure_cpu")
+    elif any(k in low for k in ("lipinski", "qed", "mmff94", "pains", "drug-likeness", "molecular weight", "gibbs free energy", "delta g")) and any(
         m in low for m in ("aspirin", "caffeine", "ibuprofen", "acetaminophen", "paracetamol", "dopamine", "serotonin", "melatonin", "glucose", "benzene", "metformin", "resveratrol", "curcumin", "smiles", "kj/mol")
     ):
-        return ("Organ73_ChemLab", txt)
+        _add(tier0, "Organ73_ChemLab", 0, "pure_cpu")
 
-    # Organ 74 BioEngine: explicit DNA/RNA sequence (>= 15 nt), CRISPR PAM scan, or Michaelis-Menten ODE
-    if re.search(r"\b[ACGTU]{15,}\b", txt) and any(k in low for k in ("dna", "rna", "orf", "translat", "primer", "tm", "santalucia", "crispr", "pam", "gc", "hairpin", "restriction", "sequence")):
-        return ("Organ74_BioEngine", txt)
-    if "michaelis-menten" in low or ("michaelis" in low and ("vmax" in low or "kinetics" in low)):
-        return ("Organ74_BioEngine", txt)
+    if (re.search(r"\b[ACGTU]{15,}\b", txt) and any(k in low for k in ("dna", "rna", "orf", "translat", "primer", "tm", "santalucia", "crispr", "pam", "gc", "hairpin", "restriction", "sequence"))) or (
+        "michaelis-menten" in low or ("michaelis" in low and ("vmax" in low or "kinetics" in low))
+    ):
+        _add(tier0, "Organ74_BioEngine", 0, "pure_cpu")
 
-    # Organ 75 QuantumLab: Bell/CHSH/GHZ/Lindblad/Ising exact quantum verification
     if any(k in low for k in ("bell state", "chsh", "lindblad", "ghz state", "transverse-field ising", "bloch sphere", "von neumann entropy")) and any(
         v in low for v in ("simulat", "comput", "verif", "calculat", "run", "check", "solve", "exact", "t1", "t2", "decoher", "eigen")
     ):
-        return ("Organ75_QuantumLab", txt)
+        _add(tier0, "Organ75_QuantumLab", 0, "pure_cpu")
 
-    # Organ 76 FormalCodePhysics: PySINDy ODE discovery, Pint dimensional check, or explicit Z3 unsat core
-    if "pysindy" in low or ("sindy" in low and any(k in low for k in ("discover", "equation", "ode", "run"))):
-        return ("Organ76_FormalCodePhysics", txt)
-    if ("pint" in low and any(k in low for k in ("unit", "dimension", "check", "convert"))) or re.search(r"\bdimensional\s+(?:consistency|check|firewall)\b", low):
-        return ("Organ76_FormalCodePhysics", txt)
+    if "pysindy" in low or ("sindy" in low and any(k in low for k in ("discover", "equation", "ode", "run"))) or (
+        ("pint" in low and any(k in low for k in ("unit", "dimension", "check", "convert"))) or re.search(r"\bdimensional\s+(?:consistency|check|firewall)\b", low)
+    ):
+        _add(tier0, "Organ76_FormalCodePhysics", 0, "pure_cpu")
 
-    # Organ 77 CausalStrategy: Simpson's paradox do-calculus or Nash equilibrium
-    if ("simpson" in low and any(k in low for k in ("paradox", "do-calculus", "backdoor", "causal"))) or ("backdoor" in low and "causal" in low):
-        return ("Organ77_CausalStrategy", txt)
-    if "nash equilibrium" in low and any(k in low for k in ("prisoner", "matching pennies", "payoff", "compute", "solve", "find")):
-        return ("Organ77_CausalStrategy", txt)
+    if ("simpson" in low and any(k in low for k in ("paradox", "do-calculus", "backdoor", "causal"))) or ("backdoor" in low and "causal" in low) or (
+        "nash equilibrium" in low and any(k in low for k in ("prisoner", "matching pennies", "payoff", "compute", "solve", "find"))
+    ):
+        _add(tier0, "Organ77_CausalStrategy", 0, "pure_cpu")
 
-    # Organ 78 Falsification & Structural Isomorphism
     if any(k in low for k in ("structural isomorphism", "cross-domain isomorphism", "exclusion memory", "falsification memory")):
-        return ("Organ78_FalsificationIsomorphism", txt)
+        _add(tier0, "Organ78_FalsificationIsomorphism", 0, "pure_cpu")
 
-    # v94.0 Read-Only Hop-0 Polymath Pre-Dispatch for Organs 110-116 (bypasses monologue stalls on clear multi-parameter specs)
+    if sum(1 for k in ("zuker", "mccaskill", "rna fold", "secondary structure", "grantham", "frameshift", "pegrna", "off-target", "cpg") if k in low) >= 2:
+        _add(tier0, "Organ106_GenomicsRNALab", 0, "pure_cpu")
+    if sum(1 for k in ("gillespie", "fano factor", "turing morphogenesis", "gray-scott", "quasispecies", "error threshold", "moran fixation", "price equation", "kleiber") if k in low) >= 2:
+        _add(tier0, "Organ107_LivingOrganismLab", 0, "pure_cpu")
+    if sum(1 for k in ("blahut-arimoto", "channel capacity", "bimatrix", "shapley value", "simplicial hodge", "hodge decomposition") if k in low) >= 2:
+        _add(tier0, "Organ108_InfoGameTopologyLab", 0, "pure_cpu")
+
     if sum(1 for k in ("lqr", "riccati", "kalman", "denavit-hartenberg", "rankine-hugoniot", "tsiolkovsky", "hohmann", "yoshikawa") if k in low) >= 2:
-        return ("Organ112_ControlRoboticsAeroLab", txt)
-    if sum(1 for k in ("secp256k1", "ml-kem", "core-svp", "grover", "shor", "pbft", "ecdsa", "ecdh", "raft") if k in low) >= 2:
-        return ("Organ113_CryptoPQCSystemsLab", txt)
-    if sum(1 for k in ("euler-bernoulli", "buckling", "mohr", "von mises", "tresca", "heat exchanger", "lmtd", "carnot", "brayton", "otto") if k in low) >= 2:
-        return ("Organ114_StructuralMechThermalLab", txt)
-    if sum(1 for k in ("black-scholes", "put-call parity", "kelly", "vickrey-clarke-groves", "vcg", "markowitz", "cvar", "implied volatility") if k in low) >= 2:
-        return ("Organ115_QuantEconRiskMechanismLab", txt)
-    if sum(1 for k in ("roofline", "kirchhoff", "rlc", "mosfet", "cmos", "shannon-hartley", "sqnr", "amat") if k in low) >= 2:
-        return ("Organ110_SiliconCircuitsEELab", txt)
-    if sum(1 for k in ("henderson-hasselbalch", "poiseuille", "pharmacokinet", "goldman-hodgkin-katz", "cable theory", "stdp", "seir") if k in low) >= 2:
-        return ("Organ111_ClinicalPhysiologyNeuroLab", txt)
-    if sum(1 for k in ("tm-score", "lddt", "kabsch", "ramachandran", "foldseek", "3di", "pdb", "mmcif", "allosteric hinge", "binding pocket") if k in low) >= 2:
-        return ("Organ116_StructuralProteomicsFoldLab", txt)
+        _add(tier0, "Organ112_ControlRoboticsAeroLab", 0, "pure_cpu")
+    if sum(1 for k in ("secp256k1", "ml-kem", "core-svp", "grover", "shor", "pbft", "ecdsa", "ecdh", "raft", "3329") if k in low) >= 2:
+        _add(tier0, "Organ113_CryptoPQCSystemsLab", 0, "pure_cpu")
+    if sum(1 for k in ("euler-bernoulli", "buckling", "mohr", "von mises", "tresca", "heat exchanger", "lmtd", "carnot", "brayton", "otto", "plane stress", "principal stress", "thermal efficiency", "thermally efficient", "second law of thermodynamics") if k in low) >= 2:
+        _add(tier0, "Organ114_StructuralMechThermalLab", 0, "pure_cpu")
+    if sum(1 for k in ("black-scholes", "put-call parity", "kelly", "vickrey-clarke-groves", "vcg", "markowitz", "cvar", "implied volatility", "european call", "greeks") if k in low) >= 2:
+        _add(tier0, "Organ115_QuantEconRiskMechanismLab", 0, "pure_cpu")
+    if sum(1 for k in ("roofline", "kirchhoff", "rlc", "mosfet", "cmos", "shannon-hartley", "sqnr", "amat", "nodal analysis") if k in low) >= 2:
+        _add(tier0, "Organ110_SiliconCircuitsEELab", 0, "pure_cpu")
+    if sum(1 for k in ("henderson-hasselbalch", "poiseuille", "pharmacokinet", "goldman-hodgkin-katz", "cable theory", "stdp", "seir", "anion gap") if k in low) >= 2:
+        _add(tier0, "Organ111_ClinicalPhysiologyNeuroLab", 0, "pure_cpu")
 
-    return None
+    # --- Tier 1: External-Dependency Organs (always ordered AFTER Tier-0 pure-CPU organs!) ---
+    if sum(1 for k in ("tm-score", "tmscore", "lddt", "kabsch", "ramachandran", "foldseek", "3di", "prostt5", "pdb", "mmcif", "swiss-prot", "allosteric hinge", "binding pocket") if k in low) >= 2:
+        _add(tier1, "Organ116_StructuralProteomicsFoldLab", 1, "external_db_optional")
+
+    combined = tier0 + tier1
+    return combined[: max(1, int(max_organs))]
+
+
+def detect_polymath_science_pre_dispatch(prompt: str) -> tuple[str, str] | None:
+    """
+    Backward-compatible primary Hop-0 pre-dispatch selector backed by
+    `plan_polymath_hop0_council` (returns the top Tier-0/Tier-1 specialist).
+    """
+    council = plan_polymath_hop0_council(prompt, max_organs=4)
+    if not council:
+        return None
+    first = council[0]
+    return (str(first["organ"]), str(first["payload"]))
 
 
 _SHORT_AFFIRMATIVE_RE = re.compile(

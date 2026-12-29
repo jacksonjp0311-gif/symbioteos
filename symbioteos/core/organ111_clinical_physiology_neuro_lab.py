@@ -291,6 +291,33 @@ def solve_neuro_biophysics(
     }
 
 
+def _extract_nl_o111_params(text: str) -> dict[str, dict[str, Any]]:
+    import re as _re
+    out: dict[str, dict[str, Any]] = {"pk": {}, "abg": {}, "bayes": {}}
+    if not text:
+        return out
+    low = text.lower()
+    for pat, grp, key in (
+        (r"dose\s*(?:=|of)?\s*([0-9]+(?:\.[0-9]+)?)\s*mg", "pk", "dose_mg"),
+        (r"\bvd\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*l\b", "pk", "vd_l"),
+        (r"\bcl\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*l/h", "pk", "cl_l_hr"),
+        (r"hco3-?\s*=\s*([0-9]+(?:\.[0-9]+)?)", "abg", "hco3_meq_l"),
+        (r"paco2\s*=\s*([0-9]+(?:\.[0-9]+)?)", "abg", "paco2_mmhg"),
+        (r"\bna\+?\s*=\s*([0-9]+(?:\.[0-9]+)?)", "abg", "na_meq_l"),
+        (r"\bcl-?\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*meq", "abg", "cl_meq_l"),
+        (r"sensitivity\s*(?:=|of)?\s*([0-9]+(?:\.[0-9]+)?)\s*(%?)", "bayes", "sensitivity"),
+        (r"specificity\s*(?:=|of)?\s*([0-9]+(?:\.[0-9]+)?)\s*(%?)", "bayes", "specificity"),
+        (r"prevalence\s*(?:=|of)?\s*([0-9]+(?:\.[0-9]+)?)\s*(%?)", "bayes", "prevalence"),
+    ):
+        m = _re.search(pat, low)
+        if m:
+            v = float(m.group(1))
+            if grp == "bayes" and ((m.lastindex and m.lastindex >= 2 and m.group(2) == "%") or v > 1.0):
+                v /= 100.0
+            out[grp][key] = v
+    return out
+
+
 class Organ111ClinicalPhysiologyNeuroLab:
     """SymbioteOS Organ 111: Exact Systems Physiology, Pharmacology & Biophysical Neuroscience Lab."""
 
@@ -299,10 +326,11 @@ class Organ111ClinicalPhysiologyNeuroLab:
         self.last_action: str = "idle"
         self.last_sha16: str = ""
 
-    def execute(self, payload: str | dict[str, Any] | None = None) -> dict[str, Any]:
+    def execute(self, payload: str | dict[str, Any] | None = None, *, context_text: str = "") -> dict[str, Any]:
         t0 = time.perf_counter()
         self.calls_total += 1
         req: dict[str, Any] = {}
+        raw_nl_text = ""
         if isinstance(payload, dict):
             req = dict(payload)
         elif isinstance(payload, str) and payload.strip():
@@ -313,6 +341,7 @@ class Organ111ClinicalPhysiologyNeuroLab:
                 except Exception:
                     req = {"action": "neuro_biophysics", "query": s}
             else:
+                raw_nl_text = s
                 low = s.lower()
                 matched: list[str] = []
                 if any(k in low for k in ("pk", "pd", "pharmacokinet", "half-life", "half life", "clearance", "loading dose", "bateman")):
@@ -330,6 +359,8 @@ class Organ111ClinicalPhysiologyNeuroLab:
                 else:
                     req = {"action": "neuro_biophysics"}
 
+        src_ctx = raw_nl_text or str(context_text or "")
+        inf = _extract_nl_o111_params(src_ctx) if src_ctx else {"pk": {}, "abg": {}, "bayes": {}}
         act = str(req.get("action") or "neuro_biophysics").strip().lower()
         self.last_action = act
         try:
@@ -343,7 +374,7 @@ class Organ111ClinicalPhysiologyNeuroLab:
                 sub_results: list[dict[str, Any]] = []
                 val_parts: list[str] = []
                 for item in tasks[:8]:
-                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)})
+                    sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)}, context_text=src_ctx)
                     sub_results.append(sub.get("result") or sub)
                     if sub.get("exact_value"):
                         val_parts.append(str(sub["exact_value"]))
@@ -361,10 +392,10 @@ class Organ111ClinicalPhysiologyNeuroLab:
                 return res
             if act in ("pk_pd", "pk", "pharmacology"):
                 data = solve_pk_pd(
-                    dose_mg=float(req.get("dose_mg", 500.0)),
+                    dose_mg=float(req.get("dose_mg", inf["pk"].get("dose_mg", 500.0))),
                     bioavail_f=float(req.get("bioavail_f", 0.85)),
-                    vd_l=float(req.get("vd_l", 40.0)),
-                    cl_l_hr=float(req.get("cl_l_hr", 4.0)),
+                    vd_l=float(req.get("vd_l", inf["pk"].get("vd_l", 40.0))),
+                    cl_l_hr=float(req.get("cl_l_hr", inf["pk"].get("cl_l_hr", 4.0))),
                     ka_per_hr=float(req.get("ka_per_hr", 1.2)),
                     tau_hr=float(req.get("tau_hr", 12.0)),
                     t_eval_hr=float(req.get("t_eval_hr", 6.0)),
@@ -374,10 +405,10 @@ class Organ111ClinicalPhysiologyNeuroLab:
                 exact_val = f"PK t1/2={data['half_life_hr']}h | C_ss={data['c_ss_avg_mg_l']} mg/L | Hill PD={data['hill_pd_effect_pct']}%"
             elif act in ("abg_cardiopulm", "abg", "cardiopulm", "physiology"):
                 data = solve_abg_cardiopulm(
-                    hco3_meq_l=float(req.get("hco3_meq_l", 24.0)),
-                    paco2_mmhg=float(req.get("paco2_mmhg", 40.0)),
-                    na_meq_l=float(req.get("na_meq_l", 140.0)),
-                    cl_meq_l=float(req.get("cl_meq_l", 104.0)),
+                    hco3_meq_l=float(req.get("hco3_meq_l", inf["abg"].get("hco3_meq_l", 24.0))),
+                    paco2_mmhg=float(req.get("paco2_mmhg", inf["abg"].get("paco2_mmhg", 40.0))),
+                    na_meq_l=float(req.get("na_meq_l", inf["abg"].get("na_meq_l", 140.0))),
+                    cl_meq_l=float(req.get("cl_meq_l", inf["abg"].get("cl_meq_l", 104.0))),
                     fio2=float(req.get("fio2", 0.21)),
                     pao2_mmhg=float(req.get("pao2_mmhg", 95.0)),
                     radius_ratio=float(req.get("radius_ratio", 0.80)),
@@ -385,9 +416,9 @@ class Organ111ClinicalPhysiologyNeuroLab:
                 exact_val = f"ABG pH={data['arterial_ph']} ({data['acid_base_state']}) | AG={data['anion_gap_meq_l']} | A-a={data['aa_gradient_mmhg']} mmHg | Poiseuille={data['poiseuille_resistance_multiplier']}x"
             elif act in ("bayes_epi", "bayes", "seir", "epidemiology"):
                 data = solve_bayes_epi(
-                    sensitivity=float(req.get("sensitivity", 0.95)),
-                    specificity=float(req.get("specificity", 0.90)),
-                    prevalence=float(req.get("prevalence", 0.01)),
+                    sensitivity=float(req.get("sensitivity", inf["bayes"].get("sensitivity", 0.95))),
+                    specificity=float(req.get("specificity", inf["bayes"].get("specificity", 0.90))),
+                    prevalence=float(req.get("prevalence", inf["bayes"].get("prevalence", 0.01))),
                     beta=float(req.get("beta", 0.40)),
                     sigma=float(req.get("sigma", 0.20)),
                     gamma=float(req.get("gamma", 0.10)),

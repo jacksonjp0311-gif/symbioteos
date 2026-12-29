@@ -161,8 +161,8 @@ def test_v94_organ116_so3_holonomy_hinges_and_simplicial_pockets():
 
 
 def test_v94_organ116_tier2_dormant_optional_db_registry_and_hygiene(tmp_path: Path):
-    assert __version__ == "94.0.0"
-    assert SYMBIOTE_VERSION_SHORT == "94.0"
+    assert int(__version__.split(".")[0]) >= 94
+    assert float(SYMBIOTE_VERSION_SHORT) >= 94.0
 
     # 1. Dormant Tier 2 test: empty DB folder boots with ZERO errors and clean setup instructions
     o116_empty = Organ116StructuralProteomicsFoldLab(db_dir=tmp_path / "no_foldseek_here")

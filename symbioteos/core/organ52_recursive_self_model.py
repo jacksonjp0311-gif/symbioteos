@@ -50,6 +50,30 @@ SENSOR_CHANNELS = (
     "DualSpecies_Conformal",
 )
 
+# v95.0 Autonomic Always-On Organs: execute automatically on every turn inside sensing, sheaf, immune, and telemetry
+# so Organ 52 never mislabels active background organs as 0-call DORMANT!
+AUTONOMIC_ALWAYS_ON_ORGANS: tuple[str, ...] = (
+    "Organ18_EpistemicGovernor",
+    "Organ43_LorentzH16",
+    "Organ46_CellularSheaf",
+    "Organ47_InputFirewall",
+    "Organ52_SelfModel",
+    "Organ53_EpisodicMemory",
+    "Organ54_ShadowInstinct",
+    "Organ57_TrajectoryForesight",
+    "Organ59_BranchPredictor",
+    "Organ60_ActiveInquiry",
+    "Organ63_HardwareGovernor",
+    "Organ64_ActivationProbe",
+    "Organ65_HybridRAG",
+    "Organ66_ClosedLoopCritic",
+    "Organ68_RoutingMetaObserver",
+    "Organ103_BioNetwork",
+    "Organ104_CyberneticControlSpine",
+    "Organ105_MotifCrystallizer",
+    "Organ109_GaugeHolonomyProbe",
+)
+
 
 class StructuralNoveltyDetector:
     """
@@ -372,27 +396,63 @@ class Organ52RecursiveSelfModel:
                 "lifecycle": lifecycle,
             })
 
-        # Compute resting metabolic scale [0.70..1.25] for every tracked organ (feeds UI organelle size!)
+        # Compute resting metabolic scale [0.70..1.28] for every tracked organ (feeds UI organelle size!)
         organ_meta: dict[str, dict[str, Any]] = {}
+        autonomic_set = set(AUTONOMIC_ALWAYS_ON_ORGANS)
+        callable_active = 0
+        callable_standby = 0
+        callable_dormant = 0
         for nm, row in self.organ_usage.items():
             calls = int(row.get("calls", 0))
             ver = int(row.get("verified", 0))
             age = max(0, self.turns_observed - int(row.get("last_turn", 0)))
-            recency = math.exp(-age / 12.0)
-            metabolic_scale = round(min(1.28, 0.74 + 0.14 * math.log1p(calls) + 0.22 * recency), 3)
-            status = "ACTIVE" if age <= 2 else ("STANDBY" if age <= 10 else "DORMANT")
+            is_auto = nm in autonomic_set
+            recency = 1.0 if is_auto else math.exp(-age / 12.0)
+            metabolic_scale = round(min(1.28, 0.74 + 0.14 * math.log1p(calls + (self.turns_observed if is_auto else 0)) + 0.22 * recency), 3)
+            if is_auto:
+                status = "AUTONOMIC_LIVE"
+            else:
+                status = "ACTIVE" if age <= 2 else ("STANDBY" if age <= 10 else "DORMANT")
+                if status == "ACTIVE":
+                    callable_active += 1
+                elif status == "STANDBY":
+                    callable_standby += 1
+                else:
+                    callable_dormant += 1
             organ_meta[nm] = {
                 "calls": calls,
                 "verified": ver,
-                "turns_since_use": age,
+                "autonomic_ticks": self.turns_observed if is_auto else 0,
+                "mode": "AUTONOMIC_ALWAYS_ON" if is_auto else "ON_DEMAND_CALLABLE",
+                "turns_since_use": 0 if is_auto else age,
                 "metabolic_scale": metabolic_scale,
                 "status": status,
             }
+        # Surface always-on autonomic organs even when never explicitly called via <organ_call>
+        for anm in AUTONOMIC_ALWAYS_ON_ORGANS:
+            if anm not in organ_meta:
+                organ_meta[anm] = {
+                    "calls": 0,
+                    "verified": 0,
+                    "autonomic_ticks": self.turns_observed,
+                    "mode": "AUTONOMIC_ALWAYS_ON",
+                    "turns_since_use": 0,
+                    "metabolic_scale": round(min(1.24, 0.96 + 0.08 * math.log1p(self.turns_observed)), 3),
+                    "status": "AUTONOMIC_LIVE",
+                }
 
         return {
             "turns_observed": self.turns_observed,
             "sensor_influence": sensor_rows,
             "organ_metabolism": organ_meta,
+            "autonomic_always_on": list(AUTONOMIC_ALWAYS_ON_ORGANS),
+            "metabolism_summary": {
+                "autonomic_live_count": len(AUTONOMIC_ALWAYS_ON_ORGANS),
+                "callable_tracked_count": callable_active + callable_standby + callable_dormant,
+                "callable_active_count": callable_active,
+                "callable_standby_count": callable_standby,
+                "callable_dormant_count": callable_dormant,
+            },
             "novelty": self.novelty.last_probe,
         }
 

@@ -412,6 +412,56 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "structural proteomics 3d protein fold pdb mmcif kabsch svd rmsd zhang skolnick tm score lddt ramachandran phi psi steric clash allosteric hinge so3 gauge holonomy simplicial hodge fiedler rigidity binding pocket betti cavity foldseek 3di prostt5 swiss-prot",
         "triggers": ("protein fold", "pdb", "mmcif", "kabsch", "tm-score", "tmscore", "lddt", "ramachandran", "steric clash", "allosteric hinge", "binding pocket", "foldseek", "3di", "prostt5", "swiss-prot", "proteomics", "organ 116", "organ116"),
     },
+    # v95.0 51/51 Registry-to-BioNet Full Awakening (closing the final 7 receptor gaps!)
+    {
+        "organ": "Organ17_SAT_CSP",
+        "cluster": "formal",
+        "color": "#818cf8",
+        "profile": "boolean satisfiability sat csp constraint satisfaction ordering cycle unsat contradiction topological schedule",
+        "triggers": ("sat", "csp", "constraint satisfaction", "ordering cycle", "topological order", "organ 17", "organ17"),
+    },
+    {
+        "organ": "Organ19_DirectedGraph",
+        "cluster": "math",
+        "color": "#38bdf8",
+        "profile": "directed graph shortest path dijkstra bellman ford arbitrage negative cycle routing network hops",
+        "triggers": ("shortest path", "dijkstra", "bellman-ford", "negative cycle", "directed graph", "arbitrage cycle", "organ 19", "organ19"),
+    },
+    {
+        "organ": "Organ20_SE3Kinematics",
+        "cluster": "physics",
+        "color": "#22d3ee",
+        "profile": "se3 rigid body 3d kinematics pose quaternion pitch yaw roll rotation translation orientation",
+        "triggers": ("se(3)", "se3", "quaternion", "pitch yaw roll", "rigid body pose", "organ 20", "organ20"),
+    },
+    {
+        "organ": "Organ70_SymbioteSight",
+        "cluster": "creative",
+        "color": "#f472b6",
+        "profile": "local vision cortex inspect image screenshot visual verification pixel scene observation prompt match",
+        "triggers": ("inspect image", "look at image", "vision", "screenshot", "symbiote sight", "organ 70", "organ70"),
+    },
+    {
+        "organ": "Organ76_FormalCodePhysics",
+        "cluster": "formal",
+        "color": "#60a5fa",
+        "profile": "pint dimensional consistency units firewall pysindy sparse ode identification formal code physics check",
+        "triggers": ("dimensional consistency", "pint units", "pysindy", "dimensional firewall", "organ 76", "organ76"),
+    },
+    {
+        "organ": "Organ81_SacredGeometry",
+        "cluster": "math",
+        "color": "#fbbf24",
+        "profile": "platonic solids euler polyhedron phyllotaxis golden ratio fibonacci spiral tessellation icosahedron dodecahedron",
+        "triggers": ("platonic solid", "phyllotaxis", "golden ratio", "icosahedron", "dodecahedron", "sacred geometry", "organ 81", "organ81"),
+    },
+    {
+        "organ": "Organ92_ResearchTelemetryHub",
+        "cluster": "bionet",
+        "color": "#34d399",
+        "profile": "research telemetry hub scientific dashboard experiment log live metrics benchmark observatory",
+        "triggers": ("research telemetry", "telemetry hub", "observatory", "benchmark dashboard", "organ 92", "organ92"),
+    },
 )
 
 
@@ -513,6 +563,19 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ104_CyberneticControlSpine", "Organ97_ForensicPeerReviewer", 0.38),
     ("Organ96_SalienceSpillMemory", "Organ103_BioNetwork", 0.38),
     ("Organ96_SalienceSpillMemory", "Organ105_MotifCrystallizer", 0.36),
+    # v95.0 Connectome closure for the 7 newly awakened Bio-Net receptors (keeps Organ 108 beta_0 == 1 & 0 orphans)
+    ("Organ17_SAT_CSP", "Organ102_FormalProofKernel", 0.44),
+    ("Organ19_DirectedGraph", "Organ16_PythonExec", 0.40),
+    ("Organ19_DirectedGraph", "Organ108_InfoGameTopologyLab", 0.38),
+    ("Organ20_SE3Kinematics", "Organ112_ControlRoboticsAeroLab", 0.46),
+    ("Organ20_SE3Kinematics", "Organ109_GaugeHolonomyProbe", 0.42),
+    ("Organ70_SymbioteSight", "Organ69_Imagine", 0.48),
+    ("Organ76_FormalCodePhysics", "Organ94_SymbolicDiscovery", 0.44),
+    ("Organ76_FormalCodePhysics", "Organ102_FormalProofKernel", 0.40),
+    ("Organ81_SacredGeometry", "Organ100_SpatialCADLab", 0.42),
+    ("Organ81_SacredGeometry", "Organ87_VectorStudio", 0.38),
+    ("Organ92_ResearchTelemetryHub", "Organ104_CyberneticControlSpine", 0.42),
+    ("Organ92_ResearchTelemetryHub", "Organ103_BioNetwork", 0.40),
 )
 
 

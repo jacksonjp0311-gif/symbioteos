@@ -23,6 +23,7 @@ from symbioteos.core.law35_mti_interruption import (
     detect_polymath_science_pre_dispatch,
     extract_mti_organ_call,
     is_computational_prompt,
+    plan_polymath_hop0_council,
 )
 from symbioteos.core.law38_actuated_sheaf_branch import distill_sliding_history
 from symbioteos.core.log_odds_fusion import (
@@ -147,15 +148,37 @@ class ChatOrchestratorMixin:
                 or self._try_organ17_csp(user_message)
                 or self._try_organ16_python(user_message)
             )
+        hop0_council_extra: list[dict[str, Any]] = []
         if organ_res is None:
             exp_hit = detect_explicit_named_organ(user_message)
-            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78", "Organ79", "Organ80", "Organ81", "Organ82", "Organ83", "Organ84", "Organ85", "Organ86", "Organ87", "Organ88")):
+            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78", "Organ79", "Organ80", "Organ81", "Organ82", "Organ83", "Organ84", "Organ85", "Organ86", "Organ87", "Organ88", "Organ89", "Organ90", "Organ91", "Organ93", "Organ94", "Organ106", "Organ107", "Organ108", "Organ109", "Organ110", "Organ111", "Organ112", "Organ113", "Organ114", "Organ115", "Organ116")):
                 organ_res = self._dispatch_native_organ_call(exp_hit[0], exp_hit[1])
         if organ_res is None:
-            poly_hit = detect_polymath_science_pre_dispatch(user_message)
-            if poly_hit is not None:
-                p_org, p_body = poly_hit
-                organ_res = self._dispatch_native_organ_call(p_org, p_body)
+            council_plan = plan_polymath_hop0_council(user_message, max_organs=4)
+            if council_plan:
+                for c_idx, c_item in enumerate(council_plan):
+                    c_org = str(c_item["organ"])
+                    c_body = str(c_item["payload"])
+                    try:
+                        c_rcpt = self._dispatch_native_organ_call(c_org, c_body)
+                    except Exception as _cexc:
+                        c_rcpt = {
+                            "organ": c_org,
+                            "verifier_status": "EXEC_FAIL",
+                            "exact_value": f"EXEC_FAIL({type(_cexc).__name__}: {_cexc})",
+                            "summary": f"{c_org} isolated track failure: {type(_cexc).__name__}: {_cexc}",
+                        }
+                    if isinstance(c_rcpt, dict):
+                        if str(c_rcpt.get("verifier_status", "")).upper() == "ERROR":
+                            c_rcpt["verifier_status"] = "EXEC_FAIL"
+                        c_rcpt.setdefault("organ", c_org)
+                        c_rcpt.setdefault("exact_value", str(c_rcpt.get("error") or ""))
+                        c_rcpt.setdefault("summary", str(c_rcpt.get("error") or c_rcpt.get("exact_value") or f"{c_org} receipt"))
+                        c_rcpt["council_tier"] = int(c_item.get("tier", 0))
+                    if c_idx == 0:
+                        organ_res = c_rcpt
+                    elif isinstance(c_rcpt, dict):
+                        hop0_council_extra.append(c_rcpt)
         slot = organ_res["organ"] if organ_res else "GeneralChat"
         vstatus = organ_res["verifier_status"] if organ_res else "NONE"
         raw_m = float(sense["qwen55b"]["raw_cos_margin"])
@@ -1093,15 +1116,76 @@ class ChatOrchestratorMixin:
                 "sleep_harvest_count": len(self.sleep_harvest),
                 "sleep_harvest": self.sleep_harvest[-20:],
             })
-            # v74.0 Autonomic Read-Only Reflex Cascade after Hop 0 (bounded <= 250 ms CPU, max_depth=2)
+            # v74.0 + v95.0 Dependency-Ordered Parallel Hop-0 Council + Autonomic Read-Only Reflex Cascade
             hop0_reflex_receipts: list[dict[str, Any]] = []
+            council_seen_organs: set[str] = {str(organ_res.get("organ") or "")}
+            for _ex_c in hop0_council_extra:
+                _ex_org = str(_ex_c.get("organ") or "UnknownOrgan")
+                council_seen_organs.add(_ex_org)
+                _ex_cy = self.organ103_bionet.extract_cytokines(_ex_c, user_message=user_message) if hasattr(self, "organ103_bionet") else []
+                if hasattr(self, "turn_blackboard"):
+                    self.turn_blackboard.ingest_organ_result(_ex_c, hop=0, cytokines=_ex_cy)
+                if hasattr(self, "organ52_self_model"):
+                    self.organ52_self_model.record_organ_invocation(_ex_org, verified=(_ex_c.get("verifier_status") == "EXACT_VERIFIED"))
+                yield ("organ_result", {
+                    "hop": 0,
+                    "organ": _ex_org,
+                    "epistemic_badge": "VERIFIED" if _ex_c.get("verifier_status") == "EXACT_VERIFIED" else "VERIFY",
+                    "verifier_status": _ex_c.get("verifier_status", "EXEC_FAIL"),
+                    "exact_value": str(_ex_c.get("exact_value", "") or ""),
+                    "summary": str(_ex_c.get("summary") or _ex_c.get("error") or ""),
+                    "council_member": True,
+                    "council_tier": int(_ex_c.get("council_tier", 0)),
+                    "visual": _ex_c.get("visual"),
+                    "dag_hops": self.hop_counter,
+                    "dag_root": self.dag.summary()["root_hash"],
+                    "dag_valid": self.dag.verify_merkle_chain(),
+                    "dag_log": self.dag_log[-30:],
+                })
+                if hasattr(self, "organ103_bionet") and _ex_cy:
+                    _arcs_ex = self.organ103_bionet.execute_reflex_cascade(
+                        _ex_org,
+                        _ex_c,
+                        self._dispatch_native_organ_call,
+                        user_message=user_message,
+                        already_executed={_ex_org},
+                    )
+                    for _arc_e in _arcs_ex:
+                        _ch_e = _arc_e.get("receipt") or {}
+                        _ap_e = {k: v for k, v in _arc_e.items() if k != "receipt"}
+                        turn_reflex_arcs.append(_ap_e)
+                        if hasattr(self, "turn_blackboard"):
+                            self.turn_blackboard.record_reflex_arc(_ap_e)
+                            self.turn_blackboard.ingest_organ_result(_ch_e, hop=0, cytokines=self.organ103_bionet.extract_cytokines(_ch_e, user_message=user_message))
+                        yield ("bionet_reflex", _ap_e)
+                        if _ch_e.get("verifier_status") == "EXACT_VERIFIED":
+                            _ch_e["reflex_src"] = _ap_e.get("src_organ", _ex_org)
+                            _ch_e["reflex_cytokine"] = _ap_e.get("cytokine", "REFLEX")
+                            hop0_reflex_receipts.append(_ch_e)
+                            council_seen_organs.add(str(_ch_e.get("organ") or ""))
+                            yield ("organ_result", {
+                                "hop": 0,
+                                "organ": _ch_e.get("organ", "UnknownOrgan"),
+                                "epistemic_badge": "VERIFIED",
+                                "verifier_status": _ch_e.get("verifier_status", "EXACT_VERIFIED"),
+                                "exact_value": str(_ch_e.get("exact_value", "") or ""),
+                                "summary": str(_ch_e.get("summary") or _ch_e.get("error") or ""),
+                                "autonomic_reflex": True,
+                                "reflex_src": _ap_e["src_organ"],
+                                "reflex_cytokine": _ap_e["cytokine"],
+                                "visual": _ch_e.get("visual"),
+                                "dag_hops": self.hop_counter,
+                                "dag_root": self.dag.summary()["root_hash"],
+                                "dag_valid": self.dag.verify_merkle_chain(),
+                                "dag_log": self.dag_log[-30:],
+                            })
             if hasattr(self, "organ103_bionet") and hop0_cytokines:
                 _arcs0 = self.organ103_bionet.execute_reflex_cascade(
                     str(organ_res.get("organ") or ""),
                     organ_res,
                     self._dispatch_native_organ_call,
                     user_message=user_message,
-                    already_executed={str(organ_res.get("organ") or "")},
+                    already_executed=set(council_seen_organs),
                 )
                 for _arc in _arcs0:
                     _child = _arc.get("receipt") or {}
@@ -1484,6 +1568,10 @@ class ChatOrchestratorMixin:
         turn_receipts_raw: list[dict[str, Any]] = []
         if organ_res is not None:
             turn_receipts_raw.append(organ_res)
+        for _ec0 in hop0_council_extra:
+            turn_receipts_raw.append(_ec0)
+            if _ec0.get("verifier_status") == "EXACT_VERIFIED":
+                executed_organs_turn.add(str(_ec0.get("organ") or ""))
         for _hr0 in hop0_reflex_receipts:
             turn_receipts_raw.append(_hr0)
             if _hr0.get("verifier_status") == "EXACT_VERIFIED":
@@ -1524,15 +1612,21 @@ class ChatOrchestratorMixin:
                 else ""
             )
             bb0_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and (self.turn_blackboard.turn_slots or self.turn_blackboard.reflex_arcs) else ""
+            hop0_council_block = ""
+            if hop0_council_extra:
+                hop0_council_block = "\n" + "\n".join(
+                    f"[HOP-0 PARALLEL COUNCIL RECEIPT ({ec.get('organ', 'UnknownOrgan')} | {ec.get('verifier_status', 'EXEC_FAIL')})]: {str(ec.get('summary') or ec.get('exact_value') or '')[:960]}"
+                    for ec in hop0_council_extra
+                )
             hop0_reflex_block = ""
             if hop0_reflex_receipts:
                 hop0_reflex_block = "\n" + "\n".join(
-                    f"[BIO-NET AUTONOMIC REFLEX RECEIPT ({hr.get('reflex_src', 'BioNet')}--[{hr.get('reflex_cytokine', 'REFLEX')}]-->{hr['organ']} | {hr['verifier_status']})]: {hr['summary'][:620]}"
+                    f"[BIO-NET AUTONOMIC REFLEX RECEIPT ({hr.get('reflex_src', 'BioNet')}--[{hr.get('reflex_cytokine', 'REFLEX')}]-->{hr.get('organ', 'UnknownOrgan')} | {hr.get('verifier_status', 'EXACT_VERIFIED')})]: {str(hr.get('summary') or hr.get('exact_value') or '')[:620]}"
                     for hr in hop0_reflex_receipts
                 )
             parts.append(
-                f"[VERIFIED COPROCESSOR RECEIPT ({organ_res['organ']} | {organ_res['verifier_status']})]: "
-                f"{organ_res['summary']}{hop0_reflex_block}{dedup_note}{pending_hop0}{bb0_line}\nPresent the exact verified result clearly and concisely without raw LaTeX and without printing bracketed receipt headers."
+                f"[VERIFIED COPROCESSOR RECEIPT ({organ_res.get('organ', 'UnknownOrgan')} | {organ_res.get('verifier_status', 'EXEC_FAIL')})]: "
+                f"{str(organ_res.get('summary') or organ_res.get('exact_value') or '')}{hop0_council_block}{hop0_reflex_block}{dedup_note}{pending_hop0}{bb0_line}\nPresent ALL exact verified receipts above clearly and concisely without raw LaTeX and without printing bracketed receipt headers; do NOT re-call organs that already returned exact verified results above."
             )
         # v75.0/v75.1 Organ 104 Reflex-Aware Thinking Budget Compression:
         # When Hop-0 + Bio-Network reflexes have already verified exact numerical / Z3 proofs, trim redundant monologue

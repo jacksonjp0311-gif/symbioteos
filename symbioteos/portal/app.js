@@ -2694,13 +2694,15 @@ async function sendMessage() {
           if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse(payload.organ, 'firing');
           if (cogSpine) {
             cogSpine.classList.add('has-items');
+            const hopNum = (typeof payload.hop === 'number') ? payload.hop : 1;
             const node = document.createElement('div');
             node.className = 'spine-node';
-            node.dataset.hop = String(payload.hop || 1);
+            node.dataset.hop = String(hopNum);
+            node.dataset.organ = String(payload.organ || 'Organ');
             node.dataset.payload = String(payload.payload || '');
             node.innerHTML =
               `<div class="spine-pill">` +
-                `<span>Hop #${payload.hop || 1} · <strong>${escHtml(payload.organ)}</strong></span>` +
+                `<span>Hop #${hopNum} · <strong>${escHtml(payload.organ)}</strong></span>` +
                 `<span class="pill ORGAN">CPU VERIFYING...</span>` +
               `</div>` +
               `<div class="spine-detail"><code style="color:#c4b5fd">${escHtml(payload.payload)}</code></div>`;
@@ -2758,16 +2760,33 @@ async function sendMessage() {
           const nCls = payload.verifier_status === 'EXACT_VERIFIED' ? 'ok' : (payload.verifier_status === 'UNSAT' ? 'err' : '');
           if (cogSpine) {
             cogSpine.classList.add('has-items');
-            let node = cogSpine.querySelector(`.spine-node[data-hop="${payload.hop || 1}"]`);
-            if (!node) { node = document.createElement('div'); cogSpine.appendChild(node); }
+            const hopNum = (typeof payload.hop === 'number') ? payload.hop : 1;
+            const orgKey = String(payload.organ || 'Organ');
+            // v95.0 Match by hop + organ (and never overwrite sibling Hop-0 council or reflex pills!)
+            let node = null;
+            if (!payload.council_member && !payload.autonomic_reflex) {
+              node = Array.from(cogSpine.querySelectorAll('.spine-node')).find(
+                (el) => el.dataset.hop === String(hopNum) && el.dataset.organ === orgKey && el.dataset.sealed !== '1'
+              ) || null;
+            }
+            if (!node) {
+              node = document.createElement('div');
+              node.dataset.hop = String(hopNum);
+              node.dataset.organ = orgKey;
+              cogSpine.appendChild(node);
+            }
+            node.dataset.sealed = '1';
             const origPayload = node.dataset.payload || '';
             const rawExact = String(payload.exact_value || '');
             const pillPreview = rawExact.length > 360 ? (rawExact.slice(0, 360) + ' ... [click to expand]') : rawExact;
             const detailPreview = rawExact.length > 3200 ? (rawExact.slice(0, 2400) + '\n... [display capped] ...\n' + rawExact.slice(-600)) : rawExact;
+            const hopBadge = payload.autonomic_reflex
+              ? `Reflex · ${escHtml(payload.reflex_cytokine || 'AUTO')}`
+              : (payload.council_member ? `Council T${payload.council_tier ?? 0}` : `Hop #${hopNum}`);
             node.className = `spine-node ${nCls}`;
             node.innerHTML =
               `<div class="spine-pill" title="Click to inspect verified organ code &amp; Merkle receipt">` +
-                `<span>Hop #${payload.hop || 1} · <strong>${escHtml(payload.organ)}</strong></span>` +
+                `<span>${hopBadge} · <strong>${escHtml(payload.organ)}</strong></span>` +
                 `<span class="spine-val">${escHtml(pillPreview)}</span>` +
                 `<span class="pill ${stCls}">${escHtml(payload.verifier_status)}</span>` +
               `</div>` +

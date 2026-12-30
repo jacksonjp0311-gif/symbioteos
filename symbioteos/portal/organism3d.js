@@ -1721,31 +1721,32 @@ function drawConstellation3D(ctx, cw, ch, cx, cy, R, proj, t, colA, colB, colC) 
     return { ...nd, ...p, isRb };
   });
 
-  // Draw glowing hash-chain edges in sequence
+  // Draw glowing hash-chain edges in sequence (v98.0 pure-GPU zero-setLineDash segmented rollback arcs)
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i];
     ctx.beginPath();
-    if (b.isRb) ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
+    if (b.isRb) {
+      const segs = 6;
+      for (let s = 0; s < segs; s += 2) {
+        const f0 = s / segs, f1 = (s + 1) / segs;
+        ctx.moveTo(a.x + (b.x - a.x) * f0, a.y + (b.y - a.y) * f0);
+        ctx.lineTo(a.x + (b.x - a.x) * f1, a.y + (b.y - a.y) * f1);
+      }
+    } else {
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
     ctx.strokeStyle = b.isRb ? 'rgba(248, 113, 113, 0.65)' : (b.kind === 'AGENTIC' ? 'rgba(56, 189, 248, 0.55)' : 'rgba(0, 245, 196, 0.48)');
     ctx.lineWidth = b.isRb ? 1.6 : 1.35;
     ctx.stroke();
   }
-  ctx.setLineDash([]);
 
-  // Painter-sort and render glowing 3D constellation stars
+  // Painter-sort and render glowing 3D constellation stars via cached GPU glow sprites (0 gradient allocs/frame)
   const sorted = [...pts].sort((u, v) => v.z - u.z);
   sorted.forEach((p) => {
     const col = p.isRb ? '#f87171' : (p.kind === 'AGENTIC' ? '#38bdf8' : (p.kind === 'RECOVERY' ? '#fbbf24' : colA));
-    const [rr, gg, bb] = _hexToRgb(col);
     const rad = Math.max(3.2, 6.2 * p.s);
-    const glow = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, rad * 3.4);
-    glow.addColorStop(0, '#ffffff');
-    glow.addColorStop(0.35, `rgba(${rr}, ${gg}, ${bb}, 0.88)`);
-    glow.addColorStop(1, 'transparent');
-    ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(p.x, p.y, rad * 3.4, 0, Math.PI * 2); ctx.fill();
+    _drawGlowSprite(ctx, p.x, p.y, rad * 3.4, '#ffffff', col + 'e0', 'transparent', 1.0);
     if (p.s > 0.88) {
       ctx.font = '10px "JetBrains Mono", monospace';
       ctx.fillStyle = `rgba(226, 232, 240, ${Math.min(0.92, p.s * 0.85).toFixed(2)})`;
@@ -1788,6 +1789,33 @@ const BIO_MEMBRANE_NODES = (() => {
   return { pts, edges, vesicles };
 })();
 
+// v98.0 Zero-Allocation Offscreen Radial Glow Sprite Cache (eliminates 10+ per-frame createRadialGradient allocs!)
+const _glowSpriteCache = new Map();
+function _drawGlowSprite(ctx, x, y, radius, c0, c1, c2, alpha = 1.0, midStop = 0.38) {
+  if (!(radius > 0.5) || alpha <= 0.005) return;
+  const key = `${c0}|${c1}|${c2}|${midStop}`;
+  let spr = _glowSpriteCache.get(key);
+  if (!spr) {
+    if (_glowSpriteCache.size >= 48) _glowSpriteCache.clear();
+    spr = document.createElement('canvas');
+    spr.width = 128;
+    spr.height = 128;
+    const sctx = spr.getContext('2d');
+    const g = sctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, c0);
+    g.addColorStop(midStop, c1);
+    if (c2 && c2 !== 'transparent') g.addColorStop(0.76, c2);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, 128, 128);
+    _glowSpriteCache.set(key, spr);
+  }
+  const prevA = ctx.globalAlpha;
+  if (alpha < 0.999) ctx.globalAlpha = prevA * alpha;
+  ctx.drawImage(spr, x - radius, y - radius, radius * 2, radius * 2);
+  if (alpha < 0.999) ctx.globalAlpha = prevA;
+}
+
 // v75.1 Zero-Reflow Canvas Metrics & CSS Pigment Cache (eliminates per-frame getBoundingClientRect / getComputedStyle thrashing!)
 const _orgMetricsCache = { cw: 0, ch: 0, left: 0, top: 0, dpr: 1, lastTs: 0, dirty: true };
 const _orgCssCache = { a: '#00f5c4', b: '#38bdf8', c: '#818cf8', theme: '', lastTs: 0 };
@@ -1799,8 +1827,9 @@ if (typeof window !== 'undefined') {
 
 function drawLivingOrganism(t) {
   const canvas = document.getElementById('livingOrganismCanvas');
-  if (!canvas || activeTab !== 'chat') return;
+  if (!canvas || activeTab !== 'chat' || document.hidden) return;
   if (document.body.classList.contains('scidash-3doff')) return;
+  if (typeof bioState !== 'undefined' && (bioState.mode === 'dna_lab' || bioState.mode === 'token_mri')) return;
   const stage = document.getElementById('organismStage');
   if (!stage || stage.style.display === 'none') return;
 
@@ -1964,18 +1993,13 @@ function drawLivingOrganism(t) {
     ctx.stroke();
   }
 
-  // Organ 64 Pre-Turn Risk Aura (previews VERIFIED_CALM / EXPLORATORY_WATCH / GUARDED_RISK before token #1!)
+  // Organ 64 Pre-Turn Risk Aura via cached offscreen glow sprite (0 gradient allocs!)
   const o64Col = bioState.o64Regime === 'GUARDED_RISK'
     ? '#fb7185'
     : (bioState.o64Regime === 'EXPLORATORY_WATCH' ? '#fbbf24' : (bioState.o64AuraHue === 'emerald' ? '#34d399' : '#38bdf8'));
   const o64Alpha = Math.max(0.12, Math.min(0.62, Number(bioState.o64Intensity || 0.16) * 0.65));
   const o64R = R * (1.23 + 0.025 * Math.cos(t * 1.9));
-  const o64Grad = ctx.createRadialGradient(cx, cy, R * 1.02, cx, cy, o64R * 1.12);
-  o64Grad.addColorStop(0, 'transparent');
-  o64Grad.addColorStop(0.55, o64Col + Math.round(o64Alpha * 165).toString(16).padStart(2, '0'));
-  o64Grad.addColorStop(1, 'transparent');
-  ctx.fillStyle = o64Grad;
-  ctx.beginPath(); ctx.arc(cx, cy, o64R * 1.12, 0, Math.PI * 2); ctx.fill();
+  _drawGlowSprite(ctx, cx, cy, o64R * 1.12, 'rgba(0,0,0,0)', o64Col + '88', 'transparent', o64Alpha, 0.72);
   ctx.restore();
 
   // Subtle embedded Chladni nodal harmonics shimmering inside the living cytoplasm!
@@ -1998,27 +2022,15 @@ function drawLivingOrganism(t) {
   }
   ctx.restore();
 
-  // 1. Law 32 Conformal Uncertainty Corona Halo (physical thickness == glued conformal width!)
+  // 1. Law 32 Conformal Uncertainty Corona Halo (cached GPU sprite!)
   const wNorm = Math.max(0.03, Math.min(0.48, bioState.coronaWidth));
-  const coronaIn = R * 0.96;
   const coronaOut = R * (1.12 + wNorm * 0.98);
-  const corGrad = ctx.createRadialGradient(cx, cy, coronaIn, cx, cy, coronaOut);
-  corGrad.addColorStop(0, colA + '00');
-  corGrad.addColorStop(0.32, colA + '32');
-  corGrad.addColorStop(0.68, colB + '18');
-  corGrad.addColorStop(1, 'transparent');
-  ctx.fillStyle = corGrad;
-  ctx.beginPath(); ctx.arc(cx, cy, coronaOut, 0, Math.PI * 2); ctx.fill();
+  _drawGlowSprite(ctx, cx, cy, coronaOut, 'rgba(0,0,0,0)', colA + '36', colB + '18', 1.0, 0.52);
 
-  // 1b. Subtle Cellular Endocytosis Reception Blush & Inner Nutrient Luminescence (v29.0)
+  // 1b. Subtle Cellular Endocytosis Reception Blush & Inner Nutrient Luminescence (cached sprite!)
   if ((bioState.nutrientIntake || 0) > 0.015) {
     const glowR = R * (0.68 + bioState.nutrientIntake * 0.34);
-    const nGrad = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, glowR);
-    nGrad.addColorStop(0, colA + Math.round(Math.min(0.28, bioState.nutrientIntake * 0.24) * 255).toString(16).padStart(2, '0'));
-    nGrad.addColorStop(0.6, colB + Math.round(Math.min(0.14, bioState.nutrientIntake * 0.12) * 255).toString(16).padStart(2, '0'));
-    nGrad.addColorStop(1, 'transparent');
-    ctx.fillStyle = nGrad;
-    ctx.beginPath(); ctx.arc(cx, cy, glowR, 0, Math.PI * 2); ctx.fill();
+    _drawGlowSprite(ctx, cx, cy, glowR, colA + '48', colB + '22', 'transparent', Math.min(1.0, bioState.nutrientIntake), 0.55);
   }
   if (Array.isArray(bioState.intakeBlush) && bioState.intakeBlush.length) {
     for (let bi = bioState.intakeBlush.length - 1; bi >= 0; bi--) {
@@ -2030,14 +2042,7 @@ function drawLivingOrganism(t) {
       const bx = cx + Math.cos(b.ang) * rimR;
       const by = cy + Math.sin(b.ang) * rimR;
       const rad = Math.max(6, R * b.r * 1.45);
-      const bGrad = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
-      bGrad.addColorStop(0, b.color);
-      bGrad.addColorStop(1, 'transparent');
-      ctx.save();
-      ctx.globalAlpha = b.alpha * 0.55;
-      ctx.fillStyle = bGrad;
-      ctx.beginPath(); ctx.arc(bx, by, rad, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      _drawGlowSprite(ctx, bx, by, rad, b.color, b.color + '66', 'transparent', b.alpha * 0.55, 0.45);
     }
   }
 
@@ -2146,15 +2151,9 @@ function drawLivingOrganism(t) {
     ctx.stroke();
   }
 
-  // 5. Primary Soma / Nucleus A (Qwen4-35B-A3B GPU MoE, k=8 branching dendritic filaments!)
+  // 5. Primary Soma / Nucleus A (Qwen4-35B-A3B GPU MoE, cached sprite glow!)
   const qCoreR = R * 0.24 * (1.0 + Math.sin(t * 2.4) * 0.06);
-  const coreGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, qCoreR * 2.35);
-  coreGrad.addColorStop(0, '#ffffffdd');
-  coreGrad.addColorStop(0.24, colA + 'bb');
-  coreGrad.addColorStop(0.58, colB + '42');
-  coreGrad.addColorStop(1, 'transparent');
-  ctx.fillStyle = coreGrad;
-  ctx.beginPath(); ctx.arc(cx, cy, qCoreR * 2.35, 0, Math.PI * 2); ctx.fill();
+  _drawGlowSprite(ctx, cx, cy, qCoreR * 2.35, '#ffffffdd', colA + 'bb', colB + '42', 1.0, 0.26);
 
   for (let k = 0; k < 8; k++) {
     const baseLon = (k / 8) * Math.PI * 2 + t * 0.22;
@@ -2199,12 +2198,7 @@ function drawLivingOrganism(t) {
   ctx.strokeStyle = colC + 'bb';
   ctx.lineWidth = 2.2;
   ctx.stroke();
-  const mGrad = ctx.createRadialGradient(mProj.x, mProj.y, 1, mProj.x, mProj.y, 21 * mProj.s);
-  mGrad.addColorStop(0, '#ffffffee');
-  mGrad.addColorStop(0.38, colC + 'dd');
-  mGrad.addColorStop(1, 'transparent');
-  ctx.fillStyle = mGrad;
-  ctx.beginPath(); ctx.arc(mProj.x, mProj.y, 21 * mProj.s, 0, Math.PI * 2); ctx.fill();
+  _drawGlowSprite(ctx, mProj.x, mProj.y, 21 * mProj.s, '#ffffffee', colC + 'dd', 'transparent', 1.0, 0.38);
 
   for (let b = -1; b <= 1; b += 2) {
     ctx.beginPath();
@@ -2252,13 +2246,7 @@ function drawLivingOrganism(t) {
   const nz = npuOrbitR * Math.sin(npuAng) * Math.cos(tilt);
   const nProj = proj(nx, ny, nz);
   const npuRad = (13 + bioState.npuPulse * 8 + bioState.npuVoiceLevel * 9) * nProj.s;
-  const nGrad = ctx.createRadialGradient(nProj.x, nProj.y, 1, nProj.x, nProj.y, npuRad * 1.9);
-  nGrad.addColorStop(0, '#fffffffa');
-  nGrad.addColorStop(0.34, uvMain + 'ee');
-  nGrad.addColorStop(0.72, uvEdge + '55');
-  nGrad.addColorStop(1, 'transparent');
-  ctx.fillStyle = nGrad;
-  ctx.beginPath(); ctx.arc(nProj.x, nProj.y, npuRad * 1.9, 0, Math.PI * 2); ctx.fill();
+  _drawGlowSprite(ctx, nProj.x, nProj.y, npuRad * 1.9, '#fffffffa', uvMain + 'ee', uvEdge + '55', 1.0, 0.34);
 
   // Ultraviolet witness filament to Qwen4 Soma when NPU pulses (RAG recall, 3rd witness, or Whisper voice)
   if (bioState.npuPulse > 0.34 || bioState.npuVoiceLevel > 0.04 || npuAlert) {
@@ -2368,13 +2356,46 @@ function drawLivingOrganism(t) {
   }
   if (bioState.structuralNovelty >= 0.42) {
     const nAlpha = Math.min(0.45, (bioState.structuralNovelty - 0.35) * 0.72);
-    const mistG = ctx.createRadialGradient(cx, cy, R * 0.95, cx, cy, R * 1.56);
-    mistG.addColorStop(0, 'transparent');
-    mistG.addColorStop(0.55, `rgba(192, 132, 252, ${nAlpha.toFixed(3)})`);
-    mistG.addColorStop(0.82, `rgba(56, 189, 248, ${(nAlpha * 0.65).toFixed(3)})`);
-    mistG.addColorStop(1, 'transparent');
-    ctx.fillStyle = mistG;
-    ctx.beginPath(); ctx.arc(cx, cy, R * 1.56, 0, Math.PI * 2); ctx.fill();
+    _drawGlowSprite(ctx, cx, cy, R * 1.56, 'rgba(0,0,0,0)', '#c084fc99', '#38bdf866', nAlpha, 0.62);
+  }
+
+  // 7d. v98.0 Live Deep-Recursion Depth Orbits (D0/D1/D2) & 5-Specialist Agent Delegation Filaments
+  const rviz = bioState.recursiveViz;
+  if (rviz && (nowMs - (rviz.lastTs || 0)) < 9000) {
+    const fade = Math.max(0.15, 1.0 - Math.max(0, (nowMs - rviz.lastTs) - 4500) / 4500);
+    const maxD = Math.max(1, Math.min(3, Number(rviz.depth || 1)));
+    for (let d = 1; d <= maxD; d++) {
+      const rOrb = R * (0.48 + d * 0.24);
+      ctx.beginPath();
+      ctx.arc(cx, cy, rOrb, 0, Math.PI * 2);
+      ctx.strokeStyle = d === 2 ? `rgba(251, 191, 36, ${(0.45 * fade).toFixed(2)})` : `rgba(0, 245, 196, ${(0.38 * fade).toFixed(2)})`;
+      ctx.lineWidth = d === maxD ? 1.8 : 1.1;
+      ctx.stroke();
+    }
+    const agentSpecs = [
+      { id: 'PlannerAgent', col: '#38bdf8', ang: 0.0 },
+      { id: 'VerifierAgent', col: '#00f5c4', ang: 1.25 },
+      { id: 'RecursiveSolverAgent', col: '#a78bfa', ang: 2.51 },
+      { id: 'HostileCriticAgent', col: '#fbbf24', ang: 3.77 },
+      { id: 'SynthesizerAgent', col: '#34d399', ang: 5.02 },
+    ];
+    for (let ai = 0; ai < agentSpecs.length; ai++) {
+      const ag = agentSpecs[ai];
+      const isAct = String(rviz.activeAgent || '') === ag.id;
+      const aOrb = ag.ang + t * (isAct ? 0.95 : 0.35);
+      const rNode = R * (isAct ? (0.48 + maxD * 0.24) : 0.76);
+      const ax = cx + Math.cos(aOrb) * rNode;
+      const ay = cy + Math.sin(aOrb) * rNode;
+      if (isAct) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.quadraticCurveTo((cx + ax) * 0.5 + Math.sin(t * 4) * 14, (cy + ay) * 0.5 - Math.cos(t * 4) * 14, ax, ay);
+        ctx.strokeStyle = ag.col + 'cc';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      }
+      _drawGlowSprite(ctx, ax, ay, isAct ? 18 : 9, '#ffffff', ag.col + 'dd', 'transparent', fade, 0.36);
+    }
   }
 
   // 7c. Keystroke Bioluminescent Nerve Impulses crossing from Chat Seam (x=0) -> Soma Core
@@ -3148,6 +3169,25 @@ if (window.OrganismEventBus) {
   window.OrganismEventBus.on('bio:theme', (p) => {
     if (typeof setBioTheme === 'function' && p.theme) setBioTheme(p.theme, p.label);
   });
+  window.OrganismEventBus.on('bio:agent_plan', (p) => {
+    if (typeof bioState === 'undefined') return;
+    bioState.recursiveViz = { depth: 1, maxDepth: Number(p?.maxDepth || 3), activeAgent: 'PlannerAgent', lastTs: performance.now() };
+    bioState.rings.push({ r: 0.14, alpha: 0.88, color: '#38bdf8' });
+  });
+  window.OrganismEventBus.on('bio:agent_span', (p) => {
+    if (typeof bioState === 'undefined') return;
+    bioState.recursiveViz = { depth: Math.max(1, Number(p?.depth || 1)), maxDepth: 3, activeAgent: String(p?.agent || 'VerifierAgent'), lastTs: performance.now() };
+    if (typeof emitBioSpark === 'function') emitBioSpark('organ');
+  });
+  window.OrganismEventBus.on('bio:agent_backtrack', (p) => {
+    if (typeof bioState === 'undefined') return;
+    bioState.recursiveViz = { depth: Math.max(2, Number(p?.depth || 2)), maxDepth: 3, activeAgent: 'HostileCriticAgent', lastTs: performance.now() };
+    bioState.rings.push({ r: 0.16, alpha: 0.94, color: '#fbbf24' });
+  });
+  window.OrganismEventBus.on('bio:artifact_seal', () => {
+    if (typeof bioState === 'undefined') return;
+    bioState.rings.push({ r: 0.12, alpha: 0.92, color: '#00f5c4' });
+  });
   window.OrganismEventBus.on('bio:pipeline', (p) => {
     if (typeof setBioPipelineStep === 'function') setBioPipelineStep(p.step || 0);
   });
@@ -3702,10 +3742,11 @@ document.addEventListener('fullscreenchange', () => {
       ctx.scale(1, rg.tiltY);
       ctx.beginPath();
       ctx.arc(0, 0, rg.rad * (0.25 + 0.75 * rEase), 0, Math.PI * 2);
+      ctx.strokeStyle = rg.col + '40';
+      ctx.lineWidth = rg.w * 3.2;
+      ctx.stroke();
       ctx.strokeStyle = rg.col + 'cc';
       ctx.lineWidth = rg.w;
-      ctx.shadowColor = rg.col;
-      ctx.shadowBlur = 14;
       ctx.stroke();
       const orbX = rg.rad * (0.25 + 0.75 * rEase);
       ctx.beginPath();

@@ -1,0 +1,461 @@
+/* SymbioteOS v98.0 In-Chat Deep Recursive Multi-Agent Console (Google ADK/A2A + Artifacts + Public Traces) */
+(function initSymbioteRecursiveAgents() {
+  const state = {
+    planFirst: false,
+    pendingApprovedRunId: '',
+    drawerOpen: false,
+    drawerTab: 'traces',
+    lastState: null,
+    activeCardBySlot: new WeakMap(),
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function emitBio(ev, payload) {
+    if (window.OrganismEventBus && typeof window.OrganismEventBus.emit === 'function') {
+      try { window.OrganismEventBus.emit(ev, payload); } catch (_) {}
+    }
+  }
+
+  function ensureCard(slotEl) {
+    if (!slotEl) return null;
+    let rec = state.activeCardBySlot.get(slotEl);
+    if (rec && rec.root && rec.root.isConnected) return rec;
+    const root = document.createElement('div');
+    root.className = 'rec-plan-card';
+    root.innerHTML =
+      '<div class="rec-plan-head">' +
+        '<div class="rec-plan-title-wrap"><span class="rec-plan-orb" data-r="orb"></span><span class="rec-plan-title" data-r="title">Recursive ADK/A2A Agent Plan</span></div>' +
+        '<span class="rec-depth-pill" data-r="meta">D0</span>' +
+      '</div>' +
+      '<div class="rec-focus-line" data-r="focus">Initializing PlannerAgent...</div>' +
+      '<div class="rec-steps-list" data-r="steps"></div>' +
+      '<div data-r="backtracks"></div>' +
+      '<div data-r="approval"></div>' +
+      '<div class="rec-artifacts-row" data-r="artifacts" style="display:none"></div>';
+    slotEl.innerHTML = '';
+    slotEl.appendChild(root);
+    rec = {
+      root,
+      orb: root.querySelector('[data-r="orb"]'),
+      title: root.querySelector('[data-r="title"]'),
+      meta: root.querySelector('[data-r="meta"]'),
+      focus: root.querySelector('[data-r="focus"]'),
+      stepsEl: root.querySelector('[data-r="steps"]'),
+      btEl: root.querySelector('[data-r="backtracks"]'),
+      apprEl: root.querySelector('[data-r="approval"]'),
+      artEl: root.querySelector('[data-r="artifacts"]'),
+      traceId: '',
+      artifacts: [],
+      seenArtIds: new Set(),
+      maxDepth: 0,
+      backtracks: 0,
+    };
+    state.activeCardBySlot.set(slotEl, rec);
+    return rec;
+  }
+
+  function renderSteps(rec, steps) {
+    if (!rec || !Array.isArray(steps)) return;
+    const iconFor = (st) => {
+      if (st === 'done' || st === 'verified') return '[OK]';
+      if (st === 'in_progress') return '[..]';
+      if (st === 'backtracked') return '[BT]';
+      return '[ ]';
+    };
+    rec.stepsEl.innerHTML = steps.map((st) => {
+      const sCls = esc(st.status || 'pending');
+      const dNum = Number(st.depth || 0);
+      return (
+        `<div class="rec-step-row ${sCls}">` +
+          `<div class="rec-step-left">` +
+            `<span class="rec-step-icon">${iconFor(st.status)}</span>` +
+            `<span class="rec-step-txt">${esc(st.title || st.id)}</span>` +
+          `</div>` +
+          `<div class="rec-step-badges">` +
+            `<span class="rec-depth-pill">D${dNum}</span>` +
+            `<span class="rec-agent-pill">${esc(st.agent || 'Agent')}</span>` +
+          `</div>` +
+        `</div>`
+      );
+    }).join('');
+  }
+
+  function renderArtifactsBar(rec) {
+    if (!rec) return;
+    const chips = rec.artifacts.map((a) =>
+      `<button type="button" class="rec-art-chip" data-art-id="${esc(a.artifact_id)}">${esc(String(a.kind || 'art').toUpperCase())} v${Number(a.version || 1)} · ${esc(String(a.sha16 || '').slice(0, 8))}</button>`
+    );
+    if (rec.traceId) {
+      chips.push(`<button type="button" class="rec-art-chip trace" data-trace-id="${esc(rec.traceId)}">Public Trace · ${esc(rec.traceId.slice(-8))}</button>`);
+    }
+    if (!chips.length) {
+      rec.artEl.style.display = 'none';
+      return;
+    }
+    rec.artEl.style.display = 'flex';
+    rec.artEl.innerHTML = chips.join('');
+    rec.artEl.querySelectorAll('[data-art-id]').forEach((btn) => {
+      btn.onclick = () => openArtifactInspector(btn.getAttribute('data-art-id'));
+    });
+    rec.artEl.querySelectorAll('[data-trace-id]').forEach((btn) => {
+      btn.onclick = () => openPublicTraceInspector(btn.getAttribute('data-trace-id'));
+    });
+  }
+
+  function handleChatStreamEvent(ev, payload, slotEl) {
+    if (!slotEl || !payload) return;
+    const rec = ensureCard(slotEl);
+    if (!rec) return;
+    if (payload.trace_id) rec.traceId = String(payload.trace_id);
+
+    if (ev === 'agent_focus') {
+      const d = Number(payload.depth || 0);
+      rec.maxDepth = Math.max(rec.maxDepth, d);
+      rec.focus.textContent = `[D${d} · ${payload.agent || 'Agent'}] ${payload.focus || ''}`;
+      rec.meta.textContent = `D0..D${rec.maxDepth}${rec.backtracks ? ` · ${rec.backtracks} BT` : ''}`;
+      emitBio('bio:agent_span', { depth: d, agent: payload.agent || 'Agent', status: 'in_progress' });
+    } else if (ev === 'agent_plan') {
+      const plan = payload.plan || {};
+      rec.title.textContent = `Recursive ADK/A2A Plan (${(plan.steps || []).length} Steps · Max D${plan.max_depth ?? 3})`;
+      renderSteps(rec, plan.steps || []);
+      renderArtifactsBar(rec);
+      emitBio('bio:agent_plan', { steps: (plan.steps || []).length, maxDepth: Number(plan.max_depth || 3) });
+    } else if (ev === 'agent_step') {
+      if (Array.isArray(payload.steps)) renderSteps(rec, payload.steps);
+      const d = Number(payload.depth || 0);
+      rec.maxDepth = Math.max(rec.maxDepth, d);
+      rec.meta.textContent = `D0..D${rec.maxDepth}${rec.backtracks ? ` · ${rec.backtracks} BT` : ''}`;
+      emitBio('bio:agent_span', { depth: d, agent: payload.agent || 'Agent', status: payload.status || 'done' });
+    } else if (ev === 'agent_span') {
+      const d = Number(payload.depth || 0);
+      rec.maxDepth = Math.max(rec.maxDepth, d);
+      rec.meta.textContent = `D0..D${rec.maxDepth}${rec.backtracks ? ` · ${rec.backtracks} BT` : ''}`;
+      renderArtifactsBar(rec);
+    } else if (ev === 'agent_artifact') {
+      const aid = String(payload.artifact_id || '');
+      if (aid && !rec.seenArtIds.has(aid)) {
+        rec.seenArtIds.add(aid);
+        rec.artifacts.push(payload);
+        renderArtifactsBar(rec);
+        emitBio('bio:artifact_seal', { kind: payload.kind || 'artifact', sha16: payload.sha16 || '' });
+      }
+    } else if (ev === 'agent_backtrack') {
+      rec.backtracks += 1;
+      rec.maxDepth = Math.max(rec.maxDepth, Number(payload.depth || 2));
+      rec.meta.textContent = `D0..D${rec.maxDepth} · ${rec.backtracks} BT`;
+      const note = document.createElement('div');
+      note.className = 'rec-bt-note';
+      note.textContent = `LATS Backtrack (D${payload.depth || 2} · ${payload.organ || 'Critic'}): ${String(payload.reason || '').slice(0, 180)}`;
+      rec.btEl.appendChild(note);
+      emitBio('bio:agent_backtrack', { depth: Number(payload.depth || 2), organ: payload.organ || 'Critic' });
+    } else if (ev === 'agent_approval_required') {
+      const runId = String(payload.run_id || '');
+      const mut = Boolean(payload.mutating_detected);
+      rec.orb.classList.add('paused');
+      rec.focus.textContent = mut
+        ? 'A2A INPUT_REQUIRED · Human Sovereignty Gate armed (mutating plan detected)'
+        : 'A2A INPUT_REQUIRED · Plan First mode awaiting your approval';
+      rec.apprEl.innerHTML =
+        `<div class="rec-approval-bar">` +
+          `<span class="rec-approval-msg">Approve Plan Artifact before executing (${esc(runId)})?</span>` +
+          `<div class="rec-approval-btns">` +
+            `<button type="button" class="rec-btn-approve" data-approve-run="${esc(runId)}">Approve &amp; Run</button>` +
+            `<button type="button" class="rec-btn-cancel" data-cancel-run="${esc(runId)}">Cancel</button>` +
+          `</div>` +
+        `</div>`;
+      const btnOk = rec.apprEl.querySelector('[data-approve-run]');
+      const btnNo = rec.apprEl.querySelector('[data-cancel-run]');
+      if (btnOk) {
+        btnOk.onclick = async () => {
+          btnOk.disabled = true;
+          btnOk.textContent = 'Approving...';
+          try {
+            const r = await fetch(`/api/agents/runs/${encodeURIComponent(runId)}/approve`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ approved: true }),
+            });
+            const j = await r.json();
+            if (j && j.ok) {
+              rec.orb.classList.remove('paused');
+              rec.apprEl.innerHTML = `<div class="rec-focus-line" style="color:#6ee7b7">Approved (${esc(runId)}) · Launching recursive execution...</div>`;
+              if (typeof window.sendMessage === 'function') {
+                const inp = document.getElementById('input');
+                const goalTxt = String((j.run && j.run.goal) || (payload.plan && payload.plan.goal) || 'Execute approved plan');
+                state.pendingApprovedRunId = runId;
+                if (typeof window.setThinkMode === 'function') window.setThinkMode('recursive');
+                if (inp) inp.value = goalTxt;
+                window.sendMessage();
+              }
+            } else {
+              btnOk.disabled = false;
+              btnOk.textContent = 'Approve & Run';
+            }
+          } catch (_) {
+            btnOk.disabled = false;
+            btnOk.textContent = 'Approve & Run';
+          }
+        };
+      }
+      if (btnNo) {
+        btnNo.onclick = async () => {
+          btnNo.disabled = true;
+          try {
+            await fetch(`/api/agents/runs/${encodeURIComponent(runId)}/cancel`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ canceled: true }),
+            });
+          } catch (_) {}
+          rec.apprEl.innerHTML = `<div class="rec-bt-note">Run ${esc(runId)} canceled at Human Approval Gate.</div>`;
+        };
+      }
+    }
+  }
+
+  /* ---------- Glass-Box Artifacts, Public Traces & A2A AgentCard Inspector Modal ---------- */
+  function ensureDrawer() {
+    let el = document.getElementById('recAgentDrawer');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'recAgentDrawer';
+    el.className = 'rec-drawer-backdrop';
+    el.innerHTML =
+      `<div class="rec-drawer-box">` +
+        `<div class="rec-drawer-head">` +
+          `<h3 id="recDrawerTitle">SymbioteOS Recursive Agents · ADK Artifacts &amp; Public Traces</h3>` +
+          `<div style="display:flex;gap:6px">` +
+            `<button type="button" class="ghost-btn" id="recDrawerRefresh">Refresh</button>` +
+            `<button type="button" class="ghost-btn" id="recDrawerClose">Close</button>` +
+          `</div>` +
+        `</div>` +
+        `<div class="rec-drawer-tabs">` +
+          `<button type="button" class="rec-drawer-tab active" data-rtab="traces">Public Traces</button>` +
+          `<button type="button" class="rec-drawer-tab" data-rtab="artifacts">Artifacts</button>` +
+          `<button type="button" class="rec-drawer-tab" data-rtab="roster">A2A AgentCard (5 Agents)</button>` +
+        `</div>` +
+        `<div class="rec-drawer-body" id="recDrawerBody">Loading...</div>` +
+      `</div>`;
+    el.addEventListener('click', (ev) => { if (ev.target === el) closeDrawer(); });
+    document.body.appendChild(el);
+    el.querySelector('#recDrawerClose').onclick = closeDrawer;
+    el.querySelector('#recDrawerRefresh').onclick = () => loadDrawerData(state.drawerTab);
+    el.querySelectorAll('.rec-drawer-tab').forEach((btn) => {
+      btn.onclick = () => {
+        state.drawerTab = btn.getAttribute('data-rtab') || 'traces';
+        el.querySelectorAll('.rec-drawer-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        renderDrawerTab();
+      };
+    });
+    return el;
+  }
+
+  function closeDrawer() {
+    const el = document.getElementById('recAgentDrawer');
+    if (el) el.classList.remove('open');
+    state.drawerOpen = false;
+  }
+
+  async function loadDrawerData(tab) {
+    const el = ensureDrawer();
+    el.classList.add('open');
+    state.drawerOpen = true;
+    if (tab) {
+      state.drawerTab = tab;
+      el.querySelectorAll('.rec-drawer-tab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-rtab') === tab));
+    }
+    const body = document.getElementById('recDrawerBody');
+    if (body) body.innerHTML = '<div class="empty-note">Loading live Organ 118 A2A AgentCard, artifacts, and traces...</div>';
+    try {
+      const r = await fetch('/api/agents/state');
+      state.lastState = await r.json();
+      renderDrawerTab();
+    } catch (e) {
+      if (body) body.innerHTML = `<div class="rec-bt-note">Failed to load /api/agents/state: ${esc(e)}</div>`;
+    }
+  }
+
+  function renderDrawerTab() {
+    const body = document.getElementById('recDrawerBody');
+    const st = state.lastState;
+    if (!body || !st) return;
+    if (state.drawerTab === 'roster') {
+      const card = st.agent_card || {};
+      const agents = Array.isArray(card.agents) ? card.agents : [];
+      body.innerHTML =
+        `<div style="margin-bottom:10px;font-family:var(--mono);font-size:11px;color:#94a3b8">` +
+          `A2A Protocol v${esc(card.protocolVersion || '0.2')} · Endpoint: <code>/.well-known/agent-card.json</code> · Max Depth: D${card.capabilities?.boundedRecursionMaxDepth ?? 3} · Max Nodes: ${card.capabilities?.boundedRecursionMaxNodes ?? 12} · 0.0 MB Extra VRAM` +
+        `</div>` +
+        `<div class="rec-agent-grid">` +
+          agents.map((a) =>
+            `<div class="rec-agent-card">` +
+              `<h4>${esc(a.name)}</h4>` +
+              `<div class="meta">${esc(a.adk_pattern)} · ${a.read_only ? 'READ-ONLY' : 'APPROVAL-GATED'}</div>` +
+              `<p>${esc(a.role)}</p>` +
+            `</div>`
+          ).join('') +
+        `</div>`;
+    } else if (state.drawerTab === 'artifacts') {
+      const arts = Array.isArray(st.artifacts) ? st.artifacts : [];
+      if (!arts.length) {
+        body.innerHTML = '<div class="empty-note">No artifacts sealed yet. Switch Chat mode to Recursive or type /plan to generate a versioned Plan Artifact.</div>';
+        return;
+      }
+      body.innerHTML =
+        `<div class="rec-steps-list">` +
+          arts.map((a) =>
+            `<div class="rec-step-row done" style="cursor:pointer" data-open-art="${esc(a.artifact_id)}">` +
+              `<div class="rec-step-left"><span class="rec-agent-pill">${esc(String(a.kind || '').toUpperCase())} v${Number(a.version || 1)}</span><span class="rec-step-txt">${esc(a.title)}</span></div>` +
+              `<div class="rec-step-badges"><span class="rec-depth-pill">${esc(a.approval_state || 'OK')}</span><span class="rec-depth-pill">${esc(String(a.sha16 || '').slice(0, 10))}</span></div>` +
+            `</div>`
+          ).join('') +
+        `</div><div id="recArtDetail"></div>`;
+      body.querySelectorAll('[data-open-art]').forEach((row) => {
+        row.onclick = () => openArtifactInspector(row.getAttribute('data-open-art'));
+      });
+    } else {
+      const trs = Array.isArray(st.traces) ? st.traces : [];
+      if (!trs.length) {
+        body.innerHTML = '<div class="empty-note">No recursive traces recorded yet. Select Recursive mode in chat or send /plan followed by a goal.</div>';
+        return;
+      }
+      body.innerHTML =
+        `<div class="rec-steps-list">` +
+          trs.map((t) =>
+            `<div class="rec-step-row done" style="cursor:pointer" data-open-trace="${esc(t.trace_id)}">` +
+              `<div class="rec-step-left"><span class="rec-agent-pill">${esc(t.status || 'DONE')}</span><span class="rec-step-txt">${esc(t.goal || t.trace_id)}</span></div>` +
+              `<div class="rec-step-badges"><span class="rec-depth-pill">D${Number(t.max_depth_reached || 0)}</span><span class="rec-depth-pill">${Number(t.spans_count || 0)} spans · ${Math.round(Number(t.duration_ms || 0))}ms</span></div>` +
+            `</div>`
+          ).join('') +
+        `</div><div id="recTraceDetail"></div>`;
+      body.querySelectorAll('[data-open-trace]').forEach((row) => {
+        row.onclick = () => openPublicTraceInspector(row.getAttribute('data-open-trace'));
+      });
+    }
+  }
+
+  async function openArtifactInspector(artifactId) {
+    const el = ensureDrawer();
+    el.classList.add('open');
+    state.drawerOpen = true;
+    const body = document.getElementById('recDrawerBody');
+    try {
+      const r = await fetch(`/api/agents/artifacts/${encodeURIComponent(artifactId)}`);
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Not found');
+      const art = j.artifact;
+      body.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
+          `<div><strong style="color:#99f6e4">${esc(art.title)}</strong> <span class="rec-depth-pill">${esc(art.kind)} v${art.version}</span> <span class="rec-depth-pill">SHA:${esc(art.sha16)}</span></div>` +
+          `<button type="button" class="ghost-btn" onclick="window.SymbioteAgents.openDrawer('artifacts')">Back to List</button>` +
+        `</div>` +
+        `<pre class="rec-pre">${esc(JSON.stringify(art, null, 2))}</pre>`;
+    } catch (e) {
+      if (body) body.innerHTML = `<div class="rec-bt-note">Artifact load error: ${esc(e)}</div>`;
+    }
+  }
+
+  async function openPublicTraceInspector(traceId) {
+    const el = ensureDrawer();
+    el.classList.add('open');
+    state.drawerOpen = true;
+    const body = document.getElementById('recDrawerBody');
+    try {
+      const r = await fetch(`/api/agents/traces/${encodeURIComponent(traceId)}/public`);
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Not found');
+      const pub = j.public_trace;
+      const rawJson = JSON.stringify(pub, null, 2);
+      body.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
+          `<div><strong style="color:#ddd6fe">Sanitized Public Trace</strong> <span class="rec-depth-pill">SHA:${esc(pub.public_trace_sha16)}</span> <span class="rec-agent-pill">Zero Personal Paths</span></div>` +
+          `<div style="display:flex;gap:6px">` +
+            `<button type="button" class="rec-btn-approve" id="btnCopyPubTrace">Copy Public JSON</button>` +
+            `<button type="button" class="ghost-btn" onclick="window.SymbioteAgents.openDrawer('traces')">Back</button>` +
+          `</div>` +
+        `</div>` +
+        `<pre class="rec-pre" style="max-height:22vh">${esc(pub.markdown || '')}</pre>` +
+        `<pre class="rec-pre">${esc(rawJson)}</pre>`;
+      const cbtn = document.getElementById('btnCopyPubTrace');
+      if (cbtn) {
+        cbtn.onclick = () => {
+          navigator.clipboard?.writeText(rawJson).catch(() => {});
+          cbtn.textContent = 'Copied!';
+          setTimeout(() => { cbtn.textContent = 'Copy Public JSON'; }, 1400);
+        };
+      }
+    } catch (e) {
+      if (body) body.innerHTML = `<div class="rec-bt-note">Public trace error: ${esc(e)}</div>`;
+    }
+  }
+
+  /* ---------- Mount Native In-Chat Controls ---------- */
+  function mountChatAgentControls() {
+    const seg = document.getElementById('topReasoningSeg');
+    if (seg && !seg.querySelector('[data-mode="recursive"]')) {
+      const btn = document.createElement('button');
+      btn.className = 'mode-opt recursive';
+      btn.dataset.mode = 'recursive';
+      btn.textContent = 'Recursive';
+      btn.title = 'Google ADK/A2A Deep Recursive Multi-Agent Planner (D<=3, Parallel Verify, LATS Backtrack, Hostile Critic, Public Traces)';
+      btn.onclick = () => { if (typeof window.setThinkMode === 'function') window.setThinkMode('recursive'); };
+      seg.appendChild(btn);
+    }
+
+    const leftStrip = document.querySelector('#dockMetaStrip .dock-meta-left');
+    if (leftStrip && !document.getElementById('recPlanFirstBtn')) {
+      const pf = document.createElement('button');
+      pf.type = 'button';
+      pf.id = 'recPlanFirstBtn';
+      pf.className = 'rec-chip-btn';
+      pf.title = 'Pause for explicit Human Approval Gate on recursive Plan Artifacts before execution';
+      pf.innerHTML = '<span class="rec-chip-dot"></span><span>Plan First</span>';
+      pf.onclick = () => {
+        state.planFirst = !state.planFirst;
+        pf.classList.toggle('on', state.planFirst);
+        if (state.planFirst && typeof window.setThinkMode === 'function') window.setThinkMode('recursive');
+      };
+      leftStrip.appendChild(pf);
+
+      const trBtn = document.createElement('button');
+      trBtn.type = 'button';
+      trBtn.id = 'recTracesDrawerBtn';
+      trBtn.className = 'rec-chip-btn';
+      trBtn.title = 'Inspect Organ 118 A2A AgentCard, Versioned Artifacts & Sanitized Public Traces';
+      trBtn.innerHTML = '<span>Agents · Traces</span>';
+      trBtn.onclick = () => loadDrawerData('traces');
+      leftStrip.appendChild(trBtn);
+    }
+  }
+
+  function consumeStreamOptions() {
+    const appr = state.pendingApprovedRunId || '';
+    state.pendingApprovedRunId = '';
+    return {
+      plan_first: Boolean(state.planFirst),
+      approved_run_id: appr,
+    };
+  }
+
+  window.SymbioteAgents = {
+    handleChatStreamEvent,
+    consumeStreamOptions,
+    openDrawer: loadDrawerData,
+    openArtifact: openArtifactInspector,
+    openPublicTrace: openPublicTraceInspector,
+    mountChatAgentControls,
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountChatAgentControls);
+  } else {
+    mountChatAgentControls();
+  }
+})();

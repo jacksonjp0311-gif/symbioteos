@@ -90,9 +90,16 @@ class HostilePeerReviewCouncil:
         # 5. v97.0 SHA-Receipt Grounding Guard (< 1 ms CPU): catch fabricated or scrambled SHA-256 hex citations!
         valid_shas: set[str] = set()
         valid_sha_labels: list[str] = []
+        expanded_receipts: list[dict[str, Any]] = []
         for r in (receipts or []):
             if not isinstance(r, dict):
                 continue
+            expanded_receipts.append(r)
+            for rf in (r.get("reflex_receipts") or []):
+                if isinstance(rf, dict):
+                    expanded_receipts.append(rf)
+
+        for r in expanded_receipts:
             org = str(r.get("organ") or "UnknownOrgan")
             cy_lbl = str(r.get("reflex_cytokine") or "").strip()
             candidates: list[str] = []
@@ -136,6 +143,24 @@ class HostilePeerReviewCouncil:
                     "detail": (
                         f"Prose cited SHA prefix(es) {', '.join(cited_bad[:4])} that do NOT match any sealed receipt "
                         f"from this turn. Actual verified receipt SHAs: {', '.join(valid_sha_labels[:6])}."
+                    ),
+                })
+        else:
+            phantom_shas = [
+                m_c.group(1).lower()
+                for m_c in re.finditer(
+                    r"\b(?:formal\s+proof|proof|receipt|certificate)\s+sha(?:[-_]?256)?[:=\s]+`?([0-9a-f]{6,64})`?",
+                    txt,
+                    re.I,
+                )
+            ]
+            if phantom_shas:
+                findings.append({
+                    "kind": "UNVERIFIED_SHA_CITATION",
+                    "organ": "HostilePeerReviewCouncil",
+                    "detail": (
+                        f"Prose cited proof/receipt SHA prefix(es) {', '.join(phantom_shas[:4])}, "
+                        "but 0 sealed SHA receipts were produced in this turn."
                     ),
                 })
 

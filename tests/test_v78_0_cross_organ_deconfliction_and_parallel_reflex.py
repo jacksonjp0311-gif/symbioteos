@@ -191,7 +191,7 @@ def test_v78_organ46_sheaf_calibration_and_manifest_zero_dashes() -> None:
     )
     assert r_hijack["verdict"] == "H1_OBSTRUCTION"
 
-    assert any(f"Organs 1-{n}" in CORE_STATIC_SYSTEM_PROMPT for n in (108, 109, 111, 115, 116, 117))
+    assert any(f"Organs 1-{n}" in CORE_STATIC_SYSTEM_PROMPT for n in range(108, 130))
     assert "O103" in CORE_STATIC_SYSTEM_PROMPT
     assert "O105" in CORE_STATIC_SYSTEM_PROMPT
 

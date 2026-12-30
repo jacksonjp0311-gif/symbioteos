@@ -35,7 +35,8 @@ from symbioteos.runtime_paths import (
 
 _SLOT_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 _VALID_LOAD_MODES = frozenset({"none", "auto", "mmap", "mlock", "mmap+mlock", "dio"})
-_VALID_KV_TYPES = frozenset({"f16", "q8_0", "q4_0", "bf16"})
+_PHASEATTN_KV_TYPES = frozenset({"phase_q3", "phase_q2", "phase_e8"})
+_VALID_KV_TYPES = frozenset({"f16", "q8_0", "q4_0", "bf16"}) | _PHASEATTN_KV_TYPES
 _NGRAM_SPEC_TYPES = frozenset({"ngram-simple", "ngram-cache", "ngram-mod", "ngram-map-k", "ngram-map-k4v"})
 
 
@@ -76,6 +77,22 @@ def resolve_kv_cache_type(env: dict[str, str] | None = None) -> str:
     return cand if cand in _VALID_KV_TYPES else "f16"
 
 
+def resolve_kv_cache_types_pair(env: dict[str, str] | None = None) -> tuple[str, str, bool]:
+    """
+    Resolve asymmetric Key/Value KV cache types (v98.0 opt-in PhaseAttn native Vulkan bridge).
+    Defaults to ('f16', 'f16', False) for 100% stock upstream llama-server compatibility;
+    supports SYMBIOTE_KV_K / SYMBIOTE_KV_V (e.g. phase_q3/phase_q3 or phase_q2/phase_e8).
+    """
+    src = os.environ if env is None else env
+    base = resolve_kv_cache_type(src)
+    k_raw = str(src.get("SYMBIOTE_KV_K", base)).strip().lower()
+    v_raw = str(src.get("SYMBIOTE_KV_V", base)).strip().lower()
+    kv_k = k_raw if k_raw in _VALID_KV_TYPES else base
+    kv_v = v_raw if v_raw in _VALID_KV_TYPES else base
+    is_phaseattn = bool(kv_k in _PHASEATTN_KV_TYPES or kv_v in _PHASEATTN_KV_TYPES)
+    return kv_k, kv_v, is_phaseattn
+
+
 def build_llama_server_cmd(
     *,
     srv_exe: str = QWEN4_SRV_EXE,
@@ -95,17 +112,20 @@ def build_llama_server_cmd(
     """
     src = os.environ if env is None else env
     turbo_k4 = str(src.get("SYMBIOTE_TURBO_K4", "0")).strip() == "1"
-    ctx_size = max(8192, min(65536, int(src.get("SYMBIOTE_CTX_SIZE", "32768"))))
+    kv_k, kv_v, phaseattn_kv_active = resolve_kv_cache_types_pair(src)
+    kv_type = kv_k if kv_k == kv_v else f"{kv_k}/{kv_v}"
+    ctx_max = 262144 if phaseattn_kv_active else 65536
+    ctx_size = max(8192, min(ctx_max, int(src.get("SYMBIOTE_CTX_SIZE", "32768"))))
     ubatch_size = max(128, min(2048, int(src.get("SYMBIOTE_UBATCH", "512"))))
     llama_threads = max(4, min(16, int(src.get("SYMBIOTE_LLAMA_THREADS", "8"))))
     cache_reuse = max(0, min(4096, int(src.get("SYMBIOTE_CACHE_REUSE", "256"))))
     indexer_topk = max(0, min(2048, int(src.get("SYMBIOTE_INDEXER_TOPK", "256"))))
     load_mode = resolve_llama_load_mode(src)
-    kv_type = resolve_kv_cache_type(src)
     cache_dir = slot_cache_dir if slot_cache_dir is not None else default_slot_cache_dir()
+    eff_srv = str(src.get("SYMBIOTE_LLAMA_BIN", "")).strip() or str(srv_exe)
 
     cmd = [
-        str(srv_exe),
+        eff_srv,
         "-m", str(model_gguf),
         "--port", str(int(port)),
         "--host", "127.0.0.1",
@@ -116,8 +136,8 @@ def build_llama_server_cmd(
         "--no-reasoning-preserve",
         "--load-mode", load_mode,
         "--slot-save-path", str(cache_dir),
-        "-ctk", kv_type,
-        "-ctv", kv_type,
+        "-ctk", kv_k,
+        "-ctv", kv_v,
         "-b", "2048",
         "-ub", str(ubatch_size),
         "-t", str(llama_threads),
@@ -171,6 +191,9 @@ def build_llama_server_cmd(
         "indexer_topk": indexer_topk,
         "load_mode": load_mode,
         "kv_type": kv_type,
+        "kv_k": kv_k,
+        "kv_v": kv_v,
+        "phaseattn_kv_active": phaseattn_kv_active,
         "dflash2_active": dflash2_active,
         "spec_type": spec_type_effective,
         "spec_n_max": spec_n_max if dflash2_active else 0,
@@ -453,8 +476,15 @@ class Qwen4ExclusiveGPURuntime:
             self.lock.release()
 
     def embed_last(self, text: str) -> np.ndarray | None:
-        # v81.0 Slot-1 Cap: bound embedding input to 1024 chars so huge pasted logs never stall Slot-1!
+        # v81.0 Slot-1 Cap + v98.0 Repeat-Input LRU Cache (protects Slot-0 hot KV cache from redundant /embedding evictions!)
         clean_text = str(text or "")[:1024]
+        cache = getattr(self, "_slot1_embed_lru", None)
+        if cache is None:
+            cache = {}
+            self._slot1_embed_lru = cache
+        cached = cache.get(clean_text)
+        if cached is not None:
+            return cached.copy()
         try:
             with self.lock:
                 # Pin embeddings strictly to Slot 1 so Slot 0's persistent chat KV cache is NEVER evicted!
@@ -468,7 +498,11 @@ class Qwen4ExclusiveGPURuntime:
             emb = data[0]["embedding"]
             if isinstance(emb[0], list):
                 emb = emb[0]
-            return np.asarray(emb[:2048], dtype=np.float32)
+            arr = np.asarray(emb[:2048], dtype=np.float32)
+            if len(cache) >= 32:
+                cache.pop(next(iter(cache)), None)
+            cache[clean_text] = arr.copy()
+            return arr
         except Exception as e:
             print(f"[{QWEN4_HOST_LABEL} GPU] embed warning: {e}", flush=True)
             return None

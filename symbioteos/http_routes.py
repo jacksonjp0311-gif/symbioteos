@@ -35,6 +35,7 @@ from symbioteos.core.ovip_protocol_v14 import (
 )
 from symbioteos.core.visual_organs_v16 import Organ38ChartPlotter
 from symbioteos.dna_lab_routes import handle_dna_get, handle_dna_post
+from symbioteos.recursive_agent_routes import handle_agents_get, handle_agents_post
 from symbioteos.imagine_engine.http_api import handle_imagine_get, handle_imagine_post
 from symbioteos.local_security import (
     MAX_JSON_BODY_BYTES,
@@ -265,6 +266,8 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "organ107_organism": engine.organ107_organism.status_snapshot() if hasattr(engine, "organ107_organism") else {},
                     "organ108_infogame": engine.organ108_infogame.status_snapshot() if hasattr(engine, "organ108_infogame") else {},
                     "organ109_holonomy": engine.organ109_holonomy.status_snapshot() if hasattr(engine, "organ109_holonomy") else {},
+                    "organ117_phase_lattice": engine.organ117_phase_lattice.status_snapshot() if hasattr(engine, "organ117_phase_lattice") else {},
+                    "organ118_recursive_agents": engine.organ118_recursive_agents.status_snapshot() if hasattr(engine, "organ118_recursive_agents") else {},
                     "organ_registry": engine.organ_registry.snapshot() if hasattr(engine, "organ_registry") else {},
                     "topological_immune": engine.topological_immune.snapshot() if hasattr(engine, "topological_immune") else {},
                     "cognitive_epigenome": engine.cognitive_epigenome.snapshot(registry=getattr(engine, "organ_registry", None)) if hasattr(engine, "cognitive_epigenome") else {},
@@ -694,6 +697,9 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path.startswith("/api/dna/") or self.path.split("?", 1)[0] in ("/api/cortex/holonomy_bundle", "/api/cortex/wilson_bundle"):
                 if handle_dna_get(self, engine, self.path):
                     return
+            if self.path.startswith("/api/agents") or self.path.split("?", 1)[0] == "/.well-known/agent-card.json":
+                if handle_agents_get(self, engine, self.path):
+                    return
             if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):
                 if handle_imagine_get(self, engine.imagine_studio.imagine, self.path):
                     return
@@ -923,6 +929,14 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     self._send_json(400, {"ok": False, "error": str(exc)})
                     return
                 if handle_dna_post(self, engine, self.path, dna_body):
+                    return
+            if self.path.startswith("/api/agents/"):
+                try:
+                    ag_body = _read_json()
+                except Exception as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if handle_agents_post(self, engine, self.path, ag_body):
                     return
             if self.path == "/api/registry/reload":
                 try:
@@ -2275,6 +2289,9 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 img_b64 = str(body.get("image_b64") or "").strip() or None
                 img_name = str(body.get("image_name") or "").strip()
                 peer_rev = bool(body.get("peer_review", False))
+                plan_first = bool(body.get("plan_first", False))
+                approved_run_id = str(body.get("approved_run_id") or "").strip()
+                session_id = str(body.get("session_id") or "default").strip()
                 if not msg:
                     self._send_json(400, {"error": "Empty message"})
                     return
@@ -2294,6 +2311,9 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     image_b64=img_b64,
                     image_name=img_name,
                     peer_review=peer_rev,
+                    plan_first=plan_first,
+                    approved_run_id=approved_run_id,
+                    session_id=session_id,
                 )
                 try:
                     for ev, payload in stream_gen:

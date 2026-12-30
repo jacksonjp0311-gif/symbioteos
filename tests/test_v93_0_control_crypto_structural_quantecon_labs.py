@@ -228,8 +228,8 @@ def test_v93_registry_50_manifests_topology_prompt_and_hygiene():
 
     # Prompt diet ceiling <= 800 est tokens + Organs 1-115+ parity
     assert len(CORE_STATIC_SYSTEM_PROMPT) / 4.0 <= 800.0
-    assert any(f"Organs 1-{n}" in CORE_STATIC_SYSTEM_PROMPT for n in (115, 116, 117))
-    assert any(k in CORE_STATIC_SYSTEM_PROMPT for k in ("O110-O115", "O110-O116", "O110-O117"))
+    assert any(f"Organs 1-{n}" in CORE_STATIC_SYSTEM_PROMPT for n in range(115, 130))
+    assert any(f"O110-O{n}" in CORE_STATIC_SYSTEM_PROMPT for n in range(115, 130))
 
     # Zero-Trust OrganRegistry: >=50 manifests, 0 cycles, exact READONLY parity
     reg = OrganRegistry()

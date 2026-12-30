@@ -280,9 +280,9 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
 
     if sum(1 for k in ("lqr", "riccati", "kalman", "denavit-hartenberg", "rankine-hugoniot", "tsiolkovsky", "hohmann", "yoshikawa") if k in low) >= 2:
         _add(tier0, "Organ112_ControlRoboticsAeroLab", 0, "pure_cpu")
-    if sum(1 for k in ("secp256k1", "ml-kem", "core-svp", "grover", "shor", "pbft", "ecdsa", "ecdh", "raft", "3329") if k in low) >= 2:
+    if sum(1 for k in ("secp256k1", "ml-kem", "core-svp", "grover", "shor", "pbft", "byzantine", "quorum", "ecdsa", "ecdh", "raft", "3329") if k in low) >= 2 or ("pbft" in low and ("consensus" in low or bool(re.search(r"\bf\s*=\s*\d+", low)))):
         _add(tier0, "Organ113_CryptoPQCSystemsLab", 0, "pure_cpu")
-    if sum(1 for k in ("euler-bernoulli", "buckling", "mohr", "von mises", "tresca", "heat exchanger", "lmtd", "carnot", "brayton", "otto", "plane stress", "principal stress", "thermal efficiency", "thermally efficient", "second law of thermodynamics") if k in low) >= 2:
+    if sum(1 for k in ("euler-bernoulli", "buckling", "mohr", "von mises", "tresca", "heat exchanger", "lmtd", "carnot", "brayton", "otto", "plane stress", "principal stress", "thermal efficiency", "thermally efficient", "second law of thermodynamics") if k in low) >= 2 or ("heat engine" in low and ("th" in low or "tc" in low or "carnot" in low)):
         _add(tier0, "Organ114_StructuralMechThermalLab", 0, "pure_cpu")
     if sum(1 for k in ("black-scholes", "put-call parity", "kelly", "vickrey-clarke-groves", "vcg", "markowitz", "cvar", "implied volatility", "european call", "greeks") if k in low) >= 2:
         _add(tier0, "Organ115_QuantEconRiskMechanismLab", 0, "pure_cpu")
@@ -290,7 +290,7 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ110_SiliconCircuitsEELab", 0, "pure_cpu")
     if sum(1 for k in ("henderson-hasselbalch", "poiseuille", "pharmacokinet", "goldman-hodgkin-katz", "cable theory", "stdp", "seir", "anion gap") if k in low) >= 2:
         _add(tier0, "Organ111_ClinicalPhysiologyNeuroLab", 0, "pure_cpu")
-    if sum(1 for k in ("pre-rope", "phaseattn", "vq4d", "e8", "gosset", "d4-32", "rotary_dim", "kv cache", "kv-cache", "kv vram", "zador", "carrier cone", "plv1", "spherical lattice") if k in low) >= 2:
+    if sum(1 for k in ("pre-rope", "partial-rope", "phaseattn", "vq4d", "e8", "gosset", "d4-32", "rotary_dim", "kv cache", "kv-cache", "kv vram", "kv budget", "kv footprint", "zador", "carrier cone", "plv1", "spherical lattice") if k in low) >= 2:
         _add(tier0, "Organ117_PhaseGaugeLatticeLab", 0, "pure_cpu")
 
     # --- Tier 1: External-Dependency Organs (always ordered AFTER Tier-0 pure-CPU organs!) ---

@@ -343,6 +343,11 @@ class Organ113CryptoPQCSystemsLab:
                         tasks_auto.append({"action": "consensus_bft", "protocol": pr, "n_nodes": nn, "faulty_f": ff})
                         added_c = True
                     if not added_c:
+                        pr_short = "raft" if "raft" in low else ("paxos" if "paxos" in low else ("hotstuff" if "hotstuff" in low else "pbft"))
+                        for m_nf in _re.finditer(r"\bn\s*=\s*(\d+)[^;\n]{0,40}?\bf\s*=\s*(\d+)", low):
+                            tasks_auto.append({"action": "consensus_bft", "protocol": pr_short, "n_nodes": int(m_nf.group(1)), "faulty_f": int(m_nf.group(2))})
+                            added_c = True
+                    if not added_c:
                         tasks_auto.append({"action": "consensus_bft", "protocol": "pbft", "n_nodes": 10, "faulty_f": 3})
                 if len(tasks_auto) >= 2:
                     req = {"action": "batch", "tasks": tasks_auto}

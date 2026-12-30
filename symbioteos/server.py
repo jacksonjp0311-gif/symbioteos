@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-SymbioteOS v97.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
+SymbioteOS v98.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
 ===================================================================
 HARDWARE-SAFE SINGLE-GPU-OWNER ARCHITECTURE (Zero Vulkan/ROCm Driver Contention):
   - GPU OWNER (100% Exclusive): `Qwen4-35B-A3B` (35B total, k=8 active MoE of 256)
     via native C++ `llama-server.exe` (`-c 32768 -np 2 --kv-unified -ctk f16 -ctv f16
     -t 8 -tb 8 -ub 512 --cache-reuse 256 --spec-type draft-dflash2 -n 3 p_split=0`,
-    CCD1 pinned, non-evicting keepalive, crash/OOM auto-recovery watchdog).
+    opt-in PhaseAttn native Vulkan KV up to 256K, CCD1 pinned, watchdog).
   - PYTHON / PYTORCH LOCKED STRICTLY TO CPU (`0.0 MB` extra GPU VRAM):
       * `Mamba-370M` (48L Pure SSM, L46 anchor, AVX-512 BF16, 4 threads default)
-      * Zero-Trust `OrganRegistry` (52 SHA-256 JSON manifests, DAG cycle validation)
-      * 117 Organs + Phase-Lattice ADC Memory + 4-Axis Wilson-Loop Radar + Hop-0 Council
+      * Zero-Trust `OrganRegistry` (53 SHA-256 JSON manifests, DAG cycle validation)
+      * 118 Organs + ADK/A2A Deep Recursive Agents + Phase-Lattice ADC Memory + Hop-0 Council
       * Working Memory Merkle DAG, Conformal Venn-Abers & Sheaf Cohomology
   - XDNA 2 NPU SIDECAR (`0.0 MB` GPU VRAM): 384-d Hybrid RAG, Whisper STT, 3rd Witness.
 """
@@ -720,7 +720,7 @@ class SymbioteSafeFlagshipEngine(RuntimeCoherenceMixin, ChatOrchestratorMixin, P
         self.ready = True
         self._start_idle_gpu_reaper()
         from symbioteos import SYMBIOTE_VERSION_SHORT
-        print(f"[SymbioteOS v{SYMBIOTE_VERSION_SHORT} 117-Organ Tri-Species Cognitive OS] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
+        print(f"[SymbioteOS v{SYMBIOTE_VERSION_SHORT} 118-Organ Tri-Species Cognitive OS] READY in {self.load_sec}s on http://{HOST}:{PORT}", flush=True)
 
     def start_imagine_batch(self, *, count: int = 4, theme: str = "", prompts: list[str] | None = None, seed: int = 65) -> dict[str, Any]:
         return self._batch_runner.start(self, count=count, theme=theme, prompts=prompts, seed=seed)
@@ -757,7 +757,7 @@ def main() -> int:
     engine = SymbioteSafeFlagshipEngine(async_boot=True)
     server = ThreadedServer((HOST, PORT), make_handler(engine))
     lock_p = _write_boot_lock(PORT)
-    print(f"[SymbioteOS v{SYMBIOTE_VERSION_SHORT} 117-Organ Tri-Species Cognitive OS] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
+    print(f"[SymbioteOS v{SYMBIOTE_VERSION_SHORT} 118-Organ Tri-Species Cognitive OS] HTTP online immediately at http://{HOST}:{PORT} (booting tri-species silicon in parallel...)", flush=True)
     engine.start_async_boot()
     try:
         server.serve_forever()

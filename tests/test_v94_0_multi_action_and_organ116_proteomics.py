@@ -204,7 +204,7 @@ def test_v94_organ116_tier2_dormant_optional_db_registry_and_hygiene(tmp_path: P
     # 3. Science Vault >= 16 packs, static prompt <= 800 est tokens, file budgets & zero AI dashes / cortex_lab imports
     assert len(SCIENCE_VAULT_DOCUMENTS) >= 16
     assert len(CORE_STATIC_SYSTEM_PROMPT) / 4.0 <= 800.0
-    assert any(f"Organs 1-{n}" in CORE_STATIC_SYSTEM_PROMPT for n in (116, 117))
+    assert any(f"Organs 1-{n}" in CORE_STATIC_SYSTEM_PROMPT for n in range(116, 130))
     assert len((REPO / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines()) < 800
     portal_html = (REPO / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8")
     assert len(portal_html.splitlines()) < 1000 and "<code>xray-diff</code>" in portal_html

@@ -1,0 +1,47 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "plan_react",
+    "parallel_verify",
+    "lats_backtrack",
+    "hostile_critic_polarity",
+    "a2a_agent_card",
+    "artifact_service",
+    "public_trace_export"
+  ],
+  "class_name": "Organ118RecursiveAgentOrchestrator",
+  "cluster": "bionet",
+  "description": "Google ADK/A2A-aligned deep recursive multi-agent orchestrator (PlanReAct, Parallel, Loop Maker-Checker, bounded D<=3 LATS counterfactual backtracking, versioned SHA-256 ArtifactService, and sanitized Public Trace export).",
+  "engine_attr": "organ118_recursive_agents",
+  "id": 118,
+  "manifest_sha256": "8c1d724354d032a850a859e70227d85d37f1b8580337c11c0ce3a0c4b9584d1b",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.recursive_agent_engine",
+  "optional": [
+    "Organ102_FormalProofKernel",
+    "Organ108_InfoGameTopologyLab",
+    "Organ109_GaugeHolonomyProbe",
+    "Organ117_PhaseGaugeLatticeLab",
+    "Organ16_PythonExec"
+  ],
+  "organ": "Organ118_RecursiveAgentOrchestrator",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "recursive agent",
+    "deep recursion",
+    "plan artifact",
+    "agent card",
+    "a2a",
+    "adk",
+    "planreact",
+    "public trace",
+    "walkthrough artifact",
+    "backtrack",
+    "organ 118",
+    "organ118"
+  ],
+  "version": "98.0.0"
+}

@@ -19,7 +19,9 @@ from symbioteos.core.organ114_structural_mech_thermal_lab import Organ114Structu
 from symbioteos.core.organ115_quant_econ_risk_mechanism_lab import Organ115QuantEconRiskMechanismLab
 from symbioteos.core.organ116_structural_proteomics_fold_lab import Organ116StructuralProteomicsFoldLab
 from symbioteos.core.organ117_phase_gauge_lattice_lab import Organ117PhaseGaugeLatticeLab
+from symbioteos.core.organ103_bio_network import READONLY_REFLEX_ORGANS
 from symbioteos.core.organ_registry import OrganRegistry
+from symbioteos.core.recursive_agent_engine import Organ118RecursiveAgentOrchestrator
 from symbioteos.core.sparse_verifier_compute import SparseVerifierComputeTracker
 from symbioteos.core.speculative_bifurcation_radar import SpeculativeBifurcationRadar
 from symbioteos.core.topological_immune_memory import TopologicalImmuneMemory
@@ -57,6 +59,10 @@ class RuntimeCoherenceMixin:
             self.organ116_proteomics = Organ116StructuralProteomicsFoldLab()
         if not hasattr(self, "organ117_phase_lattice"):
             self.organ117_phase_lattice = Organ117PhaseGaugeLatticeLab()
+        if not hasattr(self, "organ118_recursive_agents"):
+            self.organ118_recursive_agents = Organ118RecursiveAgentOrchestrator(
+                readonly_organs=READONLY_REFLEX_ORGANS,
+            )
         if not hasattr(self, "longitudinal_bench"):
             self.longitudinal_bench = LongitudinalBenchmarkLedger(MEMORY_DIR / "longitudinal_bench_ledger.json")
         if not hasattr(self, "sparse_compute"):
@@ -138,6 +144,7 @@ class RuntimeCoherenceMixin:
             "organ115_quant_econ": self.organ115_quant_econ.status_snapshot() if hasattr(self, "organ115_quant_econ") else {},
             "organ116_proteomics": self.organ116_proteomics.status_snapshot() if hasattr(self, "organ116_proteomics") else {},
             "organ117_phase_lattice": self.organ117_phase_lattice.status_snapshot() if hasattr(self, "organ117_phase_lattice") else {},
+            "organ118_recursive_agents": self.organ118_recursive_agents.status_snapshot() if hasattr(self, "organ118_recursive_agents") else {},
             "longitudinal_bench": self.longitudinal_bench.snapshot() if hasattr(self, "longitudinal_bench") else {},
             "organ_coverage_audit": audit_organ_coverage_and_dormancy(reg),
             "cognitive_epigenome": {

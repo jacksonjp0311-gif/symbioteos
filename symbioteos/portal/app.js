@@ -282,13 +282,13 @@ let _lastAuraFrameMs = 0;
 let isPrefilling = false;
 function animateAuras(ts) {
   if (!document.hidden) {
-    // v76.4 Ultra-Light Silky Pacer: steady 30 FPS at idle (33ms), 24 FPS streaming (42ms), 20 FPS prefill (50ms):
-    // zero choppy 8 FPS freeze AND slashes WebView2 GPU process CPU burn by >10x!
+    // v98.0 Visibility-Aware Adaptive Pacer: 15 FPS ambient idle / eco (66ms), 24 FPS streaming (42ms),
+    // 20 FPS prefill (50ms), 30 FPS active interaction (33ms); skips hidden-tab canvases completely!
     const isEco = typeof bioState !== 'undefined' && bioState.governorProfile === 'BATTERY_ECO';
     const isIdle = typeof bioState !== 'undefined' && bioState.humanState === 'AMBIENT_IDLE';
     const minIntervalMs = isPrefilling
-      ? (isEco ? 66 : 50)
-      : (isStreaming ? (isEco ? 55 : 42) : ((isEco || isIdle) ? 45 : 33));
+      ? (isEco ? 75 : 50)
+      : (isStreaming ? (isEco ? 55 : 42) : ((isEco || isIdle) ? 66 : 33));
     if ((ts - _lastAuraFrameMs) >= minIntervalMs) {
       _lastAuraFrameMs = ts;
       const sec = ts * 0.001;
@@ -296,10 +296,10 @@ function animateAuras(ts) {
         window.OrganismEventBus.drainFrame(24);
       }
       drawAura(document.getElementById('miniAura'), sec);
-      if (!welcomeHero.classList.contains('hidden')) drawAura(document.getElementById('heroAura'), sec);
-      if (typeof drawLivingOrganism === 'function') drawLivingOrganism(sec);
-      drawLissajous(sec);
-      drawConstellation(sec);
+      if (activeTab === 'chat' && !welcomeHero.classList.contains('hidden')) drawAura(document.getElementById('heroAura'), sec);
+      if (activeTab === 'chat' && typeof drawLivingOrganism === 'function') drawLivingOrganism(sec);
+      if (activeTab === 'telemetry') drawLissajous(sec);
+      if (activeTab === 'memory' || activeTab === 'missions') drawConstellation(sec);
     }
   }
   requestAnimationFrame(animateAuras);
@@ -414,7 +414,8 @@ function renderMarkdown(md) {
     if (mBlock) { closeLists(); flushTable(); html += blocks[parseInt(mBlock[1], 10)] || ''; continue; }
     if (/^\s*\|.+\|\s*$/.test(line)) { closeLists(); inTable = true; tableRows.push(line); continue; }
     if (inTable) flushTable();
-    if (/^###\s+(.+)$/.test(line)) { closeLists(); html += `<h5>${inline(line.replace(/^###\s+/, ''))}</h5>`; }
+    if (/^\s*[-*_]{3,}\s*$/.test(line)) { closeLists(); html += '<hr class="sym-hr" />'; }
+    else if (/^###\s+(.+)$/.test(line)) { closeLists(); html += `<h5>${inline(line.replace(/^###\s+/, ''))}</h5>`; }
     else if (/^##\s+(.+)$/.test(line)) { closeLists(); html += `<h4>${inline(line.replace(/^##\s+/, ''))}</h4>`; }
     else if (/^#\s+(.+)$/.test(line)) { closeLists(); html += `<h3>${inline(line.replace(/^#\s+/, ''))}</h3>`; }
     else if (/^>\s+(.+)$/.test(line)) { closeLists(); html += `<blockquote>${inline(line.replace(/^>\s+/, ''))}</blockquote>`; }
@@ -427,39 +428,51 @@ function renderMarkdown(md) {
   return html || '<p></p>';
 }
 
-/* ---------- v94.1 Alienware Liquid-Ink Incremental Stream Reconciler (Zero Glitch, Zero Reset, Zero Typewriter) ---------- */
+/* ---------- v98.0 Alienware Reality-Manifest Incremental Stream Reconciler (Zero Table Strobe, Zero Reset) ---------- */
 function sanitizeStreamingTailMarkdown(md, finalPass) {
   if (finalPass || !md) return md;
   let s = String(md);
-  // Hold back an incomplete trailing pipe-table row or separator line until newline closes so tables never flap <p> <-> <table>
+  // 1. Always hold back an incomplete live pipe-table line UNTIL '\n' closes the entire row!
+  //    (Eliminates the per-cell '|' strobe glitch where partial rows appeared & vanished 10x per row.)
   const lastNl = s.lastIndexOf('\n');
   const tailLine = lastNl >= 0 ? s.slice(lastNl + 1) : s;
   const trimmedTail = tailLine.trim();
   if (trimmedTail.startsWith('|')) {
-    const isSep = /^\|?[\s:-]+\|[\s|:-]*$/.test(trimmedTail);
-    const closedRow = trimmedTail.length >= 3 && trimmedTail.endsWith('|');
-    if (!closedRow || isSep) {
-      s = lastNl >= 0 ? s.slice(0, lastNl) : '';
-    }
-  } else if (/^#{1,3}$/.test(trimmedTail) || /^[-*]$/.test(trimmedTail)) {
-    // Avoid flashing bare "#" or "-" right before heading/list text arrives
     s = lastNl >= 0 ? s.slice(0, lastNl) : '';
+  } else if (/^#{1,3}$/.test(trimmedTail) || /^[-*]{1,2}$/.test(trimmedTail)) {
+    // Avoid flashing bare "#", "-", or partial "---" right before text completes
+    s = lastNl >= 0 ? s.slice(0, lastNl) : '';
+  }
+  // 2. Also hold back a lone trailing table header row before its '|---|' separator closes with '\n',
+  //    so every table manifests cleanly ONCE as a locked column grid rather than snapping <p> <-> <table>!
+  const lines = s.split('\n');
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+  if (lines.length > 0) {
+    const lastClosed = lines[lines.length - 1].trim();
+    const prevClosed = lines.length >= 2 ? lines[lines.length - 2].trim() : '';
+    const isPipe = (l) => /^\s*\|.+\|\s*$/.test(l);
+    const isSep = (l) => /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(l);
+    if (isPipe(lastClosed) && !isSep(lastClosed) && !isPipe(prevClosed)) {
+      lines.pop();
+      s = lines.join('\n');
+    }
   }
   // Hide dangling unclosed bold/code markers at the live frontier so styling never snaps back and forth
   s = s.replace(/\*{1,2}$/, '').replace(/`{1,2}$/, '');
   return s;
 }
 
-function _reconcileListChildren(existingList, incomingList, itemTag) {
+function _reconcileListChildren(existingList, incomingList, itemTag, enterClass) {
   const newItems = Array.from(incomingList.children).filter((el) => el.tagName === itemTag);
   const oldItems = Array.from(existingList.children).filter((el) => el.tagName === itemTag);
+  const animCls = enterClass || 'alien-ink-enter';
   for (let j = 0; j < newItems.length; j++) {
     const inc = newItems[j];
     const key = inc.innerHTML;
     const cur = oldItems[j];
     if (!cur) {
       inc.dataset.blkKey = key;
-      inc.classList.add('alien-ink-enter');
+      inc.classList.add(animCls);
       existingList.appendChild(inc);
     } else if (cur.dataset.blkKey !== key) {
       cur.innerHTML = key;
@@ -474,7 +487,7 @@ function _reconcileListChildren(existingList, incomingList, itemTag) {
 function _reconcileTableNode(existingTable, incomingTable) {
   const exBody = existingTable.tBodies && existingTable.tBodies[0] ? existingTable.tBodies[0] : existingTable;
   const inBody = incomingTable.tBodies && incomingTable.tBodies[0] ? incomingTable.tBodies[0] : incomingTable;
-  _reconcileListChildren(exBody, inBody, 'TR');
+  _reconcileListChildren(exBody, inBody, 'TR', 'sym-row-manifest');
 }
 
 function reconcileStreamingBody(bodyEl, renderedHtml, finalPass) {
@@ -495,14 +508,14 @@ function reconcileStreamingBody(bodyEl, renderedHtml, finalPass) {
     const cur = bodyEl.children[i];
     if (!cur) {
       inc.dataset.blkKey = key;
-      if (!finalPass) inc.classList.add('alien-ink-enter');
+      if (!finalPass) inc.classList.add(inc.tagName === 'TABLE' ? 'sym-table-manifest' : 'alien-ink-enter');
       bodyEl.appendChild(inc);
     } else if (cur.dataset.blkKey === key) {
       // Completed block unchanged: do NOT touch DOM node at all (zero flicker, preserves selection)
       continue;
     } else if (cur.tagName === inc.tagName) {
       if (cur.tagName === 'UL' || cur.tagName === 'OL') {
-        _reconcileListChildren(cur, inc, 'LI');
+        _reconcileListChildren(cur, inc, 'LI', 'alien-ink-enter');
       } else if (cur.tagName === 'TABLE') {
         _reconcileTableNode(cur, inc);
       } else {
@@ -511,7 +524,7 @@ function reconcileStreamingBody(bodyEl, renderedHtml, finalPass) {
       cur.dataset.blkKey = key;
     } else {
       inc.dataset.blkKey = key;
-      if (!finalPass) inc.classList.add('alien-ink-enter');
+      if (!finalPass) inc.classList.add(inc.tagName === 'TABLE' ? 'sym-table-manifest' : 'alien-ink-enter');
       bodyEl.replaceChild(inc, cur);
     }
   }
@@ -2302,6 +2315,7 @@ async function sendMessage() {
   let lastLiveHBits = null;
   let lastVelEmitMs = 0;
   const memSlot = document.createElement('div');
+  const agentSlot = document.createElement('div'); agentSlot.className = 'rec-agent-slot';
   const thinkSlot = document.createElement('div');
   const organSlot = document.createElement('div');
   const visualSlot = document.createElement('div');
@@ -2311,7 +2325,7 @@ async function sendMessage() {
   if (typeof setBioTheme === 'function') setBioTheme('sensing', 'DUAL-SPECIES SENSING');
   if (typeof resetTurnTokenMRI === 'function') resetTurnTokenMRI();
   const recWrap = document.createElement('div');
-  aMsg.appendChild(fluidRail); aMsg.appendChild(fluidHud); aMsg.appendChild(memSlot); aMsg.appendChild(thinkSlot); aMsg.appendChild(organSlot); aMsg.appendChild(visualSlot); aMsg.appendChild(bodyEl); aMsg.appendChild(recWrap);
+  aMsg.appendChild(fluidRail); aMsg.appendChild(fluidHud); aMsg.appendChild(memSlot); aMsg.appendChild(agentSlot); aMsg.appendChild(thinkSlot); aMsg.appendChild(organSlot); aMsg.appendChild(visualSlot); aMsg.appendChild(bodyEl); aMsg.appendChild(recWrap);
   chatCol.appendChild(aMsg);
   userNearBottom = true; scrollToBottom(true);
 
@@ -2530,11 +2544,23 @@ async function sendMessage() {
   };
   let lastMriUiMs = 0;
 
+  const _recOpts = (window.SymbioteAgents && typeof window.SymbioteAgents.consumeStreamOptions === 'function')
+    ? window.SymbioteAgents.consumeStreamOptions()
+    : { plan_first: false, approved_run_id: '' };
+  const _curSid = (typeof currentSessionId === 'string' && currentSessionId) ? currentSessionId : 'default';
   currentAbort = new AbortController();
   try {
     const resp = await fetch('/api/chat_stream', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text, history, thinking_mode: thinkMode, force_logprobs: (typeof bioState !== 'undefined' && bioState.mode === 'token_mri') }),
+      body: JSON.stringify({
+        message: text,
+        history,
+        thinking_mode: thinkMode,
+        force_logprobs: (typeof bioState !== 'undefined' && bioState.mode === 'token_mri'),
+        plan_first: Boolean(_recOpts.plan_first),
+        approved_run_id: String(_recOpts.approved_run_id || ''),
+        session_id: _curSid,
+      }),
       signal: currentAbort.signal,
     });
     if (!resp.ok) {
@@ -2563,6 +2589,23 @@ async function sendMessage() {
         if (ev === 'sense_start') {
           setFluidHud('SENSE', 'Tri-Species Preflight (GPU + CPU + NPU)');
           microStatus.textContent = 'Sensing · Tri-species preflight active';
+        } else if (
+          ev === 'agent_focus' || ev === 'agent_plan' || ev === 'agent_step' ||
+          ev === 'agent_span' || ev === 'agent_artifact' || ev === 'agent_backtrack' ||
+          ev === 'agent_approval_required'
+        ) {
+          if (window.SymbioteAgents && typeof window.SymbioteAgents.handleChatStreamEvent === 'function') {
+            window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot);
+          }
+          if (ev === 'agent_focus') {
+            setFluidHud('AGENT', `[D${payload.depth || 0}] ${payload.agent || 'Agent'}: ${String(payload.focus || '').slice(0, 44)}`);
+            setThinkingPlaceholder(String(payload.focus || 'Running recursive agents...'));
+          } else if (ev === 'agent_approval_required') {
+            setFluidHud('APPROVE', `Plan Artifact awaiting approval (${payload.run_id || ''})`);
+          } else if (ev === 'agent_backtrack') {
+            setFluidHud('BACKTRACK', `D${payload.depth || 2} counterfactual retry (${payload.organ || 'Critic'})`);
+          }
+          scrollToBottom(false);
         } else if (ev === 'meta') {
           lastTelemetry = payload;
           if (window.SymbioteSciDash) {
@@ -3817,15 +3860,16 @@ function appendVisualCard(container, v, organName) {
 
   let stageHtml = '';
   if (v.kind === 'image_png') {
-    stageHtml = `<div class="visual-stage"><img src="${escHtml(mUrl)}" alt="${escHtml(v.title || 'Generated PNG')}" /></div>`;
+    stageHtml = `<div class="visual-stage sym-manifest-stage"><div class="sym-manifest-veil"></div><img class="sym-manifest-media" decoding="async" src="${escHtml(mUrl)}" alt="${escHtml(v.title || 'Generated PNG')}" /></div>`;
   } else if (v.kind === 'widget_html') {
     const h = Math.max(180, Math.min(640, Number(v.height) || 340));
-    stageHtml = `<div class="visual-stage" style="padding:8px"><iframe class="visual-iframe" sandbox="allow-scripts" style="height:${h}px"></iframe></div>`;
+    stageHtml = `<div class="visual-stage sym-manifest-stage is-manifested" style="padding:8px"><iframe class="visual-iframe" sandbox="allow-scripts" style="height:${h}px"></iframe></div>`;
   } else {
     // Hardened zero-script SVG rendering: always display via <img> so browser enforces zero SVG script execution!
-    stageHtml = `<div class="visual-stage"><img src="${escHtml(mUrl)}" alt="${escHtml(v.title || 'Vector SVG')}" style="width:100%;max-height:520px;object-fit:contain" /></div>`;
+    stageHtml = `<div class="visual-stage sym-manifest-stage"><div class="sym-manifest-veil"></div><img class="sym-manifest-media" decoding="async" src="${escHtml(mUrl)}" alt="${escHtml(v.title || 'Vector SVG')}" style="width:100%;max-height:520px;object-fit:contain" /></div>`;
   }
 
+  card.classList.add('sym-manifest-card');
   card.innerHTML =
     `<div class="visual-head">` +
       `<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><strong style="color:#fff">${escHtml(v.title || 'Visual Output')}</strong>${metaPills}</div>` +
@@ -3837,7 +3881,20 @@ function appendVisualCard(container, v, organName) {
     if (ifr) ifr.srcdoc = v.html || '';
   }
   const img = card.querySelector('.visual-stage img');
-  if (img) img.onclick = () => openMediaLightbox(v.title, mUrl, v.kind, null);
+  const stageEl = card.querySelector('.sym-manifest-stage');
+  if (img) {
+    const _markManifested = () => {
+      if (stageEl) stageEl.classList.add('is-manifested');
+      img.classList.add('is-manifested');
+    };
+    if (img.complete && img.naturalWidth > 0) {
+      requestAnimationFrame(_markManifested);
+    } else {
+      img.addEventListener('load', _markManifested, { once: true });
+      img.addEventListener('error', _markManifested, { once: true });
+    }
+    img.onclick = () => openMediaLightbox(v.title, mUrl, v.kind, null);
+  }
   const exp = card.querySelector('[data-role="expand"]');
   if (exp) exp.onclick = () => openMediaLightbox(v.title, mUrl, v.kind, null);
   container.appendChild(card);

@@ -229,6 +229,18 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "and Asymmetric Key-Dominance (R_K > R_V) minimizes softmax exponential sensitivity under tight KV VRAM budgets."
         ),
     },
+    {
+        "id": "adk_a2a_recursive_agent_architecture",
+        "path": "science_vault/18_adk_a2a_recursive_agent_architecture.md",
+        "text": (
+            "Authoritative Reference: Google ADK/A2A Artifact-Driven Deep Recursive Agent Architecture (SymbioteOS Organ 118): "
+            "Structured agentic reliability separates deterministic workflow controllers (PlanReActPlanner, SequentialAgent, ParallelAgent, LoopAgent Maker-Checker) "
+            "from neural reasoning workers (LlmAgent), decoupling heavy payloads via versioned SHA-256 Artifacts (ArtifactService) and OpenTelemetry-style hierarchical span traces. "
+            "Google Agent2Agent (A2A) standardizes discovery via AgentCard (/.well-known/agent-card.json), Task lifecycles (SUBMITTED, WORKING, INPUT_REQUIRED, COMPLETED, CANCELED), and typed Artifacts. "
+            "Bounded Language Agent Tree Search (LATS) adds counterfactual backtracking on verifier failure (enforcing MAX_DEPTH <= 3, MAX_NODES <= 12, cycle-hash guards, and strict read-only organ allowlists). "
+            "A zero-loyalty HostileCriticAgent exit gate checks exact math, SHA-receipt grounding, numeric comparison direction, and premise-vs-conclusion polarity before sealing the final Walkthrough Artifact and path-sanitized Public Trace."
+        ),
+    },
 )
 
 

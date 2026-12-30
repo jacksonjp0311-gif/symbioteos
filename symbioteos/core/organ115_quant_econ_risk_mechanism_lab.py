@@ -285,7 +285,7 @@ def _extract_nl_bsm_params(text: str) -> dict[str, float]:
         return out
     low = text.lower()
     m_anchor = _re.search(r"(?:black-scholes|bsm|european\s+(?:call|put)|call\s+option|put\s+option)", low)
-    seg = text[max(0, m_anchor.start() - 20): min(len(text), m_anchor.start() + 320)] if m_anchor else text
+    seg = text[max(0, m_anchor.start() - 20): min(len(text), m_anchor.start() + 440)] if m_anchor else text
     m_s = _re.search(r"\bS\s*=\s*\$?\s*([0-9]+(?:\.[0-9]+)?)", seg)
     if m_s:
         out["spot_s"] = float(m_s.group(1))
@@ -318,15 +318,21 @@ def _extract_nl_kelly_params(text: str) -> dict[str, float]:
     if not text:
         return out
     low = text.lower()
-    m_anchor = _re.search(r"(?:kelly|log-growth|bet\s+sizing|bet\s+fraction)", low)
-    seg = text[max(0, m_anchor.start() - 30): min(len(text), m_anchor.start() + 260)] if m_anchor else text
-    m_p = _re.search(r"\bp\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(%?)", seg, _re.I)
-    if m_p:
-        pv = float(m_p.group(1))
-        out["win_prob_p"] = (pv / 100.0) if (m_p.group(2) == "%" or pv > 1.0) else pv
-    m_b = _re.search(r"\bb\s*=\s*([0-9]+(?:\.[0-9]+)?)", seg, _re.I)
-    if m_b:
-        out["net_odds_b"] = float(m_b.group(1))
+    anchors = list(_re.finditer(r"(?:kelly|log-growth|bet\s+sizing|bet\s+fraction)", low))
+    # Scan from the last anchor backward so section headings ("6. ... Kelly Sizing:") never truncate parameters!
+    segs = [text[max(0, m.start() - 30): min(len(text), m.start() + 420)] for m in reversed(anchors)] if anchors else [text]
+    for seg in segs:
+        if "win_prob_p" not in out:
+            m_p = _re.search(r"\bp\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(%?)", seg, _re.I)
+            if m_p:
+                pv = float(m_p.group(1))
+                out["win_prob_p"] = (pv / 100.0) if (m_p.group(2) == "%" or pv > 1.0) else pv
+        if "net_odds_b" not in out:
+            m_b = _re.search(r"\bb\s*=\s*([0-9]+(?:\.[0-9]+)?)", seg, _re.I)
+            if m_b:
+                out["net_odds_b"] = float(m_b.group(1))
+        if "win_prob_p" in out and "net_odds_b" in out:
+            break
     return out
 
 

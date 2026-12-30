@@ -97,6 +97,7 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ115_QuantEconRiskMechanismLab",
     "Organ116_StructuralProteomicsFoldLab",
     "Organ117_PhaseGaugeLatticeLab",
+    "Organ118_RecursiveAgentOrchestrator",
 })
 
 
@@ -420,6 +421,13 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "phaseattn co-rotating pre-rope gauge frame partial rope rotary_dim parseval unitarity stationary carrier cone randomized hadamard vq4d e8 gosset d4 spherical lattice vector quantization zador theorem asymmetric key dominance kv cache vram horizon adc lut memory compression plv1",
         "triggers": ("pre-rope", "phaseattn", "vq4d", "e8 lattice", "gosset", "d4 lattice", "spherical lattice", "rotary_dim", "kv cache", "kv vram", "zador", "plv1", "carrier cone", "organ 117", "organ117"),
     },
+    {
+        "organ": "Organ118_RecursiveAgentOrchestrator",
+        "cluster": "bionet",
+        "color": "#00f5c4",
+        "profile": "deep recursion multi-agent planner google adk planreact sequential parallel loop agent a2a agent card task artifact service trace tree lats counterfactual backtracking hostile critic premise polarity walkthrough public trace",
+        "triggers": ("recursive agent", "deep recursion", "plan artifact", "agent card", "a2a", "adk", "planreact", "public trace", "walkthrough artifact", "backtrack", "organ 118", "organ118"),
+    },
     # v95.0 51/51 Registry-to-BioNet Full Awakening (closing the final 7 receptor gaps!)
     {
         "organ": "Organ17_SAT_CSP",
@@ -544,6 +552,11 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ117_PhaseGaugeLatticeLab", "Organ109_GaugeHolonomyProbe", 0.48),
     ("Organ117_PhaseGaugeLatticeLab", "Organ110_SiliconCircuitsEELab", 0.42),
     ("Organ117_PhaseGaugeLatticeLab", "Organ16_PythonExec", 0.40),
+    ("Organ118_RecursiveAgentOrchestrator", "Organ102_FormalProofKernel", 0.48),
+    ("Organ118_RecursiveAgentOrchestrator", "Organ108_InfoGameTopologyLab", 0.44),
+    ("Organ118_RecursiveAgentOrchestrator", "Organ109_GaugeHolonomyProbe", 0.46),
+    ("Organ118_RecursiveAgentOrchestrator", "Organ117_PhaseGaugeLatticeLab", 0.44),
+    ("Organ118_RecursiveAgentOrchestrator", "Organ16_PythonExec", 0.42),
     # v82.0 Connectome Closure (discovered by Organ 108 Simplicial Betti/Hodge Self-Topology Audit: beta_0 15 -> 1!)
     ("Organ61_DataBiasAudit", "Organ80_StatsLab", 0.40),
     ("Organ61_DataBiasAudit", "Organ97_ForensicPeerReviewer", 0.42),

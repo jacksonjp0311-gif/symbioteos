@@ -43,6 +43,11 @@ from symbioteos.core.organ47_input_injection_guard import (
     ProactiveInputInjectionGuard,
     ProseCitationNonFabricationGuard,
 )
+from symbioteos.core.recursive_agent_engine import (
+    audit_premise_polarity_and_comparisons,
+    detect_recursive_command,
+    run_hostile_critic_gate,
+)
 from symbioteos.core.organ50_cortex_xray_mri import TokenEntropyMRIStream
 from symbioteos.core.organ51_cymatics import classify_conversational_register
 from symbioteos.core.organ57_trajectory_foresight import Law37InformationGainController
@@ -68,6 +73,210 @@ from symbioteos.runtime_paths import QWEN4_HOST_LABEL
 class ChatOrchestratorMixin:
     """Mixin implementing the full multi-hop SSE turn orchestrator (`stream_chat`)."""
 
+    def _stream_recursive_agent_turn(
+        self,
+        *,
+        goal: str,
+        history: list[dict[str, str]],
+        plan_first: bool = False,
+        approved_run_id: str = "",
+        session_id: str = "default",
+    ):
+        """
+        v98.0 In-Chat Deep Recursive Multi-Agent Streaming Pipeline (Google ADK/A2A + LATS):
+        D0 PlannerAgent -> [Optional A2A Human Approval Gate] -> D1 Parallel VerifierAgent
+        (with Organ 103 Z3 reflexes & D2 counterfactual backtracking) -> Shared-Prefix Slot-0
+        Qwen4 Streaming Synthesis -> HostileCriticAgent Maker-Checker Gate (with bounded D2
+        repair if any math/SHA/premise-polarity slip occurs) -> Sealed Walkthrough & Public Trace.
+        """
+        import queue as _queue
+        import threading as _threading
+
+        t0 = time.perf_counter()
+        orch = getattr(self, "organ118_recursive_agents", None)
+        if orch is None:
+            yield ("token", {"text": "Organ 118 Recursive Agent Orchestrator is initializing; please retry in a moment."})
+            yield ("done", {"latency_ms": round((time.perf_counter() - t0) * 1000.0, 1), "tok_s": 0.0, "turn_history": self.turn_history[-40:]})
+            return
+
+        # If resuming an approved pending run, retrieve its original goal cleanly
+        eff_goal = str(goal or "").strip()
+        if approved_run_id:
+            pend = orch.get_pending_run(approved_run_id)
+            if pend and pend.get("goal"):
+                eff_goal = str(pend["goal"])
+            orch.approve_run(approved_run_id)
+
+        ev_q: _queue.Queue[tuple[str, dict[str, Any]] | None] = _queue.Queue()
+        reflex_receipts_acc: list[dict[str, Any]] = []
+        streamed_chunks = {"n": 0, "decode_s": 0.0, "has_streamed": False}
+
+        def _emit(ev_name: str, data: dict[str, Any]) -> None:
+            ev_q.put((ev_name, data))
+
+        def _dispatch_org(org_name: str, payload: str) -> dict[str, Any]:
+            res = dict(self._dispatch_native_organ_call(org_name, payload) or {})
+            ev_q.put(("organ_result", {"hop": 0, "organ": org_name, "result": res}))
+            local_reflex: list[dict[str, Any]] = []
+            if hasattr(self, "organ103_bionet") and str(res.get("verifier_status") or "").upper() == "EXACT_VERIFIED":
+                try:
+                    arcs = self.organ103_bionet.execute_reflex_cascade(
+                        org_name,
+                        res,
+                        self._dispatch_native_organ_call,
+                        user_message=eff_goal,
+                    )
+                    for arc in arcs:
+                        ev_q.put(("bionet_reflex", arc))
+                        ar = arc.get("receipt") or {}
+                        if ar.get("verifier_status") == "EXACT_VERIFIED":
+                            ar_copy = dict(ar)
+                            ar_copy["reflex_cytokine"] = str(arc.get("cytokine") or "")
+                            ar_copy["reflex_src"] = str(arc.get("src_organ") or org_name)
+                            reflex_receipts_acc.append(ar_copy)
+                            local_reflex.append(ar_copy)
+                            ev_q.put(("organ_result", {"hop": 0, "organ": str(ar.get("organ") or ""), "result": ar_copy}))
+                except Exception:
+                    pass
+            if local_reflex:
+                res["reflex_receipts"] = local_reflex
+            return res
+
+        # Build byte-immutable Slot-0 prefix ONCE for all recursive solver/critic passes (maximizes KV cache reuse!)
+        sys_prefix_clean, _ = split_immutable_prefix_and_suffix(self._build_system_prompt())
+        raw_hist = sanitize_history_for_context(history, max_turns=4)
+        base_msgs: list[dict[str, str]] = [{"role": "system", "content": sys_prefix_clean}]
+        base_msgs.extend(raw_hist)
+
+        def _synthesize_llm(g_txt: str, recs: list[dict[str, Any]], critic_fb: str, iter_i: int) -> str:
+            seen_sig: set[str] = set()
+            all_recs: list[dict[str, Any]] = []
+            for r in list(recs) + list(reflex_receipts_acc):
+                sig = f"{r.get('organ')}|{r.get('reflex_cytokine','')}|{str(r.get('proof_sha16') or r.get('formal_proof_sha256') or '')[:16]}|{str(r.get('exact_value') or '')[:48]}"
+                if sig not in seen_sig:
+                    seen_sig.add(sig)
+                    all_recs.append(r)
+            rec_lines = "\n".join(
+                f"- [{r.get('organ')} | {r.get('verifier_status')} | SHA:{str(r.get('proof_sha16') or r.get('formal_proof_sha256') or '')[:16]}]: "
+                f"{str(r.get('summary') or r.get('exact_value') or '')[:1100]}"
+                for r in all_recs[:14]
+            ) or "(No external organ receipts; answer from first principles and clearly mark epistemic boundaries.)"
+            if iter_i == 1:
+                usr_content = (
+                    f"{g_txt}\n\n"
+                    f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
+                    "Synthesize a clear, rigorous, well-structured answer grounded strictly in the verified receipts above. "
+                    "Be thorough yet concise so every requested section and final Verdict Table completes cleanly without truncation. "
+                    "Never invert a vendor claim's direction, never invent SHA prefixes, never use em-dashes or raw LaTeX delimiters."
+                )
+            else:
+                usr_content = (
+                    f"{g_txt}\n\n"
+                    f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
+                    f"[HOSTILE CRITIC BACKTRACK FEEDBACK (D2 REPAIR PASS #{iter_i})]:\n{critic_fb}\n\n"
+                    "Provide a corrected, concise final addendum fixing ONLY the exact issues flagged by the Hostile Critic above, "
+                    "and do NOT repeat any unverified SHA prefix."
+                )
+            call_msgs = list(base_msgs) + [{"role": "user", "content": usr_content}]
+            if not (hasattr(self, "qwen4") and getattr(self.qwen4, "available", False)):
+                return f"Verified Recursive Evidence:\n{rec_lines}"
+
+            parts_out: list[str] = []
+            t_s0 = time.perf_counter()
+            if iter_i > 1 and streamed_chunks["has_streamed"]:
+                sep = "\n\n---\n**[Recursive D2 Critic Repair]**\n"
+                ev_q.put(("token", {"text": sep}))
+            try:
+                for kind, piece in self.qwen4.stream_chat(
+                    call_msgs,
+                    max_tokens=7168 if iter_i == 1 else 2048,
+                    temperature=0.22 if iter_i > 1 else 0.35,
+                    enable_thinking=False,
+                    reasoning_budget=0,
+                    want_logprobs=False,
+                ):
+                    if kind == "token" and piece:
+                        clean_p = str(piece).replace("\u2014", ", ").replace("\u2013", "-")
+                        parts_out.append(clean_p)
+                        streamed_chunks["n"] += 1
+                        streamed_chunks["has_streamed"] = True
+                        ev_q.put(("token", {"text": clean_p}))
+            except Exception as exc:
+                err_txt = f"\n(Recursive LLM synthesis fallback: {type(exc).__name__})"
+                parts_out.append(err_txt)
+                ev_q.put(("token", {"text": err_txt}))
+            streamed_chunks["decode_s"] += max(0.05, time.perf_counter() - t_s0)
+            return "".join(parts_out)
+
+        result_holder: dict[str, Any] = {}
+
+        def _worker() -> None:
+            try:
+                res = orch.run_recursive_workflow(
+                    goal=eff_goal,
+                    session_id=session_id,
+                    dispatch_organ_fn=_dispatch_org,
+                    synthesize_fn=_synthesize_llm,
+                    plan_first=plan_first,
+                    approved_run_id=approved_run_id,
+                    emit_cb=_emit,
+                )
+                result_holder["res"] = res
+            except Exception as exc:
+                result_holder["error"] = f"{type(exc).__name__}: {exc}"
+            finally:
+                ev_q.put(None)
+
+        th = _threading.Thread(target=_worker, daemon=True)
+        th.start()
+        while True:
+            item = ev_q.get()
+            if item is None:
+                break
+            yield item
+        th.join(timeout=5.0)
+
+        res = result_holder.get("res") or {}
+        if result_holder.get("error"):
+            yield ("token", {"text": f"Recursive orchestrator error: {result_holder['error']}"})
+        elif res.get("status") == "INPUT_REQUIRED":
+            plan_obj = res.get("plan") or {}
+            n_steps = len(plan_obj.get("steps") or [])
+            mut_note = " (mutating intent detected; Human Sovereignty Lock armed)" if plan_obj.get("mutating_detected") else ""
+            yield ("token", {
+                "text": (
+                    f"**Plan Artifact ready ({n_steps} steps){mut_note}.** "
+                    "Review the checklist card above and click **Approve & Run** to execute, or **Cancel**."
+                )
+            })
+        elif res.get("status") == "DELEGATION_REFUSED":
+            yield ("token", {"text": "Sub-agent delegation was refused per your explicit policy; switch to Auto/Fast mode for single-pass chat."})
+        elif res.get("critic") and (not res["critic"].get("ok")) and res["critic"].get("correction_note"):
+            yield ("token", {"text": str(res["critic"]["correction_note"])})
+
+        lat_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        tok_s = round(streamed_chunks["n"] / max(0.05, streamed_chunks["decode_s"]), 1) if streamed_chunks["n"] > 0 else 0.0
+        if hasattr(self, "_record_dag_hop") and res.get("trace_id"):
+            self._record_dag_hop(
+                "Organ118_RecursiveAgentOrchestrator",
+                eff_goal[:56],
+                f"{res.get('status', 'DONE')} | trace={res.get('trace_id')} | bt={res.get('backtracks', 0)}",
+                kind="EPISTEMIC",
+            )
+        yield ("done", {
+            "latency_ms": lat_ms,
+            "tok_s": tok_s,
+            "recursive_run": {
+                "trace_id": res.get("trace_id", ""),
+                "trace_sha16": res.get("trace_sha16", ""),
+                "status": res.get("status", ""),
+                "backtracks": int(res.get("backtracks", 0)),
+                "max_depth_reached": int(res.get("max_depth_reached", 0)),
+                "artifact_ids": list(res.get("artifact_ids") or []),
+            },
+            "turn_history": self.turn_history[-40:],
+        })
+
     def stream_chat(
         self,
         user_message: str,
@@ -80,10 +289,24 @@ class ChatOrchestratorMixin:
         image_b64: str | None = None,
         image_name: str = "",
         peer_review: bool = False,
+        plan_first: bool = False,
+        approved_run_id: str = "",
+        session_id: str = "default",
     ):
         t0 = time.perf_counter()
         # v81.0 Zero-Freeze Instant Ack: notify portal UI in < 5ms before tri-species preflight sensing starts
         yield ("sense_start", {"ts_ms": int(time.time() * 1000)})
+        # v98.0 In-Chat Deep Recursive Multi-Agent Gate (Google ADK/A2A + LATS Backtracking)
+        rec_cmd = detect_recursive_command(user_message, thinking_mode=thinking_mode)
+        if approved_run_id or rec_cmd["triggered"]:
+            yield from self._stream_recursive_agent_turn(
+                goal=rec_cmd["goal"],
+                history=history,
+                plan_first=bool(plan_first or rec_cmd["plan_first"]),
+                approved_run_id=approved_run_id,
+                session_id=session_id,
+            )
+            return
         self.pegasus_tools.reset_turn_budget()
         self._active_turn_user_message = str(user_message or "")
         if hasattr(self, "turn_blackboard"):
@@ -151,10 +374,10 @@ class ChatOrchestratorMixin:
         hop0_council_extra: list[dict[str, Any]] = []
         if organ_res is None:
             exp_hit = detect_explicit_named_organ(user_message)
-            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78", "Organ79", "Organ80", "Organ81", "Organ82", "Organ83", "Organ84", "Organ85", "Organ86", "Organ87", "Organ88", "Organ89", "Organ90", "Organ91", "Organ93", "Organ94", "Organ106", "Organ107", "Organ108", "Organ109", "Organ110", "Organ111", "Organ112", "Organ113", "Organ114", "Organ115", "Organ116", "Organ117")):
+            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78", "Organ79", "Organ80", "Organ81", "Organ82", "Organ83", "Organ84", "Organ85", "Organ86", "Organ87", "Organ88", "Organ89", "Organ90", "Organ91", "Organ93", "Organ94", "Organ106", "Organ107", "Organ108", "Organ109", "Organ110", "Organ111", "Organ112", "Organ113", "Organ114", "Organ115", "Organ116", "Organ117", "Organ118")):
                 organ_res = self._dispatch_native_organ_call(exp_hit[0], exp_hit[1])
         if organ_res is None:
-            council_plan = plan_polymath_hop0_council(user_message, max_organs=4)
+            council_plan = plan_polymath_hop0_council(user_message, max_organs=6)
             if council_plan:
                 for c_idx, c_item in enumerate(council_plan):
                     c_org = str(c_item["organ"])
@@ -1802,8 +2025,8 @@ class ChatOrchestratorMixin:
                 or is_audit_query
                 or ("verdict table" in user_message.lower())
             )
-            audit_reply_cap = 6144 if _dense_audit_turn else 4096
-            max_toks = max(audit_reply_cap, hop_budget + (4600 if _dense_audit_turn else 2400)) if hop_think else audit_reply_cap
+            audit_reply_cap = 8192 if _dense_audit_turn else 4096
+            max_toks = max(audit_reply_cap, hop_budget + (6144 if _dense_audit_turn else 2400)) if hop_think else audit_reply_cap
 
             def _clean_stream_dashes(seg: str, *, flush: bool = False) -> str:
                 nonlocal pending_space, last_emitted_end
@@ -2677,10 +2900,24 @@ class ChatOrchestratorMixin:
                 reply_acc_parts.append(corr_note)
                 yield ("token", {"text": corr_note})
 
-        # v61.0 Hostile Peer-Review Council: always run <1ms deterministic receipt-alignment check + optional Two-Pass LLM review
+        # v61.0 + v98.0 Hostile Peer-Review Council: <1ms deterministic receipt-alignment + premise-polarity check + optional Two-Pass LLM review
         pr_det: dict[str, Any] = {"ok": True, "findings_count": 0, "findings": []}
-        if full_reply_draft and turn_receipts_raw and register_info.get("register") != "CASUAL":
-            pr_det = HostilePeerReviewCouncil.audit_against_receipts(full_reply_draft, turn_receipts_raw)
+        if full_reply_draft and register_info.get("register") != "CASUAL":
+            pr_det = HostilePeerReviewCouncil.audit_against_receipts(full_reply_draft, turn_receipts_raw) if turn_receipts_raw else {"ok": True, "findings_count": 0, "findings": [], "review_note": ""}
+            pol_det = audit_premise_polarity_and_comparisons(user_message, full_reply_draft, turn_receipts_raw)
+            if pol_det.get("findings_count", 0) > 0:
+                merged_f = list(pr_det.get("findings") or []) + [
+                    {"kind": f["kind"], "organ": "Organ118_HostileCritic", "detail": f["detail"]}
+                    for f in (pol_det.get("findings") or [])
+                ]
+                bullets_m = "\n".join(f"- [{f['kind']} | {f['organ']}]: {f['detail']}" for f in merged_f[:5])
+                pr_det = {
+                    **pr_det,
+                    "ok": False,
+                    "findings_count": len(merged_f),
+                    "findings": merged_f,
+                    "review_note": f"\n\n**[Hostile Peer-Review Council]** Deterministic receipt & polarity audit caught {len(merged_f)} issue(s):\n{bullets_m}",
+                }
             if pr_det.get("findings_count", 0) > 0:
                 self._record_dag_hop("HostilePeerReview", f"det_caught={pr_det['findings_count']}", pr_det["findings"][0]["kind"][:80], kind="EPISTEMIC")
                 yield ("peer_review", pr_det)

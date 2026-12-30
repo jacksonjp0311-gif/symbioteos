@@ -346,6 +346,7 @@ body[data-phase="thinking"] .sci-dash-stage {
   object-fit: contain;
   border-radius: 7px;
   cursor: zoom-in;
+  animation: symTableManifest 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .sci-vis-empty {
   text-align: center;

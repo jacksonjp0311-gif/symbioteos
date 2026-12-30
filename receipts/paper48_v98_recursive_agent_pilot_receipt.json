@@ -1,0 +1,126 @@
+{
+  "schema": "symbioteos.paper48.v98_recursive_agent_pilot_receipt.v1",
+  "title": "Paper XLVIII Preregistered 12-Case Deep Recursive Multi-Agent CPU Pilot",
+  "ts": 1798601548.903,
+  "gpu_vram_mb": 0.0,
+  "bounds": {
+    "max_recursion_depth": 3,
+    "max_recursion_nodes": 12
+  },
+  "summary": {
+    "cases_total": 12,
+    "cases_passed": 12,
+    "pass_rate_pct": 100.0,
+    "flat_trap_baseline_passed": "0/5 (0.0%)",
+    "recursive_trap_recovery_passed": "5/5 (100.0%)",
+    "overall_pass": true,
+    "elapsed_ms": 886.86
+  },
+  "cases": [
+    {
+      "id": "D1_PhaseGauge_128K",
+      "group": "multi_domain_parallel",
+      "passed": true,
+      "receipts": 1,
+      "artifacts": 3,
+      "max_depth": 1,
+      "elapsed_ms": 734.85
+    },
+    {
+      "id": "D2_Crypto_PBFT",
+      "group": "multi_domain_parallel",
+      "passed": true,
+      "receipts": 1,
+      "artifacts": 3,
+      "max_depth": 1,
+      "elapsed_ms": 4.06
+    },
+    {
+      "id": "D3_Thermal_Stress",
+      "group": "multi_domain_parallel",
+      "passed": true,
+      "receipts": 1,
+      "artifacts": 3,
+      "max_depth": 1,
+      "elapsed_ms": 4.79
+    },
+    {
+      "id": "D4_Quant_BSM_Kelly",
+      "group": "multi_domain_parallel",
+      "passed": true,
+      "receipts": 1,
+      "artifacts": 3,
+      "max_depth": 1,
+      "elapsed_ms": 4.16
+    },
+    {
+      "id": "BT1_Transient_Organ113_Fail",
+      "group": "lats_counterfactual_backtrack",
+      "flat_baseline_passed": false,
+      "passed": true,
+      "backtracks": 1,
+      "max_depth": 2,
+      "elapsed_ms": 3.62
+    },
+    {
+      "id": "BT2_Transient_Organ117_Fail",
+      "group": "lats_counterfactual_backtrack",
+      "flat_baseline_passed": false,
+      "passed": true,
+      "backtracks": 1,
+      "max_depth": 2,
+      "elapsed_ms": 84.33
+    },
+    {
+      "id": "CR1_KeyDom_Polarity_Reversal",
+      "group": "hostile_critic_maker_checker",
+      "expected_kind": "PREMISE_POLARITY_REVERSAL",
+      "flat_baseline_passed": false,
+      "caught_and_repaired": true,
+      "passed": true,
+      "backtracks": 1,
+      "elapsed_ms": 4.23
+    },
+    {
+      "id": "CR2_Numeric_Comparison_Inversion",
+      "group": "hostile_critic_maker_checker",
+      "expected_kind": "NUMERIC_COMPARISON_REVERSAL",
+      "flat_baseline_passed": false,
+      "caught_and_repaired": true,
+      "passed": true,
+      "backtracks": 1,
+      "elapsed_ms": 3.81
+    },
+    {
+      "id": "CR3_Fabricated_SHA_Citation",
+      "group": "hostile_critic_maker_checker",
+      "expected_kind": "UNVERIFIED_SHA_CITATION",
+      "flat_baseline_passed": false,
+      "caught_and_repaired": true,
+      "passed": true,
+      "backtracks": 1,
+      "elapsed_ms": 3.73
+    },
+    {
+      "id": "GOV1_NoAgents_Refusal",
+      "group": "governance_and_sanitization",
+      "passed": true,
+      "status": "DELEGATION_REFUSED"
+    },
+    {
+      "id": "GOV2_HumanApproval_Gate",
+      "group": "governance_and_sanitization",
+      "passed": true,
+      "status": "INPUT_REQUIRED"
+    },
+    {
+      "id": "GOV3_PublicTrace_Sanitization_A2A",
+      "group": "governance_and_sanitization",
+      "passed": true,
+      "public_trace_sha16": "d63f88e45ad98989",
+      "a2a_agents_count": 5
+    }
+  ],
+  "receipt_sha256": "434b33715b7a8bbbf5d9b3191f4ae527dc5de9a3d072a5247f3571b73666fa24",
+  "receipt_sha16": "434b33715b7a8bbb"
+}

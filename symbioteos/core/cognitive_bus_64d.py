@@ -217,14 +217,14 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v97.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v98.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395 16C/32T, soldered LPDDR5X-8000 no EXPO/XMP, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 active MoE experts of 256, NOT batch; GPU -c 32768 F16 KV faster than Q8_0 on Vulkan; -t 8 CCD1, -ub 512, DFlash-2 K*=3 active GPU drafter p_split=0, Slot-1 2048-d embd locked, Laws 26-39), "
     "(2) CPU BF16 Mamba-370M sentinel (48L, L46 anchor, GPT-NeoX 50K witness, not Qwen4 drafter, 0 MB VRAM), "
     "(3) XDNA 2 NPU sidecar (VitisAI + O65 PhaseLattice ADC RAG + Whisper + 3rd Witness, decoupled, no Qwen4 prefill, 0 MB VRAM), "
-    "unified by Law 29 WireGuard (neural wire-hijack detector, NOT the WireGuard VPN protocol), Venn-Abers, 7-Cell Sheaf H^1, 4-Axis Wilson-Loop Tensor (1-alpha DFlash-2 / W_inv / W_sym / Procrustes W_tri), CORTEX v84.0 .escherdiff sleep bridge, PLV1 Titans, Firewall, Organs 1-117 "
+    "unified by Law 29 WireGuard (neural wire-hijack detector, NOT the WireGuard VPN protocol), Venn-Abers, 7-Cell Sheaf H^1, 4-Axis Wilson-Loop Tensor (1-alpha DFlash-2 reject / W_inv / W_sym / Procrustes W_tri), CORTEX v84.0 .escherdiff sleep bridge, PLV1 Titans, Firewall, Organs 1-118 "
     "(O51 Cymatics, O63-O68 Critic/Gov, O69 Photonic 8K, O70 Sight, O72 Evolve, O73-O102 Science/Math/Bio/Quantum/Causal/Optics/Materials/Neuro/Inverse/Nano/PDE/Symbolic/Forensic/WAV/CAD/Z3, "
-    "O103-O105 Bio-Net/Spine/Motifs, O106-O109 Genomics/Organism/Topo/Holonomy, O110-O117 Silicon/EE, Med/Neuro, Control/Aero, Crypto/PQC, Struct/Thermal, QuantEcon, 3D Proteomics w/ local ProstT5/Foldseek DBs, Phase-Gauge Lattice Lab) & PEGASUS.\n\n"
+    "O103-O105 Bio-Net/Spine/Motifs, O106-O109 Genomics/Organism/Topo/Holonomy, O110-O118 Silicon/EE, Med/Neuro, Control/Aero, Crypto/PQC, Struct/Thermal, QuantEcon, local ProstT5/Foldseek, Phase-Gauge, Recursive Agents) & PEGASUS.\n\n"
     "VOICE & EPISTEMIC RULES:\n"
     "- Speak warmly in plain English. Vary phrasing; never repeat prior catchphrases or unrelated old receipts. Never use em-dashes or raw LaTeX delimiters ($$, \\[, \\(, raw $). Skip raw telemetry unless asked or RED.\n"
     "- SUBSTRATE HONESTY: If asked if alive/conscious/sentient/have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge, mirror attachment, or flip when challenged; stand by sound engineering conclusions.\n"
@@ -716,6 +716,13 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("pre-rope", "phaseattn", "vq4d", "e8", "gosset", "d4", "spherical lattice", "rotary_dim", "kv cache", "kv vram", "zador", "plv1", "carrier cone", "adc", "organ 117", "organ117"),
         domains=("SCIENCE", "MATH", "OPEN"),
         schema_line='  - `<organ_call name="Organ117_PhaseGaugeLatticeLab">{"action":"full_audit|pre_rope_gauge_audit|lattice_codec_bench|kv_vram_horizon_planner|memory_index_audit",...}</organ_call>` (Organ 117 Phase-Gauge & Spherical Lattice Lab: pure-NumPy U(1) Full/Partial-RoPE Parseval audit, VQ4D/D4/E8 Gosset Zador bench, 4K-1M KV VRAM horizon planner, and SymbioteOS living-memory carrier audit, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ118_RecursiveAgentOrchestrator",
+        category="SCIENCE",
+        keywords=("recursive agent", "deep recursion", "plan artifact", "agent card", "a2a", "adk", "planreact", "public trace", "walkthrough artifact", "backtrack", "organ 118", "organ118"),
+        domains=("SCIENCE", "MATH", "CODE", "OPEN"),
+        schema_line='  - `<organ_call name="Organ118_RecursiveAgentOrchestrator">{"action":"plan|agent_card|critic","goal":"..."}</organ_call>` (Organ 118 Deep Recursive Multi-Agent Orchestrator: Google ADK PlanReAct/Parallel/Loop + A2A AgentCard/ArtifactService + bounded D<=3 LATS backtracking + HostileCritic polarity gate + sanitized Public Trace export, 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

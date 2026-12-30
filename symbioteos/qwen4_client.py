@@ -79,11 +79,15 @@ def resolve_kv_cache_type(env: dict[str, str] | None = None) -> str:
 
 def resolve_kv_cache_types_pair(env: dict[str, str] | None = None) -> tuple[str, str, bool]:
     """
-    Resolve asymmetric Key/Value KV cache types (v98.0 opt-in PhaseAttn native Vulkan bridge).
+    Resolve asymmetric Key/Value KV cache types (v99.0 opt-in PhaseAttn / PhaseQwen4 Vulkan bridge).
     Defaults to ('f16', 'f16', False) for 100% stock upstream llama-server compatibility;
-    supports SYMBIOTE_KV_K / SYMBIOTE_KV_V (e.g. phase_q3/phase_q3 or phase_q2/phase_e8).
+    supports SYMBIOTE_MODEL_PROFILE=phase_qwen4 (defaults to phase_q2/phase_e8) and
+    explicit SYMBIOTE_KV_K / SYMBIOTE_KV_V overrides.
     """
     src = os.environ if env is None else env
+    profile = str(src.get("SYMBIOTE_MODEL_PROFILE", "stock")).strip().lower()
+    if profile in ("phase_qwen4", "phaseqwen4") and not any(k in src for k in ("SYMBIOTE_KV_K", "SYMBIOTE_KV_V", "SYMBIOTE_KV_TYPE")):
+        return "phase_q2", "phase_e8", True
     base = resolve_kv_cache_type(src)
     k_raw = str(src.get("SYMBIOTE_KV_K", base)).strip().lower()
     v_raw = str(src.get("SYMBIOTE_KV_V", base)).strip().lower()
@@ -111,10 +115,11 @@ def build_llama_server_cmd(
       - Slot-1 2048-d embedding geometry strictly locked (cos = 1.000000 vs plain k=8)
     """
     src = os.environ if env is None else env
+    model_profile = str(src.get("SYMBIOTE_MODEL_PROFILE", "stock")).strip().lower() or "stock"
     turbo_k4 = str(src.get("SYMBIOTE_TURBO_K4", "0")).strip() == "1"
     kv_k, kv_v, phaseattn_kv_active = resolve_kv_cache_types_pair(src)
     kv_type = kv_k if kv_k == kv_v else f"{kv_k}/{kv_v}"
-    ctx_max = 262144 if phaseattn_kv_active else 65536
+    ctx_max = 1048576 if phaseattn_kv_active else 65536
     ctx_size = max(8192, min(ctx_max, int(src.get("SYMBIOTE_CTX_SIZE", "32768"))))
     ubatch_size = max(128, min(2048, int(src.get("SYMBIOTE_UBATCH", "512"))))
     llama_threads = max(4, min(16, int(src.get("SYMBIOTE_LLAMA_THREADS", "8"))))
@@ -123,10 +128,14 @@ def build_llama_server_cmd(
     load_mode = resolve_llama_load_mode(src)
     cache_dir = slot_cache_dir if slot_cache_dir is not None else default_slot_cache_dir()
     eff_srv = str(src.get("SYMBIOTE_LLAMA_BIN", "")).strip() or str(srv_exe)
+    eff_model = str(src.get("SYMBIOTE_MODEL_GGUF", "")).strip() or str(model_gguf)
+    lora_raw = str(src.get("SYMBIOTE_LORA_PATH", "")).strip()
+    lora_path = Path(lora_raw) if lora_raw else None
+    lora_active = bool(lora_path is not None and lora_path.is_file())
 
     cmd = [
         eff_srv,
-        "-m", str(model_gguf),
+        "-m", eff_model,
         "--port", str(int(port)),
         "--host", "127.0.0.1",
         "-ngl", "99",
@@ -157,6 +166,8 @@ def build_llama_server_cmd(
         cmd.extend(["--override-kv", f"qwen4exp.attention.indexer.top_k=int:{indexer_topk}"])
     if turbo_k4:
         cmd.extend(["--override-kv", "qwen4exp.expert_used_count=int:4"])
+    if lora_active and lora_path is not None:
+        cmd.extend(["--lora", str(lora_path)])
 
     resolved_draft = Path(draft_gguf) if draft_gguf is not None else _discover_dflash2_draft_gguf(src)
     spec_env = str(src.get("SYMBIOTE_SPEC_TYPE", "auto")).strip().lower()
@@ -183,6 +194,11 @@ def build_llama_server_cmd(
         spec_type_effective = spec_env
 
     meta = {
+        "model_profile": model_profile,
+        "model_gguf_name": Path(eff_model).name,
+        "lora_active": lora_active,
+        "lora_name": lora_path.name if lora_active and lora_path is not None else "",
+        "max_ctx_supported": ctx_max,
         "turbo_k4": turbo_k4,
         "ctx_size": ctx_size,
         "ubatch_size": ubatch_size,
@@ -815,4 +831,42 @@ class Qwen4ExclusiveGPURuntime:
             "t_restore_ms": round(float(res.get("timings", {}).get("restore_ms", 0.0)), 2),
             "wall_ms": wall_ms,
         }
+
+    def hippocampus_runtime_snapshot(self) -> dict[str, Any]:
+        """Return live PhaseQwen4 / PhaseAttn 1M readiness and Slot-0 crystal telemetry (0.0 MB VRAM)."""
+        kv_k, kv_v, pa_active = resolve_kv_cache_types_pair()
+        profile = str(os.environ.get("SYMBIOTE_MODEL_PROFILE", "stock")).strip().lower() or "stock"
+        return {
+            "ok": True,
+            "model_profile": profile,
+            "kv_k": kv_k,
+            "kv_v": kv_v,
+            "phaseattn_kv_active": pa_active,
+            "max_ctx_supported": 1048576 if pa_active else 65536,
+            "ctx_size": int(getattr(self, "ctx_size", 32768)),
+            "llama_available": bool(getattr(self, "available", False)),
+            "packet_magic": "PHPKT001",
+            "gpu_vram_mb": 0.0,
+        }
+
+    def checkpoint_hippocampus_crystal(self, label: str = "slot0_crystal", *, slot_id: int = 0) -> dict[str, Any]:
+        """Seal live Slot-0 KV/DeltaNet state into a SHA-256 crystal when llama-server is idle."""
+        import hashlib as _hl
+
+        if not bool(getattr(self, "available", False)) or not self.is_slot0_idle(timeout=0.6):
+            return {"ok": False, "skipped": True, "reason": "slot0_busy_or_offline"}
+        slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(label or "slot0_crystal"))[:48].strip("._-") or "slot0_crystal"
+        fname = sanitize_slot_filename(f"{slug}_{int(time.time())}.slot.bin")
+        sv = self.save_slot(fname, slot_id=slot_id, timeout=20.0)
+        resolved = safe_resolve_under(self.slot_cache_dir, sv["filename"])
+        sha_hex = ""
+        if resolved is not None and resolved.is_file():
+            h = _hl.sha256()
+            with open(resolved, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                    h.update(chunk)
+            sha_hex = h.hexdigest()
+        sv["payload_sha256"] = sha_hex
+        sv["payload_sha16"] = sha_hex[:16]
+        return sv
 

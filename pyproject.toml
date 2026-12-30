@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "98.0.0"
-description = "SymbioteOS v98.0: 118-Organ Deep Recursive ADK/A2A Multi-Agent & Stationary Gauge Cognitive OS (Organ 118 PlanReAct/LATS Backtracking + ArtifactService + Public Traces, In-Chat Agent Console, Zero-Allocation 3D Organism, Carrier-Removed VQ4D/E8 Living Memory, 53 SHA-256 Manifests & Photonic Apex 8K)."
+version = "99.0.0"
+description = "SymbioteOS v99.0: 118-Organ Shared-Hippocampus PHPKT001, Deep Recursive ADK/A2A Multi-Agent & Algebraic Gauge Cognitive OS (Zero-Pickle PHPKT001 Crystals, Sigmoid-Gate & Cauchy-Schwarz Z3 Proofs, 1M-Token Opt-In PhaseQwen4 Profile, Natural Auto-Recursion, Reality-Manifesting UI, 53 SHA-256 Manifests & Photonic Apex 8K)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

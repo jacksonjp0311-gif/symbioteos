@@ -1,0 +1,93 @@
+{
+  "schema": "symbioteos.paper49.v99_shared_hippocampus_pilot_receipt.v1",
+  "title": "Paper XLIX Preregistered 10-Case Shared-Hippocampus PHPKT001 & Algebraic Gauge Folding CPU Pilot",
+  "ts": 1798611267.63,
+  "gpu_vram_mb": 0.0,
+  "summary": {
+    "cases_total": 10,
+    "cases_passed": 10,
+    "pass_rate_pct": 100.0,
+    "overall_pass": true,
+    "elapsed_ms": 196.83
+  },
+  "cases": [
+    {
+      "id": "C1_PHPKT001_BitExact_RoundTrip",
+      "group": "phpkt001_codec",
+      "passed": true,
+      "file_bytes": 15426,
+      "payload_sha16": "be3eb9f156c30673",
+      "wire_compression_ratio": 5437.967
+    },
+    {
+      "id": "C2_PHPKT001_OneBit_Tamper_Caught",
+      "group": "phpkt001_codec",
+      "passed": true,
+      "error": "sha256_mismatch_tamper_detected"
+    },
+    {
+      "id": "C3_SigmoidGate_Diagonal_vs_Dense",
+      "group": "algebraic_gauge_folding",
+      "passed": true,
+      "sigmoid_diag_err": 1.776e-14,
+      "dense_mix_err": 32.22723
+    },
+    {
+      "id": "C4_CauchySchwarz_QK_QSA_WaterFill",
+      "group": "algebraic_gauge_folding",
+      "passed": true,
+      "qk_err": 1.421e-14,
+      "qsa_err": 1.421e-14,
+      "key_equalization_gain_x": 2.212,
+      "qsa_equalization_gain_x": 3.238
+    },
+    {
+      "id": "C5_Hybrid1M_DeltaNet_PartialRoPE_Horizon",
+      "group": "hybrid_1m_horizon",
+      "passed": true,
+      "fp16_total_gb": 25.0273,
+      "phaseqwen4_q2_e8_gb": 2.8398,
+      "apex_e8_gb": 2.1367,
+      "swarm_42k_crystal_mb": 143.36,
+      "swarm_42k_wire_cut_x": 7.35
+    },
+    {
+      "id": "C6_Z3_SigmoidGate_Diagonal_Commutation",
+      "group": "z3_formal_proofs",
+      "passed": true,
+      "verdict": "PROVEN_UNSAT",
+      "proof_sha16": "4b362936c2174b2b"
+    },
+    {
+      "id": "C7_Z3_CauchySchwarz_WaterFill_Invariance",
+      "group": "z3_formal_proofs",
+      "passed": true,
+      "verdict": "PROVEN_UNSAT",
+      "proof_sha16": "49eda7a1f22eaea3"
+    },
+    {
+      "id": "C8_Z3_KV_Invariant_Swarm_ZeroDrift",
+      "group": "z3_formal_proofs",
+      "passed": true,
+      "verdict": "PROVEN_UNSAT",
+      "proof_sha16": "0b8dca3f8d311d93"
+    },
+    {
+      "id": "C9_Swarm_KVInvariant_vs_Shear_Reflex",
+      "group": "swarm_invariance_reflex",
+      "passed": true,
+      "inv_max_diff": 0.0,
+      "shear_v_cos": 0.99778968,
+      "bionet_z3_reflex_fired": true
+    },
+    {
+      "id": "C10_ADK_Crystal_Artifact_Sanitization_A2A",
+      "group": "adk_a2a_governance",
+      "passed": true,
+      "artifact_id": "art_phasepkt_f968550f1115_v1",
+      "public_trace_sha16": "f998a5bee296980d"
+    }
+  ],
+  "receipt_sha256": "87979b507a041dc053837e3149611c6aa455a960a9c897a322cff7c8b4bc245c",
+  "receipt_sha16": "87979b507a041dc0"
+}

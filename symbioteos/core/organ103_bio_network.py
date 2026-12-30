@@ -1253,6 +1253,20 @@ class Organ103BioAutonomicNetwork:
                 or "unitary=true" in blob
             ):
                 cytokines.append("PHASE_GAUGE_INVARIANCE_CHECK")
+            if (
+                explicit_cy == "ALGEBRAIC_GAUGE_FOLD_CHECK"
+                or bool(r117_d.get("zero_fp16_drift_verified"))
+                or bool(r117_d.get("algebraic_gauge_fold_checked"))
+                or "sigmoiddiag_err=" in blob
+            ):
+                cytokines.append("ALGEBRAIC_GAUGE_FOLD_CHECK")
+            if (
+                explicit_cy in ("KV_INVARIANCE_CHECK", "KV_INVARIANCE_VIOLATION")
+                or bool(r117_d.get("kv_invariance_checked"))
+                or bool(r117_d.get("kv_invariance_violated"))
+                or "swarmkv(" in blob
+            ):
+                cytokines.append("KV_INVARIANCE_VIOLATION" if (explicit_cy == "KV_INVARIANCE_VIOLATION" or bool(r117_d.get("kv_invariance_violated")) or "kv_mutating_shear" in blob) else "KV_INVARIANCE_CHECK")
 
         # Deduplicate preserving order
         seen: set[str] = set()
@@ -1498,6 +1512,32 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "asymmetric_key_dominance"}),
                 "Certify Asymmetric Key-Dominant quantization optimality (R_K > R_V) under VRAM budget via Z3 SMT.",
                 action_tag="asymmetric_key_dominance",
+            )
+
+        # Reflex Rule 10 (v99.0): Algebraic Gauge Folding (Sigmoid-Gate + Water-Filling) & Swarm KV-Invariance Z3 Proofs!
+        if "ALGEBRAIC_GAUGE_FOLD_CHECK" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "ALGEBRAIC_GAUGE_FOLD_CHECK",
+                json.dumps({"action": "prove_physics_domain", "preset": "sigmoid_gate_diagonal_commutation"}),
+                "Certify Qwen4 Sigmoid-Gate diagonal Value-Output commutation via Z3 SMT.",
+                action_tag="sigmoid_gate_diagonal_commutation",
+            )
+            _add(
+                "Organ102_FormalProofKernel",
+                "ALGEBRAIC_GAUGE_FOLD_CHECK",
+                json.dumps({"action": "prove_physics_domain", "preset": "cauchy_schwarz_waterfill_invariance"}),
+                "Certify Cauchy-Schwarz QK/QSA spectral water-filling invariance via Z3 SMT.",
+                action_tag="cauchy_schwarz_waterfill_invariance",
+            )
+        if "KV_INVARIANCE_CHECK" in cytokines or "KV_INVARIANCE_VIOLATION" in cytokines:
+            cy_kv = "KV_INVARIANCE_VIOLATION" if "KV_INVARIANCE_VIOLATION" in cytokines else "KV_INVARIANCE_CHECK"
+            _add(
+                "Organ102_FormalProofKernel",
+                cy_kv,
+                json.dumps({"action": "prove_physics_domain", "preset": "kv_invariant_swarm_zero_drift"}),
+                "Certify Base-Hippocampus KV-Invariant Swarm zero K/V drift law via Z3 SMT.",
+                action_tag="kv_invariant_swarm_zero_drift",
             )
 
         return planned

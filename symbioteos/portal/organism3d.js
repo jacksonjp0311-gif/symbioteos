@@ -2398,6 +2398,25 @@ function drawLivingOrganism(t) {
     }
   }
 
+  // 7e. v99.0 Shared-Hippocampus PHPKT001 Crystalline Core Halo (zero-allocation cached glow sprites)
+  const cviz = bioState.crystalViz;
+  if (cviz && (nowMs - (cviz.lastTs || 0)) < 11000) {
+    const cFade = Math.max(0.18, 1.0 - Math.max(0, (nowMs - cviz.lastTs) - 5500) / 5500);
+    const hexR = R * 0.36;
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const ang = t * 0.55 + (k * Math.PI) / 3;
+      const hx = cx + Math.cos(ang) * hexR;
+      const hy = cy + Math.sin(ang) * hexR;
+      if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = `rgba(45, 212, 191, ${(0.72 * cFade).toFixed(2)})`;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    _drawGlowSprite(ctx, cx, cy, hexR * 0.9, '#ffffff', 'rgba(45, 212, 191, 0.45)', 'transparent', cFade * 0.65, 0.32);
+  }
+
   // 7c. Keystroke Bioluminescent Nerve Impulses crossing from Chat Seam (x=0) -> Soma Core
   for (let i = bioState.seamPulses.length - 1; i >= 0; i--) {
     const sp = bioState.seamPulses[i];
@@ -3187,6 +3206,16 @@ if (window.OrganismEventBus) {
   window.OrganismEventBus.on('bio:artifact_seal', () => {
     if (typeof bioState === 'undefined') return;
     bioState.rings.push({ r: 0.12, alpha: 0.92, color: '#00f5c4' });
+  });
+  window.OrganismEventBus.on('bio:crystal_seal', (p) => {
+    if (typeof bioState === 'undefined') return;
+    bioState.crystalViz = { sha16: String(p?.sha16 || ''), lastTs: performance.now() };
+    bioState.rings.push({ r: 0.11, alpha: 0.95, color: '#2dd4bf' });
+  });
+  window.OrganismEventBus.on('bio:crystal_handoff', (p) => {
+    if (typeof bioState === 'undefined') return;
+    bioState.crystalViz = { sha16: String(p?.sha16 || ''), lastTs: performance.now() };
+    bioState.rings.push({ r: 0.16, alpha: 0.92, color: '#38bdf8' });
   });
   window.OrganismEventBus.on('bio:pipeline', (p) => {
     if (typeof setBioPipelineStep === 'function') setBioPipelineStep(p.step || 0);

@@ -41,16 +41,23 @@ _ALLOWED_ARTIFACT_KINDS = frozenset({
     "walkthrough",
     "trace_export",
     "code_diff",
+    "phasepkt",
+    "kv_crystal",
 })
 
 _SAFE_ID_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 _WIN_USER_PATH_RE = re.compile(r"[A-Za-z]:\\Users\\[^\\\s\"'`]+", re.IGNORECASE)
 _POSIX_USER_PATH_RE = re.compile(r"/(?:Users|home)/[^/\s\"'`]+")
+_CRYSTAL_ABS_PATH_RE = re.compile(
+    r"(?:[A-Za-z]:\\[^\s\"'`]+|/(?:Users|home|var|tmp|opt)/[^\s\"'`]+)\.(?:phasepkt|slot\.bin)\b",
+    re.IGNORECASE,
+)
 
 
 def sanitize_public_text(text: str) -> str:
-    """Strip local OS user paths and tokens so exported public traces leak zero personal paths."""
+    """Strip local OS user paths, crystal paths, and tokens so exported public traces leak zero personal paths."""
     s = str(text or "")
+    s = _CRYSTAL_ABS_PATH_RE.sub("<HIPPOCAMPUS_CRYSTAL>", s)
     s = _WIN_USER_PATH_RE.sub("<USER_HOME>", s)
     s = _POSIX_USER_PATH_RE.sub("<USER_HOME>", s)
     s = re.sub(r"\b(?:ghp|gho|hf)_[A-Za-z0-9]{16,}\b", "<REDACTED_TOKEN>", s)
@@ -488,6 +495,9 @@ def build_a2a_agent_card(*, version: str = "98.0.0", base_url: str = "http://127
             "humanApprovalGate": True,
             "boundedRecursionMaxDepth": 3,
             "boundedRecursionMaxNodes": 12,
+            "sharedHippocampusPhasePkt": True,
+            "phasePktMagic": "PHPKT001",
+            "maxOptInPhaseAttnContextTokens": 1048576,
         },
         "defaultInputModes": ["text/plain", "application/json"],
         "defaultOutputModes": ["text/markdown", "application/json"],
@@ -533,6 +543,7 @@ def build_a2a_agent_card(*, version: str = "98.0.0", base_url: str = "http://127
             {"id": "polymath_cpu_verification", "name": "118-Organ Deterministic Science, Math, Crypto & Proteomics Audit", "approval_required_for_writes": False},
             {"id": "z3_formal_proofs", "name": "Z3 SMT Formal Theorem & Safety-Invariant Prover", "approval_required_for_writes": False},
             {"id": "public_trace_artifacts", "name": "Versioned SHA-256 Artifacts & Sanitized Public Trace Export", "approval_required_for_writes": False},
+            {"id": "shared_hippocampus_phasepkt", "name": "Zero-Pickle PHPKT001 Shared-Hippocampus Memory Crystals & KV-Invariance Verification", "approval_required_for_writes": False},
         ],
         "security_invariants": {
             "readonly_reflex_enforcement": True,

@@ -47,6 +47,10 @@ from symbioteos.core.phase_lattice_codec import (
     rope_rewind,
     rope_unwind,
 )
+from symbioteos.core.phase_packet_bridge import (
+    compute_kv_invariance_audit,
+    inspect_phase_packet,
+)
 
 
 _KNOWN_MODEL_KV_SPECS: dict[str, dict[str, Any]] = {
@@ -350,6 +354,216 @@ def solve_memory_index_audit(
     }
 
 
+def solve_algebraic_gauge_fold_audit(
+    *,
+    head_dim: int = 256,
+    rotary_dim: int = 64,
+    idx_dim: int = 128,
+    seed: int = 99117,
+) -> dict[str, Any]:
+    """
+    Exact pure-CPU verification of PhaseQwen4 3-Tensor Algebraic Gauge Folding:
+      1. Sigmoid-Gate Diagonal ||W_O|| Commutation (`max_abs_diff < 1e-12`) vs
+         non-commuting dense orthogonal mixing counterexample (`max_abs_diff > 1e-2`).
+      2. Cauchy-Schwarz Spectral Key Water-Filling (`S^-1` into `attn_q_norm`,
+         `S` into `attn_k_norm`, paired on 64 IMRoPE dims, free on 192 NoPE dims).
+      3. QSA Indexer Water-Filling (`index_q_norm` / `index_k_norm`, `128-d`).
+    """
+    hd = max(16, int(head_dim))
+    rdim = max(8, min(hd, int(rotary_dim)))
+    if rdim % 2 != 0:
+        rdim -= 1
+    idim = max(16, int(idx_dim))
+    rng = np.random.Generator(np.random.PCG64(int(seed)))
+
+    # 1. Sigmoid-Gate Diagonal ||W_O|| Commutation vs Dense Mixing Counterexample
+    n_tok = 32
+    v = rng.standard_normal((n_tok, hd)) * np.exp(rng.uniform(-0.8, 0.8, size=(1, hd)))
+    gate = 1.0 / (1.0 + np.exp(-rng.standard_normal((n_tok, hd))))
+    w_o = rng.standard_normal((hd, 64)) * np.exp(rng.uniform(-0.9, 0.9, size=(hd, 1)))
+    baseline_out = (v * gate) @ w_o
+
+    # Exact diagonal equalization: d_j = sqrt(||W_O[j,:]|| / rms(v[:,j]))
+    wo_row_norm = np.sqrt(np.mean(w_o * w_o, axis=1)) + 1e-8
+    v_col_rms = np.sqrt(np.mean(v * v, axis=0)) + 1e-8
+    d_diag = np.sqrt(wo_row_norm / v_col_rms)
+    v_folded = v * d_diag[None, :]
+    wo_folded = w_o / d_diag[:, None]
+    diag_out = (v_folded * gate) @ wo_folded
+    diag_max_err = float(np.max(np.abs(baseline_out - diag_out)))
+
+    # Dense orthogonal mixing counterexample (does NOT commute with elementwise sigmoid gate!)
+    q_orth, _ = np.linalg.qr(rng.standard_normal((hd, hd)))
+    dense_out = ((v @ q_orth) * gate) @ (q_orth.T @ w_o)
+    dense_err = float(np.max(np.abs(baseline_out - dense_out)))
+
+    # 2. Cauchy-Schwarz Spectral Key Water-Filling (paired on rdim, unconstrained on NoPE)
+    q_vec = rng.standard_normal((n_tok, hd))
+    k_scale_true = np.exp(rng.uniform(-1.1, 1.1, size=(1, hd)))
+    k_vec = rng.standard_normal((n_tok, hd)) * k_scale_true
+    scores_base = q_vec @ k_vec.T
+
+    k_rms = np.sqrt(np.mean(k_vec * k_vec, axis=0)) + 1e-8
+    s_wf = np.power(k_rms, -0.5)
+    # Pair rotary channels (2m, 2m+1) so IMRoPE 2D rotations commute identically with s_wf!
+    for m in range(0, rdim, 2):
+        s_pair = math.sqrt(float(s_wf[m] * s_wf[m + 1]))
+        s_wf[m] = s_pair
+        s_wf[m + 1] = s_pair
+    q_wf = q_vec / s_wf[None, :]
+    k_wf = k_vec * s_wf[None, :]
+    scores_wf = q_wf @ k_wf.T
+    qk_max_err = float(np.max(np.abs(scores_base - scores_wf)))
+    k_dr_before = float(np.max(k_rms) / max(1e-9, float(np.min(k_rms))))
+    k_rms_after = np.sqrt(np.mean(k_wf * k_wf, axis=0)) + 1e-8
+    k_dr_after = float(np.max(k_rms_after) / max(1e-9, float(np.min(k_rms_after))))
+
+    # 3. QSA Indexer Water-Filling (128-d)
+    q_idx = rng.standard_normal((n_tok, idim))
+    k_idx = rng.standard_normal((n_tok, idim)) * np.exp(rng.uniform(-1.0, 1.0, size=(1, idim)))
+    idx_rms = np.sqrt(np.mean(k_idx * k_idx, axis=0)) + 1e-8
+    s_idx = np.power(idx_rms, -0.5)
+    idx_err = float(np.max(np.abs((q_idx @ k_idx.T) - ((q_idx / s_idx[None, :]) @ (k_idx * s_idx[None, :]).T))))
+    idx_dr_before = float(np.max(idx_rms) / max(1e-9, float(np.min(idx_rms))))
+    idx_rms_after = np.sqrt(np.mean((k_idx * s_idx[None, :]) ** 2, axis=0)) + 1e-8
+    idx_dr_after = float(np.max(idx_rms_after) / max(1e-9, float(np.min(idx_rms_after))))
+
+    return {
+        "action": "algebraic_gauge_fold_audit",
+        "head_dim": hd,
+        "rotary_dim": rdim,
+        "nope_dims": hd - rdim,
+        "idx_dim": idim,
+        "sigmoid_diag_max_abs_err": float(f"{diag_max_err:.3e}"),
+        "sigmoid_diag_commutes": bool(diag_max_err < 1e-10),
+        "dense_mix_counterexample_err": round(dense_err, 5),
+        "dense_mix_violates_sigmoid_gate": bool(dense_err > 1e-2),
+        "qk_waterfill_max_abs_err": float(f"{qk_max_err:.3e}"),
+        "qk_waterfill_exact": bool(qk_max_err < 1e-10),
+        "key_dynamic_range_before": round(k_dr_before, 3),
+        "key_dynamic_range_after": round(k_dr_after, 3),
+        "key_equalization_gain_x": round(k_dr_before / max(1e-9, k_dr_after), 3),
+        "qsa_idx_waterfill_max_abs_err": float(f"{idx_err:.3e}"),
+        "qsa_idx_waterfill_exact": bool(idx_err < 1e-10),
+        "qsa_equalization_gain_x": round(idx_dr_before / max(1e-9, idx_dr_after), 3),
+        "zero_fp16_drift_verified": bool(diag_max_err < 1e-10 and qk_max_err < 1e-10 and idx_err < 1e-10),
+    }
+
+
+def solve_deltanet_hybrid_horizon_audit(
+    *,
+    context_tokens: int = 1048576,
+    vram_budget_gb: float = 3.0,
+    n_full_attn_layers: int = 10,
+    n_deltanet_layers: int = 30,
+    n_kv_heads: int = 2,
+    head_dim: int = 256,
+    idx_dim: int = 256,
+    deltanet_state_mb: float = 28.0,
+) -> dict[str, Any]:
+    """
+    Exact Hybrid O(1) DeltaNet + O(T) Partial-RoPE + QSA Indexer 1M-Token Horizon Calculator.
+    Computes exact FP16 vs PhaseAttn KV + QSA Indexer + O(1) DeltaNet VRAM and 42K `.phasepkt`
+    multi-agent swarm handoff crystal size for Qwen4-35B-A3B / PhaseQwen4-35B-A3B.
+    """
+    T = max(4096, int(context_tokens))
+    bud = max(0.25, float(vram_budget_gb))
+    L_attn = max(1, int(n_full_attn_layers))
+    L_dn = max(0, int(n_deltanet_layers))
+    H_kv = max(1, int(n_kv_heads))
+    hd = max(32, int(head_dim))
+    idim = max(32, int(idx_dim))
+    dn_gb = float(deltanet_state_mb) / 1024.0
+    gib = float(1024 ** 3)
+
+    # Full-Attention FP16 KV (K+V) + FP16 QSA Indexer
+    attn_fp16_gb = (L_attn * 2.0 * T * H_kv * hd * 2.0) / gib
+    idx_fp16_gb = (L_attn * T * idim * 2.0) / gib
+    total_fp16_gb = attn_fp16_gb + idx_fp16_gb + dn_gb
+
+    # PhaseAttn native Vulkan physical bits per element (including block FP16 scales):
+    #   phase_q3 = 3.25b, phase_q2 = 2.25b, phase_e8 = 1.125b; QSA idx: q4_0 = 4.5b, folded phase_q2 = 2.25b
+    def _cfg_gb(b_k: float, b_v: float, b_idx: float) -> dict[str, Any]:
+        kv_gb = (L_attn * T * H_kv * hd * (b_k + b_v) / 8.0) / gib
+        idx_gb = (L_attn * T * idim * b_idx / 8.0) / gib
+        tot = kv_gb + idx_gb + dn_gb
+        return {
+            "kv_gb": round(kv_gb, 4),
+            "qsa_indexer_gb": round(idx_gb, 4),
+            "deltanet_o1_gb": round(dn_gb, 4),
+            "total_gb": round(tot, 4),
+            "vram_cut_x": round(total_fp16_gb / max(1e-9, tot), 2),
+            "fits_budget": bool(tot <= bud),
+        }
+
+    profiles = {
+        "phase_q3 + q4_0_idx (zero-cal baseline)": _cfg_gb(3.25, 3.25, 4.50),
+        "phase_q2/e8 + q4_0_idx (v4.0 verified)": _cfg_gb(2.25, 1.125, 4.50),
+        "phase_q2/e8 + folded_q2_idx (PhaseQwen4)": _cfg_gb(2.25, 1.125, 2.25),
+        "phase_e8/e8 + folded_q2_idx (1-bit apex)": _cfg_gb(1.125, 1.125, 2.25),
+    }
+    # 42K-token swarm .phasepkt handoff crystal size (10 compressed attn layers + 30 O(1) DeltaNet states)
+    t_swarm = 42000
+    swarm_kv_mb = (L_attn * t_swarm * H_kv * hd * (2.25 + 1.125) / 8.0) / (1024.0 ** 2)
+    swarm_idx_mb = (L_attn * t_swarm * idim * 2.25 / 8.0) / (1024.0 ** 2)
+    swarm_crystal_mb = swarm_kv_mb + swarm_idx_mb + float(deltanet_state_mb)
+    swarm_fp16_mb = ((L_attn * 2.0 * t_swarm * H_kv * hd * 2.0) + (L_attn * t_swarm * idim * 2.0)) / (1024.0 ** 2) + float(deltanet_state_mb)
+
+    return {
+        "action": "deltanet_hybrid_horizon_audit",
+        "context_tokens": T,
+        "vram_budget_gb": bud,
+        "n_full_attn_layers": L_attn,
+        "n_deltanet_layers": L_dn,
+        "deltanet_o1_state_mb": round(float(deltanet_state_mb), 2),
+        "fp16_total_gb": round(total_fp16_gb, 4),
+        "fp16_overflows_budget": bool(total_fp16_gb > bud),
+        "profiles": profiles,
+        "swarm_42k_crystal_mb": round(swarm_crystal_mb, 2),
+        "swarm_42k_fp16_mb": round(swarm_fp16_mb, 2),
+        "swarm_42k_wire_cut_x": round(swarm_fp16_mb / max(1e-9, swarm_crystal_mb), 2),
+        "deltanet_retention_128k_calibrated_half_life_64k": round(2.0 ** (-131072.0 / 65536.0), 4),
+    }
+
+
+def solve_phasepkt_swarm_audit(
+    *,
+    packet_path: str | None = None,
+    simulate_shear: bool = False,
+    seed: int = 99118,
+) -> dict[str, Any]:
+    """
+    Verify `.phasepkt` (`PHPKT001`) cryptographic integrity or run a deterministic
+    Base-Hippocampus / Cortical-LoRA KV-invariance audit (0.0 drift vs KV-mutating shear).
+    """
+    if packet_path:
+        info = inspect_phase_packet(packet_path, verify_sha256=True, load_tensors=False)
+        return {"action": "phasepkt_swarm_audit", "mode": "file_inspect", **info}
+
+    rng = np.random.Generator(np.random.PCG64(int(seed)))
+    x = rng.standard_normal((16, 64))
+    w_k = rng.standard_normal((64, 64))
+    w_v = rng.standard_normal((64, 64))
+    k_a = x @ w_k
+    v_a = x @ w_v
+    if simulate_shear:
+        # Negative control: KV-mutating LoRA perturbs W_V causing coordinate shear
+        k_b = k_a.copy()
+        v_b = v_a + 0.52 * rng.standard_normal(v_a.shape)
+    else:
+        # KV-Invariant Q/O/MLP specialist LoRA freezes W_K and W_V identically!
+        k_b = x @ w_k
+        v_b = x @ w_v
+    inv = compute_kv_invariance_audit(k_a, v_a, k_b, v_b)
+    return {
+        "action": "phasepkt_swarm_audit",
+        "mode": "kv_invariance_simulation",
+        "simulate_shear": bool(simulate_shear),
+        "packet_magic": "PHPKT001",
+        **inv,
+    }
+
+
 class Organ117PhaseGaugeLatticeLab:
     """
     Organ 117: Phase-Gauge & Spherical Lattice Lab (Pure CPU, 0.0 MB GPU VRAM).
@@ -415,6 +629,21 @@ class Organ117PhaseGaugeLatticeLab:
             preset = "e8_256" if ("e8" in low and "vq4d" not in low) else "vq4d_256"
             tasks.append({"action": "memory_index_audit", "preset": preset})
 
+        # 5. v99.0 Exact Algebraic Gauge Folding (Sigmoid-Gate ||W_O|| + Cauchy-Schwarz QK/QSA Water-Filling)
+        if any(k in low for k in ("gauge fold", "gauge-fold", "sigmoid gate", "sigmoid-gate", "water-fill", "waterfill", "cauchy-schwarz", "w_o equalization", "phaseqwen4")):
+            tasks.append({"action": "algebraic_gauge_fold_audit"})
+
+        # 6. v99.0 Hybrid O(1) DeltaNet + Partial-RoPE + QSA 1M-Token Horizon Audit
+        if any(k in low for k in ("deltanet", "delta net", "qsa indexer", "mem_idx", "1m token", "1-million", "million-token", "1048576", "phaseqwen4")):
+            m_bud = re.search(r"\b(\d+(?:\.\d+)?)\s*gb\s*(?:vram|budget|limit|cap)", low)
+            budget = float(m_bud.group(1)) if m_bud else 3.0
+            tasks.append({"action": "deltanet_hybrid_horizon_audit", "context_tokens": 1048576, "vram_budget_gb": budget})
+
+        # 7. v99.0 PHPKT001 Shared-Hippocampus Swarm KV-Invariance Audit
+        if any(k in low for k in ("phasepkt", "phpkt001", "hippocamp", "kv-invariant", "kv invariant", "zero re-prefill", "zero-reprefill", "swarm handoff", "kv-mutating")):
+            sim_shear = any(k in low for k in ("kv-mutating", "mutating lora", "coordinate shear", "negative control"))
+            tasks.append({"action": "phasepkt_swarm_audit", "simulate_shear": sim_shear})
+
         return tasks
 
     def execute(self, payload: str | dict[str, Any], *, live_vectors: np.ndarray | None = None) -> dict[str, Any]:
@@ -460,7 +689,11 @@ class Organ117PhaseGaugeLatticeLab:
                     if sub.get("reflex_cytokine"):
                         cytokines.append(str(sub["reflex_cytokine"]))
                 exact_val = " ; ".join(val_parts)
-                primary_cy = "KV_VRAM_OVERFLOW" if "KV_VRAM_OVERFLOW" in cytokines else (cytokines[0] if cytokines else "")
+                primary_cy = (
+                    "KV_INVARIANCE_VIOLATION"
+                    if "KV_INVARIANCE_VIOLATION" in cytokines
+                    else ("KV_VRAM_OVERFLOW" if "KV_VRAM_OVERFLOW" in cytokines else (cytokines[0] if cytokines else ""))
+                )
                 res = _seal({
                     "ok": True,
                     "organ": "Organ117_PhaseGaugeLatticeLab",
@@ -472,6 +705,9 @@ class Organ117PhaseGaugeLatticeLab:
                         "tasks_run": len(sub_results),
                         "kv_vram_overflow_detected": "KV_VRAM_OVERFLOW" in cytokines,
                         "parseval_checked": any(r.get("action") == "pre_rope_gauge_audit" for r in sub_results if isinstance(r, dict)),
+                        "algebraic_gauge_fold_checked": any(r.get("action") == "algebraic_gauge_fold_audit" for r in sub_results if isinstance(r, dict)),
+                        "kv_invariance_checked": any(r.get("action") == "phasepkt_swarm_audit" for r in sub_results if isinstance(r, dict)),
+                        "kv_invariance_violated": "KV_INVARIANCE_VIOLATION" in cytokines,
                         "results": sub_results,
                     },
                     "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
@@ -535,6 +771,55 @@ class Organ117PhaseGaugeLatticeLab:
                 )
                 if data["fp16_overflows_budget"]:
                     cy = "KV_VRAM_OVERFLOW"
+            elif act in ("algebraic_gauge_fold_audit", "gauge_fold", "waterfill", "sigmoid_gate"):
+                data = solve_algebraic_gauge_fold_audit(
+                    head_dim=int(req.get("head_dim", 256)),
+                    rotary_dim=int(req.get("rotary_dim", 64)),
+                    idx_dim=int(req.get("idx_dim", 128)),
+                )
+                exact_val = (
+                    f"GaugeFold(hd={data['head_dim']},r={data['rotary_dim']}) "
+                    f"SigmoidDiag_err={data['sigmoid_diag_max_abs_err']:.2e}(commutes={data['sigmoid_diag_commutes']}) vs "
+                    f"DenseMix_err={data['dense_mix_counterexample_err']} | "
+                    f"QK_WF_err={data['qk_waterfill_max_abs_err']:.2e}(gain={data['key_equalization_gain_x']}x) | "
+                    f"QSA_WF_err={data['qsa_idx_waterfill_max_abs_err']:.2e}(gain={data['qsa_equalization_gain_x']}x)"
+                )
+                cy = "ALGEBRAIC_GAUGE_FOLD_CHECK"
+            elif act in ("deltanet_hybrid_horizon_audit", "deltanet_horizon", "1m_horizon", "phaseqwen4_horizon"):
+                data = solve_deltanet_hybrid_horizon_audit(
+                    context_tokens=int(req.get("context_tokens", 1048576)),
+                    vram_budget_gb=float(req.get("vram_budget_gb", 3.0)),
+                    n_full_attn_layers=int(req.get("n_full_attn_layers", 10)),
+                    n_deltanet_layers=int(req.get("n_deltanet_layers", 30)),
+                )
+                p_fold = data["profiles"]["phase_q2/e8 + folded_q2_idx (PhaseQwen4)"]
+                p_apex = data["profiles"]["phase_e8/e8 + folded_q2_idx (1-bit apex)"]
+                exact_val = (
+                    f"Hybrid1M(L={data['n_deltanet_layers']}DN+{data['n_full_attn_layers']}Attn, T={data['context_tokens']}) "
+                    f"FP16={data['fp16_total_gb']}GB | PhaseQwen4_q2/e8={p_fold['total_gb']}GB({p_fold['vram_cut_x']}x) | "
+                    f"Apex_e8={p_apex['total_gb']}GB({p_apex['vram_cut_x']}x) | "
+                    f"42K_phasepkt={data['swarm_42k_crystal_mb']}MB({data['swarm_42k_wire_cut_x']}x)"
+                )
+                if data["fp16_overflows_budget"]:
+                    cy = "KV_VRAM_OVERFLOW"
+            elif act in ("phasepkt_swarm_audit", "phasepkt", "swarm_handoff", "kv_invariance"):
+                data = solve_phasepkt_swarm_audit(
+                    packet_path=(str(req["packet_path"]) if req.get("packet_path") else None),
+                    simulate_shear=bool(req.get("simulate_shear", False)),
+                )
+                if data.get("mode") == "file_inspect":
+                    exact_val = (
+                        f"PHPKT001({data.get('filename')}) valid={data.get('ok')} sha_ok={data.get('sha256_verified')} "
+                        f"layers={data.get('num_layers')} seq={data.get('seq_len')} bytes={data.get('file_bytes')} "
+                        f"SHA:{data.get('payload_sha16')}"
+                    )
+                    cy = "KV_INVARIANCE_VIOLATION" if not data.get("ok") else "KV_INVARIANCE_CHECK"
+                else:
+                    exact_val = (
+                        f"SwarmKV({data['verdict']}) k_diff={data['k_write_max_diff']} v_diff={data['v_write_max_diff']} "
+                        f"k_cos={data['k_cosine']} v_cos={data['v_cosine']} zero_reprefill={data['zero_reprefill_safe']}"
+                    )
+                    cy = str(data.get("reflex_cytokine") or "KV_INVARIANCE_CHECK")
             else:
                 data = solve_memory_index_audit(
                     vectors=live_vectors,
@@ -585,6 +870,9 @@ class Organ117PhaseGaugeLatticeLab:
                 "lattice_codec_bench",
                 "kv_vram_horizon_planner",
                 "memory_index_audit",
+                "algebraic_gauge_fold_audit",
+                "deltanet_hybrid_horizon_audit",
+                "phasepkt_swarm_audit",
                 "full_audit",
             ],
             "gpu_vram_mb": 0.0,

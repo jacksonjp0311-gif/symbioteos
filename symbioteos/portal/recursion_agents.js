@@ -239,6 +239,7 @@
         `<div class="rec-drawer-tabs">` +
           `<button type="button" class="rec-drawer-tab active" data-rtab="traces">Public Traces</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="artifacts">Artifacts</button>` +
+          `<button type="button" class="rec-drawer-tab" data-rtab="hippocampus">Hippocampus (.phasepkt)</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="roster">A2A AgentCard (5 Agents)</button>` +
         `</div>` +
         `<div class="rec-drawer-body" id="recDrawerBody">Loading...</div>` +
@@ -286,6 +287,57 @@
     const body = document.getElementById('recDrawerBody');
     const st = state.lastState;
     if (!body || !st) return;
+    if (state.drawerTab === 'hippocampus') {
+      const h = st.hippocampus || {};
+      const rt = h.runtime || {};
+      const crystals = Array.isArray(h.crystals) ? h.crystals : [];
+      const ctxLabel = Number(rt.max_ctx_supported || 65536) >= 1000000 ? '1M (1,048,576) READY' : '32K Stock (Opt-In 1M Ready)';
+      body.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">` +
+          `<div style="font-family:var(--mono);font-size:11px;color:#94a3b8">` +
+            `Profile: <strong style="color:#6ee7b7">${esc(rt.model_profile || 'stock')}</strong> · ` +
+            `KV: <code>${esc(rt.kv_k || 'f16')}/${esc(rt.kv_v || 'f16')}</code> · ` +
+            `Horizon: <strong style="color:#7dd3fc">${ctxLabel}</strong> · Magic: <code>PHPKT001</code> · 0.0 MB Extra VRAM` +
+          `</div>` +
+          `<button type="button" class="rec-btn-approve" id="btnSnapCrystal">Seal PHPKT001 Crystal</button>` +
+        `</div>` +
+        (crystals.length
+          ? `<div class="rec-steps-list">` +
+              crystals.map((c) =>
+                `<div class="rec-step-row ${c.ok ? 'done' : 'backtracked'}">` +
+                  `<div class="rec-step-left"><span class="rec-agent-pill">${c.ok ? 'VERIFIED' : 'TAMPERED'}</span><span class="rec-step-txt">${esc(c.filename || 'crystal.phasepkt')} (${Number(c.num_layers || 0)}L · ${Number(c.seq_len || 0)} tok)</span></div>` +
+                  `<div class="rec-step-badges"><span class="rec-depth-pill">${Math.round(Number(c.file_bytes || 0) / 1024)} KB</span><span class="rec-depth-pill">SHA:${esc(c.payload_sha16 || '')}</span></div>` +
+                `</div>`
+              ).join('') +
+            `</div>`
+          : '<div class="empty-note">No local .phasepkt crystals sealed yet. Click "Seal PHPKT001 Crystal" to pack a zero-pickle SHA-256 memory crystal, or drop PhaseQwen4 .phasepkt packets into SymbioteOS/crystals.</div>');
+      const sbtn = document.getElementById('btnSnapCrystal');
+      if (sbtn) {
+        sbtn.onclick = async () => {
+          sbtn.disabled = true;
+          sbtn.textContent = 'Sealing...';
+          try {
+            const r = await fetch('/api/agents/hippocampus/snapshot', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ label: 'hippocampus_crystal', include_slot0: false }),
+            });
+            const j = await r.json();
+            if (j && j.ok) {
+              emitBio('bio:crystal_seal', { sha16: j.snapshot?.payload_sha16 || '', filename: j.snapshot?.filename || '' });
+              await loadDrawerData('hippocampus');
+            } else {
+              sbtn.disabled = false;
+              sbtn.textContent = 'Seal PHPKT001 Crystal';
+            }
+          } catch (_) {
+            sbtn.disabled = false;
+            sbtn.textContent = 'Seal PHPKT001 Crystal';
+          }
+        };
+      }
+      return;
+    }
     if (state.drawerTab === 'roster') {
       const card = st.agent_card || {};
       const agents = Array.isArray(card.agents) ? card.agents : [];

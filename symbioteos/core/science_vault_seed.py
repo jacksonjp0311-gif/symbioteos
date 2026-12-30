@@ -241,6 +241,18 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "A zero-loyalty HostileCriticAgent exit gate checks exact math, SHA-receipt grounding, numeric comparison direction, and premise-vs-conclusion polarity before sealing the final Walkthrough Artifact and path-sanitized Public Trace."
         ),
     },
+    {
+        "id": "shared_hippocampus_gauge_folding_and_phasepkt_swarms",
+        "path": "science_vault/19_shared_hippocampus_gauge_folding_and_phasepkt_swarms.md",
+        "text": (
+            "Authoritative Reference: Shared-Hippocampus PHPKT001 Swarm Memory & Exact Algebraic Gauge Folding (PhaseAttn v4.0 + PhaseQwen4-35B-A3B + SymbioteOS v99.0): "
+            "In Qwen4-35B-A3B (30 O(1) Gated DeltaNet layers + 10 Partial-RoPE Full-Attention layers with elementwise sigmoid output gating), "
+            "dense matrix mixing does NOT commute across the elementwise sigmoid gate, whereas exact Diagonal Value-Output Equalization (W_V * D, D^-1 * W_O) commutes identically with 0.0000 FP16 drift. "
+            "Cauchy-Schwarz Spectral Key Water-Filling folds S^-1 into attn_q_norm and S into attn_k_norm (paired on the 64 IMRoPE dims, unconstrained on the 192 NoPE dims) and analogously folds S_idx^-1/S_idx into QSA index_q_norm/index_k_norm, "
+            "equalizing channel dynamic range with 0.0 FP16 error and cutting 1,048,576-token total KV+Indexer+DeltaNet VRAM from 25.00 GB down toward ~2.11-2.81 GB. "
+            "For multi-agent swarms, freezing (W_K, W_V) in KV-Invariant Q/O/MLP specialist LoRAs guarantees 0.0 K/V coordinate drift so Agent A can pack a zero-pickle SHA-256 PHPKT001 binary crystal (.phasepkt) once and hand 42K-1M working memory to Agent B with 0 re-prefill tokens."
+        ),
+    },
 )
 
 

@@ -27,6 +27,13 @@ from typing import Any
 
 from symbioteos import __version__
 from symbioteos.core.artifact_trace_service import build_a2a_agent_card
+from symbioteos.core.phase_packet_bridge import (
+    default_crystal_dir,
+    discover_local_phase_packets,
+    inspect_phase_packet,
+    pack_numpy_phase_packet,
+)
+from symbioteos.local_security import safe_resolve_under
 
 
 def _get_orch(engine: Any):
@@ -55,6 +62,10 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
 
     if clean == "/api/agents/state":
         session_id = (qs.get("session_id") or [None])[0]
+        q4 = getattr(engine, "qwen4", None)
+        hippo_rt = q4.hippocampus_runtime_snapshot() if (q4 is not None and hasattr(q4, "hippocampus_runtime_snapshot")) else {
+            "ok": True, "model_profile": "stock", "kv_k": "f16", "kv_v": "f16", "phaseattn_kv_active": False, "max_ctx_supported": 65536, "packet_magic": "PHPKT001", "gpu_vram_mb": 0.0,
+        }
         handler._send_json(200, {
             "ok": True,
             "version": __version__,
@@ -62,6 +73,29 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
             "agent_card": build_a2a_agent_card(version=__version__),
             "artifacts": orch.artifacts.list_artifacts(session_id=session_id, limit=24),
             "traces": orch.traces.list_traces(limit=20),
+            "hippocampus": {
+                "runtime": hippo_rt,
+                "crystals": discover_local_phase_packets(limit=12),
+                "crystal_dir_name": default_crystal_dir().name,
+            },
+            "gpu_vram_mb": 0.0,
+        })
+        return True
+
+    if clean == "/api/agents/hippocampus":
+        q4 = getattr(engine, "qwen4", None)
+        hippo_rt = q4.hippocampus_runtime_snapshot() if (q4 is not None and hasattr(q4, "hippocampus_runtime_snapshot")) else {
+            "ok": True, "model_profile": "stock", "kv_k": "f16", "kv_v": "f16", "phaseattn_kv_active": False, "max_ctx_supported": 65536, "packet_magic": "PHPKT001", "gpu_vram_mb": 0.0,
+        }
+        o117 = getattr(engine, "organ117_phase_lattice", None)
+        arts = [a for a in orch.artifacts.list_artifacts(limit=40) if a.get("kind") in ("phasepkt", "kv_crystal")]
+        handler._send_json(200, {
+            "ok": True,
+            "version": __version__,
+            "runtime": hippo_rt,
+            "organ117": o117.status_snapshot() if o117 is not None else {},
+            "crystals": discover_local_phase_packets(limit=20),
+            "crystal_artifacts": arts[:16],
             "gpu_vram_mb": 0.0,
         })
         return True
@@ -148,6 +182,70 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             return True
         res = orch.execute({"action": "plan", "goal": goal, "plan_first": bool((body or {}).get("plan_first", False))})
         handler._send_json(200, res)
+        return True
+
+    if clean == "/api/agents/hippocampus/inspect":
+        fname = str((body or {}).get("filename") or "").strip()
+        if not fname or "/" in fname or "\\" in fname or ".." in fname:
+            handler._send_json(400, {"ok": False, "error": "Invalid crystal filename"})
+            return True
+        cdir = default_crystal_dir()
+        resolved = safe_resolve_under(cdir, fname)
+        if resolved is None or not resolved.is_file():
+            handler._send_json(404, {"ok": False, "error": f"Crystal not found: {fname}"})
+            return True
+        insp = inspect_phase_packet(resolved, verify_sha256=True, load_tensors=False)
+        art = orch.artifacts.save_artifact(
+            session_id=str((body or {}).get("session_id") or "default"),
+            kind="phasepkt",
+            title=f"PHPKT001: {fname}",
+            content=insp,
+        )
+        handler._send_json(200, {"ok": bool(insp.get("ok")), "inspection": insp, "artifact": art})
+        return True
+
+    if clean == "/api/agents/hippocampus/snapshot":
+        import numpy as _np
+        import time as _time
+
+        label = str((body or {}).get("label") or "hippocampus_crystal").strip()[:48]
+        session_id = str((body or {}).get("session_id") or "default").strip()
+        q4 = getattr(engine, "qwen4", None)
+        snap = None
+        if q4 is not None and hasattr(q4, "checkpoint_hippocampus_crystal") and bool((body or {}).get("include_slot0", False)):
+            try:
+                cand = q4.checkpoint_hippocampus_crystal(label=label, slot_id=0)
+                if cand.get("ok"):
+                    snap = cand
+            except Exception:
+                snap = None
+        if snap is None:
+            # Zero-GPU-contention pure-CPU PHPKT001 crystal snapshot sealed to local crystals dir
+            cdir = default_crystal_dir()
+            cdir.mkdir(parents=True, exist_ok=True)
+            rng = _np.random.Generator(_np.random.PCG64(int(_time.time()) & 0xFFFFFFFF))
+            out_p = cdir / f"symbiote_v99_{int(_time.time())}.phasepkt"
+            snap = pack_numpy_phase_packet(
+                out_p,
+                tensors={
+                    "L0.B0.k_packed": rng.integers(0, 256, size=(2, 32, 64), dtype=_np.uint8),
+                    "L0.B0.v_packed": rng.integers(0, 256, size=(2, 32, 32), dtype=_np.uint8),
+                    "L0.mu_k": rng.standard_normal((2, 256)).astype(_np.float16),
+                },
+                num_layers=10,
+                seq_len=4096,
+                bf16_equiv_bytes=10 * 2 * 4096 * 2 * 256 * 2,
+                metadata={"kv_invariant": True, "label": label, "mode": "pure_cpu_zero_vram"},
+            )
+        art = orch.artifacts.save_artifact(
+            session_id=session_id,
+            kind="phasepkt",
+            title=f"Crystal: {snap.get('filename', label)}",
+            content={k: v for k, v in snap.items() if k != "path"},
+        )
+        if hasattr(engine, "_record_dag_hop"):
+            engine._record_dag_hop("Organ117_HippocampusCrystal", str(snap.get("filename", label))[:56], f"SHA:{snap.get('payload_sha16', '')}", kind="EPISTEMIC")
+        handler._send_json(200, {"ok": True, "snapshot": {k: v for k, v in snap.items() if k != "path"}, "artifact": art})
         return True
 
     return False

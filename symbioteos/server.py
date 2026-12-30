@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-SymbioteOS v98.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
+SymbioteOS v99.0 Tri-Species Cognitive OS (`http://127.0.0.1:8789`)
 ===================================================================
 HARDWARE-SAFE SINGLE-GPU-OWNER ARCHITECTURE (Zero Vulkan/ROCm Driver Contention):
   - GPU OWNER (100% Exclusive): `Qwen4-35B-A3B` (35B total, k=8 active MoE of 256)
     via native C++ `llama-server.exe` (`-c 32768 -np 2 --kv-unified -ctk f16 -ctv f16
     -t 8 -tb 8 -ub 512 --cache-reuse 256 --spec-type draft-dflash2 -n 3 p_split=0`,
-    opt-in PhaseAttn native Vulkan KV up to 256K, CCD1 pinned, watchdog).
+    opt-in PhaseQwen4/PhaseAttn Vulkan KV up to 1M, CCD1 pinned, watchdog).
   - PYTHON / PYTORCH LOCKED STRICTLY TO CPU (`0.0 MB` extra GPU VRAM):
       * `Mamba-370M` (48L Pure SSM, L46 anchor, AVX-512 BF16, 4 threads default)
       * Zero-Trust `OrganRegistry` (53 SHA-256 JSON manifests, DAG cycle validation)

@@ -611,6 +611,37 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Asymmetric Key-Dominant Quantization Law (a_K > a_V and e_lo < e_hi => assigning finer lattice to Keys strictly reduces total distortion)",
             )
+        if p in ("sigmoid_gate_diagonal_commutation", "sigmoid_diagonal_fold", "wo_diagonal_commutation"):
+            return self.prove_inequality(
+                variables=["v", "g", "w", "d", "d_inv"],
+                assumptions=[
+                    "d * d_inv == 1",
+                ],
+                goal="((v * d) * g) * (d_inv * w) == (v * g) * w",
+                domain="real",
+                title="Qwen4 Sigmoid-Gate Diagonal Value-Output Commutation Law (d * d_inv = 1 => ((v*d)*g)*(d_inv*w) == (v*g)*w identically)",
+            )
+        if p in ("cauchy_schwarz_waterfill_invariance", "qk_waterfill_invariance", "qsa_waterfill_invariance"):
+            return self.prove_inequality(
+                variables=["q", "k", "s", "s_inv"],
+                assumptions=[
+                    "s * s_inv == 1",
+                ],
+                goal="(q * s_inv) * (k * s) == q * k",
+                domain="real",
+                title="Cauchy-Schwarz Spectral QK/QSA Water-Filling Gauge Invariance Law (s * s_inv = 1 => (q/s)*(k*s) == q*k with 0.0 FP16 loss)",
+            )
+        if p in ("kv_invariant_swarm_zero_drift", "phasepkt_zero_drift", "swarm_kv_invariance"):
+            return self.prove_inequality(
+                variables=["x", "w_ka", "w_kb", "w_va", "w_vb"],
+                assumptions=[
+                    "w_ka == w_kb",
+                    "w_va == w_vb",
+                ],
+                goal="(x * w_ka - x * w_kb) * (x * w_ka - x * w_kb) + (x * w_va - x * w_vb) * (x * w_va - x * w_vb) == 0",
+                domain="real",
+                title="Shared-Hippocampus KV-Invariant Swarm Zero-Drift Law (frozen W_K, W_V across distinct Q/O/MLP LoRAs => ||K_A - K_B||^2 + ||V_A - V_B||^2 == 0)",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:

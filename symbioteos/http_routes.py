@@ -244,12 +244,15 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     "mpu_55b_cone_free": engine.mpu_55b_cone_free,
                     "gpu_owner": (
                         f"{QWEN4_HOST_LABEL} (Exclusive GPU, -c {getattr(engine.qwen4, 'ctx_size', 32768)} "
-                        f"-ctk {getattr(engine.qwen4, 'kv_type', 'f16')} -ctv {getattr(engine.qwen4, 'kv_type', 'f16')} "
+                        f"-ctk {getattr(engine.qwen4, 'kv_k', getattr(engine.qwen4, 'kv_type', 'f16'))} "
+                        f"-ctv {getattr(engine.qwen4, 'kv_v', getattr(engine.qwen4, 'kv_type', 'f16'))} "
                         f"-ub {getattr(engine.qwen4, 'ubatch_size', 512)} --cache-reuse {getattr(engine.qwen4, 'cache_reuse', 256)} "
                         f"-t {getattr(engine.qwen4, 'llama_threads', 8)}, {'k=4 Turbo' if turbo_k4 else 'k=8 Full'}, "
+                        f"{('Engine v6.0 CompactIdx=' + str(getattr(engine.qwen4, 'idx_type', 'q8_0')) + ' Frontier=W' + str(getattr(engine.qwen4, 'frontier_window', 512)) + (' WF=' + str(getattr(engine.qwen4, 'waterfill_preset', '')) if getattr(engine.qwen4, 'waterfill_preset', '') else '') + ' MMSE-Eq=ON, ') if getattr(engine.qwen4, 'engine_v6_active', False) else ''}"
                         f"{('DFlash-2 K*=' + str(getattr(engine.qwen4, 'spec_n_max', 3)) + ' p_split=' + format(float(getattr(engine.qwen4, 'spec_p_split', 0.0)), '.2f')) if getattr(engine.qwen4, 'dflash2_active', False) else 'Plain Decode'}, "
                         f"Two-Axis 1-alpha/F_inv Radar + Law 34/35/37/38/39)"
                     ),
+                    "phase_engine_v6": engine.qwen4.hippocampus_runtime_snapshot() if hasattr(engine.qwen4, "hippocampus_runtime_snapshot") else {},
                     "cospeculative_engine": engine.qwen4.cospeculative_snapshot() if hasattr(engine.qwen4, "cospeculative_snapshot") else {},
                     "sparse_compute": engine.sparse_compute.snapshot() if hasattr(engine, "sparse_compute") else {},
                     "bifurcation_radar": engine.bifurcation_radar.snapshot() if hasattr(engine, "bifurcation_radar") else {},

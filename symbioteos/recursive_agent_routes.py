@@ -64,7 +64,7 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
         session_id = (qs.get("session_id") or [None])[0]
         q4 = getattr(engine, "qwen4", None)
         hippo_rt = q4.hippocampus_runtime_snapshot() if (q4 is not None and hasattr(q4, "hippocampus_runtime_snapshot")) else {
-            "ok": True, "model_profile": "stock", "kv_k": "f16", "kv_v": "f16", "phaseattn_kv_active": False, "max_ctx_supported": 65536, "packet_magic": "PHPKT001", "gpu_vram_mb": 0.0,
+            "ok": True, "model_profile": "stock", "kv_k": "f16", "kv_v": "f16", "phaseattn_kv_active": False, "engine_v6_active": False, "max_ctx_supported": 65536, "packet_magic": "PHPKT001", "packet_magics": ["PHPKT001", "PHPKT535"], "gpu_vram_mb": 0.0,
         }
         handler._send_json(200, {
             "ok": True,
@@ -85,7 +85,7 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
     if clean == "/api/agents/hippocampus":
         q4 = getattr(engine, "qwen4", None)
         hippo_rt = q4.hippocampus_runtime_snapshot() if (q4 is not None and hasattr(q4, "hippocampus_runtime_snapshot")) else {
-            "ok": True, "model_profile": "stock", "kv_k": "f16", "kv_v": "f16", "phaseattn_kv_active": False, "max_ctx_supported": 65536, "packet_magic": "PHPKT001", "gpu_vram_mb": 0.0,
+            "ok": True, "model_profile": "stock", "kv_k": "f16", "kv_v": "f16", "phaseattn_kv_active": False, "engine_v6_active": False, "max_ctx_supported": 65536, "packet_magic": "PHPKT001", "packet_magics": ["PHPKT001", "PHPKT535"], "gpu_vram_mb": 0.0,
         }
         o117 = getattr(engine, "organ117_phase_lattice", None)
         arts = [a for a in orch.artifacts.list_artifacts(limit=40) if a.get("kind") in ("phasepkt", "kv_crystal")]

@@ -642,6 +642,18 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Shared-Hippocampus KV-Invariant Swarm Zero-Drift Law (frozen W_K, W_V across distinct Q/O/MLP LoRAs => ||K_A - K_B||^2 + ||V_A - V_B||^2 == 0)",
             )
+        if p in ("mmse_key_temperature_equalization", "mmse_temp_eq", "biphasic_key_equalization"):
+            return self.prove_inequality(
+                variables=["g", "nmse", "s"],
+                assumptions=[
+                    "nmse >= 0",
+                    "nmse < 1",
+                    "g * (1 - nmse) == 1",
+                ],
+                goal="g * ((1 - nmse) * s) == s",
+                domain="real",
+                title="PhaseAttn Engine v6.0 MMSE Key Temperature Equalization Law (g = 1/(1 - NMSE_K) exactly cures archive dot-product attenuation against the FP16 Working-Memory Frontier)",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:

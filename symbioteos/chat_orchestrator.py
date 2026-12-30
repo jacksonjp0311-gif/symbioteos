@@ -1685,7 +1685,7 @@ class ChatOrchestratorMixin:
                 f"Organ45_Reflexion=(heals_total={int(getattr(self, 'self_heals_total', 0))}) | "
                 f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
                 f"TACR={tacr.get('verdict', 'ROUTE_OPEN_CHAT')}[{tacr.get('p_route_low', 0.0):.2f},{tacr.get('p_route_high', 0.0):.2f}] | "
-                f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c 32768) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
+                f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c {getattr(self.qwen4, 'ctx_size', 32768)}, KV={getattr(self.qwen4, 'kv_k', 'f16')}/{getattr(self.qwen4, 'kv_v', 'f16')}) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
                 f"open_chat_p={log_odds.get('qwen_open_p', sense['qwen55b']['open_chat_p']):.4f} coverage={sense['qwen55b']['organ_coverage']} "
                 f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={near_disp}, slot_bias={slot_bias:+.4f}) "
                 f"WireGuard={wire_probe.get('provenance', 'CALM')} wire_hijack={wire_hijack} | "

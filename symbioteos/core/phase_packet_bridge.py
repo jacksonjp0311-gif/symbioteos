@@ -27,12 +27,16 @@ import json
 import os
 import struct
 import time
+import zlib
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 PACKET_MAGIC = b"PHPKT001"
+PACKET_MAGIC_V5 = b"PHPKT535"
+CIDX_MAGIC_U32 = 0x43494458
+DELTANET_S_BYTES = 32 * 128 * 128 * 4  # 2,097,152 B per F32 DeltaNet layer cell
 MAX_HEADER_BYTES = 8 * 1024 * 1024
 
 _DTYPE_BYTES: dict[str, int] = {
@@ -199,6 +203,215 @@ def pack_numpy_phase_packet(
     }
 
 
+def _quant_q8_block32(f32_bytes: bytes) -> bytes:
+    arr = np.frombuffer(f32_bytes, dtype=np.float32).reshape(-1, 32)
+    scales = (np.max(np.abs(arr), axis=-1, keepdims=True) / 127.0).astype(np.float16)
+    sc_f32 = scales.astype(np.float32)
+    safe = np.where(sc_f32 > 1e-12, sc_f32, 1.0)
+    q = np.clip(np.round(arr / safe), -127, 127).astype(np.int8)
+    return scales.tobytes() + q.tobytes()
+
+
+def _dequant_q8_block32(qbytes: bytes, n_floats: int) -> bytes:
+    n_blk = n_floats // 32
+    sc_bytes = n_blk * 2
+    scales = np.frombuffer(qbytes[:sc_bytes], dtype=np.float16).astype(np.float32).reshape(n_blk, 1)
+    q = np.frombuffer(qbytes[sc_bytes : sc_bytes + n_floats], dtype=np.int8).astype(np.float32).reshape(n_blk, 32)
+    return (q * scales).astype(np.float32).tobytes()
+
+
+def find_deltanet_s_blocks(raw: bytes, *, block_bytes: int = DELTANET_S_BYTES) -> list[int]:
+    """Locate exact (type=0 [F32], s_size_row=block_bytes) DeltaNet s_l tensor blocks in a hybrid slot."""
+    pat = struct.pack("<iQ", 0, int(block_bytes))
+    cidx_pos = raw.rfind(struct.pack("<I", CIDX_MAGIC_U32))
+    limit = cidx_pos if cidx_pos > 0 else len(raw)
+    blocks: list[int] = []
+    pos = 0
+    while True:
+        idx = raw.find(pat, pos, limit)
+        if idx < 0:
+            break
+        data_off = idx + 12
+        next_idx = raw.find(pat, data_off, limit)
+        span = (next_idx if next_idx > 0 else limit) - data_off
+        n_cells = span // int(block_bytes)
+        if 1 <= n_cells <= 4:
+            for c in range(n_cells):
+                off = data_off + c * int(block_bytes)
+                arr = np.frombuffer(raw[off : off + int(block_bytes)], dtype=np.float32)
+                if np.isfinite(arr).all():
+                    blocks.append(off)
+            pos = data_off + n_cells * int(block_bytes)
+        else:
+            pos = idx + 4
+    return blocks
+
+
+def pack_phase_packet_v5_bytes(
+    raw_slot_bytes: bytes,
+    path: str | Path,
+    *,
+    meta: dict[str, Any] | None = None,
+    dn_mode: str = "q8_0",
+    block_bytes: int = DELTANET_S_BYTES,
+) -> dict[str, Any]:
+    """
+    Pack a native PhaseQwen4 Engine v6.0 `.phasepkt` v5 (`PHPKT535`) crystal
+    with Compact QSA `CIDX` + `Q8_0`/`FP16` Gated DeltaNet compression and SHA-256
+    integrity lock (strictly pure CPU, 0.0 MB GPU VRAM, zero pickle).
+    """
+    t0 = time.perf_counter()
+    out_path = Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    raw = bytes(raw_slot_bytes)
+    mode = str(dn_mode or "q8_0").strip().lower()
+    if mode not in ("q8_0", "fp16", "raw"):
+        mode = "q8_0"
+
+    blocks = find_deltanet_s_blocks(raw, block_bytes=int(block_bytes))
+    base_parts: list[bytes] = []
+    dn_parts: list[bytes] = []
+    cursor = 0
+    for off in blocks:
+        base_parts.append(raw[cursor:off])
+        blk = raw[off : off + int(block_bytes)]
+        if mode == "q8_0":
+            dn_parts.append(_quant_q8_block32(blk))
+        elif mode == "fp16":
+            dn_parts.append(np.frombuffer(blk, dtype=np.float32).astype(np.float16).tobytes())
+        else:
+            dn_parts.append(blk)
+        cursor = off + int(block_bytes)
+    base_parts.append(raw[cursor:])
+
+    base_comp = zlib.compress(b"".join(base_parts), level=3)
+    dn_comp = zlib.compress(b"".join(dn_parts), level=3)
+    full_meta = {
+        **(meta or {}),
+        "format": "phasepkt.v5",
+        "dn_mode": mode,
+        "raw_len": len(raw),
+        "cidx_present": bool(raw.rfind(struct.pack("<I", CIDX_MAGIC_U32)) >= 0),
+        "dn_block_offsets": blocks,
+        "dn_block_bytes": int(block_bytes),
+        "dn_encoded_item_bytes": len(dn_parts[0]) if dn_parts else 0,
+    }
+    meta_bytes = json.dumps(full_meta, sort_keys=True).encode("utf-8")
+    digest = hashlib.sha256(meta_bytes + base_comp + dn_comp).digest()
+
+    with open(out_path, "wb") as f:
+        f.write(PACKET_MAGIC_V5)
+        f.write(struct.pack("<III", len(meta_bytes), len(base_comp), len(dn_comp)))
+        f.write(digest)
+        f.write(meta_bytes)
+        f.write(base_comp)
+        f.write(dn_comp)
+
+    file_bytes = int(out_path.stat().st_size)
+    return {
+        "ok": True,
+        "format": "phasepkt.v5",
+        "magic": PACKET_MAGIC_V5.decode("ascii"),
+        "path": str(out_path),
+        "filename": out_path.name,
+        "dn_mode": mode,
+        "cidx_present": bool(full_meta["cidx_present"]),
+        "n_deltanet_blocks": len(blocks),
+        "raw_slot_bytes": len(raw),
+        "file_bytes": file_bytes,
+        "wire_compression_ratio": round(len(raw) / max(1, file_bytes), 3),
+        "payload_sha256": digest.hex(),
+        "payload_sha16": digest.hex()[:16],
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        "gpu_vram_mb": 0.0,
+    }
+
+
+def _inspect_phase_packet_v5(p: Path, raw: bytes, *, verify_sha256: bool = True, reconstruct: bool = False) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    if len(raw) < 52:
+        return {"ok": False, "error": "truncated_v5_header", "magic": "PHPKT535", "filename": p.name, "gpu_vram_mb": 0.0}
+    mlen, blen, dlen = struct.unpack_from("<III", raw, 8)
+    if mlen <= 0 or mlen > MAX_HEADER_BYTES or (52 + mlen + blen + dlen) != len(raw):
+        return {"ok": False, "error": "invalid_or_truncated_v5_bounds", "magic": "PHPKT535", "filename": p.name, "gpu_vram_mb": 0.0}
+    expected = raw[20:52]
+    meta_bytes = raw[52 : 52 + mlen]
+    base_comp = raw[52 + mlen : 52 + mlen + blen]
+    dn_comp = raw[52 + mlen + blen : 52 + mlen + blen + dlen]
+    actual = hashlib.sha256(meta_bytes + base_comp + dn_comp).digest()
+    sha_ok = bool(actual == expected)
+    try:
+        meta = json.loads(meta_bytes.decode("utf-8"))
+    except Exception as exc:
+        return {"ok": False, "error": f"malformed_v5_meta_json:{type(exc).__name__}", "magic": "PHPKT535", "filename": p.name, "gpu_vram_mb": 0.0}
+
+    offsets = meta.get("dn_block_offsets") if isinstance(meta.get("dn_block_offsets"), list) else []
+    raw_len = int(meta.get("raw_len") or 0)
+    blk_sz = int(meta.get("dn_block_bytes") or DELTANET_S_BYTES)
+    enc_sz = int(meta.get("dn_encoded_item_bytes") or 0)
+    dn_mode = str(meta.get("dn_mode") or "q8_0")
+    bounds_ok = bool(raw_len >= 0 and blk_sz > 0 and all(isinstance(o, int) and 0 <= o <= raw_len for o in offsets))
+    valid = bool(bounds_ok and (sha_ok or not verify_sha256))
+
+    reconstructed_bytes: bytes | None = None
+    if valid and reconstruct:
+        base_raw = zlib.decompress(base_comp)
+        dn_raw = zlib.decompress(dn_comp)
+        n_floats = blk_sz // 4
+        out_buf = bytearray()
+        bcur = 0
+        raw_cursor = 0
+        for i, off in enumerate(offsets):
+            seg_len = off - raw_cursor
+            out_buf.extend(base_raw[bcur : bcur + seg_len])
+            bcur += seg_len
+            item = dn_raw[i * enc_sz : (i + 1) * enc_sz]
+            if dn_mode == "q8_0":
+                out_buf.extend(_dequant_q8_block32(item, n_floats))
+            elif dn_mode == "fp16":
+                out_buf.extend(np.frombuffer(item, dtype=np.float16).astype(np.float32).tobytes())
+            else:
+                out_buf.extend(item)
+            raw_cursor = off + blk_sz
+        out_buf.extend(base_raw[bcur:])
+        if len(out_buf) != raw_len:
+            valid = False
+            bounds_ok = False
+        else:
+            reconstructed_bytes = bytes(out_buf)
+
+    out: dict[str, Any] = {
+        "ok": valid,
+        "format": "phasepkt.v5",
+        "magic": PACKET_MAGIC_V5.decode("ascii"),
+        "filename": p.name,
+        "file_bytes": len(raw),
+        "raw_slot_bytes": raw_len,
+        "base_comp_bytes": blen,
+        "dn_comp_bytes": dlen,
+        "dn_mode": dn_mode,
+        "cidx_present": bool(meta.get("cidx_present", True)),
+        "n_deltanet_blocks": len(offsets),
+        "num_layers": int(meta.get("num_layers") or 40),
+        "seq_len": int(meta.get("n_tokens") or meta.get("seq_len") or 0),
+        "metadata": meta,
+        "claimed_sha256": expected.hex(),
+        "actual_sha256": actual.hex(),
+        "payload_sha16": actual.hex()[:16],
+        "sha256_verified": sha_ok,
+        "bounds_verified": bounds_ok,
+        "tamper_detected": bool(verify_sha256 and (not sha_ok)),
+        "wire_compression_ratio": round(raw_len / max(1, len(raw)), 3) if raw_len > 0 else None,
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        "gpu_vram_mb": 0.0,
+    }
+    if not valid:
+        out["error"] = "sha256_mismatch_tamper_detected" if (verify_sha256 and not sha_ok) else "v5_manifest_bounds_invalid"
+    if reconstruct and valid and reconstructed_bytes is not None:
+        out["reconstructed_bytes"] = reconstructed_bytes
+    return out
+
+
 def inspect_phase_packet(
     path: str | Path,
     *,
@@ -206,8 +419,9 @@ def inspect_phase_packet(
     load_tensors: bool = False,
 ) -> dict[str, Any]:
     """
-    Safely inspect and cryptographically verify a `PHPKT001` `.phasepkt` binary
-    file strictly on CPU (0.0 MB GPU VRAM, zero pickle, bounds-checked manifest).
+    Safely inspect and cryptographically verify either a `PHPKT001` (v1) or
+    Engine v6.0 `PHPKT535` (v5 Compact QSA CIDX + Q8_0 DeltaNet) `.phasepkt`
+    binary file strictly on CPU (0.0 MB GPU VRAM, zero pickle, bounds-checked).
     """
     t0 = time.perf_counter()
     p = Path(path)
@@ -215,11 +429,13 @@ def inspect_phase_packet(
         return {"ok": False, "error": "file_not_found", "filename": p.name, "gpu_vram_mb": 0.0}
 
     raw = p.read_bytes()
+    if len(raw) >= 8 and raw[:8] == PACKET_MAGIC_V5:
+        return _inspect_phase_packet_v5(p, raw, verify_sha256=verify_sha256, reconstruct=load_tensors)
     if len(raw) < 12 or raw[:8] != PACKET_MAGIC:
         return {
             "ok": False,
             "error": "invalid_magic_header",
-            "expected_magic": PACKET_MAGIC.decode("ascii"),
+            "expected_magic": f"{PACKET_MAGIC.decode('ascii')}|{PACKET_MAGIC_V5.decode('ascii')}",
             "filename": p.name,
             "gpu_vram_mb": 0.0,
         }

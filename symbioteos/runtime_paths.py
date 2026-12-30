@@ -10,10 +10,107 @@ _SCRATCH = _HOME / ".gemini" / "antigravity" / "scratch"
 SYMB_DIR = Path(os.environ.get("SYMBIOTE_DATA_DIR", str(_SCRATCH / "symbiote-ai-v1")))
 
 
+def _discover_phase_attn_server(env: dict[str, str] | None = None) -> Path | None:
+    """Discover local PhaseAttn Engine v6.0 Vulkan llama-server binary (graceful None if absent)."""
+    src = os.environ if env is None else env
+    raw_env = str(src.get("SYMBIOTE_PHASE_LLAMA_SERVER", "")).strip()
+    if raw_env:
+        if raw_env.lower() in ("none", "off", "0", "false"):
+            return None
+        p_env = Path(raw_env)
+        return p_env if p_env.is_file() else None
+    candidates = [
+        _SCRATCH / "phase-attn-llamacpp" / "build" / "bin" / "llama-server.exe",
+        _SCRATCH / "phase-attn-llamacpp" / "build" / "bin" / "Release" / "llama-server.exe",
+        _SCRATCH / "phase-attn-llamacpp" / "build" / "bin" / "llama-server",
+        _HOME / "models" / "PhaseQwen4-35B-A3B" / "bin" / "llama-server.exe",
+        _HOME / "models" / "PhaseQwen4-35B-A3B" / "bin" / "llama-server",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _discover_phase_qwen4_gguf(env: dict[str, str] | None = None) -> Path | None:
+    """Discover local PhaseQwen4-35B-A3B Engine v6.0 GGUF shard 1 (graceful None if absent)."""
+    src = os.environ if env is None else env
+    raw_env = str(src.get("SYMBIOTE_PHASE_QWEN4_GGUF", "")).strip()
+    if raw_env:
+        if raw_env.lower() in ("none", "off", "0", "false"):
+            return None
+        p_env = Path(raw_env)
+        return p_env if p_env.is_file() else None
+    candidates = [
+        _SCRATCH / "phase-qwen4" / "hf_repo" / "gguf" / "PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+        _HOME / "models" / "PhaseQwen4-35B-A3B" / "gguf" / "PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+        _SCRATCH / "models" / "PhaseQwen4-35B-A3B" / "PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _discover_phase_qwen4_vmean(env: dict[str, str] | None = None, model_gguf: Path | str | None = None) -> Path | None:
+    """Discover local PhaseQwen4 zero-leak Value mean calibration file (graceful None if absent)."""
+    src = os.environ if env is None else env
+    for key in ("PHASEATTN_V_MEAN_FILE", "SYMBIOTE_PHASE_VMEAN"):
+        raw_env = str(src.get(key, "")).strip()
+        if raw_env:
+            if raw_env.lower() in ("none", "off", "0", "false"):
+                return None
+            p_env = Path(raw_env)
+            return p_env if p_env.is_file() else None
+    candidates: list[Path] = []
+    if model_gguf is not None:
+        try:
+            candidates.append(Path(model_gguf).resolve().parent / "phase_qwen4_vmean_noleak.bin")
+        except Exception:
+            pass
+    candidates.extend([
+        _SCRATCH / "phase-qwen4" / "hf_repo" / "gguf" / "phase_qwen4_vmean_noleak.bin",
+        _HOME / "models" / "PhaseQwen4-35B-A3B" / "gguf" / "phase_qwen4_vmean_noleak.bin",
+    ])
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _discover_phase_qwen4_swarm_lora(env: dict[str, str] | None = None) -> Path | None:
+    """Discover local KV-Invariant Q/O swarm specialist LoRA GGUF (graceful None if absent)."""
+    src = os.environ if env is None else env
+    raw_env = str(src.get("SYMBIOTE_SWARM_LORA_GGUF", "")).strip()
+    if raw_env:
+        if raw_env.lower() in ("none", "off", "0", "false"):
+            return None
+        p_env = Path(raw_env)
+        return p_env if p_env.is_file() else None
+    candidates = [
+        _SCRATCH / "phase-qwen4" / "hf_repo" / "adapters" / "PhaseQwen4-35B-QO-Swarm-Specialist.gguf",
+        _HOME / "models" / "PhaseQwen4-35B-A3B" / "adapters" / "PhaseQwen4-35B-QO-Swarm-Specialist.gguf",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+PHASE_ATTN_SRV_EXE: Path | None = _discover_phase_attn_server()
+PHASE_QWEN4_GGUF: Path | None = _discover_phase_qwen4_gguf()
+PHASE_QWEN4_VMEAN: Path | None = _discover_phase_qwen4_vmean(model_gguf=PHASE_QWEN4_GGUF)
+PHASE_QWEN4_SWARM_LORA: Path | None = _discover_phase_qwen4_swarm_lora()
+PHASE_QWEN4_ENGINE_V6_READY: bool = bool(PHASE_ATTN_SRV_EXE is not None and PHASE_QWEN4_GGUF is not None)
+
+
 def _discover_llama_server() -> str:
     env_bin = os.environ.get("SYMBIOTE_LLAMA_SERVER", "").strip()
     if env_bin:
         return env_bin
+    prof = os.environ.get("SYMBIOTE_MODEL_PROFILE", "auto").strip().lower()
+    if prof != "stock" and PHASE_QWEN4_ENGINE_V6_READY and PHASE_ATTN_SRV_EXE is not None:
+        return str(PHASE_ATTN_SRV_EXE)
     cands = [p for p in _HOME.glob("*/runtime/llama*/llama-server.exe") if p.is_file()]
     if cands:
         # Prefer Qwen4-capable builds first, then newest build folder name
@@ -35,8 +132,16 @@ _BASE_QWEN4_GGUF = Path(
         str(_SCRATCH / "qwen4-cortex-v1" / "work" / "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"),
     )
 )
-QWEN4_GGUF = _CORTEX_V2_GGUF if _CORTEX_V2_GGUF.exists() else _BASE_QWEN4_GGUF
-QWEN4_HOST_LABEL = "Qwen4-35B-A3B-CORTEX-v2" if QWEN4_GGUF == _CORTEX_V2_GGUF else "Qwen4-35B-A3B"
+_REQ_PROFILE = os.environ.get("SYMBIOTE_MODEL_PROFILE", "auto").strip().lower()
+if _REQ_PROFILE != "stock" and PHASE_QWEN4_ENGINE_V6_READY and PHASE_QWEN4_GGUF is not None:
+    QWEN4_GGUF = PHASE_QWEN4_GGUF
+    QWEN4_HOST_LABEL = "PhaseQwen4-35B-A3B (Engine v6.0)"
+elif _CORTEX_V2_GGUF.exists():
+    QWEN4_GGUF = _CORTEX_V2_GGUF
+    QWEN4_HOST_LABEL = "Qwen4-35B-A3B-CORTEX-v2"
+else:
+    QWEN4_GGUF = _BASE_QWEN4_GGUF
+    QWEN4_HOST_LABEL = "Qwen4-35B-A3B"
 QWEN4_PORT = 18790
 
 

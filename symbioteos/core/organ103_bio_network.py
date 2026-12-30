@@ -1261,6 +1261,13 @@ class Organ103BioAutonomicNetwork:
             ):
                 cytokines.append("ALGEBRAIC_GAUGE_FOLD_CHECK")
             if (
+                explicit_cy == "MMSE_KEY_TEMP_EQ_CHECK"
+                or bool(r117_d.get("engine_v6_mmse_key_gains"))
+                or "v6_flagship=" in blob
+                or "mmse" in blob
+            ):
+                cytokines.append("MMSE_KEY_TEMP_EQ_CHECK")
+            if (
                 explicit_cy in ("KV_INVARIANCE_CHECK", "KV_INVARIANCE_VIOLATION")
                 or bool(r117_d.get("kv_invariance_checked"))
                 or bool(r117_d.get("kv_invariance_violated"))
@@ -1529,6 +1536,14 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "cauchy_schwarz_waterfill_invariance"}),
                 "Certify Cauchy-Schwarz QK/QSA spectral water-filling invariance via Z3 SMT.",
                 action_tag="cauchy_schwarz_waterfill_invariance",
+            )
+        if "MMSE_KEY_TEMP_EQ_CHECK" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "MMSE_KEY_TEMP_EQ_CHECK",
+                json.dumps({"action": "prove_physics_domain", "preset": "mmse_key_temperature_equalization"}),
+                "Certify Engine v6.0 MMSE Key Temperature Equalization law (g = 1/(1 - NMSE_K)) via Z3 SMT.",
+                action_tag="mmse_key_temperature_equalization",
             )
         if "KV_INVARIANCE_CHECK" in cytokines or "KV_INVARIANCE_VIOLATION" in cytokines:
             cy_kv = "KV_INVARIANCE_VIOLATION" if "KV_INVARIANCE_VIOLATION" in cytokines else "KV_INVARIANCE_CHECK"

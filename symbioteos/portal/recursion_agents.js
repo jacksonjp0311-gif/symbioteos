@@ -291,13 +291,29 @@
       const h = st.hippocampus || {};
       const rt = h.runtime || {};
       const crystals = Array.isArray(h.crystals) ? h.crystals : [];
-      const ctxLabel = Number(rt.max_ctx_supported || 65536) >= 1000000 ? '1M (1,048,576) READY' : '32K Stock (Opt-In 1M Ready)';
+      const curCtx = Number(rt.ctx_size || 32768);
+      const curCtxK = curCtx >= 1000000 ? '1M' : `${Math.round(curCtx / 1024)}K`;
+      const ctxLabel = Number(rt.max_ctx_supported || 65536) >= 1000000
+        ? `${curCtxK} LIVE · 1M (1,048,576) READY`
+        : `${curCtxK} Stock (Opt-In 1M Ready)`;
+      const v6Badge = rt.engine_v6_active
+        ? ` · Engine v6.0: <strong style="color:#6ee7b7">CompactIdx ${esc(rt.idx_type || 'q8_0')}</strong>` +
+          ` · Frontier: <code>W=${Number(rt.frontier_window || 512)}</code>` +
+          (rt.waterfill_preset ? ` · Waterfill: <code>${esc(rt.waterfill_preset)}</code>` : '') +
+          ` · MMSE Temp Eq: <strong style="color:#6ee7b7">${rt.mmse_key_temp_eq ? 'ON' : 'OFF'}</strong>` +
+          (rt.vmean_active ? ` · <code>+mu_V</code>` : '') +
+          (rt.low_vram_ssd ? ` · <strong style="color:#fbbf24">Low-VRAM SSD mmap</strong>` : '')
+        : '';
+      const magics = Array.isArray(rt.packet_magics) && rt.packet_magics.length ? rt.packet_magics.join(' + ') : 'PHPKT001 + PHPKT535';
       body.innerHTML =
         `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">` +
-          `<div style="font-family:var(--mono);font-size:11px;color:#94a3b8">` +
+          `<div style="font-family:var(--mono);font-size:11px;color:#94a3b8;line-height:1.55">` +
+            `Model: <strong style="color:#e2e8f0">${esc(rt.model_label || 'Qwen4-35B-A3B')}</strong> · ` +
             `Profile: <strong style="color:#6ee7b7">${esc(rt.model_profile || 'stock')}</strong> · ` +
             `KV: <code>${esc(rt.kv_k || 'f16')}/${esc(rt.kv_v || 'f16')}</code> · ` +
-            `Horizon: <strong style="color:#7dd3fc">${ctxLabel}</strong> · Magic: <code>PHPKT001</code> · 0.0 MB Extra VRAM` +
+            `Horizon: <strong style="color:#7dd3fc">${ctxLabel}</strong>` +
+            v6Badge +
+            ` · Codecs: <code>${esc(magics)}</code> · 0.0 MB Extra VRAM` +
           `</div>` +
           `<button type="button" class="rec-btn-approve" id="btnSnapCrystal">Seal PHPKT001 Crystal</button>` +
         `</div>` +
@@ -305,12 +321,12 @@
           ? `<div class="rec-steps-list">` +
               crystals.map((c) =>
                 `<div class="rec-step-row ${c.ok ? 'done' : 'backtracked'}">` +
-                  `<div class="rec-step-left"><span class="rec-agent-pill">${c.ok ? 'VERIFIED' : 'TAMPERED'}</span><span class="rec-step-txt">${esc(c.filename || 'crystal.phasepkt')} (${Number(c.num_layers || 0)}L · ${Number(c.seq_len || 0)} tok)</span></div>` +
+                  `<div class="rec-step-left"><span class="rec-agent-pill">${c.ok ? esc(c.magic || 'VERIFIED') : 'TAMPERED'}</span><span class="rec-step-txt">${esc(c.filename || 'crystal.phasepkt')} (${Number(c.num_layers || 0)}L · ${Number(c.seq_len || 0)} tok${c.dn_mode ? ' · DN:' + esc(c.dn_mode) : ''})</span></div>` +
                   `<div class="rec-step-badges"><span class="rec-depth-pill">${Math.round(Number(c.file_bytes || 0) / 1024)} KB</span><span class="rec-depth-pill">SHA:${esc(c.payload_sha16 || '')}</span></div>` +
                 `</div>`
               ).join('') +
             `</div>`
-          : '<div class="empty-note">No local .phasepkt crystals sealed yet. Click "Seal PHPKT001 Crystal" to pack a zero-pickle SHA-256 memory crystal, or drop PhaseQwen4 .phasepkt packets into SymbioteOS/crystals.</div>');
+          : '<div class="empty-note">No local .phasepkt crystals sealed yet. Click "Seal PHPKT001 Crystal" to pack a zero-pickle SHA-256 memory crystal, or drop PhaseQwen4 PHPKT001/PHPKT535 packets into SymbioteOS/crystals.</div>');
       const sbtn = document.getElementById('btnSnapCrystal');
       if (sbtn) {
         sbtn.onclick = async () => {

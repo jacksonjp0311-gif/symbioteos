@@ -162,11 +162,21 @@ pytest -q
 ```bash
 pip install -e ".[runtime]"
 
-# Exclusive GPU Qwen4-35B-A3B (-t 8 -ub 256 zero-freeze WDDM) + CPU Mamba-370M + XDNA 2 NPU
+# Auto-detects PhaseQwen4-35B-A3B Engine v6.0 if installed, or falls back cleanly to stock Qwen4-35B-A3B F16
 python -m symbioteos serve --port 8789
 
-# Optional k=4 Turbo mode (+9.5% decode tok/s)
-python -m symbioteos serve --port 8789 --turbo-k4
+# Explicit PhaseQwen4-35B-A3B Engine v6.0 Profiles (https://huggingface.co/unifiedenergy11/PhaseQwen4-35B-A3B)
+#   Flagship (2.59 GiB @ 1M: phase_q2/phase_e8 + Compact QSA q8_0 + Frontier W=512 + Layer-35 Waterfill + MMSE Eq)
+SYMBIOTE_MODEL_PROFILE=phase_qwen4 SYMBIOTE_CTX_SIZE=131072 python -m symbioteos serve --port 8789
+
+#   Extreme 1.125b (1.61 GiB @ 1M: phase_e8/phase_e8 + Compact QSA q4_0 + Frontier W=1024 + MMSE Eq)
+SYMBIOTE_MODEL_PROFILE=phase_qwen4_extreme SYMBIOTE_CTX_SIZE=1048576 python -m symbioteos serve --port 8789
+
+#   Low-VRAM / NVMe SSD (8-16 GB GPU laptops: mmap + MoE expert CPU offload + Engine v6.0 KV compression)
+SYMBIOTE_MODEL_PROFILE=low_vram_ssd python -m symbioteos serve --port 8789
+
+#   Force Stock Qwen4 F16 (32K) anytime
+SYMBIOTE_MODEL_PROFILE=stock python -m symbioteos serve --port 8789
 ```
 
 ---

@@ -24,6 +24,11 @@ from symbioteos.local_security import (
     silent_subprocess_kwargs,
 )
 from symbioteos.runtime_paths import (
+    PHASE_ATTN_SRV_EXE,
+    PHASE_QWEN4_ENGINE_V6_READY,
+    PHASE_QWEN4_GGUF,
+    PHASE_QWEN4_SWARM_LORA,
+    PHASE_QWEN4_VMEAN,
     QWEN4_DFLASH2_GGUF,
     QWEN4_GGUF,
     QWEN4_HOST_LABEL,
@@ -31,12 +36,15 @@ from symbioteos.runtime_paths import (
     QWEN4_SRV_EXE,
     _discover_dflash2_draft_gguf,
     _discover_llama_server,
+    _discover_phase_qwen4_vmean,
 )
 
 _SLOT_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 _VALID_LOAD_MODES = frozenset({"none", "auto", "mmap", "mlock", "mmap+mlock", "dio"})
 _PHASEATTN_KV_TYPES = frozenset({"phase_q3", "phase_q2", "phase_e8"})
 _VALID_KV_TYPES = frozenset({"f16", "q8_0", "q4_0", "bf16"}) | _PHASEATTN_KV_TYPES
+_PHASE_PROFILES = frozenset({"phase_qwen4", "phaseqwen4", "phase_qwen4_extreme", "phaseqwen4_extreme", "low_vram_ssd"})
+_VALID_IDX_TYPES = frozenset({"f16", "q8_0", "q4_0"})
 _NGRAM_SPEC_TYPES = frozenset({"ngram-simple", "ngram-cache", "ngram-mod", "ngram-map-k", "ngram-map-k4v"})
 
 
@@ -77,17 +85,47 @@ def resolve_kv_cache_type(env: dict[str, str] | None = None) -> str:
     return cand if cand in _VALID_KV_TYPES else "f16"
 
 
-def resolve_kv_cache_types_pair(env: dict[str, str] | None = None) -> tuple[str, str, bool]:
+def resolve_effective_model_profile(env: dict[str, str] | None = None) -> str:
     """
-    Resolve asymmetric Key/Value KV cache types (v99.0 opt-in PhaseAttn / PhaseQwen4 Vulkan bridge).
-    Defaults to ('f16', 'f16', False) for 100% stock upstream llama-server compatibility;
-    supports SYMBIOTE_MODEL_PROFILE=phase_qwen4 (defaults to phase_q2/phase_e8) and
-    explicit SYMBIOTE_KV_K / SYMBIOTE_KV_V overrides.
+    Resolve active model runtime profile:
+      - Explicit env dict (e.g. unit tests with env={}): defaults to 'stock' unless
+        SYMBIOTE_MODEL_PROFILE is explicitly provided (or SYMBIOTE_LOW_VRAM_SSD=1).
+      - Live runtime (env is None): defaults to 'auto', which activates 'phase_qwen4'
+        (PhaseQwen4-35B-A3B Engine v6.0) when local Engine v6.0 artifacts are present
+        and falls back cleanly to 'stock' for public MIT installations without PhaseQwen4.
     """
     src = os.environ if env is None else env
-    profile = str(src.get("SYMBIOTE_MODEL_PROFILE", "stock")).strip().lower()
-    if profile in ("phase_qwen4", "phaseqwen4") and not any(k in src for k in ("SYMBIOTE_KV_K", "SYMBIOTE_KV_V", "SYMBIOTE_KV_TYPE")):
-        return "phase_q2", "phase_e8", True
+    raw_default = "auto" if env is None else "stock"
+    raw = str(src.get("SYMBIOTE_MODEL_PROFILE", raw_default)).strip().lower() or raw_default
+    if str(src.get("SYMBIOTE_LOW_VRAM_SSD", "0")).strip() == "1" and raw in ("stock", "auto"):
+        return "low_vram_ssd"
+    if raw == "auto":
+        return "phase_qwen4" if PHASE_QWEN4_ENGINE_V6_READY else "stock"
+    if raw == "phaseqwen4":
+        return "phase_qwen4"
+    if raw == "phaseqwen4_extreme":
+        return "phase_qwen4_extreme"
+    if raw in ("stock", "phase_qwen4", "phase_qwen4_extreme", "low_vram_ssd"):
+        return raw
+    return "stock"
+
+
+def resolve_kv_cache_types_pair(env: dict[str, str] | None = None) -> tuple[str, str, bool]:
+    """
+    Resolve asymmetric Key/Value KV cache types (PhaseQwen4-35B-A3B Engine v6.0 Vulkan bridge).
+    Defaults to ('f16', 'f16', False) for stock upstream llama-server compatibility;
+    activates ('phase_q2', 'phase_e8', True) for 'phase_qwen4' / 'low_vram_ssd' and
+    ('phase_e8', 'phase_e8', True) for 'phase_qwen4_extreme', while honoring explicit
+    SYMBIOTE_KV_K / SYMBIOTE_KV_V / SYMBIOTE_KV_TYPE overrides.
+    """
+    src = os.environ if env is None else env
+    profile = resolve_effective_model_profile(env)
+    explicit_kv = any(k in src for k in ("SYMBIOTE_KV_K", "SYMBIOTE_KV_V", "SYMBIOTE_KV_TYPE"))
+    if not explicit_kv:
+        if profile in ("phase_qwen4", "low_vram_ssd"):
+            return "phase_q2", "phase_e8", True
+        if profile == "phase_qwen4_extreme":
+            return "phase_e8", "phase_e8", True
     base = resolve_kv_cache_type(src)
     k_raw = str(src.get("SYMBIOTE_KV_K", base)).strip().lower()
     v_raw = str(src.get("SYMBIOTE_KV_V", base)).strip().lower()
@@ -95,6 +133,93 @@ def resolve_kv_cache_types_pair(env: dict[str, str] | None = None) -> tuple[str,
     kv_v = v_raw if v_raw in _VALID_KV_TYPES else base
     is_phaseattn = bool(kv_k in _PHASEATTN_KV_TYPES or kv_v in _PHASEATTN_KV_TYPES)
     return kv_k, kv_v, is_phaseattn
+
+
+def resolve_phaseattn_v6_env(
+    profile: str,
+    *,
+    kv_k: str,
+    kv_v: str,
+    phaseattn_kv_active: bool,
+    model_gguf: Path | str | None = None,
+    env: dict[str, str] | None = None,
+) -> tuple[dict[str, str], dict[str, Any]]:
+    """
+    Build verified PhaseAttn Engine v6.0 child environment variables for llama-server:
+      - PHASEATTN_COMPACT_IDX=1 + PHASEATTN_IDX_TYPE=q8_0|q4_0 (8x lossless Compact QSA Indexer)
+      - PHASEATTN_FRONTIER=512|1024 (Biphasic FP16 Working-Memory Frontier + Split-KV LSE Merge)
+      - PHASEATTN_WATERFILL=qwen4_l35 (Layer-35 Synthesis-Bus water-filling for Flagship 2.594 GiB/1M)
+      - PHASEATTN_V_MEAN_FILE=<path> (zero-leak PHVM Value-centering vector when present on disk)
+      - Automatic MMSE Key Temperature Equalization (1.0172x q3, 1.0630x q2, 1.4704x e8)
+    Returns empty env dict for stock F16 profile so upstream llama-server stays 100% untouched.
+    """
+    src = os.environ if env is None else env
+    if not phaseattn_kv_active and profile not in _PHASE_PROFILES:
+        return {}, {
+            "engine_v6_active": False,
+            "compact_idx_active": False,
+            "idx_type": "f16",
+            "frontier_window": 0,
+            "waterfill_preset": "",
+            "vmean_active": False,
+            "vmean_name": "",
+            "mmse_key_temp_eq": False,
+            "arch_k_gain_override": "",
+        }
+
+    is_extreme = profile == "phase_qwen4_extreme"
+    is_low_vram = profile == "low_vram_ssd"
+    compact_raw = str(src.get("PHASEATTN_COMPACT_IDX", src.get("SYMBIOTE_COMPACT_IDX", "1"))).strip()
+    compact_active = compact_raw not in ("0", "false", "off", "no")
+    default_idx = "q4_0" if (is_extreme or is_low_vram) else "q8_0"
+    idx_raw = str(src.get("PHASEATTN_IDX_TYPE", src.get("SYMBIOTE_IDX_TYPE", default_idx))).strip().lower()
+    idx_type = idx_raw if idx_raw in _VALID_IDX_TYPES else default_idx
+
+    default_front = 1024 if is_extreme else 512
+    front_raw = str(src.get("PHASEATTN_FRONTIER", src.get("SYMBIOTE_FRONTIER", str(default_front)))).strip()
+    try:
+        frontier_w = max(0, int(front_raw))
+    except Exception:
+        frontier_w = default_front
+    if frontier_w > 0 and frontier_w < 256:
+        frontier_w = 256
+    if frontier_w > 0 and (frontier_w % 256) != 0:
+        frontier_w = (frontier_w // 256) * 256
+
+    default_wf = "" if is_extreme else ("qwen4_l35" if kv_k == "phase_q2" else "")
+    wf_raw = str(src.get("PHASEATTN_WATERFILL", src.get("SYMBIOTE_WATERFILL", default_wf))).strip()
+    if wf_raw.lower() in ("none", "off", "0", "false"):
+        wf_raw = ""
+
+    vmean_path = _discover_phase_qwen4_vmean(env=src, model_gguf=model_gguf)
+    if vmean_path is None and env is None and PHASE_QWEN4_VMEAN is not None and PHASE_QWEN4_VMEAN.is_file():
+        vmean_path = PHASE_QWEN4_VMEAN
+
+    gain_raw = str(src.get("PHASEATTN_ARCH_K_GAIN", src.get("SYMBIOTE_ARCH_K_GAIN", ""))).strip()
+    v6_env: dict[str, str] = {}
+    if compact_active:
+        v6_env["PHASEATTN_COMPACT_IDX"] = "1"
+        v6_env["PHASEATTN_IDX_TYPE"] = idx_type
+    if frontier_w > 0:
+        v6_env["PHASEATTN_FRONTIER"] = str(frontier_w)
+    if wf_raw:
+        v6_env["PHASEATTN_WATERFILL"] = wf_raw
+    if vmean_path is not None and vmean_path.is_file():
+        v6_env["PHASEATTN_V_MEAN_FILE"] = str(vmean_path.resolve())
+    if gain_raw:
+        v6_env["PHASEATTN_ARCH_K_GAIN"] = gain_raw
+
+    return v6_env, {
+        "engine_v6_active": True,
+        "compact_idx_active": bool(compact_active),
+        "idx_type": idx_type if compact_active else "f16",
+        "frontier_window": int(frontier_w),
+        "waterfill_preset": wf_raw,
+        "vmean_active": bool(vmean_path is not None and vmean_path.is_file()),
+        "vmean_name": vmean_path.name if (vmean_path is not None and vmean_path.is_file()) else "",
+        "mmse_key_temp_eq": True,
+        "arch_k_gain_override": gain_raw,
+    }
 
 
 def build_llama_server_cmd(
@@ -107,31 +232,45 @@ def build_llama_server_cmd(
     env: dict[str, str] | None = None,
 ) -> tuple[list[str], dict[str, Any]]:
     """
-    Build the exact SymbioteOS v89.0 llama-server launch command with:
-      - F16 KV cache (-ctk f16 -ctv f16), -ub 512, --cache-reuse 256
-      - Sparse indexer cap (--override-kv qwen4exp.attention.indexer.top_k=int:256)
+    Build the exact SymbioteOS v100.0 llama-server launch command with:
+      - Automatic PhaseQwen4-35B-A3B Engine v6.0 support (phase_q2/phase_e8 +
+        Compact QSA Indexer + Biphasic FP16 Frontier + Layer-35 Water-Filling +
+        MMSE Key Temperature Equalization + 128K default / 1M max context) when
+        Engine v6.0 artifacts are installed, with 100% graceful fallback to stock
+        F16 KV (-ctk f16 -ctv f16, 32K) for public MIT installations
+      - Low-VRAM / NVMe SSD streaming profile (SYMBIOTE_MODEL_PROFILE=low_vram_ssd
+        or SYMBIOTE_LOW_VRAM_SSD=1: --load-mode mmap + -ot ".ffn_.*_exps.=CPU")
       - DFlash-2 block-diffusion co-speculative drafting (K* = 3 Zipfian-MoE optimum)
-        when local draft GGUF is present, with graceful fallback if absent
-      - Slot-1 2048-d embedding geometry strictly locked (cos = 1.000000 vs plain k=8)
+      - Slot-1 2048-d embedding geometry strictly locked (Law 26 / Law 29 / Sheaf)
     """
     src = os.environ if env is None else env
-    model_profile = str(src.get("SYMBIOTE_MODEL_PROFILE", "stock")).strip().lower() or "stock"
+    model_profile = resolve_effective_model_profile(env)
+    low_vram_ssd = bool(model_profile == "low_vram_ssd" or str(src.get("SYMBIOTE_LOW_VRAM_SSD", "0")).strip() == "1")
     turbo_k4 = str(src.get("SYMBIOTE_TURBO_K4", "0")).strip() == "1"
-    kv_k, kv_v, phaseattn_kv_active = resolve_kv_cache_types_pair(src)
+    kv_k, kv_v, phaseattn_kv_active = resolve_kv_cache_types_pair(env)
     kv_type = kv_k if kv_k == kv_v else f"{kv_k}/{kv_v}"
     ctx_max = 1048576 if phaseattn_kv_active else 65536
-    ctx_size = max(8192, min(ctx_max, int(src.get("SYMBIOTE_CTX_SIZE", "32768"))))
+    default_ctx = "131072" if (phaseattn_kv_active and model_profile in ("phase_qwen4", "phase_qwen4_extreme")) else "32768"
+    ctx_size = max(8192, min(ctx_max, int(src.get("SYMBIOTE_CTX_SIZE", default_ctx))))
     ubatch_size = max(128, min(2048, int(src.get("SYMBIOTE_UBATCH", "512"))))
     llama_threads = max(4, min(16, int(src.get("SYMBIOTE_LLAMA_THREADS", "8"))))
     cache_reuse = max(0, min(4096, int(src.get("SYMBIOTE_CACHE_REUSE", "256"))))
     indexer_topk = max(0, min(2048, int(src.get("SYMBIOTE_INDEXER_TOPK", "256"))))
-    load_mode = resolve_llama_load_mode(src)
+    load_mode = "mmap" if low_vram_ssd else resolve_llama_load_mode(src)
     cache_dir = slot_cache_dir if slot_cache_dir is not None else default_slot_cache_dir()
     eff_srv = str(src.get("SYMBIOTE_LLAMA_BIN", "")).strip() or str(srv_exe)
     eff_model = str(src.get("SYMBIOTE_MODEL_GGUF", "")).strip() or str(model_gguf)
     lora_raw = str(src.get("SYMBIOTE_LORA_PATH", "")).strip()
     lora_path = Path(lora_raw) if lora_raw else None
     lora_active = bool(lora_path is not None and lora_path.is_file())
+    v6_env, v6_meta = resolve_phaseattn_v6_env(
+        model_profile,
+        kv_k=kv_k,
+        kv_v=kv_v,
+        phaseattn_kv_active=phaseattn_kv_active,
+        model_gguf=eff_model,
+        env=src,
+    )
 
     cmd = [
         eff_srv,
@@ -160,6 +299,8 @@ def build_llama_server_cmd(
         "--reasoning-format", "deepseek",
         "--reasoning-budget", "1024",
     ]
+    if low_vram_ssd:
+        cmd.extend(["-ot", ".ffn_.*_exps.=CPU"])
     if cache_reuse > 0:
         cmd.extend(["--cache-reuse", str(cache_reuse)])
     if indexer_topk > 0:
@@ -196,6 +337,7 @@ def build_llama_server_cmd(
     meta = {
         "model_profile": model_profile,
         "model_gguf_name": Path(eff_model).name,
+        "low_vram_ssd": low_vram_ssd,
         "lora_active": lora_active,
         "lora_name": lora_path.name if lora_active and lora_path is not None else "",
         "max_ctx_supported": ctx_max,
@@ -210,6 +352,9 @@ def build_llama_server_cmd(
         "kv_k": kv_k,
         "kv_v": kv_v,
         "phaseattn_kv_active": phaseattn_kv_active,
+        "engine_v6_env": v6_env,
+        "packet_formats": ["PHPKT001", "PHPKT535"],
+        **v6_meta,
         "dflash2_active": dflash2_active,
         "spec_type": spec_type_effective,
         "spec_n_max": spec_n_max if dflash2_active else 0,
@@ -221,12 +366,20 @@ def build_llama_server_cmd(
     return cmd, meta
 
 
-def build_llama_child_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+def build_llama_child_env(
+    base_env: dict[str, str] | None = None,
+    *,
+    extra_env: dict[str, str] | None = None,
+) -> dict[str, str]:
     """Return child env for native C++ Vulkan llama-server.exe with Python GPU masks cleared."""
     env = dict(os.environ if base_env is None else base_env)
     env.pop("HIP_VISIBLE_DEVICES", None)
     env.pop("CUDA_VISIBLE_DEVICES", None)
     env.pop("ROCR_VISIBLE_DEVICES", None)
+    if extra_env:
+        for k, v in extra_env.items():
+            if v is not None and str(v) != "":
+                env[str(k)] = str(v)
     return env
 
 
@@ -243,9 +396,21 @@ class Qwen4ExclusiveGPURuntime:
         self.status_detail = "Standby"
         self.ccd_affinity: dict[str, Any] = {}
         self.slot_cache_dir: Path = default_slot_cache_dir()
+        self.model_profile: str = resolve_effective_model_profile()
         self.load_mode: str = resolve_llama_load_mode()
-        self.kv_type: str = resolve_kv_cache_type()
-        self.ctx_size: int = 32768
+        self.kv_k, self.kv_v, self.phaseattn_kv_active = resolve_kv_cache_types_pair()
+        self.kv_type: str = self.kv_k if self.kv_k == self.kv_v else f"{self.kv_k}/{self.kv_v}"
+        self.engine_v6_active: bool = bool(self.phaseattn_kv_active or self.model_profile in _PHASE_PROFILES)
+        self.compact_idx_active: bool = self.engine_v6_active
+        self.idx_type: str = "q4_0" if self.model_profile in ("phase_qwen4_extreme", "low_vram_ssd") else ("q8_0" if self.engine_v6_active else "f16")
+        self.frontier_window: int = 1024 if self.model_profile == "phase_qwen4_extreme" else (512 if self.engine_v6_active else 0)
+        self.waterfill_preset: str = "qwen4_l35" if (self.engine_v6_active and self.model_profile != "phase_qwen4_extreme" and self.kv_k == "phase_q2") else ""
+        self.vmean_active: bool = bool(self.engine_v6_active and PHASE_QWEN4_VMEAN is not None and PHASE_QWEN4_VMEAN.is_file())
+        self.vmean_name: str = PHASE_QWEN4_VMEAN.name if self.vmean_active and PHASE_QWEN4_VMEAN is not None else ""
+        self.mmse_key_temp_eq: bool = self.engine_v6_active
+        self.low_vram_ssd: bool = bool(self.model_profile == "low_vram_ssd")
+        self.engine_v6_env: dict[str, str] = {}
+        self.ctx_size: int = 131072 if (self.phaseattn_kv_active and self.model_profile in ("phase_qwen4", "phase_qwen4_extreme")) else 32768
         self.ubatch_size: int = 512
         self.llama_threads: int = 8
         self.cache_reuse: int = 256
@@ -305,6 +470,7 @@ class Qwen4ExclusiveGPURuntime:
             slot_cache_dir=self.slot_cache_dir,
         )
         turbo_k4 = bool(launch_meta["turbo_k4"])
+        self.model_profile = str(launch_meta["model_profile"])
         self.ctx_size = int(launch_meta["ctx_size"])
         self.ubatch_size = int(launch_meta["ubatch_size"])
         self.llama_threads = int(launch_meta["llama_threads"])
@@ -312,6 +478,19 @@ class Qwen4ExclusiveGPURuntime:
         self.indexer_topk = int(launch_meta["indexer_topk"])
         self.load_mode = str(launch_meta["load_mode"])
         self.kv_type = str(launch_meta["kv_type"])
+        self.kv_k = str(launch_meta["kv_k"])
+        self.kv_v = str(launch_meta["kv_v"])
+        self.phaseattn_kv_active = bool(launch_meta["phaseattn_kv_active"])
+        self.engine_v6_active = bool(launch_meta["engine_v6_active"])
+        self.compact_idx_active = bool(launch_meta["compact_idx_active"])
+        self.idx_type = str(launch_meta["idx_type"])
+        self.frontier_window = int(launch_meta["frontier_window"])
+        self.waterfill_preset = str(launch_meta["waterfill_preset"])
+        self.vmean_active = bool(launch_meta["vmean_active"])
+        self.vmean_name = str(launch_meta["vmean_name"])
+        self.mmse_key_temp_eq = bool(launch_meta["mmse_key_temp_eq"])
+        self.low_vram_ssd = bool(launch_meta["low_vram_ssd"])
+        self.engine_v6_env = dict(launch_meta.get("engine_v6_env") or {})
         self.dflash2_active = bool(launch_meta["dflash2_active"])
         self.spec_type = str(launch_meta["spec_type"])
         self.spec_n_max = int(launch_meta["spec_n_max"])
@@ -319,25 +498,33 @@ class Qwen4ExclusiveGPURuntime:
         self.spec_p_split = float(launch_meta.get("spec_p_split", 0.0))
         self.draft_model_name = str(launch_meta["draft_model_name"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
+        v6_lbl = (
+            f"Engine v6.0 CompactIdx={self.idx_type} Frontier=W{self.frontier_window}"
+            + (f" WF={self.waterfill_preset}" if self.waterfill_preset else "")
+            + (" +mu_V" if self.vmean_active else "")
+            + (" LowVRAM-SSD" if self.low_vram_ssd else "")
+            if self.engine_v6_active
+            else "Stock F16"
+        )
         spec_lbl = (
             f"DFlash2 K*={self.spec_n_max} p_min={self.spec_p_min:.2f} p_split={self.spec_p_split:.2f} ({self.draft_model_name})"
             if self.dflash2_active
             else f"spec={self.spec_type}"
         )
-        self.status_detail = f"Loading Qwen4-35B GGUF ({k_lbl}, {self.kv_type} KV, {spec_lbl}) on GPU..."
+        self.status_detail = f"Loading {QWEN4_HOST_LABEL} ({k_lbl}, {self.kv_k}/{self.kv_v} KV, {v6_lbl}, {spec_lbl}) on GPU..."
         from symbioteos import SYMBIOTE_VERSION_SHORT
         print(
             f"[{QWEN4_HOST_LABEL} GPU] Starting SymbioteOS v{SYMBIOTE_VERSION_SHORT} silent llama-server "
-            f"(-c {self.ctx_size} -ctk {self.kv_type} -ctv {self.kv_type} -ub {self.ubatch_size} "
+            f"(-c {self.ctx_size} -ctk {self.kv_k} -ctv {self.kv_v} -ub {self.ubatch_size} "
             f"--cache-reuse {self.cache_reuse} -np 2 --kv-unified --load-mode {self.load_mode}, "
-            f"{k_lbl}, {spec_lbl}) on port {self.port}...",
+            f"{k_lbl}, {v6_lbl}, {spec_lbl}) on port {self.port}...",
             flush=True,
         )
         self.proc = subprocess.Popen(
             cmd,
             stdout=self.log_f,
             stderr=subprocess.STDOUT,
-            env=build_llama_child_env(),
+            env=build_llama_child_env(extra_env=self.engine_v6_env),
             **silent_subprocess_kwargs(),
         )
         self._job_handle = attach_kill_on_close_job(self.proc)
@@ -632,6 +819,13 @@ class Qwen4ExclusiveGPURuntime:
             "spec_p_split": float(self.spec_p_split),
             "draft_model_name": str(self.draft_model_name),
             "kv_type": str(self.kv_type),
+            "kv_k": str(getattr(self, "kv_k", self.kv_type)),
+            "kv_v": str(getattr(self, "kv_v", self.kv_type)),
+            "engine_v6_active": bool(getattr(self, "engine_v6_active", False)),
+            "compact_idx_active": bool(getattr(self, "compact_idx_active", False)),
+            "frontier_window": int(getattr(self, "frontier_window", 0)),
+            "waterfill_preset": str(getattr(self, "waterfill_preset", "")),
+            "mmse_key_temp_eq": bool(getattr(self, "mmse_key_temp_eq", False)),
             "ubatch_size": int(self.ubatch_size),
             "cache_reuse": int(self.cache_reuse),
             "indexer_topk": int(self.indexer_topk),
@@ -833,19 +1027,34 @@ class Qwen4ExclusiveGPURuntime:
         }
 
     def hippocampus_runtime_snapshot(self) -> dict[str, Any]:
-        """Return live PhaseQwen4 / PhaseAttn 1M readiness and Slot-0 crystal telemetry (0.0 MB VRAM)."""
-        kv_k, kv_v, pa_active = resolve_kv_cache_types_pair()
-        profile = str(os.environ.get("SYMBIOTE_MODEL_PROFILE", "stock")).strip().lower() or "stock"
+        """Return live PhaseQwen4-35B-A3B Engine v6.0 1M readiness and Slot-0 crystal telemetry (0.0 MB VRAM)."""
+        kv_k = str(getattr(self, "kv_k", "f16"))
+        kv_v = str(getattr(self, "kv_v", "f16"))
+        pa_active = bool(getattr(self, "phaseattn_kv_active", False))
+        profile = str(getattr(self, "model_profile", resolve_effective_model_profile()))
         return {
             "ok": True,
+            "model_label": str(getattr(self, "model_label", QWEN4_HOST_LABEL)),
             "model_profile": profile,
             "kv_k": kv_k,
             "kv_v": kv_v,
             "phaseattn_kv_active": pa_active,
+            "engine_v6_active": bool(getattr(self, "engine_v6_active", pa_active)),
+            "engine_v6_ready_on_disk": bool(PHASE_QWEN4_ENGINE_V6_READY),
+            "compact_idx_active": bool(getattr(self, "compact_idx_active", False)),
+            "idx_type": str(getattr(self, "idx_type", "f16")),
+            "frontier_window": int(getattr(self, "frontier_window", 0)),
+            "waterfill_preset": str(getattr(self, "waterfill_preset", "")),
+            "vmean_active": bool(getattr(self, "vmean_active", False)),
+            "vmean_name": str(getattr(self, "vmean_name", "")),
+            "mmse_key_temp_eq": bool(getattr(self, "mmse_key_temp_eq", False)),
+            "low_vram_ssd": bool(getattr(self, "low_vram_ssd", False)),
+            "swarm_lora_available": bool(PHASE_QWEN4_SWARM_LORA is not None and PHASE_QWEN4_SWARM_LORA.is_file()),
             "max_ctx_supported": 1048576 if pa_active else 65536,
             "ctx_size": int(getattr(self, "ctx_size", 32768)),
             "llama_available": bool(getattr(self, "available", False)),
             "packet_magic": "PHPKT001",
+            "packet_magics": ["PHPKT001", "PHPKT535"],
             "gpu_vram_mb": 0.0,
         }
 

@@ -137,9 +137,104 @@ def test_v100_closed_loop_hostile_critic_d2_repair_and_hygiene(tmp_path: Path):
 
     for fp in (
         REPO / "symbioteos" / "core" / "novel_equation_auditor.py",
+        REPO / "symbioteos" / "runtime_paths.py",
+        REPO / "symbioteos" / "qwen4_client.py",
+        REPO / "symbioteos" / "core" / "phase_packet_bridge.py",
+        REPO / "symbioteos" / "portal" / "recursion_agents.js",
         REPO / "docs" / "PAPER_L_V100_CLOSED_LOOP_SELF_AUDITING_CO_RESEARCHER.md",
         REPO / "docs" / "paper-l-v100-closed-loop-self-auditing-co-researcher.html",
         REPO / "README.md",
     ):
         txt = fp.read_text(encoding="utf-8")
         assert "\u2014" not in txt and "\u2013" not in txt and (chr(38) + "mdash;") not in txt and (chr(38) + "ndash;") not in txt, f"AI dash in {fp}"
+
+
+def test_v100_phaseqwen4_engine_v6_phpkt535_mmse_z3_and_low_vram_ssd(tmp_path: Path):
+    import struct
+    import numpy as np
+    from symbioteos.core.organ102_formal_proof_kernel import Organ102FormalProofKernel
+    from symbioteos.core.organ117_phase_gauge_lattice_lab import Organ117PhaseGaugeLatticeLab
+    from symbioteos.core.phase_packet_bridge import (
+        CIDX_MAGIC_U32,
+        inspect_phase_packet,
+        pack_phase_packet_v5_bytes,
+    )
+    from symbioteos.qwen4_client import build_llama_child_env, build_llama_server_cmd
+
+    # 1. Stock fallback (env={}) stays 100% zero-regression F16 / 32K
+    cmd_st, meta_st = build_llama_server_cmd(env={})
+    assert meta_st["model_profile"] == "stock" and meta_st["engine_v6_active"] is False
+    assert meta_st["kv_k"] == "f16" and meta_st["kv_v"] == "f16" and meta_st["engine_v6_env"] == {}
+    assert "-ot" not in cmd_st
+
+    # 2. Engine v6.0 Flagship profile (phase_q2/phase_e8 + CompactIdx q8_0 + Frontier W=512 + Waterfill qwen4_l35)
+    fake_vmean = tmp_path / "phase_qwen4_vmean_noleak.bin"
+    fake_vmean.write_bytes(b"MVHP" + b"\x00" * 32)
+    cmd_v6, meta_v6 = build_llama_server_cmd(
+        env={
+            "SYMBIOTE_MODEL_PROFILE": "phase_qwen4",
+            "PHASEATTN_V_MEAN_FILE": str(fake_vmean),
+        }
+    )
+    assert meta_v6["engine_v6_active"] is True
+    assert meta_v6["kv_k"] == "phase_q2" and meta_v6["kv_v"] == "phase_e8"
+    assert meta_v6["ctx_size"] == 131072 and meta_v6["max_ctx_supported"] == 1048576
+    assert meta_v6["compact_idx_active"] is True and meta_v6["idx_type"] == "q8_0"
+    assert meta_v6["frontier_window"] == 512 and meta_v6["waterfill_preset"] == "qwen4_l35"
+    assert meta_v6["vmean_active"] is True and meta_v6["mmse_key_temp_eq"] is True
+    assert meta_v6["engine_v6_env"]["PHASEATTN_COMPACT_IDX"] == "1"
+    assert meta_v6["engine_v6_env"]["PHASEATTN_FRONTIER"] == "512"
+    assert meta_v6["engine_v6_env"]["PHASEATTN_WATERFILL"] == "qwen4_l35"
+    child_env = build_llama_child_env(
+        base_env={"HIP_VISIBLE_DEVICES": "-1", "CUDA_VISIBLE_DEVICES": "-1", "ROCR_VISIBLE_DEVICES": "-1"},
+        extra_env=meta_v6["engine_v6_env"],
+    )
+    assert "HIP_VISIBLE_DEVICES" not in child_env and "ROCR_VISIBLE_DEVICES" not in child_env
+    assert child_env["PHASEATTN_FRONTIER"] == "512"
+
+    # 3. Engine v6.0 Extreme (1.125b, W=1024, q4_0) and Low-VRAM NVMe SSD mmap + MoE CPU offload
+    _, meta_ex = build_llama_server_cmd(env={"SYMBIOTE_MODEL_PROFILE": "phase_qwen4_extreme"})
+    assert meta_ex["kv_k"] == "phase_e8" and meta_ex["kv_v"] == "phase_e8"
+    assert meta_ex["idx_type"] == "q4_0" and meta_ex["frontier_window"] == 1024 and meta_ex["waterfill_preset"] == ""
+
+    cmd_ssd, meta_ssd = build_llama_server_cmd(env={"SYMBIOTE_MODEL_PROFILE": "low_vram_ssd"})
+    assert meta_ssd["low_vram_ssd"] is True and meta_ssd["load_mode"] == "mmap"
+    assert "-ot" in cmd_ssd and ".ffn_.*_exps.=CPU" in cmd_ssd
+
+    # 4. Native PHPKT535 (v5 Compact QSA CIDX + Q8_0 DeltaNet) pack, verify, reconstruct & 1-bit tamper rejection
+    blk_sz = 4096  # 1024 float32 (multiple of 32) synthetic DeltaNet cell for fast pure-CPU test
+    rng = np.random.Generator(np.random.PCG64(10060))
+    dn_cell = rng.standard_normal(blk_sz // 4).astype(np.float32)
+    raw_slot = (
+        b"SLOT_HDR"
+        + struct.pack("<iQ", 0, blk_sz)
+        + dn_cell.tobytes()
+        + b"MID_KV_DATA"
+        + struct.pack("<I", CIDX_MAGIC_U32)
+        + b"CIDX_TAIL"
+    )
+    pkt5 = tmp_path / "swarm_v5.phasepkt"
+    pk = pack_phase_packet_v5_bytes(raw_slot, pkt5, meta={"n_tokens": 31998}, dn_mode="q8_0", block_bytes=blk_sz)
+    assert pk["ok"] is True and pk["magic"] == "PHPKT535" and pk["n_deltanet_blocks"] == 1 and pk["cidx_present"] is True
+    insp = inspect_phase_packet(pkt5, verify_sha256=True, load_tensors=True)
+    assert insp["ok"] is True and insp["magic"] == "PHPKT535" and insp["sha256_verified"] is True
+    assert insp["seq_len"] == 31998 and len(insp["reconstructed_bytes"]) == len(raw_slot)
+    bad = tmp_path / "swarm_v5_tampered.phasepkt"
+    buf = bytearray(pkt5.read_bytes())
+    buf[-4] ^= 0x55
+    bad.write_bytes(bytes(buf))
+    insp_bad = inspect_phase_packet(bad, verify_sha256=True)
+    assert insp_bad["ok"] is False and insp_bad["tamper_detected"] is True
+
+    # 5. Z3 SMT MMSE Key Temperature Equalization Law (PROVEN_UNSAT) + Organ 117 Engine v6.0 1M profiles
+    o102 = Organ102FormalProofKernel()
+    pf = o102.prove_physics_domain("mmse_key_temperature_equalization")
+    assert pf["ok"] is True and pf["verdict"] == "PROVEN_UNSAT" and pf["proven"] is True
+
+    o117 = Organ117PhaseGaugeLatticeLab()
+    r117 = o117.execute({"action": "deltanet_hybrid_horizon_audit", "context_tokens": 1048576, "vram_budget_gb": 3.0})
+    assert r117["ok"] is True
+    profs = r117["result"]["profiles"]
+    assert profs["v6_flagship_q2_e8_l35_w512 (Engine v6.0 Compact q8_0)"]["total_gb"] < 2.8
+    assert profs["v6_extreme_e8_e8_w1024 (Engine v6.0 Compact q4_0)"]["total_gb"] < 1.8
+    assert r117["result"]["phpkt535_32k_verified_mb"] == 132.26

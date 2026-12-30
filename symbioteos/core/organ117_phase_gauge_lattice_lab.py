@@ -496,11 +496,37 @@ def solve_deltanet_hybrid_horizon_audit(
             "fits_budget": bool(tot <= bud),
         }
 
+    # Compact QSA Indexer (Engine v6.0, kpool=4: pooled rows = T/4 + 512 at idx_dim/2=128 + 4096-row F16 ring = 10 MiB)
+    def _v6_cfg_gb(b_k: float, b_v: float, b_idx_pool: float, frontier_w: int = 512, l35_upgrade: bool = False) -> dict[str, Any]:
+        kv_gb = (L_attn * T * H_kv * hd * (b_k + b_v) / 8.0) / gib
+        if l35_upgrade and L_attn >= 1:
+            # Upgrade Layer 35 (1 of 10 full-attn layers) from (b_k, b_v) to phase_q3(3.25b)/phase_q2(2.25b)
+            delta_bits = (3.25 + 2.25) - (b_k + b_v)
+            kv_gb += (T * H_kv * hd * delta_bits / 8.0) / gib
+        frontier_gb = (L_attn * 2.0 * frontier_w * H_kv * hd * 2.0) / gib if frontier_w > 0 else 0.0
+        pooled_rows = (T // 4) + 512
+        idx_half_dim = max(32, idim // 2)
+        idx_ring_gb = (L_attn * 4096.0 * idx_half_dim * 2.0) / gib
+        idx_pool_gb = (L_attn * pooled_rows * idx_half_dim * b_idx_pool / 8.0) / gib
+        idx_gb = idx_ring_gb + idx_pool_gb
+        tot = kv_gb + frontier_gb + idx_gb + dn_gb
+        return {
+            "kv_gb": round(kv_gb + frontier_gb, 4),
+            "frontier_mib": round(frontier_gb * 1024.0, 2),
+            "qsa_indexer_gb": round(idx_gb, 4),
+            "deltanet_o1_gb": round(dn_gb, 4),
+            "total_gb": round(tot, 4),
+            "vram_cut_x": round(total_fp16_gb / max(1e-9, tot), 2),
+            "fits_budget": bool(tot <= bud),
+        }
+
     profiles = {
         "phase_q3 + q4_0_idx (zero-cal baseline)": _cfg_gb(3.25, 3.25, 4.50),
         "phase_q2/e8 + q4_0_idx (v4.0 verified)": _cfg_gb(2.25, 1.125, 4.50),
         "phase_q2/e8 + folded_q2_idx (PhaseQwen4)": _cfg_gb(2.25, 1.125, 2.25),
         "phase_e8/e8 + folded_q2_idx (1-bit apex)": _cfg_gb(1.125, 1.125, 2.25),
+        "v6_flagship_q2_e8_l35_w512 (Engine v6.0 Compact q8_0)": _v6_cfg_gb(2.25, 1.125, 8.50, frontier_w=512, l35_upgrade=True),
+        "v6_extreme_e8_e8_w1024 (Engine v6.0 Compact q4_0)": _v6_cfg_gb(1.125, 1.125, 4.50, frontier_w=1024, l35_upgrade=False),
     }
     # 42K-token swarm .phasepkt handoff crystal size (10 compressed attn layers + 30 O(1) DeltaNet states)
     t_swarm = 42000
@@ -519,6 +545,9 @@ def solve_deltanet_hybrid_horizon_audit(
         "fp16_total_gb": round(total_fp16_gb, 4),
         "fp16_overflows_budget": bool(total_fp16_gb > bud),
         "profiles": profiles,
+        "engine_v6_mmse_key_gains": {"phase_q3": 1.0172, "phase_q2": 1.0630, "phase_e8": 1.4704, "f16": 1.0},
+        "phpkt535_32k_verified_mb": 132.26,
+        "phpkt535_32k_cut_vs_fp16_x": 5.91,
         "swarm_42k_crystal_mb": round(swarm_crystal_mb, 2),
         "swarm_42k_fp16_mb": round(swarm_fp16_mb, 2),
         "swarm_42k_wire_cut_x": round(swarm_fp16_mb / max(1e-9, swarm_crystal_mb), 2),
@@ -633,14 +662,14 @@ class Organ117PhaseGaugeLatticeLab:
         if any(k in low for k in ("gauge fold", "gauge-fold", "sigmoid gate", "sigmoid-gate", "water-fill", "waterfill", "cauchy-schwarz", "w_o equalization", "phaseqwen4")):
             tasks.append({"action": "algebraic_gauge_fold_audit"})
 
-        # 6. v99.0 Hybrid O(1) DeltaNet + Partial-RoPE + QSA 1M-Token Horizon Audit
-        if any(k in low for k in ("deltanet", "delta net", "qsa indexer", "mem_idx", "1m token", "1-million", "million-token", "1048576", "phaseqwen4")):
+        # 6. v99.0 + Engine v6.0 Hybrid O(1) DeltaNet + Partial-RoPE + Compact QSA + Biphasic Frontier 1M Horizon Audit
+        if any(k in low for k in ("deltanet", "delta net", "qsa indexer", "compact qsa", "biphasic", "working-memory frontier", "mmse key", "temperature equalization", "mem_idx", "1m token", "1-million", "million-token", "1048576", "phaseqwen4")):
             m_bud = re.search(r"\b(\d+(?:\.\d+)?)\s*gb\s*(?:vram|budget|limit|cap)", low)
             budget = float(m_bud.group(1)) if m_bud else 3.0
             tasks.append({"action": "deltanet_hybrid_horizon_audit", "context_tokens": 1048576, "vram_budget_gb": budget})
 
-        # 7. v99.0 PHPKT001 Shared-Hippocampus Swarm KV-Invariance Audit
-        if any(k in low for k in ("phasepkt", "phpkt001", "hippocamp", "kv-invariant", "kv invariant", "zero re-prefill", "zero-reprefill", "swarm handoff", "kv-mutating")):
+        # 7. v99.0 + Engine v6.0 PHPKT001 / PHPKT535 Shared-Hippocampus Swarm KV-Invariance Audit
+        if any(k in low for k in ("phasepkt", "phpkt001", "phpkt535", "cidx", "hippocamp", "kv-invariant", "kv invariant", "zero re-prefill", "zero-reprefill", "swarm handoff", "kv-mutating")):
             sim_shear = any(k in low for k in ("kv-mutating", "mutating lora", "coordinate shear", "negative control"))
             tasks.append({"action": "phasepkt_swarm_audit", "simulate_shear": sim_shear})
 
@@ -792,13 +821,13 @@ class Organ117PhaseGaugeLatticeLab:
                     n_full_attn_layers=int(req.get("n_full_attn_layers", 10)),
                     n_deltanet_layers=int(req.get("n_deltanet_layers", 30)),
                 )
-                p_fold = data["profiles"]["phase_q2/e8 + folded_q2_idx (PhaseQwen4)"]
-                p_apex = data["profiles"]["phase_e8/e8 + folded_q2_idx (1-bit apex)"]
+                p_v6f = data["profiles"]["v6_flagship_q2_e8_l35_w512 (Engine v6.0 Compact q8_0)"]
+                p_v6e = data["profiles"]["v6_extreme_e8_e8_w1024 (Engine v6.0 Compact q4_0)"]
                 exact_val = (
                     f"Hybrid1M(L={data['n_deltanet_layers']}DN+{data['n_full_attn_layers']}Attn, T={data['context_tokens']}) "
-                    f"FP16={data['fp16_total_gb']}GB | PhaseQwen4_q2/e8={p_fold['total_gb']}GB({p_fold['vram_cut_x']}x) | "
-                    f"Apex_e8={p_apex['total_gb']}GB({p_apex['vram_cut_x']}x) | "
-                    f"42K_phasepkt={data['swarm_42k_crystal_mb']}MB({data['swarm_42k_wire_cut_x']}x)"
+                    f"FP16={data['fp16_total_gb']}GB | v6_Flagship={p_v6f['total_gb']}GB({p_v6f['vram_cut_x']}x) | "
+                    f"v6_Extreme={p_v6e['total_gb']}GB({p_v6e['vram_cut_x']}x) | "
+                    f"PHPKT535_32K={data['phpkt535_32k_verified_mb']}MB({data['phpkt535_32k_cut_vs_fp16_x']}x)"
                 )
                 if data["fp16_overflows_budget"]:
                     cy = "KV_VRAM_OVERFLOW"

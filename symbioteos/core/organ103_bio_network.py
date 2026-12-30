@@ -602,6 +602,11 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ81_SacredGeometry", "Organ87_VectorStudio", 0.38),
     ("Organ92_ResearchTelemetryHub", "Organ104_CyberneticControlSpine", 0.42),
     ("Organ92_ResearchTelemetryHub", "Organ103_BioNetwork", 0.40),
+    # v100.0 Connectome closure for live PEGASUS workspace tools (keeps live /api/topology beta_0 == 1 & fiedler > 0)
+    ("Pegasus_ProjectTree", "Pegasus_ReadText", 0.42),
+    ("Pegasus_ProjectTree", "Organ16_PythonExec", 0.34),
+    ("Pegasus_ReadText", "Organ16_PythonExec", 0.36),
+    ("Pegasus_ReadText", "Organ97_ForensicPeerReviewer", 0.34),
 )
 
 
@@ -651,7 +656,7 @@ class Organ103BioAutonomicNetwork:
     BCM_TARGET_GLOBAL_RATE: float = 0.45
     BCM_STEP: float = 0.03
     MAX_REFLEX_DEPTH: int = 2
-    MAX_REFLEX_CALLS_PER_HOP: int = 3
+    MAX_REFLEX_CALLS_PER_HOP: int = 5
     MAX_REFLEX_BUDGET_MS: float = 250.0
 
     def __init__(

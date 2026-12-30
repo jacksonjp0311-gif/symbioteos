@@ -824,9 +824,11 @@ class Organ117PhaseGaugeLatticeLab:
                 p_v6f = data["profiles"]["v6_flagship_q2_e8_l35_w512 (Engine v6.0 Compact q8_0)"]
                 p_v6e = data["profiles"]["v6_extreme_e8_e8_w1024 (Engine v6.0 Compact q4_0)"]
                 exact_val = (
-                    f"Hybrid1M(L={data['n_deltanet_layers']}DN+{data['n_full_attn_layers']}Attn, T={data['context_tokens']}) "
-                    f"FP16={data['fp16_total_gb']}GB | v6_Flagship={p_v6f['total_gb']}GB({p_v6f['vram_cut_x']}x) | "
-                    f"v6_Extreme={p_v6e['total_gb']}GB({p_v6e['vram_cut_x']}x) | "
+                    f"Hybrid1M({data['n_deltanet_layers']} GatedDeltaNet + {data['n_full_attn_layers']} FullAttn Partial-RoPE, T={data['context_tokens']}) "
+                    f"FP16={data['fp16_total_gb']}GB | "
+                    f"v6_Flagship(phase_q2/phase_e8 E8-lattice + CompactQSA_q8_0 + FP16_Frontier_W512 + L35_Waterfill)={p_v6f['total_gb']}GB({p_v6f['vram_cut_x']}x) | "
+                    f"v6_Extreme(phase_e8/phase_e8 E8-lattice + CompactQSA_q4_0 + FP16_Frontier_W1024)={p_v6e['total_gb']}GB({p_v6e['vram_cut_x']}x) | "
+                    f"MMSE_TempEq(g=1/(1-NMSE_K): q3=1.0172x, q2=1.0630x, e8=1.4704x) | "
                     f"PHPKT535_32K={data['phpkt535_32k_verified_mb']}MB({data['phpkt535_32k_cut_vs_fp16_x']}x)"
                 )
                 if data["fp16_overflows_budget"]:

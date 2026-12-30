@@ -167,7 +167,7 @@ def test_v100_phaseqwen4_engine_v6_phpkt535_mmse_z3_and_low_vram_ssd(tmp_path: P
     assert meta_st["kv_k"] == "f16" and meta_st["kv_v"] == "f16" and meta_st["engine_v6_env"] == {}
     assert "-ot" not in cmd_st
 
-    # 2. Engine v6.0 Flagship profile (phase_q2/phase_e8 + CompactIdx q8_0 + Frontier W=512 + Waterfill qwen4_l35)
+    # 2. Engine v6.0 Flagship profile (multi-slot safe Frontier=0 by default under -np 2, opt-in W=512 under -np 1)
     fake_vmean = tmp_path / "phase_qwen4_vmean_noleak.bin"
     fake_vmean.write_bytes(b"MVHP" + b"\x00" * 32)
     cmd_v6, meta_v6 = build_llama_server_cmd(
@@ -180,22 +180,44 @@ def test_v100_phaseqwen4_engine_v6_phpkt535_mmse_z3_and_low_vram_ssd(tmp_path: P
     assert meta_v6["kv_k"] == "phase_q2" and meta_v6["kv_v"] == "phase_e8"
     assert meta_v6["ctx_size"] == 131072 and meta_v6["max_ctx_supported"] == 1048576
     assert meta_v6["compact_idx_active"] is True and meta_v6["idx_type"] == "q8_0"
-    assert meta_v6["frontier_window"] == 512 and meta_v6["waterfill_preset"] == "qwen4_l35"
+    assert meta_v6["frontier_window"] == 0 and meta_v6["waterfill_preset"] == "qwen4_l35"
     assert meta_v6["vmean_active"] is True and meta_v6["mmse_key_temp_eq"] is True
     assert meta_v6["engine_v6_env"]["PHASEATTN_COMPACT_IDX"] == "1"
-    assert meta_v6["engine_v6_env"]["PHASEATTN_FRONTIER"] == "512"
+    assert "PHASEATTN_FRONTIER" not in meta_v6["engine_v6_env"]
     assert meta_v6["engine_v6_env"]["PHASEATTN_WATERFILL"] == "qwen4_l35"
+    _, meta_v6_np1 = build_llama_server_cmd(
+        env={"SYMBIOTE_MODEL_PROFILE": "phase_qwen4", "SYMBIOTE_NP": "1", "PHASEATTN_V_MEAN_FILE": str(fake_vmean)}
+    )
+    assert meta_v6_np1["frontier_window"] == 512 and meta_v6_np1["engine_v6_env"]["PHASEATTN_FRONTIER"] == "512"
     child_env = build_llama_child_env(
         base_env={"HIP_VISIBLE_DEVICES": "-1", "CUDA_VISIBLE_DEVICES": "-1", "ROCR_VISIBLE_DEVICES": "-1"},
-        extra_env=meta_v6["engine_v6_env"],
+        extra_env=meta_v6_np1["engine_v6_env"],
     )
     assert "HIP_VISIBLE_DEVICES" not in child_env and "ROCR_VISIBLE_DEVICES" not in child_env
     assert child_env["PHASEATTN_FRONTIER"] == "512"
 
-    # 3. Engine v6.0 Extreme (1.125b, W=1024, q4_0) and Low-VRAM NVMe SSD mmap + MoE CPU offload
-    _, meta_ex = build_llama_server_cmd(env={"SYMBIOTE_MODEL_PROFILE": "phase_qwen4_extreme"})
+    # 3. Engine v6.0 Extreme (1.125b, single-slot W=1024, q4_0) and Low-VRAM NVMe SSD mmap + MoE CPU offload
+    _, meta_ex = build_llama_server_cmd(env={"SYMBIOTE_MODEL_PROFILE": "phase_qwen4_extreme", "SYMBIOTE_NP": "1"})
     assert meta_ex["kv_k"] == "phase_e8" and meta_ex["kv_v"] == "phase_e8"
     assert meta_ex["idx_type"] == "q4_0" and meta_ex["frontier_window"] == 1024 and meta_ex["waterfill_preset"] == ""
+
+    # 3b. Organ 114 thermal-cycle Hop-0 trigger & Organ 103 >= 5 reflexes (catches MMSE Z3 too)
+    from symbioteos.core.law35_mti_interruption import plan_polymath_hop0_council
+    from symbioteos.core.organ103_bio_network import DEFAULT_SYNERGY_PRIORS, ORGAN_RECEPTOR_PROFILES, Organ103BioAutonomicNetwork
+    from symbioteos.core.organ108_info_game_topology_lab import Organ108InfoGameTopologyLab
+
+    c114 = [x["organ"] for x in plan_polymath_hop0_council("Check a vendor's 75% efficient cycle between Th = 900 K and Tc = 300 K.", max_organs=6)]
+    assert "Organ114_StructuralMechThermalLab" in c114
+    assert Organ103BioAutonomicNetwork.MAX_REFLEX_CALLS_PER_HOP >= 5
+    o108 = Organ108InfoGameTopologyLab()
+    syn_map: dict[str, dict[str, float]] = {}
+    for a, b, w in DEFAULT_SYNERGY_PRIORS:
+        syn_map.setdefault(a, {})[b] = w
+    topo_live = o108.audit_organ_ecosystem_topology(
+        receptors=[p["organ"] for p in ORGAN_RECEPTOR_PROFILES] + ["Pegasus_ProjectTree", "Pegasus_ReadText"],
+        synergy=syn_map,
+    )
+    assert topo_live["ok"] is True and topo_live["betti_0"] == 1 and topo_live["fiedler_lambda2"] > 0.0 and topo_live["disconnected_organs"] == []
 
     cmd_ssd, meta_ssd = build_llama_server_cmd(env={"SYMBIOTE_MODEL_PROFILE": "low_vram_ssd"})
     assert meta_ssd["low_vram_ssd"] is True and meta_ssd["load_mode"] == "mmap"

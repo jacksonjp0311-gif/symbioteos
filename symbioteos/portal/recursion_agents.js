@@ -298,7 +298,7 @@
         : `${curCtxK} Stock (Opt-In 1M Ready)`;
       const v6Badge = rt.engine_v6_active
         ? ` · Engine v6.0: <strong style="color:#6ee7b7">CompactIdx ${esc(rt.idx_type || 'q8_0')}</strong>` +
-          ` · Frontier: <code>W=${Number(rt.frontier_window || 512)}</code>` +
+          ` · Frontier: <code>${Number(rt.frontier_window || 0) > 0 ? 'W=' + Number(rt.frontier_window) : 'MultiSlot-Safe'}</code>` +
           (rt.waterfill_preset ? ` · Waterfill: <code>${esc(rt.waterfill_preset)}</code>` : '') +
           ` · MMSE Temp Eq: <strong style="color:#6ee7b7">${rt.mmse_key_temp_eq ? 'ON' : 'OFF'}</strong>` +
           (rt.vmean_active ? ` · <code>+mu_V</code>` : '') +

@@ -246,6 +246,7 @@ class TitansSurpriseFastMemory:
                 ON CONFLICT(trace_sha) DO UPDATE SET
                     surprise = MAX(surprise, excluded.surprise),
                     retention_weight = MIN(2.0, retention_weight + 0.35),
+                    slot1_vec = COALESCE(excluded.slot1_vec, fast_traces.slot1_vec),
                     last_recalled_ts = excluded.last_recalled_ts
                 """,
                 (

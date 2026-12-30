@@ -3212,6 +3212,7 @@ class ChatOrchestratorMixin:
                         verified=bool(any_organ_fired and turn_last_vstatus == "EXACT_VERIFIED"),
                         sheaf_h1=float(sheaf_res.get("sheaf_energy", 0.0)),
                         salience=min(1.0, 0.55 + 0.35 * float(sheaf_res.get("sheaf_energy", 0.0))),
+                        slot1_vec=q4_emb,
                     )
             except Exception:
                 pass

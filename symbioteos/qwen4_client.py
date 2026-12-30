@@ -175,7 +175,16 @@ def resolve_phaseattn_v6_env(
     idx_raw = str(src.get("PHASEATTN_IDX_TYPE", src.get("SYMBIOTE_IDX_TYPE", default_idx))).strip().lower()
     idx_type = idx_raw if idx_raw in _VALID_IDX_TYPES else default_idx
 
-    default_front = 1024 if is_extreme else 512
+    # Multi-slot (-np 2 --kv-unified --embeddings) safety lock:
+    # Biphasic Frontier Split-KV (PHASEATTN_FRONTIER=512|1024) targets single-slot (-np 1) sessions;
+    # interleaving Slot-1 /embedding with Slot-0 >512-tok Split-KV triggers a ggml.c view assertion.
+    # Default to Frontier=0 (multi-slot safe, 2.584 GiB @ 1M) under -np 2 while auto-enabling W=512/1024
+    # for single-slot SYMBIOTE_NP=1 or explicit SYMBIOTE_FRONTIER / PHASEATTN_FRONTIER opt-in.
+    try:
+        n_parallel = max(1, min(4, int(src.get("SYMBIOTE_NP", "2"))))
+    except Exception:
+        n_parallel = 2
+    default_front = (1024 if is_extreme else 512) if n_parallel == 1 else 0
     front_raw = str(src.get("PHASEATTN_FRONTIER", src.get("SYMBIOTE_FRONTIER", str(default_front)))).strip()
     try:
         frontier_w = max(0, int(front_raw))
@@ -403,7 +412,7 @@ class Qwen4ExclusiveGPURuntime:
         self.engine_v6_active: bool = bool(self.phaseattn_kv_active or self.model_profile in _PHASE_PROFILES)
         self.compact_idx_active: bool = self.engine_v6_active
         self.idx_type: str = "q4_0" if self.model_profile in ("phase_qwen4_extreme", "low_vram_ssd") else ("q8_0" if self.engine_v6_active else "f16")
-        self.frontier_window: int = 1024 if self.model_profile == "phase_qwen4_extreme" else (512 if self.engine_v6_active else 0)
+        self.frontier_window: int = 0
         self.waterfill_preset: str = "qwen4_l35" if (self.engine_v6_active and self.model_profile != "phase_qwen4_extreme" and self.kv_k == "phase_q2") else ""
         self.vmean_active: bool = bool(self.engine_v6_active and PHASE_QWEN4_VMEAN is not None and PHASE_QWEN4_VMEAN.is_file())
         self.vmean_name: str = PHASE_QWEN4_VMEAN.name if self.vmean_active and PHASE_QWEN4_VMEAN is not None else ""
@@ -460,6 +469,13 @@ class Qwen4ExclusiveGPURuntime:
             raise FileNotFoundError(f"Missing Qwen4 binary or GGUF: {QWEN4_SRV_EXE} / {QWEN4_GGUF}")
         t0 = time.perf_counter()
         log_path = Path(tempfile.gettempdir()) / f"symbiote_qwen4_safe_{self.port}.log"
+        # Preserve prior crash/session log before truncating on restart so assertions are never lost
+        try:
+            if log_path.is_file() and log_path.stat().st_size > 0:
+                prev_log = Path(tempfile.gettempdir()) / f"symbiote_qwen4_safe_{self.port}.prev.log"
+                prev_log.write_bytes(log_path.read_bytes()[-262144:])
+        except Exception:
+            pass
         self.log_f = open(log_path, "w", encoding="utf-8")
         self.slot_cache_dir = default_slot_cache_dir()
         self.slot_cache_dir.mkdir(parents=True, exist_ok=True)
@@ -499,7 +515,7 @@ class Qwen4ExclusiveGPURuntime:
         self.draft_model_name = str(launch_meta["draft_model_name"])
         k_lbl = "k=4 Turbo" if turbo_k4 else "k=8 Full"
         v6_lbl = (
-            f"Engine v6.0 CompactIdx={self.idx_type} Frontier=W{self.frontier_window}"
+            f"Engine v6.0 CompactIdx={self.idx_type} Frontier={('W' + str(self.frontier_window)) if self.frontier_window > 0 else 'MultiSlot'}"
             + (f" WF={self.waterfill_preset}" if self.waterfill_preset else "")
             + (" +mu_V" if self.vmean_active else "")
             + (" LowVRAM-SSD" if self.low_vram_ssd else "")

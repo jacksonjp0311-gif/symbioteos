@@ -354,9 +354,10 @@ class Organ114StructuralMechThermalLab:
                         for k in (
                             "carnot", "brayton", "rankine", "otto", "heat pump", "heat engine",
                             "power engine", "cyclic power", "thermal efficiency", "thermally efficient",
-                            "second law of thermodynamics", "second law",
+                            "efficient cycle", "second law of thermodynamics", "second law",
                         )
                     )
+                    or ("th" in low and "tc" in low and any(k in low for k in ("efficient", "efficiency", "cycle", "thermal", "engine")))
                     or _re.search(r"\bcop\b", low)
                 ):
                     th_p = _extract_nl_thermo_params(s)

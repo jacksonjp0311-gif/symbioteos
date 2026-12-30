@@ -282,7 +282,11 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ112_ControlRoboticsAeroLab", 0, "pure_cpu")
     if sum(1 for k in ("secp256k1", "ml-kem", "core-svp", "grover", "shor", "pbft", "byzantine", "quorum", "ecdsa", "ecdh", "raft", "3329") if k in low) >= 2 or ("pbft" in low and ("consensus" in low or bool(re.search(r"\bf\s*=\s*\d+", low)))):
         _add(tier0, "Organ113_CryptoPQCSystemsLab", 0, "pure_cpu")
-    if sum(1 for k in ("euler-bernoulli", "buckling", "mohr", "von mises", "tresca", "heat exchanger", "lmtd", "carnot", "brayton", "otto", "plane stress", "principal stress", "thermal efficiency", "thermally efficient", "second law of thermodynamics") if k in low) >= 2 or ("heat engine" in low and ("th" in low or "tc" in low or "carnot" in low)):
+    if (
+        sum(1 for k in ("euler-bernoulli", "buckling", "mohr", "von mises", "tresca", "heat exchanger", "lmtd", "carnot", "brayton", "otto", "plane stress", "principal stress", "thermal efficiency", "thermally efficient", "efficient cycle", "second law of thermodynamics") if k in low) >= 2
+        or ("heat engine" in low and ("th" in low or "tc" in low or "carnot" in low))
+        or ("th" in low and "tc" in low and any(k in low for k in ("efficient", "efficiency", "cycle", "thermal", "carnot", "engine")))
+    ):
         _add(tier0, "Organ114_StructuralMechThermalLab", 0, "pure_cpu")
     if sum(1 for k in ("black-scholes", "put-call parity", "kelly", "vickrey-clarke-groves", "vcg", "markowitz", "cvar", "implied volatility", "european call", "greeks") if k in low) >= 2:
         _add(tier0, "Organ115_QuantEconRiskMechanismLab", 0, "pure_cpu")

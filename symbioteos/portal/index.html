@@ -232,8 +232,6 @@
             </div>
           </div>
 
-          <button class="jump-btn" id="jumpBtn" onclick="scrollToBottom(true)">&#8595; Jump to latest</button>
-
           <!-- Floating Glass Composer Dock (Pure Expanding Chat + Collapsible Visual Buffer Rail) -->
           <div class="dock-wrap">
             <div class="vis-buf-rail" id="visBufRail" aria-label="Organ 69 Visual Synthesis Buffer"></div>
@@ -317,6 +315,7 @@
                 <button type="button" class="cal-dial-pill" id="calDialBadge" onclick="actuateStagePill('meta')" title="Mondrian Venn-Abers Calibration Dial &amp; Law 38 Hysteresis · Click for Organ 68 Timeline"><svg class="cal-dial-svg" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="2.2"/><circle id="calDialArc" cx="10" cy="10" r="7.5" fill="none" stroke="#00f5c4" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="47.1" stroke-dashoffset="4.7" transform="rotate(-90 10 10)"/></svg><span id="calDialTxt">CAL -- · L38 CALM</span></button>
                 <button type="button" class="vis-drawer-pill" id="visBufToggleBtn" onclick="window.SymbioteImagine && window.SymbioteImagine.toggleBufferRail()" title="Toggle Visual Synthesis Buffer drawer (Ctrl+Shift+V)" style="display:none"><span class="vdp-dot"></span><span id="visBufToggleTxt">Visuals</span></button>
                 <button type="button" class="pred-cue-pill" id="predCueBtn" onmousedown="event.preventDefault(); if (typeof openPredictionsDrawer === 'function') openPredictionsDrawer(true)" title="Click composer or here to reveal Organ 55 predicted prompts" style="display:none"><span id="predCueTxt">Next prompts</span></button>
+                <button type="button" class="jump-btn" id="jumpBtn" onclick="scrollToBottom(true)" title="Return to live stream bottom">&#8595; Live</button>
               </div>
               <button type="button" class="prov-pill memory" id="provBadge" onclick="actuateStagePill('meta')" title="Epistemic Provenance: Organ-Verified vs Local RAG vs Training Memory · Click for SHA receipt"><span class="prov-dot" id="provDot"></span><span id="provTxt">Ready · Glass-Box</span></button>
             </div>

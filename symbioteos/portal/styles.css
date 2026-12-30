@@ -974,11 +974,11 @@
   }
 
   .chat-scroll {
-    flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: auto;
-    padding: 18px 18px 58px; display: flex; flex-direction: column; align-items: center;
+    flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: auto; overflow-anchor: none;
+    padding: 18px 18px 34px; display: flex; flex-direction: column; align-items: center;
     transition: padding 0.28s var(--ease);
   }
-  .chat-pane.typing-focus .chat-scroll { padding-top: 12px; padding-bottom: 54px; }
+  .chat-pane.typing-focus .chat-scroll { padding-top: 12px; padding-bottom: 34px; }
   .chat-col { width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 16px; }
 
   .hero { margin: 8px auto 6px; width: 100%; max-width: 780px; text-align: center; }
@@ -1175,8 +1175,16 @@
   .tel-box .k { font-size: 9.6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
   .tel-box .v { color: var(--text); }
 
-  .jump-btn { position: absolute; bottom: calc(var(--dock-h, 88px) + 12px); left: 50%; transform: translateX(-50%); background: var(--surface-solid); border: 1px solid var(--border-hi); color: var(--accent); padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); display: none; z-index: 30; transition: bottom 0.22s var(--ease); }
-  .jump-btn.show { display: inline-flex; align-items: center; gap: 6px; }
+  /* Inline non-covering live-return chip inside #dockMetaStrip (never floats over the chat stream) */
+  .jump-btn {
+    display: none; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 99px;
+    background: rgba(15, 23, 42, 0.72); border: 1px solid color-mix(in srgb, var(--bio-a, #00f5c4) 36%, rgba(148, 163, 184, 0.24));
+    color: var(--accent); font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    cursor: pointer; line-height: 1.25; transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+  }
+  .jump-btn:hover { background: rgba(15, 23, 42, 0.94); border-color: var(--bio-a, #00f5c4); }
+  .jump-btn.show { display: inline-flex; }
 
   /* Dynamically Deconflicted Minimal-Footprint Glass Composer Dock (v51.0 Adaptive Sanctuary) */
   .dock-wrap { position: relative; flex-shrink: 0; padding: 6px 16px 8px; background: var(--bg); border-top: 1px solid rgba(148, 163, 184, 0.08); display: flex; flex-direction: column; align-items: center; pointer-events: auto; z-index: 25; transition: border-color 0.3s var(--ease); }

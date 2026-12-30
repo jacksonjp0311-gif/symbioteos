@@ -1090,67 +1090,107 @@ function pinMemoryFromTab() {
   el.value = ''; pinMemoryText(txt, null);
 }
 
-/* ---------- Smart Non-Locking Auto-Follow Scroll & Composer (v28.0) ---------- */
+/* ---------- Adaptive Smooth Non-Covering Streaming Scroll (v100.0) ---------- */
 let programmaticScroll = false;
+let _progScrollUntil = 0;
 let lastTouchY = null;
-function distFromBottom() { return chatScroll.scrollHeight - chatScroll.scrollTop - chatScroll.clientHeight; }
-function isNearBottom() { return distFromBottom() <= 28; }
+let _scrollRaf = null;
+let _lastScrollTop = 0;
+
+function maxScrollTop() { return Math.max(0, chatScroll.scrollHeight - chatScroll.clientHeight); }
+function distFromBottom() { return Math.max(0, maxScrollTop() - chatScroll.scrollTop); }
+function isNearBottom() { return distFromBottom() <= 72; }
+
 function updateJumpPill() {
   if (!jumpBtn) return;
-  const away = !userNearBottom && distFromBottom() > 36;
+  const away = !userNearBottom && distFromBottom() > 160;
   jumpBtn.classList.toggle('show', away);
   jumpBtn.classList.toggle('streaming-live', away && isStreaming);
 }
-let _scrollRaf = null;
+
+function _detachAutoFollow() {
+  userNearBottom = false;
+  if (_scrollRaf) { cancelAnimationFrame(_scrollRaf); _scrollRaf = null; }
+  updateJumpPill();
+}
+
+function _adaptiveScrollTick() {
+  _scrollRaf = null;
+  if (!userNearBottom) return;
+  const target = maxScrollTop();
+  const gap = target - chatScroll.scrollTop;
+  if (gap <= 0.75) {
+    _lastScrollTop = chatScroll.scrollTop;
+    return;
+  }
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  programmaticScroll = true;
+  _progScrollUntil = performance.now() + 95;
+  if (reduced || gap <= 2.5 || gap > 1800) {
+    chatScroll.scrollTop = target;
+    _lastScrollTop = chatScroll.scrollTop;
+    programmaticScroll = false;
+    return;
+  }
+  // Velocity-adaptive damped glide: smoothly tracks live 35-75 tok/s streaming without jitter
+  const factor = gap > 260 ? 0.36 : 0.22;
+  const step = Math.max(2.0, gap * factor);
+  chatScroll.scrollTop = Math.min(target, chatScroll.scrollTop + step);
+  _lastScrollTop = chatScroll.scrollTop;
+  programmaticScroll = false;
+  if (target - chatScroll.scrollTop > 0.75) {
+    _scrollRaf = requestAnimationFrame(_adaptiveScrollTick);
+  }
+}
+
 function scrollToBottom(force = false) {
   if (force) {
     userNearBottom = true;
-    programmaticScroll = true;
-    chatScroll.scrollTop = chatScroll.scrollHeight;
-    jumpBtn.classList.remove('show', 'streaming-live');
-    requestAnimationFrame(() => { programmaticScroll = false; });
+    if (jumpBtn) jumpBtn.classList.remove('show', 'streaming-live');
+    if (!_scrollRaf) _scrollRaf = requestAnimationFrame(_adaptiveScrollTick);
     return;
   }
   if (userNearBottom) {
-    if (!_scrollRaf) {
-      _scrollRaf = requestAnimationFrame(() => {
-        _scrollRaf = null;
-        programmaticScroll = true;
-        chatScroll.scrollTop = chatScroll.scrollHeight;
-        requestAnimationFrame(() => { programmaticScroll = false; });
-      });
-    }
+    if (!_scrollRaf) _scrollRaf = requestAnimationFrame(_adaptiveScrollTick);
   } else {
     updateJumpPill();
   }
 }
+
 chatScroll.addEventListener('wheel', (e) => {
   if (e.deltaY < 0) {
-    userNearBottom = false;
-    updateJumpPill();
+    _detachAutoFollow();
+  } else if (e.deltaY > 0 && isNearBottom()) {
+    userNearBottom = true;
+    if (jumpBtn) jumpBtn.classList.remove('show', 'streaming-live');
   }
 }, { passive: true });
+
 chatScroll.addEventListener('touchstart', (e) => {
   if (e.touches && e.touches.length) lastTouchY = e.touches[0].clientY;
 }, { passive: true });
+
 chatScroll.addEventListener('touchmove', (e) => {
   if (lastTouchY !== null && e.touches && e.touches.length) {
-    if (e.touches[0].clientY > lastTouchY + 4) { userNearBottom = false; updateJumpPill(); }
+    if (e.touches[0].clientY > lastTouchY + 6) _detachAutoFollow();
     lastTouchY = e.touches[0].clientY;
   }
 }, { passive: true });
-let _lastScrollTop = 0;
+
 chatScroll.addEventListener('scroll', () => {
-  if (programmaticScroll) return;
   const st = chatScroll.scrollTop;
-  const scrollingDown = st > _lastScrollTop + 8;
-  const scrollingUp = st < _lastScrollTop - 8;
+  const inProg = programmaticScroll || performance.now() < _progScrollUntil;
+  const scrollingDown = st > _lastScrollTop + 6;
+  const scrollingUp = st < _lastScrollTop - 6;
   _lastScrollTop = st;
+  if (inProg) return;
   if (isNearBottom()) {
     userNearBottom = true;
-    jumpBtn.classList.remove('show', 'streaming-live');
-  } else {
-    userNearBottom = false;
+    if (jumpBtn) jumpBtn.classList.remove('show', 'streaming-live');
+  } else if (scrollingUp) {
+    // Only detach when the user genuinely scrolled upward (never from growing stream height!)
+    _detachAutoFollow();
+  } else if (!userNearBottom) {
     updateJumpPill();
   }
   if (!isStreaming && document.activeElement !== inputEl) {

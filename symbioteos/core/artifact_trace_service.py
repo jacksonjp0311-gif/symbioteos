@@ -498,6 +498,7 @@ def build_a2a_agent_card(*, version: str = "98.0.0", base_url: str = "http://127
             "sharedHippocampusPhasePkt": True,
             "phasePktMagic": "PHPKT001",
             "maxOptInPhaseAttnContextTokens": 1048576,
+            "selfAuditingNovelEquationCritic": True,
         },
         "defaultInputModes": ["text/plain", "application/json"],
         "defaultOutputModes": ["text/markdown", "application/json"],
@@ -527,7 +528,7 @@ def build_a2a_agent_card(*, version: str = "98.0.0", base_url: str = "http://127
                 "id": "hostile_critic_agent",
                 "name": "HostileCriticAgent",
                 "adk_pattern": "LoopAgent_ExitGate",
-                "role": "Audits drafts for SHA-receipt alignment, math slips, and directional premise-vs-conclusion polarity reversals.",
+                "role": "Audits drafts for SHA-receipt alignment, math slips, premise polarity, AND newly invented conjecture equations (AST eval, dimensional algebra, tail bounds, symbol bleed).",
                 "read_only": True,
             },
             {

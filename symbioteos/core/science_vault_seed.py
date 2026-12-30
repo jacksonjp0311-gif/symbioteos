@@ -253,6 +253,19 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "For multi-agent swarms, freezing (W_K, W_V) in KV-Invariant Q/O/MLP specialist LoRAs guarantees 0.0 K/V coordinate drift so Agent A can pack a zero-pickle SHA-256 PHPKT001 binary crystal (.phasepkt) once and hand 42K-1M working memory to Agent B with 0 re-prefill tokens."
         ),
     },
+    {
+        "id": "closed_loop_self_auditing_conjecture_critic",
+        "path": "science_vault/20_closed_loop_self_auditing_conjecture_critic.md",
+        "text": (
+            "Authoritative Reference: Closed-Loop Self-Auditing Novel-Equation Critic (SymbioteOS v100.0, Paper L): "
+            "Verifying only user input premises leaves an open loop when an LLM proposes brand-new candidate formulas in open-ended research. "
+            "SymbioteOS closes this loop deterministically on CPU (0.0 MB GPU VRAM, zero dynamic eval/exec) inside HostileCriticAgent via four invariant checks: "
+            "(1) safe-AST inline numeric substitution verification catching >3.5% arithmetic slips in newly written derivations; "
+            "(2) 5-axis [kg, m, s, K, bit] dimensional vector propagation over draft symbol definitions catching unit collisions and unnormalized physical units (e.g., 1/(bit * J)) leaking into dimensionless scores; "
+            "(3) asymptotic tail-bound inversion and budget-cancellation checks (requiring k_rand >= ln(1/delta) rather than inverted ln(1/(1-delta)) or canceling B via p = c/B inside (1-p)^B); and "
+            "(4) cross-organ symbol domain-bleed auditing. Any catch triggers bounded D2 LATS backtracking so the solver repairs its own novel math before sealing the Walkthrough Artifact."
+        ),
+    },
 )
 
 

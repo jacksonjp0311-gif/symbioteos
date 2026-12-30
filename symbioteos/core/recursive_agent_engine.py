@@ -37,6 +37,7 @@ from symbioteos.core.artifact_trace_service import (
     build_a2a_agent_card,
 )
 from symbioteos.core.hostile_peer_review import HostilePeerReviewCouncil
+from symbioteos.core.novel_equation_auditor import audit_novel_equations_and_conjectures
 from symbioteos.core.organ58_verified_missions import evaluate_delegation_policy
 from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
 
@@ -277,16 +278,19 @@ def run_hostile_critic_gate(
     receipts: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """
-    Deterministic Maker-Checker Critic Gate combining:
+    v100.0 Closed-Loop Deterministic Maker-Checker Critic Gate combining:
       - ProseClaimVerifier (exact math/primality/unit checks)
       - HostilePeerReviewCouncil (default-param bleed + SHA-receipt grounding)
       - Directional Premise-vs-Conclusion Polarity & Numeric Comparison Audit
+      - NovelEquationAuditor (safe-AST inline numeric eval, 5-axis [kg,m,s,K,bit]
+        dimensional algebra, tail-bound/budget-cancellation checks & symbol domain bleed)
     Returns `exit_loop=True` iff zero deterministic contradictions remain.
     """
     t0 = time.perf_counter()
     c_math = ProseClaimVerifier.audit_prose(draft_text) if draft_text else {"ok": True, "contradictions": []}
     c_peer = HostilePeerReviewCouncil.audit_against_receipts(draft_text, receipts)
     c_pol = audit_premise_polarity_and_comparisons(prompt_text, draft_text, receipts)
+    c_eq = audit_novel_equations_and_conjectures(prompt_text, draft_text) if draft_text else {"ok": True, "findings": []}
 
     all_findings: list[dict[str, str]] = []
     for item in (c_math.get("contradictions") or []):
@@ -295,17 +299,22 @@ def run_hostile_critic_gate(
         all_findings.append({"kind": str(item.get("kind", "RECEIPT_SLIP")), "detail": str(item.get("detail", ""))})
     for item in (c_pol.get("findings") or []):
         all_findings.append({"kind": str(item.get("kind", "POLARITY_SLIP")), "detail": str(item.get("detail", ""))})
+    novel_eq_count = 0
+    for item in (c_eq.get("findings") or []):
+        novel_eq_count += 1
+        all_findings.append({"kind": str(item.get("kind", "NOVEL_EQ_SLIP")), "detail": str(item.get("detail", ""))})
 
     passed = len(all_findings) == 0
     note = ""
     if not passed:
-        bullets = "\n".join(f"- [{f['kind']}] {f['detail']}" for f in all_findings[:5])
-        note = f"\n\n**[HostileCriticAgent | Recursive Gate]** Caught {len(all_findings)} issue(s):\n{bullets}"
+        bullets = "\n".join(f"- [{f['kind']}] {f['detail']}" for f in all_findings[:6])
+        note = f"\n\n**[HostileCriticAgent | Closed-Loop Gate]** Caught {len(all_findings)} issue(s):\n{bullets}"
 
     return {
         "ok": passed,
         "exit_loop": passed,
         "findings_count": len(all_findings),
+        "novel_equation_catches": novel_eq_count,
         "findings": all_findings,
         "correction_note": note,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
@@ -436,7 +445,7 @@ def build_recursive_plan(
 
     steps.append({
         "id": "step_4",
-        "title": "Hostile Critic Maker-Checker audit (SHA, math, and premise polarity)",
+        "title": "Closed-Loop Hostile Critic audit (SHA, math, polarity, and novel equations)",
         "depth": 1,
         "agent": "HostileCriticAgent",
         "workflow_kind": "LOOP",

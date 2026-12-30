@@ -343,7 +343,7 @@
       const agents = Array.isArray(card.agents) ? card.agents : [];
       body.innerHTML =
         `<div style="margin-bottom:10px;font-family:var(--mono);font-size:11px;color:#94a3b8">` +
-          `A2A Protocol v${esc(card.protocolVersion || '0.2')} · Endpoint: <code>/.well-known/agent-card.json</code> · Max Depth: D${card.capabilities?.boundedRecursionMaxDepth ?? 3} · Max Nodes: ${card.capabilities?.boundedRecursionMaxNodes ?? 12} · 0.0 MB Extra VRAM` +
+          `A2A Protocol v${esc(card.protocolVersion || '0.2')} · Endpoint: <code>/.well-known/agent-card.json</code> · Max Depth: D${card.capabilities?.boundedRecursionMaxDepth ?? 3} · Max Nodes: ${card.capabilities?.boundedRecursionMaxNodes ?? 12} · Closed-Loop Novel-Eq Critic: <strong style="color:#6ee7b7">${card.capabilities?.selfAuditingNovelEquationCritic ? 'ON' : 'OFF'}</strong> · 0.0 MB Extra VRAM` +
         `</div>` +
         `<div class="rec-agent-grid">` +
           agents.map((a) =>

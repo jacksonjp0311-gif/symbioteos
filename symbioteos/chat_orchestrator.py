@@ -43,6 +43,7 @@ from symbioteos.core.organ47_input_injection_guard import (
     ProactiveInputInjectionGuard,
     ProseCitationNonFabricationGuard,
 )
+from symbioteos.core.novel_equation_auditor import audit_novel_equations_and_conjectures
 from symbioteos.core.recursive_agent_engine import (
     audit_premise_polarity_and_comparisons,
     detect_recursive_command,
@@ -2905,18 +2906,23 @@ class ChatOrchestratorMixin:
         if full_reply_draft and register_info.get("register") != "CASUAL":
             pr_det = HostilePeerReviewCouncil.audit_against_receipts(full_reply_draft, turn_receipts_raw) if turn_receipts_raw else {"ok": True, "findings_count": 0, "findings": [], "review_note": ""}
             pol_det = audit_premise_polarity_and_comparisons(user_message, full_reply_draft, turn_receipts_raw)
-            if pol_det.get("findings_count", 0) > 0:
-                merged_f = list(pr_det.get("findings") or []) + [
-                    {"kind": f["kind"], "organ": "Organ118_HostileCritic", "detail": f["detail"]}
-                    for f in (pol_det.get("findings") or [])
-                ]
-                bullets_m = "\n".join(f"- [{f['kind']} | {f['organ']}]: {f['detail']}" for f in merged_f[:5])
+            eq_det = audit_novel_equations_and_conjectures(user_message, full_reply_draft)
+            extra_f = [
+                {"kind": f["kind"], "organ": "Organ118_HostileCritic", "detail": f["detail"]}
+                for f in (pol_det.get("findings") or [])
+            ] + [
+                {"kind": f["kind"], "organ": "v100_NovelEquationAuditor", "detail": f["detail"]}
+                for f in (eq_det.get("findings") or [])
+            ]
+            if extra_f:
+                merged_f = list(pr_det.get("findings") or []) + extra_f
+                bullets_m = "\n".join(f"- [{f['kind']} | {f['organ']}]: {f['detail']}" for f in merged_f[:6])
                 pr_det = {
                     **pr_det,
                     "ok": False,
                     "findings_count": len(merged_f),
                     "findings": merged_f,
-                    "review_note": f"\n\n**[Hostile Peer-Review Council]** Deterministic receipt & polarity audit caught {len(merged_f)} issue(s):\n{bullets_m}",
+                    "review_note": f"\n\n**[Hostile Peer-Review Council | Closed-Loop Auditor]** Deterministic receipt, polarity & novel-equation audit caught {len(merged_f)} issue(s):\n{bullets_m}",
                 }
             if pr_det.get("findings_count", 0) > 0:
                 self._record_dag_hop("HostilePeerReview", f"det_caught={pr_det['findings_count']}", pr_det["findings"][0]["kind"][:80], kind="EPISTEMIC")

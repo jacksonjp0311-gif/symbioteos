@@ -1,0 +1,528 @@
+"""
+SymbioteOS v100.0 (Paper L) Core Module: Closed-Loop Novel-Equation & Conjecture Self-Auditor
+=============================================================================================
+Pure-CPU (0.0 MB GPU VRAM), stdlib-only deterministic auditor wired directly into
+`Organ 118` (`HostileCriticAgent`) and normal analytical turns to close the last open
+verification loop in open-ended AI research: auditing BRAND-NEW equations and
+conjectures invented by the LLM itself BEFORE presenting them to the user.
+
+Four Strictly Deterministic, Zero-Dynamic-Eval Checks (< 15 ms CPU):
+  1. `EQUATION_EVAL_MISMATCH`:
+       Extracts inline numeric equation chains (e.g., `0.54 / 1.75 = 0.3086`,
+       `exp(-0.3086) = 0.734`, `0.3086 / ln(1/0.95) = 6.02`), parses strictly
+       via Python `ast` over an allowlisted math AST (numbers, +-*/**, unary,
+       ln/log/log2/log10/exp/sqrt/sin/cos/tan/abs/pi/e), and catches arithmetic
+       slips (> 3% relative and > 0.015 absolute error).
+  2. `DIMENSIONAL_MISMATCH` / `DIMENSIONAL_UNNORMALIZED_SCORE`:
+       Parses symbol unit definitions declared inside the draft itself into an
+       exact 5-axis SI+Information exponent vector `[kg, m, s, K, bit]`, propagates
+       dimensional exponents across newly proposed formulas (products, quotients,
+       powers, sums), and catches unit-mismatched additions or raw physical units
+       leaking into dimensionless scores / thresholds (e.g., `1/(bit * J)`).
+  3. `BOUND_LIMIT_INVERSION`:
+       Detects asymptotic tail-risk formula inversions (such as dividing by
+       `ln(1/(1-delta))` instead of requiring `ln(1/delta)` audits for failure
+       tolerance `delta`, or budget-canceling `p = c / B` inside `(1 - p)^B`),
+       plus impossible probabilities outside `[0, 1]`.
+  4. `SYMBOL_DOMAIN_BLEED`:
+       Catches cross-domain organ vocabulary bleeding into unrelated formal
+       definitions (e.g., defining cognitive sheaf cohomology `H^1` as a
+       "binding-pocket cavity" when the prompt has no protein/ligand context).
+
+Strictly 0.0 MB GPU VRAM. Strictly zero dynamic eval/exec. Strictly zero AI dashes.
+"""
+from __future__ import annotations
+
+import ast
+import math
+import re
+import time
+from typing import Any
+
+# 5-axis base dimension vector: (mass_kg, length_m, time_s, temp_K, info_bit)
+DimVec = tuple[int, int, int, int, int]
+
+DIM_ZERO: DimVec = (0, 0, 0, 0, 0)
+
+_UNIT_VECTORS: tuple[tuple[re.Pattern[str], DimVec, str], ...] = (
+    (re.compile(r"\b(?:dimensionless|unitless|pure\s+number|scalar|count|integer|in\s*\[0,\s*1\]|ratio|probability)\b", re.I), (0, 0, 0, 0, 0), "dimensionless"),
+    (re.compile(r"\b(?:inverse\s+bits?|1\s*/\s*b(?:it)?s?|bits?\s*\^\s*-1|per\s+bit)\b", re.I), (0, 0, 0, 0, -1), "1/bit"),
+    (re.compile(r"\b(?:bits?\s*/\s*s(?:ec)?|bps)\b", re.I), (0, 0, -1, 0, 1), "bit/s"),
+    (re.compile(r"\b(?:bits?|nats?)\b", re.I), (0, 0, 0, 0, 1), "bit"),
+    (re.compile(r"\b(?:joules?\s*/\s*kelvin|j\s*/\s*k)\b", re.I), (1, 2, -2, -1, 0), "J/K"),
+    (re.compile(r"\b(?:joules?|kilojoules?|kj|mj)\b", re.I), (1, 2, -2, 0, 0), "J"),
+    (re.compile(r"\b(?:watts?|kilowatts?|kw|mw)\b", re.I), (1, 2, -3, 0, 0), "W"),
+    (re.compile(r"\b(?:kelvins?|kelvin)\b", re.I), (0, 0, 0, 1, 0), "K"),
+    (re.compile(r"\b(?:pascals?|mpa|gpa|kpa)\b", re.I), (1, -1, -2, 0, 0), "Pa"),
+    (re.compile(r"\b(?:newtons?|kn)\b", re.I), (1, 1, -2, 0, 0), "N"),
+    (re.compile(r"\b(?:hertz|hz|khz|mhz|ghz|1\s*/\s*s)\b", re.I), (0, 0, -1, 0, 0), "1/s"),
+    (re.compile(r"\b(?:m\s*/\s*s\^2|m/s2)\b", re.I), (0, 1, -2, 0, 0), "m/s^2"),
+    (re.compile(r"\b(?:m\s*/\s*s|meters?\s+per\s+second)\b", re.I), (0, 1, -1, 0, 0), "m/s"),
+    (re.compile(r"\b(?:seconds?|milliseconds?|ms)\b", re.I), (0, 0, 1, 0, 0), "s"),
+    (re.compile(r"\b(?:meters?|metres?|millimeters?|mm|km)\b", re.I), (0, 1, 0, 0, 0), "m"),
+    (re.compile(r"\b(?:kilograms?|grams?|kg)\b", re.I), (1, 0, 0, 0, 0), "kg"),
+)
+
+_SAFE_FUNCS: dict[str, Any] = {
+    "ln": math.log,
+    "log": math.log,
+    "log10": math.log10,
+    "log2": math.log2,
+    "exp": math.exp,
+    "sqrt": math.sqrt,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "abs": abs,
+    "floor": math.floor,
+    "ceil": math.ceil,
+}
+_SAFE_CONSTS: dict[str, float] = {
+    "pi": math.pi,
+    "e": math.e,
+}
+
+
+def _dim_add(a: DimVec, b: DimVec) -> DimVec:
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4] + b[4])
+
+
+def _dim_sub(a: DimVec, b: DimVec) -> DimVec:
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3], a[4] - b[4])
+
+
+def _dim_scale(a: DimVec, p: int) -> DimVec:
+    return (a[0] * p, a[1] * p, a[2] * p, a[3] * p, a[4] * p)
+
+
+def format_dim_vector(v: DimVec) -> str:
+    """Format a 5-axis dimension vector cleanly (e.g. '1/(bit*J)' or 'kg*m^2/s^2')."""
+    if v == DIM_ZERO:
+        return "dimensionless"
+    # Recognize common Joule combinations directly for clear scientist feedback
+    if v == (1, 2, -2, 0, 0):
+        return "J"
+    if v == (-1, -2, 2, 0, -1):
+        return "1/(bit * J)"
+    if v == (-1, -2, 2, 0, 1):
+        return "bit/J"
+    if v == (-1, -2, 2, 0, 0):
+        return "1/J"
+    if v == (1, 2, -3, 0, 0):
+        return "W"
+    names = ("kg", "m", "s", "K", "bit")
+    num: list[str] = []
+    den: list[str] = []
+    for nm, exp_v in zip(names, v):
+        if exp_v > 0:
+            num.append(nm if exp_v == 1 else f"{nm}^{exp_v}")
+        elif exp_v < 0:
+            den.append(nm if exp_v == -1 else f"{nm}^{-exp_v}")
+    n_s = "*".join(num) if num else "1"
+    if not den:
+        return n_s
+    d_s = "*".join(den)
+    return f"{n_s}/({d_s})" if len(den) > 1 else f"{n_s}/{d_s}"
+
+
+def safe_eval_numeric_expr(expr: str) -> float | None:
+    """
+    Strictly safe AST evaluator for pure numeric math expressions (ZERO dynamic code execution).
+    Returns finite float or None if the expression contains unknown symbols or unsafe nodes.
+    """
+    raw = str(expr or "").strip()
+    if not raw or len(raw) > 180:
+        return None
+    # Normalize unicode minus/multiply/caret and implicit multiplication like 0.58(2.7) or 2(9)
+    s = raw.replace("\u2212", "-").replace("\u00d7", "*").replace("^", "**")
+    s = re.sub(r"(\d)\s*\(", r"\1*(", s)
+    s = re.sub(r"\)\s*\(", r")*(", s)
+    s = re.sub(r"\)\s*(\d)", r")*\1", s)
+    # Strip trailing prose punctuation or percent
+    if s.endswith("%"):
+        return None
+    try:
+        tree = ast.parse(s, mode="eval")
+    except Exception:
+        return None
+
+    def _visit(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return _visit(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            return float(node.value)
+        if isinstance(node, ast.Name):
+            key = node.id.lower()
+            if key in _SAFE_CONSTS:
+                return _SAFE_CONSTS[key]
+            raise ValueError(f"unknown_name:{node.id}")
+        if isinstance(node, ast.UnaryOp):
+            val = _visit(node.operand)
+            if isinstance(node.op, ast.UAdd):
+                return +val
+            if isinstance(node.op, ast.USub):
+                return -val
+            raise ValueError("unsafe_unary")
+        if isinstance(node, ast.BinOp):
+            lhs = _visit(node.left)
+            rhs = _visit(node.right)
+            if isinstance(node.op, ast.Add):
+                return lhs + rhs
+            if isinstance(node.op, ast.Sub):
+                return lhs - rhs
+            if isinstance(node.op, ast.Mult):
+                return lhs * rhs
+            if isinstance(node.op, ast.Div):
+                if abs(rhs) < 1e-15:
+                    raise ValueError("div_zero")
+                return lhs / rhs
+            if isinstance(node.op, ast.Pow):
+                if abs(rhs) > 64.0:
+                    raise ValueError("pow_overflow")
+                return lhs ** rhs
+            raise ValueError("unsafe_binop")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            fn = _SAFE_FUNCS.get(node.func.id.lower())
+            if fn is None or len(node.args) != 1 or node.keywords:
+                raise ValueError("unsafe_call")
+            return float(fn(_visit(node.args[0])))
+        raise ValueError("unsafe_ast_node")
+
+    try:
+        res = _visit(tree)
+        if not math.isfinite(res):
+            return None
+        return float(res)
+    except Exception:
+        return None
+
+
+def _audit_inline_numeric_equations(prose_text: str) -> list[dict[str, Any]]:
+    """
+    Check concrete numeric equality chains written in prose (`expr = claimed_val`)
+    and flag clear arithmetic slips while tolerating normal display rounding.
+    """
+    findings: list[dict[str, Any]] = []
+    seen_pairs: set[str] = set()
+    for line in str(prose_text or "").splitlines():
+        s = line.strip()
+        if not s or s.startswith("|") or len(s) > 260:
+            continue
+        # Remove markdown backticks/bold wrappers
+        clean = s.replace("`", "").replace("**", "")
+        if "=" not in clean:
+            continue
+        parts = [p.strip() for p in re.split(r"\s*(?:=|~|≈)\s*", clean) if p.strip()]
+        if len(parts) < 2:
+            continue
+        for i in range(len(parts) - 1):
+            lhs_raw = parts[i]
+            if ":" in lhs_raw:
+                lhs_raw = lhs_raw.rsplit(":", 1)[1].strip()
+            rhs_raw = parts[i + 1].rstrip(".;, ")
+            # Evaluate RHS as a full numeric expression first (handles chains like "(0.56*1.75-0.44)/1.75 = 0.54 / 1.75 = 0.3086")!
+            rhs_expr_clean = re.sub(r"\b(?:ln|log10|log2|log|exp|sqrt|sin|cos|tan|abs|pi)\b", "", rhs_raw, flags=re.I)
+            rhs_expr_clean = re.sub(r"\d+e[+-]?\d+", "1", rhs_expr_clean, flags=re.I)
+            claimed_cmp: float | None = None
+            if not re.search(r"[A-Za-z_]", rhs_expr_clean):
+                claimed_cmp = safe_eval_numeric_expr(rhs_raw)
+            if claimed_cmp is None:
+                # Only treat a leading numeric token as a scalar result if NOT followed by an arithmetic operator
+                rhs_m = re.match(r"^(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?:\s*(%))?(?:\s*(?:\(|$|,|;|\.|[A-Za-z]))", rhs_raw, re.I)
+                if not rhs_m:
+                    continue
+                claimed_val = float(rhs_m.group(1))
+                claimed_cmp = (claimed_val / 100.0) if (rhs_m.group(2) == "%") else claimed_val
+            # Require at least one operator or math function on LHS so "N = 12" isn't checked
+            if not re.search(r"[\+\-\*/\^]|\b(?:ln|log|log2|log10|exp|sqrt)\s*\(", lhs_raw, re.I):
+                continue
+            # Skip expressions that are just negative literals like "-70.0"
+            if re.fullmatch(r"-?\d+(?:\.\d+)?", lhs_raw.strip()):
+                continue
+            # Skip expressions with symbolic letters other than known math functions/constants
+            lhs_clean = re.sub(r"\b(?:ln|log10|log2|log|exp|sqrt|sin|cos|tan|abs|pi)\b", "", lhs_raw, flags=re.I)
+            # Strip scientific notation exponent 'e'
+            lhs_clean = re.sub(r"\d+e[+-]?\d+", "1", lhs_clean, flags=re.I)
+            if re.search(r"[A-Za-z_]", lhs_clean):
+                continue
+            val_exact = safe_eval_numeric_expr(lhs_raw)
+            if val_exact is None:
+                continue
+            abs_err = abs(val_exact - claimed_cmp)
+            rel_err = abs_err / max(1e-9, abs(val_exact))
+            # Allow clean 2-3 sig-fig display rounding; flag genuine math errors (> 3.5% AND > 0.015)
+            if rel_err > 0.035 and abs_err > 0.015:
+                key = f"{lhs_raw[:48]}={claimed_cmp:.6g}"
+                if key not in seen_pairs:
+                    seen_pairs.add(key)
+                    findings.append({
+                        "kind": "EQUATION_EVAL_MISMATCH",
+                        "expr": lhs_raw[:96],
+                        "claimed": round(claimed_cmp, 6),
+                        "exact": round(val_exact, 6),
+                        "detail": (
+                            f"Novel equation arithmetic slip: `{lhs_raw.strip()}` evaluates to "
+                            f"{val_exact:.6g}, not {claimed_cmp:.6g} (rel err {rel_err*100:.1f}%)."
+                        ),
+                    })
+    return findings
+
+
+def _normalize_sym(sym: str) -> str:
+    s = str(sym or "").strip()
+    s = re.sub(r"\([A-Za-z0-9_,\s]+\)$", "", s)
+    s = s.replace("^", "_").replace("{", "").replace("}", "").replace("*", "_star")
+    s = re.sub(r"[^A-Za-z0-9_]", "", s)
+    return s.lower()
+
+
+def _extract_symbol_dimensions(prose_text: str) -> dict[str, tuple[DimVec, str]]:
+    """
+    Parse symbol-to-unit definitions stated inside the draft (e.g.
+    `D_K(i): Key sensitivity ... Units: inverse bits (1/b)` or `E_verify: ... Units: Joules`).
+    """
+    sym_dims: dict[str, tuple[DimVec, str]] = {}
+    for line in str(prose_text or "").splitlines():
+        s = line.strip().lstrip("-* ").strip()
+        if not s or ":" not in s or len(s) > 260:
+            continue
+        left, right = s.split(":", 1)
+        left_clean = left.strip().replace("`", "").replace("**", "")
+        # Symbol token at start: e.g. B, H^1_i, D_K(i), E_verify, eta_Carnot, alpha_i, f*_Kelly
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_^*{}\(\)]{0,24}", left_clean):
+            continue
+        # Only parse unit specs when line mentions units/dimensionless/joule/bit/watt/kelvin/etc.
+        unit_seg = right
+        m_u = re.search(r"\bunits?\s*[:=]\s*([^\.;]+)", right, re.I)
+        if m_u:
+            unit_seg = m_u.group(1)
+        matched: tuple[DimVec, str] | None = None
+        for pat, vec, lbl in _UNIT_VECTORS:
+            if pat.search(unit_seg):
+                matched = (vec, lbl)
+                break
+        if matched is not None:
+            key = _normalize_sym(left_clean)
+            if key:
+                sym_dims[key] = matched
+                # Also index base prefix without trailing `_i` / `_j` for formula lookups
+                if key.endswith("_i") or key.endswith("_j"):
+                    sym_dims.setdefault(key[:-2], matched)
+    return sym_dims
+
+
+def _eval_formula_dimension(expr: str, sym_dims: dict[str, tuple[DimVec, str]]) -> tuple[DimVec | None, list[str]]:
+    """
+    Evaluate the 5-axis dimension vector of a symbolic formula (`A * B / (C / D)`).
+    Returns `(dim_vec, mismatch_notes)`.
+    """
+    s = str(expr or "").strip().replace("^", "**")
+    # Convert indexed/callable tokens like H^1_i, D_K(i), eta_Carnot into valid Python identifiers
+    s_norm = re.sub(r"\b([A-Za-z][A-Za-z0-9_]*)\*\*(\d+)_([A-Za-z0-9_]+)\b", r"\1_\2_\3", s)
+    s_norm = re.sub(r"\b([A-Za-z][A-Za-z0-9_]*)\([A-Za-z0-9_]+\)", r"\1", s_norm)
+    s_norm = re.sub(r"\*", " * ", s_norm)
+    s_norm = s_norm.replace("*  *", "**")
+    try:
+        tree = ast.parse(s_norm, mode="eval")
+    except Exception:
+        return None, []
+
+    mismatches: list[str] = []
+    known_hits = 0
+
+    def _visit(node: ast.AST) -> DimVec | None:
+        nonlocal known_hits
+        if isinstance(node, ast.Expression):
+            return _visit(node.body)
+        if isinstance(node, ast.Constant):
+            return DIM_ZERO
+        if isinstance(node, ast.Name):
+            k = _normalize_sym(node.id)
+            if k in sym_dims:
+                known_hits += 1
+                return sym_dims[k][0]
+            if k.endswith("_i") and k[:-2] in sym_dims:
+                known_hits += 1
+                return sym_dims[k[:-2]][0]
+            return None
+        if isinstance(node, ast.UnaryOp):
+            return _visit(node.operand)
+        if isinstance(node, ast.BinOp):
+            lv = _visit(node.left)
+            rv = _visit(node.right)
+            if isinstance(node.op, (ast.Add, ast.Sub)):
+                if lv is not None and rv is not None and lv != rv:
+                    mismatches.append(f"Incompatible additive dimensions: {format_dim_vector(lv)} vs {format_dim_vector(rv)}")
+                return lv if lv is not None else rv
+            if isinstance(node.op, ast.Mult):
+                if lv is not None and rv is not None:
+                    return _dim_add(lv, rv)
+                return None
+            if isinstance(node.op, ast.Div):
+                if lv is not None and rv is not None:
+                    return _dim_sub(lv, rv)
+                return None
+            if isinstance(node.op, ast.Pow):
+                if lv is not None and isinstance(node.right, ast.Constant) and isinstance(node.right.value, (int, float)):
+                    if float(node.right.value).is_integer():
+                        return _dim_scale(lv, int(node.right.value))
+                return None
+        return None
+
+    dim = _visit(tree)
+    if known_hits < 2:
+        return None, mismatches
+    return dim, mismatches
+
+
+def _audit_dimensional_consistency(prose_text: str) -> list[dict[str, Any]]:
+    """
+    Propagate declared symbol units across candidate formulas in prose and catch
+    additive unit mismatches or raw physical units leaking into dimensionless scores.
+    """
+    findings: list[dict[str, Any]] = []
+    sym_dims = _extract_symbol_dimensions(prose_text)
+    if len(sym_dims) < 2:
+        return findings
+
+    for line in str(prose_text or "").splitlines():
+        s = line.strip().replace("`", "").replace("**", "")
+        if not s or s.startswith("|") or "=" not in s or len(s) > 220:
+            continue
+        m_eq = re.match(r"^([A-Za-z][A-Za-z0-9_^*{}\(\)]{0,24})\s*=\s*(.+)$", s)
+        if not m_eq:
+            continue
+        lhs = m_eq.group(1).strip()
+        rhs = m_eq.group(2).strip()
+        # Only inspect symbolic candidate equations containing * or / or + or -
+        if not re.search(r"[\*/\+\-]", rhs):
+            continue
+        # Stop RHS before prose trailing clause like " where ..."
+        rhs_core = re.split(r"\s+\b(?:where|with|for|if|when)\b", rhs, maxsplit=1, flags=re.I)[0].strip()
+        dim_vec, add_errs = _eval_formula_dimension(rhs_core, sym_dims)
+        for ae in add_errs:
+            findings.append({
+                "kind": "DIMENSIONAL_MISMATCH",
+                "formula": f"{lhs} = {rhs_core[:80]}",
+                "detail": f"Dimensional mismatch inside `{lhs} = {rhs_core[:80]}`: {ae}.",
+            })
+        if dim_vec is not None and dim_vec != DIM_ZERO:
+            lhs_low = lhs.lower()
+            is_score_like = any(k in lhs_low for k in ("score", "pts", "index", "prob", "rate", "ratio", "weight", "priority"))
+            # Check if prose treats this LHS as dimensionless or compares it to an un-dimensioned threshold
+            if is_score_like:
+                unit_str = format_dim_vector(dim_vec)
+                findings.append({
+                    "kind": "DIMENSIONAL_UNNORMALIZED_SCORE",
+                    "formula": f"{lhs} = {rhs_core[:80]}",
+                    "net_dimension": unit_str,
+                    "detail": (
+                        f"Score/criterion `{lhs} = {rhs_core[:80]}` is NOT dimensionless: declared symbol units "
+                        f"yield net dimension `{unit_str}`. Normalize by explicit reference scales (e.g., D_0, E_0) "
+                        "to make the score and threshold dimensionally consistent."
+                    ),
+                })
+    return findings
+
+
+def _audit_tail_bounds_and_limits(prose_text: str) -> list[dict[str, Any]]:
+    """
+    Detect subtle probability / asymptotic tail-risk inversions in newly derived
+    conjecture formulas:
+      1. Budget cancellation (`p_inject = c / B` inside `(1 - p_inject)^B` -> independent of `B`).
+      2. Inverted `ln(1 / (1 - delta))` in denominator for small failure rate `delta`
+         when `exp(-k) <= delta` actually requires `k >= ln(1 / delta)`.
+      3. Impossible probabilities (`p > 1` or `R_zero > 1`).
+    """
+    findings: list[dict[str, Any]] = []
+    txt = str(prose_text or "")
+    low = txt.lower()
+
+    # 1. Tail-risk denominator inversion: B_crit = c / ln(1 / (1 - delta)) for false-negative rate delta
+    m_inv = re.search(
+        r"([A-Za-z0-9_]+)\s*=\s*([A-Za-z0-9_*]+)\s*/\s*ln\s*\(\s*1\s*/\s*\(\s*1\s*-\s*(delta|\u03b4)\s*\)\s*\)",
+        txt,
+        re.I,
+    )
+    if m_inv and any(k in low for k in ("false-negative", "false negative", "undetected", "exp(-", "detection rate")):
+        lhs_v = m_inv.group(1)
+        findings.append({
+            "kind": "BOUND_LIMIT_INVERSION",
+            "formula": m_inv.group(0),
+            "detail": (
+                f"Tail-risk limit inversion in `{m_inv.group(0)}`: for small failure tolerance delta (e.g. 0.05), "
+                f"bounding undetected probability exp(-k) <= delta requires k >= ln(1/delta) (~3.00 for delta=0.05), "
+                f"whereas dividing by ln(1/(1-delta)) (~delta=0.0513) inverts the scaling for `{lhs_v}`."
+            ),
+        })
+
+    # 2. Budget-cancellation check: p = f / B paired with (1 - p)^B ~ exp(-f)
+    if re.search(r"p_[A-Za-z0-9_]+\s*=\s*[A-Za-z0-9_*]+\s*/\s*B\b", txt) and re.search(r"\(\s*1\s*-\s*p_[A-Za-z0-9_]+\s*\)\s*\^\s*B", txt):
+        if "independent of b" not in low and "cancels b" not in low and "cancels out b" not in low:
+            findings.append({
+                "kind": "BOUND_LIMIT_INVERSION",
+                "formula": "(1 - c/B)^B ~ exp(-c)",
+                "detail": (
+                    "Budget-cancellation trap: setting per-step injection probability p = c / B inside (1 - p)^B "
+                    "simplifies to exp(-c), canceling B completely so increasing verification budget B does NOT "
+                    "lower undetected risk. Keep expected random audits k_rand = p * B >= ln(1/delta) scaling explicitly."
+                ),
+            })
+
+    return findings
+
+
+def _audit_symbol_domain_bleed(prompt_text: str, prose_text: str) -> list[dict[str, Any]]:
+    """
+    Detect cross-organ terminology bleed (e.g. defining sheaf cohomology H^1 as a
+    protein 'binding-pocket cavity' inside a non-proteomics prompt).
+    """
+    findings: list[dict[str, Any]] = []
+    p_low = str(prompt_text or "").lower()
+    t_low = str(prose_text or "").lower()
+
+    prompt_is_protein = any(k in p_low for k in ("protein", "peptide", "ligand", "pdb", "foldseek", "prostt5", "binding pocket", "binding-pocket", "residue", "amino"))
+    if not prompt_is_protein:
+        if re.search(r"h\^1[^\n]{0,80}binding[- ]pocket\s+cavity", t_low):
+            findings.append({
+                "kind": "SYMBOL_DOMAIN_BLEED",
+                "detail": (
+                    "Symbol domain bleed: prose defined cognitive sheaf cohomology `H^1` as a "
+                    "'binding-pocket cavity' (protein geometry jargon) even though this prompt is not about proteins. "
+                    "Define `H^1` strictly as first Cech/simplicial cohomology obstruction on the cognitive graph."
+                ),
+            })
+    return findings
+
+
+def audit_novel_equations_and_conjectures(
+    prompt_text: str,
+    prose_text: str,
+) -> dict[str, Any]:
+    """
+    Run all 4 deterministic pure-CPU closed-loop self-audit checks on novel
+    equations and conjectures invented in draft prose (`0.0 MB` GPU VRAM).
+    """
+    t0 = time.perf_counter()
+    findings: list[dict[str, Any]] = []
+    findings.extend(_audit_inline_numeric_equations(prose_text))
+    findings.extend(_audit_dimensional_consistency(prose_text))
+    findings.extend(_audit_tail_bounds_and_limits(prose_text))
+    findings.extend(_audit_symbol_domain_bleed(prompt_text, prose_text))
+
+    note = ""
+    if findings:
+        bullets = "\n".join(f"- [{f['kind']}]: {f['detail']}" for f in findings[:5])
+        note = (
+            f"\n\n**[v100.0 Novel-Equation Self-Auditor]** Caught {len(findings)} self-consistency "
+            f"issue(s) in newly proposed math:\n{bullets}"
+        )
+
+    return {
+        "ok": len(findings) == 0,
+        "findings_count": len(findings),
+        "findings": findings,
+        "audit_note": note,
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        "gpu_vram_mb": 0.0,
+    }

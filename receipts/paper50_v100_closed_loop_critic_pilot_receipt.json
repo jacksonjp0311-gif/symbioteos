@@ -1,0 +1,90 @@
+{
+  "schema": "symbioteos.paper50.v100_closed_loop_critic_pilot_receipt.v1",
+  "title": "Paper L Preregistered 12-Case Closed-Loop Self-Auditing Novel-Equation Critic CPU Pilot",
+  "ts": 1798612989.783,
+  "gpu_vram_mb": 0.0,
+  "summary": {
+    "cases_total": 12,
+    "cases_passed": 12,
+    "pass_rate_pct": 100.0,
+    "false_positive_rate_pct": 0.0,
+    "overall_pass": true,
+    "elapsed_ms": 53.74
+  },
+  "cases": [
+    {
+      "id": "L1_PTS_Dimensional_Unnormalized_Score",
+      "group": "v98_live_replay",
+      "passed": true,
+      "net_dimension": "1/(bit * J)"
+    },
+    {
+      "id": "L2_TailBound_Inversion_B_critical",
+      "group": "v98_live_replay",
+      "passed": true,
+      "formula": "B_critical = f*_Kelly / ln(1 / (1 - delta))"
+    },
+    {
+      "id": "L3_Budget_Cancellation_Trap",
+      "group": "v98_live_replay",
+      "passed": true,
+      "formula": "(1 - c/B)^B ~ exp(-c)"
+    },
+    {
+      "id": "L4_Symbol_Domain_Bleed_H1",
+      "group": "v98_live_replay",
+      "passed": true,
+      "elapsed_ms": 3.83
+    },
+    {
+      "id": "L5_Inline_Equation_Arithmetic_Slip",
+      "group": "general_invariant_checks",
+      "passed": true,
+      "catches": 2
+    },
+    {
+      "id": "L6_Additive_Dimensional_Collision",
+      "group": "general_invariant_checks",
+      "passed": true,
+      "detail": "Dimensional mismatch inside `F_net = E_tot + P_diss`: Incompatible additive dimensions: J vs W."
+    },
+    {
+      "id": "L7_SafeAST_CodeInjection_Blocked",
+      "group": "general_invariant_checks",
+      "passed": true
+    },
+    {
+      "id": "L8_ClosedLoop_D2_SelfRepair_All3Slips",
+      "group": "closed_loop_d2_repair",
+      "passed": true,
+      "backtracks": 1,
+      "max_depth": 2
+    },
+    {
+      "id": "L9_ClosedLoop_D2_InlineMath_SelfRepair",
+      "group": "closed_loop_d2_repair",
+      "passed": true,
+      "backtracks": 1
+    },
+    {
+      "id": "L10_CleanControl_Normalized_Conjecture",
+      "group": "negative_controls_zero_fpr",
+      "passed": true,
+      "findings_count": 0
+    },
+    {
+      "id": "L11_CleanControl_Protein_Prompt_BindingPocket",
+      "group": "negative_controls_zero_fpr",
+      "passed": true,
+      "findings_count": 0
+    },
+    {
+      "id": "L12_CleanControl_Physics_Rounding",
+      "group": "negative_controls_zero_fpr",
+      "passed": true,
+      "findings_count": 0
+    }
+  ],
+  "receipt_sha256": "b3730ee3f832c430299ac85c9eccc59f2e025a6ce6b6a1cdaf07a117f01b2100",
+  "receipt_sha16": "b3730ee3f832c430"
+}

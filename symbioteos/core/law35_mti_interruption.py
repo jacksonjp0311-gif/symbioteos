@@ -294,8 +294,19 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ110_SiliconCircuitsEELab", 0, "pure_cpu")
     if sum(1 for k in ("henderson-hasselbalch", "poiseuille", "pharmacokinet", "goldman-hodgkin-katz", "cable theory", "stdp", "seir", "anion gap") if k in low) >= 2:
         _add(tier0, "Organ111_ClinicalPhysiologyNeuroLab", 0, "pure_cpu")
-    if sum(1 for k in ("pre-rope", "partial-rope", "phaseattn", "phaseqwen4", "phasepkt", "phpkt001", "vq4d", "e8", "gosset", "d4-32", "rotary_dim", "kv cache", "kv-cache", "kv vram", "kv budget", "kv footprint", "zador", "carrier cone", "plv1", "spherical lattice", "waterfill", "water-fill", "sigmoid gate", "sigmoid-gate", "deltanet", "kv-invariant", "kv invariant", "hippocamp") if k in low) >= 2:
+    if sum(1 for k in ("pre-rope", "partial-rope", "phaseattn", "phaseqwen4", "phasepkt", "phpkt001", "phpkt535", "vq4d", "e8", "gosset", "d4-32", "rotary_dim", "kv cache", "kv-cache", "kv vram", "kv budget", "kv footprint", "zador", "carrier cone", "plv1", "spherical lattice", "waterfill", "water-fill", "sigmoid gate", "sigmoid-gate", "deltanet", "kv-invariant", "kv invariant", "hippocamp") if k in low) >= 2:
         _add(tier0, "Organ117_PhaseGaugeLatticeLab", 0, "pure_cpu")
+    if (
+        sum(1 for k in ("erdos-straus", "erdős-straus", "erdos straus", "diophantine", "mod 840", "mordell", "egyptian fraction", "pell equation", "continued fraction", "quadratic reciprocity", "legendre", "collatz", "parity vector", "stopping time") if k in low) >= 2
+        or any(k in low for k in ("erdos-straus", "erdős-straus", "erdos straus"))
+    ):
+        _add(tier0, "Organ119_NumberTheoryDiophantineLab", 0, "pure_cpu")
+    if sum(1 for k in ("tensor view", "strided", "ggml", "view_offs", "deadlock", "lock-order", "lock order", "wait-for", "litmus", "x86-tso", "store-buffering", "message-passing", "weak memory", "ieee-754", "ieee 754", "kahan", "fp16 overflow", "machine epsilon") if k in low) >= 2:
+        _add(tier0, "Organ120_SystemsKernelConcurrencyLab", 0, "pure_cpu")
+    if sum(1 for k in ("mcnemar", "benjamini-hochberg", "benjamini", "fdr", "holm-bonferroni", "multiple testing", "statistical power", "sample size", "cohen's d", "bootstrap ci", "n-gram overlap", "contamination", "train/test leakage") if k in low) >= 2:
+        _add(tier0, "Organ121_CausalExperimentStatsEngine", 0, "pure_cpu")
+    if sum(1 for k in ("power flow", "3-bus", "n-1", "contingency", "betz limit", "betz", "wind turbine", "actuator disk", "shockley-queisser", "lcos", "lcoe", "radiative forcing", "stefan-boltzmann", "climate sensitivity") if k in low) >= 2:
+        _add(tier0, "Organ122_EnergyGridClimatePhysicsLab", 0, "pure_cpu")
 
     # --- Tier 1: External-Dependency Organs (always ordered AFTER Tier-0 pure-CPU organs!) ---
     if sum(1 for k in ("tm-score", "tmscore", "lddt", "kabsch", "ramachandran", "foldseek", "3di", "prostt5", "pdb", "mmcif", "swiss-prot", "allosteric hinge", "binding pocket") if k in low) >= 2:

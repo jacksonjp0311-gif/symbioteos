@@ -266,6 +266,17 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "(4) cross-organ symbol domain-bleed auditing. Any catch triggers bounded D2 LATS backtracking so the solver repairs its own novel math before sealing the Walkthrough Artifact."
         ),
     },
+    {
+        "path": "science_vault://21_self_refuting_frontier_organs_119_122",
+        "text": (
+            "Authoritative Reference: Self-Refuting Frontier Intelligence Engine (SymbioteOS v101.0, Paper LI, Organs 119-122): "
+            "Organ 119 (Number Theory & Diophantine Lab) verifies Erdos-Straus modular covering identities (23/24 mod 24, 834/840 mod 840 leaving Mordell's 6 quadratic-residue classes {1, 121, 169, 289, 361, 529} = {1^2, 11^2, 13^2, 17^2, 19^2, 23^2} mod 840), enumerates exact Type-I/II prime solutions via integer divisors, solves Pell equations via continued fractions, verifies quadratic reciprocity, and hunts exact divisibility counterexamples. "
+            "Organ 120 (Systems/GPU Kernel & Concurrency Lab) audits N-D strided tensor view bounds (view_offs + view_span <= src_nbytes), lock-order wait-for deadlock cycles, SC/x86-TSO/ARM/Vulkan weak-memory litmus tests (SB, MP, LB), and IEEE-754/Kahan precision bounds. "
+            "Organ 121 (Causal Experiment & Statistical Rigor Engine) computes exact two-sided McNemar binomial tests, bootstrap CIs, Benjamini-Hochberg FDR, Holm-Bonferroni FWER, statistical power/sample size, and zero-leakage train/test n-gram audits. "
+            "Organ 122 (Energy Grid & Earth-System Physics Lab) solves 3-bus DC power flow & N-1 line contingency, Z3-backed Betz wind actuator-disk limit (16/27 = 59.26%) and Shockley-Queisser solar bound, battery LCOS, and Stefan-Boltzmann/CO2 radiative forcing. "
+            "NovelEquationAuditor v2 extends closed-loop self-auditing with redundant-constant cancellation (e.g. k_B / k_B), zero-fault limit polarity checks, PBFT f < 1/3 domain checks, and automated congruence divisibility counterexample hunting."
+        ),
+    },
 )
 
 

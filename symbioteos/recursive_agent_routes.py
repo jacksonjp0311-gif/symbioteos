@@ -248,4 +248,20 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
         handler._send_json(200, {"ok": True, "snapshot": {k: v for k, v in snap.items() if k != "path"}, "artifact": art})
         return True
 
+    if clean == "/api/agents/hippocampus/restore":
+        fname = str((body or {}).get("filename") or "").strip()
+        if not fname or "/" in fname or "\\" in fname or ".." in fname:
+            handler._send_json(400, {"ok": False, "error": "Invalid crystal filename"})
+            return True
+        q4 = getattr(engine, "qwen4", None)
+        if q4 is None or not hasattr(q4, "restore_hippocampus_crystal"):
+            handler._send_json(503, {"ok": False, "error": "qwen4_hippocampus_restore_unavailable"})
+            return True
+        rst = q4.restore_hippocampus_crystal(fname, slot_id=0)
+        status_code = 200 if rst.get("ok") else (422 if rst.get("tamper_detected") else 400)
+        if rst.get("ok") and hasattr(engine, "_record_dag_hop"):
+            engine._record_dag_hop("Organ117_HippocampusRestore", fname[:56], f"SHA:{rst.get('payload_sha16', '')}", kind="EPISTEMIC")
+        handler._send_json(status_code, rst)
+        return True
+
     return False

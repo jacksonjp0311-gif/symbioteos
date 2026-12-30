@@ -315,18 +315,76 @@
             v6Badge +
             ` · Codecs: <code>${esc(magics)}</code> · 0.0 MB Extra VRAM` +
           `</div>` +
-          `<button type="button" class="rec-btn-approve" id="btnSnapCrystal">Seal PHPKT001 Crystal</button>` +
+          `<div style="display:flex;gap:6px;flex-wrap:wrap">` +
+            `<button type="button" class="rec-btn-approve" id="btnSnapLiveV5">Seal Live PHPKT535 (Slot 0)</button>` +
+            `<button type="button" class="ghost-btn" id="btnSnapCrystal">Seal PHPKT001 Crystal</button>` +
+          `</div>` +
         `</div>` +
         (crystals.length
           ? `<div class="rec-steps-list">` +
               crystals.map((c) =>
                 `<div class="rec-step-row ${c.ok ? 'done' : 'backtracked'}">` +
                   `<div class="rec-step-left"><span class="rec-agent-pill">${c.ok ? esc(c.magic || 'VERIFIED') : 'TAMPERED'}</span><span class="rec-step-txt">${esc(c.filename || 'crystal.phasepkt')} (${Number(c.num_layers || 0)}L · ${Number(c.seq_len || 0)} tok${c.dn_mode ? ' · DN:' + esc(c.dn_mode) : ''})</span></div>` +
-                  `<div class="rec-step-badges"><span class="rec-depth-pill">${Math.round(Number(c.file_bytes || 0) / 1024)} KB</span><span class="rec-depth-pill">SHA:${esc(c.payload_sha16 || '')}</span></div>` +
+                  `<div class="rec-step-badges">` +
+                    `<span class="rec-depth-pill">${Math.round(Number(c.file_bytes || 0) / 1024)} KB</span>` +
+                    `<span class="rec-depth-pill">SHA:${esc(c.payload_sha16 || '')}</span>` +
+                    (c.ok && c.magic === 'PHPKT535' ? `<button type="button" class="ghost-btn" data-restore-pkt="${esc(c.filename)}">Restore</button>` : '') +
+                  `</div>` +
                 `</div>`
               ).join('') +
             `</div>`
-          : '<div class="empty-note">No local .phasepkt crystals sealed yet. Click "Seal PHPKT001 Crystal" to pack a zero-pickle SHA-256 memory crystal, or drop PhaseQwen4 PHPKT001/PHPKT535 packets into SymbioteOS/crystals.</div>');
+          : '<div class="empty-note">No local .phasepkt crystals sealed yet. Click "Seal Live PHPKT535 (Slot 0)" to freeze live GPU Slot 0, or "Seal PHPKT001 Crystal" for a pure-CPU crystal.</div>');
+      const sbtnLive = document.getElementById('btnSnapLiveV5');
+      if (sbtnLive) {
+        sbtnLive.onclick = async () => {
+          sbtnLive.disabled = true;
+          sbtnLive.textContent = 'Sealing Slot 0...';
+          try {
+            const r = await fetch('/api/agents/hippocampus/snapshot', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ label: 'slot0_live_v5', include_slot0: true }),
+            });
+            const j = await r.json();
+            if (j && j.ok) {
+              emitBio('bio:crystal_seal', { sha16: j.snapshot?.payload_sha16 || '', filename: j.snapshot?.filename || '' });
+              await loadDrawerData('hippocampus');
+            } else {
+              sbtnLive.disabled = false;
+              sbtnLive.textContent = 'Seal Live PHPKT535 (Slot 0)';
+            }
+          } catch (_) {
+            sbtnLive.disabled = false;
+            sbtnLive.textContent = 'Seal Live PHPKT535 (Slot 0)';
+          }
+        };
+      }
+      body.querySelectorAll('[data-restore-pkt]').forEach((rb) => {
+        rb.onclick = async () => {
+          const fname = rb.getAttribute('data-restore-pkt');
+          rb.disabled = true;
+          rb.textContent = 'Restoring...';
+          try {
+            const r = await fetch('/api/agents/hippocampus/restore', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filename: fname }),
+            });
+            const j = await r.json();
+            if (j && j.ok) {
+              emitBio('bio:crystal_handoff', { sha16: j.payload_sha16 || '', filename: fname });
+              rb.textContent = 'Restored!';
+              setTimeout(() => { rb.disabled = false; rb.textContent = 'Restore'; }, 1600);
+            } else {
+              rb.textContent = j?.tamper_detected ? 'TAMPERED!' : 'Busy/Err';
+              setTimeout(() => { rb.disabled = false; rb.textContent = 'Restore'; }, 1800);
+            }
+          } catch (_) {
+            rb.disabled = false;
+            rb.textContent = 'Restore';
+          }
+        };
+      });
       const sbtn = document.getElementById('btnSnapCrystal');
       if (sbtn) {
         sbtn.onclick = async () => {

@@ -1074,16 +1074,52 @@ class Qwen4ExclusiveGPURuntime:
             "gpu_vram_mb": 0.0,
         }
 
-    def checkpoint_hippocampus_crystal(self, label: str = "slot0_crystal", *, slot_id: int = 0) -> dict[str, Any]:
-        """Seal live Slot-0 KV/DeltaNet state into a SHA-256 crystal when llama-server is idle."""
+    def checkpoint_hippocampus_crystal(
+        self,
+        label: str = "slot0_crystal",
+        *,
+        slot_id: int = 0,
+        packet_format: str = "phpkt535",
+        dn_mode: str = "q8_0",
+    ) -> dict[str, Any]:
+        """
+        Seal live Slot-0 KV + DeltaNet + Compact QSA state into a SHA-256
+        `.phasepkt` crystal (`PHPKT535` v5 by default when Engine v6.0 is active,
+        storing compressed Q8_0 DeltaNet + CIDX in SymbioteOS/crystals/).
+        """
         import hashlib as _hl
+        from symbioteos.core.phase_packet_bridge import default_crystal_dir, pack_phase_packet_v5_bytes
 
         if not bool(getattr(self, "available", False)) or not self.is_slot0_idle(timeout=0.6):
             return {"ok": False, "skipped": True, "reason": "slot0_busy_or_offline"}
         slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(label or "slot0_crystal"))[:48].strip("._-") or "slot0_crystal"
-        fname = sanitize_slot_filename(f"{slug}_{int(time.time())}.slot.bin")
-        sv = self.save_slot(fname, slot_id=slot_id, timeout=20.0)
+        ts_i = int(time.time())
+        fname = sanitize_slot_filename(f"{slug}_{ts_i}.slot.bin")
+        sv = self.save_slot(fname, slot_id=slot_id, timeout=30.0)
         resolved = safe_resolve_under(self.slot_cache_dir, sv["filename"])
+        if str(packet_format or "phpkt535").strip().lower() == "phpkt535" and resolved is not None and resolved.is_file():
+            cdir = default_crystal_dir()
+            cdir.mkdir(parents=True, exist_ok=True)
+            pkt_path = cdir / f"{slug}_{ts_i}.phasepkt"
+            raw_bytes = resolved.read_bytes()
+            pk = pack_phase_packet_v5_bytes(
+                raw_bytes,
+                pkt_path,
+                meta={
+                    "n_tokens": int(sv.get("n_saved", 0)),
+                    "label": slug,
+                    "model_profile": str(getattr(self, "model_profile", "stock")),
+                    "kv_k": str(getattr(self, "kv_k", "f16")),
+                    "kv_v": str(getattr(self, "kv_v", "f16")),
+                    "kv_invariant": True,
+                },
+                dn_mode=dn_mode,
+            )
+            try:
+                resolved.unlink(missing_ok=True)
+            except Exception:
+                pass
+            return {**sv, **pk, "slot_source": "live_slot0_gpu"}
         sha_hex = ""
         if resolved is not None and resolved.is_file():
             h = _hl.sha256()
@@ -1094,4 +1130,72 @@ class Qwen4ExclusiveGPURuntime:
         sv["payload_sha256"] = sha_hex
         sv["payload_sha16"] = sha_hex[:16]
         return sv
+
+    def restore_hippocampus_crystal(self, filename: str, *, slot_id: int = 0) -> dict[str, Any]:
+        """
+        Verify SHA-256 of a local `PHPKT535` crystal in SymbioteOS/crystals/ (rejecting
+        1-bit tampers BEFORE touching GPU), reconstruct the raw hybrid slot binary,
+        and restore it cleanly into live Slot 0 with ZERO archive re-prefill.
+        """
+        from symbioteos.core.phase_packet_bridge import default_crystal_dir, inspect_phase_packet
+
+        if not bool(getattr(self, "available", False)) or not self.is_slot0_idle(timeout=0.8):
+            return {"ok": False, "error": "slot0_busy_or_offline"}
+        cdir = default_crystal_dir()
+        resolved = safe_resolve_under(cdir, str(filename or "").strip())
+        if resolved is None or not resolved.is_file():
+            return {"ok": False, "error": f"crystal_not_found:{filename}"}
+        insp = inspect_phase_packet(resolved, verify_sha256=True, load_tensors=True)
+        if not insp.get("ok") or insp.get("magic") != "PHPKT535" or not isinstance(insp.get("reconstructed_bytes"), (bytes, bytearray)):
+            return {
+                "ok": False,
+                "error": str(insp.get("error") or "unsupported_or_tampered_crystal"),
+                "tamper_detected": bool(insp.get("tamper_detected", False)),
+                "magic": insp.get("magic", ""),
+            }
+        self.slot_cache_dir.mkdir(parents=True, exist_ok=True)
+        tmp_name = sanitize_slot_filename(f"restore_{int(time.time())}.slot.bin")
+        tmp_path = (self.slot_cache_dir / tmp_name).resolve()
+        tmp_path.write_bytes(bytes(insp["reconstructed_bytes"]))
+        try:
+            rst = self.restore_slot(tmp_name, slot_id=slot_id, timeout=30.0)
+        finally:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+        return {
+            **rst,
+            "crystal_filename": resolved.name,
+            "magic": "PHPKT535",
+            "sha256_verified": True,
+            "payload_sha16": insp.get("payload_sha16", ""),
+            "dn_mode": insp.get("dn_mode", ""),
+        }
+
+    def get_lora_adapters(self, timeout: float = 2.0) -> list[dict[str, Any]]:
+        """Inspect loaded live KV-Invariant LoRA lenses on llama-server (0.0 MB extra VRAM)."""
+        if not self.available:
+            return []
+        try:
+            with urllib.request.urlopen(f"{self.base_url}/lora-adapters", timeout=float(timeout)) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def set_lora_scale(self, adapter_id: int = 0, scale: float = 1.0, timeout: float = 5.0) -> dict[str, Any]:
+        """Hot-swap a live KV-Invariant Q/O cortical LoRA scale on llama-server with 0 re-prefill."""
+        if not self.available:
+            return {"ok": False, "error": "llama_offline"}
+        req = urllib.request.Request(
+            f"{self.base_url}/lora-adapters",
+            data=json.dumps([{"id": int(adapter_id), "scale": float(scale)}]).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.lock:
+            with urllib.request.urlopen(req, timeout=float(timeout)) as r:
+                _ = r.read()
+        return {"ok": True, "adapter_id": int(adapter_id), "scale": float(scale)}
 

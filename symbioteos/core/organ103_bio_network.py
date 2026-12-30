@@ -98,6 +98,10 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ116_StructuralProteomicsFoldLab",
     "Organ117_PhaseGaugeLatticeLab",
     "Organ118_RecursiveAgentOrchestrator",
+    "Organ119_NumberTheoryDiophantineLab",
+    "Organ120_SystemsKernelConcurrencyLab",
+    "Organ121_CausalExperimentStatsEngine",
+    "Organ122_EnergyGridClimatePhysicsLab",
 })
 
 
@@ -428,6 +432,34 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "deep recursion multi-agent planner google adk planreact sequential parallel loop agent a2a agent card task artifact service trace tree lats counterfactual backtracking hostile critic premise polarity walkthrough public trace",
         "triggers": ("recursive agent", "deep recursion", "plan artifact", "agent card", "a2a", "adk", "planreact", "public trace", "walkthrough artifact", "backtrack", "organ 118", "organ118"),
     },
+    {
+        "organ": "Organ119_NumberTheoryDiophantineLab",
+        "cluster": "math",
+        "color": "#38bdf8",
+        "profile": "number theory diophantine erdos straus egyptian fraction modular covering system mordell quadratic residue mod 840 counterexample hunter divisibility pell continued fraction legendre jacobi quadratic reciprocity collatz parity vector",
+        "triggers": ("erdos-straus", "erdős-straus", "diophantine", "mod 840", "mordell", "egyptian fraction", "pell", "quadratic reciprocity", "legendre", "collatz", "counterexample", "organ 119", "organ119"),
+    },
+    {
+        "organ": "Organ120_SystemsKernelConcurrencyLab",
+        "cluster": "formal",
+        "color": "#f97316",
+        "profile": "systems engineering gpu kernel strided tensor view bounds ggml ring buffer deadlock lock order wait for graph weak memory litmus store buffering message passing x86 tso arm vulkan ieee 754 fp16 bf16 ulp kahan summation",
+        "triggers": ("tensor view", "strided", "ggml", "deadlock", "lock-order", "wait-for", "litmus", "x86-tso", "weak memory", "store-buffering", "ieee-754", "kahan", "ulp", "organ 120", "organ120"),
+    },
+    {
+        "organ": "Organ121_CausalExperimentStatsEngine",
+        "cluster": "math",
+        "color": "#a78bfa",
+        "profile": "experimental design statistical rigor paired mcnemar exact binomial bootstrap confidence interval benjamini hochberg fdr holm bonferroni multiple testing statistical power sample size cohen d mde train test n gram leakage contamination audit",
+        "triggers": ("mcnemar", "benjamini", "fdr", "holm", "multiple testing", "statistical power", "sample size", "cohen", "bootstrap ci", "contamination", "leakage", "organ 121", "organ121"),
+    },
+    {
+        "organ": "Organ122_EnergyGridClimatePhysicsLab",
+        "cluster": "physics",
+        "color": "#22c55e",
+        "profile": "power grid dc optimal power flow bus phase angle n minus 1 contingency betz actuator disk wind turbine shockley queisser solar battery lcos round trip efficiency stefan boltzmann co2 radiative forcing equilibrium climate sensitivity",
+        "triggers": ("power flow", "3-bus", "n-1", "contingency", "betz", "wind turbine", "shockley-queisser", "lcos", "lcoe", "radiative forcing", "stefan-boltzmann", "climate sensitivity", "organ 122", "organ122"),
+    },
     # v95.0 51/51 Registry-to-BioNet Full Awakening (closing the final 7 receptor gaps!)
     {
         "organ": "Organ17_SAT_CSP",
@@ -557,6 +589,22 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ118_RecursiveAgentOrchestrator", "Organ109_GaugeHolonomyProbe", 0.46),
     ("Organ118_RecursiveAgentOrchestrator", "Organ117_PhaseGaugeLatticeLab", 0.44),
     ("Organ118_RecursiveAgentOrchestrator", "Organ16_PythonExec", 0.42),
+    ("Organ119_NumberTheoryDiophantineLab", "Organ102_FormalProofKernel", 0.48),
+    ("Organ119_NumberTheoryDiophantineLab", "Organ16_PythonExec", 0.44),
+    ("Organ119_NumberTheoryDiophantineLab", "Organ113_CryptoPQCSystemsLab", 0.42),
+    ("Organ119_NumberTheoryDiophantineLab", "Organ118_RecursiveAgentOrchestrator", 0.42),
+    ("Organ120_SystemsKernelConcurrencyLab", "Organ102_FormalProofKernel", 0.48),
+    ("Organ120_SystemsKernelConcurrencyLab", "Organ110_SiliconCircuitsEELab", 0.44),
+    ("Organ120_SystemsKernelConcurrencyLab", "Organ117_PhaseGaugeLatticeLab", 0.46),
+    ("Organ120_SystemsKernelConcurrencyLab", "Organ16_PythonExec", 0.40),
+    ("Organ121_CausalExperimentStatsEngine", "Organ80_StatsLab", 0.46),
+    ("Organ121_CausalExperimentStatsEngine", "Organ77_CausalStrategy", 0.44),
+    ("Organ121_CausalExperimentStatsEngine", "Organ61_DataBiasAudit", 0.44),
+    ("Organ121_CausalExperimentStatsEngine", "Organ102_FormalProofKernel", 0.38),
+    ("Organ122_EnergyGridClimatePhysicsLab", "Organ102_FormalProofKernel", 0.46),
+    ("Organ122_EnergyGridClimatePhysicsLab", "Organ114_StructuralMechThermalLab", 0.46),
+    ("Organ122_EnergyGridClimatePhysicsLab", "Organ82_PhysicsLab", 0.42),
+    ("Organ122_EnergyGridClimatePhysicsLab", "Organ110_SiliconCircuitsEELab", 0.40),
     # v82.0 Connectome Closure (discovered by Organ 108 Simplicial Betti/Hodge Self-Topology Audit: beta_0 15 -> 1!)
     ("Organ61_DataBiasAudit", "Organ80_StatsLab", 0.40),
     ("Organ61_DataBiasAudit", "Organ97_ForensicPeerReviewer", 0.42),
@@ -1280,6 +1328,17 @@ class Organ103BioAutonomicNetwork:
             ):
                 cytokines.append("KV_INVARIANCE_VIOLATION" if (explicit_cy == "KV_INVARIANCE_VIOLATION" or bool(r117_d.get("kv_invariance_violated")) or "kv_mutating_shear" in blob) else "KV_INVARIANCE_CHECK")
 
+        # 15. v101.0 Number Theory (O119), Systems Tensor Bounds (O120) & Betz Limit (O122) Z3 Reflexes
+        if org == "Organ119_NumberTheoryDiophantineLab":
+            if explicit_cy == "ERDOS_STRAUS_COVERING_PROOF" or "erdosstraus" in blob or "mod840=" in blob:
+                cytokines.append("ERDOS_STRAUS_COVERING_PROOF")
+        if org == "Organ120_SystemsKernelConcurrencyLab":
+            if explicit_cy in ("TENSOR_VIEW_OVERFLOW", "TENSOR_VIEW_BOUNDS_CHECK") or "tensorview(" in blob:
+                cytokines.append("TENSOR_VIEW_OVERFLOW" if (explicit_cy == "TENSOR_VIEW_OVERFLOW" or "out_of_bounds_overflow" in blob) else "TENSOR_VIEW_BOUNDS_CHECK")
+        if org == "Organ122_EnergyGridClimatePhysicsLab":
+            if explicit_cy == "BETZ_LIMIT_VIOLATION" or "betz_limit_violated" in blob or "violated=true" in blob:
+                cytokines.append("BETZ_LIMIT_VIOLATION")
+
         # Deduplicate preserving order
         seen: set[str] = set()
         out: list[str] = []
@@ -1558,6 +1617,31 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "kv_invariant_swarm_zero_drift"}),
                 "Certify Base-Hippocampus KV-Invariant Swarm zero K/V drift law via Z3 SMT.",
                 action_tag="kv_invariant_swarm_zero_drift",
+            )
+        if "ERDOS_STRAUS_COVERING_PROOF" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "ERDOS_STRAUS_COVERING_PROOF",
+                json.dumps({"action": "prove_physics_domain", "preset": "erdos_straus_mod4_identity"}),
+                "Certify Erdos-Straus parametric covering identity for n = 4k + 3 over all integers k >= 0 via Z3 SMT.",
+                action_tag="erdos_straus_mod4_identity",
+            )
+        if "TENSOR_VIEW_OVERFLOW" in cytokines or "TENSOR_VIEW_BOUNDS_CHECK" in cytokines:
+            cy_tv = "TENSOR_VIEW_OVERFLOW" if "TENSOR_VIEW_OVERFLOW" in cytokines else "TENSOR_VIEW_BOUNDS_CHECK"
+            _add(
+                "Organ102_FormalProofKernel",
+                cy_tv,
+                json.dumps({"action": "prove_physics_domain", "preset": "tensor_view_bounds_safety"}),
+                "Certify strided tensor view memory bounds safety invariant via Z3 SMT.",
+                action_tag="tensor_view_bounds_safety",
+            )
+        if "BETZ_LIMIT_VIOLATION" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "BETZ_LIMIT_VIOLATION",
+                json.dumps({"action": "prove_physics_domain", "preset": "betz_actuator_disk_limit"}),
+                "Certify Betz actuator-disk power ceiling Cp <= 16/27 (59.26%) for all a in [0, 1] via Z3 SMT.",
+                action_tag="betz_actuator_disk_limit",
             )
 
         return planned

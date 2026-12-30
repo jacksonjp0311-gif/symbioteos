@@ -1,0 +1,128 @@
+{
+  "schema": "symbioteos.paper51.v101_frontier_organs_and_counterexample_pilot_receipt.v1",
+  "title": "Paper LI Preregistered 14-Case Frontier Organs (119-122), Counterexample Critic v2 & PHPKT535 CPU Pilot",
+  "ts": 1798655910.88,
+  "gpu_vram_mb": 0.0,
+  "summary": {
+    "cases_total": 14,
+    "cases_passed": 14,
+    "pass_rate_pct": 100.0,
+    "false_positive_rate_pct": 0.0,
+    "overall_pass": true,
+    "elapsed_ms": 2692.13
+  },
+  "cases": [
+    {
+      "id": "LI1_Organ119_ErdosStraus_Mod840_And_15Primes",
+      "group": "frontier_organs_119_122",
+      "passed": true,
+      "mod24": "23/24",
+      "mod840": "834/840",
+      "first_prime": 2521,
+      "f_min_max": [
+        9,
+        58
+      ],
+      "sha16": "d49040463940b01f"
+    },
+    {
+      "id": "LI2_Organ119_Counterexample_Pell61_Collatz27",
+      "group": "frontier_organs_119_122",
+      "passed": true,
+      "pell_61_x": 1766319049,
+      "collatz_27_steps": 111
+    },
+    {
+      "id": "LI3_Organ120_TensorViewOverflow_Deadlock_Litmus_Kahan",
+      "group": "frontier_organs_119_122",
+      "passed": true,
+      "overflow_bytes": 2048,
+      "kahan_gain_x": 5696.0
+    },
+    {
+      "id": "LI4_Organ121_McNemar_FDR_Power_Leakage",
+      "group": "frontier_organs_119_122",
+      "passed": true,
+      "mcnemar_p": 7.629395e-06,
+      "power_n_per_group": 63
+    },
+    {
+      "id": "LI5_Organ122_GridN1_BetzLimit_LCOS_Climate",
+      "group": "frontier_organs_119_122",
+      "passed": true,
+      "betz_cp_max": 0.592593,
+      "lcos_usd_mwh": 129.01,
+      "co2_2x_forcing_w_m2": 3.7083
+    },
+    {
+      "id": "LI6_Organ102_Three_New_Z3_PROVEN_UNSAT_Proofs",
+      "group": "z3_formal_proofs",
+      "passed": true,
+      "z3_shas": {
+        "erdos_straus_mod4_identity": "73ea594f8e9712db",
+        "tensor_view_bounds_safety": "5f74526615b354e7",
+        "betz_actuator_disk_limit": "4b7737e5406cdb1c"
+      }
+    },
+    {
+      "id": "LI7_CriticV2_Redundant_kB_Cancellation",
+      "group": "self_refuting_critic_v2",
+      "passed": true,
+      "kinds": [
+        "REDUNDANT_CONSTANT_CANCELLATION"
+      ]
+    },
+    {
+      "id": "LI8_CriticV2_ZeroFault_And_PBFT_Domain_Inversion",
+      "group": "self_refuting_critic_v2",
+      "passed": true,
+      "catches": 2
+    },
+    {
+      "id": "LI9_CriticV2_Congruence_Divisibility_Counterexample",
+      "group": "self_refuting_critic_v2",
+      "passed": true,
+      "witness": "False divisibility lemma refuted by exact CPU counterexamples: k=0 (n=1): 5 does not divide 2; k=1 (n=3): 9 does not divide 12; k=3 (n=7): 17 does not divide 56."
+    },
+    {
+      "id": "LI10_ClosedLoop_D2_LATS_Counterexample_SelfRepair",
+      "group": "closed_loop_d2_repair",
+      "passed": true,
+      "backtracks": 1,
+      "max_depth": 2
+    },
+    {
+      "id": "LI11_Natural_Organ118_AutoEscalation_ErdosStraus",
+      "group": "recursive_auto_escalation",
+      "passed": true,
+      "reason": "natural_frontier_deep_1organ"
+    },
+    {
+      "id": "LI12_PHPKT535_Live_Crystal_Verify_And_TamperReject",
+      "group": "shared_hippocampus_phpkt535",
+      "passed": true,
+      "magic": "PHPKT535",
+      "compression_x": 0.0,
+      "tamper_rejected": true
+    },
+    {
+      "id": "LI13_Registry57_Parity51_TopologyBetti1_Vault21",
+      "group": "organism_integrity",
+      "passed": true,
+      "manifests": 57,
+      "readonly_parity": 51,
+      "betti_0": 1,
+      "fiedler_lambda2": 0.28552,
+      "vault_packs": 21
+    },
+    {
+      "id": "LI14_NegativeControls_Zero_FPR",
+      "group": "negative_controls_zero_fpr",
+      "passed": true,
+      "false_positives": 0,
+      "controls_tested": 3
+    }
+  ],
+  "receipt_sha256": "7339c497a821f9f5219e284dde06b170e9483aa5123c4273d20df13e2765e3c4",
+  "receipt_sha16": "7339c497a821f9f5"
+}

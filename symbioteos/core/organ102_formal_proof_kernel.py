@@ -654,6 +654,42 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="PhaseAttn Engine v6.0 MMSE Key Temperature Equalization Law (g = 1/(1 - NMSE_K) exactly cures archive dot-product attenuation against the FP16 Working-Memory Frontier)",
             )
+        if p in ("erdos_straus_mod4_identity", "erdos_straus_covering", "erdos_straus_mod4"):
+            return self.prove_inequality(
+                variables=["k", "n", "a"],
+                assumptions=[
+                    "k >= 0",
+                    "n == 4 * k + 3",
+                    "a == (k + 1) * n",
+                ],
+                goal="4 * (k + 1) * (a + 1) * a == n * (a * (a + 1) + (k + 1) * a + (k + 1))",
+                domain="int",
+                title="Erdos-Straus Parametric Covering Identity for n = 4k + 3 (4/n = 1/(k+1) + 1/(a+1) + 1/(a(a+1)) holds identically for all integers k >= 0)",
+            )
+        if p in ("tensor_view_bounds_safety", "strided_view_bounds", "ggml_view_bounds"):
+            return self.prove_inequality(
+                variables=["offs", "span", "nbytes"],
+                assumptions=[
+                    "offs >= 0",
+                    "span >= 0",
+                    "nbytes >= 0",
+                    "offs + span <= nbytes",
+                ],
+                goal="offs <= nbytes and span <= nbytes",
+                domain="int",
+                title="Strided Tensor View Memory Safety Invariant (offs >= 0, span >= 0, offs + span <= nbytes => no out-of-bounds read/write)",
+            )
+        if p in ("betz_actuator_disk_limit", "betz_limit", "wind_betz"):
+            return self.prove_inequality(
+                variables=["a"],
+                assumptions=[
+                    "a >= 0",
+                    "a <= 1",
+                ],
+                goal="27 * 4 * a * (1 - a) * (1 - a) <= 16",
+                domain="real",
+                title="Betz Actuator-Disk Aerodynamic Power Ceiling (for all axial induction factors a in [0, 1], Cp(a) = 4a(1-a)^2 <= 16/27 = 59.26%)",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:

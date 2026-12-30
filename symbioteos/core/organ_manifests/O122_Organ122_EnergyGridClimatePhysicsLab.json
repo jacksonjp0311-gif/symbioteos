@@ -1,0 +1,44 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "power_flow_grid_audit",
+    "betz_renewable_limit",
+    "storage_dispatch_lcoe",
+    "radiative_climate_balance"
+  ],
+  "class_name": "Organ122EnergyGridClimatePhysicsLab",
+  "cluster": "physics",
+  "description": "Pure-CPU energy grid & earth-system physics lab: 3-bus DC power flow & N-1 outage contingency, Betz actuator-disk & Shockley-Queisser limits, battery LCOS/RTE optimization, and Stefan-Boltzmann/CO2 radiative climate balance.",
+  "engine_attr": "organ122_energy_climate",
+  "id": 122,
+  "manifest_sha256": "b0b3e4d2513a26615cc20cf3d32c3ca5e52f91c371a9b103f04cf40080ee7394",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ122_energy_grid_climate_physics_lab",
+  "optional": [
+    "Organ102_FormalProofKernel",
+    "Organ114_StructuralMechThermalLab",
+    "Organ82_PhysicsLab"
+  ],
+  "organ": "Organ122_EnergyGridClimatePhysicsLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "power flow",
+    "3-bus",
+    "n-1",
+    "contingency",
+    "betz",
+    "wind turbine",
+    "shockley-queisser",
+    "lcos",
+    "lcoe",
+    "radiative forcing",
+    "stefan-boltzmann",
+    "climate sensitivity",
+    "organ 122",
+    "organ122"
+  ],
+  "version": "84.0.0"
+}

@@ -573,6 +573,10 @@ class OrganDispatcherMixin:
                 "116": "organ116_structuralproteomicsfoldlab",
                 "117": "organ117_phasegaugelatticelab",
                 "118": "organ118_recursiveagentorchestrator",
+                "119": "organ119_numbertheorydiophantinelab",
+                "120": "organ120_systemskernelconcurrencylab",
+                "121": "organ121_causalexperimentstatsengine",
+                "122": "organ122_energygridclimatephysicslab",
             }
             if _org_num in _CANON_BY_NUM:
                 low = _CANON_BY_NUM[_org_num]
@@ -1296,6 +1300,22 @@ class OrganDispatcherMixin:
             rcpt = self.organ118_recursive_agents.execute(body)
             self._record_dag_hop("Organ118_RecursiveAgentOrchestrator", body[:56] or "plan", str(rcpt.get("exact_value", ""))[:84], kind="EPISTEMIC")
             return rcpt
+        if low in ("organ119", "organ119_numbertheorydiophantinelab", "number_theory", "erdos_straus", "diophantine", "pell", "collatz"):
+            rcpt = self.organ119_number_theory.execute(body)
+            self._record_dag_hop("Organ119_NumberTheoryDiophantineLab", body[:56] or "erdos_straus", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
+            return rcpt
+        if low in ("organ120", "organ120_systemskernelconcurrencylab", "systems_kernel", "tensor_bounds", "deadlock", "litmus", "ieee754"):
+            rcpt = self.organ120_systems_kernel.execute(body)
+            self._record_dag_hop("Organ120_SystemsKernelConcurrencyLab", body[:56] or "bounds", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
+            return rcpt
+        if low in ("organ121", "organ121_causalexperimentstatsengine", "causal_stats", "mcnemar", "fdr", "power_analysis", "leakage_audit"):
+            rcpt = self.organ121_causal_stats.execute(body)
+            self._record_dag_hop("Organ121_CausalExperimentStatsEngine", body[:56] or "stats", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
+            return rcpt
+        if low in ("organ122", "organ122_energygridclimatephysicslab", "energy_grid", "power_flow", "betz", "lcos", "climate_balance"):
+            rcpt = self.organ122_energy_climate.execute(body)
+            self._record_dag_hop("Organ122_EnergyGridClimatePhysicsLab", body[:56] or "grid", str(rcpt.get("exact_value", ""))[:84], kind="PHYSICS")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1885,6 +1905,10 @@ class OrganDispatcherMixin:
             "O116=Organ116_StructuralProteomicsFoldLab (Pure-MIT 3D protein geometry: PDB/mmCIF Ramachandran/steric audit + exact Kabsch SVD RMSD + Zhang-Skolnick TM-score + Mariani LDDT + Organ 109 SO(3) allosteric hinge holonomy + Organ 108 Simplicial Hodge pocket beta_1/Fiedler rigidity + optional dormant-until-configured external GPL-safe Foldseek PDB/Swiss-Prot/ProstT5 DB bridge, 0 MB VRAM), "
             "O117=Organ117_PhaseGaugeLatticeLab (Pure-NumPy U(1) Pre-RoPE Full/Partial-RoPE Parseval audit + VQ4D/D4/E8 Gosset spherical lattice Zador bench + 4K-1M physical KV VRAM horizon planner + live Organ 65/Titans carrier-cone ADC memory audit + Z3 Parseval & Key-Dominance reflexes, 0 MB VRAM), "
             "O118=Organ118_RecursiveAgentOrchestrator (Google ADK PlanReAct/Sequential/Parallel/Loop + A2A AgentCard/Task/ArtifactService + bounded D<=3 LATS counterfactual backtracking + HostileCriticAgent Premise-Polarity & SHA guard + sanitized Public Trace export, 0 MB VRAM), "
+            "O119=Organ119_NumberTheoryDiophantineLab (Exact arbitrary-precision Erdos-Straus mod-24/840 sieve & prime enumerator + automated divisibility counterexample hunter + Pell continued fractions + quadratic reciprocity + Collatz parity audit, 0 MB VRAM), "
+            "O120=Organ120_SystemsKernelConcurrencyLab (Exact N-D strided tensor view bounds verifier + lock-order wait-for deadlock cycle detector + SC/TSO/ARM/Vulkan weak-memory litmus analyzer + IEEE-754 ULP/Kahan precision auditor, 0 MB VRAM), "
+            "O121=Organ121_CausalExperimentStatsEngine (Exact two-sided McNemar & bootstrap CIs + Benjamini-Hochberg FDR & Holm-Bonferroni FWER + Cohen-d power/sample-size + n-gram train/test contamination auditor, 0 MB VRAM), "
+            "O122=Organ122_EnergyGridClimatePhysicsLab (3-bus DC power flow & N-1 contingency + Betz actuator-disk & Shockley-Queisser limits + battery LCOS/RTE + Stefan-Boltzmann/CO2 radiative climate balance, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

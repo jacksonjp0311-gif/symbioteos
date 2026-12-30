@@ -541,10 +541,10 @@ def build_a2a_agent_card(*, version: str = "98.0.0", base_url: str = "http://127
         ],
         "skills": [
             {"id": "recursive_plan_execute", "name": "Bounded Recursive Plan-Verify-Refine", "approval_required_for_writes": True},
-            {"id": "polymath_cpu_verification", "name": "118-Organ Deterministic Science, Math, Crypto & Proteomics Audit", "approval_required_for_writes": False},
+            {"id": "polymath_cpu_verification", "name": "122-Organ Deterministic Science, Math, Crypto, Systems, Stats, Energy & Proteomics Audit", "approval_required_for_writes": False},
             {"id": "z3_formal_proofs", "name": "Z3 SMT Formal Theorem & Safety-Invariant Prover", "approval_required_for_writes": False},
             {"id": "public_trace_artifacts", "name": "Versioned SHA-256 Artifacts & Sanitized Public Trace Export", "approval_required_for_writes": False},
-            {"id": "shared_hippocampus_phasepkt", "name": "Zero-Pickle PHPKT001 Shared-Hippocampus Memory Crystals & KV-Invariance Verification", "approval_required_for_writes": False},
+            {"id": "shared_hippocampus_phasepkt", "name": "Zero-Pickle PHPKT535 Shared-Hippocampus Memory Crystals & KV-Invariance Verification", "approval_required_for_writes": False},
         ],
         "security_invariants": {
             "readonly_reflex_enforcement": True,

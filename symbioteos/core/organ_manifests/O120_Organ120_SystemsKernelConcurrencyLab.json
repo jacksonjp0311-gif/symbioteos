@@ -1,0 +1,45 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "tensor_view_bounds_audit",
+    "lock_deadlock_check",
+    "weak_memory_litmus_audit",
+    "floating_point_precision_audit"
+  ],
+  "class_name": "Organ120SystemsKernelConcurrencyLab",
+  "cluster": "formal",
+  "description": "Pure-CPU low-level systems & GPU kernel verifier: N-D strided tensor view bounds checker, lock-order wait-for deadlock detector, SC/TSO/ARM/Vulkan weak-memory litmus analyzer, and IEEE-754 ULP/Kahan precision auditor.",
+  "engine_attr": "organ120_systems_kernel",
+  "id": 120,
+  "manifest_sha256": "455111257e9164effc67be1854163a01789550febef5ec23a5a567043d78a57f",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ120_systems_kernel_concurrency_lab",
+  "optional": [
+    "Organ102_FormalProofKernel",
+    "Organ110_SiliconCircuitsEELab",
+    "Organ117_PhaseGaugeLatticeLab"
+  ],
+  "organ": "Organ120_SystemsKernelConcurrencyLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "tensor view",
+    "strided",
+    "ggml",
+    "deadlock",
+    "lock-order",
+    "wait-for",
+    "litmus",
+    "x86-tso",
+    "weak memory",
+    "store-buffering",
+    "ieee-754",
+    "kahan",
+    "ulp",
+    "organ 120",
+    "organ120"
+  ],
+  "version": "84.0.0"
+}

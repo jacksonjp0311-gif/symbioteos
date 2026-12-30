@@ -1,0 +1,44 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "paired_hypothesis_audit",
+    "multiple_testing_fdr",
+    "power_sample_size",
+    "leakage_contamination_audit"
+  ],
+  "class_name": "Organ121CausalExperimentStatsEngine",
+  "cluster": "math",
+  "description": "Pure-CPU publishable-grade statistical rigor engine: exact paired McNemar/bootstrap CIs, Benjamini-Hochberg FDR and Holm-Bonferroni FWER, statistical power/sample-size calculator, and n-gram train/test leakage auditor.",
+  "engine_attr": "organ121_causal_stats",
+  "id": 121,
+  "manifest_sha256": "740bd1d55025b23c8ace7300290a018926650d5979d41e51736c1be8b52df55d",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ121_causal_experiment_stats_engine",
+  "optional": [
+    "Organ80_StatsLab",
+    "Organ77_CausalStrategy",
+    "Organ61_DataBiasAudit",
+    "Organ102_FormalProofKernel"
+  ],
+  "organ": "Organ121_CausalExperimentStatsEngine",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "mcnemar",
+    "benjamini",
+    "fdr",
+    "holm",
+    "multiple testing",
+    "statistical power",
+    "sample size",
+    "cohen",
+    "bootstrap ci",
+    "contamination",
+    "leakage",
+    "organ 121",
+    "organ121"
+  ],
+  "version": "84.0.0"
+}

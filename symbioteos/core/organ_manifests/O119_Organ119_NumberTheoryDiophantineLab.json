@@ -1,0 +1,43 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "erdos_straus_sieve_and_primes",
+    "counterexample_hunter",
+    "quadratic_reciprocity_and_pell",
+    "collatz_parity_audit"
+  ],
+  "class_name": "Organ119NumberTheoryDiophantineLab",
+  "cluster": "math",
+  "description": "Pure-CPU arbitrary-precision number theory & Diophantine lab: Erdos-Straus mod-24/840 sieve and exact prime enumerator, automated divisibility counterexample hunter, Pell continued fractions, quadratic reciprocity, and Collatz parity audits.",
+  "engine_attr": "organ119_number_theory",
+  "id": 119,
+  "manifest_sha256": "9035ec776910054a42c1467895993102cc32882f7222add196dfd0d9f26b9de0",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ119_number_theory_diophantine_lab",
+  "optional": [
+    "Organ102_FormalProofKernel",
+    "Organ16_PythonExec",
+    "Organ113_CryptoPQCSystemsLab"
+  ],
+  "organ": "Organ119_NumberTheoryDiophantineLab",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "erdos-straus",
+    "erd\u0151s-straus",
+    "diophantine",
+    "mod 840",
+    "mordell",
+    "egyptian fraction",
+    "pell",
+    "quadratic reciprocity",
+    "legendre",
+    "collatz",
+    "counterexample",
+    "organ 119",
+    "organ119"
+  ],
+  "version": "84.0.0"
+}

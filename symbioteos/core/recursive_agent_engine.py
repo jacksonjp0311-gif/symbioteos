@@ -84,7 +84,8 @@ _NO_AGENTS_OPTOUT_RE = re.compile(
 )
 _MULTI_PART_DEEP_RE = re.compile(
     r"\b(?:audit|dossier|architect(?:ure)?|protocol|adversarial|counterexample|"
-    r"verdict\s+table|falsifiable|first[- ]principles|emergent\s+coupled)\b",
+    r"verdict\s+table|falsifiable|first[- ]principles|emergent\s+coupled|"
+    r"conjecture|diophantine|unsolved|open\s+problem|formal\s+proof|mordell)\b",
     re.IGNORECASE,
 )
 
@@ -141,6 +142,10 @@ def detect_recursive_command(user_message: str, *, thinking_mode: str = "auto") 
                 triggered = True
                 auto_escalated = True
                 trigger_reason = f"natural_multi_domain_{len(council_hits)}"
+            elif len(council_hits) == 1 and len(clean_goal) >= 140 and _MULTI_PART_DEEP_RE.search(clean_goal):
+                triggered = True
+                auto_escalated = True
+                trigger_reason = "natural_frontier_deep_1organ"
             elif len(clean_goal) >= 180 and _MULTI_PART_DEEP_RE.search(clean_goal):
                 has_parts = bool(
                     (re.search(r"(?:^|\s)\(1\)|\b1\.\s", clean_goal) and re.search(r"(?:^|\s)\(2\)|\b2\.\s", clean_goal))

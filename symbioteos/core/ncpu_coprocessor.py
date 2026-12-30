@@ -811,7 +811,9 @@ class SandboxedPythonExecCoprocessor:
                 if any(p.startswith("_") or p in _FORBIDDEN_ATTRS for p in parts[1:]):
                     return False, f"Forbidden dotted import-from: {node.module}"
                 for alias in node.names:
-                    if alias.name == "*" or alias.name.startswith("_") or alias.name in _FORBIDDEN_NAMES or alias.name in _FORBIDDEN_ATTRS:
+                    if alias.name == "*":
+                        return False, f"Forbidden wildcard import '*' from '{node.module}': import explicit symbols instead (e.g. 'from {node.module} import ...')"
+                    if alias.name.startswith("_") or alias.name in _FORBIDDEN_NAMES or alias.name in _FORBIDDEN_ATTRS:
                         return False, f"Forbidden import symbol: {alias.name}"
             elif isinstance(node, ast.Name):
                 if node.id in _FORBIDDEN_NAMES:

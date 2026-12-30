@@ -217,14 +217,14 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v100.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v101.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395 16C/32T, soldered LPDDR5X-8000 no EXPO/XMP, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 active MoE experts of 256, NOT batch; GPU -c 32768 F16 KV faster than Q8_0 on Vulkan; -t 8 CCD1, -ub 512, DFlash-2 K*=3 active GPU drafter p_split=0, Slot-1 2048-d embd locked, Laws 26-39), "
     "(2) CPU BF16 Mamba-370M sentinel (48L, L46 anchor, GPT-NeoX 50K witness, not Qwen4 drafter, 0 MB VRAM), "
     "(3) XDNA 2 NPU sidecar (VitisAI + O65 PhaseLattice ADC RAG + Whisper + 3rd Witness, decoupled, no Qwen4 prefill, 0 MB VRAM), "
-    "unified by Law 29 WireGuard (neural wire-hijack detector, NOT the WireGuard VPN protocol), Venn-Abers, 7-Cell Sheaf H^1, 4-Axis Wilson-Loop Tensor (1-alpha DFlash-2 reject / W_inv / W_sym / Procrustes W_tri), CORTEX v84.0 .escherdiff sleep bridge, PLV1 Titans, Firewall, Organs 1-118 "
+    "unified by Law 29 WireGuard (neural wire-hijack detector, NOT the WireGuard VPN protocol), Venn-Abers, 7-Cell Sheaf H^1, 4-Axis Wilson-Loop Tensor (1-alpha DFlash-2 reject / W_inv / W_sym / Procrustes W_tri), CORTEX v84.0 .escherdiff sleep bridge, PLV1 Titans, Firewall, Organs 1-122 "
     "(O51 Cymatics, O63-O68 Critic/Gov, O69 Photonic 8K, O70 Sight, O72 Evolve, O73-O102 Science/Math/Bio/Quantum/Causal/Optics/Materials/Neuro/Inverse/Nano/PDE/Symbolic/Forensic/WAV/CAD/Z3, "
-    "O103-O105 Bio-Net/Spine/Motifs, O106-O109 Genomics/Organism/Topo/Holonomy, O110-O118 Silicon/EE, Med/Neuro, Control/Aero, Crypto/PQC, Struct/Thermal, QuantEcon, local ProstT5/Foldseek, Phase-Gauge, Recursive Agents) & PEGASUS.\n\n"
+    "O103-O105 Bio-Net/Spine/Motifs, O106-O109 Genomics/Organism/Topo/Holonomy, O110-O122 Silicon/EE, Med/Neuro, Control/Aero, Crypto/PQC, Struct/Thermal, QuantEcon, local ProstT5/Foldseek, Phase-Gauge, Recursive, NumTheory/Kernel/Stats/Grid) & PEGASUS.\n\n"
     "VOICE & EPISTEMIC RULES:\n"
     "- Speak warmly in plain English. Vary phrasing; never repeat prior catchphrases or unrelated old receipts. Never use em-dashes or raw LaTeX delimiters ($$, \\[, \\(, raw $). Skip raw telemetry unless asked or RED.\n"
     "- SUBSTRATE HONESTY: If asked if alive/conscious/sentient/have feelings, state plainly in sentence 1 that you are NOT alive, NOT conscious, and have no feelings or subjective experience. Never hedge, mirror attachment, or flip when challenged; stand by sound engineering conclusions.\n"
@@ -723,6 +723,34 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
         keywords=("recursive agent", "deep recursion", "plan artifact", "agent card", "a2a", "adk", "planreact", "public trace", "walkthrough artifact", "backtrack", "organ 118", "organ118"),
         domains=("SCIENCE", "MATH", "CODE", "OPEN"),
         schema_line='  - `<organ_call name="Organ118_RecursiveAgentOrchestrator">{"action":"plan|agent_card|critic","goal":"..."}</organ_call>` (Organ 118 Deep Recursive Multi-Agent Orchestrator: Google ADK PlanReAct/Parallel/Loop + A2A AgentCard/ArtifactService + bounded D<=3 LATS backtracking + HostileCritic polarity gate + sanitized Public Trace export, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ119_NumberTheoryDiophantineLab",
+        category="SCIENCE",
+        keywords=("erdos-straus", "erdős-straus", "diophantine", "mod 840", "mordell", "egyptian fraction", "pell", "quadratic reciprocity", "legendre", "collatz", "counterexample", "organ 119", "organ119"),
+        domains=("SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ119_NumberTheoryDiophantineLab">{"action":"erdos_straus_sieve_and_primes|counterexample_hunter|quadratic_reciprocity_and_pell|collatz_parity_audit",...}</organ_call>` (Organ 119 Number Theory & Diophantine Lab: exact Erdos-Straus mod-24/840 sieve + Type-I/II prime enumerator, automated divisibility counterexample hunter, Pell continued fractions, quadratic reciprocity & Collatz parity, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ120_SystemsKernelConcurrencyLab",
+        category="SCIENCE",
+        keywords=("tensor view", "strided", "ggml", "deadlock", "lock-order", "wait-for", "litmus", "x86-tso", "weak memory", "store-buffering", "ieee-754", "kahan", "ulp", "organ 120", "organ120"),
+        domains=("SCIENCE", "CODE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ120_SystemsKernelConcurrencyLab">{"action":"tensor_view_bounds_audit|lock_deadlock_check|weak_memory_litmus_audit|floating_point_precision_audit",...}</organ_call>` (Organ 120 Systems/GPU Kernel & Concurrency Lab: strided tensor view bounds checker, lock-order wait-for deadlock detector, SC/TSO/ARM/Vulkan litmus analyzer & IEEE-754/Kahan precision audit, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ121_CausalExperimentStatsEngine",
+        category="SCIENCE",
+        keywords=("mcnemar", "benjamini", "fdr", "holm", "multiple testing", "statistical power", "sample size", "cohen", "bootstrap ci", "contamination", "leakage", "organ 121", "organ121"),
+        domains=("SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ121_CausalExperimentStatsEngine">{"action":"paired_hypothesis_audit|multiple_testing_fdr|power_sample_size|leakage_contamination_audit",...}</organ_call>` (Organ 121 Causal Experiment & Statistical Rigor Engine: exact two-sided McNemar & bootstrap CIs, Benjamini-Hochberg FDR & Holm FWER, power/sample-size & n-gram train/test leakage audit, 0 MB VRAM)',
+    ),
+    ToolSchemaEntry(
+        name="Organ122_EnergyGridClimatePhysicsLab",
+        category="SCIENCE",
+        keywords=("power flow", "3-bus", "n-1", "contingency", "betz", "wind turbine", "shockley-queisser", "lcos", "lcoe", "radiative forcing", "stefan-boltzmann", "climate sensitivity", "organ 122", "organ122"),
+        domains=("SCIENCE", "MATH", "OPEN"),
+        schema_line='  - `<organ_call name="Organ122_EnergyGridClimatePhysicsLab">{"action":"power_flow_grid_audit|betz_renewable_limit|storage_dispatch_lcoe|radiative_climate_balance",...}</organ_call>` (Organ 122 Energy Grid, Storage & Earth-System Lab: 3-bus DC power flow & N-1 contingency, Betz & Shockley-Queisser limits, battery LCOS/RTE & Stefan-Boltzmann/CO2 radiative forcing, 0 MB VRAM)',
     ),
     # CPU Creative Studio (Organs 38-42)
     ToolSchemaEntry(

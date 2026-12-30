@@ -469,6 +469,94 @@ def _audit_tail_bounds_and_limits(prose_text: str) -> list[dict[str, Any]]:
                 ),
             })
 
+    # 3. v101.0 Redundant constant cancellation (e.g. k_B * T_thermal / (... * E_ref) where E_ref = k_B * T_ref, or direct (k_B * T_c) / (k_B * T_h))
+    _kb_indirect = bool(
+        re.search(r"k_B\s*\*\s*T_[A-Za-z0-9_]+[^\n]{0,60}/\s*\([^\n]{0,60}E_ref", txt)
+        and re.search(r"E_ref\s*=\s*k_B\s*\*\s*T_[A-Za-z0-9_]+", txt)
+    )
+    _kb_direct = bool(re.search(r"k_B\s*\*\s*T_[A-Za-z0-9_]+\s*\)?\s*/\s*\(?\s*k_B\s*\*\s*T_[A-Za-z0-9_]+", txt))
+    if (_kb_indirect or _kb_direct) and "k_b cancels" not in low and "cancels out" not in low:
+        findings.append({
+            "kind": "REDUNDANT_CONSTANT_CANCELLATION",
+            "formula": "k_B * T / (k_B * T_ref)",
+            "detail": (
+                "Redundant constant cancellation: substituting E_ref = k_B * T_ref into k_B * T / (... * E_ref) "
+                "cancels Boltzmann's constant k_B identically, reducing the thermal factor to T / T_ref. "
+                "Normalize by an actual physical dissipation/work energy scale (e.g. P_budget * tau_round) instead."
+            ),
+        })
+
+    # 4. v101.0 Zero-fault limit polarity inversion (putting Byzantine fault fraction f_byz in denominator of instability score!)
+    if re.search(r"=\s*\([^\n]{0,80}\)\s*/\s*\([^\n]{0,60}f_byz", txt) and re.search(r"f_byz\s*(?:->|→)\s*0[^\n]{0,160}(?:diverges|unstable|infinity)", low):
+        findings.append({
+            "kind": "LIMIT_POLARITY_INVERSION",
+            "formula": "f_byz in denominator (f_byz -> 0 diverges as unstable)",
+            "detail": (
+                "Inverted zero-fault limit: placing Byzantine fault fraction f_byz in the denominator causes "
+                "zero attackers (f_byz -> 0) to diverge as 'unstable'. Place fault load in the numerator (or use "
+                "margin (1/3 - f_byz) in the denominator so instability diverges at the true PBFT cliff f_byz -> 1/3)."
+            ),
+        })
+
+    # 5. v101.0 PBFT fault-fraction domain check (f_byz -> 0.5 violates PBFT f < 1/3!)
+    if "pbft" in low and re.search(r"f_byz\s*(?:->|→|=)\s*0\.5", low) and "impossible" not in low and "violates" not in low:
+        findings.append({
+            "kind": "LIMIT_POLARITY_INVERSION",
+            "formula": "PBFT f_byz -> 0.5",
+            "detail": (
+                "PBFT safety domain violation: testing f_byz = 0.5 inside a PBFT operational boundary violates "
+                "the proven N >= 3f + 1 ceiling (f_byz < 1/3 = 0.3333). The true operational cliff is f_byz -> 1/3."
+            ),
+        })
+
+    return findings
+
+
+def _audit_congruence_divisibility_claims(prose_text: str) -> list[dict[str, Any]]:
+    """
+    v101.0 Deterministic Finite Counterexample Hunter for explicit divisibility claims in prose
+    (e.g., claiming `(2n+3) | n(n+1)` holds for `k = 0, 1, 3 (mod 5)` with `n = 2k+1`).
+    """
+    findings: list[dict[str, Any]] = []
+    txt = str(prose_text or "")
+    low = txt.lower()
+    # Pattern: explicit "(2n+3) | n(n+1)" or "4k+5" paired with "holds for k = r1, r2 ... (mod m)"
+    m_div = re.search(
+        r"(?:2\s*n\s*\+\s*3|4\s*k\s*\+\s*5)[^\n]{0,140}(?:holds\s+for|divisibility\s+holds\s+for)\s+k\s*(?:=|≡|\\equiv)\s*([0-9,\s]+)\s*\(?\s*mod\s*(\d+)\s*\)?",
+        low,
+    )
+    if m_div:
+        res_vals = [int(x) for x in re.findall(r"\d+", m_div.group(1))]
+        mod_m = max(1, int(m_div.group(2)))
+        bad_witnesses: list[str] = []
+        for k in range(0, min(60, mod_m * 6)):
+            if (k % mod_m) in res_vals:
+                n_val = 2 * k + 1
+                div_val = 2 * n_val + 3
+                num_val = n_val * (n_val + 1)
+                if num_val % div_val != 0:
+                    bad_witnesses.append(f"k={k} (n={n_val}): {div_val} does not divide {num_val}")
+                    if len(bad_witnesses) >= 3:
+                        break
+        if bad_witnesses:
+            findings.append({
+                "kind": "CONGRUENCE_DIVISIBILITY_COUNTEREXAMPLE",
+                "formula": m_div.group(0)[:100],
+                "detail": (
+                    f"False divisibility lemma refuted by exact CPU counterexamples: "
+                    f"{'; '.join(bad_witnesses)}."
+                ),
+            })
+    elif re.search(r"(?:2\s*n\s*\+\s*3)\s*(?:\||divides)\s*n\s*\(\s*n\s*\+\s*1\s*\)[^\n]{0,60}(?:for\s+all|always)", low):
+        if "false" not in low and "does not" not in low and "refuted" not in low:
+            findings.append({
+                "kind": "CONGRUENCE_DIVISIBILITY_COUNTEREXAMPLE",
+                "formula": "(2n+3) | n(n+1) for all n",
+                "detail": (
+                    "False universal divisibility claim refuted by exact CPU counterexamples: "
+                    "n=1: 5 does not divide 2; n=2: 7 does not divide 6."
+                ),
+            })
     return findings
 
 
@@ -500,7 +588,7 @@ def audit_novel_equations_and_conjectures(
     prose_text: str,
 ) -> dict[str, Any]:
     """
-    Run all 4 deterministic pure-CPU closed-loop self-audit checks on novel
+    Run all 7 deterministic pure-CPU closed-loop self-audit checks on novel
     equations and conjectures invented in draft prose (`0.0 MB` GPU VRAM).
     """
     t0 = time.perf_counter()
@@ -508,13 +596,14 @@ def audit_novel_equations_and_conjectures(
     findings.extend(_audit_inline_numeric_equations(prose_text))
     findings.extend(_audit_dimensional_consistency(prose_text))
     findings.extend(_audit_tail_bounds_and_limits(prose_text))
+    findings.extend(_audit_congruence_divisibility_claims(prose_text))
     findings.extend(_audit_symbol_domain_bleed(prompt_text, prose_text))
 
     note = ""
     if findings:
-        bullets = "\n".join(f"- [{f['kind']}]: {f['detail']}" for f in findings[:5])
+        bullets = "\n".join(f"- [{f['kind']}]: {f['detail']}" for f in findings[:6])
         note = (
-            f"\n\n**[v100.0 Novel-Equation Self-Auditor]** Caught {len(findings)} self-consistency "
+            f"\n\n**[v101.0 Novel-Equation & Counterexample Self-Auditor]** Caught {len(findings)} self-consistency "
             f"issue(s) in newly proposed math:\n{bullets}"
         )
 

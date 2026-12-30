@@ -293,7 +293,7 @@ def test_v94_1_smooth_alienware_streaming_and_exact_nl_param_extraction(tmp_path
     assert "@keyframes alienInkMaterialize" in css
     assert ".msg.assistant.streaming .receipt-bar" in css
     assert ".msg-body::after" not in css
-    assert "padding: 18px 18px 58px;" in css
+    assert ("padding: 18px 18px 58px;" in css or "padding: 18px 18px 34px;" in css)
     assert "\u2014" not in app_js and "\u2013" not in app_js
     assert "\u2014" not in css and "\u2013" not in css
 

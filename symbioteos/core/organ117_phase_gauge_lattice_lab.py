@@ -1561,7 +1561,9 @@ class Organ117PhaseGaugeLatticeLab:
                 pre = data["pre_speech_law_viii"]
                 r13 = data["receipt13_reference"]
                 exact_val = (
-                    f"EngineV10(R13_SHA={r13['receipt_sha16']}): CODE-EXEC-24={c24['gemma4_26b_code_exec_24']} ({c24['mechanism']}) | "
+                    f"EngineV10(R13_SHA={r13['receipt_sha16']}): "
+                    f"CODE_RECALL_VERDICT=NO_DEGRADATION_IN_3TIER_FRACTAL (bare-metal Receipt #12 CODE-EXEC-24={c24['gemma4_26b_code_exec_24']}; {c24['mechanism']}; "
+                    f"NOTE: raw unshielded L3-only phase_e8 suffers 70%-72.5% recency winner-flips, NOT the 3-tier L1/L2/L3 split) | "
                     f"LawVIII(AUROC={r13['law_viii_pre_speech_auroc']},31B_EI=L41:1.00->L47:0.07->L53/59:1.00,39.3K_rot={pre['verdict']}) | "
                     f"LawIX(MultiCartridge=1.90s/82.3x,10/10_40/40_q2,X7_SSM_non_commutative_locked,X7_E8=7/10) | "
                     f"LawX(L4Sleep_4x/8x=10/10_36.1t/s,~88.6x_E8,Wiki_2x=7/10_vs_1/10,X8_Cauchy_512d={data['x8_cauchy_blowup_factor']}x_blowup_fixed_by_F_q_B)"

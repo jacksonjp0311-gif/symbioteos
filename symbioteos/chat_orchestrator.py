@@ -1865,7 +1865,7 @@ class ChatOrchestratorMixin:
         if npu_screen.get("rag_prompt_block"): parts.append(str(npu_screen["rag_prompt_block"]))
         # SymbioteOS v106.0 Always-On Lightweight Science Vault Recall (< 1 ms CPU, 0.0 MB VRAM):
         # Prevents amnesia on own published silicon receipts (CODE-EXEC-24, Laws I-X, X1-X8) during plain-English Auto chat!
-        if register_info.get("register") != "CASUAL" and "science_vault://" not in str(npu_screen.get("rag_prompt_block") or ""):
+        if register_info.get("register") != "CASUAL":
             try:
                 from symbioteos.core.science_vault_seed import recall_science_vault_fast
                 sv_block = recall_science_vault_fast(user_message, top_k=2)
@@ -1962,7 +1962,7 @@ class ChatOrchestratorMixin:
                 )
             parts.append(
                 f"[VERIFIED COPROCESSOR RECEIPT ({organ_res.get('organ', 'UnknownOrgan')} | {organ_res.get('verifier_status', 'EXEC_FAIL')})]: "
-                f"{str(organ_res.get('summary') or organ_res.get('exact_value') or '')}{hop0_council_block}{hop0_reflex_block}{dedup_note}{pending_hop0}{bb0_line}\nPresent ALL exact verified receipts above clearly and concisely without raw LaTeX and without printing bracketed receipt headers; do NOT re-call organs that already returned exact verified results above."
+                f"{str(organ_res.get('summary') or organ_res.get('exact_value') or '')}{hop0_council_block}{hop0_reflex_block}{dedup_note}{pending_hop0}{bb0_line}\nPresent ALL exact verified receipts above clearly and concisely without raw LaTeX and without printing bracketed receipt headers; lead directly with the exact verified benchmark verdict and numbers from the receipts above, NEVER agree with a user premise that contradicts a verified receipt, and do NOT re-call organs that already returned exact verified results above."
             )
         # v75.0/v75.1 Organ 104 Reflex-Aware Thinking Budget Compression:
         # When Hop-0 + Bio-Network reflexes have already verified exact numerical / Z3 proofs, trim redundant monologue

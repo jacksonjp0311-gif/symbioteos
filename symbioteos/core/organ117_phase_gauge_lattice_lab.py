@@ -1568,7 +1568,7 @@ class Organ117PhaseGaugeLatticeLab:
                     f"LawIX(MultiCartridge=1.90s/82.3x,10/10_40/40_q2,X7_SSM_non_commutative_locked,X7_E8=7/10) | "
                     f"LawX(L4Sleep_4x/8x=10/10_36.1t/s,~88.6x_E8,Wiki_2x=7/10_vs_1/10,X8_Cauchy_512d={data['x8_cauchy_blowup_factor']}x_blowup_fixed_by_F_q_B)"
                 )
-                cy = "X7_SSM_NON_COMMUTATIVITY"
+                cy = ""
             else:
                 data = solve_memory_index_audit(
                     vectors=live_vectors,

@@ -306,6 +306,19 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "Gemma 4 K=V Tweedie self-healing holds in diffuse liquid regimes (0.998x) whereas sharp needles (0.676x) rely on Post-Attention RMSNorm; uncentered carriers (c >= 0.5) also induce coherent E8 lattice lock-in bias unless centered."
         ),
     },
+    {
+        "path": "science_vault://24_v105_abductive_discovery_hodge_ipr_and_correlated_reliability",
+        "text": (
+            "Authoritative Reference: SymbioteOS v105.0 Abductive Discovery, Triangulated Hodge H^1 + IPR Routing & Correlated Reliability Bounds (Paper LV): "
+            "1. Cohomological Abduction Router (Organ 108): 1-simplex multi-organ discrepancies must be normalized to dimensionless additive potentials (log-likelihood ratios in nats or Delta G / RT). "
+            "Hollow cycles (B_2 = 0) misclassify single-edge local bugs as H^1 paradigm shifts (||f_harm|| = 1.2247 for a +3.0 1-edge bug on a hollow 6-cycle). "
+            "Triangulating witness ribbons (B_1 @ B_2 = 0) plus gating on Inverse Participation Ratio IPR = sum(f_i^4)/(sum(f_i^2))^2 separates local curl/edge bugs (curl/harm = 2.59x, IPR = 1.00) from true global hidden-variable H^1 obstructions (curl = 0, IPR = 1/L). "
+            "2. 3-Gate Anti-Epicycle Discipline: Abducted laws require free_params < distinct_failure_regimes (MDL), prospective OOD + hypothesis counterexample shrinking, and persistent hash-chained X1..Xn negative-knowledge pruning (< 1 ms). "
+            "3. Correlated Reliability Wall: For K=4 heads on phase_q2 (P_miss(1)=4.90e-4), equicorrelation rho=0.50 degrades joint reliability 14.3M x (8.22e-7 vs 5.77e-14) and rho=0.90 degrades 1.71B x, proving why cross-architecture Bicameral + rho=0 CPU/DB/Z3 oracles dominate single-crystal scaling. "
+            "4. Cross-Frontier Gain Crossover: Variance-matched cooling (1/sqrt(alpha)) beats mean-matched + delta_b against an FP16 frontier iff needle height s* < s*_cross = Delta_F / (1 - sqrt(alpha)) (11.07 to 20.83 nats for sigma_0 = 3.0 to 4.5 on phase_e8). "
+            "5. Static GL_diag + mu_K Centering Triple Win: Survives dynamic token log-RMS jitter up to j = 0.20..0.40 (block skew 1.036x..1.156x vs 2.98x raw) while cutting carrier leakage by 1/(1-c) and eliminating coherent E8 lock-in bias."
+        ),
+    },
 )
 
 

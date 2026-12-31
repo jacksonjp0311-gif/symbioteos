@@ -167,6 +167,7 @@ class VerifiedKnowledgeCompiler:
         rag_engine: Any = None,
         linked_brain_filename: str = "",
         domain: str = "FRONTIER_VERIFIED",
+        organ78: Any = None,
     ) -> dict[str, Any]:
         """
         Fail-closed compilation from a sealed Walkthrough Artifact into a persistent
@@ -216,6 +217,21 @@ class VerifiedKnowledgeCompiler:
 
         goal_txt = str(content.get("goal") or walkthrough_artifact.get("title") or "Verified Discovery").strip()
         preview_txt = str(content.get("final_preview") or "").strip()
+
+        # SymbioteOS v105.0 X1..Xn Negative-Knowledge Pre-Check (fail-closed)
+        if organ78 is not None and hasattr(organ78, "check_against_x_ledger"):
+            x_check = organ78.check_against_x_ledger(statement=goal_txt)
+            if x_check.get("blocked"):
+                with self._lock:
+                    self.rejections_total += 1
+                    self._save()
+                return {
+                    "ok": False,
+                    "verdict": "REJECTED_X_LEDGER_FALSIFIED",
+                    "error": f"Goal collides with sealed Organ 78 falsification ledger entry ({(x_check.get('match') or {}).get('x_id', 'X')}).",
+                    "matched_exclusion": x_check.get("match"),
+                    "gpu_vram_mb": 0.0,
+                }
         verified_facts, open_hypotheses = _extract_verified_vs_hypotheses(preview_txt, receipts=ev_receipts)
         if not verified_facts:
             # Fallback to grounded goal + walkthrough SHA if preview had concise summary only

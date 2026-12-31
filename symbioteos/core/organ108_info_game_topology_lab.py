@@ -381,6 +381,115 @@ class Organ108InfoGameTopologyLab:
             "gpu_vram_mb": 0.0,
         }
 
+    def compute_cohomological_abduction_diagnosis(
+        self,
+        *,
+        n_vertices: int,
+        edges: list[list[int]],
+        triangles: list[list[int]] | None = None,
+        edge_flow: list[float] | None = None,
+        edge_unit: str = "log_odds_nats",
+        eps_consistent: float = 1e-3,
+    ) -> dict[str, Any]:
+        """
+        SymbioteOS v105.0 Cohomological Abduction Router (Fixes Hodge Cracks H1 & H2):
+          - Fix H1: Enforces dimensionless additive 1-cochain units (`log_odds_nats`,
+            `free_energy_kt`, `dimensionless_residual`); rejects raw unit mixing fail-closed.
+          - Fix H2: Verifies chain exactness `||B1 @ B2||_max < 1e-12`, checks 2-simplex
+            triangulation coverage, and computes Inverse Participation Ratio
+            `IPR = sum(f_i^4) / (sum(f_i^2))^2` so a single-edge bug on a hollow cycle
+            (`B_2 = 0`, `IPR -> 1.0`) NEVER fires a false global `H^1` paradigm alarm!
+        """
+        t0 = time.perf_counter()
+        valid_units = ("log_odds_nats", "free_energy_kt", "dimensionless_residual", "dimensionless")
+        u_norm = str(edge_unit or "").strip().lower()
+        if u_norm not in valid_units:
+            return {
+                "ok": False,
+                "route": "UNIT_INCOMMENSURABLE",
+                "error": f"Edge flow unit '{edge_unit}' is not a valid dimensionless additive potential ({valid_units}). Normalize discrepancies into log-likelihood ratios (nats) or Delta G / RT first.",
+                "edge_unit": edge_unit,
+                "gpu_vram_mb": 0.0,
+            }
+
+        base = self.compute_simplicial_hodge(
+            n_vertices=n_vertices,
+            edges=edges,
+            triangles=triangles,
+            edge_flow=edge_flow,
+        )
+        if not base.get("ok"):
+            return base
+
+        tris = list(triangles or [])
+        nv = int(base["n_vertices"])
+        ne = int(base["n_edges"])
+        nt = int(base["n_triangles"])
+
+        edge_idx: dict[tuple[int, int], tuple[int, float]] = {}
+        B1 = np.zeros((nv, ne), dtype=np.float64)
+        for idx, (u, v) in enumerate(edges):
+            B1[u, idx] = -1.0
+            B1[v, idx] = +1.0
+            edge_idx[(u, v)] = (idx, +1.0)
+            edge_idx[(v, u)] = (idx, -1.0)
+
+        B2 = np.zeros((ne, nt), dtype=np.float64)
+        edge_tri_cov = np.zeros(ne, dtype=np.int32)
+        for t_i, (a, b, c) in enumerate(tris):
+            for u, v in ((a, b), (b, c), (c, a)):
+                if (u, v) in edge_idx:
+                    e_i, sgn = edge_idx[(u, v)]
+                    B2[e_i, t_i] += sgn
+                    edge_tri_cov[e_i] += 1
+
+        chain_exact_err = float(np.max(np.abs(B1 @ B2))) if nt > 0 else 0.0
+        f_arr = np.asarray(edge_flow if edge_flow is not None else [1.0] * ne, dtype=np.float64)
+        f_grad = np.asarray(base["f_grad"], dtype=np.float64)
+        f_curl = np.asarray(base["f_curl"], dtype=np.float64)
+        f_harm = np.asarray(base["f_harm"], dtype=np.float64)
+
+        norm_grad = float(np.linalg.norm(f_grad))
+        norm_curl = float(np.linalg.norm(f_curl))
+        norm_harm = float(np.linalg.norm(f_harm))
+        f2 = f_arr * f_arr
+        s2 = float(np.sum(f2))
+        ipr = float(np.sum(f2 * f2) / (s2 * s2)) if s2 > 1e-18 else 0.0
+        min_cov = int(np.min(edge_tri_cov)) if ne > 0 else 0
+        triangulated = bool(nt > 0 and min_cov >= 1 and chain_exact_err < 1e-12)
+
+        if norm_curl < eps_consistent and norm_harm < eps_consistent:
+            route = "CONSISTENT"
+            action_rec = "No cyclic contradiction detected; proceed directly to verification seal."
+        elif norm_curl >= norm_harm and norm_curl >= eps_consistent:
+            route = "LOCAL_CURL_BUG"
+            action_rec = "Local triangular curl dominates; route to fast LATS local backtrack repair."
+        elif (not triangulated) or (ne >= 4 and ipr > 0.65):
+            route = "LOCAL_EDGE_ANOMALY_HOLLOW"
+            action_rec = "Localized edge anomaly or untriangulated hollow cycle (B_2=0 / high IPR); inspect local organ discrepancy instead of firing a false global H^1 paradigm shift."
+        else:
+            route = "GLOBAL_H1_PARADIGM_OBSTRUCTION"
+            action_rec = "Triangulated low-IPR harmonic H^1 holonomy dominates curl; escalate to Residual-Driven Abduction Engine to discover missing hidden variable or invariant."
+
+        curl_to_harm = round(norm_curl / max(norm_harm, 1e-12), 4)
+        return {
+            **base,
+            "action": "cohomological_abduction_diagnosis",
+            "edge_unit": u_norm,
+            "chain_exactness_err": float(f"{chain_exact_err:.2e}"),
+            "triangulated": triangulated,
+            "min_triangles_per_edge": min_cov,
+            "norm_grad": round(norm_grad, 6),
+            "norm_curl": round(norm_curl, 6),
+            "norm_harm": round(norm_harm, 6),
+            "curl_to_harm_ratio": curl_to_harm,
+            "ipr": round(ipr, 6),
+            "route": route,
+            "recommended_action": action_rec,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "gpu_vram_mb": 0.0,
+        }
+
     def audit_organ_ecosystem_topology(
         self,
         *,
@@ -594,6 +703,17 @@ class Organ108InfoGameTopologyLab:
             res = self.solve_nash_bimatrix(A, B)
             ev = f"NE_count={res.get('equilibria_count')} | opt={res.get('social_optimum_welfare')} | PoA={res.get('price_of_anarchy')}" if res.get("ok") else str(res.get("error"))
             return {"organ": "Organ108_InfoGameTopologyLab", "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL", "exact_value": ev[:180], "summary": f"Organ 108 Exact Nash Equilibrium ({res.get('elapsed_ms', 0)}ms): {json.dumps(res)[:720]}", "infogame_result": res}
+
+        if action == "cohomological_abduction_diagnosis":
+            res = self.compute_cohomological_abduction_diagnosis(
+                n_vertices=int(req.get("n_vertices", 4)),
+                edges=req.get("edges") or [[0, 1], [1, 2], [0, 2], [2, 3], [0, 3]],
+                triangles=req.get("triangles"),
+                edge_flow=req.get("edge_flow"),
+                edge_unit=str(req.get("edge_unit") or "log_odds_nats"),
+            )
+            ev = f"route={res.get('route')} | curl={res.get('norm_curl')} harm={res.get('norm_harm')} IPR={res.get('ipr')} tri={res.get('triangulated')}" if res.get("ok") else str(res.get("error"))
+            return {"organ": "Organ108_InfoGameTopologyLab", "verifier_status": "EXACT_VERIFIED" if res.get("ok") else "EXEC_FAIL", "exact_value": ev[:180], "summary": f"Organ 108 Cohomological Abduction Diagnosis ({res.get('elapsed_ms', 0)}ms): {json.dumps(res)[:720]}", "infogame_result": res}
 
         if action == "simplicial_hodge":
             res = self.compute_simplicial_hodge(

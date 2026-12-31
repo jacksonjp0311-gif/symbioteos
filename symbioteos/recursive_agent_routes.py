@@ -26,10 +26,13 @@ import urllib.parse
 from typing import Any
 
 from symbioteos import __version__
+from symbioteos.core.abduction_falsification_engine import AbductionFalsificationEngine, build_residual_profile
 from symbioteos.core.artifact_trace_service import build_a2a_agent_card
 from symbioteos.core.bicameral_swarm_coordinator import BicameralCoordinator, SharedHippocampusSwarm
 from symbioteos.core.cognitive_mmu import CognitiveMMU
+from symbioteos.core.db_ingestors import ingest_local_dataset
 from symbioteos.core.knowledge_compiler import VerifiedKnowledgeCompiler
+from symbioteos.core.organ_db_hub import OrganDBHub
 from symbioteos.core.phase_packet_bridge import (
     default_crystal_dir,
     discover_local_phase_packets,
@@ -38,6 +41,7 @@ from symbioteos.core.phase_packet_bridge import (
 )
 from symbioteos.core.salience_tier_governor import SalienceTierGovernor
 from symbioteos.local_security import safe_resolve_under
+from pathlib import Path
 
 
 def _get_orch(engine: Any):
@@ -90,6 +94,36 @@ def _get_knowledge_compiler(engine: Any) -> VerifiedKnowledgeCompiler:
     return kc
 
 
+def _get_db_hub(engine: Any) -> OrganDBHub:
+    hub = getattr(engine, "_organ_db_hub", None)
+    if hub is None:
+        hub = OrganDBHub(
+            knowledge_compiler=_get_knowledge_compiler(engine),
+            organ78=getattr(engine, "organ78_falsification", None),
+        )
+        setattr(engine, "_organ_db_hub", hub)
+    orch = _get_orch(engine)
+    if orch is not None and getattr(orch, "db_hub", None) is None:
+        orch.db_hub = hub
+    return hub
+
+
+def _get_abduction_engine(engine: Any) -> AbductionFalsificationEngine:
+    abd = getattr(engine, "_abduction_engine", None)
+    if abd is None:
+        from symbioteos.runtime_paths import MEMORY_DIR
+        abd = AbductionFalsificationEngine(
+            organ108=getattr(engine, "organ108_infogame", None),
+            organ78=getattr(engine, "organ78_falsification", None),
+            store_path=MEMORY_DIR / "abduction_engine_state.json",
+        )
+        setattr(engine, "_abduction_engine", abd)
+    orch = _get_orch(engine)
+    if orch is not None and getattr(orch, "abduction_engine", None) is None:
+        orch.abduction_engine = abd
+    return abd
+
+
 def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
     """Handle GET requests for A2A AgentCard, Artifacts, and Recursive Traces."""
     clean = str(path or "").split("?", 1)[0].rstrip("/")
@@ -132,8 +166,18 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
             "salience_governor": _get_salience_gov(engine).status_snapshot(),
             "bicameral": _get_bicameral(engine).status_snapshot(),
             "knowledge": _get_knowledge_compiler(engine).status_snapshot(),
+            "db_hub": _get_db_hub(engine).status_snapshot(),
+            "abduction": _get_abduction_engine(engine).status_snapshot(),
             "gpu_vram_mb": 0.0,
         })
+        return True
+
+    if clean == "/api/agents/dbhub/status":
+        handler._send_json(200, {"ok": True, "version": __version__, "db_hub": _get_db_hub(engine).status_snapshot(), "gpu_vram_mb": 0.0})
+        return True
+
+    if clean == "/api/agents/abduction/status":
+        handler._send_json(200, {"ok": True, "version": __version__, "abduction": _get_abduction_engine(engine).status_snapshot(), "gpu_vram_mb": 0.0})
         return True
 
     if clean == "/api/agents/knowledge":
@@ -476,6 +520,7 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             rag_engine=getattr(engine, "organ65_rag", None),
             linked_brain_filename=str(_get_mmu(engine).active_brain or ""),
             domain=str((body or {}).get("domain") or "FRONTIER_VERIFIED"),
+            organ78=getattr(engine, "organ78_falsification", None),
         )
         if res.get("ok") and hasattr(engine, "_record_dag_hop"):
             card = res.get("card") or {}
@@ -495,6 +540,93 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             return True
         res = _get_knowledge_compiler(engine).delete_card(cid)
         handler._send_json(200 if res.get("ok") else 404, res)
+        return True
+
+    if clean == "/api/agents/dbhub/query":
+        hub = _get_db_hub(engine)
+        mode = str((body or {}).get("mode") or "search").strip().lower()
+        if mode == "cross_join":
+            res = hub.cross_join_entity(
+                accession=str((body or {}).get("accession") or "").strip(),
+                smiles=str((body or {}).get("smiles") or "").strip(),
+                terms=(body or {}).get("terms"),
+                material=str((body or {}).get("material") or "").strip(),
+            )
+        else:
+            res = hub.query(
+                str((body or {}).get("query") or ""),
+                domain=str((body or {}).get("domain") or "all"),
+                terms=(body or {}).get("terms"),
+                smiles=str((body or {}).get("smiles") or ""),
+                limit=int((body or {}).get("limit") or 6),
+            )
+        handler._send_json(200, res)
+        return True
+
+    if clean == "/api/agents/dbhub/register":
+        hub = _get_db_hub(engine)
+        raw_src = str((body or {}).get("source_path") or "").strip()
+        if not raw_src or raw_src.startswith("\\\\") or raw_src.startswith("//"):
+            handler._send_json(400, {"ok": False, "error": "Provide a valid local file path under your user home or DB directory (UNC/network paths blocked)."})
+            return True
+        try:
+            resolved = safe_resolve_under(Path.home().resolve(), raw_src)
+        except Exception:
+            try:
+                resolved = safe_resolve_under(hub.db_dir, raw_src)
+            except Exception:
+                handler._send_json(403, {"ok": False, "error": "Source path must reside inside your user home directory or SYMBIOTE_DB_DIR."})
+                return True
+        names_resolved = None
+        raw_names = str((body or {}).get("names_path") or "").strip()
+        if raw_names:
+            try:
+                names_resolved = safe_resolve_under(Path.home().resolve(), raw_names)
+            except Exception:
+                handler._send_json(403, {"ok": False, "error": "names_path must reside inside your user home directory."})
+                return True
+        res = ingest_local_dataset(
+            hub,
+            source_path=resolved,
+            pack_type=str((body or {}).get("pack_type") or "custom"),
+            pack_id=str((body or {}).get("pack_id") or ""),
+            names_path=names_resolved,
+            max_rows=min(100_000, max(1, int((body or {}).get("max_rows") or 25_000))),
+            dry_run=bool((body or {}).get("dry_run", True)),
+        )
+        handler._send_json(200 if res.get("ok") else 422, res)
+        return True
+
+    if clean == "/api/agents/abduction/diagnose":
+        abd = _get_abduction_engine(engine)
+        mode = str((body or {}).get("mode") or "hodge").strip().lower()
+        if mode == "evaluate":
+            prof = build_residual_profile(
+                domain=str((body or {}).get("domain") or "GENERAL"),
+                residuals=list((body or {}).get("residuals") or []),
+                context_summary=str((body or {}).get("context_summary") or ""),
+            )
+            res = abd.evaluate_abduction_candidate(
+                domain=str((body or {}).get("domain") or "GENERAL"),
+                hypothesis=str((body or {}).get("hypothesis") or ""),
+                formula=str((body or {}).get("formula") or ""),
+                free_params=int((body or {}).get("free_params", 1)),
+                residual_profile=prof,
+                ood_cases=list((body or {}).get("ood_cases") or []),
+                prose_context=str((body or {}).get("prose_context") or ""),
+                simulator_scope=str((body or {}).get("simulator_scope") or ""),
+            )
+            handler._send_json(200, res)
+            return True
+        res = abd.diagnose_cohomological_obstruction(
+            n_vertices=int((body or {}).get("n_vertices", 4)),
+            edges=list((body or {}).get("edges") or [[0, 1], [1, 2], [0, 2], [2, 3], [0, 3]]),
+            triangles=(body or {}).get("triangles"),
+            edge_flow=(body or {}).get("edge_flow"),
+            edge_unit=str((body or {}).get("edge_unit") or "log_odds_nats"),
+            domain=str((body or {}).get("domain") or "GENERAL"),
+        )
+        handler._send_json(200 if res.get("ok") else 422, res)
         return True
 
     return False

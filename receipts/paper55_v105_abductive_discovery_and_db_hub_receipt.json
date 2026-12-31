@@ -1,0 +1,97 @@
+{
+  "all_passed": true,
+  "checks": [
+    {
+      "e8_oeis_hit": "A004009",
+      "egfr_repurposing_targets": [
+        "P00519",
+        "P24941"
+      ],
+      "elapsed_ms": 150.82,
+      "erlotinib_tanimoto": 1.0,
+      "id": "B1_tier1_dbhub_and_cross_joins",
+      "ok": true,
+      "tier1_total_rows": 75,
+      "ybco_outliers": 1
+    },
+    {
+      "chem_rows_ingested": 1,
+      "elapsed_ms": 33.77,
+      "id": "B2_tier2_growing_ingestors_quota",
+      "oeis_rows_ingested": 2,
+      "ok": true,
+      "pack_sha16": "6fc4d599ce815cf0",
+      "quota_gb": 25.0
+    },
+    {
+      "elapsed_ms": 1.03,
+      "hollow_ipr": 1.0,
+      "hollow_route": "LOCAL_EDGE_ANOMALY_HOLLOW",
+      "id": "B3_cohomological_hodge_h1_ipr_router",
+      "ok": true,
+      "tri_global_ipr": 0.055556,
+      "tri_global_norm_curl": 0.0,
+      "tri_global_norm_harm": 3.872983,
+      "tri_global_route": "GLOBAL_H1_PARADIGM_OBSTRUCTION",
+      "tri_local_curl_to_harm": 2.5901,
+      "tri_local_route": "LOCAL_CURL_BUG"
+    },
+    {
+      "compiler_lock_verdict": "REJECTED_X_LEDGER_FALSIFIED",
+      "elapsed_ms": 479.25,
+      "gate0_prune_ms": 0.02,
+      "gate1_status": "KILLED_GATE_1_EPICYCLE",
+      "gate2_fuzz_engine": "hypothesis_shrinking",
+      "id": "B4_abduction_3gate_anti_epicycle_x_ledger",
+      "ok": true,
+      "survived_tag": "OOD_SURVIVED_HYPOTHESIS",
+      "x_chain_valid": true
+    },
+    {
+      "elapsed_ms": 130.67,
+      "id": "B5_correlated_reliability_duality_and_z3",
+      "ok": true,
+      "rho_0.50_degradation_x": 14260341.02,
+      "rho_0.90_degradation_x": 1705827821.11,
+      "z3_sha16": "a3ec6076fbd6fc57",
+      "z3_verdict": "PROVEN_UNSAT"
+    },
+    {
+      "elapsed_ms": 6.03,
+      "id": "B6_cross_frontier_gain_crossover_and_z3",
+      "ok": true,
+      "regime_s10": "variance_matched_cooling",
+      "regime_s24": "mean_matched_plus_delta_b",
+      "s_star_cross_nats": 16.248,
+      "z3_sha16": "133140dbebf9245a",
+      "z3_verdict": "PROVEN_UNSAT"
+    },
+    {
+      "carrier_cut_x": 2.5,
+      "elapsed_ms": 0.34,
+      "id": "B7_gl_diag_jitter_and_carrier_triple_win",
+      "j_0.20_skew_x": 1.1797,
+      "j_0.20_verdict": "STATIC_GL_DIAG_ROCK_SOLID",
+      "j_0.60_verdict": "HIGH_JITTER_PREFER_QK64",
+      "ok": true
+    },
+    {
+      "db_enrichment_emitted": true,
+      "elapsed_ms": 21.44,
+      "id": "B8_organ118_zero_vram_enrichment_and_vault24",
+      "ok": true,
+      "receipts_count": 1,
+      "science_vault_packs": 24
+    }
+  ],
+  "gpu_vram_mb": 0.0,
+  "paper": "Paper LV (SymbioteOS v105.0): Abductive Discovery Engine, Cohomological Hodge H^1 + IPR Router & Growing Local Scientific Database Hub",
+  "passed": 8,
+  "receipt_sha16": "427c58dd8f15fd5b",
+  "receipt_sha256": "427c58dd8f15fd5bd4e926c701677f1b93ce518aed0c3bae78ce5d49fa984caa",
+  "schema": "symbioteos.paper55_v105_pilot_receipt.v1",
+  "timestamp_utc": "2026-12-31T07:44:37Z",
+  "total": 8,
+  "total_elapsed_ms": 827.15,
+  "version": "105.0.0"
+}

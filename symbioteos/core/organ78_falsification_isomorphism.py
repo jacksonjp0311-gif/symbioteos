@@ -486,24 +486,30 @@ class Organ78FalsificationIsomorphism:
         reason: str,
         avoidance_rule: str = "",
         counterexample: Any = None,
+        claim_signature: str = "",
     ) -> dict[str, Any]:
-        """Append a signed SHA-256 Exclusion Theorem (proven dead end) to persistent memory."""
+        """Append a signed SHA-256 Exclusion Theorem (X1..Xn proven dead end) to persistent memory."""
         with self._lock:
-            # Deduplicate identical domain+hypothesis entries
             h_low = str(hypothesis or "").strip().lower()[:180]
-            for ex in self.entries[-40:]:
+            sig = str(claim_signature or "").strip().lower()
+            for ex in self.entries[-60:]:
+                if sig and str(ex.get("claim_signature", "")).lower() == sig:
+                    return ex
                 if str(ex.get("domain", "")).upper() == str(domain).upper() and str(ex.get("hypothesis", "")).strip().lower()[:180] == h_low:
                     return ex
             prev = str(self.entries[-1]["entry_hash"]) if self.entries else "GENESIS_O78"
+            idx_num = len(self.entries) + 1
             row: dict[str, Any] = {
-                "id": f"excl_{len(self.entries) + 1:04d}",
+                "id": f"excl_{idx_num:04d}",
+                "x_id": f"X{idx_num}",
                 "ts": round(time.time(), 2),
                 "domain": str(domain or "GENERAL").upper(),
                 "organ_source": str(organ_source or "Organ78"),
                 "hypothesis": str(hypothesis or "")[:220],
                 "reason": str(reason or "")[:280],
                 "avoidance_rule": str(avoidance_rule or reason)[:240],
-                "counterexample": str(counterexample)[:180] if counterexample is not None else "",
+                "counterexample": str(counterexample)[:220] if counterexample is not None else "",
+                "claim_signature": sig or hashlib.sha256(f"{domain}|{h_low}".encode("utf-8")).hexdigest()[:20],
                 "prev_hash": prev,
             }
             row["entry_hash"] = self._entry_hash(row, prev)
@@ -516,6 +522,43 @@ class Organ78FalsificationIsomorphism:
                 except Exception:
                     pass
             return row
+
+    def check_against_x_ledger(
+        self,
+        *,
+        statement: str,
+        formula: str = "",
+        signature: str = "",
+    ) -> dict[str, Any]:
+        """< 1 ms pre-flight check blocking any hypothesis colliding with a sealed X1..Xn counterexample."""
+        t0 = time.perf_counter()
+        sig = str(signature or "").strip().lower()
+        s_low = str(statement or "").strip().lower()[:180]
+        f_low = str(formula or "").strip().lower()
+        with self._lock:
+            for row in reversed(self.entries):
+                row_sig = str(row.get("claim_signature") or "").strip().lower()
+                row_hyp = str(row.get("hypothesis") or "").strip().lower()[:180]
+                if sig and row_sig and row_sig == sig:
+                    return {
+                        "blocked": True,
+                        "match_mode": "canonical_signature",
+                        "match": row,
+                        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+                    }
+                if s_low and len(s_low) >= 18 and row_hyp and (s_low == row_hyp or (f_low and len(f_low) >= 10 and f_low in str(row.get("avoidance_rule", "")).lower())):
+                    return {
+                        "blocked": True,
+                        "match_mode": "exact_hypothesis_or_formula",
+                        "match": row,
+                        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+                    }
+        return {
+            "blocked": False,
+            "match_mode": "clear",
+            "match": None,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+        }
 
     def recall_exclusions(self, query: str, *, top_k: int = 3) -> list[dict[str, Any]]:
         """Retrieve relevant proven dead ends / exclusion theorems matching the current task."""

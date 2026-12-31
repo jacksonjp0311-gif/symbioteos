@@ -750,6 +750,32 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Dual-Needle Scalar Impossibility Band (for all alpha in (0, 1) and s*/sigma0^2 inside ((1 - sqrt(1 - alpha))/alpha, (1 + sqrt(1 - alpha))/alpha), no real scalar pair (beta, delta_b) simultaneously balances distractor partition mass and FP16-frontier needle height)",
             )
+        if p in ("cross_frontier_gain_crossover_law", "cross_frontier_crossover", "s_star_cross_law"):
+            return self.prove_inequality(
+                variables=["r", "df", "s"],
+                assumptions=[
+                    "r > 0",
+                    "r < 1",
+                    "df > 0",
+                    "s * (1 - r) > df",
+                ],
+                goal="-(1 - r) * s < -df",
+                domain="real",
+                title="Cross-Frontier Variance vs Mean-Matched Gain Crossover Law (for contraction r = sqrt(alpha) in (0, 1), variance-matched cooling incurs strictly greater needle penalty than mean-matched + delta_b whenever s* > Delta_F / (1 - sqrt(alpha)))",
+            )
+        if p in ("correlated_voting_floor_bound", "correlated_reliability_floor", "rho_correlation_wall"):
+            return self.prove_inequality(
+                variables=["p_shared", "p_indep", "p_miss_k"],
+                assumptions=[
+                    "p_shared > 0",
+                    "p_shared <= 1",
+                    "p_indep >= 0",
+                    "p_miss_k >= p_shared + p_indep",
+                ],
+                goal="p_miss_k >= p_shared",
+                domain="real",
+                title="Correlated Multi-Sample Reliability Floor (whenever parallel heads or rollouts share common-mode failure mass p_shared > 0 from rho > 0, multi-sample failure P_miss(K) is bounded strictly below by p_shared > 0 for all K >= 1)",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:

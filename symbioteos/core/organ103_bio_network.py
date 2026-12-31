@@ -1352,6 +1352,16 @@ class Organ103BioAutonomicNetwork:
                 or "impossibility_bands" in blob
             ):
                 cytokines.append("DUAL_NEEDLE_SCALAR_IMPOSSIBILITY")
+            if (
+                explicit_cy == "CORRELATED_RELIABILITY_FLOOR"
+                or "correlatedreliability(" in blob
+            ):
+                cytokines.append("CORRELATED_RELIABILITY_FLOOR")
+            if (
+                explicit_cy == "CROSS_FRONTIER_GAIN_CROSSOVER"
+                or "crossfrontiergain(" in blob
+            ):
+                cytokines.append("CROSS_FRONTIER_GAIN_CROSSOVER")
 
         # 15. v101.0 Number Theory (O119), Systems Tensor Bounds (O120) & Betz Limit (O122) Z3 Reflexes
         if org == "Organ119_NumberTheoryDiophantineLab":
@@ -1626,6 +1636,22 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "dual_needle_scalar_impossibility_band"}),
                 "Certify Dual-Needle Scalar Impossibility Band (alpha*u^2 - 2u + 1 < 0 => UNSAT) via Z3 SMT.",
                 action_tag="dual_needle_scalar_impossibility_band",
+            )
+        if "CORRELATED_RELIABILITY_FLOOR" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "CORRELATED_RELIABILITY_FLOOR",
+                json.dumps({"action": "prove_physics_domain", "preset": "correlated_voting_floor_bound"}),
+                "Certify Correlated Multi-Sample Reliability Floor (p_shared > 0 => P_miss(K) >= p_shared for all K) via Z3 SMT.",
+                action_tag="correlated_voting_floor_bound",
+            )
+        if "CROSS_FRONTIER_GAIN_CROSSOVER" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "CROSS_FRONTIER_GAIN_CROSSOVER",
+                json.dumps({"action": "prove_physics_domain", "preset": "cross_frontier_gain_crossover_law"}),
+                "Certify Cross-Frontier Variance vs Mean-Matched Gain Crossover s*_cross = Delta_F / (1 - sqrt(alpha)) via Z3 SMT.",
+                action_tag="cross_frontier_gain_crossover_law",
             )
 
         # Reflex Rule 10b (v99.0): Algebraic Gauge Folding (Sigmoid-Gate + Water-Filling) & Swarm KV-Invariance Z3 Proofs!

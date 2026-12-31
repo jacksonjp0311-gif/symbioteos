@@ -279,6 +279,13 @@
       note.textContent = `LATS Backtrack (D${payload.depth || 2} · ${payload.organ || 'Critic'}): ${String(payload.reason || '').slice(0, 180)}`;
       rec.btEl.appendChild(note);
       emitBio('bio:agent_backtrack', { depth: Number(payload.depth || 2), organ: payload.organ || 'Critic' });
+    } else if (ev === 'agent_db_enrichment') {
+      const joins = Array.isArray(payload.joins) ? payload.joins.join(', ') : 'local_db';
+      rec.evidenceChips.push({ kind: 'DB', text: `DB Hub (${joins})` });
+      renderEvidenceStrip(rec);
+    } else if (ev === 'agent_x_ledger_prune') {
+      rec.evidenceChips.push({ kind: 'X-PRUNE', text: `${String(payload.x_id || 'X')} dead-end recalled` });
+      renderEvidenceStrip(rec);
     } else if (ev === 'agent_approval_required') {
       const runId = String(payload.run_id || '');
       const mut = Boolean(payload.mutating_detected);
@@ -365,6 +372,8 @@
           `<button type="button" class="rec-drawer-tab active" data-rtab="traces">Public Traces</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="artifacts">Artifacts</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="knowledge">Verified Knowledge</button>` +
+          `<button type="button" class="rec-drawer-tab" data-rtab="dbhub">Local DB Hub</button>` +
+          `<button type="button" class="rec-drawer-tab" data-rtab="abduction">Abduction &amp; X-Ledger</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="hippocampus">Hippocampus (.phasepkt)</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="roster">A2A AgentCard (5 Agents)</button>` +
         `</div>` +
@@ -413,6 +422,158 @@
     const body = document.getElementById('recDrawerBody');
     const st = state.lastState;
     if (!body || !st) return;
+    if (state.drawerTab === 'dbhub') {
+      const db = st.db_hub || {};
+      const q = db.disk_quota || {};
+      const counts = db.tier1_table_counts || {};
+      const fed = db.federated_live || {};
+      const fs = fed.foldseek_local || {};
+      const sims = db.simulators || {};
+      const packs = db.tier2_registered_packs || {};
+      const activeSims = Object.keys(sims).filter((k) => sims[k]);
+      body.innerHTML =
+        `<div style="margin-bottom:10px;font-family:var(--mono);font-size:11px;color:#94a3b8;line-height:1.55">` +
+          `Growing Local Scientific DB Hub (Outside Git · 0.0 MB GPU VRAM) · ` +
+          `Tier-1 SQLite Rows: <strong style="color:#6ee7b7">${Number(db.tier1_total_rows || 0)}</strong> · ` +
+          `Tier-2 Packs: <strong style="color:#7dd3fc">${Number(db.tier2_pack_count || 0)}</strong> · ` +
+          `Disk: <strong style="color:#e2e8f0">${Number(q.used_mb || 0)} MB / ${Number(q.quota_gb || 25)} GB</strong> (Host Free: ${Number(q.host_free_gb || 0)} GB)<br>` +
+          `Live Federated: Foldseek (${fs.available ? esc((fs.databases || []).join(', ') || 'READY') : 'DORMANT'}) · Knowledge Cards: ${Number(fed.verified_knowledge_cards || 0)} · X-Ledger: ${Number(fed.falsification_ledger_x_entries || 0)}<br>` +
+          `Active CPU Simulators: <span style="color:#a7f3d0">${esc(activeSims.join(', ') || 'stdlib')}</span>` +
+        `</div>` +
+        `<div class="rec-steps-list" style="margin-bottom:10px">` +
+          Object.keys(counts).map((tbl) =>
+            `<div class="rec-step-row done"><div class="rec-step-left"><span class="rec-agent-pill">TIER-1 SQLITE</span><span class="rec-step-txt"><code>${esc(tbl)}</code></span></div><div class="rec-step-badges"><span class="rec-depth-pill">${Number(counts[tbl] || 0)} rows</span></div></div>`
+          ).join('') +
+          Object.keys(packs).map((pid) => {
+            const p = packs[pid] || {};
+            return `<div class="rec-step-row done"><div class="rec-step-left"><span class="rec-agent-pill">TIER-2 ${esc(String(p.pack_type || '').toUpperCase())}</span><span class="rec-step-txt"><strong>${esc(pid)}</strong> (${esc(p.source_name || '')})</span></div><div class="rec-step-badges"><span class="rec-depth-pill">${Number(p.rows_ingested || 0)} rows</span><span class="rec-depth-pill">SHA:${esc(String(p.source_sha256 || '').slice(0, 10))}</span></div></div>`;
+          }).join('') +
+        `</div>` +
+        `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">` +
+          `<input type="text" id="inpDbHubQuery" placeholder="Query OEIS (1,1,2,5,14), UniProt (P00698), Material (YBCO), or Theorem..." style="flex:1;min-width:220px;background:rgba(15,23,42,0.85);color:#e2e8f0;border:1px solid rgba(56,189,248,0.32);border-radius:8px;padding:5px 8px;font-size:11px;font-family:var(--mono)" />` +
+          `<button type="button" class="rec-btn-approve" id="btnDbHubSearch">Search Hub</button>` +
+          `<button type="button" class="ghost-btn" id="btnDbHubJoin">Bio-Chem Join (P00533)</button>` +
+        `</div>` +
+        `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">` +
+          `<select id="selDbPackType" style="background:rgba(15,23,42,0.85);color:#e2e8f0;border:1px solid rgba(56,189,248,0.32);border-radius:8px;padding:4px 8px;font-size:11px;font-family:var(--mono)">` +
+            `<option value="oeis">oeis (stripped.gz)</option><option value="chem">chem (.smi/.csv)</option><option value="bio">bio (UniProt/ClinVar)</option><option value="materials">materials (SuperCon/Parquet)</option><option value="mathlib">mathlib (.json)</option><option value="custom">custom (.csv/.jsonl/.parquet)</option>` +
+          `</select>` +
+          `<input type="text" id="inpDbPackPath" placeholder="Local file path under Home (opt-in)..." style="flex:1;min-width:200px;background:rgba(15,23,42,0.85);color:#e2e8f0;border:1px solid rgba(56,189,248,0.32);border-radius:8px;padding:5px 8px;font-size:11px;font-family:var(--mono)" />` +
+          `<button type="button" class="ghost-btn" id="btnDbPackDryRun">Dry-Run Check</button>` +
+          `<button type="button" class="rec-btn-approve" id="btnDbPackIngest">Ingest Pack</button>` +
+        `</div>` +
+        `<pre class="rec-pre" id="dbHubOutput" style="max-height:220px">Ready. Search Tier-1 tables or run a Dry-Run check on a local Tier-2 dataset file.</pre>`;
+      const outEl = document.getElementById('dbHubOutput');
+      const btnSearch = document.getElementById('btnDbHubSearch');
+      const btnJoin = document.getElementById('btnDbHubJoin');
+      const btnDry = document.getElementById('btnDbPackDryRun');
+      const btnIng = document.getElementById('btnDbPackIngest');
+      if (btnSearch) {
+        btnSearch.onclick = async () => {
+          const qv = (document.getElementById('inpDbHubQuery') || {}).value || '';
+          if (outEl) outEl.textContent = 'Querying OrganDBHub...';
+          try {
+            const r = await fetch('/api/agents/dbhub/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: qv, domain: 'all', limit: 5 }) });
+            const j = await r.json();
+            if (outEl) outEl.textContent = JSON.stringify(j, null, 2);
+          } catch (e) { if (outEl) outEl.textContent = `Query failed: ${e}`; }
+        };
+      }
+      if (btnJoin) {
+        btnJoin.onclick = async () => {
+          if (outEl) outEl.textContent = 'Running Bio-Chem Cross-Join...';
+          try {
+            const r = await fetch('/api/agents/dbhub/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'cross_join', accession: 'P00533' }) });
+            const j = await r.json();
+            if (outEl) outEl.textContent = JSON.stringify(j, null, 2);
+          } catch (e) { if (outEl) outEl.textContent = `Cross-join failed: ${e}`; }
+        };
+      }
+      const doRegister = async (dryRun) => {
+        const ptype = (document.getElementById('selDbPackType') || {}).value || 'custom';
+        const spath = ((document.getElementById('inpDbPackPath') || {}).value || '').trim();
+        if (!spath) { if (outEl) outEl.textContent = 'Enter a local file path inside your user home directory first.'; return; }
+        if (outEl) outEl.textContent = dryRun ? 'Running disk-quota & schema dry-run...' : 'Ingesting local dataset on pure CPU...';
+        try {
+          const r = await fetch('/api/agents/dbhub/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pack_type: ptype, source_path: spath, dry_run: dryRun }) });
+          const j = await r.json();
+          if (outEl) outEl.textContent = JSON.stringify(j, null, 2);
+          if (!dryRun && j && j.ok) await loadDrawerData('dbhub');
+        } catch (e) { if (outEl) outEl.textContent = `Registration failed: ${e}`; }
+      };
+      if (btnDry) btnDry.onclick = () => doRegister(true);
+      if (btnIng) btnIng.onclick = () => doRegister(false);
+      return;
+    }
+    if (state.drawerTab === 'abduction') {
+      const abd = st.abduction || {};
+      const xs = Array.isArray(abd.recent_x_entries) ? abd.recent_x_entries : [];
+      const hyps = Array.isArray(abd.survived_hypotheses) ? abd.survived_hypotheses : [];
+      const diags = Array.isArray(abd.recent_diagnoses) ? abd.recent_diagnoses : [];
+      body.innerHTML =
+        `<div style="margin-bottom:10px;font-family:var(--mono);font-size:11px;color:#94a3b8;line-height:1.55">` +
+          `Cohomological Hodge H^1 + IPR Router &amp; 3-Gate Anti-Epicycle Engine · ` +
+          `Diagnoses: <strong style="color:#7dd3fc">${Number(abd.diagnoses_total || 0)}</strong> · ` +
+          `Evaluated: ${Number(abd.abductions_evaluated || 0)} · ` +
+          `Killed (X-Ledger): <strong style="color:#fda4af">${Number(abd.abductions_killed || 0)}</strong> · ` +
+          `OOD Survived: <strong style="color:#6ee7b7">${Number(abd.abductions_survived || 0)}</strong> · ` +
+          `X-Ledger Chain: <strong style="color:${abd.x_ledger_chain_valid ? '#6ee7b7' : '#fda4af'}">${abd.x_ledger_chain_valid ? 'VERIFIED' : 'CHECK'} (${Number(abd.x_ledger_entries || xs.length)})</strong>` +
+        `</div>` +
+        `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">` +
+          `<button type="button" class="ghost-btn" id="btnTestHollowHodge">Verify Hollow-Cycle IPR Guard</button>` +
+          `<button type="button" class="rec-btn-approve" id="btnTestGlobalH1">Verify Triangulated H^1 Holonomy</button>` +
+        `</div>` +
+        `<pre class="rec-pre" id="abductionOutput" style="max-height:130px;margin-bottom:10px">${diags.length ? esc(JSON.stringify(diags.slice(-3), null, 2)) : 'Click a button above to run a live pure-CPU Cohomological Hodge H^1 + IPR test.'}</pre>` +
+        (hyps.length
+          ? `<div style="font-family:var(--mono);font-size:10px;color:#6ee7b7;margin-bottom:4px">OOD-SURVIVED ABDUCTION HYPOTHESES (${hyps.length})</div><div class="rec-steps-list" style="margin-bottom:10px">` +
+              hyps.slice().reverse().map((h) =>
+                `<div class="rec-step-row done"><div class="rec-step-left"><span class="rec-agent-pill">${esc(h.epistemic_tag || 'OOD_SURVIVED')}</span><span class="rec-step-txt"><strong>${esc(h.hypothesis)}</strong> · <code>${esc(h.formula)}</code></span></div><div class="rec-step-badges"><span class="rec-depth-pill">MDL ${Number((h.mdl || {}).compression_ratio || 1)}x</span></div></div>`
+              ).join('') + `</div>`
+          : '') +
+        `<div style="font-family:var(--mono);font-size:10px;color:#fda4af;margin-bottom:4px">PERSISTENT HASH-CHAINED X1..Xn FALSIFICATION LEDGER (LATEST ${xs.length})</div>` +
+        `<div class="rec-steps-list">` +
+          xs.slice().reverse().map((x) =>
+            `<div class="rec-step-row"><div class="rec-step-left"><span class="rec-agent-pill">${esc(x.x_id || x.id || 'X')}</span><span class="rec-step-txt"><strong>[${esc(x.domain || 'GEN')}]</strong> ${esc(x.hypothesis || '')}<br><span style="color:#94a3b8;font-size:10px">${esc(x.reason || '')}</span></span></div><div class="rec-step-badges"><span class="rec-depth-pill">${esc(String(x.entry_hash || '').slice(0, 10))}</span></div></div>`
+          ).join('') +
+        `</div>`;
+      const aOut = document.getElementById('abductionOutput');
+      const bHol = document.getElementById('btnTestHollowHodge');
+      const bTri = document.getElementById('btnTestGlobalH1');
+      if (bHol) {
+        bHol.onclick = async () => {
+          const r = await fetch('/api/agents/abduction/diagnose', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ n_vertices: 6, edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]], triangles: [], edge_flow: [3.0, 0, 0, 0, 0, 0], edge_unit: 'log_odds_nats', domain: 'HOLLOW_GUARD_TEST' }),
+          });
+          const j = await r.json();
+          if (aOut) aOut.textContent = JSON.stringify({ route: j.route, norm_curl: j.norm_curl, norm_harm: j.norm_harm, ipr: j.ipr, triangulated: j.triangulated, action: j.recommended_action }, null, 2);
+        };
+      }
+      if (bTri) {
+        bTri.onclick = async () => {
+          // Triangulated annulus ribbon: 6 outer + 6 inner vertices, 24 edges, 12 triangles, Betti_1=1
+          const edges = [];
+          const tris = [];
+          const flow = [];
+          for (let i = 0; i < 6; i++) {
+            const ni = (i + 1) % 6;
+            edges.push([i, ni]); flow.push(1.0);
+            edges.push([6 + i, 6 + ni]); flow.push(1.0);
+            edges.push([i, 6 + i]); flow.push(0.0);
+            edges.push([i, 6 + ni]); flow.push(1.0);
+            tris.push([i, ni, 6 + ni]);
+            tris.push([i, 6 + ni, 6 + i]);
+          }
+          const r = await fetch('/api/agents/abduction/diagnose', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ n_vertices: 12, edges, triangles: tris, edge_flow: flow, edge_unit: 'log_odds_nats', domain: 'GLOBAL_H1_TEST' }),
+          });
+          const j = await r.json();
+          if (aOut) aOut.textContent = JSON.stringify({ route: j.route, norm_curl: j.norm_curl, norm_harm: j.norm_harm, ipr: j.ipr, triangulated: j.triangulated, action: j.recommended_action }, null, 2);
+        };
+      }
+      return;
+    }
     if (state.drawerTab === 'knowledge') {
       const kn = st.knowledge || {};
       const cards = Array.isArray(kn.cards) ? kn.cards : [];

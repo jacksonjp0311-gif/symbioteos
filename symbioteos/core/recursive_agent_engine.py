@@ -631,6 +631,8 @@ class Organ118RecursiveAgentOrchestrator:
         trace_recorder: TraceRecorder | None = None,
         readonly_organs: set[str] | frozenset[str] | None = None,
         cognitive_mmu: CognitiveMMU | None = None,
+        db_hub: Any = None,
+        abduction_engine: Any = None,
     ) -> None:
         self.artifacts = artifact_service or ArtifactService()
         self.traces = trace_recorder or TraceRecorder(root_dir=self.artifacts.root_dir)
@@ -638,11 +640,15 @@ class Organ118RecursiveAgentOrchestrator:
         self.mmu: CognitiveMMU = cognitive_mmu or CognitiveMMU(
             crystal_dir=(self.artifacts.root_dir / "crystals") if artifact_service is not None else None
         )
+        self.db_hub: Any = db_hub
+        self.abduction_engine: Any = abduction_engine
         self._lock = threading.RLock()
         self._pending_runs: dict[str, dict[str, Any]] = {}
         self.runs_total: int = 0
         self.backtracks_total: int = 0
         self.critic_catches_total: int = 0
+        self.x_ledger_recalls_total: int = 0
+        self.db_enrichments_total: int = 0
         self.last_trace_id: str = ""
         self.last_sha16: str = ""
 
@@ -833,6 +839,57 @@ class Organ118RecursiveAgentOrchestrator:
         _emit("agent_focus", {"trace_id": tid, "focus": step2["title"], "agent": "VerifierAgent", "depth": 1})
 
         tv0 = time.perf_counter()
+        # SymbioteOS v105.0 Pre-Flight X1..Xn Negative-Knowledge Recall (< 1 ms, 0.0 MB VRAM)
+        x_ledger_warnings: list[dict[str, Any]] = []
+        if self.abduction_engine is not None:
+            try:
+                x_hit = self.abduction_engine.check_pre_flight_x_ledger(goal)
+                if x_hit.get("blocked") and x_hit.get("match"):
+                    x_ledger_warnings.append(dict(x_hit["match"]))
+                    self.x_ledger_recalls_total += 1
+                    _emit("agent_x_ledger_prune", {
+                        "trace_id": tid,
+                        "x_id": x_hit["match"].get("x_id", "X"),
+                        "reason": str(x_hit["match"].get("reason", ""))[:180],
+                    })
+            except Exception:
+                pass
+
+        # SymbioteOS v105.0 Zero-VRAM OrganDBHub Cross-Domain Entity Enrichment
+        db_enrichment: dict[str, Any] | None = None
+        if self.db_hub is not None:
+            try:
+                acc_m = re.search(r"\b([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\b", goal)
+                seq_m = re.search(r"\[\s*(-?\d+(?:\s*,\s*-?\d+){3,10})\s*\]", goal)
+                mat_kw = next((m for m in ("YBCO", "MgB2", "NbTi", "Nb3Sn", "Ti-6Al-4V", "Inconel", "H3S", "CO2") if m.lower() in goal.lower()), "")
+                if acc_m or seq_m or mat_kw:
+                    seq_terms = [int(x.strip()) for x in seq_m.group(1).split(",")] if seq_m else None
+                    db_enrichment = self.db_hub.cross_join_entity(
+                        accession=acc_m.group(1) if acc_m else "",
+                        terms=seq_terms,
+                        material=mat_kw,
+                    )
+                    if db_enrichment.get("joins"):
+                        self.db_enrichments_total += 1
+                        db_sha = hashlib.sha256(json.dumps(db_enrichment["joins"], sort_keys=True, default=str).encode("utf-8")).hexdigest()
+                        receipts.append({
+                            "ok": True,
+                            "organ": "OrganDBHub_LocalScienceIndex",
+                            "verifier_status": "EXACT_VERIFIED",
+                            "exact_value": f"LocalDB cross_join={list(db_enrichment['joins'].keys())} ({db_enrichment.get('elapsed_ms', 0)} ms)",
+                            "summary": f"OrganDBHub local zero-VRAM cross-join: {json.dumps(db_enrichment['joins'], default=str)[:460]}",
+                            "proof_sha256": db_sha,
+                            "proof_sha16": db_sha[:16],
+                            "gpu_vram_mb": 0.0,
+                        })
+                        _emit("agent_db_enrichment", {
+                            "trace_id": tid,
+                            "joins": list(db_enrichment["joins"].keys()),
+                            "elapsed_ms": db_enrichment.get("elapsed_ms", 0.0),
+                        })
+            except Exception:
+                pass
+
         organ_tasks = list(step2.get("organ_tasks") or [])
         failed_tasks: list[tuple[dict[str, Any], dict[str, Any]]] = []
         if organ_tasks and dispatch_organ_fn is not None:
@@ -1287,5 +1344,7 @@ class Organ118RecursiveAgentOrchestrator:
             "mmu_brains_indexed": len(self.mmu.brains),
             "mmu_branches_count": len(self.mmu.branches),
             "mmu_head_branch": self.mmu.head_branch,
+            "x_ledger_recalls_total": self.x_ledger_recalls_total,
+            "db_enrichments_total": self.db_enrichments_total,
             "gpu_vram_mb": 0.0,
         }

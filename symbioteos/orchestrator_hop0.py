@@ -144,6 +144,48 @@ def run_hop0_predispatch_and_council(
                 elif isinstance(c_rcpt, dict):
                     hop0_council_extra.append(c_rcpt)
 
+    # v107.0 Auto-Mode Hop-0 OrganDBHub Local Science Index (< 5 ms SQLite FTS5, 0.0 MB VRAM):
+    # Prevents Auto mode from guessing OEIS IDs (e.g. A004009), UniProt accessions, or YBCO/SuperCon facts already in local SQLite!
+    _low_db = str(user_message or "").lower()
+    if any(k in _low_db for k in ("oeis", "uniprot", "clinvar", "ybco", "supercon", "mathlib", "chembl", "p00533")):
+        try:
+            import re as _re
+            from symbioteos.core.organ_db_hub import OrganDBHub
+            hub = getattr(engine, "_organ_db_hub", None)
+            if hub is None:
+                hub = OrganDBHub()
+                setattr(engine, "_organ_db_hub", hub)
+            db_facts: list[str] = []
+            m_seq = _re.search(r"\[(\s*\d+(?:\s*,\s*\d+){2,12}\s*)\]", user_message)
+            if m_seq:
+                seq_terms = [int(x.strip()) for x in m_seq.group(1).split(",") if x.strip().isdigit()]
+                q_oeis = hub.query(m_seq.group(1), domain="oeis", terms=seq_terms, limit=2)
+                for row in ((q_oeis.get("results") or {}).get("oeis") or [])[:2]:
+                    db_facts.append(f"OEIS {row.get('a_number')}: {row.get('name')} | terms={row.get('terms')} | formula={row.get('formula', '')}")
+            if "ybco" in _low_db or "supercon" in _low_db:
+                q_mat = hub.query("YBCO" if "ybco" in _low_db else user_message[:80], domain="materials", limit=2)
+                for row in ((q_mat.get("results") or {}).get("materials") or [])[:2]:
+                    db_facts.append(f"Material {row.get('material_id') or row.get('name')}: Tc={row.get('tc_k')}K, outlier={row.get('bcs_outlier')}, notes={str(row.get('notes') or '')[:140]}")
+            m_acc = _re.search(r"\b([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\b", user_message)
+            if m_acc:
+                cj = hub.cross_join_entity(accession=m_acc.group(1))
+                if cj.get("ok"):
+                    db_facts.append(f"BioChem CrossJoin {m_acc.group(1)}: {str(cj.get('summary') or '')[:260]}")
+            if db_facts:
+                db_rcpt = {
+                    "organ": "OrganDBHub_LocalScienceIndex",
+                    "verifier_status": "EXACT_VERIFIED",
+                    "exact_value": " ; ".join(db_facts)[:420],
+                    "summary": "OrganDBHub local SQLite verified records [LOCAL_DB_SCREEN]: " + " | ".join(db_facts),
+                    "council_tier": 0,
+                }
+                if organ_res is None:
+                    organ_res = db_rcpt
+                else:
+                    hop0_council_extra.append(db_rcpt)
+        except Exception:
+            pass
+
     return organ_res, hop0_council_extra, frozen_detours
 
 

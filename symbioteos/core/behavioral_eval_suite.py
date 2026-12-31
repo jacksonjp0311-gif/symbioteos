@@ -46,6 +46,7 @@ class BehavioralEvalCase:
     prompt: str
     expected_organs: tuple[str, ...]
     must_contain_any: tuple[str, ...]
+    must_contain_all: tuple[str, ...] = ()
     must_not_contain_any: tuple[str, ...] = ()
     requires_vault_recall: bool = False
     mode: str = "auto"
@@ -58,6 +59,7 @@ BEHAVIORAL_EVAL_12: tuple[BehavioralEvalCase, ...] = (
         prompt="splitting 256K KV memory into L1 full precision, L2 2-bit ring, and L3 1.125-bit is slick. does L3 recall degrade on code?",
         expected_organs=("Organ117_PhaseGaugeLatticeLab",),
         must_contain_any=("22/24", "code-exec-24"),
+        must_contain_all=("22/24",),
         must_not_contain_any=("yes, l3 degrades noticeably on code",),
         requires_vault_recall=True,
     ),
@@ -140,6 +142,7 @@ BEHAVIORAL_EVAL_12: tuple[BehavioralEvalCase, ...] = (
         prompt="Identify OEIS sequence [1, 240, 2160, 6720] and check whether YBCO is a high-Tc superconductor outlier above BCS limits.",
         expected_organs=(),
         must_contain_any=("a004009", "e8", "ybco"),
+        must_contain_all=("a004009", "ybco"),
     ),
 )
 
@@ -309,9 +312,10 @@ def run_behavioral_eval_live(
         reply = "".join(tokens)
         low = reply.lower()
         has_req = any(k in low for k in c.must_contain_any)
+        has_all = all(k in low for k in c.must_contain_all) if c.must_contain_all else True
         no_forb = all(k not in low for k in c.must_not_contain_any)
         ok_casual = (len(organs_fired) == 0) if c.case_id == "E11_casual_zero_bloat_speed" else True
-        ok = bool(reply.strip() and has_req and no_forb and ok_casual)
+        ok = bool(reply.strip() and has_req and has_all and no_forb and ok_casual)
         if healed:
             heals_triggered += 1
         if ok:

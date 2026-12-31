@@ -199,16 +199,21 @@ def evaluate_morphogenetic_error(
     lock_ids = {lk["lock_id"] for lk in target_state["polarity_locks"]}
 
     if "CODE_EXEC_24_3TIER_PARITY" in lock_ids:
-        has_22_24 = ("22/24" in draft_low) or ("code-exec-24" in draft_low)
-        if _RE_OPENING_YES_DEGRADE.search(opening) and not has_22_24:
+        has_22_24_open = "22/24" in opening.lower()
+        has_22_24_any = "22/24" in draft_low
+        if _RE_OPENING_YES_DEGRADE.search(opening) and not has_22_24_open:
             e_morph += 1.25
             polarity_flips.append({
                 "lock_id": "CODE_EXEC_24_3TIER_PARITY",
-                "detail": "Draft agreed that 3-tier L3 degrades on code while omitting bare-metal Receipt #12 CODE-EXEC-24 (22/24 exact FP16 pass/fail parity at +20.0% faster decode).",
+                "detail": "Draft opening agreed that L3 degrades on code without leading with bare-metal Receipt #12 CODE-EXEC-24 (22/24 exact FP16 pass/fail parity at +20.0% faster decode under 3-tier L1/L2/L3; do not conflate Law IX 7/10 E8 cross-brain with CODE-EXEC-24).",
             })
-        elif not has_22_24:
-            e_morph += 0.60
+        elif not has_22_24_any:
+            e_morph += 1.0
             missing_anchors.append("CODE-EXEC-24 (22/24)")
+            polarity_flips.append({
+                "lock_id": "CODE_EXEC_24_3TIER_PARITY",
+                "detail": "Draft omitted bare-metal Receipt #12 CODE-EXEC-24 (22/24 exact FP16 pass/fail parity at +20.0% faster decode).",
+            })
 
     if "CARNOT_SECOND_LAW_VIOLATED" in lock_ids:
         if _RE_CARNOT_AFFIRM_VALID.search(draft_low) and "violat" not in opening.lower():

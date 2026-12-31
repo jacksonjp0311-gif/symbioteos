@@ -97,11 +97,37 @@ def _discover_phase_qwen4_swarm_lora(env: dict[str, str] | None = None) -> Path 
     return None
 
 
+def _discover_phase_gemma4_26b_a4b_gguf(env: dict[str, str] | None = None) -> Path | None:
+    """Discover optional local Gemma 4 26B-A4B MoE GGUF (graceful None if absent)."""
+    src = os.environ if env is None else env
+    raw_env = str(src.get("SYMBIOTE_GEMMA4_26B_GGUF", "")).strip()
+    if raw_env:
+        if raw_env.lower() in ("none", "off", "0", "false"):
+            return None
+        p_env = Path(raw_env)
+        return p_env if p_env.is_file() else None
+    search_dirs = [
+        _SCRATCH / "phase-gemma4" / "models",
+        _HOME / "models" / "PhaseGemma4-26B-A4B",
+    ]
+    for d in search_dirs:
+        if d.is_dir():
+            for p in sorted(d.glob("*26[bB]*[aA]4[bB]*.gguf")):
+                if p.is_file():
+                    return p
+    return None
+
+
 PHASE_ATTN_SRV_EXE: Path | None = _discover_phase_attn_server()
 PHASE_QWEN4_GGUF: Path | None = _discover_phase_qwen4_gguf()
 PHASE_QWEN4_VMEAN: Path | None = _discover_phase_qwen4_vmean(model_gguf=PHASE_QWEN4_GGUF)
 PHASE_QWEN4_SWARM_LORA: Path | None = _discover_phase_qwen4_swarm_lora()
+PHASE_GEMMA4_26B_GGUF: Path | None = _discover_phase_gemma4_26b_a4b_gguf()
 PHASE_QWEN4_ENGINE_V6_READY: bool = bool(PHASE_ATTN_SRV_EXE is not None and PHASE_QWEN4_GGUF is not None)
+PHASE_ATTN_ENGINE_V8_READY: bool = bool(
+    PHASE_ATTN_SRV_EXE is not None
+    and (PHASE_ATTN_SRV_EXE.parent / "ggml-vulkan.dll").is_file()
+)
 
 
 def _discover_llama_server() -> str:

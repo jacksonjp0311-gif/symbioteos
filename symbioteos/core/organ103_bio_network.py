@@ -1327,6 +1327,18 @@ class Organ103BioAutonomicNetwork:
                 or "swarmkv(" in blob
             ):
                 cytokines.append("KV_INVARIANCE_VIOLATION" if (explicit_cy == "KV_INVARIANCE_VIOLATION" or bool(r117_d.get("kv_invariance_violated")) or "kv_mutating_shear" in blob) else "KV_INVARIANCE_CHECK")
+            if (
+                explicit_cy == "REM_SPIN_GLASS_EQUILIBRIUM_CHECK"
+                or "rem_gumbel_c1(" in blob
+                or "delta_f_3regime_nats" in blob
+            ):
+                cytokines.append("REM_SPIN_GLASS_EQUILIBRIUM_CHECK")
+            if (
+                explicit_cy == "CONTEXT_HORIZON_MONOTONICITY_CHECK"
+                or "horizonlaw(" in blob
+                or "strictly_monotone_in_alpha" in blob
+            ):
+                cytokines.append("CONTEXT_HORIZON_MONOTONICITY_CHECK")
 
         # 15. v101.0 Number Theory (O119), Systems Tensor Bounds (O120) & Betz Limit (O122) Z3 Reflexes
         if org == "Organ119_NumberTheoryDiophantineLab":
@@ -1608,6 +1620,22 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "mmse_key_temperature_equalization"}),
                 "Certify Engine v6.0 MMSE Key Temperature Equalization law (g = 1/(1 - NMSE_K)) via Z3 SMT.",
                 action_tag="mmse_key_temperature_equalization",
+            )
+        if "REM_SPIN_GLASS_EQUILIBRIUM_CHECK" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "REM_SPIN_GLASS_EQUILIBRIUM_CHECK",
+                json.dumps({"action": "prove_physics_domain", "preset": "rem_glass_liquid_c1_excess"}),
+                "Certify Phase Memory Physics 3-Regime C^1 Glass-Liquid REM Excess Identity via Z3 SMT.",
+                action_tag="rem_glass_liquid_c1_excess",
+            )
+        if "CONTEXT_HORIZON_MONOTONICITY_CHECK" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "CONTEXT_HORIZON_MONOTONICITY_CHECK",
+                json.dumps({"action": "prove_physics_domain", "preset": "finite_reliability_horizon_monotonicity"}),
+                "Certify Finite-Reliability Power-Law Context Horizon Monotonicity via Z3 SMT.",
+                action_tag="finite_reliability_horizon_monotonicity",
             )
         if "KV_INVARIANCE_CHECK" in cytokines or "KV_INVARIANCE_VIOLATION" in cytokines:
             cy_kv = "KV_INVARIANCE_VIOLATION" if "KV_INVARIANCE_VIOLATION" in cytokines else "KV_INVARIANCE_CHECK"

@@ -217,7 +217,7 @@ class UnifiedCognitiveBus64D:
 # ---------------------------------------------------------------------------
 
 CORE_STATIC_SYSTEM_PROMPT = (
-    "You are Symbiote (SymbioteOS v101.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
+    "You are Symbiote (SymbioteOS v102.0), a Glass-Box Tri-Species Cognitive OS by James Jackson on ROG Flow Z13 "
     "(Ryzen AI MAX+ 395 16C/32T, soldered LPDDR5X-8000 no EXPO/XMP, Radeon 8060S 64GB VRAM, 50 TOPS XDNA 2 NPU, no NVIDIA): "
     "(1) Qwen4-35B-A3B-CORTEX-v2 (k=8 active MoE experts of 256, NOT batch; GPU -c 32768 F16 KV faster than Q8_0 on Vulkan; -t 8 CCD1, -ub 512, DFlash-2 K*=3 active GPU drafter p_split=0, Slot-1 2048-d embd locked, Laws 26-39), "
     "(2) CPU BF16 Mamba-370M sentinel (48L, L46 anchor, GPT-NeoX 50K witness, not Qwen4 drafter, 0 MB VRAM), "
@@ -713,9 +713,9 @@ BUILTIN_TOOL_SCHEMAS: tuple[ToolSchemaEntry, ...] = (
     ToolSchemaEntry(
         name="Organ117_PhaseGaugeLatticeLab",
         category="SCIENCE",
-        keywords=("pre-rope", "phaseattn", "vq4d", "e8", "gosset", "d4", "spherical lattice", "rotary_dim", "kv cache", "kv vram", "zador", "plv1", "carrier cone", "adc", "organ 117", "organ117"),
+        keywords=("pre-rope", "phaseattn", "vq4d", "e8", "gosset", "d4", "spherical lattice", "rotary_dim", "kv cache", "kv vram", "zador", "plv1", "carrier cone", "adc", "organ 117", "organ117", "spin glass", "spin-glass", "lse_bias", "chemical potential", "gemma 4", "gemma4", "fractal memory", "context horizon", "3-tier"),
         domains=("SCIENCE", "MATH", "OPEN"),
-        schema_line='  - `<organ_call name="Organ117_PhaseGaugeLatticeLab">{"action":"full_audit|pre_rope_gauge_audit|lattice_codec_bench|kv_vram_horizon_planner|memory_index_audit",...}</organ_call>` (Organ 117 Phase-Gauge & Spherical Lattice Lab: pure-NumPy U(1) Full/Partial-RoPE Parseval audit, VQ4D/D4/E8 Gosset Zador bench, 4K-1M KV VRAM horizon planner, and SymbioteOS living-memory carrier audit, 0 MB VRAM)',
+        schema_line='  - `<organ_call name="Organ117_PhaseGaugeLatticeLab">{"action":"full_audit|pre_rope_gauge_audit|lattice_codec_bench|kv_vram_horizon_planner|memory_index_audit|rem_spin_glass_equilibrium|context_horizon_law",...}</organ_call>` (Organ 117 Phase-Gauge & REM Spin-Glass Lab: Pre-RoPE Parseval, E8/VQ4D Zador, 4K-1M KV VRAM & Gemma 4 K=V fusion, 3-regime C^1 Gumbel-REM equilibrium & 3-tier staircase, 0 MB VRAM)',
     ),
     ToolSchemaEntry(
         name="Organ118_RecursiveAgentOrchestrator",

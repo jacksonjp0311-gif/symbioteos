@@ -297,7 +297,9 @@
         ? `${curCtxK} LIVE · 1M (1,048,576) READY`
         : `${curCtxK} Stock (Opt-In 1M Ready)`;
       const v6Badge = rt.engine_v6_active
-        ? ` · Engine v6.0: <strong style="color:#6ee7b7">CompactIdx ${esc(rt.idx_type || 'q8_0')}</strong>` +
+        ? ` · Engine ${rt.engine_v8_lut_ready ? 'v8.0' : 'v6.0'}: <strong style="color:#6ee7b7">CompactIdx ${esc(rt.idx_type || 'q8_0')}</strong>` +
+          (rt.engine_v8_lut_ready ? ` · <strong style="color:#38bdf8">2KB E8 LUT</strong>` : '') +
+          (rt.arch_lse_bias ? ` · LSE Bias: <code>${esc(rt.arch_lse_bias)}</code>` : '') +
           ` · Frontier: <code>${Number(rt.frontier_window || 0) > 0 ? 'W=' + Number(rt.frontier_window) : 'MultiSlot-Safe'}</code>` +
           (rt.waterfill_preset ? ` · Waterfill: <code>${esc(rt.waterfill_preset)}</code>` : '') +
           ` · MMSE Temp Eq: <strong style="color:#6ee7b7">${rt.mmse_key_temp_eq ? 'ON' : 'OFF'}</strong>` +
@@ -308,42 +310,46 @@
       body.innerHTML =
         `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">` +
           `<div style="font-family:var(--mono);font-size:11px;color:#94a3b8;line-height:1.55">` +
-            `Model: <strong style="color:#e2e8f0">${esc(rt.model_label || 'Qwen4-35B-A3B')}</strong> · ` +
+            `Model: <strong style="color:#e2e8f0">${esc(rt.model_label || 'Qwen4-35B-A3B')}</strong> (${esc(rt.model_family || 'qwen4')}) · ` +
             `Profile: <strong style="color:#6ee7b7">${esc(rt.model_profile || 'stock')}</strong> · ` +
             `KV: <code>${esc(rt.kv_k || 'f16')}/${esc(rt.kv_v || 'f16')}</code> · ` +
             `Horizon: <strong style="color:#7dd3fc">${ctxLabel}</strong>` +
             v6Badge +
             ` · Codecs: <code>${esc(magics)}</code> · 0.0 MB Extra VRAM` +
           `</div>` +
-          `<div style="display:flex;gap:6px;flex-wrap:wrap">` +
-            `<button type="button" class="rec-btn-approve" id="btnSnapLiveV5">Seal Live PHPKT535 (Slot 0)</button>` +
+          `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">` +
+            `<input type="text" id="inpProjectBrainName" placeholder="Project brain name..." maxlength="48" style="background:rgba(15,23,42,0.85);color:#e2e8f0;border:1px solid rgba(56,189,248,0.32);border-radius:8px;padding:4px 8px;font-size:11px;font-family:var(--mono);width:160px" />` +
+            `<button type="button" class="rec-btn-approve" id="btnSnapLiveV5">Seal Project Brain (Slot 0)</button>` +
             `<button type="button" class="ghost-btn" id="btnSnapCrystal">Seal PHPKT001 Crystal</button>` +
           `</div>` +
         `</div>` +
         (crystals.length
           ? `<div class="rec-steps-list">` +
-              crystals.map((c) =>
-                `<div class="rec-step-row ${c.ok ? 'done' : 'backtracked'}">` +
-                  `<div class="rec-step-left"><span class="rec-agent-pill">${c.ok ? esc(c.magic || 'VERIFIED') : 'TAMPERED'}</span><span class="rec-step-txt">${esc(c.filename || 'crystal.phasepkt')} (${Number(c.num_layers || 0)}L · ${Number(c.seq_len || 0)} tok${c.dn_mode ? ' · DN:' + esc(c.dn_mode) : ''})</span></div>` +
+              crystals.map((c) => {
+                const famTag = (c.metadata && c.metadata.model_family) ? ` · ${esc(c.metadata.model_family)}` : '';
+                const projLbl = (c.metadata && c.metadata.project_name) ? `[${esc(c.metadata.project_name)}] ` : '';
+                return `<div class="rec-step-row ${c.ok ? 'done' : 'backtracked'}">` +
+                  `<div class="rec-step-left"><span class="rec-agent-pill">${c.ok ? esc(c.magic || 'VERIFIED') : 'TAMPERED'}</span><span class="rec-step-txt">${projLbl}${esc(c.filename || 'crystal.phasepkt')} (${Number(c.num_layers || 0)}L · ${Number(c.seq_len || 0)} tok${c.dn_mode ? ' · DN:' + esc(c.dn_mode) : ''}${famTag})</span></div>` +
                   `<div class="rec-step-badges">` +
                     `<span class="rec-depth-pill">${Math.round(Number(c.file_bytes || 0) / 1024)} KB</span>` +
                     `<span class="rec-depth-pill">SHA:${esc(c.payload_sha16 || '')}</span>` +
-                    (c.ok && c.magic === 'PHPKT535' ? `<button type="button" class="ghost-btn" data-restore-pkt="${esc(c.filename)}">Restore</button>` : '') +
+                    (c.ok && c.magic === 'PHPKT535' ? `<button type="button" class="ghost-btn" data-restore-pkt="${esc(c.filename)}">Mount Brain</button>` : '') +
                   `</div>` +
-                `</div>`
-              ).join('') +
+                `</div>`;
+              }).join('') +
             `</div>`
-          : '<div class="empty-note">No local .phasepkt crystals sealed yet. Click "Seal Live PHPKT535 (Slot 0)" to freeze live GPU Slot 0, or "Seal PHPKT001 Crystal" for a pure-CPU crystal.</div>');
+          : '<div class="empty-note">No local .phasepkt Project Brains sealed yet. Name a project above and click "Seal Project Brain (Slot 0)" to freeze live GPU Slot 0, or "Seal PHPKT001 Crystal" for a pure-CPU crystal.</div>');
       const sbtnLive = document.getElementById('btnSnapLiveV5');
       if (sbtnLive) {
         sbtnLive.onclick = async () => {
           sbtnLive.disabled = true;
           sbtnLive.textContent = 'Sealing Slot 0...';
+          const pName = (document.getElementById('inpProjectBrainName')?.value || '').trim();
           try {
             const r = await fetch('/api/agents/hippocampus/snapshot', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ label: 'slot0_live_v5', include_slot0: true }),
+              body: JSON.stringify({ label: pName || 'slot0_live_v5', project_name: pName, include_slot0: true }),
             });
             const j = await r.json();
             if (j && j.ok) {
@@ -351,11 +357,11 @@
               await loadDrawerData('hippocampus');
             } else {
               sbtnLive.disabled = false;
-              sbtnLive.textContent = 'Seal Live PHPKT535 (Slot 0)';
+              sbtnLive.textContent = 'Seal Project Brain (Slot 0)';
             }
           } catch (_) {
             sbtnLive.disabled = false;
-            sbtnLive.textContent = 'Seal Live PHPKT535 (Slot 0)';
+            sbtnLive.textContent = 'Seal Project Brain (Slot 0)';
           }
         };
       }
@@ -363,7 +369,7 @@
         rb.onclick = async () => {
           const fname = rb.getAttribute('data-restore-pkt');
           rb.disabled = true;
-          rb.textContent = 'Restoring...';
+          rb.textContent = 'Mounting...';
           try {
             const r = await fetch('/api/agents/hippocampus/restore', {
               method: 'POST',
@@ -373,15 +379,15 @@
             const j = await r.json();
             if (j && j.ok) {
               emitBio('bio:crystal_handoff', { sha16: j.payload_sha16 || '', filename: fname });
-              rb.textContent = 'Restored!';
-              setTimeout(() => { rb.disabled = false; rb.textContent = 'Restore'; }, 1600);
+              rb.textContent = 'Mounted!';
+              setTimeout(() => { rb.disabled = false; rb.textContent = 'Mount Brain'; }, 1600);
             } else {
-              rb.textContent = j?.tamper_detected ? 'TAMPERED!' : 'Busy/Err';
-              setTimeout(() => { rb.disabled = false; rb.textContent = 'Restore'; }, 1800);
+              rb.textContent = j?.tamper_detected ? 'TAMPERED!' : (j?.model_family_mismatch ? 'Family Mismatch' : 'Busy/Err');
+              setTimeout(() => { rb.disabled = false; rb.textContent = 'Mount Brain'; }, 1800);
             }
           } catch (_) {
             rb.disabled = false;
-            rb.textContent = 'Restore';
+            rb.textContent = 'Mount Brain';
           }
         };
       });

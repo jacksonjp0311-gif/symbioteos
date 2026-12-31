@@ -277,6 +277,20 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "NovelEquationAuditor v2 extends closed-loop self-auditing with redundant-constant cancellation (e.g. k_B / k_B), zero-fault limit polarity checks, PBFT f < 1/3 domain checks, and automated congruence divisibility counterexample hunting."
         ),
     },
+    {
+        "path": "science_vault://22_phase_memory_physics_rem_spin_glass_v102",
+        "text": (
+            "Authoritative Reference: Phase Memory Physics & 3-Regime C^1 Gumbel-REM Thermodynamics (SymbioteOS v102.0, Paper LII, Engine v8.0/v9.0): "
+            "Coexisting mixed-precision attention memory tiers (FP16 working frontier + compressed phase_q2/phase_e8 archive) require BOTH Thermal Equilibrium (mean-matched gain beta_m = 1/alpha_m = 1/(1 - NMSE_K), e.g., 1.4704 for phase_e8) "
+            "and Chemical Potential Equilibrium (subtracting delta_b* from lse_a before Split-KV online-softmax merge). "
+            "The exact C^1-smooth 3-Regime Finite-N Gumbel-REM Free Energy uses c_N = sqrt(2 ln N_eff) - (ln(ln N_eff) + ln(4 pi) - 2*gamma)/(2*sqrt(2 ln N_eff)) and F_fin(sigma, N) = ln N + sigma^2/2 (sigma < c_N) else ln N + c_N*sigma - c_N^2/2, "
+            "eliminating the 2-regime jump discontinuity and proving via Z3 SMT that annealed extrapolation strictly over-estimates Delta F inside the Coexisting Glass-Liquid phase by (1/2)*(sigma0/sqrt(alpha) - c_N)^2 >= 0. "
+            "Warning: auto-bias must NEVER read live lse_a - ln(N_eff) directly (a real needle s* = 25 poisons naive lse_a bias by ~ -1.52 nats); instead use needle-immune query-norm scaling sigma0(q) = ||q||_2 * tau_K / sqrt(d_eff). "
+            "For (1 - delta) per-needle reliability, the Power-Law Context Horizon acquires a Stein fluctuation term: sqrt(2 ln N_max(R, delta)) = sqrt(alpha)*SNR - z_delta*sqrt(1 - alpha). "
+            "In 3-Tier Fractal Memory at sigma0 = 4.0, each tier sits on the same FP16 chemical-potential gauge: Tier 0 FP16 (0.0 nats), Tier 1 phase_q2 32K (-1.036 nats), Tier 2 phase_e8 256K (-3.726 nats). "
+            "Engine v8.0 packs all 240 E8 roots into a branchless 2 KB int8x4 L0 Vulkan LUT (2.10x 32K decode speedup: 3.18 -> 6.67 t/s) and lifts Gemma 4 31B 0.928 GiB global 256K KV (21.56x cut) to 10/10 exact recall (0 char edits)."
+        ),
+    },
 )
 
 

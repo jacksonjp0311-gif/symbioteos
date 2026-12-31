@@ -690,6 +690,39 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Betz Actuator-Disk Aerodynamic Power Ceiling (for all axial induction factors a in [0, 1], Cp(a) = 4a(1-a)^2 <= 16/27 = 59.26%)",
             )
+        if p in ("rem_glass_liquid_c1_excess", "rem_spin_glass_excess", "rem_c1_continuity"):
+            return self.prove_inequality(
+                variables=["u", "c", "r"],
+                assumptions=[
+                    "u > 0",
+                    "c > 0",
+                    "r > 0",
+                    "r < 1",
+                    "u >= r * c",
+                    "u <= c",
+                ],
+                goal="((1 - r * r) / (2 * r * r)) * u * u - ((u / r) * c - (c * c) / 2 - (u * u) / 2) == ((u / r - c) * (u / r - c)) / 2",
+                domain="real",
+                title="Phase Memory Physics 3-Regime C^1 Glass-Liquid REM Excess Identity (annealed extrapolation strictly over-estimates true 3-regime Delta F by (1/2)*(sigma0/sqrt(alpha) - c_N)^2 >= 0)",
+            )
+        if p in ("finite_reliability_horizon_monotonicity", "context_horizon_monotonicity", "rem_horizon_monotonicity"):
+            return self.prove_inequality(
+                variables=["r1", "r2", "s1", "s2", "snr", "z"],
+                assumptions=[
+                    "r1 > 0",
+                    "r2 > r1",
+                    "r2 <= 1",
+                    "s1 > 0",
+                    "s2 >= 0",
+                    "s1 * s1 == 1 - r1 * r1",
+                    "s2 * s2 == 1 - r2 * r2",
+                    "snr > 0",
+                    "z > 0",
+                ],
+                goal="r2 * snr - z * s2 > r1 * snr - z * s1",
+                domain="real",
+                title="Finite-Reliability Power-Law Context Horizon Monotonicity (higher contraction alpha = r^2 strictly expands (1 - delta) needle survival horizon sqrt(alpha)*SNR - z*sqrt(1 - alpha))",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:

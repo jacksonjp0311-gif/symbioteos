@@ -1,0 +1,102 @@
+{
+  "schema": "symbioteos.paper52.v102_phase_memory_physics_and_zero_lag_receipt.v1",
+  "title": "Paper LII Preregistered 12-Case Phase Memory Physics, Engine v8/v9 Bridge & Zero-Lag Sanctuary CPU Pilot",
+  "ts": 1798687924.17,
+  "gpu_vram_mb": 0.0,
+  "summary": {
+    "cases_total": 12,
+    "cases_passed": 12,
+    "pass_rate_pct": 100.0,
+    "overall_pass": true,
+    "elapsed_ms": 442.45
+  },
+  "cases": [
+    {
+      "id": "LII1_GumbelREM_C1_Continuity_And_Zero_Jump",
+      "group": "phase_memory_physics",
+      "passed": true,
+      "delta_b_opt": -3.3854,
+      "c1_jump": 3e-06,
+      "naive_2reg_jump": 0.2969
+    },
+    {
+      "id": "LII2_FiniteN_GumbelREM_MonteCarlo_MAE",
+      "group": "phase_memory_physics",
+      "passed": true,
+      "mae_nats": 0.2355
+    },
+    {
+      "id": "LII3_NeedlePoisoning_Trap_And_QueryNorm_Fix",
+      "group": "phase_memory_physics",
+      "passed": true,
+      "poison_error_nats": -1.5215,
+      "recommended_signal": "query_norm_times_static_key_rms (||q||_2 * tau_K / sqrt(d_eff))"
+    },
+    {
+      "id": "LII4_3Tier_Fractal_ChemicalPotential_Staircase",
+      "group": "phase_memory_physics",
+      "passed": true,
+      "tier1_q2_bias": -1.0358,
+      "tier2_e8_bias": -3.7256
+    },
+    {
+      "id": "LII5_FiniteReliability_Horizon_And_Gemma4_KVFusion",
+      "group": "phase_memory_physics",
+      "passed": true,
+      "e8_margin_sigma": 4.43,
+      "gemma4_e8_global_gib": 0.928
+    },
+    {
+      "id": "LII6_Organ102_Two_New_Z3_PROVEN_UNSAT_Theorems",
+      "group": "z3_formal_proofs",
+      "passed": true,
+      "rem_excess_sha16": "8ddda523f5a448e2",
+      "horizon_mono_sha16": "b71566bbc671c322"
+    },
+    {
+      "id": "LII7_Organ103_Automatic_REM_And_Horizon_Z3_Reflexes",
+      "group": "z3_formal_proofs",
+      "passed": true,
+      "cytokines": [
+        "REM_SPIN_GLASS_EQUILIBRIUM_CHECK",
+        "CONTEXT_HORIZON_MONOTONICITY_CHECK"
+      ]
+    },
+    {
+      "id": "LII8_Engine_v8_v9_LSE_Bias_And_Gemma4_26B_Profile",
+      "group": "engine_v8_v9_bridge",
+      "passed": true,
+      "qwen4_ext_bias": "-0.5",
+      "gemma4_e8_bias": "-3.75"
+    },
+    {
+      "id": "LII9_ProjectBrain_CrossFamily_Guard_PreGPU",
+      "group": "engine_v8_v9_bridge",
+      "passed": true,
+      "error": "model_family_mismatch: crystal=gemma4 vs runtime=qwen4"
+    },
+    {
+      "id": "LII10_ZeroLag_FrozenBlock_IdleSleep_BlurYield_StatusCache",
+      "group": "zero_lag_sanctuary",
+      "passed": true
+    },
+    {
+      "id": "LII11_Registry57_Parity51_Betti1_Vault22_Budgets",
+      "group": "organism_integrity",
+      "passed": true,
+      "manifests": 57,
+      "betti_0": 1,
+      "fiedler_lambda2": 0.28552,
+      "vault_packs": 22,
+      "prompt_est_tok": 788.25
+    },
+    {
+      "id": "LII12_Organ117_NL_MultiAction_REM_And_Horizon",
+      "group": "phase_memory_physics",
+      "passed": true,
+      "sha16": "f5d3435898ca4808"
+    }
+  ],
+  "receipt_sha256": "06ba5d5779f4954a33d6142c2292c3da49d645b3f0a63e5eda83d1a48647b624",
+  "receipt_sha16": "06ba5d5779f4954a"
+}

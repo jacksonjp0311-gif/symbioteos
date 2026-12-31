@@ -135,13 +135,19 @@ def make_handler(engine: Any, *, session_token: str | None = None):
 
         def _send_json(self, code: int, obj: dict[str, Any]) -> None:
             raw = json.dumps(obj).encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(raw)))
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.close_connection = True
-            self.wfile.write(raw)
+            self._send_raw_json(code, raw)
+
+        def _send_raw_json(self, code: int, raw: bytes) -> None:
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                self.wfile.write(raw)
+            except (ConnectionAbortedError, BrokenPipeError, ConnectionResetError):
+                return
 
         def do_GET(self) -> None:
             if not self._is_trusted_request():
@@ -213,7 +219,19 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path == "/api/sleep/status":
                 self._send_json(200, engine.organ56_sleep.snapshot())
                 return
-            if self.path == "/api/status":
+            if path_only == "/api/status":
+                now_ts = time.perf_counter()
+                fresh = "fresh=1" in self.path
+                st_cache = getattr(engine, "_status_json_cache", None)
+                if (
+                    (not fresh)
+                    and getattr(engine, "ready", False)
+                    and isinstance(st_cache, tuple)
+                    and len(st_cache) == 2
+                    and (now_ts - float(st_cache[0])) < 1.5
+                ):
+                    self._send_raw_json(200, st_cache[1])
+                    return
                 turbo_k4 = os.environ.get("SYMBIOTE_TURBO_K4", "0") == "1"
                 media_items = []
                 if MEDIA_DIR.exists():
@@ -233,7 +251,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                                 "url": f"/api/media/{p.name}",
                                 "bytes": p.stat().st_size,
                             })
-                self._send_json(200, {
+                status_payload = {
                     "version": SYMBIOTE_VERSION_SHORT,
                     "ready": engine.ready,
                     "boot": engine.get_boot_state(),
@@ -401,7 +419,11 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                         {"id": m["id"], "text": m["text"], "tag": m.get("tag", "mem"), "sha": m.get("sha", ""), "ts": m.get("ts", "")}
                         for m in engine.semantic_memories[-20:]
                     ],
-                })
+                }
+                raw_status = json.dumps(status_payload).encode("utf-8")
+                if getattr(engine, "ready", False):
+                    engine._status_json_cache = (now_ts, raw_status)
+                self._send_raw_json(200, raw_status)
                 return
             if self.path == "/api/compose/recipes":
                 self._send_json(200, {

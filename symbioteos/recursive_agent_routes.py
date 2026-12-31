@@ -209,12 +209,19 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
         import time as _time
 
         label = str((body or {}).get("label") or "hippocampus_crystal").strip()[:48]
+        project_name = str((body or {}).get("project_name") or "").strip()[:64]
+        description = str((body or {}).get("description") or "").strip()[:180]
         session_id = str((body or {}).get("session_id") or "default").strip()
         q4 = getattr(engine, "qwen4", None)
         snap = None
         if q4 is not None and hasattr(q4, "checkpoint_hippocampus_crystal") and bool((body or {}).get("include_slot0", False)):
             try:
-                cand = q4.checkpoint_hippocampus_crystal(label=label, slot_id=0)
+                cand = q4.checkpoint_hippocampus_crystal(
+                    label=label,
+                    slot_id=0,
+                    project_name=project_name,
+                    description=description,
+                )
                 if cand.get("ok"):
                     snap = cand
             except Exception:

@@ -757,7 +757,9 @@
       }
     }
 
-    if (_alienEnergy > 0.155 || isOff) {
+    // v102.0 Zero-Lag Idle Sleep: sleep at 0% CPU when ambient energy settles (even in 3D-OFF mode);
+    // wakes instantly via kickAlienBg() on turns, phase changes, or pulse events!
+    if (_alienEnergy > 0.155) {
       _alienRaf = requestAnimationFrame(_drawAlienBgFrame);
     }
   }

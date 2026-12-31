@@ -294,7 +294,7 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ110_SiliconCircuitsEELab", 0, "pure_cpu")
     if sum(1 for k in ("henderson-hasselbalch", "poiseuille", "pharmacokinet", "goldman-hodgkin-katz", "cable theory", "stdp", "seir", "anion gap") if k in low) >= 2:
         _add(tier0, "Organ111_ClinicalPhysiologyNeuroLab", 0, "pure_cpu")
-    if sum(1 for k in ("pre-rope", "partial-rope", "phaseattn", "phaseqwen4", "phasepkt", "phpkt001", "phpkt535", "vq4d", "e8", "gosset", "d4-32", "rotary_dim", "kv cache", "kv-cache", "kv vram", "kv budget", "kv footprint", "zador", "carrier cone", "plv1", "spherical lattice", "waterfill", "water-fill", "sigmoid gate", "sigmoid-gate", "deltanet", "kv-invariant", "kv invariant", "hippocamp") if k in low) >= 2:
+    if sum(1 for k in ("pre-rope", "partial-rope", "phaseattn", "phaseqwen4", "phasepkt", "phpkt001", "phpkt535", "vq4d", "e8", "gosset", "d4-32", "rotary_dim", "kv cache", "kv-cache", "kv vram", "kv budget", "kv footprint", "zador", "carrier cone", "plv1", "spherical lattice", "waterfill", "water-fill", "sigmoid gate", "sigmoid-gate", "deltanet", "kv-invariant", "kv invariant", "hippocamp", "spin glass", "spin-glass", "lse_bias", "lse bias", "chemical potential", "glass-liquid", "gemma 4", "gemma4", "3-tier", "fractal memory", "context horizon") if k in low) >= 2:
         _add(tier0, "Organ117_PhaseGaugeLatticeLab", 0, "pure_cpu")
     if (
         sum(1 for k in ("erdos-straus", "erdős-straus", "erdos straus", "diophantine", "mod 840", "mordell", "egyptian fraction", "pell equation", "continued fraction", "quadratic reciprocity", "legendre", "collatz", "parity vector", "stopping time") if k in low) >= 2

@@ -279,11 +279,13 @@ function drawAura(canvas, t) {
 }
 let _auraLoopStarted = false;
 let _lastAuraFrameMs = 0;
+let _windowFocused = true;
+let _typingBlurTimer = null;
 let isPrefilling = false;
 function animateAuras(ts) {
-  if (!document.hidden) {
-    // v98.0 Visibility-Aware Adaptive Pacer: 15 FPS ambient idle / eco (66ms), 24 FPS streaming (42ms),
-    // 20 FPS prefill (50ms), 30 FPS active interaction (33ms); skips hidden-tab canvases completely!
+  if (!document.hidden && (_windowFocused || isStreaming)) {
+    // v98.0 + v102.0 Visibility- & Focus-Aware Adaptive Pacer: 0% CPU when hidden or unfocused idle;
+    // 15 FPS ambient idle / eco (66ms), 24 FPS streaming (42ms), 20 FPS prefill (50ms), 30 FPS active (33ms).
     const isEco = typeof bioState !== 'undefined' && bioState.governorProfile === 'BATTERY_ECO';
     const isIdle = typeof bioState !== 'undefined' && bioState.humanState === 'AMBIENT_IDLE';
     const minIntervalMs = isPrefilling
@@ -541,11 +543,77 @@ function reconcileStreamingBody(bodyEl, renderedHtml, finalPass) {
   }
 }
 
+/* ---------- v102.0 O(N) Incremental Frozen-Block Streaming Renderer ---------- */
+function splitCompletedMarkdownBlocks(mdText) {
+  const s = String(mdText || '');
+  if (s.length < 700) return { frozenCut: 0 };
+  let inFence = false;
+  let lastSafeCut = 0;
+  let idx = 0;
+  const lines = s.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    const trimmed = ln.trim();
+    if (trimmed.startsWith('```')) inFence = !inFence;
+    idx += ln.length + 1;
+    // Freeze ONLY at blank-line boundaries outside code fences and outside pipe tables
+    if (!inFence && trimmed === '' && i > 0) {
+      const prevTrim = lines[i - 1].trim();
+      const nextTrim = (i + 1 < lines.length) ? lines[i + 1].trim() : '';
+      const touchingTable = prevTrim.startsWith('|') || nextTrim.startsWith('|');
+      if (!touchingTable && idx < s.length - 64) {
+        lastSafeCut = idx;
+      }
+    }
+  }
+  return { frozenCut: lastSafeCut };
+}
+
+function reconcileStreamingBodyIncremental(bodyEl, safeMd, finalPass) {
+  if (!bodyEl) return;
+  if (finalPass || safeMd.length < 700) {
+    if (bodyEl.dataset.incActive === '1') {
+      bodyEl.innerHTML = '';
+      bodyEl.dataset.incActive = '0';
+      bodyEl._frozenLen = 0;
+    }
+    reconcileStreamingBody(bodyEl, renderMarkdown(safeMd), finalPass);
+    return;
+  }
+  const firstChild = bodyEl.firstElementChild;
+  if (firstChild && firstChild.classList.contains('thinking')) firstChild.remove();
+  let frozenWrap = bodyEl.querySelector(':scope > .sym-frozen-blocks');
+  let tailWrap = bodyEl.querySelector(':scope > .sym-live-tail');
+  if (!frozenWrap || !tailWrap) {
+    bodyEl.innerHTML = '<div class="sym-frozen-blocks"></div><div class="sym-live-tail"></div>';
+    bodyEl.dataset.incActive = '1';
+    bodyEl._frozenLen = 0;
+    frozenWrap = bodyEl.querySelector(':scope > .sym-frozen-blocks');
+    tailWrap = bodyEl.querySelector(':scope > .sym-live-tail');
+  }
+  const prevFrozen = Number(bodyEl._frozenLen || 0);
+  const { frozenCut } = splitCompletedMarkdownBlocks(safeMd);
+  if (frozenCut > prevFrozen) {
+    const newChunk = safeMd.slice(prevFrozen, frozenCut);
+    const tpl = document.createElement('template');
+    tpl.innerHTML = renderMarkdown(newChunk);
+    while (tpl.content.firstChild) {
+      frozenWrap.appendChild(tpl.content.firstChild);
+    }
+    bodyEl._frozenLen = frozenCut;
+  }
+  const activeTail = safeMd.slice(Number(bodyEl._frozenLen || 0));
+  if (activeTail.trim()) {
+    reconcileStreamingBody(tailWrap, renderMarkdown(activeTail), false);
+  }
+}
+
 /* ---------- Tabs, Drawer & Spotlight Command Palette ---------- */
 function switchTab(name) {
   activeTab = name;
   document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+  if (window._lastStatusPayload) syncAllTabs(window._lastStatusPayload);
   if (name === 'chat') setTimeout(() => inputEl.focus(), 60);
   else if (name === 'imagine') { if (window.SymbioteImagine) window.SymbioteImagine.mount('view-imagine'); }
   else if (name === 'workspace') { fetchStatus(); loadWorkspaceFiles(); }
@@ -556,7 +624,10 @@ function toggleDrawer(force) {
   const dr = document.getElementById('sessionDrawer'), bd = document.getElementById('drawerBackdrop');
   const open = typeof force === 'boolean' ? force : !dr.classList.contains('open');
   dr.classList.toggle('open', open); bd.classList.toggle('open', open);
-  if (open) fetchStatus();
+  if (open) {
+    if (window._lastStatusPayload) syncAllTabs(window._lastStatusPayload);
+    fetchStatus();
+  }
 }
 function setThinkMode(m) {
   thinkMode = m;
@@ -924,11 +995,11 @@ function syncAllTabs(d) {
       document.getElementById('tabTelDot').className = `tab-dot ${d.organ18_state}`;
     }
   }
-  if (Array.isArray(d.media_files)) {
+  if (Array.isArray(d.media_files) && activeTab === 'lab') {
     renderStudioGallery(d.media_files);
   }
 
-  if (Array.isArray(d.turn_history)) {
+  if (Array.isArray(d.turn_history) && activeTab === 'telemetry') {
     renderOscilloscope(d.turn_history);
     if (d.turn_history.length) {
       document.getElementById('turnTableBody').innerHTML = d.turn_history.slice().reverse().map((t) =>
@@ -946,7 +1017,8 @@ function syncAllTabs(d) {
     }
   }
 
-  if (Array.isArray(d.sessions)) {
+  const drawerOpen = Boolean(document.getElementById('sessionDrawer')?.classList.contains('open'));
+  if (Array.isArray(d.sessions) && drawerOpen) {
     const sl = document.getElementById('sessList');
     sl.innerHTML = d.sessions.length ? d.sessions.map((s) =>
       `<div class="sess-item ${s.id === activeSessionId ? 'active' : ''}" data-act="load-sess" data-id="${escHtml(s.id)}">` +
@@ -958,12 +1030,14 @@ function syncAllTabs(d) {
 
   if (Array.isArray(d.memories)) {
     document.getElementById('memSemCount').textContent = d.memory_count ?? d.memories.length;
-    document.getElementById('memSemList').innerHTML = d.memories.length ? d.memories.slice().reverse().map((m) =>
-      `<div class="timeline-item kind-MEMORY"><div><strong style="color:#86efac">${escHtml(m.tag)}</strong><div style="color:#e2e8f0;margin-top:2px">${escHtml(m.text)}</div></div><span style="color:var(--muted)">${escHtml(m.sha)}</span></div>`
-    ).join('') : '<div class="empty-note">No pinned memories yet.</div>';
+    if (drawerOpen || activeTab === 'memory') {
+      document.getElementById('memSemList').innerHTML = d.memories.length ? d.memories.slice().reverse().map((m) =>
+        `<div class="timeline-item kind-MEMORY"><div><strong style="color:#86efac">${escHtml(m.tag)}</strong><div style="color:#e2e8f0;margin-top:2px">${escHtml(m.text)}</div></div><span style="color:var(--muted)">${escHtml(m.sha)}</span></div>`
+      ).join('') : '<div class="empty-note">No pinned memories yet.</div>';
+    }
   }
 
-  if (Array.isArray(d.genesis_organs) && d.genesis_organs.length) {
+  if (Array.isArray(d.genesis_organs) && d.genesis_organs.length && activeTab === 'lab') {
     document.getElementById('mountedGenList').innerHTML = d.genesis_organs.slice().reverse().map((g, idx) =>
       `<div class="organ-card">` +
         `<div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill GREEN">${escHtml(g.name)}</span><span class="sub-val" style="margin:0">SHA ${escHtml(g.sha)} · ${escHtml(g.source || 'GENESIS')}</span></div>` +
@@ -980,14 +1054,14 @@ function syncAllTabs(d) {
     ).join('');
   }
 
-  if (Array.isArray(d.dag_log) && d.dag_log.length) {
+  if (Array.isArray(d.dag_log) && d.dag_log.length && activeTab === 'memory') {
     document.getElementById('memDagList').innerHTML = d.dag_log.slice().reverse().map((h) =>
       `<div class="timeline-item kind-${escHtml(h.kind || 'ORGAN')}"><div><strong style="color:#e2e8f0">#${h.hop} ${escHtml(h.organ)}</strong> <span class="pill MUTED">${escHtml(h.kind || 'ORGAN')}</span><div style="color:var(--text-2);margin-top:3px">${escHtml(h.result)}</div></div><span style="color:var(--muted);white-space:nowrap">root:${escHtml(h.root)}</span></div>`
     ).join('');
   }
   if (Array.isArray(d.sleep_harvest)) {
     document.getElementById('memSleepCount').textContent = d.sleep_harvest_count ?? d.sleep_harvest.length;
-    if (d.sleep_harvest.length) {
+    if (d.sleep_harvest.length && activeTab === 'memory') {
       document.getElementById('memSleepList').innerHTML = d.sleep_harvest.slice().reverse().map((s) =>
         `<div class="timeline-item kind-MEMORY"><div><strong style="color:#86efac">${escHtml(s.organ)}</strong><div style="color:#e2e8f0;margin-top:2px">${escHtml(s.result)}</div></div><span style="color:var(--muted)">${escHtml(s.sha)}</span></div>`
       ).join('');
@@ -995,7 +1069,7 @@ function syncAllTabs(d) {
   }
   if (Array.isArray(d.blind_spots)) {
     document.getElementById('memBlindCount').textContent = d.blind_spot_count ?? d.blind_spots.length;
-    if (d.blind_spots.length) {
+    if (d.blind_spots.length && activeTab === 'memory') {
       document.getElementById('memBlindList').innerHTML = d.blind_spots.slice().reverse().map((b) =>
         `<div class="timeline-item" style="border-left-color:var(--red)"><div><strong style="color:#fca5a5">${escHtml(b.domain_tag || 'BlindSpot')}</strong><div style="color:#e2e8f0;margin-top:2px">${escHtml(b.prompt_preview || '')}</div><div style="color:var(--muted);margin-top:2px">${escHtml(b.reason || '')}</div></div></div>`
       ).join('');
@@ -1011,7 +1085,12 @@ async function fetchStatus(force = false) {
   if (!force && (now - _lastStatusFetchMs) < 2000) return;
   _statusInFlight = true;
   _lastStatusFetchMs = now;
-  try { const r = await fetch('/api/status'); syncAllTabs(await r.json()); } catch (_) {}
+  try {
+    const r = await fetch('/api/status');
+    const j = await r.json();
+    window._lastStatusPayload = j;
+    syncAllTabs(j);
+  } catch (_) {}
   finally { _statusInFlight = false; }
 }
 
@@ -2518,8 +2597,7 @@ async function sendMessage() {
       const slice = finalPass ? fullReply : fullReply.slice(0, displayedReplyLen);
       const safeMd = sanitizeStreamingTailMarkdown(slice, finalPass);
       if (safeMd || finalPass) {
-        const rendered = renderMarkdown(safeMd || fullReply);
-        reconcileStreamingBody(bodyEl, rendered, finalPass);
+        reconcileStreamingBodyIncremental(bodyEl, safeMd || fullReply, finalPass);
       }
       const glowMatches = fullReply.match(/\[glow:(insight|exact|caution|resonance)\][^\n]+?\[\/glow\]|==[^\n=]{2,140}?==/gi) || [];
       if (glowMatches.length > seenGlowCount) {
@@ -2540,9 +2618,10 @@ async function sendMessage() {
     renderRafId = 0;
     const now = typeof ts === 'number' ? ts : performance.now();
     const isEcoStream = typeof bioState !== 'undefined' && bioState.governorProfile === 'BATTERY_ECO';
-    const minFrameMs = isEcoStream ? 36 : 16;
+    // v102.0 Zero-Lag 30 FPS Fluid Pacer (33ms AC / 50ms ECO) + O(N) Frozen-Block Incremental Renderer
+    const minFrameMs = isEcoStream ? 50 : 33;
     if (fullThought && cogBody && fullThought.length !== lastThoughtLen) {
-      if ((now - lastThoughtGlideMs) >= 48) {
+      if ((now - lastThoughtGlideMs) >= 64) {
         lastThoughtGlideMs = now;
         lastThoughtLen = fullThought.length;
         cogBody.textContent = fullThought;
@@ -2554,7 +2633,7 @@ async function sendMessage() {
       if ((now - lastGlideMs) >= minFrameMs) {
         lastGlideMs = now;
         // Fluid liquid-ink velocity: smooth proportional catch-up aligned to word boundaries (no typewriter tick, no burst stutter)
-        let step = Math.min(backlog, Math.max(4, Math.ceil(backlog * 0.24)));
+        let step = Math.min(backlog, Math.max(8, Math.ceil(backlog * 0.34)));
         let nextIdx = displayedReplyLen + step;
         if (nextIdx < fullReply.length) {
           const look = fullReply.slice(nextIdx, Math.min(fullReply.length, nextIdx + 14));
@@ -2564,7 +2643,7 @@ async function sendMessage() {
         displayedReplyLen = Math.min(fullReply.length, nextIdx);
         const safeMd = sanitizeStreamingTailMarkdown(fullReply.slice(0, displayedReplyLen), false);
         if (safeMd) {
-          reconcileStreamingBody(bodyEl, renderMarkdown(safeMd), false);
+          reconcileStreamingBodyIncremental(bodyEl, safeMd, false);
           const curH = bodyEl.scrollHeight;
           if (curH !== lastRenderedBodyH) {
             lastRenderedBodyH = curH;
@@ -5289,13 +5368,21 @@ window.bootSymbiotePortal = function bootSymbiotePortal() {
     _auraLoopStarted = true;
     requestAnimationFrame(animateAuras);
   }
+  if (typeof inputEl !== 'undefined' && inputEl && !inputEl.dataset.typingYieldBound) {
+    inputEl.dataset.typingYieldBound = '1';
+    inputEl.addEventListener('input', () => {
+      document.body.classList.add('sym-typing');
+      if (_typingBlurTimer) clearTimeout(_typingBlurTimer);
+      _typingBlurTimer = setTimeout(() => { document.body.classList.remove('sym-typing'); }, 350);
+    }, { passive: true });
+  }
   fetchStatus();
   loadWorkspaceFiles();
   setHumanAttentionState('READING');
   pollOsVitalsOnce();
 };
-window.addEventListener('focus', () => { fetchStatus(); pollOsVitalsOnce(); });
-window.addEventListener('blur', () => { if (!isStreaming) setHumanAttentionState('AMBIENT_IDLE'); });
+window.addEventListener('focus', () => { _windowFocused = true; fetchStatus(); pollOsVitalsOnce(); });
+window.addEventListener('blur', () => { _windowFocused = false; if (!isStreaming) setHumanAttentionState('AMBIENT_IDLE'); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (_osVitalsTimer) { clearTimeout(_osVitalsTimer); _osVitalsTimer = null; }

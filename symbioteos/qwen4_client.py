@@ -24,7 +24,9 @@ from symbioteos.local_security import (
     silent_subprocess_kwargs,
 )
 from symbioteos.runtime_paths import (
+    PHASE_ATTN_ENGINE_V8_READY,
     PHASE_ATTN_SRV_EXE,
+    PHASE_GEMMA4_26B_GGUF,
     PHASE_QWEN4_ENGINE_V6_READY,
     PHASE_QWEN4_GGUF,
     PHASE_QWEN4_SWARM_LORA,
@@ -36,6 +38,7 @@ from symbioteos.runtime_paths import (
     QWEN4_SRV_EXE,
     _discover_dflash2_draft_gguf,
     _discover_llama_server,
+    _discover_phase_gemma4_26b_a4b_gguf,
     _discover_phase_qwen4_vmean,
 )
 
@@ -43,7 +46,10 @@ _SLOT_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 _VALID_LOAD_MODES = frozenset({"none", "auto", "mmap", "mlock", "mmap+mlock", "dio"})
 _PHASEATTN_KV_TYPES = frozenset({"phase_q3", "phase_q2", "phase_e8"})
 _VALID_KV_TYPES = frozenset({"f16", "q8_0", "q4_0", "bf16"}) | _PHASEATTN_KV_TYPES
-_PHASE_PROFILES = frozenset({"phase_qwen4", "phaseqwen4", "phase_qwen4_extreme", "phaseqwen4_extreme", "low_vram_ssd"})
+_PHASE_PROFILES = frozenset({
+    "phase_qwen4", "phaseqwen4", "phase_qwen4_extreme", "phaseqwen4_extreme",
+    "low_vram_ssd", "phase_gemma4_26b_a4b", "gemma4_26b_a4b",
+})
 _VALID_IDX_TYPES = frozenset({"f16", "q8_0", "q4_0"})
 _NGRAM_SPEC_TYPES = frozenset({"ngram-simple", "ngram-cache", "ngram-mod", "ngram-map-k", "ngram-map-k4v"})
 
@@ -105,17 +111,28 @@ def resolve_effective_model_profile(env: dict[str, str] | None = None) -> str:
         return "phase_qwen4"
     if raw == "phaseqwen4_extreme":
         return "phase_qwen4_extreme"
+    if raw in ("phase_gemma4_26b_a4b", "gemma4_26b_a4b"):
+        return "phase_gemma4_26b_a4b"
     if raw in ("stock", "phase_qwen4", "phase_qwen4_extreme", "low_vram_ssd"):
         return raw
     return "stock"
 
 
+def infer_model_family(profile: str, model_path: str | Path = "") -> str:
+    """Return canonical architecture family ('gemma4' vs 'qwen4') for crystal compatibility locking."""
+    low = f"{profile} {Path(str(model_path)).name}".lower()
+    if "gemma4" in low or "gemma-4" in low:
+        return "gemma4"
+    return "qwen4"
+
+
 def resolve_kv_cache_types_pair(env: dict[str, str] | None = None) -> tuple[str, str, bool]:
     """
-    Resolve asymmetric Key/Value KV cache types (PhaseQwen4-35B-A3B Engine v6.0 Vulkan bridge).
+    Resolve asymmetric Key/Value KV cache types (PhaseAttn Engine v6.0-v9.0 Vulkan bridge).
     Defaults to ('f16', 'f16', False) for stock upstream llama-server compatibility;
-    activates ('phase_q2', 'phase_e8', True) for 'phase_qwen4' / 'low_vram_ssd' and
-    ('phase_e8', 'phase_e8', True) for 'phase_qwen4_extreme', while honoring explicit
+    activates ('phase_q2', 'phase_e8', True) for 'phase_qwen4' / 'low_vram_ssd',
+    ('phase_e8', 'phase_e8', True) for 'phase_qwen4_extreme', and ('phase_q2', 'phase_q2', True)
+    for opt-in 'phase_gemma4_26b_a4b' (Algebraic K=V Fusion), while honoring explicit
     SYMBIOTE_KV_K / SYMBIOTE_KV_V / SYMBIOTE_KV_TYPE overrides.
     """
     src = os.environ if env is None else env
@@ -126,6 +143,8 @@ def resolve_kv_cache_types_pair(env: dict[str, str] | None = None) -> tuple[str,
             return "phase_q2", "phase_e8", True
         if profile == "phase_qwen4_extreme":
             return "phase_e8", "phase_e8", True
+        if profile == "phase_gemma4_26b_a4b":
+            return "phase_q2", "phase_q2", True
     base = resolve_kv_cache_type(src)
     k_raw = str(src.get("SYMBIOTE_KV_K", base)).strip().lower()
     v_raw = str(src.get("SYMBIOTE_KV_V", base)).strip().lower()
@@ -165,12 +184,16 @@ def resolve_phaseattn_v6_env(
             "vmean_name": "",
             "mmse_key_temp_eq": False,
             "arch_k_gain_override": "",
+            "arch_lse_bias": "",
+            "engine_v8_lut_ready": bool(PHASE_ATTN_ENGINE_V8_READY),
+            "tier_mode": "",
         }
 
     is_extreme = profile == "phase_qwen4_extreme"
     is_low_vram = profile == "low_vram_ssd"
-    compact_raw = str(src.get("PHASEATTN_COMPACT_IDX", src.get("SYMBIOTE_COMPACT_IDX", "1"))).strip()
-    compact_active = compact_raw not in ("0", "false", "off", "no")
+    is_gemma4 = profile == "phase_gemma4_26b_a4b"
+    compact_raw = str(src.get("PHASEATTN_COMPACT_IDX", src.get("SYMBIOTE_COMPACT_IDX", "0" if is_gemma4 else "1"))).strip()
+    compact_active = (not is_gemma4) and (compact_raw not in ("0", "false", "off", "no"))
     default_idx = "q4_0" if (is_extreme or is_low_vram) else "q8_0"
     idx_raw = str(src.get("PHASEATTN_IDX_TYPE", src.get("SYMBIOTE_IDX_TYPE", default_idx))).strip().lower()
     idx_type = idx_raw if idx_raw in _VALID_IDX_TYPES else default_idx
@@ -195,16 +218,26 @@ def resolve_phaseattn_v6_env(
     if frontier_w > 0 and (frontier_w % 256) != 0:
         frontier_w = (frontier_w // 256) * 256
 
-    default_wf = "" if is_extreme else ("qwen4_l35" if kv_k == "phase_q2" else "")
+    default_wf = "" if (is_extreme or is_gemma4) else ("qwen4_l35" if kv_k == "phase_q2" else "")
     wf_raw = str(src.get("PHASEATTN_WATERFILL", src.get("SYMBIOTE_WATERFILL", default_wf))).strip()
     if wf_raw.lower() in ("none", "off", "0", "false"):
         wf_raw = ""
 
-    vmean_path = _discover_phase_qwen4_vmean(env=src, model_gguf=model_gguf)
-    if vmean_path is None and env is None and PHASE_QWEN4_VMEAN is not None and PHASE_QWEN4_VMEAN.is_file():
+    vmean_path = None if is_gemma4 else _discover_phase_qwen4_vmean(env=src, model_gguf=model_gguf)
+    if (not is_gemma4) and vmean_path is None and env is None and PHASE_QWEN4_VMEAN is not None and PHASE_QWEN4_VMEAN.is_file():
         vmean_path = PHASE_QWEN4_VMEAN
 
     gain_raw = str(src.get("PHASEATTN_ARCH_K_GAIN", src.get("SYMBIOTE_ARCH_K_GAIN", ""))).strip()
+    # Engine v8.0 / v9.0 Two-Moment Free-Energy Partition Bias (Receipt #11):
+    # - Flagship phase_q2/e8 Qwen4 sparse QSA: 0.0 (no bias needed)
+    # - Extreme phase_e8/e8 Qwen4 sparse QSA: -0.5 nats (32K PPL 7.2600 -> 7.2147)
+    # - Dense/MoE Gemma 4 phase_e8: -3.75 nats (center of [-3.0, -4.5] 10/10 basin; supports v9 'auto')
+    default_lse_bias = "-0.5" if is_extreme else ("-3.75" if (is_gemma4 and kv_k == "phase_e8") else "")
+    lse_bias_raw = str(src.get("PHASEATTN_ARCH_LSE_BIAS", src.get("SYMBIOTE_ARCH_LSE_BIAS", default_lse_bias))).strip()
+    if lse_bias_raw.lower() in ("none", "off", "0", "0.0"):
+        lse_bias_raw = ""
+    tier_mode_raw = str(src.get("PHASEATTN_TIER_MODE", src.get("SYMBIOTE_TIER_MODE", ""))).strip()
+
     v6_env: dict[str, str] = {}
     if compact_active:
         v6_env["PHASEATTN_COMPACT_IDX"] = "1"
@@ -217,9 +250,14 @@ def resolve_phaseattn_v6_env(
         v6_env["PHASEATTN_V_MEAN_FILE"] = str(vmean_path.resolve())
     if gain_raw:
         v6_env["PHASEATTN_ARCH_K_GAIN"] = gain_raw
+    if lse_bias_raw:
+        v6_env["PHASEATTN_ARCH_LSE_BIAS"] = lse_bias_raw
+    if tier_mode_raw:
+        v6_env["PHASEATTN_TIER_MODE"] = tier_mode_raw
 
     return v6_env, {
         "engine_v6_active": True,
+        "engine_v8_lut_ready": bool(PHASE_ATTN_ENGINE_V8_READY),
         "compact_idx_active": bool(compact_active),
         "idx_type": idx_type if compact_active else "f16",
         "frontier_window": int(frontier_w),
@@ -228,6 +266,8 @@ def resolve_phaseattn_v6_env(
         "vmean_name": vmean_path.name if (vmean_path is not None and vmean_path.is_file()) else "",
         "mmse_key_temp_eq": True,
         "arch_k_gain_override": gain_raw,
+        "arch_lse_bias": lse_bias_raw,
+        "tier_mode": tier_mode_raw,
     }
 
 
@@ -258,17 +298,19 @@ def build_llama_server_cmd(
     turbo_k4 = str(src.get("SYMBIOTE_TURBO_K4", "0")).strip() == "1"
     kv_k, kv_v, phaseattn_kv_active = resolve_kv_cache_types_pair(env)
     kv_type = kv_k if kv_k == kv_v else f"{kv_k}/{kv_v}"
-    ctx_max = 1048576 if phaseattn_kv_active else 65536
-    default_ctx = "131072" if (phaseattn_kv_active and model_profile in ("phase_qwen4", "phase_qwen4_extreme")) else "32768"
+    ctx_max = 262144 if model_profile == "phase_gemma4_26b_a4b" else (1048576 if phaseattn_kv_active else 65536)
+    default_ctx = "131072" if (phaseattn_kv_active and model_profile in ("phase_qwen4", "phase_qwen4_extreme", "phase_gemma4_26b_a4b")) else "32768"
     ctx_size = max(8192, min(ctx_max, int(src.get("SYMBIOTE_CTX_SIZE", default_ctx))))
     ubatch_size = max(128, min(2048, int(src.get("SYMBIOTE_UBATCH", "512"))))
     llama_threads = max(4, min(16, int(src.get("SYMBIOTE_LLAMA_THREADS", "8"))))
     cache_reuse = max(0, min(4096, int(src.get("SYMBIOTE_CACHE_REUSE", "256"))))
-    indexer_topk = max(0, min(2048, int(src.get("SYMBIOTE_INDEXER_TOPK", "256"))))
+    indexer_topk = 0 if model_profile == "phase_gemma4_26b_a4b" else max(0, min(2048, int(src.get("SYMBIOTE_INDEXER_TOPK", "256"))))
     load_mode = "mmap" if low_vram_ssd else resolve_llama_load_mode(src)
     cache_dir = slot_cache_dir if slot_cache_dir is not None else default_slot_cache_dir()
     eff_srv = str(src.get("SYMBIOTE_LLAMA_BIN", "")).strip() or str(srv_exe)
-    eff_model = str(src.get("SYMBIOTE_MODEL_GGUF", "")).strip() or str(model_gguf)
+    gemma4_cand = _discover_phase_gemma4_26b_a4b_gguf(src) if model_profile == "phase_gemma4_26b_a4b" else None
+    eff_model = str(src.get("SYMBIOTE_MODEL_GGUF", "")).strip() or (str(gemma4_cand) if gemma4_cand is not None else str(model_gguf))
+    model_family = infer_model_family(model_profile, eff_model)
     lora_raw = str(src.get("SYMBIOTE_LORA_PATH", "")).strip()
     lora_path = Path(lora_raw) if lora_raw else None
     lora_active = bool(lora_path is not None and lora_path.is_file())
@@ -345,6 +387,7 @@ def build_llama_server_cmd(
 
     meta = {
         "model_profile": model_profile,
+        "model_family": model_family,
         "model_gguf_name": Path(eff_model).name,
         "low_vram_ssd": low_vram_ssd,
         "lora_active": lora_active,
@@ -417,6 +460,9 @@ class Qwen4ExclusiveGPURuntime:
         self.vmean_active: bool = bool(self.engine_v6_active and PHASE_QWEN4_VMEAN is not None and PHASE_QWEN4_VMEAN.is_file())
         self.vmean_name: str = PHASE_QWEN4_VMEAN.name if self.vmean_active and PHASE_QWEN4_VMEAN is not None else ""
         self.mmse_key_temp_eq: bool = self.engine_v6_active
+        self.arch_lse_bias: str = "-0.5" if self.model_profile == "phase_qwen4_extreme" else ""
+        self.tier_mode: str = ""
+        self.model_gguf_name: str = Path(QWEN4_GGUF).name
         self.low_vram_ssd: bool = bool(self.model_profile == "low_vram_ssd")
         self.engine_v6_env: dict[str, str] = {}
         self.ctx_size: int = 131072 if (self.phaseattn_kv_active and self.model_profile in ("phase_qwen4", "phase_qwen4_extreme")) else 32768
@@ -505,6 +551,9 @@ class Qwen4ExclusiveGPURuntime:
         self.vmean_active = bool(launch_meta["vmean_active"])
         self.vmean_name = str(launch_meta["vmean_name"])
         self.mmse_key_temp_eq = bool(launch_meta["mmse_key_temp_eq"])
+        self.arch_lse_bias = str(launch_meta.get("arch_lse_bias") or "")
+        self.tier_mode = str(launch_meta.get("tier_mode") or "")
+        self.model_gguf_name = str(launch_meta.get("model_gguf_name") or Path(QWEN4_GGUF).name)
         self.low_vram_ssd = bool(launch_meta["low_vram_ssd"])
         self.engine_v6_env = dict(launch_meta.get("engine_v6_env") or {})
         self.dflash2_active = bool(launch_meta["dflash2_active"])
@@ -1052,11 +1101,16 @@ class Qwen4ExclusiveGPURuntime:
             "ok": True,
             "model_label": str(getattr(self, "model_label", QWEN4_HOST_LABEL)),
             "model_profile": profile,
+            "model_family": infer_model_family(profile, getattr(self, "model_gguf_name", "")),
             "kv_k": kv_k,
             "kv_v": kv_v,
             "phaseattn_kv_active": pa_active,
             "engine_v6_active": bool(getattr(self, "engine_v6_active", pa_active)),
+            "engine_v8_lut_ready": bool(PHASE_ATTN_ENGINE_V8_READY),
             "engine_v6_ready_on_disk": bool(PHASE_QWEN4_ENGINE_V6_READY),
+            "gemma4_26b_ready_on_disk": bool(PHASE_GEMMA4_26B_GGUF is not None and PHASE_GEMMA4_26B_GGUF.is_file()),
+            "arch_lse_bias": str(getattr(self, "arch_lse_bias", "")),
+            "tier_mode": str(getattr(self, "tier_mode", "")),
             "compact_idx_active": bool(getattr(self, "compact_idx_active", False)),
             "idx_type": str(getattr(self, "idx_type", "f16")),
             "frontier_window": int(getattr(self, "frontier_window", 0)),
@@ -1081,22 +1135,26 @@ class Qwen4ExclusiveGPURuntime:
         slot_id: int = 0,
         packet_format: str = "phpkt535",
         dn_mode: str = "q8_0",
+        project_name: str = "",
+        description: str = "",
     ) -> dict[str, Any]:
         """
         Seal live Slot-0 KV + DeltaNet + Compact QSA state into a SHA-256
-        `.phasepkt` crystal (`PHPKT535` v5 by default when Engine v6.0 is active,
-        storing compressed Q8_0 DeltaNet + CIDX in SymbioteOS/crystals/).
+        `.phasepkt` Project Brain crystal (`PHPKT535` v5 by default when Engine v6-v8
+        is active, storing compressed Q8_0 DeltaNet + CIDX + model_family guard).
         """
         import hashlib as _hl
         from symbioteos.core.phase_packet_bridge import default_crystal_dir, pack_phase_packet_v5_bytes
 
         if not bool(getattr(self, "available", False)) or not self.is_slot0_idle(timeout=0.6):
             return {"ok": False, "skipped": True, "reason": "slot0_busy_or_offline"}
-        slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(label or "slot0_crystal"))[:48].strip("._-") or "slot0_crystal"
+        slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(project_name or label or "slot0_crystal"))[:48].strip("._-") or "slot0_crystal"
         ts_i = int(time.time())
         fname = sanitize_slot_filename(f"{slug}_{ts_i}.slot.bin")
         sv = self.save_slot(fname, slot_id=slot_id, timeout=30.0)
         resolved = safe_resolve_under(self.slot_cache_dir, sv["filename"])
+        prof = str(getattr(self, "model_profile", "stock"))
+        fam = infer_model_family(prof, getattr(self, "model_gguf_name", ""))
         if str(packet_format or "phpkt535").strip().lower() == "phpkt535" and resolved is not None and resolved.is_file():
             cdir = default_crystal_dir()
             cdir.mkdir(parents=True, exist_ok=True)
@@ -1108,7 +1166,11 @@ class Qwen4ExclusiveGPURuntime:
                 meta={
                     "n_tokens": int(sv.get("n_saved", 0)),
                     "label": slug,
-                    "model_profile": str(getattr(self, "model_profile", "stock")),
+                    "project_name": str(project_name or slug)[:64],
+                    "description": str(description or "")[:180],
+                    "model_profile": prof,
+                    "model_family": fam,
+                    "arch_lse_bias": str(getattr(self, "arch_lse_bias", "")),
                     "kv_k": str(getattr(self, "kv_k", "f16")),
                     "kv_v": str(getattr(self, "kv_v", "f16")),
                     "kv_invariant": True,
@@ -1131,16 +1193,21 @@ class Qwen4ExclusiveGPURuntime:
         sv["payload_sha16"] = sha_hex[:16]
         return sv
 
-    def restore_hippocampus_crystal(self, filename: str, *, slot_id: int = 0) -> dict[str, Any]:
+    def restore_hippocampus_crystal(
+        self,
+        filename: str,
+        *,
+        slot_id: int = 0,
+        allow_cross_family: bool = False,
+    ) -> dict[str, Any]:
         """
-        Verify SHA-256 of a local `PHPKT535` crystal in SymbioteOS/crystals/ (rejecting
-        1-bit tampers BEFORE touching GPU), reconstruct the raw hybrid slot binary,
-        and restore it cleanly into live Slot 0 with ZERO archive re-prefill.
+        Verify SHA-256 and model-family compatibility of a local `PHPKT535` Project Brain
+        crystal in SymbioteOS/crystals/ (rejecting 1-bit tampers and cross-architecture
+        mismatches BEFORE touching GPU), reconstruct the raw hybrid slot binary, and
+        restore it cleanly into live Slot 0 with ZERO archive re-prefill.
         """
         from symbioteos.core.phase_packet_bridge import default_crystal_dir, inspect_phase_packet
 
-        if not bool(getattr(self, "available", False)) or not self.is_slot0_idle(timeout=0.8):
-            return {"ok": False, "error": "slot0_busy_or_offline"}
         cdir = default_crystal_dir()
         resolved = safe_resolve_under(cdir, str(filename or "").strip())
         if resolved is None or not resolved.is_file():
@@ -1153,6 +1220,21 @@ class Qwen4ExclusiveGPURuntime:
                 "tamper_detected": bool(insp.get("tamper_detected", False)),
                 "magic": insp.get("magic", ""),
             }
+        # Model-family mismatch guard (prevents loading a Gemma 4 crystal onto Qwen4 Slot 0!)
+        cur_fam = infer_model_family(str(getattr(self, "model_profile", "stock")), getattr(self, "model_gguf_name", ""))
+        pkt_meta = insp.get("metadata") if isinstance(insp.get("metadata"), dict) else {}
+        pkt_fam = str(pkt_meta.get("model_family") or "").strip().lower()
+        if (not allow_cross_family) and pkt_fam and pkt_fam != cur_fam:
+            return {
+                "ok": False,
+                "error": f"model_family_mismatch: crystal={pkt_fam} vs runtime={cur_fam}",
+                "model_family_mismatch": True,
+                "crystal_family": pkt_fam,
+                "runtime_family": cur_fam,
+                "magic": "PHPKT535",
+            }
+        if not bool(getattr(self, "available", False)) or not self.is_slot0_idle(timeout=0.8):
+            return {"ok": False, "error": "slot0_busy_or_offline"}
         self.slot_cache_dir.mkdir(parents=True, exist_ok=True)
         tmp_name = sanitize_slot_filename(f"restore_{int(time.time())}.slot.bin")
         tmp_path = (self.slot_cache_dir / tmp_name).resolve()

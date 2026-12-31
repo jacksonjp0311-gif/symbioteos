@@ -593,6 +593,196 @@ def solve_phasepkt_swarm_audit(
     }
 
 
+_EULER_GAMMA = 0.5772156649015329
+
+
+def _gumbel_rem_c_n(n_eff: float) -> float:
+    ln_n = math.log(max(2.0, float(n_eff)))
+    sq = math.sqrt(2.0 * ln_n)
+    c_n = sq - (math.log(max(1.0001, ln_n)) + math.log(4.0 * math.pi) - 2.0 * _EULER_GAMMA) / (2.0 * sq)
+    return max(0.5, float(c_n))
+
+
+def _finite_n_rem_free_energy(sigma: float, n_eff: float) -> float:
+    """Smooth C^1 finite-N Gumbel-REM single-tier free energy."""
+    ln_n = math.log(max(2.0, float(n_eff)))
+    c_n = _gumbel_rem_c_n(n_eff)
+    if sigma < c_n:
+        return ln_n + 0.5 * sigma * sigma
+    return ln_n + c_n * sigma - 0.5 * c_n * c_n
+
+
+def solve_rem_spin_glass_equilibrium(
+    *,
+    alpha: float = 0.6801,
+    n_eff: int = 15695,
+    sigma0: float = 4.0,
+    needle_s: float = 25.0,
+) -> dict[str, Any]:
+    """
+    Phase Memory Physics (Paper LII / Engine v8.0-v9.0):
+    Exact C^1-smooth 3-Regime Finite-N Gumbel-REM Free-Energy Partition Bias:
+      - Both Annealed          (sigma0 < sqrt(alpha) * c_N)
+      - Coexisting Glass-Liquid (sqrt(alpha) * c_N <= sigma0 < c_N)
+      - Both Frozen            (sigma0 >= c_N)
+    Proves zero jump discontinuity vs naive 2-regime REM, exposes the Needle-Poisoning
+    Trap if auto-bias reads lse_a directly (recommending needle-immune ||q||_2 * tau_K),
+    and computes the exact 3-Tier Fractal Chemical Potential Staircase (FP16 / q2 / e8).
+    """
+    a = max(0.05, min(0.9999, float(alpha)))
+    n_val = max(4, int(n_eff))
+    s0 = max(0.1, float(sigma0))
+    ns = max(1.0, float(needle_s))
+
+    c_n = _gumbel_rem_c_n(n_val)
+    r = math.sqrt(a)
+    s_lo = r * c_n
+    s_hi = c_n
+    beta_mean = 1.0 / a
+    beta_ent = 1.0 / r
+
+    df_3reg = _finite_n_rem_free_energy(s0 / r, n_val) - _finite_n_rem_free_energy(s0, n_val)
+    df_ann = ((1.0 - a) / (2.0 * a)) * s0 * s0
+    if s0 < s_lo:
+        regime = "BOTH_ANNEALED"
+    elif s0 < s_hi:
+        regime = "COEXISTING_GLASS_LIQUID"
+    else:
+        regime = "BOTH_FROZEN"
+
+    # Continuity check at lower glass boundary s_lo
+    eps = 1e-6
+    jump_3reg = abs(
+        (_finite_n_rem_free_energy((s_lo + eps) / r, n_val) - _finite_n_rem_free_energy(s_lo + eps, n_val))
+        - (_finite_n_rem_free_energy((s_lo - eps) / r, n_val) - _finite_n_rem_free_energy(s_lo - eps, n_val))
+    )
+    ln_n = math.log(float(n_val))
+    s_lo_asym = math.sqrt(2.0 * a * ln_n)
+    jump_2reg_asym = abs(
+        ((1.0 / r - 1.0) * s_lo_asym * math.sqrt(2.0 * ln_n))
+        - (((1.0 - a) / (2.0 * a)) * s_lo_asym * s_lo_asym)
+    )
+
+    # Dense vs Sparse QSA comparison
+    df_dense_16k = _finite_n_rem_free_energy(s0 / r, 15695) - _finite_n_rem_free_energy(s0, 15695)
+    df_dense_256k = _finite_n_rem_free_energy(s0 / r, 261120) - _finite_n_rem_free_energy(s0, 261120)
+    df_sparse_qsa = _finite_n_rem_free_energy(1.5 / r, 256) - _finite_n_rem_free_energy(1.5, 256)
+
+    # Needle-Poisoning Trap proof: lse_a dominated by real needle s* inflates naive bias
+    lse_needle = max(ns, _finite_n_rem_free_energy(s0 / r, n_val))
+    naive_lse_bias = -(1.0 - a) * max(0.0, lse_needle - ln_n)
+    true_bg_bias = -df_3reg
+    poison_delta = naive_lse_bias - true_bg_bias
+
+    # Exact 3-Tier Fractal Chemical Potential Staircase (FP16 W=1024 -> q2 32K -> e8 256K)
+    staircase = {
+        "tier0_fp16_w1024": {"alpha": 1.0, "beta_gain": 1.0, "delta_b_nats": 0.0, "n_eff": 1024},
+        "tier1_phase_q2_32k": {
+            "alpha": 0.8848,
+            "beta_gain": round(1.0 / 0.8848, 4),
+            "delta_b_nats": round(-(_finite_n_rem_free_energy(s0 / math.sqrt(0.8848), 31744) - _finite_n_rem_free_energy(s0, 31744)), 4),
+            "n_eff": 31744,
+        },
+        "tier2_phase_e8_256k": {
+            "alpha": 0.6801,
+            "beta_gain": round(1.0 / 0.6801, 4),
+            "delta_b_nats": round(-(_finite_n_rem_free_energy(s0 / math.sqrt(0.6801), 229376) - _finite_n_rem_free_energy(s0, 229376)), 4),
+            "n_eff": 229376,
+        },
+    }
+
+    return {
+        "action": "rem_spin_glass_equilibrium",
+        "alpha": round(a, 4),
+        "n_eff": n_val,
+        "sigma0": round(s0, 4),
+        "gumbel_c_n": round(c_n, 4),
+        "glass_liquid_bounds": [round(s_lo, 4), round(s_hi, 4)],
+        "regime": regime,
+        "beta_ent": round(beta_ent, 4),
+        "beta_mean": round(beta_mean, 4),
+        "delta_f_3regime_nats": round(df_3reg, 4),
+        "delta_b_optimal_nats": round(-df_3reg, 4),
+        "delta_f_annealed_extrap_nats": round(df_ann, 4),
+        "annealed_overshoot_nats": round(df_ann - df_3reg, 4),
+        "c1_continuity_jump_nats": round(jump_3reg, 6),
+        "naive_2regime_jump_nats": round(jump_2reg_asym, 4),
+        "dense_16k_opt_bias_nats": round(-df_dense_16k, 4),
+        "dense_256k_opt_bias_nats": round(-df_dense_256k, 4),
+        "sparse_qsa_256_opt_bias_nats": round(-df_sparse_qsa, 4),
+        "needle_poisoning_audit": {
+            "needle_logit_s": ns,
+            "true_bg_bias_nats": round(true_bg_bias, 4),
+            "naive_lse_a_bias_nats": round(naive_lse_bias, 4),
+            "poison_error_nats": round(poison_delta, 4),
+            "needle_poisoned": bool(poison_delta < -0.5),
+            "recommended_signal": "query_norm_times_static_key_rms (||q||_2 * tau_K / sqrt(d_eff))",
+        },
+        "fractal_3tier_staircase": staircase,
+    }
+
+
+def solve_context_horizon_law(
+    *,
+    snr: float = 6.5,
+    z_delta: float = 1.645,
+) -> dict[str, Any]:
+    """
+    Exact Finite-Reliability Power-Law Context Horizon Law:
+      sqrt(2 ln N_max(R, delta)) = sqrt(alpha(R)) * (s* / sigma_0) - z_delta * sqrt(1 - alpha(R))
+    plus Gemma 4 31B & 26B-A4B 1.60x Algebraic K=V Fusion 256K VRAM footprints.
+    """
+    snr_v = max(1.0, float(snr))
+    z_v = max(0.0, float(z_delta))
+    formats = {
+        "fp16": 1.0000,
+        "phase_q3": 0.9664,
+        "phase_q2": 0.8848,
+        "phase_e8": 0.6801,
+    }
+    horizons: dict[str, dict[str, Any]] = {}
+    for nm, a in formats.items():
+        r = math.sqrt(a)
+        needle_pen = z_v * math.sqrt(max(0.0, 1.0 - a))
+        eff_margin = max(0.0, r * snr_v - needle_pen)
+        ln_n_max = 0.5 * eff_margin * eff_margin
+        n_max = int(min(1e12, math.exp(min(27.0, ln_n_max))))
+        horizons[nm] = {
+            "alpha": a,
+            "beta_mean": round(1.0 / a, 4),
+            "needle_stein_penalty_sigma": round(needle_pen, 4),
+            "effective_margin_sigma": round(eff_margin, 4),
+            "ln_n_max": round(ln_n_max, 4),
+            "n_max_tokens": n_max,
+        }
+
+    # Gemma 4 256K (262,144 tok) Algebraic K=V Fusion (1024 -> 640 dims/head = 1.60x lossless)
+    gemma4_256k = {
+        "gemma4_31b_fp16_kv_gib": 21.172,
+        "gemma4_31b_v8_flagship_q2_kv_gib": 2.020,
+        "gemma4_31b_v8_flagship_total_gib": 19.085,
+        "gemma4_31b_v8_extreme_e8_global_gib": 0.928,
+        "gemma4_31b_v8_extreme_total_kv_gib": 1.166,
+        "algebraic_keqv_lossless_cut_x": round(1024.0 / 640.0, 2),
+        "e8_2kb_lut_32k_speedup_x": round(6.67 / 3.18, 2),
+        "gemma4_26b_a4b_moe_active_params_b": 4.0,
+    }
+
+    return {
+        "action": "context_horizon_law",
+        "snr_s_over_sigma0": snr_v,
+        "z_delta": z_v,
+        "strictly_monotone_in_alpha": bool(
+            horizons["fp16"]["effective_margin_sigma"]
+            > horizons["phase_q3"]["effective_margin_sigma"]
+            > horizons["phase_q2"]["effective_margin_sigma"]
+            > horizons["phase_e8"]["effective_margin_sigma"]
+        ),
+        "horizons": horizons,
+        "gemma4_256k_kv_fusion": gemma4_256k,
+    }
+
+
 class Organ117PhaseGaugeLatticeLab:
     """
     Organ 117: Phase-Gauge & Spherical Lattice Lab (Pure CPU, 0.0 MB GPU VRAM).
@@ -672,6 +862,18 @@ class Organ117PhaseGaugeLatticeLab:
         if any(k in low for k in ("phasepkt", "phpkt001", "phpkt535", "cidx", "hippocamp", "kv-invariant", "kv invariant", "zero re-prefill", "zero-reprefill", "swarm handoff", "kv-mutating")):
             sim_shear = any(k in low for k in ("kv-mutating", "mutating lora", "coordinate shear", "negative control"))
             tasks.append({"action": "phasepkt_swarm_audit", "simulate_shear": sim_shear})
+
+        # 8. v102.0 Phase Memory Physics: 3-Regime C^1 Gumbel-REM Free-Energy Equilibrium & 3-Tier Fractal Staircase
+        if any(k in low for k in ("spin glass", "spin-glass", "derrida", "rem ", "lse_bias", "lse bias", "chemical potential", "free energy", "free-energy", "glass-liquid", "3-tier", "fractal memory", "needle-poison", "needle poison")):
+            m_neff = re.search(r"n_?eff\s*=\s*(\d+)", low)
+            m_s0 = re.search(r"sigma_?0\s*=\s*(\d+(?:\.\d+)?)", low)
+            n_eff = int(m_neff.group(1)) if m_neff else (256 if "qsa" in low or "sparse" in low else 15695)
+            s0 = float(m_s0.group(1)) if m_s0 else (1.5 if n_eff <= 512 else 4.0)
+            tasks.append({"action": "rem_spin_glass_equilibrium", "n_eff": n_eff, "sigma0": s0})
+
+        # 9. v102.0 Finite-Reliability Context Horizon Law & Gemma 4 Algebraic K=V Fusion 256K
+        if any(k in low for k in ("context horizon", "power-law horizon", "power law horizon", "finite-reliability", "gemma 4", "gemma4", "k=v fusion", "26b-a4b", "2kb lut", "2 kb lut")):
+            tasks.append({"action": "context_horizon_law"})
 
         return tasks
 
@@ -851,6 +1053,38 @@ class Organ117PhaseGaugeLatticeLab:
                         f"k_cos={data['k_cosine']} v_cos={data['v_cosine']} zero_reprefill={data['zero_reprefill_safe']}"
                     )
                     cy = str(data.get("reflex_cytokine") or "KV_INVARIANCE_CHECK")
+            elif act in ("rem_spin_glass_equilibrium", "rem", "spin_glass", "chemical_potential", "lse_bias"):
+                data = solve_rem_spin_glass_equilibrium(
+                    alpha=float(req.get("alpha", 0.6801)),
+                    n_eff=int(req.get("n_eff", 15695)),
+                    sigma0=float(req.get("sigma0", 4.0)),
+                    needle_s=float(req.get("needle_s", 25.0)),
+                )
+                st = data["fractal_3tier_staircase"]
+                np_aud = data["needle_poisoning_audit"]
+                exact_val = (
+                    f"REM_Gumbel_C1({data['regime']}, N_eff={data['n_eff']}, alpha={data['alpha']}, s0={data['sigma0']}) "
+                    f"beta={data['beta_mean']}x delta_b*={data['delta_b_optimal_nats']} nats (jump={data['c1_continuity_jump_nats']}, "
+                    f"2reg_jump={data['naive_2regime_jump_nats']}, ann_overshoot={data['annealed_overshoot_nats']}) | "
+                    f"3Tier(FP16=0.0, q2={st['tier1_phase_q2_32k']['delta_b_nats']}, e8={st['tier2_phase_e8_256k']['delta_b_nats']}) | "
+                    f"NeedlePoison(lse_a={np_aud['naive_lse_a_bias_nats']} err={np_aud['poison_error_nats']})"
+                )
+                cy = "REM_SPIN_GLASS_EQUILIBRIUM_CHECK"
+            elif act in ("context_horizon_law", "horizon_law", "gemma4_kv"):
+                data = solve_context_horizon_law(
+                    snr=float(req.get("snr", 6.5)),
+                    z_delta=float(req.get("z_delta", 1.645)),
+                )
+                hz = data["horizons"]
+                g4 = data["gemma4_256k_kv_fusion"]
+                exact_val = (
+                    f"HorizonLaw(SNR={data['snr_s_over_sigma0']}, z={data['z_delta']}, mono={data['strictly_monotone_in_alpha']}) "
+                    f"margin(FP16={hz['fp16']['effective_margin_sigma']}, q3={hz['phase_q3']['effective_margin_sigma']}, "
+                    f"q2={hz['phase_q2']['effective_margin_sigma']}, e8={hz['phase_e8']['effective_margin_sigma']}) | "
+                    f"Gemma4_256K(K=V {g4['algebraic_keqv_lossless_cut_x']}x lossless: FP16={g4['gemma4_31b_fp16_kv_gib']}GiB -> "
+                    f"q2={g4['gemma4_31b_v8_flagship_q2_kv_gib']}GiB, e8_glb={g4['gemma4_31b_v8_extreme_e8_global_gib']}GiB, 2KB_LUT={g4['e8_2kb_lut_32k_speedup_x']}x)"
+                )
+                cy = "CONTEXT_HORIZON_MONOTONICITY_CHECK"
             else:
                 data = solve_memory_index_audit(
                     vectors=live_vectors,
@@ -904,6 +1138,8 @@ class Organ117PhaseGaugeLatticeLab:
                 "algebraic_gauge_fold_audit",
                 "deltanet_hybrid_horizon_audit",
                 "phasepkt_swarm_audit",
+                "rem_spin_glass_equilibrium",
+                "context_horizon_law",
                 "full_audit",
             ],
             "gpu_vram_mb": 0.0,

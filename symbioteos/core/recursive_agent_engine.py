@@ -855,19 +855,28 @@ class Organ118RecursiveAgentOrchestrator:
             except Exception:
                 pass
 
-        # SymbioteOS v105.0 Zero-VRAM OrganDBHub Cross-Domain Entity Enrichment
+        # SymbioteOS v111.0 Zero-VRAM OrganDBHub Open Science Cross-Domain Entity Enrichment
         db_enrichment: dict[str, Any] | None = None
         if self.db_hub is not None:
             try:
+                g_low = goal.lower()
                 acc_m = re.search(r"\b([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\b", goal)
                 seq_m = re.search(r"\[\s*(-?\d+(?:\s*,\s*-?\d+){3,10})\s*\]", goal)
-                mat_kw = next((m for m in ("YBCO", "MgB2", "NbTi", "Nb3Sn", "Ti-6Al-4V", "Inconel", "H3S", "CO2") if m.lower() in goal.lower()), "")
-                if acc_m or seq_m or mat_kw:
+                mat_kw = next((m for m in ("YBCO", "MgB2", "NbTi", "Nb3Sn", "Ti-6Al-4V", "Inconel", "H3S", "CO2") if m.lower() in g_low), "")
+                bioelec_q = goal[:140] if any(k in g_low for k in ("iuphar", "ion channel", "herg", "kcnh2", "kcnj2", "glra1", "ivermectin", "gja1", "cx43", "gap junction", "v_mem", "bioelectric")) else ""
+                neuro_q = goal[:140] if any(k in g_low for k in ("connectome", "elegans", "flywire", "modeldb", "allen brain", "allen cell", "ring attractor")) else ""
+                cyb_q = goal[:140] if any(k in g_low for k in ("ieee 14", "ieee 30", "ieee 57", "ieee 118", "matpower", "dysts", "netzschleuder", "coolprop")) else ""
+                iso_q = goal[:100] if any(k in g_low for k in ("ame2020", "refractiveindex", "refractive index", "15n4", "linbo3")) else ""
+                if acc_m or seq_m or mat_kw or bioelec_q or neuro_q or cyb_q or iso_q:
                     seq_terms = [int(x.strip()) for x in seq_m.group(1).split(",")] if seq_m else None
                     db_enrichment = self.db_hub.cross_join_entity(
                         accession=acc_m.group(1) if acc_m else "",
                         terms=seq_terms,
                         material=mat_kw,
+                        bioelectric=bioelec_q,
+                        neuro_connectome=neuro_q,
+                        cybernetics=cyb_q,
+                        isotope_optic=iso_q,
                     )
                     if db_enrichment.get("joins"):
                         self.db_enrichments_total += 1
@@ -883,6 +892,10 @@ class Organ118RecursiveAgentOrchestrator:
                             bc = joins["bio_to_chem"]
                             pa = (bc.get("protein_anchors") or [{}])[0]
                             ligs = [f"{l.get('name')}({l.get('ligand_id')})" for l in (bc.get("linked_ligands") or [])[:6]]
+                            ba_str = ", ".join(
+                                f"{b.get('ligand_name')} {b.get('assay_type')}={b.get('affinity_nm')}nM (p={b.get('p_affinity')})"
+                                for b in (bc.get("experimental_bioactivity") or [])[:3]
+                            )
                             r_det = bc.get("cross_target_repurposing_details") or []
                             if r_det:
                                 repurp_str = ", ".join(
@@ -895,7 +908,7 @@ class Organ118RecursiveAgentOrchestrator:
                                 repurp_str = ", ".join(bc.get("cross_target_repurposing_accessions") or [])
                             parts_txt.append(
                                 f"Bio->Chem: {pa.get('accession','')} {pa.get('gene_symbol','')} ({pa.get('protein_name','')}; PDB={','.join(pa.get('pdb_ids') or [])}; active_site={pa.get('active_site_residues','')}) | "
-                                f"RDKit_ligands=[{', '.join(ligs)}] | cross_target_repurposing=[{repurp_str}]"
+                                f"RDKit_ligands=[{', '.join(ligs)}] | exp_bioactivity=[{ba_str}] | cross_target_repurposing=[{repurp_str}]"
                             )
                         if "materials_thermo" in joins:
                             mt = joins["materials_thermo"]
@@ -905,6 +918,44 @@ class Organ118RecursiveAgentOrchestrator:
                                 m0 = mats[0]
                                 out_note = outs[0].get("outlier_reason", "") if outs else "benchmark_within_range"
                                 parts_txt.append(f"Materials(NIST/SuperCon): {m0['name']} ({m0['material_id']}) Tc={m0['tc_k']}K Hc2={m0['hc2_tesla']}T -> {out_note}")
+                        if "bioelectric_morphogenesis" in joins:
+                            bm = joins["bioelectric_morphogenesis"]
+                            ghk = bm.get("ghk_v_mem_simulation") or {}
+                            chs = [f"{c.get('gene_symbol')}({c.get('ion_selectivity')})" for c in (bm.get("channels") or [])[:3]]
+                            parts_txt.append(
+                                f"BioelectricJoin: channels=[{', '.join(chs)}] GHK({ghk.get('perturbation','')}) "
+                                f"V_base={ghk.get('v_mem_baseline_mv')}mV->V_mod={ghk.get('v_mem_modulated_mv')}mV "
+                                f"(dV={ghk.get('delta_v_mem_mv')}mV {ghk.get('direction','')}) hERG_gate={bm.get('cardiac_herg_safety_reference',{}).get('qt_prolongation_gate_active')}"
+                            )
+                        if "connectome_spectral_isomorphism" in joins:
+                            cs = joins["connectome_spectral_isomorphism"]
+                            nrecs = cs.get("neuro_records") or []
+                            if nrecs:
+                                r0 = nrecs[0]
+                                st = r0.get("spectral_topology") or {}
+                                sref = (cs.get("silicon_isomorphism_reference") or {}).get("spectral_topology") or {}
+                                parts_txt.append(
+                                    f"ConnectomeSpectral: {r0.get('record_id')} ({r0.get('species')}, V={r0.get('n_nodes')}, E={r0.get('n_edges')}) "
+                                    f"lambda2={st.get('fiedler_lambda_2_norm',0)} beta1={st.get('betti_1_independent_cycles',0)} gap={st.get('gap_junction_edges',0)} "
+                                    f"| SiliconLawVIII(lambda2={sref.get('fiedler_lambda_2_norm',0)} beta1={sref.get('betti_1_independent_cycles',0)})"
+                                )
+                        if "cybernetics_grid_ode" in joins:
+                            cg = joins["cybernetics_grid_ode"]
+                            crecs = cg.get("cybernetics_records") or []
+                            if crecs:
+                                c0 = crecs[0]
+                                ta = c0.get("topology_audit") or {}
+                                eos = cg.get("coolprop_real_fluid_eos") or {}
+                                parts_txt.append(
+                                    f"CyberneticsBench: {c0.get('bench_id')} bridges={ta.get('n_minus_1_radial_bridges',[])} "
+                                    f"beta1={ta.get('betti_1_independent_cycles', c0.get('invariants',{}).get('beta_1_cycles',0))}"
+                                    + (f" CoolProp({eos.get('fluid')} Tc={eos.get('t_crit_k')}K Pc={eos.get('p_crit_mpa')}MPa)" if eos else "")
+                                )
+                        if "isotope_optics_forensic" in joins:
+                            pio = (joins["isotope_optics_forensic"].get("physics_isotopes_optics") or [])
+                            if pio:
+                                p0 = pio[0]
+                                parts_txt.append(f"PhysicsRef: {p0.get('entry_id')} ({p0.get('symbol_or_formula')}) val={p0.get('val_primary')}")
                         compact_summary = " ; ".join(parts_txt) if parts_txt else json.dumps(joins, default=str)[:900]
                         db_sha = hashlib.sha256(json.dumps(joins, sort_keys=True, default=str).encode("utf-8")).hexdigest()
                         receipts.append({

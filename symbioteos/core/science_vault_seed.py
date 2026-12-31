@@ -379,6 +379,18 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "3. Canvas Co-Edit, Diff, PDF & Offline Dual-Voice Audio Briefings: Split-Pane Canvas now supports live Edit mode creating new tracked versions, colored line-by-line Diff mode, Highlight-to-Refine selection prompts, clean PDF print export, and 1-click 100% local offline Dual-Voice Audio Briefings (POST /api/canvas/audio_briefing using Windows SAPI Microsoft Zira + Microsoft David voices at 0.0 MB VRAM)."
         ),
     },
+    {
+        "path": "science_vault://30_v111_open_science_knowledge_fabric",
+        "text": (
+            "Authoritative Reference: SymbioteOS v111.0 Open Science Knowledge Fabric & Multi-Organ Cross-Join Engine (Paper LXI): "
+            "Scales OrganDBHub (symbiote_science_core.sqlite3, WAL + FTS5 + B-Tree indexes, 0.0 MB GPU VRAM, strictly outside Git) from 6 seed tables to 12 unified scientific domains paired with DuckDB, CoolProp, RDKit, Z3, NetworkX, and the 9.14 GB local Foldseek PDB+SwissProt structural engine: "
+            "1. Bioelectricity, Ion Channels & Quantitative Pharmacology (bioelectric_ion_channels + bioactivity_interactions): IUPHAR/BPS ion channels, gap junctions (Cx43/GJA1), pumps, and experimental pKi/pIC50/nM bioactivity joined directly to Organ 88/111 Goldman-Hodgkin-Katz (GHK) Delta V_mem simulation and cardiac KCNH2 (hERG) QT safety gating. "
+            "2. Systems Biology, Pathways & Functional RNA (systems_biology_pathways): EMBL-EBI BioModels curated SBML ODE/GRN systems, Reactome human pathways, STRING v12 high-confidence human PPI hubs, Rfam functional RNA families, Gene Ontology, and PlanMine morphogenesis circuits linked to Organs 74/106/107/108. "
+            "3. Neuroscience & Bio-Silicon Connectome Isomorphism (neuro_connectome_atlas): Yale ModelDB biophysical models, Allen Brain Atlas patch-clamp electrophysiology, OpenWorm C. elegans chemical+gap-junction connectome, FlyWire ring attractor, and PhaseAttn Law VIII Gemma 4 31B L41/L47 silicon E-I circuits compared quantitatively via live NetworkX Fiedler lambda_2 and Hodge beta_1 cycle counts. "
+            "4. Cybernetics, Power Grids, Materials & Forensic Physics (cybernetics_dynamical_benchmarks + physics_isotopes_optics + materials_thermo_nist + oeis_sequences + mathlib_theorems): Dysts chaotic ODEs, MATPOWER IEEE 14/30/57/118/300-bus transmission networks (with live N-1 radial bridge detection), Netzschleuder real-world network catalog, SuperCon experimental superconductors, IAEA/NIST AME2020 exact nuclide masses, RefractiveIndex.INFO optical dispersion, full OEIS indexed sequences, and Lean 4 Mathlib4 modules. "
+            "Strict epistemic boundary: local DB lookups and CPU simulations provide [LOCAL_DB_SCREEN] and [CPU_SIMULATION] hypotheses, NEVER substituting for wet-lab, clinical, or hardware qualification."
+        ),
+    },
 )
 
 
@@ -410,6 +422,9 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("quarantine", 2.5), ("quantized", 2.0), ("consensus", 2.0), ("collapse", 1.8),
         ("threshold", 1.8), ("phase transition", 2.5), ("morphogenesis", 2.5), ("adversarial", 1.8),
         ("slides", 2.5), ("dashboard", 2.5), ("mindmap", 3.0), ("audio briefing", 3.5), ("render_chem", 3.5), ("studio pack", 3.5),
+        ("iuphar", 3.5), ("bioelectric", 3.0), ("ion channel", 3.0), ("connectome", 3.5), ("elegans", 3.5), ("flywire", 3.5),
+        ("modeldb", 3.5), ("biomodels", 3.5), ("reactome", 3.5), ("supercon", 3.0), ("ame2020", 3.5), ("matpower", 3.5),
+        ("dysts", 3.5), ("coolprop", 3.5), ("duckdb", 3.0), ("open science", 3.0), ("rfam", 3.5), ("herg", 3.0),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

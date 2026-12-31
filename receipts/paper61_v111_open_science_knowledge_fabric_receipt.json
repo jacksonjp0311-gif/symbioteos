@@ -1,0 +1,90 @@
+{
+  "schema": "symbioteos.paper61.v111.receipt.v1",
+  "paper": "Paper LXI",
+  "version": "111.0.0",
+  "title": "Open Science Knowledge Fabric & Multi-Organ Cross-Join Engine (12 Local SQLite FTS5 Scientific Domains, Tier A+B Datasets, Bioelectric GHK, Connectome Spectral Isomorphism, DuckDB + CoolProp + Foldseek Federation)",
+  "timestamp_utc": "2026-12-31T19:10:42Z",
+  "passed": 6,
+  "total": 6,
+  "all_pass": true,
+  "gpu_vram_mb": 0.0,
+  "elapsed_ms": 1525.8,
+  "checks": {
+    "twelve_domain_db_hub_and_fast_oeis": {
+      "pass": true,
+      "total_rows": 529205,
+      "table_counts": {
+        "oeis_sequences": 403337,
+        "bio_uniprot_clinvar": 23693,
+        "chem_ligands_rdkit": 1001,
+        "materials_thermo_nist": 16428,
+        "mathlib_theorems": 8822,
+        "bioelectric_ion_channels": 636,
+        "bioactivity_interactions": 4004,
+        "systems_biology_pathways": 58855,
+        "neuro_connectome_atlas": 4273,
+        "cybernetics_dynamical_benchmarks": 1079,
+        "physics_isotopes_optics": 7077,
+        "custom_records": 0
+      },
+      "oeis_a004009_ms": 104.15,
+      "disk_used_mb": 1189.527,
+      "foldseek_dbs": [
+        "pdb",
+        "prostt5",
+        "swissprot"
+      ]
+    },
+    "bioelectric_morphogenesis_ghk_and_herg": {
+      "pass": true,
+      "channel_gene": "GLRA1",
+      "v_mem_baseline_mv": -48.411,
+      "v_mem_modulated_mv": -33.195,
+      "delta_v_mem_mv": 15.216,
+      "herg_gate_active": true
+    },
+    "connectome_vs_silicon_spectral_isomorphism": {
+      "pass": true,
+      "bio_record_id": "CONN_CELEGANS_FULL_OPENWORM",
+      "bio_nodes": 448,
+      "bio_edges": 7379,
+      "bio_fiedler_lambda2": 0.02435,
+      "bio_betti1_cycles": 153,
+      "silicon_fiedler_lambda2": 0.54903,
+      "silicon_betti1_cycles": 3
+    },
+    "cybernetics_ieee14_n1_and_coolprop_eos": {
+      "pass": true,
+      "ieee14_radial_bridges": [
+        [
+          7,
+          8
+        ]
+      ],
+      "ieee14_betti1_cycles": 7,
+      "coolprop_eos": {
+        "fluid": "Nitrogen",
+        "t_crit_k": 126.192,
+        "p_crit_mpa": 3.3958,
+        "t_boil_1atm_k": 77.355,
+        "engine": "CoolProp 8.2.0"
+      }
+    },
+    "ame2020_exact_nuclide_and_visual_compiler": {
+      "pass": true,
+      "nuclide_15n_mass_u": 15.000108898266,
+      "bioelectric_visual_sha16": "a65a52ad8a1600dc"
+    },
+    "hard_budgets_simulators_and_vault_pack30": {
+      "pass": true,
+      "server_py_lines": 788,
+      "index_html_lines": 986,
+      "est_prompt_tokens": 514.8,
+      "vault_packs": 30,
+      "duckdb_ready": true,
+      "coolprop_ready": true
+    }
+  },
+  "receipt_sha256": "5ea229ed52321bce3725ec0a7d0c43a6f5b34e662b90e1a94e574cef3b6a5e71",
+  "receipt_sha16": "5ea229ed52321bce"
+}

@@ -321,6 +321,22 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
         handler._send_json(200, {"ok": True, "version": __version__, "db_hub": _get_db_hub(engine).status_snapshot(), "gpu_vram_mb": 0.0})
         return True
 
+    if clean == "/api/agents/dbhub/catalog":
+        snap = _get_db_hub(engine).status_snapshot()
+        handler._send_json(200, {
+            "ok": True,
+            "version": __version__,
+            "schema": snap.get("schema"),
+            "domains": sorted((snap.get("tier1_table_counts") or {}).keys()),
+            "table_counts": snap.get("tier1_table_counts"),
+            "total_rows": snap.get("tier1_total_rows"),
+            "tier2_registered_packs": snap.get("tier2_registered_packs"),
+            "disk_quota": snap.get("disk_quota"),
+            "simulators": snap.get("simulators"),
+            "gpu_vram_mb": 0.0,
+        })
+        return True
+
     if clean == "/api/agents/abduction/status":
         handler._send_json(200, {"ok": True, "version": __version__, "abduction": _get_abduction_engine(engine).status_snapshot(), "gpu_vram_mb": 0.0})
         return True
@@ -739,6 +755,10 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
                 smiles=str((body or {}).get("smiles") or "").strip(),
                 terms=(body or {}).get("terms"),
                 material=str((body or {}).get("material") or "").strip(),
+                bioelectric=str((body or {}).get("bioelectric") or "").strip(),
+                neuro_connectome=str((body or {}).get("neuro_connectome") or "").strip(),
+                cybernetics=str((body or {}).get("cybernetics") or "").strip(),
+                isotope_optic=str((body or {}).get("isotope_optic") or "").strip(),
             )
         else:
             res = hub.query(
@@ -779,7 +799,7 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             pack_type=str((body or {}).get("pack_type") or "custom"),
             pack_id=str((body or {}).get("pack_id") or ""),
             names_path=names_resolved,
-            max_rows=min(100_000, max(1, int((body or {}).get("max_rows") or 25_000))),
+            max_rows=min(500_000, max(1, int((body or {}).get("max_rows") or 25_000))),
             dry_run=bool((body or {}).get("dry_run", True)),
         )
         handler._send_json(200 if res.get("ok") else 422, res)

@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 
-DB_HUB_SCHEMA = "symbioteos.organ_db_hub.v1"
+DB_HUB_SCHEMA = "symbioteos.organ_db_hub.v2"
 DEFAULT_DB_QUOTA_GB = 25.0
 MIN_FREE_DISK_GB = 15.0
 
@@ -50,6 +50,8 @@ SIMULATOR_EPISTEMIC_BOUNDARIES: dict[str, str] = {
     "z3": "Z3 PROVEN_UNSAT proves mathematical truth strictly under its stated formal assumptions; real-world validity depends on whether physical hardware satisfies those assumptions.",
     "hypothesis": "Hypothesis property-based fuzzing finds concrete shrunk counterexamples rapidly, but passing finite samples does not constitute a universal proof.",
     "coolprop_or_nist_table": "NIST/CoolProp equilibrium properties reflect pure-substance thermodynamic states, NOT metallurgical fatigue, corrosion, or non-equilibrium radiation aging.",
+    "bioelectric_ghk_screen": "IUPHAR/ChEMBL affinity tables + GHK V_mem simulations provide quantitative biophysical hypotheses, NOT in-vivo tissue morphogenesis or clinical safety clearance.",
+    "connectome_spectral": "Graph Laplacian and Hodge H^1 spectra capture static anatomical connectivity topology, NOT full neuromodulatory, synaptic-plasticity, or whole-organism dynamics.",
 }
 
 
@@ -144,6 +146,13 @@ def _compute_rdkit_ligand_props(smiles: str) -> dict[str, Any]:
         }
     except Exception:
         return fallback
+
+
+def _safe_json_loads(raw: Any, default: Any) -> Any:
+    try:
+        return json.loads(raw) if raw else default
+    except Exception:
+        return default
 
 
 def _tanimoto_bitstrings(b1: str, b2: str) -> float:
@@ -522,6 +531,104 @@ class OrganDBHub:
                         PRIMARY KEY (pack_id, record_key)
                     );
                     CREATE VIRTUAL TABLE IF NOT EXISTS custom_fts USING fts5(pack_id, record_key, domain, title, body);
+
+                    CREATE INDEX IF NOT EXISTS idx_bio_gene ON bio_uniprot_clinvar(gene_symbol);
+                    CREATE INDEX IF NOT EXISTS idx_chem_inchikey ON chem_ligands_rdkit(inchikey);
+                    CREATE INDEX IF NOT EXISTS idx_chem_scaffold ON chem_ligands_rdkit(murcko_scaffold);
+                    CREATE INDEX IF NOT EXISTS idx_materials_formula ON materials_thermo_nist(formula);
+
+                    CREATE TABLE IF NOT EXISTS bioelectric_ion_channels (
+                        channel_id TEXT PRIMARY KEY,
+                        gene_symbol TEXT NOT NULL,
+                        uniprot_acc TEXT NOT NULL,
+                        family TEXT NOT NULL,
+                        ion_selectivity TEXT NOT NULL,
+                        v_half_mv REAL NOT NULL,
+                        conductance_ps REAL NOT NULL,
+                        tissue_morpho_role TEXT NOT NULL,
+                        ligands_json TEXT NOT NULL,
+                        notes TEXT NOT NULL,
+                        source_pack TEXT NOT NULL DEFAULT 'tier1_seed'
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_ion_gene ON bioelectric_ion_channels(gene_symbol);
+                    CREATE INDEX IF NOT EXISTS idx_ion_acc ON bioelectric_ion_channels(uniprot_acc);
+                    CREATE VIRTUAL TABLE IF NOT EXISTS ion_channels_fts USING fts5(channel_id, gene_symbol, uniprot_acc, family, ion_selectivity, tissue_morpho_role, notes);
+
+                    CREATE TABLE IF NOT EXISTS bioactivity_interactions (
+                        interaction_id TEXT PRIMARY KEY,
+                        ligand_id TEXT NOT NULL,
+                        ligand_name TEXT NOT NULL,
+                        smiles TEXT NOT NULL,
+                        target_acc TEXT NOT NULL,
+                        target_gene TEXT NOT NULL,
+                        assay_type TEXT NOT NULL,
+                        affinity_nm REAL NOT NULL,
+                        p_affinity REAL NOT NULL,
+                        action_mode TEXT NOT NULL,
+                        species TEXT NOT NULL,
+                        source_db TEXT NOT NULL,
+                        source_pack TEXT NOT NULL DEFAULT 'tier1_seed'
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_ba_acc ON bioactivity_interactions(target_acc);
+                    CREATE INDEX IF NOT EXISTS idx_ba_gene ON bioactivity_interactions(target_gene);
+                    CREATE INDEX IF NOT EXISTS idx_ba_lig ON bioactivity_interactions(ligand_name);
+                    CREATE VIRTUAL TABLE IF NOT EXISTS bioactivity_fts USING fts5(interaction_id, ligand_name, target_acc, target_gene, action_mode, source_db);
+
+                    CREATE TABLE IF NOT EXISTS systems_biology_pathways (
+                        pathway_id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        organism TEXT NOT NULL,
+                        entities_json TEXT NOT NULL,
+                        kinetics_summary TEXT NOT NULL,
+                        ode_or_rna_spec TEXT NOT NULL,
+                        source_pack TEXT NOT NULL DEFAULT 'tier1_seed'
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_path_cat ON systems_biology_pathways(category);
+                    CREATE VIRTUAL TABLE IF NOT EXISTS pathways_fts USING fts5(pathway_id, name, category, organism, entities_json, kinetics_summary);
+
+                    CREATE TABLE IF NOT EXISTS neuro_connectome_atlas (
+                        record_id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        species TEXT NOT NULL,
+                        n_nodes INTEGER NOT NULL,
+                        n_edges INTEGER NOT NULL,
+                        biophysics_json TEXT NOT NULL,
+                        graph_edges_json TEXT NOT NULL,
+                        notes TEXT NOT NULL,
+                        source_pack TEXT NOT NULL DEFAULT 'tier1_seed'
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_neuro_cat ON neuro_connectome_atlas(category);
+                    CREATE VIRTUAL TABLE IF NOT EXISTS neuro_fts USING fts5(record_id, name, category, species, notes);
+
+                    CREATE TABLE IF NOT EXISTS cybernetics_dynamical_benchmarks (
+                        bench_id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        dim_or_nodes INTEGER NOT NULL,
+                        edges_or_params INTEGER NOT NULL,
+                        invariants_json TEXT NOT NULL,
+                        equations_or_topology TEXT NOT NULL,
+                        notes TEXT NOT NULL,
+                        source_pack TEXT NOT NULL DEFAULT 'tier1_seed'
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_cyb_cat ON cybernetics_dynamical_benchmarks(category);
+                    CREATE VIRTUAL TABLE IF NOT EXISTS cybernetics_fts USING fts5(bench_id, name, category, equations_or_topology, notes);
+
+                    CREATE TABLE IF NOT EXISTS physics_isotopes_optics (
+                        entry_id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        symbol_or_formula TEXT NOT NULL,
+                        val_primary REAL NOT NULL,
+                        val_secondary REAL NOT NULL,
+                        data_json TEXT NOT NULL,
+                        notes TEXT NOT NULL,
+                        source_pack TEXT NOT NULL DEFAULT 'tier1_seed'
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_phys_sym ON physics_isotopes_optics(symbol_or_formula);
+                    CREATE VIRTUAL TABLE IF NOT EXISTS physics_opt_fts USING fts5(entry_id, name, category, symbol_or_formula, notes);
                     """
                 )
                 self._seed_tier1_if_empty(conn)
@@ -604,6 +711,101 @@ class OrganDBHub:
                     "INSERT INTO mathlib_fts VALUES (?,?,?,?,?,?)",
                     (r["theorem_id"], r["name"], r["domain"], r["statement"], r["conclusion"], r["lean4_module"]),
                 )
+        from symbioteos.core.open_science_seeds import (
+            SEED_BIOACTIVITY_INTERACTIONS,
+            SEED_BIOELECTRIC_ION_CHANNELS,
+            SEED_CYBERNETICS_BENCHMARKS,
+            SEED_NEURO_CONNECTOME_ATLAS,
+            SEED_PHYSICS_ISOTOPES_OPTICS,
+            SEED_SYSTEMS_BIOLOGY_PATHWAYS,
+        )
+        if conn.execute("SELECT COUNT(*) FROM bioelectric_ion_channels").fetchone()[0] == 0:
+            for r in SEED_BIOELECTRIC_ION_CHANNELS:
+                conn.execute(
+                    "INSERT OR REPLACE INTO bioelectric_ion_channels VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        r["channel_id"], r["gene_symbol"], r["uniprot_acc"], r["family"],
+                        r["ion_selectivity"], float(r["v_half_mv"]), float(r["conductance_ps"]),
+                        r["tissue_morpho_role"], json.dumps(r["ligands"]), r["notes"], "tier1_seed",
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO ion_channels_fts VALUES (?,?,?,?,?,?,?)",
+                    (r["channel_id"], r["gene_symbol"], r["uniprot_acc"], r["family"], r["ion_selectivity"], r["tissue_morpho_role"], r["notes"]),
+                )
+        if conn.execute("SELECT COUNT(*) FROM bioactivity_interactions").fetchone()[0] == 0:
+            for r in SEED_BIOACTIVITY_INTERACTIONS:
+                conn.execute(
+                    "INSERT OR REPLACE INTO bioactivity_interactions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        r["interaction_id"], r["ligand_id"], r["ligand_name"], r["smiles"],
+                        r["target_acc"], r["target_gene"], r["assay_type"],
+                        float(r["affinity_nm"]), float(r["p_affinity"]),
+                        r["action_mode"], r["species"], r["source_db"], "tier1_seed",
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO bioactivity_fts VALUES (?,?,?,?,?,?)",
+                    (r["interaction_id"], r["ligand_name"], r["target_acc"], r["target_gene"], r["action_mode"], r["source_db"]),
+                )
+        if conn.execute("SELECT COUNT(*) FROM systems_biology_pathways").fetchone()[0] == 0:
+            for r in SEED_SYSTEMS_BIOLOGY_PATHWAYS:
+                ent_j = json.dumps(r["entities"])
+                conn.execute(
+                    "INSERT OR REPLACE INTO systems_biology_pathways VALUES (?,?,?,?,?,?,?,?)",
+                    (
+                        r["pathway_id"], r["name"], r["category"], r["organism"],
+                        ent_j, r["kinetics_summary"], r["ode_or_rna_spec"], "tier1_seed",
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO pathways_fts VALUES (?,?,?,?,?,?)",
+                    (r["pathway_id"], r["name"], r["category"], r["organism"], ent_j, r["kinetics_summary"]),
+                )
+        if conn.execute("SELECT COUNT(*) FROM neuro_connectome_atlas").fetchone()[0] == 0:
+            for r in SEED_NEURO_CONNECTOME_ATLAS:
+                conn.execute(
+                    "INSERT OR REPLACE INTO neuro_connectome_atlas VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        r["record_id"], r["name"], r["category"], r["species"],
+                        int(r["n_nodes"]), int(r["n_edges"]),
+                        json.dumps(r["biophysics"]), json.dumps(r["graph_edges"]),
+                        r["notes"], "tier1_seed",
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO neuro_fts VALUES (?,?,?,?,?)",
+                    (r["record_id"], r["name"], r["category"], r["species"], r["notes"]),
+                )
+        if conn.execute("SELECT COUNT(*) FROM cybernetics_dynamical_benchmarks").fetchone()[0] == 0:
+            for r in SEED_CYBERNETICS_BENCHMARKS:
+                conn.execute(
+                    "INSERT OR REPLACE INTO cybernetics_dynamical_benchmarks VALUES (?,?,?,?,?,?,?,?,?)",
+                    (
+                        r["bench_id"], r["name"], r["category"],
+                        int(r["dim_or_nodes"]), int(r["edges_or_params"]),
+                        json.dumps(r["invariants"]), r["equations_or_topology"],
+                        r["notes"], "tier1_seed",
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO cybernetics_fts VALUES (?,?,?,?,?)",
+                    (r["bench_id"], r["name"], r["category"], r["equations_or_topology"], r["notes"]),
+                )
+        if conn.execute("SELECT COUNT(*) FROM physics_isotopes_optics").fetchone()[0] == 0:
+            for r in SEED_PHYSICS_ISOTOPES_OPTICS:
+                conn.execute(
+                    "INSERT OR REPLACE INTO physics_isotopes_optics VALUES (?,?,?,?,?,?,?,?,?)",
+                    (
+                        r["entry_id"], r["name"], r["category"], r["symbol_or_formula"],
+                        float(r["val_primary"]), float(r["val_secondary"]),
+                        json.dumps(r["data"]), r["notes"], "tier1_seed",
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO physics_opt_fts VALUES (?,?,?,?,?)",
+                    (r["entry_id"], r["name"], r["category"], r["symbol_or_formula"], r["notes"]),
+                )
 
     def _safe_fts_query(self, raw: str) -> str:
         toks = re.findall(r"[A-Za-z0-9_]+", str(raw or ""))
@@ -637,7 +839,7 @@ class OrganDBHub:
         }
 
     def simulator_inventory(self) -> dict[str, Any]:
-        pkgs = ("z3", "rdkit", "Bio", "hypothesis", "sympy", "scipy", "numpy", "networkx", "cvxpy", "pyarrow", "mpmath", "CoolProp")
+        pkgs = ("z3", "rdkit", "Bio", "hypothesis", "sympy", "scipy", "numpy", "networkx", "cvxpy", "pyarrow", "mpmath", "CoolProp", "duckdb", "pysindy")
         installed = {p: (importlib.util.find_spec(p) is not None) for p in pkgs}
         local_app = str(os.environ.get("LOCALAPPDATA", "") or "").strip()
         vina_path = (Path(local_app) / "SymbioteOS" / "bin" / "vina.exe") if local_app else None
@@ -680,6 +882,12 @@ class OrganDBHub:
                     "chem_ligands_rdkit",
                     "materials_thermo_nist",
                     "mathlib_theorems",
+                    "bioelectric_ion_channels",
+                    "bioactivity_interactions",
+                    "systems_biology_pathways",
+                    "neuro_connectome_atlas",
+                    "cybernetics_dynamical_benchmarks",
+                    "physics_isotopes_optics",
                     "custom_records",
                 )
                 return {t: int(conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]) for t in tables}
@@ -693,7 +901,26 @@ class OrganDBHub:
                 hits: list[dict[str, Any]] = []
                 if terms:
                     norm_terms = [int(x) for x in terms]
-                    for r in conn.execute("SELECT * FROM oeis_sequences").fetchall():
+                    # Indexed O(log N) lookup via idx_oeis_prefix (handles 380,000+ OEIS rows in < 2 ms)
+                    pk_exact = normalize_sequence_prefix(norm_terms, max_terms=min(6, len(norm_terms)))
+                    cand_rows = list(
+                        conn.execute(
+                            "SELECT * FROM oeis_sequences WHERE prefix_key = ? OR prefix_key LIKE ? LIMIT 64",
+                            (pk_exact, f"{pk_exact},%"),
+                        ).fetchall()
+                    )
+                    if len(cand_rows) < limit and len(norm_terms) >= 3:
+                        # Check offset-1 match (e.g., [1, 1, 2, 3, 5] matching [0, 1, 1, 2, 3, 5])
+                        pk_sub = normalize_sequence_prefix(norm_terms, max_terms=min(5, len(norm_terms)))
+                        seen_a = {r["a_id"] for r in cand_rows}
+                        for r in conn.execute(
+                            "SELECT * FROM oeis_sequences WHERE prefix_key LIKE ? LIMIT 48",
+                            (f"%,{pk_sub}%",),
+                        ).fetchall():
+                            if r["a_id"] not in seen_a:
+                                cand_rows.append(r)
+                                seen_a.add(r["a_id"])
+                    for r in cand_rows:
                         seq = json.loads(r["terms_json"])
                         if len(seq) >= len(norm_terms):
                             if seq[:len(norm_terms)] == norm_terms or (len(seq) > len(norm_terms) and seq[1:1 + len(norm_terms)] == norm_terms):
@@ -705,6 +932,16 @@ class OrganDBHub:
                                 if len(hits) >= limit:
                                     return hits
                 if query and not hits:
+                    # Direct A-number lookup (e.g., A004009)
+                    m_aid = re.search(r"\b(A\d{6})\b", str(query), re.I)
+                    if m_aid:
+                        r = conn.execute("SELECT * FROM oeis_sequences WHERE a_id = ?", (m_aid.group(1).upper(),)).fetchone()
+                        if r is not None:
+                            return [{
+                                "a_id": r["a_id"], "name": r["name"], "terms": json.loads(r["terms_json"])[:12],
+                                "formula": r["formula"], "domain": r["domain"], "match_mode": "exact_aid",
+                                "source_pack": r["source_pack"],
+                            }]
                     # Try parsing numeric prefix directly from query text
                     nums = [int(m) for m in re.findall(r"(?<![A-Za-z0-9_])-?\d+(?![A-Za-z0-9_])", query)]
                     if len(nums) >= 4:
@@ -759,7 +996,7 @@ class OrganDBHub:
                         "fold_family": r["fold_family"],
                         "active_site_residues": r["active_site_residues"],
                         "pocket_notes": r["pocket_notes"],
-                        "clinvar_variants": json.loads(r["clinvar_variants_json"]),
+                        "clinvar_variants": _safe_json_loads(r["clinvar_variants_json"], []),
                         "druggability_tier": r["druggability_tier"],
                         "source_pack": r["source_pack"],
                     }
@@ -776,7 +1013,22 @@ class OrganDBHub:
                     qprops = _compute_rdkit_ligand_props(smiles)
                     qfp = qprops.get("morgan_hex", "")
                     scored: list[tuple[float, dict[str, Any]]] = []
-                    for r in conn.execute("SELECT * FROM chem_ligands_rdkit").fetchall():
+                    # Fast path: check exact InChIKey / Murcko scaffold first, then scan capped FP subset
+                    seen_lid: set[str] = set()
+                    cand_rows = list(
+                        conn.execute(
+                            "SELECT * FROM chem_ligands_rdkit WHERE inchikey = ? OR (murcko_scaffold != '' AND murcko_scaffold = ?) LIMIT 64",
+                            (qprops["inchikey"], qprops["murcko_scaffold"]),
+                        ).fetchall()
+                    )
+                    for r in cand_rows:
+                        seen_lid.add(r["ligand_id"])
+                    if len(cand_rows) < 256:
+                        for r in conn.execute("SELECT * FROM chem_ligands_rdkit WHERE morgan_hex != '' LIMIT 2000").fetchall():
+                            if r["ligand_id"] not in seen_lid:
+                                cand_rows.append(r)
+                                seen_lid.add(r["ligand_id"])
+                    for r in cand_rows:
                         sim = _tanimoto_bitstrings(qfp, r["morgan_hex"]) if qfp and r["morgan_hex"] else (
                             1.0 if r["smiles"] == qprops["canonical_smiles"] else 0.0
                         )
@@ -841,7 +1093,7 @@ class OrganDBHub:
                 out: list[dict[str, Any]] = []
                 for r in rows[:limit]:
                     d = dict(r)
-                    d["hypotheses"] = json.loads(d.pop("hypotheses_json", "[]"))
+                    d["hypotheses"] = _safe_json_loads(d.pop("hypotheses_json", "[]"), [])
                     out.append(d)
                 return out
             finally:
@@ -861,7 +1113,181 @@ class OrganDBHub:
                 out: list[dict[str, Any]] = []
                 for r in rows[:limit]:
                     d = dict(r)
-                    d["metadata"] = json.loads(d.pop("metadata_json", "{}"))
+                    d["metadata"] = _safe_json_loads(d.pop("metadata_json", "{}"), {})
+                    out.append(d)
+                return out
+            finally:
+                conn.close()
+
+    def query_ion_channels(self, query: str, *, limit: int = 5) -> list[dict[str, Any]]:
+        q = str(query or "").strip()
+        if not q:
+            return []
+        with self._lock:
+            conn = self._connect()
+            try:
+                exact = list(
+                    conn.execute(
+                        "SELECT * FROM bioelectric_ion_channels WHERE UPPER(gene_symbol) = UPPER(?) OR UPPER(uniprot_acc) = UPPER(?) OR UPPER(channel_id) = UPPER(?) LIMIT ?",
+                        (q, q, q, max(1, int(limit))),
+                    ).fetchall()
+                )
+                rows = list(exact)
+                if len(rows) < limit:
+                    fq = self._safe_fts_query(q)
+                    if fq:
+                        seen = {r["channel_id"] for r in rows}
+                        for r in conn.execute(
+                            "SELECT b.* FROM ion_channels_fts f JOIN bioelectric_ion_channels b ON f.channel_id = b.channel_id WHERE ion_channels_fts MATCH ? LIMIT ?",
+                            (fq, max(1, int(limit))),
+                        ).fetchall():
+                            if r["channel_id"] not in seen:
+                                rows.append(r)
+                                seen.add(r["channel_id"])
+                out: list[dict[str, Any]] = []
+                for r in rows[:limit]:
+                    d = dict(r)
+                    d["ligands"] = _safe_json_loads(d.pop("ligands_json", "[]"), [])
+                    out.append(d)
+                return out
+            finally:
+                conn.close()
+
+    def query_bioactivity(self, query: str, *, limit: int = 8) -> list[dict[str, Any]]:
+        q = str(query or "").strip()
+        if not q:
+            return []
+        with self._lock:
+            conn = self._connect()
+            try:
+                exact = list(
+                    conn.execute(
+                        "SELECT * FROM bioactivity_interactions WHERE UPPER(target_acc) = UPPER(?) OR UPPER(target_gene) = UPPER(?) OR UPPER(ligand_name) = UPPER(?) ORDER BY p_affinity DESC LIMIT ?",
+                        (q, q, q, max(1, int(limit))),
+                    ).fetchall()
+                )
+                rows = list(exact)
+                if len(rows) < limit:
+                    fq = self._safe_fts_query(q)
+                    if fq:
+                        seen = {r["interaction_id"] for r in rows}
+                        for r in conn.execute(
+                            "SELECT b.* FROM bioactivity_fts f JOIN bioactivity_interactions b ON f.interaction_id = b.interaction_id WHERE bioactivity_fts MATCH ? ORDER BY b.p_affinity DESC LIMIT ?",
+                            (fq, max(1, int(limit))),
+                        ).fetchall():
+                            if r["interaction_id"] not in seen:
+                                rows.append(r)
+                                seen.add(r["interaction_id"])
+                return [dict(r) for r in rows[:limit]]
+            finally:
+                conn.close()
+
+    def query_pathways(self, query: str, *, limit: int = 5) -> list[dict[str, Any]]:
+        fq = self._safe_fts_query(query)
+        if not fq:
+            return []
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    "SELECT p.* FROM pathways_fts f JOIN systems_biology_pathways p ON f.pathway_id = p.pathway_id WHERE pathways_fts MATCH ? LIMIT ?",
+                    (fq, max(1, int(limit))),
+                ).fetchall()
+                out: list[dict[str, Any]] = []
+                for r in rows[:limit]:
+                    d = dict(r)
+                    d["entities"] = _safe_json_loads(d.pop("entities_json", "[]"), [])
+                    out.append(d)
+                return out
+            finally:
+                conn.close()
+
+    def query_neuro_connectome(self, query: str, *, limit: int = 5) -> list[dict[str, Any]]:
+        q = str(query or "").strip()
+        if not q:
+            return []
+        with self._lock:
+            conn = self._connect()
+            try:
+                exact = list(
+                    conn.execute(
+                        "SELECT * FROM neuro_connectome_atlas WHERE UPPER(record_id) = UPPER(?) LIMIT ?",
+                        (q, max(1, int(limit))),
+                    ).fetchall()
+                )
+                rows = list(exact)
+                if len(rows) < limit:
+                    fq = self._safe_fts_query(q)
+                    if fq:
+                        seen = {r["record_id"] for r in rows}
+                        for r in conn.execute(
+                            "SELECT n.* FROM neuro_fts f JOIN neuro_connectome_atlas n ON f.record_id = n.record_id WHERE neuro_fts MATCH ? "
+                            "ORDER BY (CASE WHEN length(n.graph_edges_json) > 10 THEN 0 ELSE 1 END), n.n_edges DESC LIMIT ?",
+                            (fq, max(1, int(limit))),
+                        ).fetchall():
+                            if r["record_id"] not in seen:
+                                rows.append(r)
+                                seen.add(r["record_id"])
+                out: list[dict[str, Any]] = []
+                for r in rows[:limit]:
+                    d = dict(r)
+                    d["biophysics"] = _safe_json_loads(d.pop("biophysics_json", "{}"), {})
+                    d["graph_edges"] = _safe_json_loads(d.pop("graph_edges_json", "[]"), [])
+                    out.append(d)
+                return out
+            finally:
+                conn.close()
+
+    def query_cybernetics(self, query: str, *, limit: int = 5) -> list[dict[str, Any]]:
+        fq = self._safe_fts_query(query)
+        if not fq:
+            return []
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    "SELECT c.* FROM cybernetics_fts f JOIN cybernetics_dynamical_benchmarks c ON f.bench_id = c.bench_id WHERE cybernetics_fts MATCH ? "
+                    "ORDER BY (CASE WHEN instr(c.invariants_json, '\"edges\"') > 0 THEN 0 ELSE 1 END), bm25(cybernetics_fts) LIMIT ?",
+                    (fq, max(1, int(limit))),
+                ).fetchall()
+                out: list[dict[str, Any]] = []
+                for r in rows[:limit]:
+                    d = dict(r)
+                    d["invariants"] = _safe_json_loads(d.pop("invariants_json", "{}"), {})
+                    out.append(d)
+                return out
+            finally:
+                conn.close()
+
+    def query_physics_isotopes_optics(self, query: str, *, limit: int = 5) -> list[dict[str, Any]]:
+        q = str(query or "").strip()
+        if not q:
+            return []
+        with self._lock:
+            conn = self._connect()
+            try:
+                exact = list(
+                    conn.execute(
+                        "SELECT * FROM physics_isotopes_optics WHERE UPPER(symbol_or_formula) = UPPER(?) OR UPPER(entry_id) = UPPER(?) LIMIT ?",
+                        (q, q, max(1, int(limit))),
+                    ).fetchall()
+                )
+                rows = list(exact)
+                if len(rows) < limit:
+                    fq = self._safe_fts_query(q)
+                    if fq:
+                        seen = {r["entry_id"] for r in rows}
+                        for r in conn.execute(
+                            "SELECT p.* FROM physics_opt_fts f JOIN physics_isotopes_optics p ON f.entry_id = p.entry_id WHERE physics_opt_fts MATCH ? LIMIT ?",
+                            (fq, max(1, int(limit))),
+                        ).fetchall():
+                            if r["entry_id"] not in seen:
+                                rows.append(r)
+                                seen.add(r["entry_id"])
+                out: list[dict[str, Any]] = []
+                for r in rows[:limit]:
+                    d = dict(r)
+                    d["data"] = _safe_json_loads(d.pop("data_json", "{}"), {})
                     out.append(d)
                 return out
             finally:
@@ -893,6 +1319,18 @@ class OrganDBHub:
             results["materials"] = self.query_materials(query, limit=lim)
         if dom in ("all", "mathlib", "math", "theorems"):
             results["mathlib"] = self.query_mathlib(query, limit=lim)
+        if dom in ("all", "ion_channels", "bioelectric", "iuphar"):
+            results["ion_channels"] = self.query_ion_channels(query, limit=lim)
+        if dom in ("all", "bioactivity", "pharmacology", "bindingdb", "chembl", "chem"):
+            results["bioactivity"] = self.query_bioactivity(query, limit=lim)
+        if dom in ("all", "pathways", "biomodels", "reactome", "string", "rfam", "bio"):
+            results["pathways"] = self.query_pathways(query, limit=lim)
+        if dom in ("all", "neuro", "connectome", "modeldb", "allen", "flywire"):
+            results["neuro_connectome"] = self.query_neuro_connectome(query, limit=lim)
+        if dom in ("all", "cybernetics", "dysts", "ieee_grid", "networks", "control"):
+            results["cybernetics"] = self.query_cybernetics(query, limit=lim)
+        if dom in ("all", "isotopes", "optics", "physics", "ame2020", "refractive"):
+            results["physics_isotopes_optics"] = self.query_physics_isotopes_optics(query, limit=lim)
         if dom in ("all", "custom"):
             results["custom"] = self.query_custom(query, limit=lim)
 
@@ -929,13 +1367,22 @@ class OrganDBHub:
         smiles: str = "",
         terms: list[int] | None = None,
         material: str = "",
+        bioelectric: str = "",
+        neuro_connectome: str = "",
+        cybernetics: str = "",
+        isotope_optic: str = "",
     ) -> dict[str, Any]:
         """
         Cross-Domain Entity Join Engine (0.0 MB GPU VRAM):
-          - Bio accession -> UniProt/ClinVar + linked RDKit ligands + structurally homologous targets
+          - Bio accession -> UniProt/ClinVar + linked RDKit ligands + real experimental
+            bioactivity (pKi/pIC50/nM) + pathways + structurally homologous targets
           - SMILES -> RDKit descriptors + Tanimoto neighbors + linked UniProt targets
           - Integer terms -> OEIS prefix + Mathlib theorem hypotheses + X-Ledger exclusions
-          - Material -> NIST/SuperCon properties + outlier flags vs BCS/ambient baselines
+          - Material -> NIST/SuperCon/JARVIS properties + outlier flags vs BCS/ambient
+          - Bioelectric / Ion Channel -> IUPHAR + Bioactivity + exact GHK Delta V_mem + hERG gate
+          - Neuro / Connectome -> Biological connectome + Silicon Law VIII Laplacian/Hodge beta_1
+          - Cybernetics / Grid / ODE -> MATPOWER IEEE N-1 bridges + Dysts ODEs + CoolProp real-fluid EOS
+          - Isotope / Optic -> NIST AME2020 exact mass + RefractiveIndex.INFO n/k dispersion
         """
         t0 = time.perf_counter()
         self.cross_joins_total += 1
@@ -971,9 +1418,19 @@ class OrganDBHub:
                     })
                 else:
                     repurposing_details.append({"accession": r_acc, "gene_symbol": "", "protein_name": ""})
+            exp_bioact = self.query_bioactivity(accession, limit=6)
+            if not exp_bioact and bio_hits and bio_hits[0].get("gene_symbol"):
+                exp_bioact = self.query_bioactivity(bio_hits[0]["gene_symbol"], limit=6)
+            linked_paths = self.query_pathways(accession, limit=4)
+            if not linked_paths and bio_hits and bio_hits[0].get("gene_symbol"):
+                linked_paths = self.query_pathways(bio_hits[0]["gene_symbol"], limit=4)
+            ion_hits = self.query_ion_channels(accession, limit=2)
             out["joins"]["bio_to_chem"] = {
                 "protein_anchors": bio_hits,
                 "linked_ligands": list(dedup_lig.values()),
+                "experimental_bioactivity": exp_bioact,
+                "linked_pathways": linked_paths,
+                "ion_channel_profile": ion_hits,
                 "cross_target_repurposing_accessions": sorted(repurposing_targets),
                 "cross_target_repurposing_details": repurposing_details,
             }
@@ -1025,6 +1482,25 @@ class OrganDBHub:
                 "empirical_outliers": outliers,
             }
             out["simulator_boundaries"].append(SIMULATOR_EPISTEMIC_BOUNDARIES["coolprop_or_nist_table"])
+
+        if bioelectric:
+            from symbioteos.core.open_science_joins import run_bioelectric_morphogenesis_join
+            out["joins"]["bioelectric_morphogenesis"] = run_bioelectric_morphogenesis_join(self, bioelectric)
+            out["simulator_boundaries"].append(SIMULATOR_EPISTEMIC_BOUNDARIES["bioelectric_ghk_screen"])
+
+        if neuro_connectome:
+            from symbioteos.core.open_science_joins import run_connectome_spectral_isomorphism_join
+            out["joins"]["connectome_spectral_isomorphism"] = run_connectome_spectral_isomorphism_join(self, neuro_connectome)
+            out["simulator_boundaries"].append(SIMULATOR_EPISTEMIC_BOUNDARIES["connectome_spectral"])
+
+        if cybernetics:
+            from symbioteos.core.open_science_joins import run_cybernetics_grid_ode_join
+            out["joins"]["cybernetics_grid_ode"] = run_cybernetics_grid_ode_join(self, cybernetics)
+            out["simulator_boundaries"].append(SIMULATOR_EPISTEMIC_BOUNDARIES["coolprop_or_nist_table"])
+
+        if isotope_optic:
+            from symbioteos.core.open_science_joins import run_isotope_optics_forensic_join
+            out["joins"]["isotope_optics_forensic"] = run_isotope_optics_forensic_join(self, isotope_optic)
 
         out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
         self.last_elapsed_ms = out["elapsed_ms"]

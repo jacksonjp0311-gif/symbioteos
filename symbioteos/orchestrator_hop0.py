@@ -144,10 +144,19 @@ def run_hop0_predispatch_and_council(
                 elif isinstance(c_rcpt, dict):
                     hop0_council_extra.append(c_rcpt)
 
-    # v107.0 Auto-Mode Hop-0 OrganDBHub Local Science Index (< 5 ms SQLite FTS5, 0.0 MB VRAM):
-    # Prevents Auto mode from guessing OEIS IDs (e.g. A004009), UniProt accessions, or YBCO/SuperCon facts already in local SQLite!
+    # v111.0 Auto-Mode Hop-0 OrganDBHub Open Science Knowledge Fabric (< 5 ms SQLite FTS5, 0.0 MB VRAM):
+    # Grounding OEIS, UniProt/ClinVar, SuperCon/JARVIS, IUPHAR bioelectricity, connectomes, IEEE grids & AME2020 isotopes!
     _low_db = str(user_message or "").lower()
-    if any(k in _low_db for k in ("oeis", "uniprot", "clinvar", "ybco", "supercon", "mathlib", "chembl", "p00533")):
+    _db_triggers = (
+        "oeis", "uniprot", "clinvar", "ybco", "supercon", "mathlib", "chembl", "p00533",
+        "iuphar", "ion channel", "herg", "kcnh2", "kcnj2", "kir2.1", "glra1", "ivermectin",
+        "gja1", "cx43", "gap junction", "v_mem", "bioelectric",
+        "connectome", "elegans", "flywire", "modeldb", "allen brain", "allen cell", "ring attractor",
+        "biomodels", "reactome", "rfam", "string ppi", "planmine", "repressilator",
+        "ieee 14", "ieee 30", "ieee 57", "ieee 118", "matpower", "dysts", "netzschleuder", "coolprop",
+        "ame2020", "refractiveindex", "refractive index", "15n4", "linbo3",
+    )
+    if any(k in _low_db for k in _db_triggers):
         try:
             import re as _re
             from symbioteos.core.organ_db_hub import OrganDBHub
@@ -165,7 +174,7 @@ def run_hop0_predispatch_and_council(
             if "ybco" in _low_db or "supercon" in _low_db:
                 q_mat = hub.query("YBCO" if "ybco" in _low_db else user_message[:80], domain="materials", limit=2)
                 for row in ((q_mat.get("results") or {}).get("materials") or [])[:2]:
-                    db_facts.append(f"Material {row.get('material_id') or row.get('name')}: Tc={row.get('tc_k')}K, Hc2={row.get('hc2_tesla')}T, notes={str(row.get('notes') or '')[:140]}")
+                    db_facts.append(f"Material {row.get('material_id') or row.get('name')}: Tc={row.get('tc_k')}K, Hc2={row.get('hc2_tesla')}T, notes={str(row.get('scaling_notes') or row.get('notes') or '')[:140]}")
             m_acc = _re.search(r"\b([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\b", user_message)
             if m_acc:
                 cj = hub.cross_join_entity(accession=m_acc.group(1))
@@ -177,7 +186,59 @@ def run_hop0_predispatch_and_council(
                         for d in (bc.get("cross_target_repurposing_details") or [])
                     )
                     ligs = ", ".join(f"{l.get('name')}({l.get('ligand_id')})" for l in (bc.get("linked_ligands") or [])[:4])
-                    db_facts.append(f"BioChem CrossJoin {pa.get('accession', m_acc.group(1))} {pa.get('gene_symbol', '')}: ligands=[{ligs}] | cross_target_repurposing=[{r_det}]")
+                    ba_str = ", ".join(
+                        f"{b.get('ligand_name')} {b.get('assay_type')}={b.get('affinity_nm')}nM (p={b.get('p_affinity')})"
+                        for b in (bc.get("experimental_bioactivity") or [])[:3]
+                    )
+                    db_facts.append(f"BioChem CrossJoin {pa.get('accession', m_acc.group(1))} {pa.get('gene_symbol', '')}: ligands=[{ligs}] | bioactivity=[{ba_str}] | cross_target_repurposing=[{r_det}]")
+            if any(k in _low_db for k in ("iuphar", "ion channel", "herg", "kcnh2", "kcnj2", "kir2.1", "glra1", "ivermectin", "gja1", "cx43", "gap junction", "v_mem", "bioelectric")):
+                cj_be = hub.cross_join_entity(bioelectric=user_message[:140])
+                bm = (cj_be.get("joins") or {}).get("bioelectric_morphogenesis") or {}
+                ghk = bm.get("ghk_v_mem_simulation") or {}
+                chs = [f"{c.get('gene_symbol')}({c.get('ion_selectivity')})" for c in (bm.get("channels") or [])[:3]]
+                if ghk:
+                    db_facts.append(
+                        f"BioelectricJoin channels=[{', '.join(chs)}] | GHK({ghk.get('perturbation')}): "
+                        f"V_base={ghk.get('v_mem_baseline_mv')}mV -> V_mod={ghk.get('v_mem_modulated_mv')}mV "
+                        f"(dV={ghk.get('delta_v_mem_mv')}mV {ghk.get('direction')}) | hERG_gate={bm.get('cardiac_herg_safety_reference', {}).get('qt_prolongation_gate_active')}"
+                    )
+            if any(k in _low_db for k in ("connectome", "elegans", "flywire", "modeldb", "allen brain", "allen cell", "ring attractor")):
+                cj_nc = hub.cross_join_entity(neuro_connectome=user_message[:140])
+                cs = (cj_nc.get("joins") or {}).get("connectome_spectral_isomorphism") or {}
+                nrecs = cs.get("neuro_records") or []
+                if nrecs:
+                    r0 = nrecs[0]
+                    st = r0.get("spectral_topology") or {}
+                    sref = cs.get("silicon_isomorphism_reference") or {}
+                    sst = sref.get("spectral_topology") or {}
+                    db_facts.append(
+                        f"ConnectomeSpectral {r0.get('record_id')} ({r0.get('species')}, V={r0.get('n_nodes')}, E={r0.get('n_edges')}): "
+                        f"lambda2={st.get('fiedler_lambda_2_norm', 0)} beta1={st.get('betti_1_independent_cycles', 0)} gap_edges={st.get('gap_junction_edges', 0)} "
+                        f"| SiliconRef(LawVIII lambda2={sst.get('fiedler_lambda_2_norm', 0)} beta1={sst.get('betti_1_independent_cycles', 0)})"
+                    )
+            if any(k in _low_db for k in ("ieee 14", "ieee 30", "ieee 57", "ieee 118", "matpower", "dysts", "netzschleuder", "coolprop")):
+                cj_cy = hub.cross_join_entity(cybernetics=user_message[:140])
+                cg = (cj_cy.get("joins") or {}).get("cybernetics_grid_ode") or {}
+                crecs = cg.get("cybernetics_records") or []
+                if crecs:
+                    c0 = crecs[0]
+                    ta = c0.get("topology_audit") or {}
+                    eos = cg.get("coolprop_real_fluid_eos") or {}
+                    db_facts.append(
+                        f"CyberneticsBench {c0.get('bench_id')}: {c0.get('equations_or_topology', '')[:160]} "
+                        f"| bridges={ta.get('n_minus_1_radial_bridges', [])} beta1={ta.get('betti_1_independent_cycles', c0.get('invariants', {}).get('beta_1_cycles', 0))}"
+                        + (f" | CoolProp({eos.get('fluid')} Tc={eos.get('t_crit_k')}K Pc={eos.get('p_crit_mpa')}MPa)" if eos else "")
+                    )
+            if any(k in _low_db for k in ("ame2020", "refractiveindex", "refractive index", "15n4", "linbo3")):
+                cj_io = hub.cross_join_entity(isotope_optic=user_message[:100])
+                pio = (cj_io.get("joins") or {}).get("isotope_optics_forensic", {}).get("physics_isotopes_optics") or []
+                if pio:
+                    p0 = pio[0]
+                    db_facts.append(f"PhysicsRef {p0.get('entry_id')} ({p0.get('symbol_or_formula')}): primary={p0.get('val_primary')} | {str(p0.get('notes') or '')[:140]}")
+            if any(k in _low_db for k in ("biomodels", "reactome", "rfam", "string ppi", "planmine", "repressilator")):
+                pws = hub.query_pathways(user_message[:100], limit=2)
+                for pw in pws[:2]:
+                    db_facts.append(f"Pathway {pw.get('pathway_id')} ({pw.get('category')}): {pw.get('name')} | {str(pw.get('kinetics_summary') or '')[:140]}")
             if db_facts:
                 db_rcpt = {
                     "organ": "OrganDBHub_LocalScienceIndex",

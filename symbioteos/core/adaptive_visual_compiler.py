@@ -215,7 +215,7 @@ def compile_visual_from_receipt(receipt: dict[str, Any] | None) -> dict[str, Any
                 "series": [{"name": "Stake Fraction (%)", "values": [round(float(m_k.group(1)) * 100.0, 2), round(float(m_k.group(2)) * 100.0, 2)], "colors": ["#f59e0b", "#00f5c4"]}],
             }, src_organ=org, src_sha=sha)
 
-    # 6. OrganDBHub: Cross-Target Bio-Chem Repurposing Mermaid Graph
+    # 6. OrganDBHub: Cross-Target Bio-Chem Repurposing, Bioelectric V_mem, & Connectome Spectral Visuals
     if org == "OrganDBHub_LocalScienceIndex":
         if "P00533" in blob and ("P00519" in blob or "P24941" in blob):
             mmd = "\n".join([
@@ -230,6 +230,31 @@ def compile_visual_from_receipt(receipt: dict[str, Any] | None) -> dict[str, Any
                 "kind": "mermaid",
                 "title": "Verified Local DB Bio-Chem Repurposing Graph [LOCAL_DB_SCREEN]",
                 "code": mmd,
+            }, src_organ=org, src_sha=sha)
+        m_vm = re.search(r"V_base=(-?\d+(?:\.\d+)?)mV\s*->\s*V_mod=(-?\d+(?:\.\d+)?)mV", blob)
+        if "BioelectricJoin" in blob and m_vm:
+            v_b = float(m_vm.group(1))
+            v_m = float(m_vm.group(2))
+            return _seal_visual({
+                "kind": "chart",
+                "chart_type": "bar",
+                "title": "Bioelectric GHK Resting Membrane Potential Shift [LOCAL_DB_SCREEN]",
+                "y_label": "Membrane Potential V_mem (mV)",
+                "labels": ["Baseline V_mem", "Modulated V_mem"],
+                "series": [{"name": "GHK V_mem (mV)", "values": [round(v_b, 2), round(v_m, 2)], "colors": ["#38bdf8", "#00f5c4" if v_m > v_b else "#a78bfa"]}],
+            }, src_organ=org, src_sha=sha)
+        m_cs = re.search(
+            r"ConnectomeSpectral.*?lambda2=(\d+(?:\.\d+)?)\s+beta1=(\d+).*?Silicon(?:Ref|LawVIII)\(.*?lambda2=(\d+(?:\.\d+)?)\s+beta1=(\d+)",
+            blob,
+        )
+        if m_cs:
+            return _seal_visual({
+                "kind": "chart",
+                "chart_type": "bar",
+                "title": "Biological Connectome vs Silicon Law VIII Spectral Topology",
+                "y_label": "Normalized Laplacian Fiedler lambda_2",
+                "labels": [f"Bio Connectome (beta_1={m_cs.group(2)})", f"Silicon Law VIII (beta_1={m_cs.group(4)})"],
+                "series": [{"name": "Fiedler Spectral Gap lambda_2", "values": [round(float(m_cs.group(1)), 4), round(float(m_cs.group(3)), 4)], "colors": ["#00f5c4", "#38bdf8"]}],
             }, src_organ=org, src_sha=sha)
 
     # 7. Organ 113: Interactive PBFT Byzantine Quorum Simulator (sim)

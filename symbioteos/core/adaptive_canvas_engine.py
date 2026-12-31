@@ -194,3 +194,67 @@ def verify_formula_safe(raw_formula: str, *, substitutions: dict[str, float] | N
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             "gpu_vram_mb": 0.0,
         }
+
+
+def render_chem_proof_card(
+    smiles: str,
+    *,
+    name: str = "",
+    media_dir: Any = None,
+) -> dict[str, Any]:
+    """
+    Proof-carrying RDKit 2D molecular structure & drug-likeness card backed
+    directly by pure-CPU Organ 73 ChemLab (`0.0 MB` extra GPU VRAM).
+    """
+    t0 = time.perf_counter()
+    smi = str(smiles or "").strip()
+    if not smi or len(smi) > 260:
+        return {"ok": False, "error": "Provide a valid SMILES string (1..260 chars).", "gpu_vram_mb": 0.0}
+    try:
+        from pathlib import Path
+        from symbioteos.core.organ73_chemlab import Organ73ChemLab
+
+        mdir = Path(media_dir) if media_dir is not None else None
+        lab = Organ73ChemLab(media_dir=mdir)
+        res = lab.analyze_molecule(smi, compute_3d=False, render_svg=True)
+        if not res.get("ok"):
+            return {"ok": False, "error": str(res.get("error") or "RDKit rejected SMILES."), "gpu_vram_mb": 0.0}
+
+        svg_text = ""
+        vis = res.get("visual") or {}
+        if isinstance(vis, dict) and vis.get("path"):
+            vp = Path(str(vis["path"]))
+            if vp.is_file():
+                svg_text = vp.read_text(encoding="utf-8", errors="replace")
+        elif isinstance(vis, dict) and vis.get("filename") and mdir is not None:
+            vp = mdir / str(vis["filename"])
+            if vp.is_file():
+                svg_text = vp.read_text(encoding="utf-8", errors="replace")
+
+        props = {
+            "formula": res.get("formula"),
+            "mw": res.get("molecular_weight") or res.get("mw"),
+            "logp": res.get("logp"),
+            "tpsa": res.get("tpsa"),
+            "hbd": res.get("hbd"),
+            "hba": res.get("hba"),
+            "qed": res.get("qed"),
+            "lipinski_pass": res.get("lipinski_pass"),
+        }
+        payload = {
+            "ok": True,
+            "schema": "symbioteos.adaptive_chem_card.v1",
+            "organ": "Organ73_ChemLab",
+            "smiles": str(res.get("canonical_smiles") or smi),
+            "name": str(name or res.get("name") or smi)[:64],
+            "properties": props,
+            "svg": svg_text,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "gpu_vram_mb": 0.0,
+        }
+        payload["proof_sha16"] = hashlib.sha256(
+            json.dumps({k: v for k, v in payload.items() if k != "svg"}, sort_keys=True).encode("utf-8")
+        ).hexdigest()[:16]
+        return payload
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}", "gpu_vram_mb": 0.0}

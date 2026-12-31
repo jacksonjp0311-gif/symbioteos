@@ -369,6 +369,16 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "5. Cross-Domain Collapse Threshold Bridge: Quantized memory phase transition collapse, adversarial Byzantine consensus quorums (PBFT N >= 3f + 1), and morphogenetic homeostasis share finite-observer redundancy thresholds governed by free-energy / overlap margins rather than smooth linear decay."
         ),
     },
+    {
+        "path": "science_vault://29_v110_universal_proof_carrying_output_studio",
+        "text": (
+            "Authoritative Reference: SymbioteOS v110.0 Universal Proof-Carrying Output Studio (Paper LX): "
+            "Expands Symbiote's offline Alienware Adaptive Output Studio from 5 to 13 native zero-CDN primitives (0.0 MB extra GPU VRAM): "
+            "1. Core v108 Primitives: Offline KaTeX math + 1-click SymPy verification, Alienware native-SVG Mermaid diagrams, interactive SVG charts, sanitized SVG vectors, CSP-sandboxed HTML/JS micro-apps with auto-repair, and sortable CSV/Markdown tables. "
+            "2. 8 New Declarative Studio Pack Primitives (adaptive_studio_pack.js): Desmos-grade interactive parameter simulators (sim/lab powered by a pure-JS safe recursive-descent math parser), Alienware presentation slide decks (slides/deck with keyboard navigation and standalone HTML export), telemetry bento dashboards (dashboard/bento with sparklines and radial gauges), interactive SVG neural mind maps (mindmap), chronological research roadmaps (timeline), live weighted decision scorecards (compare/matrix), active mastery flashcards and quizzes (quiz/flashcards), and proof-carrying RDKit 2D molecular structure cards (chem via POST /api/canvas/render_chem backed by pure-CPU Organ 73). "
+            "3. Canvas Co-Edit, Diff, PDF & Offline Dual-Voice Audio Briefings: Split-Pane Canvas now supports live Edit mode creating new tracked versions, colored line-by-line Diff mode, Highlight-to-Refine selection prompts, clean PDF print export, and 1-click 100% local offline Dual-Voice Audio Briefings (POST /api/canvas/audio_briefing using Windows SAPI Microsoft Zira + Microsoft David voices at 0.0 MB VRAM)."
+        ),
+    },
 )
 
 
@@ -399,6 +409,7 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("riemannian", 3.0), ("x14", 3.0), ("x15", 3.0), ("rg sleep", 3.5), ("belief dial", 3.0),
         ("quarantine", 2.5), ("quantized", 2.0), ("consensus", 2.0), ("collapse", 1.8),
         ("threshold", 1.8), ("phase transition", 2.5), ("morphogenesis", 2.5), ("adversarial", 1.8),
+        ("slides", 2.5), ("dashboard", 2.5), ("mindmap", 3.0), ("audio briefing", 3.5), ("render_chem", 3.5), ("studio pack", 3.5),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

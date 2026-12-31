@@ -1,0 +1,48 @@
+{
+  "schema": "symbioteos.paper60.v110.receipt.v1",
+  "paper": "Paper LX",
+  "version": "110.0.0",
+  "title": "Universal Proof-Carrying Output Studio: 13 Offline Alienware Primitives, Co-Edit/Diff Canvas, RDKit Chem Cards & Local Dual-Voice Audio Briefings",
+  "timestamp_utc": "2026-12-31T18:17:46Z",
+  "passed": 6,
+  "total": 6,
+  "all_pass": true,
+  "gpu_vram_mb": 0.0,
+  "elapsed_ms": 1914.1,
+  "checks": {
+    "rdkit_proof_carrying_chem_card": {
+      "pass": true,
+      "formula": "C9H8O4",
+      "mw": 180.159,
+      "proof_sha16": "d2a958517547a4b4"
+    },
+    "offline_dual_voice_audio_briefing": {
+      "pass": true,
+      "voices_used": "Microsoft Zira Desktop + Microsoft David Desktop",
+      "bytes": 728114,
+      "audio_sha16": "d03b5035b58db5db"
+    },
+    "interactive_pbft_sim_compiler": {
+      "pass": true,
+      "visual_sha16": "1d18417f92bc81be"
+    },
+    "studio_pack_8_primitives_and_coedit": {
+      "pass": true,
+      "studio_pack_bytes": 36632,
+      "total_adaptive_primitives": 13
+    },
+    "hard_budgets_and_vault_pack29": {
+      "pass": true,
+      "prompt_tokens": 794,
+      "server_py_lines": 788,
+      "index_html_lines": 986,
+      "vault_packs": 29
+    },
+    "alienware_mermaid_native_svg_guard": {
+      "pass": true,
+      "native_svg_labels": true
+    }
+  },
+  "receipt_sha256": "dadba4436bcb406757b418ce431792f2899a7cf793a6d8c9ccaa3995da866526",
+  "receipt_sha16": "dadba4436bcb4067"
+}

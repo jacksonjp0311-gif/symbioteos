@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "109.0.0"
-description = "SymbioteOS v109.0: Neurophysics Control (Laws XI-XV), Pre-Speech Specific-Heat C_V Thermometer, S_0 Commutative Multi-Mind MMU, Time-Cell-Debiased RG Sleep & Proof-Carrying Adaptive Studio."
+version = "110.0.0"
+description = "SymbioteOS v110.0: Universal Proof-Carrying Output Studio (13 Alienware Primitives, Co-Edit/Diff Canvas, RDKit Chem & Offline Dual-Voice Audio Briefings) + Neurophysics Control."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

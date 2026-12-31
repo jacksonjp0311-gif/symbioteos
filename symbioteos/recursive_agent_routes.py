@@ -27,7 +27,8 @@ from typing import Any
 
 from symbioteos import __version__
 from symbioteos.core.abduction_falsification_engine import AbductionFalsificationEngine, build_residual_profile
-from symbioteos.core.adaptive_canvas_engine import verify_formula_safe
+from symbioteos.core.adaptive_audio_briefing import synthesize_offline_audio_briefing
+from symbioteos.core.adaptive_canvas_engine import render_chem_proof_card, verify_formula_safe
 from symbioteos.core.adaptive_visual_compiler import compile_visuals_from_receipts
 from symbioteos.core.artifact_trace_service import build_a2a_agent_card
 from symbioteos.core.bicameral_swarm_coordinator import BicameralCoordinator, SharedHippocampusSwarm
@@ -113,9 +114,12 @@ def _get_knowledge_compiler(engine: Any) -> VerifiedKnowledgeCompiler:
 
 def _get_organ78(engine: Any):
     o78 = getattr(engine, "organ78_meta", None) or getattr(engine, "organ78_falsification", None)
-    if o78 is not None and not getattr(o78, "_v10_x_seeded", False) and hasattr(o78, "seed_engine_v10_falsifications"):
+    if o78 is not None and not getattr(o78, "_v10_x_seeded", False):
         try:
-            o78.seed_engine_v10_falsifications()
+            if hasattr(o78, "seed_all_silicon_falsifications"):
+                o78.seed_all_silicon_falsifications()
+            elif hasattr(o78, "seed_engine_v10_falsifications"):
+                o78.seed_engine_v10_falsifications()
             setattr(o78, "_v10_x_seeded", True)
         except Exception:
             pass
@@ -425,6 +429,25 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             raw_recs = [(body or {}).get("receipt")]
         visuals = compile_visuals_from_receipts(list(raw_recs or []), max_visuals=4)
         handler._send_json(200, {"ok": True, "count": len(visuals), "visuals": visuals, "gpu_vram_mb": 0.0})
+        return True
+
+    if clean == "/api/canvas/render_chem":
+        from symbioteos.runtime_paths import MEDIA_DIR
+        smi = str((body or {}).get("smiles") or "").strip()
+        nm = str((body or {}).get("name") or "").strip()
+        res = render_chem_proof_card(smi, name=nm, media_dir=MEDIA_DIR)
+        handler._send_json(200 if res.get("ok") else 422, res)
+        return True
+
+    if clean == "/api/canvas/audio_briefing":
+        from symbioteos.runtime_paths import MEDIA_DIR
+        txt = str((body or {}).get("text") or "").strip()
+        mode = str((body or {}).get("mode") or "dual").strip().lower()
+        if not txt:
+            handler._send_json(400, {"ok": False, "error": "Missing text for audio briefing", "gpu_vram_mb": 0.0})
+            return True
+        res = synthesize_offline_audio_briefing(txt, media_dir=MEDIA_DIR, mode=mode)
+        handler._send_json(200 if res.get("ok") else 500, res)
         return True
 
     if not clean.startswith("/api/agents/"):

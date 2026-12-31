@@ -6,6 +6,12 @@
   'use strict';
 
   const PALETTE = ['#00f5c4', '#38bdf8', '#a78bfa', '#fbbf24', '#fb7185', '#34d399', '#f472b6', '#60a5fa'];
+  const CUSTOM_RENDERERS = new Map();
+  const BUILTIN_ADAPTIVE_LANGS = new Set([
+    'mermaid', 'chart', 'plot', 'symchart', 'svg', 'html', 'widget', 'csv',
+    'sim', 'lab', 'slides', 'deck', 'dashboard', 'bento', 'mindmap',
+    'timeline', 'compare', 'matrix', 'quiz', 'flashcards', 'chem',
+  ]);
   const ARTIFACT_STORE = new Map();
   const ARTIFACT_ORDER = [];
   let ART_SEQ = 0;
@@ -970,6 +976,11 @@
 
   function renderArtifactPayload(stageEl, rec) {
     stageEl.innerHTML = '';
+    const customFn = CUSTOM_RENDERERS.get(rec.kind);
+    if (typeof customFn === 'function') {
+      customFn(stageEl, rec);
+      return;
+    }
     if (rec.kind === 'mermaid') {
       const host = document.createElement('div');
       stageEl.appendChild(host);
@@ -1164,7 +1175,87 @@
     return card;
   }
 
-  /* ---------- Right-Side Resizable Split-Pane Canvas Drawer ---------- */
+  /* ---------- Pure-JS Line Diff + Local Offline Dual-Voice Audio Briefing Helper ---------- */
+  function computeSimpleLineDiff(oldText, newText) {
+    const a = String(oldText || '').split(/\r?\n/);
+    const b = String(newText || '').split(/\r?\n/);
+    const out = [];
+    const maxLen = Math.max(a.length, b.length);
+    for (let i = 0; i < maxLen; i++) {
+      const la = i < a.length ? a[i] : null;
+      const lb = i < b.length ? b[i] : null;
+      if (la === lb && la !== null) out.push({ kind: 'eq', text: la });
+      else {
+        if (la !== null) out.push({ kind: 'del', text: la });
+        if (lb !== null) out.push({ kind: 'add', text: lb });
+      }
+    }
+    return out;
+  }
+
+  async function requestAudioBriefing(text, hostEl, mode) {
+    if (!hostEl) return;
+    let deck = hostEl.querySelector('.sym-audio-briefing-bar');
+    if (!deck) {
+      deck = document.createElement('div');
+      deck.className = 'sym-audio-briefing-bar';
+      hostEl.appendChild(deck);
+    }
+    deck.innerHTML = '<span class="sym-pending-dot"></span><span>Synthesizing local offline Dual-Voice Audio Briefing (0 MB GPU VRAM)...</span>';
+    try {
+      const resp = await fetch('/api/canvas/audio_briefing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: String(text || '').slice(0, 6000), mode: mode || 'dual' }),
+      });
+      const data = await resp.json();
+      if (!data.ok || !data.url) {
+        deck.innerHTML = `<span style="color:#fda4af">Audio briefing unavailable: ${esc(data.error || 'synthesis failed')}</span>`;
+        return;
+      }
+      deck.innerHTML = '';
+      const lbl = document.createElement('span');
+      lbl.className = 'sym-art-kind proof';
+      lbl.textContent = data.mode === 'dual' ? 'DUAL-VOICE BRIEFING' : 'AUDIO BRIEFING';
+      const aud = document.createElement('audio');
+      aud.controls = true;
+      aud.src = data.url;
+      aud.className = 'sym-audio-el';
+      const dl = document.createElement('a');
+      dl.href = data.url;
+      dl.download = data.filename || 'symbiote_briefing.wav';
+      dl.className = 'sym-mini-btn';
+      dl.textContent = '.WAV';
+      const meta = document.createElement('span');
+      meta.className = 'sym-art-sha';
+      meta.textContent = `${data.voices_used || 'SAPI'} | SHA:${String(data.audio_sha16 || '').slice(0, 10)}`;
+      deck.appendChild(lbl);
+      deck.appendChild(aud);
+      deck.appendChild(dl);
+      deck.appendChild(meta);
+    } catch (err) {
+      deck.innerHTML = `<span style="color:#fda4af">Audio error: ${esc(err && err.message ? err.message : err)}</span>`;
+    }
+  }
+
+  function printCanvasArtifactToPdf(rec, bodyEl) {
+    const w = window.open('', '_blank', 'width=960,height=720');
+    if (!w) return;
+    const svg = bodyEl && bodyEl.querySelector('svg');
+    const inner = svg
+      ? new XMLSerializer().serializeToString(svg)
+      : `<pre style="white-space:pre-wrap;font-family:monospace">${esc(rec.code)}</pre>`;
+    w.document.open();
+    w.document.write(
+      `<!doctype html><html><head><meta charset="utf-8"><title>${esc(rec.title)}</title>` +
+      `<style>body{margin:24px;background:#050810;color:#f1f5f9;font-family:system-ui,sans-serif}h1{font-size:20px;color:#5eead4;border-bottom:1px solid #334155;padding-bottom:8px}svg{max-width:100%;height:auto}@media print{body{background:#fff;color:#0f172a}}</style>` +
+      `</head><body><h1>${esc(rec.title)}</h1><div>${inner}</div></body></html>`
+    );
+    w.document.close();
+    setTimeout(() => { try { w.print(); } catch (_) {} }, 250);
+  }
+
+  /* ---------- Right-Side Resizable Split-Pane Canvas Drawer (v110.0 Co-Edit + Diff + Audio) ---------- */
   function ensureCanvasPane() {
     if (CANVAS_PANE) return CANVAS_PANE;
     const pane = document.createElement('aside');
@@ -1187,12 +1278,18 @@
         `<div class="sym-art-controls">` +
           `<button type="button" class="sym-mini-btn active" id="symCanvasPrevBtn">Preview</button>` +
           `<button type="button" class="sym-mini-btn" id="symCanvasCodeBtn">Code</button>` +
+          `<button type="button" class="sym-mini-btn" id="symCanvasEditBtn">Edit</button>` +
+          `<button type="button" class="sym-mini-btn" id="symCanvasDiffBtn">Diff</button>` +
+          `<button type="button" class="sym-mini-btn" id="symCanvasRefineBtn" title="Highlight text in Edit/Code or click to ask Symbiote to refine">Refine Sel</button>` +
+          `<button type="button" class="sym-mini-btn" id="symCanvasAudioBtn" title="Generate 100% local offline Dual-Voice Audio Briefing">Audio</button>` +
+          `<button type="button" class="sym-mini-btn" id="symCanvasPdfBtn" title="Open clean printable PDF layout">PDF</button>` +
           `<button type="button" class="sym-mini-btn" id="symCanvasCopyBtn">Copy</button>` +
           `<button type="button" class="sym-mini-btn accent" id="symCanvasExportBtn">Export</button>` +
         `</div>` +
         `<div class="sym-canvas-versions" id="symCanvasVersions"></div>` +
       `</div>` +
       `<div class="sym-canvas-body" id="symCanvasBody"></div>` +
+      `<div class="sym-canvas-audio-slot" id="symCanvasAudioSlot"></div>` +
       `<div class="sym-canvas-foot">` +
         `<span id="symCanvasFootLeft">Offline Render | 0 MB Extra VRAM</span>` +
         `<span id="symCanvasFootRight">Esc to close</span>` +
@@ -1204,6 +1301,11 @@
     const fsBtn = pane.querySelector('#symCanvasFsBtn');
     const prevBtn = pane.querySelector('#symCanvasPrevBtn');
     const codeBtn = pane.querySelector('#symCanvasCodeBtn');
+    const editBtn = pane.querySelector('#symCanvasEditBtn');
+    const diffBtn = pane.querySelector('#symCanvasDiffBtn');
+    const refineBtn = pane.querySelector('#symCanvasRefineBtn');
+    const audioBtn = pane.querySelector('#symCanvasAudioBtn');
+    const pdfBtn = pane.querySelector('#symCanvasPdfBtn');
     const copyBtn = pane.querySelector('#symCanvasCopyBtn');
     const exportBtn = pane.querySelector('#symCanvasExportBtn');
     const resizer = pane.querySelector('#symCanvasResizer');
@@ -1215,13 +1317,33 @@
       const isFs = pane.classList.toggle('fullscreen');
       fsBtn.textContent = isFs ? 'Exit Fullscreen' : 'Fullscreen';
     });
-    prevBtn.addEventListener('click', () => {
-      CANVAS_MODE = 'preview';
-      renderActiveCanvas();
+    prevBtn.addEventListener('click', () => { CANVAS_MODE = 'preview'; renderActiveCanvas(); });
+    codeBtn.addEventListener('click', () => { CANVAS_MODE = 'code'; renderActiveCanvas(); });
+    editBtn.addEventListener('click', () => { CANVAS_MODE = 'edit'; renderActiveCanvas(); });
+    diffBtn.addEventListener('click', () => { CANVAS_MODE = 'diff'; renderActiveCanvas(); });
+    refineBtn.addEventListener('click', () => {
+      const rec = ARTIFACT_STORE.get(ACTIVE_CANVAS_ID);
+      if (!rec) return;
+      const ta = pane.querySelector('.sym-canvas-editor');
+      let sel = '';
+      if (ta && ta.selectionEnd > ta.selectionStart) {
+        sel = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim();
+      } else {
+        sel = String(window.getSelection ? window.getSelection().toString() : '').trim();
+      }
+      const prompt = sel
+        ? `Refine and verify this exact excerpt from the "${rec.title}" (${rec.kind}) artifact:\n\n\`\`\`\n${sel.slice(0, 600)}\n\`\`\`\n\nReturn the improved \`\`\`${rec.kind} block.`
+        : `Upgrade and verify the "${rec.title}" (${rec.kind}) artifact with deeper rigor and output the improved \`\`\`${rec.kind} block.`;
+      if (typeof window.usePrompt === 'function') window.usePrompt(prompt);
     });
-    codeBtn.addEventListener('click', () => {
-      CANVAS_MODE = 'code';
-      renderActiveCanvas();
+    audioBtn.addEventListener('click', () => {
+      const rec = ARTIFACT_STORE.get(ACTIVE_CANVAS_ID);
+      const slot = pane.querySelector('#symCanvasAudioSlot');
+      if (rec && slot) requestAudioBriefing(`${rec.title}. ${rec.subtitle || ''} ${rec.code}`, slot, 'dual');
+    });
+    pdfBtn.addEventListener('click', () => {
+      const rec = ARTIFACT_STORE.get(ACTIVE_CANVAS_ID);
+      if (rec) printCanvasArtifactToPdf(rec, pane.querySelector('#symCanvasBody'));
     });
     copyBtn.addEventListener('click', () => {
       const rec = ARTIFACT_STORE.get(ACTIVE_CANVAS_ID);
@@ -1235,10 +1357,14 @@
         downloadBlob(rec.id + '.html', buildSandboxedWidgetSrcdoc(rec.code, rec.id), 'text/html;charset=utf-8');
       } else if (rec.kind === 'csv') {
         downloadBlob(rec.id + '.csv', rec.code, 'text/csv;charset=utf-8');
+      } else if (rec.kind === 'slides' || rec.kind === 'deck') {
+        const exp = body && body.querySelector('[data-slides-export="1"]');
+        if (exp) exp.click();
+        else downloadBlob(rec.id + '.json', rec.code, 'application/json;charset=utf-8');
       } else {
         const svg = body && body.querySelector('svg');
         if (svg) downloadBlob(rec.id + '.svg', new XMLSerializer().serializeToString(svg), 'image/svg+xml;charset=utf-8');
-        else downloadBlob(rec.id + '.txt', rec.code, 'text/plain;charset=utf-8');
+        else downloadBlob(rec.id + '.json', rec.code, 'application/json;charset=utf-8');
       }
     });
 
@@ -1274,6 +1400,8 @@
     pane.querySelector('#symCanvasTitle').textContent = rec.title;
     pane.querySelector('#symCanvasPrevBtn').classList.toggle('active', CANVAS_MODE === 'preview');
     pane.querySelector('#symCanvasCodeBtn').classList.toggle('active', CANVAS_MODE === 'code');
+    pane.querySelector('#symCanvasEditBtn').classList.toggle('active', CANVAS_MODE === 'edit');
+    pane.querySelector('#symCanvasDiffBtn').classList.toggle('active', CANVAS_MODE === 'diff');
     pane.querySelector('#symCanvasFootLeft').textContent = rec.proofSha
       ? `SHA-256: ${rec.proofSha.slice(0, 16)} | Zero External CDN`
       : `Artifact ${rec.id} | Offline Sandboxed Renderer`;
@@ -1300,6 +1428,55 @@
       pre.style.maxHeight = 'none';
       pre.textContent = rec.code;
       body.appendChild(pre);
+    } else if (CANVAS_MODE === 'edit') {
+      const bar = document.createElement('div');
+      bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px';
+      const hint = document.createElement('span');
+      hint.className = 'sym-art-sha';
+      hint.textContent = 'Live Co-Edit: edit source below and save as a new Canvas version (or highlight text + click Refine Sel).';
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'sym-mini-btn accent';
+      saveBtn.textContent = 'Apply & Save New Version';
+      const ta = document.createElement('textarea');
+      ta.className = 'sym-canvas-editor';
+      ta.value = rec.code;
+      saveBtn.addEventListener('click', () => {
+        const nextRec = registerArtifact({
+          kind: rec.kind,
+          title: rec.title,
+          subtitle: rec.subtitle,
+          code: ta.value,
+          proofCarrying: false,
+        });
+        nextRec.parentId = rec.id;
+        ACTIVE_CANVAS_ID = nextRec.id;
+        CANVAS_MODE = 'preview';
+        renderActiveCanvas();
+      });
+      bar.appendChild(hint);
+      bar.appendChild(saveBtn);
+      body.appendChild(bar);
+      body.appendChild(ta);
+    } else if (CANVAS_MODE === 'diff') {
+      const prevIdx = Math.max(0, ARTIFACT_ORDER.indexOf(rec.id) - 1);
+      const baseRec = rec.parentId ? ARTIFACT_STORE.get(rec.parentId) : ARTIFACT_STORE.get(ARTIFACT_ORDER[prevIdx]);
+      const baseCode = (baseRec && baseRec.id !== rec.id) ? baseRec.code : rec.code;
+      const lines = computeSimpleLineDiff(baseCode, rec.code);
+      const hdr = document.createElement('div');
+      hdr.className = 'sym-art-sha';
+      hdr.style.marginBottom = '8px';
+      hdr.textContent = baseRec && baseRec.id !== rec.id
+        ? `Comparing v${baseRec.version} -> v${rec.version}`
+        : `No prior version to diff yet; edit in Edit mode to create v${rec.version + 1}.`;
+      const pre = document.createElement('div');
+      pre.className = 'sym-canvas-diff';
+      pre.innerHTML = lines.map((ln) => {
+        const pfx = ln.kind === 'add' ? '+' : (ln.kind === 'del' ? '-' : ' ');
+        return `<div class="sym-diff-ln ${ln.kind}">${pfx} ${esc(ln.text)}</div>`;
+      }).join('');
+      body.appendChild(hdr);
+      body.appendChild(pre);
     } else {
       renderArtifactPayload(body, rec);
     }
@@ -1316,15 +1493,25 @@
 
   /* ---------- Slot Hydration & Proof-Carrying SSE Handler ---------- */
   function inferTitleFromFence(kind, code) {
-    if (kind === 'chart' || kind === 'plot' || kind === 'symchart') {
-      const sp = parseChartSpec(code);
-      if (sp && sp.title) return String(sp.title);
-      return 'Interactive Chart';
-    }
+    try {
+      const parsed = JSON.parse(String(code || '').trim());
+      if (parsed && typeof parsed === 'object' && parsed.title) return String(parsed.title);
+      if (parsed && typeof parsed === 'object' && parsed.name) return String(parsed.name);
+      if (parsed && typeof parsed === 'object' && parsed.label) return String(parsed.label);
+    } catch (_) {}
+    if (kind === 'chart' || kind === 'plot' || kind === 'symchart') return 'Interactive Chart';
     if (kind === 'mermaid') return 'Mermaid Architecture Diagram';
     if (kind === 'svg') return 'Inline Vector Graphic';
     if (kind === 'html' || kind === 'widget') return 'Interactive Sandboxed Micro-App';
     if (kind === 'csv') return 'Interactive Data Table';
+    if (kind === 'sim' || kind === 'lab') return 'Interactive Physics & Math Lab';
+    if (kind === 'slides' || kind === 'deck') return 'Alienware Slide Deck';
+    if (kind === 'dashboard' || kind === 'bento') return 'Mission Telemetry Dashboard';
+    if (kind === 'mindmap') return 'Interactive Neural Mind Map';
+    if (kind === 'timeline') return 'Research & Evolution Timeline';
+    if (kind === 'compare' || kind === 'matrix') return 'Weighted Decision Matrix';
+    if (kind === 'quiz' || kind === 'flashcards') return 'Active Mastery Studio';
+    if (kind === 'chem') return 'RDKit Proof-Carrying Molecule';
     return 'Adaptive Artifact';
   }
 
@@ -1378,6 +1565,21 @@
     slotEl.appendChild(card);
   }
 
+  function registerRenderer(kinds, fn) {
+    const arr = Array.isArray(kinds) ? kinds : [kinds];
+    arr.forEach((k) => {
+      const kl = String(k || '').trim().toLowerCase();
+      if (kl) {
+        CUSTOM_RENDERERS.set(kl, fn);
+        BUILTIN_ADAPTIVE_LANGS.add(kl);
+      }
+    });
+  }
+
+  function isAdaptiveLang(lang) {
+    return BUILTIN_ADAPTIVE_LANGS.has(String(lang || '').trim().toLowerCase());
+  }
+
   window.SymbioteCanvas = {
     renderMathHtml,
     buildDisplayEquationHtml,
@@ -1388,5 +1590,13 @@
     openInCanvas,
     sanitizeSvgString,
     parseChartSpec,
+    registerRenderer,
+    isAdaptiveLang,
+    requestAudioBriefing,
+    esc,
+    downloadBlob,
+    exportSvgAsPng,
+    copyStr,
+    PALETTE,
   };
 })();

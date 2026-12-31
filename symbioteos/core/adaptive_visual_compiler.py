@@ -232,6 +232,37 @@ def compile_visual_from_receipt(receipt: dict[str, Any] | None) -> dict[str, Any
                 "code": mmd,
             }, src_organ=org, src_sha=sha)
 
+    # 7. Organ 113: Interactive PBFT Byzantine Quorum Simulator (sim)
+    if org == "Organ113_CryptoPQCSystemsLab":
+        m_pb = re.search(r"PBFT\s+N=(\d+)\s+f=(\d+)", blob, re.I)
+        if m_pb:
+            n_val = max(4, min(64, int(m_pb.group(1))))
+            f_val = max(1, min(20, int(m_pb.group(2))))
+            return _seal_visual({
+                "kind": "sim",
+                "title": f"Interactive PBFT Byzantine Quorum Lab (Verified N={n_val}, f={f_val})",
+                "subtitle": "Drag N and f sliders to inspect exact honest overlap = N - 3f (Safe iff N >= 3f + 1)",
+                "sliders": [
+                    {"id": "N", "label": "Total Validators (N)", "min": 4, "max": 40, "step": 1, "value": n_val, "unit": "nodes"},
+                    {"id": "f", "label": "Byzantine Faults (f)", "min": 1, "max": 12, "step": 1, "value": f_val, "unit": "faults"},
+                ],
+                "readouts": [
+                    {"label": "Quorum Size Q = N - f", "expr": "N - f", "unit": "nodes"},
+                    {"label": "Min Safe Nodes (3f + 1)", "expr": "3 * f + 1", "unit": "nodes"},
+                    {"label": "Guaranteed Honest Overlap", "expr": "max(0, N - 3 * f)", "unit": "nodes", "limit": 1, "limit_op": "<"},
+                ],
+                "plot": {
+                    "x_var": "x",
+                    "x_min": 1,
+                    "x_max": 12,
+                    "x_label": "Byzantine Faults f",
+                    "y_label": "Honest Overlap (N - 3f)",
+                    "marker_x_var": "f",
+                    "series": [{"name": "N - 3f Margin", "expr": "N - 3 * x", "color": "#00f5c4"}],
+                    "reference_lines": [{"y": 1, "label": "Safety Floor (>= 1 honest overlap)", "color": "#fb7185"}],
+                },
+            }, src_organ=org, src_sha=sha)
+
     return None
 
 

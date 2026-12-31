@@ -738,7 +738,7 @@ class CognitiveMMU:
         k_anc = max(0, min(256, int(anchor_tokens)))
         ssm_markers = ("qwen4", "deltanet", "mamba", "ssm", "recurrent", "rwkv")
         mount_plan: list[dict[str, Any]] = []
-        offset = k_anc
+        offset = 0
         families: set[str] = set()
         for idx, c in enumerate(cartridges[:8]):
             fam = str(c.get("model_family") or "gemma4").strip().lower()
@@ -764,6 +764,8 @@ class CognitiveMMU:
                 "tokens": toks,
                 "pos_offset_start": offset,
                 "pos_offset_end": offset + toks,
+                "pos_offset_with_s0_start": offset + k_anc,
+                "pos_offset_with_s0_end": offset + k_anc + toks,
                 "swa_u1_phase_shift_applied": True,
                 "mu_k": round(mu_k, 3),
                 "muted": bool(mu_k <= -6.0),
@@ -827,6 +829,7 @@ class CognitiveMMU:
             "expected_order_delta_nats": 0.0083 if ("q2" in scheme and k_anc >= 32) else (0.0175 if k_anc >= 32 else 1.08),
             "cartridges_mounted": len(mount_plan),
             "total_tokens": offset,
+            "total_tokens_with_s0": offset + k_anc,
             "archive_reprefill_tokens": 0,
             "swa_u1_phase_rotation": True,
             "mount_table": mount_plan,

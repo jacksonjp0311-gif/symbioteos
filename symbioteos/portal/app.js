@@ -327,7 +327,11 @@ function copyCodeFromBtn(btn) {
 }
 
 /* ---------- XSS-Safe Expressive Glow Typography + Full Markdown + Offline KaTeX + Adaptive Artifacts (v108.0) ---------- */
-const ADAPTIVE_FENCE_LANGS = new Set(['mermaid', 'chart', 'plot', 'symchart', 'svg', 'html', 'widget', 'csv']);
+const ADAPTIVE_FENCE_LANGS = new Set([
+  'mermaid', 'chart', 'plot', 'symchart', 'svg', 'html', 'widget', 'csv',
+  'sim', 'lab', 'slides', 'deck', 'dashboard', 'bento', 'mindmap',
+  'timeline', 'compare', 'matrix', 'quiz', 'flashcards', 'chem',
+]);
 function stripGlowShortcodes(s) {
   return String(s || '')
     .replace(/\[glow:(?:insight|exact|caution|resonance)\]([\s\S]*?)\[\/glow\]/gi, '$1')
@@ -1920,6 +1924,7 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
         organHtml + citePillHtml + quietMeta +
       `</div>` +
       `<div class="receipt-right">` +
+        `<button class="mini-btn" data-role="listen" title="Generate 100% local offline Dual-Voice Audio Briefing (0 MB GPU VRAM)">Listen</button>` +
         `<button class="mini-btn" data-role="pin">Pin</button>` +
         `<button class="mini-btn" data-role="copy">Copy</button>` +
         `<button class="mini-btn" data-role="why" title="Open Organ 68 Decision Timeline (Fired vs Suppressed, Provenance &amp; Tri-Species Weights) for this exact turn">Why?</button>` +
@@ -1942,6 +1947,14 @@ function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInf
     `</div>`;
 
   container.querySelector('[data-role="copy"]').onclick = (e) => copyText(rawReplyGetter(), e.target);
+  const listenBtn = container.querySelector('[data-role="listen"]');
+  if (listenBtn) {
+    listenBtn.onclick = () => {
+      if (window.SymbioteCanvas && typeof window.SymbioteCanvas.requestAudioBriefing === 'function') {
+        window.SymbioteCanvas.requestAudioBriefing(rawReplyGetter(), container, 'dual');
+      }
+    };
+  }
   container.querySelector('[data-role="pin"]').onclick = async (e) => {
     const txt = rawReplyGetter().slice(0, 480);
     if (!txt) return;

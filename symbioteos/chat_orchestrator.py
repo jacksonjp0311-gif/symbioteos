@@ -128,15 +128,20 @@ class ChatOrchestratorMixin:
                         user_message=eff_goal,
                     )
                     for arc in arcs:
-                        ev_q.put(("bionet_reflex", arc))
                         ar = arc.get("receipt") or {}
+                        arc_emit = dict(arc)
                         if ar.get("verifier_status") == "EXACT_VERIFIED":
                             ar_copy = dict(ar)
                             ar_copy["reflex_cytokine"] = str(arc.get("cytokine") or "")
                             ar_copy["reflex_src"] = str(arc.get("src_organ") or org_name)
                             reflex_receipts_acc.append(ar_copy)
                             local_reflex.append(ar_copy)
-                            ev_q.put(("organ_result", {"hop": 0, "organ": str(ar.get("organ") or ""), "result": ar_copy}))
+                            arc_emit["verifier_status"] = "EXACT_VERIFIED"
+                            arc_emit["proof_sha16"] = str(ar.get("proof_sha16") or ar.get("formal_proof_sha256") or "")[:16]
+                            if not arc_emit.get("exact_value"):
+                                arc_emit["exact_value"] = str(ar.get("exact_value") or "")[:240]
+                        # v104.0 Deduplicated reflex emission (1 clean event per Z3 proof, zero duplicate Organ102 Hop box!)
+                        ev_q.put(("bionet_reflex", arc_emit))
                 except Exception:
                     pass
             if local_reflex:
@@ -175,8 +180,9 @@ class ChatOrchestratorMixin:
                     f"{g_txt}\n\n"
                     f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
                     f"[HOSTILE CRITIC BACKTRACK FEEDBACK (D2 REPAIR PASS #{iter_i})]:\n{critic_fb}\n\n"
-                    "Provide a corrected, concise final addendum fixing ONLY the exact issues flagged by the Hostile Critic above, "
-                    "and do NOT repeat any unverified SHA prefix."
+                    "Rewrite the COMPLETE, clean, corrected final answer fixing every issue flagged by the Hostile Critic above. "
+                    "Do NOT repeat any unverified SHA prefix, do NOT add meta-headers like '[Recursive D2 Critic Repair]', "
+                    "and finish cleanly through the final Verdict Table."
                 )
             call_msgs = list(base_msgs) + [{"role": "user", "content": usr_content}]
             if not (hasattr(self, "qwen4") and getattr(self.qwen4, "available", False)):
@@ -184,13 +190,21 @@ class ChatOrchestratorMixin:
 
             parts_out: list[str] = []
             t_s0 = time.perf_counter()
-            if iter_i > 1 and streamed_chunks["has_streamed"]:
-                sep = "\n\n---\n**[Recursive D2 Critic Repair]**\n"
-                ev_q.put(("token", {"text": sep}))
+            # v104.0 ADK Task Buffering: stream Pass 1 live for instant TTFT; buffer D2 repair
+            # offscreen at full 7168 tokens and swap atomically via `draft_replace` (zero duplicate essays!).
+            is_buffered_repair = bool(iter_i > 1 and streamed_chunks["has_streamed"])
+            if is_buffered_repair:
+                ev_q.put(("agent_focus", {
+                    "trace_id": getattr(orch, "last_trace_id", ""),
+                    "focus": f"Buffering full D2 verified repair (pass #{iter_i})...",
+                    "agent": "RecursiveSolverAgent",
+                    "depth": min(3, iter_i),
+                    "buffering": True,
+                }))
             try:
                 for kind, piece in self.qwen4.stream_chat(
                     call_msgs,
-                    max_tokens=7168 if iter_i == 1 else 2048,
+                    max_tokens=7168,
                     temperature=0.22 if iter_i > 1 else 0.35,
                     enable_thinking=False,
                     reasoning_budget=0,
@@ -200,14 +214,34 @@ class ChatOrchestratorMixin:
                         clean_p = str(piece).replace("\u2014", ", ").replace("\u2013", "-")
                         parts_out.append(clean_p)
                         streamed_chunks["n"] += 1
-                        streamed_chunks["has_streamed"] = True
-                        ev_q.put(("token", {"text": clean_p}))
+                        if is_buffered_repair:
+                            if len(parts_out) % 45 == 0:
+                                ev_q.put(("agent_focus", {
+                                    "trace_id": getattr(orch, "last_trace_id", ""),
+                                    "focus": f"Buffering D2 verified repair ({len(parts_out)} tok staged)...",
+                                    "agent": "RecursiveSolverAgent",
+                                    "depth": min(3, iter_i),
+                                    "buffering": True,
+                                }))
+                        else:
+                            streamed_chunks["has_streamed"] = True
+                            ev_q.put(("token", {"text": clean_p}))
             except Exception as exc:
                 err_txt = f"\n(Recursive LLM synthesis fallback: {type(exc).__name__})"
                 parts_out.append(err_txt)
-                ev_q.put(("token", {"text": err_txt}))
+                if not is_buffered_repair:
+                    ev_q.put(("token", {"text": err_txt}))
             streamed_chunks["decode_s"] += max(0.05, time.perf_counter() - t_s0)
-            return "".join(parts_out)
+            out_txt = "".join(parts_out)
+            if is_buffered_repair and out_txt.strip():
+                ev_q.put(("draft_replace", {
+                    "trace_id": getattr(orch, "last_trace_id", ""),
+                    "text": out_txt,
+                    "reason": "d2_buffered_critic_repair",
+                    "pass_num": iter_i,
+                    "summary": f"Atomically replaced Pass 1 with verified D2 repair ({len(parts_out)} tokens)",
+                }))
+            return out_txt
 
         result_holder: dict[str, Any] = {}
 
@@ -240,6 +274,20 @@ class ChatOrchestratorMixin:
         res = result_holder.get("res") or {}
         if result_holder.get("error"):
             yield ("token", {"text": f"Recursive orchestrator error: {result_holder['error']}"})
+        elif res.get("status") == "COMPLETED":
+            yield ("agent_trajectory_state", {
+                "trace_id": res.get("trace_id", ""),
+                "state": "COMPLETED",
+                "auto_collapse": True,
+                "organs_count": len(res.get("receipts") or []),
+                "z3_count": len(reflex_receipts_acc),
+                "backtracks": int(res.get("backtracks", 0)),
+                "sha_heals": int(res.get("sha_heals", 0)),
+                "kv_branches": len(res.get("kv_branches") or []),
+                "elapsed_ms": float(res.get("elapsed_ms", 0.0)),
+                "walkthrough_id": (res.get("walkthrough_artifact") or {}).get("artifact_id", ""),
+                "critic_ok": bool((res.get("critic") or {}).get("ok", True)),
+            })
         elif res.get("status") == "INPUT_REQUIRED":
             plan_obj = res.get("plan") or {}
             n_steps = len(plan_obj.get("steps") or [])

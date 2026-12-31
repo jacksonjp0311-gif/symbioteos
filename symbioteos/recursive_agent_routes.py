@@ -29,6 +29,7 @@ from symbioteos import __version__
 from symbioteos.core.artifact_trace_service import build_a2a_agent_card
 from symbioteos.core.bicameral_swarm_coordinator import BicameralCoordinator, SharedHippocampusSwarm
 from symbioteos.core.cognitive_mmu import CognitiveMMU
+from symbioteos.core.knowledge_compiler import VerifiedKnowledgeCompiler
 from symbioteos.core.phase_packet_bridge import (
     default_crystal_dir,
     discover_local_phase_packets,
@@ -81,6 +82,14 @@ def _get_bicameral(engine: Any) -> BicameralCoordinator:
     return bc
 
 
+def _get_knowledge_compiler(engine: Any) -> VerifiedKnowledgeCompiler:
+    kc = getattr(engine, "_knowledge_compiler", None)
+    if kc is None:
+        kc = VerifiedKnowledgeCompiler()
+        setattr(engine, "_knowledge_compiler", kc)
+    return kc
+
+
 def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
     """Handle GET requests for A2A AgentCard, Artifacts, and Recursive Traces."""
     clean = str(path or "").split("?", 1)[0].rstrip("/")
@@ -122,8 +131,14 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
             "mmu": _get_mmu(engine).status_snapshot(),
             "salience_governor": _get_salience_gov(engine).status_snapshot(),
             "bicameral": _get_bicameral(engine).status_snapshot(),
+            "knowledge": _get_knowledge_compiler(engine).status_snapshot(),
             "gpu_vram_mb": 0.0,
         })
+        return True
+
+    if clean == "/api/agents/knowledge":
+        kc = _get_knowledge_compiler(engine)
+        handler._send_json(200, {"ok": True, "version": __version__, "knowledge": kc.status_snapshot(), "gpu_vram_mb": 0.0})
         return True
 
     if clean == "/api/agents/mmu/status":
@@ -439,6 +454,47 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             "bicameral": bc.status_snapshot(available_vram_gib=avail),
             "gpu_vram_mb": 0.0,
         })
+        return True
+
+    if clean == "/api/agents/knowledge/compile":
+        aid = str((body or {}).get("artifact_id") or "").strip()
+        if not aid:
+            handler._send_json(400, {"ok": False, "error": "Missing walkthrough artifact_id"})
+            return True
+        walk = orch.artifacts.get_artifact(aid)
+        if walk is None:
+            handler._send_json(404, {"ok": False, "error": f"Walkthrough artifact not found: {aid}"})
+            return True
+        ev_art = None
+        parent_id = str(walk.get("parent_artifact_id") or "").strip()
+        if parent_id:
+            ev_art = orch.artifacts.get_artifact(parent_id)
+        kc = _get_knowledge_compiler(engine)
+        res = kc.compile_from_walkthrough(
+            walkthrough_artifact=walk,
+            evidence_artifact=ev_art,
+            rag_engine=getattr(engine, "organ65_rag", None),
+            linked_brain_filename=str(_get_mmu(engine).active_brain or ""),
+            domain=str((body or {}).get("domain") or "FRONTIER_VERIFIED"),
+        )
+        if res.get("ok") and hasattr(engine, "_record_dag_hop"):
+            card = res.get("card") or {}
+            engine._record_dag_hop(
+                "Organ118_KnowledgeCompiler",
+                str(card.get("title") or aid)[:56],
+                f"{res.get('verdict')} | SHA:{card.get('card_sha16', '')}",
+                kind="EPISTEMIC",
+            )
+        handler._send_json(200 if res.get("ok") else 422, res)
+        return True
+
+    if clean == "/api/agents/knowledge/delete":
+        cid = str((body or {}).get("card_id") or "").strip()
+        if not cid:
+            handler._send_json(400, {"ok": False, "error": "Missing card_id"})
+            return True
+        res = _get_knowledge_compiler(engine).delete_card(cid)
+        handler._send_json(200 if res.get("ok") else 404, res)
         return True
 
     return False

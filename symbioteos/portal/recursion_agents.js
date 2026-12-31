@@ -28,25 +28,31 @@
     let rec = state.activeCardBySlot.get(slotEl);
     if (rec && rec.root && rec.root.isConnected) return rec;
     const root = document.createElement('div');
-    root.className = 'rec-plan-card';
+    root.className = 'rec-plan-card rec-traj-shell';
     root.innerHTML =
-      '<div class="rec-plan-head">' +
-        '<div class="rec-plan-title-wrap"><span class="rec-plan-orb" data-r="orb"></span><span class="rec-plan-title" data-r="title">Recursive ADK/A2A Agent Plan</span></div>' +
-        '<span class="rec-depth-pill" data-r="meta">D0</span>' +
+      '<div class="rec-plan-head" data-r="head" title="Click to expand or collapse trajectory">' +
+        '<div class="rec-plan-title-wrap"><span class="rec-plan-orb" data-r="orb"></span><span class="rec-plan-title" data-r="title">Adaptive Thinking Trajectory</span></div>' +
+        '<div style="display:flex;align-items:center;gap:5px"><span class="rec-depth-pill" data-r="meta">D0</span><span class="rec-traj-chev" data-r="chev">&#9652;</span></div>' +
       '</div>' +
-      '<div class="rec-focus-line" data-r="focus">Initializing PlannerAgent...</div>' +
-      '<div class="rec-steps-list" data-r="steps"></div>' +
-      '<div data-r="backtracks"></div>' +
-      '<div data-r="approval"></div>' +
-      '<div class="rec-artifacts-row" data-r="artifacts" style="display:none"></div>';
+      '<div class="rec-traj-body" data-r="body">' +
+        '<div class="rec-focus-line" data-r="focus">Decomposing task...</div>' +
+        '<div class="rec-evidence-strip" data-r="evidence" style="display:none"></div>' +
+        '<div class="rec-steps-list" data-r="steps"></div>' +
+        '<div data-r="backtracks"></div>' +
+        '<div data-r="approval"></div>' +
+        '<div class="rec-artifacts-row" data-r="artifacts" style="display:none"></div>' +
+      '</div>';
     slotEl.innerHTML = '';
     slotEl.appendChild(root);
     rec = {
       root,
+      head: root.querySelector('[data-r="head"]'),
+      chev: root.querySelector('[data-r="chev"]'),
       orb: root.querySelector('[data-r="orb"]'),
       title: root.querySelector('[data-r="title"]'),
       meta: root.querySelector('[data-r="meta"]'),
       focus: root.querySelector('[data-r="focus"]'),
+      evidenceEl: root.querySelector('[data-r="evidence"]'),
       stepsEl: root.querySelector('[data-r="steps"]'),
       btEl: root.querySelector('[data-r="backtracks"]'),
       apprEl: root.querySelector('[data-r="approval"]'),
@@ -54,11 +60,49 @@
       traceId: '',
       artifacts: [],
       seenArtIds: new Set(),
+      organs: [],
+      seenOrgans: new Set(),
+      z3Proofs: [],
+      seenZ3: new Set(),
       maxDepth: 0,
       backtracks: 0,
+      shaHeals: 0,
+      userToggled: false,
+      startedMs: performance.now(),
+      walkthroughId: '',
     };
+    if (rec.head) {
+      rec.head.onclick = () => {
+        rec.userToggled = true;
+        const isCol = rec.root.classList.toggle('collapsed');
+        if (rec.chev) rec.chev.innerHTML = isCol ? '&#9662;' : '&#9652;';
+      };
+    }
     state.activeCardBySlot.set(slotEl, rec);
     return rec;
+  }
+
+  function setCollapsed(rec, collapsed, { force = false } = {}) {
+    if (!rec || (!force && rec.userToggled)) return;
+    rec.root.classList.toggle('collapsed', Boolean(collapsed));
+    if (rec.chev) rec.chev.innerHTML = collapsed ? '&#9662;' : '&#9652;';
+  }
+
+  function renderEvidenceStrip(rec) {
+    if (!rec || !rec.evidenceEl) return;
+    const pills = [];
+    for (const o of rec.organs) {
+      pills.push(`<span class="rec-ev-pill" title="${esc(o.preview || '')}">${esc(o.short)} · OK</span>`);
+    }
+    for (const z of rec.z3Proofs) {
+      pills.push(`<span class="rec-ev-pill z3" title="${esc(z.detail || '')}">Z3 ${esc(z.cytokine)}${z.sha ? ' · ' + esc(z.sha.slice(0, 8)) : ''}</span>`);
+    }
+    if (!pills.length) {
+      rec.evidenceEl.style.display = 'none';
+      return;
+    }
+    rec.evidenceEl.style.display = 'flex';
+    rec.evidenceEl.innerHTML = pills.join('');
   }
 
   function renderSteps(rec, steps) {
@@ -95,6 +139,9 @@
     if (rec.traceId) {
       chips.push(`<button type="button" class="rec-art-chip trace" data-trace-id="${esc(rec.traceId)}">Public Trace · ${esc(rec.traceId.slice(-8))}</button>`);
     }
+    if (rec.walkthroughId) {
+      chips.push(`<button type="button" class="rec-art-chip compile" data-compile-walk="${esc(rec.walkthroughId)}">Compile Knowledge</button>`);
+    }
     if (!chips.length) {
       rec.artEl.style.display = 'none';
       return;
@@ -106,6 +153,30 @@
     });
     rec.artEl.querySelectorAll('[data-trace-id]').forEach((btn) => {
       btn.onclick = () => openPublicTraceInspector(btn.getAttribute('data-trace-id'));
+    });
+    rec.artEl.querySelectorAll('[data-compile-walk]').forEach((btn) => {
+      btn.onclick = async () => {
+        const aid = btn.getAttribute('data-compile-walk');
+        btn.disabled = true;
+        btn.textContent = 'Compiling...';
+        try {
+          const r = await fetch('/api/agents/knowledge/compile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ artifact_id: aid }),
+          });
+          const j = await r.json();
+          if (j && j.ok) {
+            btn.textContent = j.deduplicated ? `Compiled (${String(j.card?.card_sha16 || '').slice(0, 6)})` : `Sealed to Vault · ${String(j.card?.card_sha16 || '').slice(0, 6)}`;
+          } else {
+            btn.textContent = j?.verdict === 'REJECTED_UNVERIFIED' ? 'Unverified (Blocked)' : 'Compile Err';
+            setTimeout(() => { btn.disabled = false; btn.textContent = 'Compile Knowledge'; }, 2000);
+          }
+        } catch (_) {
+          btn.disabled = false;
+          btn.textContent = 'Compile Knowledge';
+        }
+      };
     });
   }
 
@@ -143,8 +214,61 @@
       if (aid && !rec.seenArtIds.has(aid)) {
         rec.seenArtIds.add(aid);
         rec.artifacts.push(payload);
+        if (String(payload.kind || '').toLowerCase() === 'walkthrough') {
+          rec.walkthroughId = aid;
+        }
         renderArtifactsBar(rec);
         emitBio('bio:artifact_seal', { kind: payload.kind || 'artifact', sha16: payload.sha16 || '' });
+      }
+    } else if (ev === 'organ_result') {
+      const org = String(payload.organ || (payload.result && payload.result.organ) || 'Organ');
+      const short = org.replace(/^Organ(\d+)_/, 'O$1 ');
+      const ex = String(payload.exact_value || (payload.result && payload.result.exact_value) || '');
+      const key = `${org}:${ex.slice(0, 32)}`;
+      if (!rec.seenOrgans.has(key)) {
+        rec.seenOrgans.add(key);
+        rec.organs.push({ organ: org, short: short.slice(0, 26), preview: ex.slice(0, 240) });
+        renderEvidenceStrip(rec);
+        rec.meta.textContent = `${rec.organs.length} org${rec.z3Proofs.length ? ` · ${rec.z3Proofs.length} Z3` : ''} · D${rec.maxDepth}`;
+      }
+    } else if (ev === 'bionet_reflex') {
+      const cy = String(payload.cytokine || 'Z3_PROOF');
+      const sha = String(payload.proof_sha16 || (payload.receipt && (payload.receipt.formal_proof_sha256 || payload.receipt.proof_sha16)) || '');
+      const key = `${cy}:${sha.slice(0, 12)}`;
+      if (!rec.seenZ3.has(key)) {
+        rec.seenZ3.add(key);
+        rec.z3Proofs.push({ cytokine: cy, sha, detail: String(payload.exact_value || payload.rationale || '') });
+        renderEvidenceStrip(rec);
+        rec.meta.textContent = `${rec.organs.length} org · ${rec.z3Proofs.length} Z3 · D${rec.maxDepth}`;
+      }
+    } else if (ev === 'draft_replace') {
+      const isSha = String(payload.reason || '') === 'deterministic_sha_self_heal';
+      if (isSha) rec.shaHeals += 1;
+      const note = document.createElement('div');
+      note.className = 'rec-heal-note';
+      note.textContent = isSha
+        ? `Auto-Healed SHA typo cleanly in-place (${String(payload.summary || '0 extra GPU tokens')})`
+        : `Atomic D2 Replacement: ${String(payload.summary || 'Verified repair swapped in-place')}`;
+      rec.btEl.appendChild(note);
+    } else if (ev === 'agent_trajectory_state') {
+      const sec = payload.elapsed_ms ? (Number(payload.elapsed_ms) / 1000).toFixed(1) : Math.max(0.1, (performance.now() - rec.startedMs) / 1000).toFixed(1);
+      const oCnt = Math.max(rec.organs.length, Number(payload.organs_count || 0));
+      const zCnt = Math.max(rec.z3Proofs.length, Number(payload.z3_count || 0));
+      const btCnt = Math.max(rec.backtracks, Number(payload.backtracks || 0));
+      const shCnt = Math.max(rec.shaHeals, Number(payload.sha_heals || 0));
+      if (payload.walkthrough_id) {
+        rec.walkthroughId = String(payload.walkthrough_id);
+        renderArtifactsBar(rec);
+      }
+      const bits = [`Thought & verified (${sec}s)`];
+      if (oCnt) bits.push(`${oCnt} organ${oCnt > 1 ? 's' : ''}`);
+      if (zCnt) bits.push(`${zCnt} Z3 PROVEN`);
+      if (shCnt) bits.push(`${shCnt} SHA auto-heal`);
+      if (btCnt) bits.push(`${btCnt} D2 repair`);
+      rec.title.textContent = bits.join(' · ');
+      rec.meta.textContent = `D0..D${rec.maxDepth}`;
+      if (payload.auto_collapse) {
+        setCollapsed(rec, true);
       }
     } else if (ev === 'agent_backtrack') {
       rec.backtracks += 1;
@@ -158,6 +282,7 @@
     } else if (ev === 'agent_approval_required') {
       const runId = String(payload.run_id || '');
       const mut = Boolean(payload.mutating_detected);
+      setCollapsed(rec, false, { force: true });
       rec.orb.classList.add('paused');
       rec.focus.textContent = mut
         ? 'A2A INPUT_REQUIRED · Human Sovereignty Gate armed (mutating plan detected)'
@@ -239,6 +364,7 @@
         `<div class="rec-drawer-tabs">` +
           `<button type="button" class="rec-drawer-tab active" data-rtab="traces">Public Traces</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="artifacts">Artifacts</button>` +
+          `<button type="button" class="rec-drawer-tab" data-rtab="knowledge">Verified Knowledge</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="hippocampus">Hippocampus (.phasepkt)</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="roster">A2A AgentCard (5 Agents)</button>` +
         `</div>` +
@@ -287,6 +413,44 @@
     const body = document.getElementById('recDrawerBody');
     const st = state.lastState;
     if (!body || !st) return;
+    if (state.drawerTab === 'knowledge') {
+      const kn = st.knowledge || {};
+      const cards = Array.isArray(kn.cards) ? kn.cards : [];
+      body.innerHTML =
+        `<div style="margin-bottom:10px;font-family:var(--mono);font-size:11px;color:#94a3b8">` +
+          `Proof-Carrying Knowledge Vault · Sealed Cards: <strong style="color:#6ee7b7">${Number(kn.cards_count || cards.length)}</strong> · Total Compiled: ${Number(kn.compilations_total || 0)} · Unverified Rejected: ${Number(kn.rejections_total || 0)} · Zero Weight Mutation` +
+        `</div>` +
+        (cards.length
+          ? `<div class="rec-steps-list">` +
+              cards.map((c) =>
+                `<div class="rec-step-row done">` +
+                  `<div class="rec-step-left"><span class="rec-agent-pill">${c.rag_indexed ? 'RAG SYNCED' : 'VAULT'}</span><span class="rec-step-txt"><strong>${esc(c.title)}</strong> (${Number(c.verified_receipts_count || 0)} receipts · ${(c.verified_facts || []).length} facts)</span></div>` +
+                  `<div class="rec-step-badges">` +
+                    `<span class="rec-depth-pill">SHA:${esc(String(c.card_sha16 || '').slice(0, 10))}</span>` +
+                    `<button type="button" class="ghost-btn" data-del-kcard="${esc(c.card_id)}">Delete</button>` +
+                  `</div>` +
+                `</div>`
+              ).join('') +
+            `</div>`
+          : '<div class="empty-note">No verified knowledge cards compiled yet. Click "Compile Knowledge" on any clean Walkthrough Artifact to promote Z3/CPU-verified findings into Organ 65 RAG.</div>');
+      body.querySelectorAll('[data-del-kcard]').forEach((dbtn) => {
+        dbtn.onclick = async () => {
+          const cid = dbtn.getAttribute('data-del-kcard');
+          dbtn.disabled = true;
+          try {
+            await fetch('/api/agents/knowledge/delete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ card_id: cid }),
+            });
+            await loadDrawerData('knowledge');
+          } catch (_) {
+            dbtn.disabled = false;
+          }
+        };
+      });
+      return;
+    }
     if (state.drawerTab === 'hippocampus') {
       const h = st.hippocampus || {};
       const rt = h.runtime || {};

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "103.0.0"
-description = "SymbioteOS v103.0: Cognitive MMU, Thermodynamic Metacognition, Salience-Gated 3-Tier Consolidation, Shared-Hippocampus Swarm & Opt-In Bicameral Coordinator (122 Organs, Receipt #12 Calibrated, 5-Axis Wilson-Loop Tensor & Photonic Apex 8K)."
+version = "104.0.0"
+description = "SymbioteOS v104.0: Unified Adaptive Thinking Trajectory, Buffered Maker-Checker Task Staging, <1ms SHA Self-Heal & Proof-Carrying Knowledge Compiler (Cognitive MMU, 122 Organs, 5-Axis Wilson-Loop & Photonic Apex 8K)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

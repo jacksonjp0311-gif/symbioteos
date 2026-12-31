@@ -2711,8 +2711,9 @@ async function sendMessage() {
         } else if (
           ev === 'agent_focus' || ev === 'agent_plan' || ev === 'agent_step' ||
           ev === 'agent_span' || ev === 'agent_artifact' || ev === 'agent_backtrack' ||
-          ev === 'agent_approval_required'
+          ev === 'agent_approval_required' || ev === 'agent_trajectory_state'
         ) {
+          aMsg._recTrajActive = true;
           if (window.SymbioteAgents && typeof window.SymbioteAgents.handleChatStreamEvent === 'function') {
             window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot);
           }
@@ -2725,6 +2726,19 @@ async function sendMessage() {
             setFluidHud('BACKTRACK', `D${payload.depth || 2} counterfactual retry (${payload.organ || 'Critic'})`);
           }
           scrollToBottom(false);
+        } else if (ev === 'draft_replace') {
+          if (window.SymbioteAgents && typeof window.SymbioteAgents.handleChatStreamEvent === 'function') {
+            window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot);
+          }
+          if (payload && typeof payload.text === 'string' && payload.text.trim()) {
+            fullReply = payload.text;
+            displayedReplyLen = fullReply.length;
+            bodyEl.innerHTML = '';
+            bodyEl.dataset.incActive = '0';
+            bodyEl._frozenLen = 0;
+            flushRender(false);
+            setFluidHud('SEAL', payload.reason === 'deterministic_sha_self_heal' ? 'SHA Auto-Healed (0 tok)' : 'D2 Verified Replace');
+          }
         } else if (ev === 'meta') {
           lastTelemetry = payload;
           if (window.SymbioteSciDash) {
@@ -2832,22 +2846,26 @@ async function sendMessage() {
             cogSpine.appendChild(bnNode);
           }
         } else if (ev === 'bionet_reflex') {
-          ensureCogBuffer(false);
           if (typeof window.triggerBioNetReflex === 'function') window.triggerBioNetReflex(payload);
           if (window.SymbioteSciDash && typeof window.SymbioteSciDash.onBioNetReflex === 'function') {
             window.SymbioteSciDash.onBioNetReflex(payload);
           }
-          if (cogSpine) {
-            cogSpine.classList.add('has-items');
-            const rfNode = document.createElement('div');
-            rfNode.className = 'spine-node ok';
-            rfNode.innerHTML =
-              `<div class="spine-pill" title="${escHtml(payload.rationale || 'Autonomic Cross-Organ Reflex Arc')}">` +
-                `<span><strong>Cross-Organ Reflex</strong> · ${escHtml(payload.src_organ || 'BioNet')} -&gt; ${escHtml(payload.dst_organ || '')}</span>` +
-                `<span class="spine-val">[${escHtml(payload.cytokine || 'REFLEX')}] ${escHtml(String(payload.exact_value || '').slice(0, 120))}</span>` +
-                `<span class="pill ORGAN">${Number(payload.elapsed_ms || 0).toFixed(1)}ms</span>` +
-              `</div>`;
-            cogSpine.appendChild(rfNode);
+          if (aMsg._recTrajActive && window.SymbioteAgents && typeof window.SymbioteAgents.handleChatStreamEvent === 'function') {
+            window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot);
+          } else {
+            ensureCogBuffer(false);
+            if (cogSpine) {
+              cogSpine.classList.add('has-items');
+              const rfNode = document.createElement('div');
+              rfNode.className = 'spine-node ok';
+              rfNode.innerHTML =
+                `<div class="spine-pill" title="${escHtml(payload.rationale || 'Autonomic Cross-Organ Reflex Arc')}">` +
+                  `<span><strong>Cross-Organ Reflex</strong> · ${escHtml(payload.src_organ || 'BioNet')} -&gt; ${escHtml(payload.dst_organ || '')}</span>` +
+                  `<span class="spine-val">[${escHtml(payload.cytokine || 'REFLEX')}] ${escHtml(String(payload.exact_value || '').slice(0, 120))}</span>` +
+                  `<span class="pill ORGAN">${Number(payload.elapsed_ms || 0).toFixed(1)}ms</span>` +
+                `</div>`;
+              cogSpine.appendChild(rfNode);
+            }
           }
         } else if (ev === 'organ_call') {
           ensureCogBuffer(false);
@@ -2875,7 +2893,11 @@ async function sendMessage() {
           setFluidHud('ORGAN', `${payload.organ} (CPU 0 MB VRAM)`);
           setThinkingPlaceholder(`Verifying deterministic receipt (${payload.organ})...`);
         } else if (ev === 'organ_result') {
-          ensureCogBuffer(false);
+          if (aMsg._recTrajActive && window.SymbioteAgents && typeof window.SymbioteAgents.handleChatStreamEvent === 'function') {
+            window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot);
+          } else {
+            ensureCogBuffer(false);
+          }
           setCogPhase('organ');
           setAlienwarePhase(inferOrganPhase(payload.organ), { organ: payload.organ, status: payload.verifier_status, energy: 0.92 });
           if (typeof scheduleSyncAllTabs === 'function') scheduleSyncAllTabs(payload); else syncAllTabs(payload);
@@ -2920,7 +2942,7 @@ async function sendMessage() {
           }
           const stCls = payload.verifier_status === 'EXACT_VERIFIED' ? 'GREEN' : (payload.verifier_status === 'UNSAT' ? 'RED' : 'YELLOW');
           const nCls = payload.verifier_status === 'EXACT_VERIFIED' ? 'ok' : (payload.verifier_status === 'UNSAT' ? 'err' : '');
-          if (cogSpine) {
+          if (cogSpine && !aMsg._recTrajActive) {
             cogSpine.classList.add('has-items');
             const hopNum = (typeof payload.hop === 'number') ? payload.hop : 1;
             const orgKey = String(payload.organ || 'Organ');

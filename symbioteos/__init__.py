@@ -1,5 +1,5 @@
-"""SymbioteOS v103.0: Cognitive MMU, Thermodynamic Metacognition, Salience-Gated 3-Tier Consolidation, Shared-Hippocampus Swarm & Opt-In Bicameral Coordinator (Receipt #12 Calibrated, 2 New Z3 Proofs, 5-Axis Wilson-Loop Tensor, KV-State Git Branching, 122 Organs, 23 Science Vault Packs, 0.0 MB Extra GPU VRAM)."""
+"""SymbioteOS v104.0: Unified Adaptive Thinking Trajectory, Buffered Maker-Checker Task Staging, Deterministic <1ms SHA Self-Heal, 6-Organ Parallel Council & Proof-Carrying Knowledge Compiler (Cognitive MMU, 5-Axis Wilson-Loop Tensor, 122 Organs, 23 Science Vault Packs, 0.0 MB Extra GPU VRAM)."""
 
-__version__ = "103.0.0"
+__version__ = "104.0.0"
 SYMBIOTE_VERSION_SHORT = ".".join(__version__.split(".")[:2])
 __all__ = ["__version__", "SYMBIOTE_VERSION_SHORT"]

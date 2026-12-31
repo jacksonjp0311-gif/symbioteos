@@ -1,0 +1,39 @@
+{
+  "all_passed": true,
+  "checks": [
+    {
+      "detail": "matched=5 organs=['Organ113_CryptoPQCSystemsLab', 'Organ114_StructuralMechThermalLab', 'Organ117_PhaseGaugeLatticeLab', 'Organ121_CausalExperimentStatsEngine', 'Organ122_EnergyGridClimatePhysicsLab']",
+      "id": "P1_six_organ_parallel_council",
+      "passed": true
+    },
+    {
+      "detail": "sha16=01029cdd80f7abd5 db_auto=-4.8",
+      "id": "P1_organ117_formula_anchor",
+      "passed": true
+    },
+    {
+      "detail": "healed_ms=0.477 fab_blocked=True",
+      "id": "P2_deterministic_sha_self_heal",
+      "passed": true
+    },
+    {
+      "detail": "sha_heals=1 backtracks=0 draft_replace=True",
+      "id": "P2_organ118_atomic_draft_replace",
+      "passed": true
+    },
+    {
+      "detail": "rej_unverified=True card_sha=06c6e0b212728c53 rag_docs=1 dedup=True deleted=True",
+      "id": "P4_verified_knowledge_compiler_lifecycle",
+      "passed": true
+    }
+  ],
+  "checks_passed": 5,
+  "checks_total": 5,
+  "created_utc": "2026-12-31T07:11:57Z",
+  "elapsed_ms": 85.88,
+  "gpu_vram_mb": 0.0,
+  "receipt_sha16": "1fa955167628cedf",
+  "receipt_sha256": "1fa955167628cedfe059ef5634908824cdc9fe94b46ae787677e99820c971186",
+  "schema": "symbioteos.paper54_v104_pilot_receipt.v1",
+  "version": "104.0.0"
+}

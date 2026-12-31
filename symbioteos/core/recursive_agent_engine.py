@@ -44,7 +44,7 @@ from symbioteos.core.prose_claim_verifier import ProseClaimVerifier
 
 
 MAX_RECURSION_DEPTH = 3
-MAX_RECURSION_NODES = 12
+MAX_RECURSION_NODES = 16
 MAX_CRITIC_LOOP_ITERS = 3
 
 _MUTATING_INTENT_RE = re.compile(
@@ -328,12 +328,134 @@ def run_hostile_critic_gate(
     }
 
 
+def _levenshtein_bounded(a: str, b: str, limit: int = 3) -> int:
+    """Fast bounded edit distance for short hex SHA prefixes (0.0 MB VRAM)."""
+    if a == b:
+        return 0
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        row_min = i
+        for j, cb in enumerate(b, 1):
+            cost = 0 if ca == cb else 1
+            v = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+            cur.append(v)
+            if v < row_min:
+                row_min = v
+        if row_min > limit:
+            return limit + 1
+        prev = cur
+    return prev[-1]
+
+
+def _collect_verified_receipt_shas(receipts: list[dict[str, Any]]) -> list[str]:
+    """Collect all verified hex SHA strings from this turn's deterministic receipts."""
+    shas: list[str] = []
+    seen: set[str] = set()
+    sha_re = re.compile(r"\b(?:sha[:=\s]*)?([0-9a-f]{12,64})\b", re.IGNORECASE)
+    for r in (receipts or []):
+        if not isinstance(r, dict):
+            continue
+        for k in ("proof_sha256", "proof_sha16", "formal_proof_sha256", "certificate_sha256", "receipt_sha256"):
+            v = str(r.get(k) or "").strip().lower()
+            if len(v) >= 8 and re.fullmatch(r"[0-9a-f]+", v) and v not in seen:
+                seen.add(v)
+                shas.append(v)
+        for txt_k in ("exact_value", "summary"):
+            for m in sha_re.finditer(str(r.get(txt_k) or "")):
+                v = m.group(1).lower()
+                if v not in seen:
+                    seen.add(v)
+                    shas.append(v)
+    return shas
+
+
+def attempt_deterministic_sha_repair(
+    *,
+    prompt_text: str,
+    draft_text: str,
+    critic_res: dict[str, Any],
+    receipts: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """
+    SymbioteOS v104.0 `< 1 ms` Pure-CPU Deterministic SHA Self-Heal:
+    When `HostileCriticAgent`'s ONLY finding(s) are `UNVERIFIED_SHA_CITATION` caused by
+    a 1-to-3-char hex typo/transposition (e.g., `b04e2e71` vs `b04e2ea7`), heals the exact
+    prefix fail-closed ONLY when a UNIQUE closest turn receipt SHA exists (edit distance <= 3),
+    then re-verifies with `run_hostile_critic_gate` to prove 0 residual contradictions.
+    """
+    t0 = time.perf_counter()
+    findings = list(critic_res.get("findings") or [])
+    if not findings or not draft_text:
+        return {"healed": False, "reason": "no_findings_or_empty"}
+    if not all(str(f.get("kind") or "") == "UNVERIFIED_SHA_CITATION" for f in findings):
+        return {"healed": False, "reason": "non_sha_findings_present"}
+
+    verified_shas = _collect_verified_receipt_shas(receipts)
+    if not verified_shas:
+        return {"healed": False, "reason": "no_verified_shas"}
+
+    bad_prefixes: list[str] = []
+    for f in findings:
+        detail = str(f.get("detail") or "")
+        # Extract prefixes listed before "that do NOT match"
+        head = detail.split("that do NOT match", 1)[0]
+        for tok in re.findall(r"\b[0-9a-f]{8,64}\b", head.lower()):
+            if tok not in bad_prefixes:
+                bad_prefixes.append(tok)
+    if not bad_prefixes:
+        return {"healed": False, "reason": "no_bad_prefix_parsed"}
+
+    healed_txt = str(draft_text)
+    replacements: list[dict[str, Any]] = []
+    for bad in bad_prefixes:
+        L = len(bad)
+        scored: list[tuple[int, str]] = []
+        seen_cands: set[str] = set()
+        for full_sha in verified_shas:
+            if len(full_sha) < L:
+                continue
+            cand = full_sha[:L]
+            if cand in seen_cands:
+                continue
+            seen_cands.add(cand)
+            d = _levenshtein_bounded(bad, cand, limit=3)
+            if d <= 3:
+                scored.append((d, cand))
+        if not scored:
+            return {"healed": False, "reason": f"no_close_verified_sha_for:{bad}"}
+        scored.sort(key=lambda x: x[0])
+        if len(scored) >= 2 and scored[0][0] == scored[1][0]:
+            return {"healed": False, "reason": f"ambiguous_sha_match_for:{bad}"}
+        best_dist, best_cand = scored[0]
+        healed_txt = re.sub(rf"\b{re.escape(bad)}\b", best_cand, healed_txt, flags=re.IGNORECASE)
+        replacements.append({"from": bad, "to": best_cand, "edit_distance": best_dist})
+
+    if healed_txt == draft_text or not replacements:
+        return {"healed": False, "reason": "no_text_change"}
+
+    recheck = run_hostile_critic_gate(prompt_text=prompt_text, draft_text=healed_txt, receipts=receipts)
+    if not recheck.get("exit_loop"):
+        return {"healed": False, "reason": "recheck_failed", "recheck": recheck}
+
+    return {
+        "healed": True,
+        "healed_text": healed_txt,
+        "replacements": replacements,
+        "recheck": recheck,
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+        "gpu_vram_mb": 0.0,
+    }
+
+
 def _extract_candidate_organs_for_goal(goal: str, *, readonly_organs: set[str] | frozenset[str]) -> list[dict[str, Any]]:
     """Map goal clauses to matched read-only deterministic organs using the Hop-0 council planner."""
     matched: list[dict[str, Any]] = []
     try:
         from symbioteos.core.law35_mti_interruption import plan_polymath_hop0_council
-        raw_plan = plan_polymath_hop0_council(goal) or []
+        raw_plan = plan_polymath_hop0_council(goal, max_organs=6) or []
         for item in raw_plan:
             org = str(item.get("organ") or "")
             if org and (not readonly_organs or org in readonly_organs):
@@ -854,6 +976,8 @@ class Organ118RecursiveAgentOrchestrator:
         draft_text = ""
         critic_res: dict[str, Any] = {"ok": True, "exit_loop": True, "findings_count": 0, "findings": [], "correction_note": ""}
         critique_feedback = ""
+        sha_heals_run = 0
+        repair_diffs: list[dict[str, Any]] = []
 
         for iter_i in range(1, MAX_CRITIC_LOOP_ITERS + 1):
             if nodes_used >= n_cap:
@@ -914,8 +1038,57 @@ class Organ118RecursiveAgentOrchestrator:
 
             if critic_res["exit_loop"]:
                 break
+
+            # v104.0 Fast-Path: < 1 ms deterministic CPU SHA self-heal (0 extra GPU tokens!)
+            sha_heal = attempt_deterministic_sha_repair(
+                prompt_text=goal,
+                draft_text=draft_text,
+                critic_res=critic_res,
+                receipts=receipts,
+            )
+            if sha_heal.get("healed"):
+                sha_heals_run += 1
+                prev_draft_preview = draft_text[:400]
+                draft_text = str(sha_heal["healed_text"])
+                critic_res = dict(sha_heal["recheck"])
+                reps_str = ", ".join(f"{r['from']}->{r['to']}" for r in (sha_heal.get("replacements") or []))
+                repair_diffs.append({
+                    "kind": "deterministic_sha_self_heal",
+                    "replacements": sha_heal.get("replacements") or [],
+                    "elapsed_ms": sha_heal.get("elapsed_ms", 0.0),
+                    "d1_preview": prev_draft_preview,
+                })
+                sp_heal = self.traces.record_span(
+                    tid,
+                    parent_span_id=sp_crit["span_id"],
+                    depth=cur_depth,
+                    agent_role="HostileCriticAgent",
+                    workflow_kind="LOOP",
+                    title=f"Deterministic SHA self-heal ({reps_str})",
+                    status="VERIFIED",
+                    duration_ms=float(sha_heal.get("elapsed_ms", 0.0)),
+                    verdict="SHA_AUTO_HEALED",
+                    state_delta={"sha_replacements": sha_heal.get("replacements") or []},
+                )
+                nodes_used += 1
+                _emit("agent_span", sp_heal)
+                _emit("draft_replace", {
+                    "trace_id": tid,
+                    "text": draft_text,
+                    "reason": "deterministic_sha_self_heal",
+                    "summary": f"Healed SHA typo ({reps_str}) in {sha_heal.get('elapsed_ms', 0.0)} ms (0 GPU tokens)",
+                    "replacements": sha_heal.get("replacements") or [],
+                })
+                break
+
             backtracks_run += 1
             self.backtracks_total += 1
+            repair_diffs.append({
+                "kind": "d2_llm_repair",
+                "pass_num": iter_i,
+                "reasons": [f"{f['kind']}: {f['detail'][:120]}" for f in critic_res["findings"][:4]],
+                "d1_preview": draft_text[:400],
+            })
             br_c = self.mmu.fork_branch(
                 f"lats_{tid[-6:]}_critic_{iter_i}",
                 run_id=tid,
@@ -959,10 +1132,13 @@ class Organ118RecursiveAgentOrchestrator:
                 "goal": goal[:400],
                 "critic_ok": critic_res["ok"],
                 "backtracks": backtracks_run,
+                "sha_heals": sha_heals_run,
+                "repair_diffs": repair_diffs,
                 "kv_branches": kv_branches,
                 "verified_receipts": len(receipts),
+                "verified_receipt_shas": _collect_verified_receipt_shas(receipts)[:20],
                 "artifact_chain": list(artifact_refs),
-                "final_preview": draft_text[:1200],
+                "final_preview": draft_text[:2400],
             },
             parent_artifact_id=ev_art["artifact_id"],
             run_id=tid,
@@ -1000,6 +1176,8 @@ class Organ118RecursiveAgentOrchestrator:
             "receipts": receipts,
             "critic": critic_res,
             "backtracks": backtracks_run,
+            "sha_heals": sha_heals_run,
+            "repair_diffs": repair_diffs,
             "kv_branches": kv_branches,
             "max_depth_reached": int(finished_trace.get("max_depth_reached", 0)),
             "artifact_ids": artifact_refs,

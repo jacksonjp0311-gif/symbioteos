@@ -948,6 +948,7 @@ class Qwen4ExclusiveGPURuntime:
         with self.lock:
             resp = urllib.request.urlopen(req, timeout=240)
             try:
+                pre_speech_emitted = False
                 for raw_line in resp:
                     line = raw_line.decode("utf-8", errors="replace").strip()
                     if not line.startswith("data:"):
@@ -957,8 +958,28 @@ class Qwen4ExclusiveGPURuntime:
                         break
                     try:
                         chunk = json.loads(payload_str)
-                        if isinstance(chunk.get("timings"), dict):
-                            self.record_timings(chunk["timings"], prompt_preview=prompt_preview)
+                        timings = chunk.get("timings")
+                        if isinstance(timings, dict):
+                            self.record_timings(timings, prompt_preview=prompt_preview)
+                        # v107.0 Pillar 3: Capture native Engine v10+ Law VIII pre-speech telemetry when emitted by llama-server
+                        diag_raw = (
+                            chunk.get("phaseattn_diag")
+                            or chunk.get("pre_speech_diag")
+                            or (timings.get("phaseattn_diag") if isinstance(timings, dict) else None)
+                        )
+                        if isinstance(diag_raw, dict) and not pre_speech_emitted:
+                            pre_speech_emitted = True
+                            diag_out = {
+                                "telemetry_mode": "NATIVE_ENGINE_V10_SILICON",
+                                "df_m": diag_raw.get("df_m"),
+                                "router_entropy": diag_raw.get("router_entropy"),
+                                "lse_archive": diag_raw.get("lse_archive"),
+                                "lse_working": diag_raw.get("lse_working"),
+                                "active_tier": diag_raw.get("active_tier"),
+                                "n_eff": diag_raw.get("n_eff"),
+                            }
+                            self.last_pre_speech_diag = diag_out
+                            yield ("pre_speech_diag", diag_out)
                         choices = chunk.get("choices") or []
                         if not choices:
                             continue

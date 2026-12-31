@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "106.0.0"
-description = "SymbioteOS v106.0: Engine v10.0 Laws VIII-X Integration, Cognitive Immune Process Monitor, Multi-Cartridge Mind Mount Table, Shannon-Aware L4 Sleep, X1..X8 Silicon Immunity & Growing Local Scientific DB Hub."
+version = "107.0.0"
+description = "SymbioteOS v107.0: Morphogenetic Homeostasis, Frozen-Organ Delayed-Gratification Routing, Operational Cognitive Light Cones, Live Law VIII Telemetry & 12-Prompt Behavioral Adversarial Eval."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

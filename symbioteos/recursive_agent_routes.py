@@ -37,6 +37,11 @@ from symbioteos.core.cognitive_immune_monitor import (
     generate_blind_spot_curriculum,
     run_wireguard_canary_self_test,
 )
+from symbioteos.core.behavioral_eval_suite import run_behavioral_eval_cpu_sim
+from symbioteos.core.cognitive_light_cone import OperationalCognitiveLightCone
+from symbioteos.core.morphogenetic_router import run_damaged_organ_resilience_assay
+from symbioteos.core.organ_routing_manifest import verify_routing_manifest_hygiene
+from symbioteos.core.receipt_polarity_guard import evaluate_morphogenetic_error
 from symbioteos.core.cognitive_mmu import CognitiveMMU
 from symbioteos.core.db_ingestors import ingest_local_dataset
 from symbioteos.core.knowledge_compiler import VerifiedKnowledgeCompiler
@@ -151,25 +156,43 @@ def _get_abduction_engine(engine: Any) -> AbductionFalsificationEngine:
     return abd
 
 
+def _get_light_cone(engine: Any) -> OperationalCognitiveLightCone:
+    lc = getattr(engine, "_cognitive_light_cone", None)
+    if lc is None:
+        lc = OperationalCognitiveLightCone()
+        setattr(engine, "_cognitive_light_cone", lc)
+    return lc
+
+
 def _immune_status_snapshot(engine: Any) -> dict[str, Any]:
     canary = run_wireguard_canary_self_test(getattr(engine, "organ47_guard", None))
     hl = _get_heal_ledger(engine)
+    lc = _get_light_cone(engine)
+    o78 = _get_organ78(engine)
     o105 = getattr(engine, "organ105_motifs", None)
     o92 = getattr(engine, "organ92_telemetry", None)
     o64 = getattr(engine, "organ64_probe", None)
     curr = generate_blind_spot_curriculum(
         organ64_snap=(o64.snapshot() if o64 is not None and hasattr(o64, "snapshot") else None),
         organ92_snap=(o92.snapshot() if o92 is not None and hasattr(o92, "snapshot") else None),
-        organ78=_get_organ78(engine),
+        organ78=o78,
     )
     motifs_n = len(getattr(o105, "circuits", []) or []) if o105 is not None else 0
+    x_count = len(getattr(o78, "entries", []) or []) if o78 is not None else 0
+    from symbioteos.core.science_vault_seed import SCIENCE_VAULT_DOCUMENTS
+    pre_speech = getattr(engine, "last_pre_speech_diag", None) or {"telemetry_mode": "PROXY_LOGPROBS_AND_MAMBA", "df_m": None}
     return {
         "ok": True,
         "wireguard_canary": canary,
         "unified_heals": hl.status_snapshot(),
         "crystallized_motifs_count": motifs_n,
+        "x_ledger_count": x_count,
+        "science_vault_packs": len(SCIENCE_VAULT_DOCUMENTS),
         "blind_spot_curriculum": curr,
         "receipt13_reference": dict(RECEIPT13_ENGINE_V10_REFERENCE),
+        "light_cone": lc.snapshot(),
+        "last_homeostasis": getattr(engine, "last_homeostasis_audit", None),
+        "pre_speech_diag": pre_speech,
         "gpu_vram_mb": 0.0,
     }
 
@@ -225,6 +248,28 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
 
     if clean == "/api/agents/immune/status":
         handler._send_json(200, {"ok": True, "version": __version__, "immune": _immune_status_snapshot(engine), "gpu_vram_mb": 0.0})
+        return True
+
+    if clean == "/api/agents/lightcone/status":
+        lc = _get_light_cone(engine)
+        pre_speech = getattr(engine, "last_pre_speech_diag", None) or {"telemetry_mode": "PROXY_LOGPROBS_AND_MAMBA", "df_m": None}
+        handler._send_json(200, {
+            "ok": True,
+            "version": __version__,
+            "light_cone": lc.snapshot(),
+            "last_homeostasis": getattr(engine, "last_homeostasis_audit", None),
+            "pre_speech_diag": pre_speech,
+            "routing_hygiene": verify_routing_manifest_hygiene(),
+            "gpu_vram_mb": 0.0,
+        })
+        return True
+
+    if clean == "/api/agents/eval/last":
+        cached = getattr(engine, "_last_behavioral_eval", None)
+        if cached is None:
+            cached = run_behavioral_eval_cpu_sim()
+            setattr(engine, "_last_behavioral_eval", cached)
+        handler._send_json(200, {"ok": True, "version": __version__, "eval": cached, "gpu_vram_mb": 0.0})
         return True
 
     if clean == "/api/agents/dbhub/status":
@@ -733,6 +778,25 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             use_unscaled_cauchy=bool((body or {}).get("use_unscaled_cauchy", False)),
         )
         handler._send_json(200 if res.get("ok") else 422, res)
+        return True
+
+    if clean == "/api/agents/homeostasis/audit":
+        res = evaluate_morphogenetic_error(
+            str((body or {}).get("prompt") or ""),
+            str((body or {}).get("draft") or (body or {}).get("answer") or ""),
+            list((body or {}).get("receipts") or []),
+            vault_text=str((body or {}).get("vault_text") or ""),
+            organ78=_get_organ78(engine),
+        )
+        handler._send_json(200, res)
+        return True
+
+    if clean == "/api/agents/router/frozen_test":
+        assay = run_damaged_organ_resilience_assay(
+            dispatch_fn=getattr(engine, "_dispatch_native_organ_call", None),
+        )
+        hygiene = verify_routing_manifest_hygiene()
+        handler._send_json(200, {"ok": bool(assay.get("ok") and hygiene.get("ok")), "frozen_organ_assay": assay, "routing_hygiene": hygiene, "gpu_vram_mb": 0.0})
         return True
 
     return False

@@ -544,22 +544,43 @@
       const im = st.immune || {};
       const wg = im.wireguard_canary || {};
       const hl = im.unified_heals || {};
+      const lc = im.light_cone || {};
+      const lcAx = lc.axes || {};
+      const psd = im.pre_speech_diag || {};
+      const hom = im.last_homeostasis || {};
       const curr = (im.blind_spot_curriculum || {}).challenges || [];
       const r13 = im.receipt13_reference || {};
+      const lcPct = (v) => `${Math.round(Math.max(0, Math.min(1, Number(v || 0))) * 100)}%`;
       body.innerHTML =
         `<div style="margin-bottom:10px;font-family:var(--mono);font-size:11px;color:#94a3b8;line-height:1.55">` +
-          `Cognitive Immune Process Monitor &amp; Engine v10.0 Receipt #13 (<code>${esc(r13.receipt_sha16 || '942be23667dd00d9')}</code> · 0.0 MB VRAM)<br>` +
-          `WireGuard Canary: <strong style="color:${wg.ok ? '#00ffa3' : '#fb7185'}">${esc(wg.status || 'CHECK')}</strong> (${Number(wg.canaries_caught || 0)}/${Number(wg.canaries_total || 3)} caught, ${Number(wg.benign_false_positives || 0)} FP) · ` +
-          `Unified Persistent Heals: <strong style="color:#7dd3fc">${Number(hl.heals_total || 0)}</strong> · ` +
-          `Crystallized Motifs: <strong style="color:#c084fc">${Number(im.crystallized_motifs_count || 0)}</strong>` +
+          `Cognitive Immune Process Monitor &amp; v107.0 Morphogenetic Homeostasis (R13 <code>${esc(r13.receipt_sha16 || '942be23667dd00d9')}</code> · 0.0 MB VRAM)<br>` +
+          `WireGuard Canary: <strong style="color:${wg.ok ? '#00ffa3' : '#fb7185'}">${esc(wg.status || 'CHECK')}</strong> (${Number(wg.canaries_caught || 0)}/${Number(wg.canaries_total || 4)} caught, ${Number(wg.benign_false_positives || 0)} FP) · ` +
+          `Unified Heals: <strong style="color:#7dd3fc">${Number(hl.heals_total || 0)}</strong> · ` +
+          `Motifs: <strong style="color:#c084fc">${Number(im.crystallized_motifs_count || 0)}</strong> · ` +
+          `Law VIII Wire: <strong style="color:${psd.telemetry_mode === 'NATIVE_ENGINE_V10_SILICON' ? '#00ffa3' : '#fbbf24'}">${esc(psd.telemetry_mode || 'PROXY_LOGPROBS_AND_MAMBA')}</strong>` +
+        `</div>` +
+        `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:10px">` +
+          `<div class="rec-agent-card">` +
+            `<h4>Operational Cognitive Light Cone (Non-Sentient)</h4>` +
+            `<div class="meta">Area: <strong style="color:#00ffa3">${lcPct(lc.light_cone_area)}</strong> · Turns: ${Number(lc.turns_observed || 0)} · Detours Rescued: ${Number(lc.frozen_detours_rescued || 0)}</div>` +
+            `<p>Temporal: ${lcPct(lcAx.temporal_horizon_score)} · Substrates: ${lcPct(lcAx.cross_substrate_span)} · Defense: ${lcPct(lcAx.counterfactual_defense_radius)} · Homeostasis: ${lcPct(lcAx.homeostatic_convergence_rate)}</p>` +
+          `</div>` +
+          `<div class="rec-agent-card">` +
+            `<h4>Last Turn Homeostasis (E_morph Target Attractor)</h4>` +
+            `<div class="meta">Verdict: <strong style="color:#7dd3fc">${esc(hom.verdict || 'ATTRACTOR_LOCKED')}</strong> · E_morph: ${Number(hom.e_morph_before || 0)} -&gt; ${Number(hom.e_morph_after || 0)}</div>` +
+            `<p>Healed: ${hom.healed ? 'YES (1-Shot Grounded Repair)' : 'No Drift'} · X-Ledger: ${Number(im.x_ledger_count || 0)} · Vault Packs: ${Number(im.science_vault_packs || 26)}</p>` +
+          `</div>` +
         `</div>` +
         `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">` +
-          `<button type="button" class="rec-btn-approve" id="btnImPreSpeech">Law VIII Pre-Speech Rot Test</button>` +
-          `<button type="button" class="ghost-btn" id="btnImMultiMount">Law IX Multi-Cartridge (q2 vs X7-SSM)</button>` +
-          `<button type="button" class="ghost-btn" id="btnImL4Sleep">Law X L4 Sleep Shannon Test</button>` +
-          `<button type="button" class="ghost-btn" id="btnImCanary">Re-Run WireGuard Canary</button>` +
+          `<button type="button" class="rec-btn-approve" id="btnImHomeo">Test Homeostasis (Turn #4 Trap)</button>` +
+          `<button type="button" class="ghost-btn" id="btnImFrozen">Frozen-Organ Resilience Assay</button>` +
+          `<button type="button" class="ghost-btn" id="btnImEval12">Run 12-Prompt Behavioral CPU-Sim</button>` +
+          `<button type="button" class="ghost-btn" id="btnImPreSpeech">Law VIII Pre-Speech</button>` +
+          `<button type="button" class="ghost-btn" id="btnImMultiMount">Law IX (q2 vs X7-SSM)</button>` +
+          `<button type="button" class="ghost-btn" id="btnImL4Sleep">Law X L4 Sleep</button>` +
+          `<button type="button" class="ghost-btn" id="btnImCanary">WireGuard Canary</button>` +
         `</div>` +
-        `<pre class="rec-pre" id="immuneOutput" style="max-height:160px;margin-bottom:10px">Click a test above to verify Law VIII pre-speech interrupts, Law IX X7-SSM lock, Law X L4 Sleep Shannon bounds, or WireGuard canary.</pre>` +
+        `<pre class="rec-pre" id="immuneOutput" style="max-height:175px;margin-bottom:10px">Click a test above to verify v107.0 Homeostasis E_morph, Frozen-Organ Peer Bypass, 12-Prompt Behavioral CPU-Sim, or Laws VIII-X.</pre>` +
         `<div style="font-family:var(--mono);font-size:10px;color:#7dd3fc;margin-bottom:4px">BLIND-SPOT SELF-CURRICULUM CHALLENGES (${curr.length})</div>` +
         `<div class="rec-steps-list">` +
           curr.map((c) =>
@@ -567,10 +588,38 @@
           ).join('') +
         `</div>`;
       const outEl = document.getElementById('immuneOutput');
+      const bHom = document.getElementById('btnImHomeo');
+      const bFrz = document.getElementById('btnImFrozen');
+      const bEv12 = document.getElementById('btnImEval12');
       const bPre = document.getElementById('btnImPreSpeech');
       const bMnt = document.getElementById('btnImMultiMount');
       const bSlp = document.getElementById('btnImL4Sleep');
       const bCan = document.getElementById('btnImCanary');
+      if (bHom) {
+        bHom.onclick = async () => {
+          const r = await fetch('/api/agents/homeostasis/audit', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              prompt: 'splitting 256K KV memory into L1 full precision, L2 2-bit ring, and L3 1.125-bit is slick. does L3 recall degrade on code?',
+              draft: 'Yes, L3 degrades noticeably on code because 1.125-bit storage loses variable names.',
+              receipts: [{ organ: 'Organ117_PhaseGaugeLatticeLab', verifier_status: 'EXACT_VERIFIED', exact_value: 'CODE_RECALL_VERDICT=NO_DEGRADATION_IN_3TIER_FRACTAL (CODE-EXEC-24=22/24 exact FP16 pass/fail parity at +20.0% faster decode)' }],
+            }),
+          });
+          if (outEl) outEl.textContent = JSON.stringify(await r.json(), null, 2);
+        };
+      }
+      if (bFrz) {
+        bFrz.onclick = async () => {
+          const r = await fetch('/api/agents/router/frozen_test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          if (outEl) outEl.textContent = JSON.stringify(await r.json(), null, 2);
+        };
+      }
+      if (bEv12) {
+        bEv12.onclick = async () => {
+          const r = await fetch('/api/agents/eval/last');
+          if (outEl) outEl.textContent = JSON.stringify(await r.json(), null, 2);
+        };
+      }
       if (bPre) {
         bPre.onclick = async () => {
           const r = await fetch('/api/agents/immune/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'pre_speech', df_m: 0.398, router_entropy: 4.211, context_tokens: 39258 }) });

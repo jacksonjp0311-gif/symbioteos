@@ -336,6 +336,17 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "Gate 4 MoE Weight X-Ray: 84.8% (13.37/15.77 GiB) of Gemma 4 26B-A4B is the 128 MoE experts while all 30 routers+norms take 43 MiB; Law IV temperature scaling cuts MoE router entropy drift ~100x (projected v11 crystal weights 5.4-8.4 GiB)."
         ),
     },
+    {
+        "path": "science_vault://26_v107_morphogenetic_homeostasis_and_cognitive_light_cone",
+        "text": (
+            "Authoritative Reference: SymbioteOS v107.0 Morphogenetic Homeostasis & Operational Cognitive Light Cones (Paper LVII): "
+            "Translates Michael Levin's TAME (2022) and minimal damaged-array sorting resilience (Zhang, Goldstein & Levin, 2024) strictly as formal dynamical-systems control engineering (explicit non-claim lock: deterministic software over mathematical attractors, NOT sentience or Platonic-mind metaphysics). "
+            "1. Target-Attractor Homeostasis (receipt_polarity_guard.py): Extracts Target Epistemic State S* from Hop-0/Hop-N EXACT_VERIFIED receipts + Science Vault + X1..X8, computes scalar Epistemic Morphogenetic Error E_morph in < 2 ms CPU, and when E_morph >= 1.0 triggers strictly 1 bounded grounded regeneration (temp=0.0) persisted to UnifiedReflexionHealLedger while keeping 0 extra TTFT on aligned turns. "
+            "2. Frozen-Organ Delayed-Gratification Routing (morphogenetic_router.py + organ_routing_manifest.py): Replaces brittle open-loop dispatch with a declarative routing/cytokine manifest and bounded (<= 2 hops) peer fallback detours around frozen/EXEC_FAIL organs, achieving 100% convergence in damaged-organ resilience assays with 0 X7/X8 bleed on code-recall queries. "
+            "3. Operational Cognitive Light Cone (cognitive_light_cone.py) & Live Law VIII Bridge (qwen4_client.py): Tracks 4 measurable axes (temporal_horizon_score, cross_substrate_span, counterfactual_defense_radius, homeostatic_convergence_rate) and ingests native Engine v10+ phaseattn_diag (df_m, router_entropy) when present, falling back honestly to PROXY_LOGPROBS_AND_MAMBA on Engine v6.0. "
+            "4. Behavioral Adversarial Eval Suite (behavioral_eval_suite.py): Grades 12 canonical adversarial traps (Turn #4 CODE-EXEC-24 sycophancy, X7-SSM, X8-Cauchy, PBFT N=15 f=5, Carnot 74%, Betz 64%, correlated K=4 rho=0.50, hollow Hodge IPR, RDKit simulator blindness, fabricated citations, casual speed, OEIS A004009 + YBCO) in both pure-CPU sim and live GPU modes."
+        ),
+    },
 )
 
 
@@ -380,7 +391,7 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         return ""
     scored.sort(key=lambda x: x[0], reverse=True)
     picked = [d for _, d in scored[: max(1, int(top_k))]]
-    lines = "\n".join(f"- [{d['path']}]: {d['text'][:2400]}" for d in picked)
+    lines = "\n".join(f"- [{d['path']}]: {d['text'][:3200]}" for d in picked)
     return (
         "[AUTHORITATIVE LOCAL SCIENCE VAULT RECALL (Verified Bare-Metal Silicon Receipts; "
         "Ground your answer in these verified facts BEFORE any hypothetical speculation)]:\n"

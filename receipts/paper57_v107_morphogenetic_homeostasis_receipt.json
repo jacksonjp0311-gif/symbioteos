@@ -1,0 +1,60 @@
+{
+  "all_passed": true,
+  "checks": [
+    {
+      "e_morph_grounded": 0.0,
+      "e_morph_sycophantic": 1.25,
+      "elapsed_ms": 0.69,
+      "id": "D1_homeostatic_target_attractor_e_morph",
+      "ok": true
+    },
+    {
+      "elapsed_ms": 1.22,
+      "hygiene_sha16": "b8f574f1175e75d4",
+      "id": "D2_declarative_routing_manifest_hygiene",
+      "ok": true,
+      "passed": "6/6"
+    },
+    {
+      "assay_sha16": "c4a435ae8ec811ff",
+      "convergence_rate": 1.0,
+      "elapsed_ms": 96.58,
+      "id": "D3_frozen_organ_delayed_gratification_assay",
+      "ok": true,
+      "rescued": "3/3"
+    },
+    {
+      "elapsed_ms": 12.5,
+      "epistemic_scope": "DYNAMICAL_CONTROL_TELEMETRY_NON_SENTIENT",
+      "id": "D4_operational_cognitive_light_cone",
+      "light_cone_area": 0.9912,
+      "ok": true
+    },
+    {
+      "chat_orchestrator_lines": 2491,
+      "elapsed_ms": 1.8,
+      "id": "D5_orchestrator_decomposition_and_vault26",
+      "index_html_lines": 980,
+      "ok": true,
+      "server_lines": 788,
+      "vault_packs": 26
+    },
+    {
+      "elapsed_ms": 63.26,
+      "eval_sha16": "edc0ef1efd937501",
+      "id": "D6_behavioral_adversarial_eval_12_cpu_sim",
+      "ok": true,
+      "passed": "12/12"
+    }
+  ],
+  "gpu_vram_mb": 0.0,
+  "paper": "Paper LVII (SymbioteOS v107.0): Morphogenetic Homeostasis, Frozen-Organ Delayed-Gratification Routing, Operational Cognitive Light Cones & 12-Prompt Behavioral Eval",
+  "passed": 6,
+  "receipt_sha16": "cf956af4909356fd",
+  "receipt_sha256": "cf956af4909356fd548b015fa4592c877f44062b40cb20f06aa1fe1b327c7854",
+  "schema": "symbioteos.paper57_v107_pilot_receipt.v1",
+  "timestamp_utc": "2026-12-31T15:41:51Z",
+  "total": 6,
+  "total_elapsed_ms": 176.09,
+  "version": "107.0.0"
+}

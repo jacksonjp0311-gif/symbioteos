@@ -1,0 +1,375 @@
+"""
+SymbioteOS v107.0 Extracted Module: Hop-0 Pre-Dispatch, Frozen-Organ Bypass,
+Organ 105 Crystallized-Motif Promotion & Scoped Bio-Network Reflex Cascade
+============================================================================
+Extracted cleanly from `chat_orchestrator.py` to keep the main turn loop
+modular while adding Pillar 2 Levin-style frozen-organ peer bypass and
+delayed-gratification detours (`0.0 MB` extra GPU VRAM).
+
+Strictly pure CPU (`0.0 MB` extra GPU VRAM). Strictly zero AI dashes.
+"""
+from __future__ import annotations
+
+import hashlib
+import time
+from typing import Any
+
+from symbioteos.core.law35_mti_interruption import (
+    detect_explicit_named_organ,
+    plan_polymath_hop0_council,
+    promote_crystallized_motif_organs,
+)
+from symbioteos.core.morphogenetic_router import execute_with_frozen_organ_bypass
+
+_EXPLICIT_NATIVE_PREFIXES = (
+    "Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78",
+    "Organ79", "Organ80", "Organ81", "Organ82", "Organ83", "Organ84", "Organ85",
+    "Organ86", "Organ87", "Organ88", "Organ89", "Organ90", "Organ91", "Organ93",
+    "Organ94", "Organ106", "Organ107", "Organ108", "Organ109", "Organ110",
+    "Organ111", "Organ112", "Organ113", "Organ114", "Organ115", "Organ116",
+    "Organ117", "Organ118", "Organ119", "Organ120", "Organ121", "Organ122",
+)
+
+_ALWAYS_EMIT_ORGANS = frozenset({
+    "Organ73_ChemLab", "Organ74_BioEngine", "Organ75_QuantumLab",
+    "Organ76_FormalCodePhysics", "Organ77_CausalStrategy",
+    "Organ78_FalsificationIsomorphism", "Organ79_MathAnalysis",
+    "Organ80_StatsLab", "Organ81_SacredGeometry", "Organ82_PhysicsLab",
+    "Organ83_SignalsControl", "Organ84_OpticsPhotonics",
+    "Organ85_Astrophysics", "Organ86_MaterialsLab", "Organ87_VectorStudio",
+    "Organ88_NeuroLab", "Organ89_InverseDesignLab",
+    "Organ97_ForensicPeerReviewer", "Organ102_FormalProofKernel",
+})
+
+
+def run_hop0_predispatch_and_council(
+    engine: Any,
+    user_message: str,
+    *,
+    prev_assistant_text: str = "",
+    image_b64: str | None = None,
+    image_name: str = "",
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]], list[dict[str, Any]]]:
+    """
+    Execute Hop-0 deterministic pre-dispatch + dependency-ordered parallel
+    council with Organ 105 motif promotion and bounded Frozen-Organ Peer Bypass.
+    Returns `(organ_res, hop0_council_extra, frozen_detours)`.
+    """
+    organ_res: dict[str, Any] | None = None
+    hop0_council_extra: list[dict[str, Any]] = []
+    frozen_detours: list[dict[str, Any]] = []
+
+    if image_b64 and hasattr(engine, "organ70_sight") and engine.organ70_sight is not None:
+        s70 = engine.organ70_sight.see_image(
+            image_b64=image_b64,
+            question=(
+                f"User asks: {user_message[:240]}\n"
+                "Describe strictly what is literally visible in the image pixels so the reasoning brain can answer accurately."
+            ),
+        )
+        if s70.get("ok"):
+            lbl70 = image_name or "attached_image.png"
+            val70 = f"{lbl70} | sha={s70['image_sha16']} | {s70['elapsed_ms']}ms"
+            engine._record_dag_hop("Organ70_SymbioteSight", lbl70[:56], val70[:84], kind="ORGAN")
+            organ_res = {
+                "organ": "Organ70_SymbioteSight",
+                "verifier_status": "EXACT_VERIFIED",
+                "exact_value": val70,
+                "summary": (
+                    f"Organ 70 Symbiote Sight directly inspected `{lbl70}` "
+                    f"({s70['elapsed_ms']}ms, SHA `{s70['image_sha16']}`): {s70['observed_scene']}"
+                ),
+                "organ70_sight": s70,
+            }
+
+    if organ_res is None:
+        organ_res = (
+            engine._try_organ30_pre_dispatch(user_message, prev_assistant_text=prev_assistant_text)
+            or engine._try_organ19_graph(user_message)
+            or engine._try_organ20_se3(user_message)
+            or engine._try_organ17_csp(user_message)
+            or engine._try_organ16_python(user_message)
+        )
+
+    if organ_res is None:
+        exp_hit = detect_explicit_named_organ(user_message)
+        if exp_hit is not None and exp_hit[0].startswith(_EXPLICIT_NATIVE_PREFIXES):
+            organ_res = execute_with_frozen_organ_bypass(
+                exp_hit[0],
+                exp_hit[1],
+                dispatch_fn=engine._dispatch_native_organ_call,
+                max_detours=2,
+            )
+            det = organ_res.get("morphogenetic_detour") or {}
+            if det.get("detour_used"):
+                frozen_detours.append(det)
+
+    if organ_res is None:
+        council_plan = plan_polymath_hop0_council(user_message, max_organs=6)
+        if council_plan and hasattr(engine, "organ105_motifs"):
+            _ro = (
+                engine.organ_registry.readonly_reflex_organs()
+                if hasattr(engine, "organ_registry") and hasattr(engine.organ_registry, "readonly_reflex_organs")
+                else None
+            )
+            council_plan = promote_crystallized_motif_organs(
+                council_plan,
+                user_message,
+                engine.organ105_motifs,
+                allowed_readonly=_ro,
+                max_organs=6,
+            )
+        if council_plan:
+            for c_idx, c_item in enumerate(council_plan):
+                c_org = str(c_item["organ"])
+                c_body = str(c_item["payload"])
+                c_rcpt = execute_with_frozen_organ_bypass(
+                    c_org,
+                    c_body,
+                    dispatch_fn=engine._dispatch_native_organ_call,
+                    max_detours=2,
+                )
+                if isinstance(c_rcpt, dict):
+                    if str(c_rcpt.get("verifier_status", "")).upper() == "ERROR":
+                        c_rcpt["verifier_status"] = "EXEC_FAIL"
+                    c_rcpt.setdefault("organ", c_org)
+                    c_rcpt.setdefault("exact_value", str(c_rcpt.get("error") or ""))
+                    c_rcpt.setdefault("summary", str(c_rcpt.get("error") or c_rcpt.get("exact_value") or f"{c_org} receipt"))
+                    c_rcpt["council_tier"] = int(c_item.get("tier", 0))
+                    det = c_rcpt.get("morphogenetic_detour") or {}
+                    if det.get("detour_used"):
+                        frozen_detours.append(det)
+                if c_idx == 0:
+                    organ_res = c_rcpt
+                elif isinstance(c_rcpt, dict):
+                    hop0_council_extra.append(c_rcpt)
+
+    return organ_res, hop0_council_extra, frozen_detours
+
+
+def stream_hop0_receipts_and_reflexes(
+    engine: Any,
+    *,
+    organ_res: dict[str, Any] | None,
+    hop0_council_extra: list[dict[str, Any]],
+    user_message: str,
+    bio_ignition: dict[str, Any],
+    epistemic_badge: str,
+    turn_entry: dict[str, Any],
+    turn_reflex_arcs: list[dict[str, Any]],
+):
+    """
+    Generator yielding Hop-0 pre-cortex scout, streaming Imagine batch,
+    parallel council receipts, scoped Organ 103 reflex cascades, and
+    Hodge-Helmholtz conflict arbitration.
+    Returns `(organ_res, epistemic_badge, hop0_reflex_receipts)`.
+    """
+    if organ_res is None and hasattr(engine, "organ103_bionet") and bio_ignition.get("quorum_state") == "GLOBAL_IGNITION":
+        scout_plan = engine.organ103_bionet.plan_pre_cortex_scout(user_message, bio_ignition)
+        if scout_plan is not None:
+            t_sc = time.perf_counter()
+            scout_res = engine._dispatch_native_organ_call(scout_plan["organ"], scout_plan["payload"])
+            sc_ms = round((time.perf_counter() - t_sc) * 1000.0, 2)
+            if isinstance(scout_res, dict) and scout_res.get("verifier_status") == "EXACT_VERIFIED":
+                organ_res = scout_res
+                epistemic_badge = "VERIFIED"
+                turn_entry["organ"] = scout_res["organ"]
+                turn_entry["organ_fired"] = True
+                turn_entry["epistemic_badge"] = "VERIFIED"
+                sc_arc = {
+                    "src_organ": "Organ103_BioNetwork",
+                    "dst_organ": scout_res["organ"],
+                    "cytokine": scout_plan["cytokine"],
+                    "rationale": scout_plan["rationale"],
+                    "depth": 1,
+                    "verifier_status": scout_res["verifier_status"],
+                    "exact_value": str(scout_res.get("exact_value") or "")[:180],
+                    "elapsed_ms": sc_ms,
+                    "sha12": hashlib.sha256(f"scout:{scout_res['organ']}:{scout_res.get('exact_value', '')}".encode("utf-8")).hexdigest()[:12],
+                }
+                turn_reflex_arcs.append(sc_arc)
+                if hasattr(engine, "turn_blackboard"):
+                    engine.turn_blackboard.record_reflex_arc(sc_arc)
+                yield ("bionet_reflex", sc_arc)
+
+    if organ_res is not None and organ_res.get("verifier_status") == "STREAMING":
+        for _ev_k, _ev_p in engine.imagine_studio.stream_chat_organ(
+            organ_res["streaming_req"],
+            session_id=str(getattr(engine, "_active_session_id", "default")),
+        ):
+            if _ev_k == "__final__":
+                organ_res = _ev_p
+                epistemic_badge = "VERIFIED" if organ_res.get("verifier_status") == "EXACT_VERIFIED" else epistemic_badge
+            else:
+                yield (_ev_k, _ev_p)
+
+    hop0_reflex_receipts: list[dict[str, Any]] = []
+    if organ_res is not None and (
+        organ_res.get("verifier_status") == "EXACT_VERIFIED"
+        or organ_res.get("organ") in _ALWAYS_EMIT_ORGANS
+    ):
+        hop0_cytokines = (
+            engine.organ103_bionet.extract_cytokines(organ_res, user_message=user_message)
+            if hasattr(engine, "organ103_bionet")
+            else []
+        )
+        if hasattr(engine, "turn_blackboard"):
+            engine.turn_blackboard.ingest_organ_result(organ_res, hop=0, cytokines=hop0_cytokines)
+        yield ("organ_result", {
+            "hop": 0,
+            "organ": organ_res.get("organ", "UnknownOrgan"),
+            "epistemic_badge": epistemic_badge,
+            "verifier_status": organ_res.get("verifier_status", "EXEC_FAIL"),
+            "exact_value": str(organ_res.get("exact_value", "") or ""),
+            "summary": str(organ_res.get("summary") or organ_res.get("error") or ""),
+            "visual": organ_res.get("visual"),
+            "imagine_asset": organ_res.get("imagine_asset"),
+            "morphogenetic_detour": organ_res.get("morphogenetic_detour"),
+            "calibration_stats": engine.get_calibration_stats(),
+            "dag_hops": engine.hop_counter,
+            "dag_root": engine.dag.summary()["root_hash"],
+            "dag_valid": engine.dag.verify_merkle_chain(),
+            "dag_log": engine.dag_log[-30:],
+            "sleep_harvest_count": len(engine.sleep_harvest),
+            "sleep_harvest": engine.sleep_harvest[-20:],
+        })
+
+        council_seen_organs: set[str] = {str(organ_res.get("organ") or "")}
+        for _ex_c_pre in hop0_council_extra:
+            _pre_org = str(_ex_c_pre.get("organ") or "")
+            if _pre_org:
+                council_seen_organs.add(_pre_org)
+        council_reflex_keys: set[str] = set()
+
+        for _ex_c in hop0_council_extra:
+            _ex_org = str(_ex_c.get("organ") or "UnknownOrgan")
+            council_seen_organs.add(_ex_org)
+            _ex_cy = (
+                engine.organ103_bionet.extract_cytokines(_ex_c, user_message=user_message)
+                if hasattr(engine, "organ103_bionet")
+                else []
+            )
+            if hasattr(engine, "turn_blackboard"):
+                engine.turn_blackboard.ingest_organ_result(_ex_c, hop=0, cytokines=_ex_cy)
+            if hasattr(engine, "organ52_self_model"):
+                engine.organ52_self_model.record_organ_invocation(_ex_org, verified=(_ex_c.get("verifier_status") == "EXACT_VERIFIED"))
+            yield ("organ_result", {
+                "hop": 0,
+                "organ": _ex_org,
+                "epistemic_badge": "VERIFIED" if _ex_c.get("verifier_status") == "EXACT_VERIFIED" else "VERIFY",
+                "verifier_status": _ex_c.get("verifier_status", "EXEC_FAIL"),
+                "exact_value": str(_ex_c.get("exact_value", "") or ""),
+                "summary": str(_ex_c.get("summary") or _ex_c.get("error") or ""),
+                "council_member": True,
+                "council_tier": int(_ex_c.get("council_tier", 0)),
+                "visual": _ex_c.get("visual"),
+                "morphogenetic_detour": _ex_c.get("morphogenetic_detour"),
+                "dag_hops": engine.hop_counter,
+                "dag_root": engine.dag.summary()["root_hash"],
+                "dag_valid": engine.dag.verify_merkle_chain(),
+                "dag_log": engine.dag_log[-30:],
+            })
+            if hasattr(engine, "organ103_bionet") and _ex_cy:
+                _arcs_ex = engine.organ103_bionet.execute_reflex_cascade(
+                    _ex_org,
+                    _ex_c,
+                    engine._dispatch_native_organ_call,
+                    user_message=user_message,
+                    already_executed=set(council_seen_organs) | council_reflex_keys,
+                )
+                for _arc_e in _arcs_ex:
+                    _ch_e = _arc_e.get("receipt") or {}
+                    _ap_e = {k: v for k, v in _arc_e.items() if k != "receipt"}
+                    _dst_e = str(_ap_e.get("dst_organ") or _ch_e.get("organ") or "")
+                    _tag_e = str(_ap_e.get("action_tag") or "")
+                    if _dst_e:
+                        council_reflex_keys.add(f"{_dst_e}::{_tag_e}" if _tag_e else _dst_e)
+                    turn_reflex_arcs.append(_ap_e)
+                    if hasattr(engine, "turn_blackboard"):
+                        engine.turn_blackboard.record_reflex_arc(_ap_e)
+                        engine.turn_blackboard.ingest_organ_result(
+                            _ch_e,
+                            hop=0,
+                            cytokines=engine.organ103_bionet.extract_cytokines(_ch_e, user_message=user_message),
+                        )
+                    yield ("bionet_reflex", _ap_e)
+                    if _ch_e.get("verifier_status") == "EXACT_VERIFIED":
+                        _ch_e["reflex_src"] = _ap_e.get("src_organ", _ex_org)
+                        _ch_e["reflex_cytokine"] = _ap_e.get("cytokine", "REFLEX")
+                        hop0_reflex_receipts.append(_ch_e)
+                        yield ("organ_result", {
+                            "hop": 0,
+                            "organ": _ch_e.get("organ", "UnknownOrgan"),
+                            "epistemic_badge": "VERIFIED",
+                            "verifier_status": _ch_e.get("verifier_status", "EXACT_VERIFIED"),
+                            "exact_value": str(_ch_e.get("exact_value", "") or ""),
+                            "summary": str(_ch_e.get("summary") or _ch_e.get("error") or ""),
+                            "autonomic_reflex": True,
+                            "reflex_src": _ap_e["src_organ"],
+                            "reflex_cytokine": _ap_e["cytokine"],
+                            "visual": _ch_e.get("visual"),
+                            "dag_hops": engine.hop_counter,
+                            "dag_root": engine.dag.summary()["root_hash"],
+                            "dag_valid": engine.dag.verify_merkle_chain(),
+                            "dag_log": engine.dag_log[-30:],
+                        })
+
+        if hasattr(engine, "organ103_bionet") and hop0_cytokines:
+            _arcs0 = engine.organ103_bionet.execute_reflex_cascade(
+                str(organ_res.get("organ") or ""),
+                organ_res,
+                engine._dispatch_native_organ_call,
+                user_message=user_message,
+                already_executed=set(council_seen_organs) | council_reflex_keys,
+            )
+            for _arc in _arcs0:
+                _child = _arc.get("receipt") or {}
+                _arc_pub = {k: v for k, v in _arc.items() if k != "receipt"}
+                _dst_0 = str(_arc_pub.get("dst_organ") or _child.get("organ") or "")
+                _tag_0 = str(_arc_pub.get("action_tag") or "")
+                if _dst_0:
+                    council_reflex_keys.add(f"{_dst_0}::{_tag_0}" if _tag_0 else _dst_0)
+                turn_reflex_arcs.append(_arc_pub)
+                if hasattr(engine, "turn_blackboard"):
+                    engine.turn_blackboard.record_reflex_arc(_arc_pub)
+                    engine.turn_blackboard.ingest_organ_result(
+                        _child,
+                        hop=0,
+                        cytokines=engine.organ103_bionet.extract_cytokines(_child, user_message=user_message),
+                    )
+                yield ("bionet_reflex", _arc_pub)
+                if _child.get("verifier_status") == "EXACT_VERIFIED":
+                    _child["reflex_src"] = _arc_pub.get("src_organ", str(organ_res.get("organ") or "BioNet"))
+                    _child["reflex_cytokine"] = _arc_pub.get("cytokine", "REFLEX")
+                    hop0_reflex_receipts.append(_child)
+                    yield ("organ_result", {
+                        "hop": 0,
+                        "organ": _child.get("organ", "UnknownOrgan"),
+                        "epistemic_badge": "VERIFIED",
+                        "verifier_status": _child.get("verifier_status", "EXEC_FAIL"),
+                        "exact_value": str(_child.get("exact_value", "") or ""),
+                        "summary": str(_child.get("summary") or _child.get("error") or ""),
+                        "autonomic_reflex": True,
+                        "reflex_src": _arc_pub["src_organ"],
+                        "reflex_cytokine": _arc_pub["cytokine"],
+                        "visual": _child.get("visual"),
+                        "dag_hops": engine.hop_counter,
+                        "dag_root": engine.dag.summary()["root_hash"],
+                        "dag_valid": engine.dag.verify_merkle_chain(),
+                        "dag_log": engine.dag_log[-30:],
+                    })
+
+            if hop0_reflex_receipts and hasattr(engine.organ103_bionet, "arbitrate_receipt_conflicts"):
+                _hodge0 = engine.organ103_bionet.arbitrate_receipt_conflicts(
+                    [organ_res] + hop0_reflex_receipts,
+                    engine._dispatch_native_organ_call,
+                    user_message=user_message,
+                )
+                for _res_h in (_hodge0.get("resolutions") or []):
+                    _tie_r = _res_h.get("receipt") or {}
+                    if _tie_r.get("verifier_status") == "EXACT_VERIFIED":
+                        hop0_reflex_receipts.append(_tie_r)
+                        if hasattr(engine, "turn_blackboard"):
+                            engine.turn_blackboard.ingest_organ_result(_tie_r, hop=0, cytokines=["HODGE_CONFLICT_RECONCILED"])
+
+    return organ_res, epistemic_badge, hop0_reflex_receipts

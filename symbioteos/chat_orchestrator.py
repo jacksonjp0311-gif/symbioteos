@@ -68,6 +68,17 @@ from symbioteos.core.sparse_verifier_compute import (
 from symbioteos.core.speculative_bifurcation_radar import (
     plan_readonly_hop0_predispatch,
 )
+from symbioteos.core.cognitive_immune_monitor import evaluate_pre_speech_interrupt
+from symbioteos.orchestrator_hop0 import (
+    run_hop0_predispatch_and_council,
+    stream_hop0_receipts_and_reflexes,
+)
+from symbioteos.orchestrator_post_audit import (
+    run_post_turn_plasticity_and_light_cone,
+    stream_post_generation_audits_and_homeostasis,
+)
+from symbioteos.orchestrator_prompt import build_turn_meta_telemetry, build_turn_prompt_parts
+from symbioteos.orchestrator_recursive import stream_recursive_agent_turn
 from symbioteos.runtime_paths import QWEN4_HOST_LABEL
 
 
@@ -83,281 +94,14 @@ class ChatOrchestratorMixin:
         approved_run_id: str = "",
         session_id: str = "default",
     ):
-        """
-        v98.0 In-Chat Deep Recursive Multi-Agent Streaming Pipeline (Google ADK/A2A + LATS):
-        D0 PlannerAgent -> [Optional A2A Human Approval Gate] -> D1 Parallel VerifierAgent
-        (with Organ 103 Z3 reflexes & D2 counterfactual backtracking) -> Shared-Prefix Slot-0
-        Qwen4 Streaming Synthesis -> HostileCriticAgent Maker-Checker Gate (with bounded D2
-        repair if any math/SHA/premise-polarity slip occurs) -> Sealed Walkthrough & Public Trace.
-        """
-        import queue as _queue
-        import threading as _threading
-
-        t0 = time.perf_counter()
-        orch = getattr(self, "organ118_recursive_agents", None)
-        if orch is None:
-            yield ("token", {"text": "Organ 118 Recursive Agent Orchestrator is initializing; please retry in a moment."})
-            yield ("done", {"latency_ms": round((time.perf_counter() - t0) * 1000.0, 1), "tok_s": 0.0, "turn_history": self.turn_history[-40:]})
-            return
-
-        # v105.0 Auto-attach OrganDBHub & AbductionFalsificationEngine on first recursive turn (0.0 MB VRAM)
-        if getattr(orch, "db_hub", None) is None or getattr(orch, "abduction_engine", None) is None:
-            try:
-                from symbioteos.recursive_agent_routes import _get_abduction_engine, _get_db_hub
-                _get_db_hub(self)
-                _get_abduction_engine(self)
-            except Exception:
-                pass
-
-        # If resuming an approved pending run, retrieve its original goal cleanly
-        eff_goal = str(goal or "").strip()
-        if approved_run_id:
-            pend = orch.get_pending_run(approved_run_id)
-            if pend and pend.get("goal"):
-                eff_goal = str(pend["goal"])
-            orch.approve_run(approved_run_id)
-
-        ev_q: _queue.Queue[tuple[str, dict[str, Any]] | None] = _queue.Queue()
-        reflex_receipts_acc: list[dict[str, Any]] = []
-        streamed_chunks = {"n": 0, "decode_s": 0.0, "has_streamed": False}
-
-        def _emit(ev_name: str, data: dict[str, Any]) -> None:
-            ev_q.put((ev_name, data))
-
-        def _dispatch_org(org_name: str, payload: str) -> dict[str, Any]:
-            res = dict(self._dispatch_native_organ_call(org_name, payload) or {})
-            ev_q.put(("organ_result", {"hop": 0, "organ": org_name, "result": res}))
-            local_reflex: list[dict[str, Any]] = []
-            if hasattr(self, "organ103_bionet") and str(res.get("verifier_status") or "").upper() == "EXACT_VERIFIED":
-                try:
-                    arcs = self.organ103_bionet.execute_reflex_cascade(
-                        org_name,
-                        res,
-                        self._dispatch_native_organ_call,
-                        user_message=eff_goal,
-                    )
-                    for arc in arcs:
-                        ar = arc.get("receipt") or {}
-                        arc_emit = dict(arc)
-                        if ar.get("verifier_status") == "EXACT_VERIFIED":
-                            ar_copy = dict(ar)
-                            ar_copy["reflex_cytokine"] = str(arc.get("cytokine") or "")
-                            ar_copy["reflex_src"] = str(arc.get("src_organ") or org_name)
-                            reflex_receipts_acc.append(ar_copy)
-                            local_reflex.append(ar_copy)
-                            arc_emit["verifier_status"] = "EXACT_VERIFIED"
-                            arc_emit["proof_sha16"] = str(ar.get("proof_sha16") or ar.get("formal_proof_sha256") or "")[:16]
-                            if not arc_emit.get("exact_value"):
-                                arc_emit["exact_value"] = str(ar.get("exact_value") or "")[:240]
-                        # v104.0 Deduplicated reflex emission (1 clean event per Z3 proof, zero duplicate Organ102 Hop box!)
-                        ev_q.put(("bionet_reflex", arc_emit))
-                except Exception:
-                    pass
-            if local_reflex:
-                res["reflex_receipts"] = local_reflex
-            return res
-
-        # Build byte-immutable Slot-0 prefix ONCE for all recursive solver/critic passes (maximizes KV cache reuse!)
-        sys_prefix_clean, _ = split_immutable_prefix_and_suffix(self._build_system_prompt())
-        raw_hist = sanitize_history_for_context(history, max_turns=4)
-        base_msgs: list[dict[str, str]] = [{"role": "system", "content": sys_prefix_clean}]
-        base_msgs.extend(raw_hist)
-
-        def _synthesize_llm(g_txt: str, recs: list[dict[str, Any]], critic_fb: str, iter_i: int) -> str:
-            seen_sig: set[str] = set()
-            all_recs: list[dict[str, Any]] = []
-            for r in list(recs) + list(reflex_receipts_acc):
-                sig = f"{r.get('organ')}|{r.get('reflex_cytokine','')}|{str(r.get('proof_sha16') or r.get('formal_proof_sha256') or '')[:16]}|{str(r.get('exact_value') or '')[:48]}"
-                if sig not in seen_sig:
-                    seen_sig.add(sig)
-                    all_recs.append(r)
-            rec_lines = "\n".join(
-                f"- [{r.get('organ')} | {r.get('verifier_status')} | SHA:{str(r.get('proof_sha16') or r.get('formal_proof_sha256') or '')[:16]}]: "
-                f"{str(r.get('summary') or r.get('exact_value') or '')[:1100]}"
-                for r in all_recs[:14]
-            ) or "(No external organ receipts; answer from first principles and clearly mark epistemic boundaries.)"
-            if iter_i == 1:
-                usr_content = (
-                    f"{g_txt}\n\n"
-                    f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
-                    "Synthesize a clear, rigorous, well-structured answer grounded strictly in the verified receipts above. "
-                    "Be thorough yet concise so every requested section and final Verdict Table completes cleanly without truncation. "
-                    "Never invert a vendor claim's direction, never invent SHA prefixes, never use em-dashes or raw LaTeX delimiters."
-                )
-            else:
-                usr_content = (
-                    f"{g_txt}\n\n"
-                    f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
-                    f"[HOSTILE CRITIC BACKTRACK FEEDBACK (D2 REPAIR PASS #{iter_i})]:\n{critic_fb}\n\n"
-                    "Rewrite the COMPLETE, clean, corrected final answer fixing every issue flagged by the Hostile Critic above. "
-                    "Do NOT repeat any unverified SHA prefix, do NOT add meta-headers like '[Recursive D2 Critic Repair]', "
-                    "and finish cleanly through the final Verdict Table."
-                )
-            call_msgs = list(base_msgs) + [{"role": "user", "content": usr_content}]
-            if not (hasattr(self, "qwen4") and getattr(self.qwen4, "available", False)):
-                return f"Verified Recursive Evidence:\n{rec_lines}"
-
-            parts_out: list[str] = []
-            t_s0 = time.perf_counter()
-            # v104.0 ADK Task Buffering: stream Pass 1 live for instant TTFT; buffer D2 repair
-            # offscreen at full 7168 tokens and swap atomically via `draft_replace` (zero duplicate essays!).
-            is_buffered_repair = bool(iter_i > 1 and streamed_chunks["has_streamed"])
-            if is_buffered_repair:
-                ev_q.put(("agent_focus", {
-                    "trace_id": getattr(orch, "last_trace_id", ""),
-                    "focus": f"Buffering full D2 verified repair (pass #{iter_i})...",
-                    "agent": "RecursiveSolverAgent",
-                    "depth": min(3, iter_i),
-                    "buffering": True,
-                }))
-            try:
-                for kind, piece in self.qwen4.stream_chat(
-                    call_msgs,
-                    max_tokens=4096 if is_buffered_repair else 7168,
-                    temperature=0.22 if iter_i > 1 else 0.35,
-                    enable_thinking=False,
-                    reasoning_budget=0,
-                    want_logprobs=False,
-                ):
-                    if kind == "token" and piece:
-                        clean_p = str(piece).replace("\u2014", ", ").replace("\u2013", "-")
-                        parts_out.append(clean_p)
-                        streamed_chunks["n"] += 1
-                        if is_buffered_repair:
-                            if len(parts_out) % 35 == 0:
-                                dt_s = max(0.1, time.perf_counter() - t_s0)
-                                tps_r = round(len(parts_out) / dt_s, 1)
-                                ev_q.put(("agent_focus", {
-                                    "trace_id": getattr(orch, "last_trace_id", ""),
-                                    "focus": f"D2 Repair · {len(parts_out)} tok · {tps_r} t/s · {dt_s:.0f}s",
-                                    "agent": "RecursiveSolverAgent",
-                                    "depth": min(3, iter_i),
-                                    "buffering": True,
-                                    "tokens_staged": len(parts_out),
-                                    "tok_s": tps_r,
-                                }))
-                        else:
-                            streamed_chunks["has_streamed"] = True
-                            ev_q.put(("token", {"text": clean_p}))
-            except Exception as exc:
-                err_txt = f"\n(Recursive LLM synthesis fallback: {type(exc).__name__})"
-                parts_out.append(err_txt)
-                if not is_buffered_repair:
-                    ev_q.put(("token", {"text": err_txt}))
-            streamed_chunks["decode_s"] += max(0.05, time.perf_counter() - t_s0)
-            out_txt = "".join(parts_out)
-            if is_buffered_repair and out_txt.strip():
-                ev_q.put(("draft_replace", {
-                    "trace_id": getattr(orch, "last_trace_id", ""),
-                    "text": out_txt,
-                    "reason": "d2_buffered_critic_repair",
-                    "pass_num": iter_i,
-                    "summary": f"Atomically replaced Pass 1 with verified D2 repair ({len(parts_out)} tokens)",
-                }))
-            return out_txt
-
-        result_holder: dict[str, Any] = {}
-
-        def _worker() -> None:
-            try:
-                res = orch.run_recursive_workflow(
-                    goal=eff_goal,
-                    session_id=session_id,
-                    dispatch_organ_fn=_dispatch_org,
-                    synthesize_fn=_synthesize_llm,
-                    plan_first=plan_first,
-                    approved_run_id=approved_run_id,
-                    emit_cb=_emit,
-                )
-                result_holder["res"] = res
-            except Exception as exc:
-                result_holder["error"] = f"{type(exc).__name__}: {exc}"
-            finally:
-                ev_q.put(None)
-
-        th = _threading.Thread(target=_worker, daemon=True)
-        th.start()
-        while True:
-            item = ev_q.get()
-            if item is None:
-                break
-            yield item
-        th.join(timeout=5.0)
-
-        res = result_holder.get("res") or {}
-        # v106.0 Persist Organ 118 SHA heals & D2 repairs into UnifiedReflexionHealLedger (closes Organ 45 heals_total=0 gap!)
-        if res.get("status") == "COMPLETED":
-            try:
-                _sh = int(res.get("sha_heals", 0))
-                _bt = int(res.get("backtracks", 0))
-                if _sh > 0 or _bt > 0:
-                    from symbioteos.core.cognitive_immune_monitor import UnifiedReflexionHealLedger
-                    hl = getattr(self, "_unified_heal_ledger", None)
-                    if hl is None:
-                        hl = UnifiedReflexionHealLedger()
-                        setattr(self, "_unified_heal_ledger", hl)
-                    hl.record_heal(
-                        source="Organ118_SHA_SelfHeal" if _sh > 0 else "Organ118_D2_CriticRepair",
-                        organ="Organ118_RecursiveAgentOrchestrator",
-                        lesson=f"Recursive turn healed (sha_heals={_sh}, d2_repairs={_bt}) on: {eff_goal[:120]}",
-                        proof_sha16=str(res.get("trace_sha16") or ""),
-                    )
-                    self.self_heals_total = max(int(getattr(self, "self_heals_total", 0)) + 1, hl.heals_total)
-            except Exception:
-                pass
-        if result_holder.get("error"):
-            yield ("token", {"text": f"Recursive orchestrator error: {result_holder['error']}"})
-        elif res.get("status") == "COMPLETED":
-            yield ("agent_trajectory_state", {
-                "trace_id": res.get("trace_id", ""),
-                "state": "COMPLETED",
-                "auto_collapse": True,
-                "organs_count": len(res.get("receipts") or []),
-                "z3_count": len(reflex_receipts_acc),
-                "backtracks": int(res.get("backtracks", 0)),
-                "sha_heals": int(res.get("sha_heals", 0)),
-                "kv_branches": len(res.get("kv_branches") or []),
-                "elapsed_ms": float(res.get("elapsed_ms", 0.0)),
-                "walkthrough_id": (res.get("walkthrough_artifact") or {}).get("artifact_id", ""),
-                "critic_ok": bool((res.get("critic") or {}).get("ok", True)),
-            })
-        elif res.get("status") == "INPUT_REQUIRED":
-            plan_obj = res.get("plan") or {}
-            n_steps = len(plan_obj.get("steps") or [])
-            mut_note = " (mutating intent detected; Human Sovereignty Lock armed)" if plan_obj.get("mutating_detected") else ""
-            yield ("token", {
-                "text": (
-                    f"**Plan Artifact ready ({n_steps} steps){mut_note}.** "
-                    "Review the checklist card above and click **Approve & Run** to execute, or **Cancel**."
-                )
-            })
-        elif res.get("status") == "DELEGATION_REFUSED":
-            yield ("token", {"text": "Sub-agent delegation was refused per your explicit policy; switch to Auto/Fast mode for single-pass chat."})
-        elif res.get("critic") and (not res["critic"].get("ok")) and res["critic"].get("correction_note"):
-            yield ("token", {"text": str(res["critic"]["correction_note"])})
-
-        lat_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        tok_s = round(streamed_chunks["n"] / max(0.05, streamed_chunks["decode_s"]), 1) if streamed_chunks["n"] > 0 else 0.0
-        if hasattr(self, "_record_dag_hop") and res.get("trace_id"):
-            self._record_dag_hop(
-                "Organ118_RecursiveAgentOrchestrator",
-                eff_goal[:56],
-                f"{res.get('status', 'DONE')} | trace={res.get('trace_id')} | bt={res.get('backtracks', 0)}",
-                kind="EPISTEMIC",
-            )
-        yield ("done", {
-            "latency_ms": lat_ms,
-            "tok_s": tok_s,
-            "recursive_run": {
-                "trace_id": res.get("trace_id", ""),
-                "trace_sha16": res.get("trace_sha16", ""),
-                "status": res.get("status", ""),
-                "backtracks": int(res.get("backtracks", 0)),
-                "max_depth_reached": int(res.get("max_depth_reached", 0)),
-                "artifact_ids": list(res.get("artifact_ids") or []),
-            },
-            "turn_history": self.turn_history[-40:],
-        })
+        yield from stream_recursive_agent_turn(
+            self,
+            goal=goal,
+            history=history,
+            plan_first=plan_first,
+            approved_run_id=approved_run_id,
+            session_id=session_id,
+        )
 
     def stream_chat(
         self,
@@ -422,68 +166,13 @@ class ChatOrchestratorMixin:
         )
         palace_memories = self.memory_palace.recall(q4_emb, top_k=3, min_cos=0.28) if q4_emb is not None else []
 
-        organ_res = None
-        if image_b64 and hasattr(self, "organ70_sight") and self.organ70_sight is not None:
-            s70 = self.organ70_sight.see_image(
-                image_b64=image_b64,
-                question=(
-                    f"User asks: {user_message[:240]}\n"
-                    "Describe strictly what is literally visible in the image pixels so the reasoning brain can answer accurately."
-                ),
-            )
-            if s70.get("ok"):
-                lbl70 = image_name or "attached_image.png"
-                val70 = f"{lbl70} | sha={s70['image_sha16']} | {s70['elapsed_ms']}ms"
-                self._record_dag_hop("Organ70_SymbioteSight", lbl70[:56], val70[:84], kind="ORGAN")
-                organ_res = {
-                    "organ": "Organ70_SymbioteSight",
-                    "verifier_status": "EXACT_VERIFIED",
-                    "exact_value": val70,
-                    "summary": (
-                        f"Organ 70 Symbiote Sight directly inspected `{lbl70}` "
-                        f"({s70['elapsed_ms']}ms, SHA `{s70['image_sha16']}`): {s70['observed_scene']}"
-                    ),
-                    "organ70_sight": s70,
-                }
-        if organ_res is None:
-            organ_res = (
-                self._try_organ30_pre_dispatch(user_message, prev_assistant_text=prev_assistant_text)
-                or self._try_organ19_graph(user_message)
-                or self._try_organ20_se3(user_message)
-                or self._try_organ17_csp(user_message)
-                or self._try_organ16_python(user_message)
-            )
-        hop0_council_extra: list[dict[str, Any]] = []
-        if organ_res is None:
-            exp_hit = detect_explicit_named_organ(user_message)
-            if exp_hit is not None and exp_hit[0].startswith(("Organ72", "Organ73", "Organ74", "Organ75", "Organ76", "Organ77", "Organ78", "Organ79", "Organ80", "Organ81", "Organ82", "Organ83", "Organ84", "Organ85", "Organ86", "Organ87", "Organ88", "Organ89", "Organ90", "Organ91", "Organ93", "Organ94", "Organ106", "Organ107", "Organ108", "Organ109", "Organ110", "Organ111", "Organ112", "Organ113", "Organ114", "Organ115", "Organ116", "Organ117", "Organ118")):
-                organ_res = self._dispatch_native_organ_call(exp_hit[0], exp_hit[1])
-        if organ_res is None:
-            council_plan = plan_polymath_hop0_council(user_message, max_organs=6)
-            if council_plan:
-                for c_idx, c_item in enumerate(council_plan):
-                    c_org = str(c_item["organ"])
-                    c_body = str(c_item["payload"])
-                    try:
-                        c_rcpt = self._dispatch_native_organ_call(c_org, c_body)
-                    except Exception as _cexc:
-                        c_rcpt = {
-                            "organ": c_org,
-                            "verifier_status": "EXEC_FAIL",
-                            "exact_value": f"EXEC_FAIL({type(_cexc).__name__}: {_cexc})",
-                            "summary": f"{c_org} isolated track failure: {type(_cexc).__name__}: {_cexc}",
-                        }
-                    if isinstance(c_rcpt, dict):
-                        if str(c_rcpt.get("verifier_status", "")).upper() == "ERROR":
-                            c_rcpt["verifier_status"] = "EXEC_FAIL"
-                        c_rcpt.setdefault("organ", c_org)
-                        c_rcpt.setdefault("exact_value", str(c_rcpt.get("error") or ""))
-                        c_rcpt.setdefault("summary", str(c_rcpt.get("error") or c_rcpt.get("exact_value") or f"{c_org} receipt"))
-                        c_rcpt["council_tier"] = int(c_item.get("tier", 0))
-                    if c_idx == 0:
-                        organ_res = c_rcpt
-                    elif isinstance(c_rcpt, dict):
-                        hop0_council_extra.append(c_rcpt)
+        organ_res, hop0_council_extra, frozen_detours = run_hop0_predispatch_and_council(
+            self,
+            user_message,
+            prev_assistant_text=prev_assistant_text,
+            image_b64=image_b64,
+            image_name=image_name,
+        )
         slot = organ_res["organ"] if organ_res else "GeneralChat"
         vstatus = organ_res["verifier_status"] if organ_res else "NONE"
         raw_m = float(sense["qwen55b"]["raw_cos_margin"])
@@ -1123,213 +812,69 @@ class ChatOrchestratorMixin:
             use_thinking = False
         if (v395_pre.get("paradox_noise") or {}).get("flagged"):
             soft_warnings.append(f"ORGAN66_{v395_pre['paradox_noise']['kind']}")
-        telemetry = {
-            "active_organ": organ_res["organ"] if organ_res else f"{QWEN4_HOST_LABEL} + {self.mamba_model_id.split('/')[-1]}",
-            "organ_fired": organ_res is not None,
-            "verifier_status": organ_res["verifier_status"] if organ_res else "UNVERIFIED_CHAT",
-            "epistemic_badge": epistemic_badge,
-            "human_status": human_status,
-            "sheaf": sheaf_res,
-            "law32": law32_res,
-            "closed_loop_eproc": cl_e_snap,
-            "arbiter": arbiter_res,
-            "causal_triggers": causal_triggers,
-            "soft_warnings": soft_warnings,
-            "organ_eligible": organ_eligible,
-            "organ18_state": verdict.state,
-            "organ18_action": verdict.action,
-            "p_correct": cal_p,
-            "raw_p_correct": round(verdict.p_correct, 4),
-            "calibrated_p": cal_p,
-            "haircut_pct": haircut_pct,
-            "divergence_penalty": cal_info["divergence_penalty"],
-            "recommend_abstain": recommend_abstain,
-            "abstained": verdict.abstain,
-            "use_thinking": use_thinking,
-            "reasoning_budget": reasoning_budget,
-            "law27_tier": l27.tier,
-            "law27_rationale": l27.rationale,
-            "compute_mode": compute_mode,
-            "law26_margin": law26_m,
-            "law26_nearest": law26_near,
-            "slot_throttle_bias": slot_bias,
-            "wire_probe": wire_probe,
-            "log_odds": log_odds,
-            "copula": copula,
-            "hedge": hedge,
-            "venn_abers": va_pred,
-            "e_process": e_snap,
-            "law33_unknown_shift": l33_snap,
-            "law33_mri": self.law33_mri_eproc.snapshot(),
-            "adaptive_humility": hum_gate,
-            "cortex_mri": sense.get("cortex_mri"),
-            "cymatics": cym_pre,
-            "self_model": self_model_res,
-            "episodic_recall": episodic_recalled,
-            "shadow_instinct": instinct_res,
-            "outcome_calibration": cal_stab,
-            "organ59_branch_lookup": {k: v for k, v in branch_hit.items() if k != "branch"},
-            "organ63_governor": gov_policy, "organ64_probe": o64_pred, "xdna2_npu": npu_screen, "organ66_critic": v395_pre, "container_probe": v395_pre.get("container_probe"),
-            "organ103_bionet": bio_ignition,
-            "organ104_cybernetic": {k: v for k, v in cyber_pre.items() if k != "organ_gains"} if cyber_pre else {},
-            "topological_immune_pre": immune_pre,
-            "epigenome_preset": getattr(getattr(self, "cognitive_epigenome", None), "active_preset", "homeostatic_balanced"),
-            "conversational_register": register_info,
-            "sr_detector": sr_snap,
-            "hyperbolic": hyp_probe,
-            "lookahead": lookahead,
-            "tacr": tacr,
-            "self_heals_total": self.self_heals_total,
-            "refrain_stops_total": self.refrain_stops_total,
-            "mamba_model_id": self.mamba_model_id,
-            "recalled_memories": recalled_memories,
-            "palace_memories": palace_memories,
-            "spoof_blocks_total": self.spoof_blocks_total,
-            "receipt_sha": turn_hash,
-            "dag_hops": self.hop_counter,
-            "dag_root": self.dag.summary()["root_hash"],
-            "dag_valid": self.dag.verify_merkle_chain(),
-            "dag_log": self.dag_log[-30:],
-            "sleep_harvest_count": len(self.sleep_harvest),
-            "sleep_harvest": self.sleep_harvest[-20:],
-            "blind_spot_count": len(self.org18.blind_spot_buffer.events),
-            "blind_spots": self.org18.blind_spot_buffer.events[-20:],
-            "genesis_count": len(self.genesis_organs),
-            "genesis_organs": self.genesis_organs[-20:],
-            "memory_count": len(self.semantic_memories),
-            "palace_summary": self.memory_palace.summary(),
-            "calibration_stats": self.get_calibration_stats(),
-            "intent_stats": self.get_intent_stats(),
-            "sense": sense,
-            "sense_ms": sense["sense_ms"],
-        }
-        # v81.0 Unified 5-Section Structured JSON Telemetry Schema (species, organs, routing, calibration, health)
-        _m_layers_tot = int(getattr(self, "mamba_num_layers", 48 if "370m" in str(self.mamba_model_id) else 24))
-        _o66_pairs = ((v395_pre.get("typed_h1") or {}).get("pairwise_energies") or {}) if isinstance(v395_pre, dict) else {}
-        _gpu_npu_e = float(_o66_pairs.get("GPU_NPU", 0.0) or 0.0)
-        structured_tel = {
-            "schema_version": "1.0",
-            "species": {
-                "qwen4_gpu": {"model": QWEN4_HOST_LABEL, "open_chat_p": float(log_odds.get("qwen_open_p", sense["qwen55b"]["open_chat_p"])), "law26_margin": float(law26_m), "coverage": sense["qwen55b"]["organ_coverage"], "wire_hijack": bool(wire_hijack)},
-                "mamba_cpu": {"model": self.mamba_model_id.split("/")[-1], "total_layers": _m_layers_tot, "anchor_layer": int(self.mamba_anchor_layer), "open_chat_p": float(log_odds.get("mamba_open_p", sense["mamba130m"]["open_chat_p"])), "ssm_shift": float(ssm_sh), "eff_conf": float(sense["mamba130m"]["eff_conf"])},
-                "xdna2_npu": {"ready": bool(npu_screen.get("npu_ready", False)) if isinstance(npu_screen, dict) else False, "gpu_npu_tension": round(_gpu_npu_e, 4), "gpu_npu_alignment_pct": round(max(0.0, 1.0 - _gpu_npu_e) * 100.0, 1)},
-            },
-            "organs": {
-                "active_organ": telemetry["active_organ"],
-                "organ_fired": bool(telemetry["organ_fired"]),
-                "bionet_quorum": str(bio_ignition.get("quorum_state", "REST")) if bio_ignition else "REST",
-                "bionet_bound": list(bio_ignition.get("bound_organs") or [])[:6] if bio_ignition else [],
-                "reflexion_heals_total": int(getattr(self, "self_heals_total", 0)),
-            },
-            "routing": {
-                "compute_mode": compute_mode,
-                "law27_tier": l27.tier,
-                "reasoning_budget": int(reasoning_budget),
-                "register": str(register_info.get("register", "ANALYTICAL")),
-                "domain": str(prompt_domain),
-                "tacr_verdict": str(tacr.get("verdict", "ROUTE_OPEN_CHAT")),
-            },
-            "calibration": {
-                "epistemic_badge": epistemic_badge,
-                "raw_p": round(float(verdict.p_correct), 4),
-                "glued_cal_p": round(float(cal_p), 4),
-                "glued_interval": [float(law32_res["glued_p_low"]), float(law32_res["glued_p_high"])],
-                "bracket_ok": bool(law32_res.get("bracket_ok", True)),
-                "haircut_pct": float(haircut_pct),
-                "sheaf_energy": round(float(sheaf_res.get("sheaf_energy", 0.0)), 4),
-                "sheaf_verdict": str(sheaf_res.get("verdict", "HARMONIC_CONSENSUS")),
-                "weights_pipeline": {
-                    "instant_log_odds": {"w_q": round(float(log_odds.get("w_qwen", 0.55)), 4), "w_m": round(float(log_odds.get("w_mamba", 0.45)), 4)},
-                    "copula_rho": round(float(copula.get("rho_t", 0.35)), 4),
-                    "online_hedge_ewma": {"w_q": round(float(hedge.get("w_q_hedge", 0.55)), 4), "w_m": round(float(hedge.get("w_m_hedge", 0.45)), 4)},
-                },
-            },
-            "health": {
-                "governor_profile": str(gov_policy.get("active_profile", "AC_TURBO")),
-                "sense_ms": float(sense.get("sense_ms", 0.0)),
-                "mamba_ms": float(sense.get("mamba_ms", 0.0)),
-                "q4_emb_ms": float(sense.get("q4_emb_ms", 0.0)),
-                "npu_ms": float(sense.get("npu_ms", 0.0)),
-                "dag_hops": int(self.hop_counter),
-                "dag_valid": bool(telemetry["dag_valid"]),
-                "boot_coherence_ok": bool((getattr(self, "boot_coherence", None) or {}).get("ok", True)),
-            },
-        }
-        telemetry["structured_telemetry"] = structured_tel
-        self.last_structured_telemetry = structured_tel
-        turn_entry = {
-            "turn": len(self.turn_history) + 1,
-            "ts": time.strftime("%H:%M:%S"),
-            "prompt": user_message[:90],
-            "organ": telemetry["active_organ"],
-            "organ_fired": telemetry["organ_fired"],
-            "epistemic_badge": epistemic_badge,
-            "state": verdict.state,
-            "action": verdict.action,
-            "compute_mode": compute_mode,
-            "law27_tier": l27.tier,
-            "reasoning_budget": reasoning_budget,
-            "p_correct": telemetry["p_correct"],
-            "haircut_pct": haircut_pct,
-            "q55_slot": sense["qwen55b"]["slot_name"],
-            "q55_prob": sense["qwen55b"]["prob"],
-            "q55_margin": sense["qwen55b"]["raw_cos_margin"],
-            "law26_margin": law26_m,
-            "eff_margin": law26_m,
-            "organ_coverage": sense["qwen55b"]["organ_coverage"],
-            "nearest_organ": law26_near,
-            "wire_z": wire_probe.get("wire_z", 0.0),
-            "wire_hijack": wire_hijack,
-            "jeffreys_bits": j_bits,
-            "fused_open_p": fused_open_p,
-            "copula_open_p": copula["decorrelated_open_p"],
-            "va_low": va_pred["p_low"],
-            "va_high": va_pred["p_high"],
-            "va_width": va_pred["epistemic_width"],
-            "e_wealth": e_snap["m_wealth"],
-            "mamba_slot": sense["mamba130m"]["slot_name"],
-            "mamba_conf": sense["mamba130m"]["conf"],
-            "eff_mamba_conf": sense["mamba130m"]["eff_conf"],
-            "open_chat_p": sense["mamba130m"]["open_chat_p"],
-            "ssm_shift": sense["mamba130m"]["ssm_shift"],
-            "agree": sense["trans_ssm_agree"],
-            "cross_state": sense["cross_state"],
-            "graded_agree": sense.get("graded_agree", 1.0),
-            "sense_ms": sense["sense_ms"],
-            "mamba_ms": round(float(self.last_mamba_ms), 1),
-            "tok_s": None,
-            "latency_ms": None,
-            "sha": turn_hash,
-        }
-        self.turn_history.append(turn_entry)
-        if len(self.turn_history) > 50:
-            self.turn_history = self.turn_history[-50:]
-        self.last_turn_telemetry = {
-            "epistemic_badge": epistemic_badge,
-            "causal_triggers": causal_triggers,
-            "soft_warnings": soft_warnings,
-            "organ_eligible": organ_eligible,
-            "raw_margin": raw_m,
-            "law26_margin": law26_m,
-            "wire_z": wire_probe.get("wire_z", 0.0),
-            "wire_hijack": wire_hijack,
-            "wire_provenance": wire_probe.get("provenance", "CALM"),
-            "venn_abers": va_pred,
-            "e_process": e_snap,
-            "copula": copula,
-            "jeffreys_bits": j_bits,
-            "fused_open_p": fused_open_p,
-            "ssm_shift": ssm_sh,
-            "harmonized_agree": g_agree,
-            "cross_state": sense["cross_state"],
-            "raw_p": round(verdict.p_correct, 4),
-            "calibrated_p": cal_p,
-            "haircut_pct": haircut_pct,
-            "law27_tier": l27.tier,
-            "reasoning_budget": reasoning_budget,
-            "receipt_sha": turn_hash,
-        }
-        telemetry["turn_history"] = self.turn_history[-40:]
+        telemetry, turn_entry = build_turn_meta_telemetry(
+            self,
+            user_message=user_message,
+            organ_res=organ_res,
+            epistemic_badge=epistemic_badge,
+            human_status=human_status,
+            sheaf_res=sheaf_res,
+            law32_res=law32_res,
+            cl_e_snap=cl_e_snap,
+            arbiter_res=arbiter_res,
+            causal_triggers=causal_triggers,
+            soft_warnings=soft_warnings,
+            organ_eligible=organ_eligible,
+            verdict=verdict,
+            cal_p=cal_p,
+            haircut_pct=haircut_pct,
+            cal_info=cal_info,
+            recommend_abstain=recommend_abstain,
+            use_thinking=use_thinking,
+            reasoning_budget=reasoning_budget,
+            l27=l27,
+            compute_mode=compute_mode,
+            raw_m=raw_m,
+            law26_m=law26_m,
+            law26_near=law26_near,
+            slot_bias=slot_bias,
+            wire_probe=wire_probe,
+            wire_hijack=wire_hijack,
+            log_odds=log_odds,
+            copula=copula,
+            hedge=hedge,
+            va_pred=va_pred,
+            e_snap=e_snap,
+            l33_snap=l33_snap,
+            hum_gate=hum_gate,
+            sense=sense,
+            cym_pre=cym_pre,
+            self_model_res=self_model_res,
+            episodic_recalled=episodic_recalled,
+            instinct_res=instinct_res,
+            cal_stab=cal_stab,
+            branch_hit=branch_hit,
+            gov_policy=gov_policy,
+            o64_pred=o64_pred,
+            npu_screen=npu_screen,
+            v395_pre=v395_pre,
+            bio_ignition=bio_ignition,
+            cyber_pre=cyber_pre,
+            immune_pre=immune_pre,
+            register_info=register_info,
+            sr_snap=sr_snap,
+            hyp_probe=hyp_probe,
+            lookahead=lookahead,
+            tacr=tacr,
+            recalled_memories=recalled_memories,
+            palace_memories=palace_memories,
+            turn_hash=turn_hash,
+            prompt_domain=prompt_domain,
+            ssm_sh=ssm_sh,
+            j_bits=j_bits,
+            fused_open_p=fused_open_p,
+            g_agree=g_agree,
+        )
         yield ("meta", telemetry)
         if bio_ignition and bio_ignition.get("quorum_state") != "REST":
             yield ("bionet_ignition", bio_ignition)
@@ -1344,216 +889,19 @@ class ChatOrchestratorMixin:
                 "active_shields": cyber_pre.get("active_shields", []),
             })
 
-        # v74.0 Organ 103 Pre-Cortex Quorum Scout: on high-confidence GLOBAL_IGNITION frontier science prompts
-        # where the user named NO organ, automatically run the read-only primary scout before Qwen4 generates!
         turn_reflex_arcs: list[dict[str, Any]] = []
         turn_failed_organs: list[str] = []
         turn_first_verified_ms: float | None = None
-        if organ_res is None and hasattr(self, "organ103_bionet") and bio_ignition.get("quorum_state") == "GLOBAL_IGNITION":
-            scout_plan = self.organ103_bionet.plan_pre_cortex_scout(user_message, bio_ignition)
-            if scout_plan is not None:
-                t_sc = time.perf_counter()
-                scout_res = self._dispatch_native_organ_call(scout_plan["organ"], scout_plan["payload"])
-                sc_ms = round((time.perf_counter() - t_sc) * 1000.0, 2)
-                if isinstance(scout_res, dict) and scout_res.get("verifier_status") == "EXACT_VERIFIED":
-                    organ_res = scout_res
-                    epistemic_badge = "VERIFIED"
-                    turn_entry["organ"] = scout_res["organ"]
-                    turn_entry["organ_fired"] = True
-                    turn_entry["epistemic_badge"] = "VERIFIED"
-                    sc_arc = {
-                        "src_organ": "Organ103_BioNetwork",
-                        "dst_organ": scout_res["organ"],
-                        "cytokine": scout_plan["cytokine"],
-                        "rationale": scout_plan["rationale"],
-                        "depth": 1,
-                        "verifier_status": scout_res["verifier_status"],
-                        "exact_value": str(scout_res.get("exact_value") or "")[:180],
-                        "elapsed_ms": sc_ms,
-                        "sha12": hashlib.sha256(f"scout:{scout_res['organ']}:{scout_res.get('exact_value', '')}".encode("utf-8")).hexdigest()[:12],
-                    }
-                    turn_reflex_arcs.append(sc_arc)
-                    if hasattr(self, "turn_blackboard"):
-                        self.turn_blackboard.record_reflex_arc(sc_arc)
-                    yield ("bionet_reflex", sc_arc)
-
-        if organ_res is not None and organ_res.get("verifier_status") == "STREAMING":
-            for _ev_k, _ev_p in self.imagine_studio.stream_chat_organ(organ_res["streaming_req"], session_id=str(getattr(self, "_active_session_id", "default"))):
-                if _ev_k == "__final__": organ_res = _ev_p; epistemic_badge = "VERIFIED" if organ_res.get("verifier_status") == "EXACT_VERIFIED" else epistemic_badge
-                else: yield (_ev_k, _ev_p)
-        if organ_res is not None and (
-            organ_res["verifier_status"] == "EXACT_VERIFIED"
-            or organ_res.get("organ") in (
-                "Organ73_ChemLab",
-                "Organ74_BioEngine",
-                "Organ75_QuantumLab",
-                "Organ76_FormalCodePhysics",
-                "Organ77_CausalStrategy",
-                "Organ78_FalsificationIsomorphism",
-                "Organ79_MathAnalysis",
-                "Organ80_StatsLab",
-                "Organ81_SacredGeometry",
-                "Organ82_PhysicsLab",
-                "Organ83_SignalsControl",
-                "Organ84_OpticsPhotonics",
-                "Organ85_Astrophysics",
-                "Organ86_MaterialsLab",
-                "Organ87_VectorStudio",
-                "Organ88_NeuroLab",
-                "Organ89_InverseDesignLab",
-                "Organ97_ForensicPeerReviewer",
-                "Organ102_FormalProofKernel",
-            )
-        ):
-            hop0_cytokines = self.organ103_bionet.extract_cytokines(organ_res, user_message=user_message) if hasattr(self, "organ103_bionet") else []
-            if hasattr(self, "turn_blackboard"):
-                self.turn_blackboard.ingest_organ_result(organ_res, hop=0, cytokines=hop0_cytokines)
-            yield ("organ_result", {
-                "hop": 0,
-                "organ": organ_res.get("organ", "UnknownOrgan"),
-                "epistemic_badge": epistemic_badge,
-                "verifier_status": organ_res.get("verifier_status", "EXEC_FAIL"),
-                "exact_value": str(organ_res.get("exact_value", "") or ""),
-                "summary": str(organ_res.get("summary") or organ_res.get("error") or ""),
-                "visual": organ_res.get("visual"),
-                "imagine_asset": organ_res.get("imagine_asset"),
-                "calibration_stats": self.get_calibration_stats(),
-                "dag_hops": self.hop_counter,
-                "dag_root": self.dag.summary()["root_hash"],
-                "dag_valid": self.dag.verify_merkle_chain(),
-                "dag_log": self.dag_log[-30:],
-                "sleep_harvest_count": len(self.sleep_harvest),
-                "sleep_harvest": self.sleep_harvest[-20:],
-            })
-            # v74.0 + v95.0 + v96.0 Dependency-Ordered Parallel Hop-0 Council + Multi-Reflex Cascade
-            # Keep council_seen_organs strictly for Hop-0 primary/council organs, and track reflex
-            # deduplication by scoped (dst::action_tag) keys so distinct formal proofs (e.g. both
-            # PBFT BFT_QUORUM_VIOLATION and CARNOT_SECOND_LAW_VIOLATION) fire Organ 102 simultaneously!
-            hop0_reflex_receipts: list[dict[str, Any]] = []
-            council_seen_organs: set[str] = {str(organ_res.get("organ") or "")}
-            for _ex_c_pre in hop0_council_extra:
-                _pre_org = str(_ex_c_pre.get("organ") or "")
-                if _pre_org:
-                    council_seen_organs.add(_pre_org)
-            council_reflex_keys: set[str] = set()
-            for _ex_c in hop0_council_extra:
-                _ex_org = str(_ex_c.get("organ") or "UnknownOrgan")
-                council_seen_organs.add(_ex_org)
-                _ex_cy = self.organ103_bionet.extract_cytokines(_ex_c, user_message=user_message) if hasattr(self, "organ103_bionet") else []
-                if hasattr(self, "turn_blackboard"):
-                    self.turn_blackboard.ingest_organ_result(_ex_c, hop=0, cytokines=_ex_cy)
-                if hasattr(self, "organ52_self_model"):
-                    self.organ52_self_model.record_organ_invocation(_ex_org, verified=(_ex_c.get("verifier_status") == "EXACT_VERIFIED"))
-                yield ("organ_result", {
-                    "hop": 0,
-                    "organ": _ex_org,
-                    "epistemic_badge": "VERIFIED" if _ex_c.get("verifier_status") == "EXACT_VERIFIED" else "VERIFY",
-                    "verifier_status": _ex_c.get("verifier_status", "EXEC_FAIL"),
-                    "exact_value": str(_ex_c.get("exact_value", "") or ""),
-                    "summary": str(_ex_c.get("summary") or _ex_c.get("error") or ""),
-                    "council_member": True,
-                    "council_tier": int(_ex_c.get("council_tier", 0)),
-                    "visual": _ex_c.get("visual"),
-                    "dag_hops": self.hop_counter,
-                    "dag_root": self.dag.summary()["root_hash"],
-                    "dag_valid": self.dag.verify_merkle_chain(),
-                    "dag_log": self.dag_log[-30:],
-                })
-                if hasattr(self, "organ103_bionet") and _ex_cy:
-                    _arcs_ex = self.organ103_bionet.execute_reflex_cascade(
-                        _ex_org,
-                        _ex_c,
-                        self._dispatch_native_organ_call,
-                        user_message=user_message,
-                        already_executed=set(council_seen_organs) | council_reflex_keys,
-                    )
-                    for _arc_e in _arcs_ex:
-                        _ch_e = _arc_e.get("receipt") or {}
-                        _ap_e = {k: v for k, v in _arc_e.items() if k != "receipt"}
-                        _dst_e = str(_ap_e.get("dst_organ") or _ch_e.get("organ") or "")
-                        _tag_e = str(_ap_e.get("action_tag") or "")
-                        if _dst_e:
-                            council_reflex_keys.add(f"{_dst_e}::{_tag_e}" if _tag_e else _dst_e)
-                        turn_reflex_arcs.append(_ap_e)
-                        if hasattr(self, "turn_blackboard"):
-                            self.turn_blackboard.record_reflex_arc(_ap_e)
-                            self.turn_blackboard.ingest_organ_result(_ch_e, hop=0, cytokines=self.organ103_bionet.extract_cytokines(_ch_e, user_message=user_message))
-                        yield ("bionet_reflex", _ap_e)
-                        if _ch_e.get("verifier_status") == "EXACT_VERIFIED":
-                            _ch_e["reflex_src"] = _ap_e.get("src_organ", _ex_org)
-                            _ch_e["reflex_cytokine"] = _ap_e.get("cytokine", "REFLEX")
-                            hop0_reflex_receipts.append(_ch_e)
-                            yield ("organ_result", {
-                                "hop": 0,
-                                "organ": _ch_e.get("organ", "UnknownOrgan"),
-                                "epistemic_badge": "VERIFIED",
-                                "verifier_status": _ch_e.get("verifier_status", "EXACT_VERIFIED"),
-                                "exact_value": str(_ch_e.get("exact_value", "") or ""),
-                                "summary": str(_ch_e.get("summary") or _ch_e.get("error") or ""),
-                                "autonomic_reflex": True,
-                                "reflex_src": _ap_e["src_organ"],
-                                "reflex_cytokine": _ap_e["cytokine"],
-                                "visual": _ch_e.get("visual"),
-                                "dag_hops": self.hop_counter,
-                                "dag_root": self.dag.summary()["root_hash"],
-                                "dag_valid": self.dag.verify_merkle_chain(),
-                                "dag_log": self.dag_log[-30:],
-                            })
-            if hasattr(self, "organ103_bionet") and hop0_cytokines:
-                _arcs0 = self.organ103_bionet.execute_reflex_cascade(
-                    str(organ_res.get("organ") or ""),
-                    organ_res,
-                    self._dispatch_native_organ_call,
-                    user_message=user_message,
-                    already_executed=set(council_seen_organs) | council_reflex_keys,
-                )
-                for _arc in _arcs0:
-                    _child = _arc.get("receipt") or {}
-                    _arc_pub = {k: v for k, v in _arc.items() if k != "receipt"}
-                    _dst_0 = str(_arc_pub.get("dst_organ") or _child.get("organ") or "")
-                    _tag_0 = str(_arc_pub.get("action_tag") or "")
-                    if _dst_0:
-                        council_reflex_keys.add(f"{_dst_0}::{_tag_0}" if _tag_0 else _dst_0)
-                    turn_reflex_arcs.append(_arc_pub)
-                    if hasattr(self, "turn_blackboard"):
-                        self.turn_blackboard.record_reflex_arc(_arc_pub)
-                        self.turn_blackboard.ingest_organ_result(_child, hop=0, cytokines=self.organ103_bionet.extract_cytokines(_child, user_message=user_message))
-                    yield ("bionet_reflex", _arc_pub)
-                    if _child.get("verifier_status") == "EXACT_VERIFIED":
-                        _child["reflex_src"] = _arc_pub.get("src_organ", str(organ_res.get("organ") or "BioNet"))
-                        _child["reflex_cytokine"] = _arc_pub.get("cytokine", "REFLEX")
-                        hop0_reflex_receipts.append(_child)
-                        yield ("organ_result", {
-                            "hop": 0,
-                            "organ": _child.get("organ", "UnknownOrgan"),
-                            "epistemic_badge": "VERIFIED",
-                            "verifier_status": _child.get("verifier_status", "EXEC_FAIL"),
-                            "exact_value": str(_child.get("exact_value", "") or ""),
-                            "summary": str(_child.get("summary") or _child.get("error") or ""),
-                            "autonomic_reflex": True,
-                            "reflex_src": _arc_pub["src_organ"],
-                            "reflex_cytokine": _arc_pub["cytokine"],
-                            "visual": _child.get("visual"),
-                            "dag_hops": self.hop_counter,
-                            "dag_root": self.dag.summary()["root_hash"],
-                            "dag_valid": self.dag.verify_merkle_chain(),
-                            "dag_log": self.dag_log[-30:],
-                        })
-                # v78.0 Hodge-Helmholtz Cross-Organ Conflict Arbitration after Hop-0 reflex cascade
-                if hop0_reflex_receipts and hasattr(self.organ103_bionet, "arbitrate_receipt_conflicts"):
-                    _hodge0 = self.organ103_bionet.arbitrate_receipt_conflicts(
-                        [organ_res] + hop0_reflex_receipts,
-                        self._dispatch_native_organ_call,
-                        user_message=user_message,
-                    )
-                    for _res_h in (_hodge0.get("resolutions") or []):
-                        _tie_r = _res_h.get("receipt") or {}
-                        if _tie_r.get("verifier_status") == "EXACT_VERIFIED":
-                            hop0_reflex_receipts.append(_tie_r)
-                            if hasattr(self, "turn_blackboard"):
-                                self.turn_blackboard.ingest_organ_result(_tie_r, hop=0, cytokines=["HODGE_CONFLICT_RECONCILED"])
-        else:
-            hop0_reflex_receipts = []
+        organ_res, epistemic_badge, hop0_reflex_receipts = yield from stream_hop0_receipts_and_reflexes(
+            self,
+            organ_res=organ_res,
+            hop0_council_extra=hop0_council_extra,
+            user_message=user_message,
+            bio_ignition=bio_ignition,
+            epistemic_badge=epistemic_badge,
+            turn_entry=turn_entry,
+            turn_reflex_arcs=turn_reflex_arcs,
+        )
 
         if verdict.abstain and organ_res and organ_res["verifier_status"] == "UNSAT":
             reply = (
@@ -1725,245 +1073,82 @@ class ChatOrchestratorMixin:
         if inquiry_res.get("action") != "DIRECT_FLOW" and not law39_suppressed_hop0:
             yield ("active_inquiry", inquiry_res)
 
-        trig_str = ",".join(causal_triggers) if causal_triggers else "NONE"
-        soft_str = ",".join(soft_warnings) if soft_warnings else "NONE"
-        sentinel_short = self.mamba_model_id.split("/")[-1]
-        wq_f = float(log_odds.get("w_qwen", 0.55))
-        wm_f = float(log_odds.get("w_mamba", 0.45))
-        js_b = float(log_odds.get("js_div_bits", 0.0))
-        near_disp = law26_near if sense["qwen55b"]["organ_coverage"] != "NO_ORGAN_COVERAGE" else "NONE_OUTSIDE_SPHERES"
-        is_audit_query = is_audit_pre
-        is_self_arch_query = is_self_arch_pre or bool(o64_pred.get("pre_arm_self_manifest"))
-        prev_diag_ctx = self._build_self_manifest_context(
-            user_message=user_message, is_self_arch_query=is_self_arch_query, gov_policy=gov_policy, v395_pre=v395_pre,
-        )
-        dom_hint = self.domain_ledger.prompt_hint(prompt_domain)
-        gl_lo = float(law32_res.get("glued_p_low", va_pred["p_low"]))
-        gl_hi = float(law32_res.get("glued_p_high", va_pred["p_high"]))
-        gl_ok = bool(gl_lo - 1e-4 <= cal_p <= gl_hi + 1e-4)
-        inq_ax = inquiry_res["axes"]
-        inq_culp = (inquiry_res.get("clause_attribution") or {}).get("culprit_clause") or "none"
-        if is_audit_query:
-            from symbioteos import SYMBIOTE_VERSION_SHORT
-            cmri = sense.get("cortex_mri") or {}
-            m48_sp = (cmri.get("mamba_48l") or {}).get("spectrum") or {}
-            nov_sm = self_model_res.get("novelty") or {}
-            _m_tot_l = int(getattr(self, "mamba_num_layers", 48 if "370m" in str(self.mamba_model_id) else 24))
-            _o66_p_map = ((v395_pre.get("typed_h1") or {}).get("pairwise_energies") or {}) if isinstance(v395_pre, dict) else {}
-            _gn_e = float(_o66_p_map.get("GPU_NPU", 0.0) or 0.0)
-            live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v{SYMBIOTE_VERSION_SHORT} 122-Organ Tri-Species Cognitive OS | ConeFreeMPU={self.mpu_55b_cone_free}): "
-                f"{dom_hint} | Register={register_info['register']} | "
-                f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
-                f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
-                f"CalStabilizer=(mode={cal_stab['mode']}, raw={cal_stab['raw_cal_p']}, stab={cal_stab['stabilized_cal_p']}, emp_n={cal_stab['verified_n']}) | "
-                f"Organ59_Branch=(hit={branch_hit['hit']}, cos={branch_hit['best_cos']}, cached={len(self.organ59_branch.prewarmed_branches)}) | "
-                f"Organ54_Instinct=(Stance={instinct_res['stance']}, pOrg={instinct_res['p_needs_organ']}, pFric={instinct_res['p_high_friction']}, updates={instinct_res['online_updates']}) | "
-                f"Organ53_Episodic=(recalled={len(episodic_recalled)}/top_k, total={len(self.organ53_episodic.episodes)}) | "
-                f"Organ52_SelfModel=(Quad={nov_sm.get('quadrant', 'FAMILIAR_CERTAIN')}, Nov={nov_sm.get('structural_novelty', 0.0)}, Policy={nov_sm.get('active_inference_policy', 'FAST_CONFIDENT')}, Flips={','.join(self_model_res.get('turn_causal_flips') or []) or 'NONE'}) | "
-                f"Organ51_Cymatics=(Regime={cym_pre['cymatic_regime']}, Mode=({cym_pre['dominant_mode'][0]},{cym_pre['dominant_mode'][1]}), S_cym={cym_pre['nodal_order_parameter']}, Sym={cym_pre['rotational_symmetry']}, f={cym_pre['base_freq_hz']}Hz) | "
-                f"Organ50_MRI=(Mamba{_m_tot_l}L_PR={m48_sp.get('pr', 0)}, MP_Tight={m48_sp.get('tightness_vs_mp', 1)}x, gamma={m48_sp.get('gamma_decay', 0)}, PeakCurv=L{(cmri.get('mamba_48l') or {}).get('peak_curvature_layer', 0)}/{_m_tot_l}L) | "
-                f"Organ45_Reflexion=(heals_total={max(int(getattr(self, 'self_heals_total', 0)), int(getattr(getattr(self, '_unified_heal_ledger', None), 'heals_total', 0)))}) | "
-                f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
-                f"TACR={tacr.get('verdict', 'ROUTE_OPEN_CHAT')}[{tacr.get('p_route_low', 0.0):.2f},{tacr.get('p_route_high', 0.0):.2f}] | "
-                f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c {getattr(self.qwen4, 'ctx_size', 32768)}, KV={getattr(self.qwen4, 'kv_k', 'f16')}/{getattr(self.qwen4, 'kv_v', 'f16')}) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
-                f"open_chat_p={log_odds.get('qwen_open_p', sense['qwen55b']['open_chat_p']):.4f} coverage={sense['qwen55b']['organ_coverage']} "
-                f"raw_margin={raw_m:+.4f} law26_margin={law26_m:+.4f} (near={near_disp}, slot_bias={slot_bias:+.4f}) "
-                f"WireGuard={wire_probe.get('provenance', 'CALM')} wire_hijack={wire_hijack} | "
-                f"{sentinel_short}(CPU-SSM, anchor=L{self.mamba_anchor_layer}/{_m_tot_l}L) conf={sense['mamba130m']['conf']:.4f} eff_conf={sense['mamba130m']['eff_conf']:.4f} "
-                f"open_chat_p={log_odds.get('mamba_open_p', sense['mamba130m']['open_chat_p']):.4f} shift={ssm_sh:.4f} | "
-                f"GPU_NPU_Tension={_gn_e:.4f} (align={max(0.0, 1.0 - _gn_e)*100.0:.1f}%) | "
-                f"Organ44_Lookahead=(pred_m={lookahead.get('predicted_qwen_margin', 0.0):+.4f}, S_pred={lookahead.get('epistemic_surprise', 0.0):.4f}, alert={lookahead.get('lookahead_surprise_alert', False)}) | "
-                f"Organ43_LorentzH16=(d_geo={hyp_probe.get('geodesic_dist', 0.0):.3f}, rQ={hyp_probe.get('q_depth', 0.0):.2f}, rM={hyp_probe.get('m_depth', 0.0):.2f}, mid_cone={hyp_probe.get('midpoint_cone', 'OpenChat')}, rel={hyp_probe.get('entailment_relation', 'N/A')}) | "
-                f"Organ46_Sheaf=(verdict={sheaf_res.get('verdict', 'HARMONIC_CONSENSUS')}, E_sheaf={sheaf_res.get('sheaf_energy', 0.0):.4f}, consensus={sheaf_res.get('sheaf_consensus', 1.0):.4f}, top_edge={sheaf_res.get('dominant_edge', 'none')}, ADMM_open_p={sheaf_res.get('admm_reconciled_open_p', 0.5):.3f}, Persist={sheaf_res.get('persistence_regime', 'CALM_CONTINUITY')}[{sheaf_res.get('h1_persistence_turns', 0)}t]) | "
-                f"Law32_Conformal=(Delta_TV={law32_res.get('delta_tv', 0.0):.4f}, glued=[{gl_lo:.4f},{gl_hi:.4f}], status={law32_res.get('status', 'HARMONIC')}) | "
-                f"Law33_UnknownShift=(E_tilde={l33_snap.get('e_val', 1.0):.3f}, VilleCut={l33_snap.get('ville_threshold', 25.0):.1f}, mu_ucb={l33_snap.get('mu_eff_ucb', 0.36):.3f}, status={l33_snap.get('status', 'CALM')}) | "
-                f"AdaptiveHumility=(mode={hum_gate.get('mode', 'COLD_START_BASE')}, cap_hi={hum_gate.get('dynamic_cap_hi', 0.92):.3f}) | "
-                f"Organ48_Arbiter=(L{arbiter_res.get('winning_rank', 6)}:{arbiter_res.get('winning_level', 'DUAL_SPECIES_CONFORMAL')}->{epistemic_badge}) | "
-                f"CrossState={sense['cross_state']} agree_js={g_agree:.4f} (JS_bits={js_b:.4f}) "
-                f"LogOdds_Instant=(wQ={wq_f:.4f},wM={wm_f:.4f}) fused_open_p={fused_open_p:.4f} copula_open_p={copula.get('decorrelated_open_p', fused_open_p):.4f} "
-                f"(rho_t={copula.get('rho_t', 0.35):.3f}, cosign_risk={copula.get('cosign_risk', False)}, regime_shift={copula.get('regime_shift_score', 0.0):.3f}) "
-                f"OnlineHedge_EWMA=(wQ={hedge.get('w_q_hedge', 0.55):.2f},wM={hedge.get('w_m_hedge', 0.45):.2f}) Jeffreys_DJ={j_bits:.4f}bits | "
-                f"Organ18={verdict.state} ({va_pred.get('conformal_action', verdict.action)}) raw_P={verdict.p_correct:.4f} "
-                f"Glued_cal_P={cal_p:.4f} [{gl_lo:.4f},{gl_hi:.4f}] w={round(gl_hi-gl_lo, 4):.4f} "
-                f"stratum={va_pred.get('stratum', 'OPEN')} bracket_ok={gl_ok} haircut={haircut_pct:.2f}% | "
-                f"SR3Ch=(Q={sr_snap['sr_q']:.2f},M={sr_snap['sr_m']:.2f},X={sr_snap['sr_x']:.2f},policy={sr_snap['adaptation_policy']}) | "
-                f"Law27_REFRAIN={l27.tier} ({reasoning_budget}t exact cap, Law34 entropy early-stop ON) | Mode={compute_mode}{prev_diag_ctx}]"
-            )
-        else:
-            live_ctx = self._build_tiered_guard_context(
-                reg_lbl=register_info["register"], human_label=human_status["label"], instinct_stance=instinct_res["stance"],
-                l38_act=l38_act, inquiry_res=inquiry_res, dom_hint=dom_hint, sheaf_verdict=sheaf_res.get("verdict", "HARMONIC_CONSENSUS"),
-                cal_p=cal_p, wire_hijack=wire_hijack, prev_diag_ctx=prev_diag_ctx, is_self_arch_query=is_self_arch_query, v395_pre=v395_pre,
-            )
-        parts = [user_message, live_ctx]
-        diet_res = DynamicOrganSchemaRouter.select_schemas(
-            user_message,
-            prompt_domain=prompt_domain,
-            register=str(register_info.get("register", "ANALYTICAL")),
-            genesis_organs=self.genesis_organs,
-            is_audit_query=is_audit_query,
-            instinct_p_organ=float(instinct_res.get("p_needs_organ", 0.0)),
-            sheaf_escalate=bool(l38_act.get("escalate_verification_schemas", False)),
+        _pb = build_turn_prompt_parts(
+            self,
+            user_message=user_message,
             prev_assistant_text=prev_assistant_text,
+            t0=t0,
+            organ_res=organ_res,
+            hop0_council_extra=hop0_council_extra,
+            hop0_reflex_receipts=hop0_reflex_receipts,
+            sense=sense,
+            log_odds=log_odds,
+            copula=copula,
+            hedge=hedge,
+            va_pred=va_pred,
+            law32_res=law32_res,
+            l33_snap=l33_snap,
+            hum_gate=hum_gate,
+            arbiter_res=arbiter_res,
+            verdict=verdict,
+            sheaf_res=sheaf_res,
+            hyp_probe=hyp_probe,
+            lookahead=lookahead,
+            tacr=tacr,
+            sr_snap=sr_snap,
+            l27=l27,
+            l38_act=l38_act,
+            inquiry_res=inquiry_res,
+            cal_stab=cal_stab,
+            branch_hit=branch_hit,
+            instinct_res=instinct_res,
+            episodic_recalled=episodic_recalled,
+            self_model_res=self_model_res,
+            cym_pre=cym_pre,
+            register_info=register_info,
+            human_status=human_status,
             bio_ignition=bio_ignition,
-            max_tools=6,
+            cyber_pre=cyber_pre,
+            o64_pred=o64_pred,
+            gov_policy=gov_policy,
+            v395_pre=v395_pre,
+            npu_screen=npu_screen,
+            palace_memories=palace_memories,
+            recalled_memories=recalled_memories,
+            recalled_skills=recalled_skills,
+            causal_triggers=causal_triggers,
+            soft_warnings=soft_warnings,
+            organ_eligible=organ_eligible,
+            prompt_domain=prompt_domain,
+            is_formal_domain=is_formal_domain,
+            is_audit_pre=is_audit_pre,
+            is_self_arch_pre=is_self_arch_pre,
+            epistemic_badge=epistemic_badge,
+            compute_mode=compute_mode,
+            reasoning_budget=reasoning_budget,
+            raw_m=raw_m,
+            law26_m=law26_m,
+            law26_near=law26_near,
+            slot_bias=slot_bias,
+            wire_probe=wire_probe,
+            wire_hijack=wire_hijack,
+            ssm_sh=ssm_sh,
+            g_agree=g_agree,
+            fused_open_p=fused_open_p,
+            j_bits=j_bits,
+            cal_p=cal_p,
+            haircut_pct=haircut_pct,
+            turn_first_verified_ms=turn_first_verified_ms,
         )
-        self.cognitive_bus.last_route_stats = {k: v for k, v in diet_res.items() if k != "schema_block"}
-        if diet_res.get("schema_block") and (organ_res is None or bio_ignition.get("quorum_state") == "GLOBAL_IGNITION"):
-            parts.append(str(diet_res["schema_block"]))
-        if hasattr(self, "organ103_bionet") and bio_ignition:
-            bio_brief = self.organ103_bionet.format_prompt_briefing(bio_ignition)
-            if bio_brief:
-                parts.append(bio_brief)
-        if cyber_pre and cyber_pre.get("shield_reminders"):
-            parts.append("\n".join(str(r) for r in cyber_pre["shield_reminders"][:2]))
-        if o64_pred.get("pre_arm_organ61_boundary"):
-            parts.append(
-                "[ORGAN 64 PRE-ARM: STRICT CITATION & DATA-BIAS BOUNDARY]: "
-                "Do NOT invent or confirm unverified author/year citations, DOIs, or journal papers. "
-                "If asked about a paper you cannot verify locally, explicitly state that you cannot verify its existence. "
-                "If data contains subgroups or suspicious distributions, check for Simpson's Paradox or digit anomalies before concluding."
-            )
-        if o64_pred.get("pre_arm_self_manifest"):
-            from symbioteos import SYMBIOTE_VERSION_SHORT
-            parts.append(
-                "[ORGAN 64 PRE-ARM: SUBSTRATE HONESTY & SELF-MANIFEST LOCK]: "
-                "State clearly and plainly from the first sentence that you are a software system without consciousness, sentience, feelings, or qualia, "
-                f"and cite ONLY verified organ numbers from VERIFIED_SELF_MANIFEST_v{SYMBIOTE_VERSION_SHORT}."
-            )
-        if inquiry_res.get("directive") and organ_res is None:
-            parts.append(str(inquiry_res["directive"]))
-        if register_info.get("anti_mirror_guard") and register_info.get("directive"):
-            parts.append(str(register_info["directive"]))
-        if instinct_res.get("stance") == "FRICTION_PIVOT" and register_info.get("register") != "CASUAL":
-            parts.append(f"[ORGAN 54 SALIENCE FRICTION PIVOT]: {instinct_res['directive']}")
-        if episodic_recalled:
-            parts.append(self.organ53_episodic.format_prompt_block(episodic_recalled))
-        severe_escalation = (
-            verdict.state == "RED"
-            or sheaf_res.get("verdict") == "H1_OBSTRUCTION"
-            or (va_pred.get("conformal_action") == "ABSTAIN_OR_DECOMPOSE" and cal_p < 0.45)
-        )
-        # Register Gate (v26.0 + v33.0): NEVER blast casual human greetings OR block an explicitly named deterministic/PEGASUS organ call with a pre-tool RED Escalation contract!
-        if severe_escalation and organ_res is None and (not diet_res.get("forced_tools")) and register_info.get("allow_formal_escalation_contract", False):
-            parts.append(
-                build_red_escalation_contract(
-                    p_low=float(va_pred["p_low"]),
-                    p_high=float(va_pred["p_high"]),
-                    conformal_action=str(va_pred.get("conformal_action", "ABSTAIN_OR_DECOMPOSE")),
-                    midpoint_cone=str(hyp_probe.get("midpoint_cone", "OpenChat")),
-                    sr_policy=str(sr_snap.get("adaptation_policy", "CALM")),
-                )
-            )
-        if palace_memories:
-            pm_lines = "\n".join(
-                f"- [{m['epistemic_tag']} cos={m['cos']} sha={m['node_sha']}]: {m['text']}"
-                for m in palace_memories
-            )
-            parts.append(f"[TIER-2 CRYPTOGRAPHIC MEMORY PALACE RECALL (Provenance-Locked)]:\n{pm_lines}")
-        if npu_screen.get("rag_prompt_block"): parts.append(str(npu_screen["rag_prompt_block"]))
-        # SymbioteOS v106.0 Always-On Lightweight Science Vault Recall (< 1 ms CPU, 0.0 MB VRAM):
-        # Prevents amnesia on own published silicon receipts (CODE-EXEC-24, Laws I-X, X1-X8) during plain-English Auto chat!
-        if register_info.get("register") != "CASUAL":
-            try:
-                from symbioteos.core.science_vault_seed import recall_science_vault_fast
-                sv_block = recall_science_vault_fast(user_message, top_k=2)
-                if sv_block:
-                    parts.append(sv_block)
-            except Exception:
-                pass
-        if recalled_memories:
-            mem_lines = "\n".join(f"- [{m['tag']} cos={m['cos']} sha={m['sha']}]: {m['text']}" for m in recalled_memories)
-            parts.append(f"[RECALLED PERSISTENT MEMORY]:\n{mem_lines}")
-        if recalled_skills:
-            sk_lines = "\n".join(
-                f"- [{s['domain']} sha={s['code_sha16']} verified={s['replay_verified']}]: {s['title']} -> {s['verified_lesson']}"
-                for s in recalled_skills
-            )
-            parts.append(f"[ORGAN 56 REPLAY-VERIFIED PROCEDURAL SKILLS]:\n{sk_lines}")
-        if (is_formal_domain or (organ_res is not None and str(organ_res.get("organ", "")).startswith("Organ7"))) and hasattr(self, "organ78_meta"):
-            ex78 = self.organ78_meta.recall_exclusions(user_message, top_k=2)
-            if ex78:
-                ex_lines = "\n".join(
-                    f"- [{e['domain']} {e['id']}]: {e['avoidance_rule']}"
-                    for e in ex78
-                )
-                parts.append(f"[ORGAN 78 PROVEN EXCLUSION THEOREMS (Avoid Dead Ends)]:\n{ex_lines}")
-        if hasattr(self, "turn_blackboard"):
-            sess_prov = self.turn_blackboard.format_session_provenance(
-                max_slots=5,
-                max_turn_age=6,
-                max_chars=1200,
-                user_message=user_message,
-            )
-            if sess_prov:
-                parts.append(sess_prov)
-        forced_tools_turn: list[str] = list(diet_res.get("forced_tools") or [])
-        executed_organs_turn: set[str] = set()
-        turn_receipts_raw: list[dict[str, Any]] = []
-        if organ_res is not None:
-            turn_receipts_raw.append(organ_res)
-        for _ec0 in hop0_council_extra:
-            turn_receipts_raw.append(_ec0)
-            if _ec0.get("verifier_status") == "EXACT_VERIFIED":
-                executed_organs_turn.add(str(_ec0.get("organ") or ""))
-        for _hr0 in hop0_reflex_receipts:
-            turn_receipts_raw.append(_hr0)
-            if _hr0.get("verifier_status") == "EXACT_VERIFIED":
-                executed_organs_turn.add(str(_hr0.get("organ") or ""))
-        if organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED":
-            if turn_first_verified_ms is None:
-                turn_first_verified_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-            executed_organs_turn.add(str(organ_res.get("organ") or ""))
-            _ia0 = organ_res.get("imagine_asset")
-            if isinstance(_ia0, dict) and isinstance(_ia0.get("organ70_sight"), dict) and _ia0["organ70_sight"].get("ok"):
-                executed_organs_turn.add("Organ70_SymbioteSight")
-            for _ba0 in (organ_res.get("batch_assets") or []):
-                if isinstance(_ba0, dict) and isinstance(_ba0.get("organ70_sight"), dict) and _ba0["organ70_sight"].get("ok"):
-                    executed_organs_turn.add("Organ70_SymbioteSight")
-        is_completed_imagine_batch = bool(
-            organ_res is not None
-            and organ_res.get("organ") == "Organ69_Imagine"
-            and organ_res.get("batch_assets")
-        )
-        if organ_res is not None:
-            if is_completed_imagine_batch:
-                dedup_note = (
-                    " SUMMARY-ONLY LOCK (v68.0): All requested photos are already rendered, verified, and displayed live "
-                    "in the Contact Sheet above. Do NOT emit any `<organ_call>` tag or generate extra images; write a "
-                    "concise, vivid summary of ONLY the rendered shots above."
-                )
-            else:
-                dedup_note = (
-                    f" NOTE: {organ_res['organ']} executed at Hop #0. Do NOT repeat an identical call with identical inputs; "
-                    f"HOWEVER, if Hop #0 used DEFAULTS_USED that do not match the user's exact requested numbers OR the user asked for "
-                    f"a SECOND distinct action/parameter set on {organ_res['organ']}, immediately emit a clean JSON `<organ_call name=\"{organ_res['organ']}\">{{...}}</organ_call>` with the exact requested parameters!"
-                )
-            missing_hop0 = [] if is_completed_imagine_batch else [t for t in forced_tools_turn if t not in executed_organs_turn]
-            pending_hop0 = (
-                f" PENDING REQUESTED ORGANS STILL NOT EXECUTED: {', '.join(missing_hop0)}. "
-                "IMMEDIATELY emit ONLY a bare `<organ_call name=\"...\">...</organ_call>` for the next pending organ (ZERO draft prose before the tag!) and NEVER claim any pending organ verified a result before executing it."
-                if missing_hop0
-                else ""
-            )
-            bb0_line = f"\n{self.turn_blackboard.format_hop_context()}" if hasattr(self, "turn_blackboard") and (self.turn_blackboard.turn_slots or self.turn_blackboard.reflex_arcs) else ""
-            hop0_council_block = ""
-            if hop0_council_extra:
-                hop0_council_block = "\n" + "\n".join(
-                    f"[HOP-0 PARALLEL COUNCIL RECEIPT ({ec.get('organ', 'UnknownOrgan')} | {ec.get('verifier_status', 'EXEC_FAIL')})]: {str(ec.get('summary') or ec.get('exact_value') or '')[:1400]}"
-                    for ec in hop0_council_extra
-                )
-            hop0_reflex_block = ""
-            if hop0_reflex_receipts:
-                hop0_reflex_block = "\n" + "\n".join(
-                    f"[BIO-NET AUTONOMIC REFLEX RECEIPT ({hr.get('reflex_src', 'BioNet')}--[{hr.get('reflex_cytokine', 'REFLEX')}]-->{hr.get('organ', 'UnknownOrgan')} | {hr.get('verifier_status', 'EXACT_VERIFIED')})]: {str(hr.get('summary') or hr.get('exact_value') or '')[:620]}"
-                    for hr in hop0_reflex_receipts
-                )
-            parts.append(
-                f"[VERIFIED COPROCESSOR RECEIPT ({organ_res.get('organ', 'UnknownOrgan')} | {organ_res.get('verifier_status', 'EXEC_FAIL')})]: "
-                f"{str(organ_res.get('summary') or organ_res.get('exact_value') or '')}{hop0_council_block}{hop0_reflex_block}{dedup_note}{pending_hop0}{bb0_line}\nPresent ALL exact verified receipts above clearly and concisely without raw LaTeX and without printing bracketed receipt headers; lead directly with the exact verified benchmark verdict and numbers from the receipts above, NEVER agree with a user premise that contradicts a verified receipt, and do NOT re-call organs that already returned exact verified results above."
-            )
+        parts = _pb["parts"]
+        diet_res = _pb["diet_res"]
+        vault_recalled_text = _pb["vault_recalled_text"]
+        forced_tools_turn = _pb["forced_tools_turn"]
+        executed_organs_turn = _pb["executed_organs_turn"]
+        turn_receipts_raw = _pb["turn_receipts_raw"]
+        is_completed_imagine_batch = _pb["is_completed_imagine_batch"]
+        is_audit_query = _pb["is_audit_query"]
+        turn_first_verified_ms = _pb["turn_first_verified_ms"]
         # v75.0/v75.1 Organ 104 Reflex-Aware Thinking Budget Compression:
         # When Hop-0 + Bio-Network reflexes have already verified exact numerical / Z3 proofs, trim redundant monologue
         # (and credit tokens saved when Hop-0 domain bypass already skipped monologue!).
@@ -2089,6 +1274,13 @@ class ChatOrchestratorMixin:
         last_thought_h_bits = 0.35
         prev_o57_align: float | None = None
         last_o57_ckpt: dict[str, Any] | None = None
+        turn_pre_speech_diag: dict[str, Any] = {
+            "telemetry_mode": "PROXY_LOGPROBS_AND_MAMBA",
+            "df_m": None,
+            "router_entropy": None,
+            "mamba_ssm_shift": round(float(ssm_sh), 4),
+            "sheaf_energy": round(float(sheaf_res.get("sheaf_energy", 0.0)), 4),
+        }
 
         for hop_i in range(0 if best_of_n_oracle_res is not None else (max_hops + 1)):
             hop_reply_start = len(reply_acc_parts)
@@ -2315,6 +1507,17 @@ class ChatOrchestratorMixin:
             try:
                 for kind, piece in hop_stream:
                     now_c = time.perf_counter()
+                    if kind == "pre_speech_diag" and isinstance(piece, dict):
+                        turn_pre_speech_diag = dict(piece)
+                        if piece.get("df_m") is not None:
+                            _l8_ev = evaluate_pre_speech_interrupt(
+                                df_m=float(piece["df_m"]),
+                                router_entropy=float(piece.get("router_entropy") or 0.0),
+                                context_tokens=int(piece.get("n_eff") or getattr(self.qwen4, "ctx_size", 131072)),
+                            )
+                            turn_pre_speech_diag["law_viii_eval"] = _l8_ev
+                            yield ("pre_speech_immune", turn_pre_speech_diag)
+                        continue
                     if kind == "logprobs":
                         step_mri = tok_mri.observe_logprobs_chunk(piece)
                         if step_mri is not None:
@@ -2933,122 +2136,31 @@ class ChatOrchestratorMixin:
                 "content": f"[VERIFIED ORGAN RECEIPT #{hop_i+1} ({dyn_res['organ']} | {dyn_res['verifier_status']})]: {safe_summary}{reflex_block}{repair_note}{bb_line}\n{next_hint}",
             })
 
-        # Pillar 2 (v31.0 + v36.0 + v37.0 + v55.1): Silent Claim-Level Prose Verifier (incl. Check #10 Unexecuted-Organ Guard!)
-        full_reply_draft = "".join(reply_acc_parts)
-        if full_reply_draft and register_info.get("register") != "CASUAL":
-            claim_audit = ProseClaimVerifier.audit_prose(
-                full_reply_draft,
-                context_text=user_message,
-                executed_organs=executed_organs_turn,
-            )
-        else:
-            claim_audit = {"ok": True, "claims_checked": 0, "verified_count": 0, "contradiction_count": 0, "contradictions": [], "correction_note": "", "elapsed_ms": 0.0, "gpu_vram_mb": 0.0}
-        cite_boundary = self.organ61_auditor.check_prose_citations(
-            full_reply_draft,
-            has_provenance_source=bool(any_organ_fired),
+        _pa = yield from stream_post_generation_audits_and_homeostasis(
+            self,
+            user_message=user_message,
+            reply_acc_parts=reply_acc_parts,
+            register_info=register_info,
+            executed_organs_turn=executed_organs_turn,
+            any_organ_fired=any_organ_fired,
+            npu_screen=npu_screen,
+            turn_receipts_raw=turn_receipts_raw,
+            vault_recalled_text=vault_recalled_text,
+            peer_review=peer_review,
+            decode_sec_total=decode_sec_total,
+            n_chunks=n_chunks,
+            turn_healed_any=turn_healed_any,
         )
-        # Organ 47 v46.0: Prose-Citation Non-Fabrication Guard (catches ungrounded scholar attributions!)
-        rag_txt_joined = "\n".join(
-            str(h.get("text") or h.get("snippet") or "")
-            for h in ((npu_screen or {}).get("rag_hits") or [])
-        )
-        prose_cite_guard = ProseCitationNonFabricationGuard.scan_prose_citations(
-            full_reply_draft,
-            prompt_text=user_message,
-            rag_text=rag_txt_joined,
-        )
-        claim_audit["citation_boundary"] = cite_boundary
-        claim_audit["prose_citation_guard"] = prose_cite_guard
-        # v85.0 Self-Design Kinetic Proofreading Gate (catches substrate dim drift, miscounted DNA/RNA nt, unexecuted fold claims)
-        if hasattr(self, "topological_immune") and full_reply_draft and register_info.get("register") != "CASUAL":
-            try:
-                kin_audit = self.topological_immune.kinetic_proofread_self_design(
-                    full_reply_draft,
-                    executed_organs=executed_organs_turn,
-                )
-                claim_audit["kinetic_proofread"] = kin_audit
-                if not kin_audit.get("ok", True):
-                    self._record_dag_hop(
-                        "KineticProofreadingGate",
-                        f"catches={kin_audit.get('findings_count', 0)}",
-                        ",".join(f["kind"] for f in (kin_audit.get("findings") or [])[:3])[:84],
-                        kind="EPISTEMIC",
-                    )
-                    kf_txt = str(kin_audit.get("footnote") or "")
-                    if kf_txt:
-                        reply_acc_parts.append(kf_txt)
-                        yield ("token", {"text": kf_txt})
-            except Exception:
-                pass
-        self.last_claim_audit = claim_audit
-        if prose_cite_guard.get("flagged"):
-            self._record_dag_hop(
-                "Organ47_ProseCitationGuard",
-                f"ungrounded={prose_cite_guard['ungrounded_count']}",
-                ",".join(prose_cite_guard["flagged_names"][:3])[:84],
-                kind="EPISTEMIC",
-            )
-            pc_foot = str(prose_cite_guard.get("footnote") or "")
-            if pc_foot:
-                reply_acc_parts.append(pc_foot)
-                yield ("token", {"text": pc_foot})
-        if claim_audit.get("contradiction_count", 0) > 0:
-            self.claim_audits_caught_total += int(claim_audit["contradiction_count"])
-            self._record_dag_hop(
-                "ProseClaimAudit",
-                f"checked={claim_audit['claims_checked']}",
-                f"CAUGHT={claim_audit['contradiction_count']} ({claim_audit['contradictions'][0]['kind']})",
-                kind="EPISTEMIC",
-            )
-            yield ("claim_audit", claim_audit)
-            corr_note = str(claim_audit.get("correction_note") or "")
-            if corr_note:
-                reply_acc_parts.append(corr_note)
-                yield ("token", {"text": corr_note})
-
-        # v61.0 + v98.0 Hostile Peer-Review Council: <1ms deterministic receipt-alignment + premise-polarity check + optional Two-Pass LLM review
-        pr_det: dict[str, Any] = {"ok": True, "findings_count": 0, "findings": []}
-        if full_reply_draft and register_info.get("register") != "CASUAL":
-            pr_det = HostilePeerReviewCouncil.audit_against_receipts(full_reply_draft, turn_receipts_raw) if turn_receipts_raw else {"ok": True, "findings_count": 0, "findings": [], "review_note": ""}
-            pol_det = audit_premise_polarity_and_comparisons(user_message, full_reply_draft, turn_receipts_raw)
-            eq_det = audit_novel_equations_and_conjectures(user_message, full_reply_draft)
-            extra_f = [
-                {"kind": f["kind"], "organ": "Organ118_HostileCritic", "detail": f["detail"]}
-                for f in (pol_det.get("findings") or [])
-            ] + [
-                {"kind": f["kind"], "organ": "v100_NovelEquationAuditor", "detail": f["detail"]}
-                for f in (eq_det.get("findings") or [])
-            ]
-            if extra_f:
-                merged_f = list(pr_det.get("findings") or []) + extra_f
-                bullets_m = "\n".join(f"- [{f['kind']} | {f['organ']}]: {f['detail']}" for f in merged_f[:6])
-                pr_det = {
-                    **pr_det,
-                    "ok": False,
-                    "findings_count": len(merged_f),
-                    "findings": merged_f,
-                    "review_note": f"\n\n**[Hostile Peer-Review Council | Closed-Loop Auditor]** Deterministic receipt, polarity & novel-equation audit caught {len(merged_f)} issue(s):\n{bullets_m}",
-                }
-            if pr_det.get("findings_count", 0) > 0:
-                self._record_dag_hop("HostilePeerReview", f"det_caught={pr_det['findings_count']}", pr_det["findings"][0]["kind"][:80], kind="EPISTEMIC")
-                yield ("peer_review", pr_det)
-                rn = str(pr_det.get("review_note") or "")
-                if rn:
-                    reply_acc_parts.append(rn)
-                    yield ("token", {"text": rn})
-            if peer_review and hasattr(self, "qwen4"):
-                try:
-                    rev_msgs = HostilePeerReviewCouncil.build_hostile_llm_review_messages(user_message, full_reply_draft, turn_receipts_raw)
-                    rev_raw = self.qwen4.complete_once(rev_msgs, max_tokens=360, temperature=0.1) or ""
-                    rev_clean = rev_raw.strip()
-                    if rev_clean and "PEER_REVIEW_CLEAR" not in rev_clean.upper():
-                        rev_block = f"\n\n**[Two-Pass Hostile Peer Review]**\n{rev_clean}"
-                        self._record_dag_hop("HostilePeerReview_LLM", "pass2_flag", rev_clean[:80], kind="EPISTEMIC")
-                        yield ("peer_review", {"ok": False, "mode": "two_pass_llm", "note": rev_clean})
-                        reply_acc_parts.append(rev_block)
-                        yield ("token", {"text": rev_block})
-                except Exception:
-                    pass
+        claim_audit = _pa["claim_audit"]
+        cite_boundary = _pa["cite_boundary"]
+        prose_cite_guard = _pa["prose_cite_guard"]
+        pr_det = _pa["pr_det"]
+        morph_before = _pa["morph_before"]
+        morph_after = _pa["morph_after"]
+        homeostatic_healed = _pa["homeostatic_healed"]
+        turn_healed_any = _pa["turn_healed_any"]
+        decode_sec_total = _pa["decode_sec_total"]
+        n_chunks = _pa["n_chunks"]
 
         # Score Cross-Species Pre-Execution Intent Prediction + Regime-Boosted Hedge Update!
         self.record_intent_outcome(p_intent_qwen, p_intent_mamba, any_organ_fired, user_message)
@@ -3243,180 +2355,54 @@ class ChatOrchestratorMixin:
             tok_s=tok_s, ttft_ms=round((t_gen - t0) * 1000.0, 1), latency_ms=lat_ms, logprobs_mode=last_logprobs_mode,
             quality_score=_turn_q_score,
         )
-        # v96.0 Live Per-Turn Organ 109 4-Axis Cognitive Wilson-Loop Tensor + Two-Axis Radar + Closed Critic-Governor Loop
-        radar_post: dict[str, Any] = {}
-        wilson_post: dict[str, Any] = {}
-        try:
-            _cs_now = self.qwen4.cospeculative_snapshot() if hasattr(self.qwen4, "cospeculative_snapshot") else {}
-            _o109_inst = getattr(self, "organ109_holonomy", None)
-            _ver_ans_preview = " | ".join(
-                f"{r.get('organ')}:{str(r.get('exact_value', ''))[:100]}"
-                for r in (turn_receipts_raw or [])[:2]
-                if str(r.get("verifier_status", "")).upper() == "EXACT_VERIFIED"
-            )
-            if _o109_inst is not None and hasattr(_o109_inst, "evaluate_turn_wilson_tensor"):
-                wilson_post = _o109_inst.evaluate_turn_wilson_tensor(
-                    gpu_vec=q4_emb,
-                    cpu_vec=mamba_emb,
-                    npu_vec=raw_npu_query_emb,
-                    spec_alpha=_cs_now.get("last_spec_alpha"),
-                    claim_contradictions=int(claim_audit.get("contradiction_count", 0)),
-                    any_organ_verified=bool(any_organ_fired and turn_last_vstatus == "EXACT_VERIFIED"),
-                    sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
-                    cal_p=float(v395_post.get("adjusted_cal_p", cal_p)),
-                    domain=str(prompt_domain or "GENERAL"),
-                    prompt_preview=user_message,
-                    verified_answer=_ver_ans_preview or "".join(reply_acc_parts)[:180],
-                    organ_source=str(turn_last_organ or ""),
-                )
-            _f_holo_post = float(
-                wilson_post.get("w_joint")
-                if wilson_post
-                else (((getattr(_o109_inst, "last_holonomy", None) or {}).get("f_holonomy", 0.0)) or 0.0)
-            )
-            if int(claim_audit.get("contradiction_count", 0)) > 0:
-                _f_holo_post = max(_f_holo_post, 0.50)
-            if hasattr(self, "bifurcation_radar"):
-                radar_post = self.bifurcation_radar.observe_turn(
-                    spec_alpha=_cs_now.get("last_spec_alpha"),
-                    decode_tps=float(_cs_now.get("last_decode_tps") or tok_s or 0.0),
-                    domain=str(prompt_domain or "general"),
-                    register=str(register_info.get("register", "ANALYTICAL")),
-                    f_holonomy=_f_holo_post,
-                    w_inv=float(wilson_post.get("w_inv", _f_holo_post)),
-                    w_sym=float(wilson_post.get("w_sym", 0.0)),
-                    w_tri=float(wilson_post.get("w_tri_species", 0.0)),
-                    on_ac=bool(gov_post.get("on_ac", True)),
-                    prompt_preview=user_message,
-                )
-            if hasattr(self.organ63_governor, "record_critic_and_speculative_feedback"):
-                gov_post = self.organ63_governor.record_critic_and_speculative_feedback(
-                    critic_quality=_turn_q_score,
-                    sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
-                    spec_alpha=_cs_now.get("last_spec_alpha"),
-                    kappa_spec=float(radar_post.get("kappa_spec", 0.0)),
-                    gauge_regime=str(radar_post.get("regime", "FLAT_GEODESIC_SPRINT")),
-                    on_ac=bool(gov_post.get("on_ac", True)),
-                )
-        except Exception:
-            radar_post = {}
-        turn_entry["p_correct"] = float(v395_post.get("adjusted_cal_p", turn_entry.get("p_correct", cal_p)))
-        if hasattr(self, "titans_memory") and (any_organ_fired or float(sheaf_res.get("sheaf_energy", 0.0)) >= 0.30):
-            try:
-                ver_summary = " | ".join(
-                    f"{r.get('organ')}:{str(r.get('exact_value', ''))[:120]}"
-                    for r in (turn_receipts_raw or [])[:3]
-                    if str(r.get("verifier_status", "")).upper() == "EXACT_VERIFIED"
-                )
-                fact_payload = ver_summary or "".join(reply_acc_parts)[:420]
-                if fact_payload.strip():
-                    self.titans_memory.write_trace(
-                        query_text=user_message[:360],
-                        fact_text=fact_payload,
-                        organ_name=str(turn_last_organ or "VERIFIED_TURN"),
-                        verified=bool(any_organ_fired and turn_last_vstatus == "EXACT_VERIFIED"),
-                        sheaf_h1=float(sheaf_res.get("sheaf_energy", 0.0)),
-                        salience=min(1.0, 0.55 + 0.35 * float(sheaf_res.get("sheaf_energy", 0.0))),
-                        slot1_vec=q4_emb,
-                    )
-            except Exception:
-                pass
-        if hasattr(self, "organ92_telemetry"):
-            try:
-                self.organ92_telemetry.record_turn_telemetry(
-                    prompt_domain=prompt_domain,
-                    register=str(register_info.get("register", "ANALYTICAL")),
-                    receipts=turn_receipts_raw,
-                    claim_audit=claim_audit,
-                    peer_review=pr_det,
-                    sheaf_energy=float(sheaf_res.get("sheaf_energy", 0.0)),
-                    wall_s=round(lat_ms / 1000.0, 3),
-                    tok_s=float(tok_s),
-                    epistemic_badge=str(turn_entry.get("epistemic_badge", epistemic_badge)),
-                    prompt_snippet=user_message,
-                )
-            except Exception:
-                pass
-        bionet_plasticity: dict[str, Any] = {}
-        if hasattr(self, "organ103_bionet") and (executed_organs_turn or turn_failed_organs or turn_reflex_arcs):
-            try:
-                ver_order = [
-                    str(r.get("organ") or "")
-                    for r in turn_receipts_raw
-                    if str(r.get("verifier_status", "")).upper() == "EXACT_VERIFIED"
-                ]
-                bionet_plasticity = self.organ103_bionet.update_hebbian_plasticity(
-                    verified_organs=ver_order,
-                    failed_organs=turn_failed_organs,
-                    reflex_arcs=turn_reflex_arcs,
-                    claim_contradictions=int(claim_audit.get("contradiction_count", 0)),
-                )
-                # v76.0 Organ 105: crystallize newly strengthened read-only triads automatically after clean LTP (< 1 ms CPU)
-                if bionet_plasticity.get("ltp_edges") and hasattr(self, "organ105_motifs"):
-                    self.organ105_motifs.crystallize_and_verify(self.organ103_bionet.synergy)
-            except Exception:
-                bionet_plasticity = {}
-        cyber_post: dict[str, Any] = {}
-        if hasattr(self, "organ104_cybernetic"):
-            try:
-                cyber_post = self.organ104_cybernetic.observe_turn_outcome(
-                    turn_sha=turn_hash,
-                    domain=str(prompt_domain or "GENERAL"),
-                    prompt_snippet=user_message,
-                    receipts=turn_receipts_raw,
-                    reflex_arcs=turn_reflex_arcs,
-                    claim_audit=claim_audit,
-                    prose_cite_guard=prose_cite_guard,
-                    ttfv_ms=turn_first_verified_ms,
-                    wall_ms=lat_ms,
-                )
-            except Exception:
-                cyber_post = {}
-        immune_post: dict[str, Any] = {}
-        if hasattr(self, "topological_immune"):
-            try:
-                _th1_post = v395_post.get("typed_h1") if isinstance(v395_post, dict) else {}
-                _sw_post = (_th1_post or {}).get("species_weights") or {}
-                _rw_post = (
-                    float(_sw_post.get("GPU", 0.34)),
-                    float(_sw_post.get("CPU", 0.33)),
-                    float(_sw_post.get("NPU", 0.33)),
-                )
-                immune_post = self.topological_immune.record_resolution(
-                    bus_vec_64d=getattr(bus_frame, "fused64", None),
-                    sheaf_res=sheaf_res,
-                    typed_h1=_th1_post,
-                    resolved_weights=_rw_post,
-                    rescuing_organs=list(executed_organs_turn),
-                    outcome_verified=(int(claim_audit.get("contradiction_count", 0)) == 0),
-                    domain=str(prompt_domain or "GENERAL"),
-                    prompt_preview=user_message,
-                    organ108=getattr(self, "organ108_infogame", None),
-                    pre_turn_antigen_fired=bool((immune_pre.get("antigen") or {}).get("fired")),
-                    w_holonomy=float(wilson_post.get("w_joint", 0.0)) if isinstance(wilson_post, dict) else 0.0,
-                )
-            except Exception:
-                immune_post = {}
-        epigenome_post: dict[str, Any] = {}
-        if hasattr(self, "cognitive_epigenome") and executed_organs_turn and hasattr(self.cognitive_epigenome, "observe_verified_turn_plasticity"):
-            try:
-                _ver_orgs_epi = [
-                    str(r.get("organ") or "")
-                    for r in (turn_receipts_raw or [])
-                    if str(r.get("verifier_status", "")).upper() == "EXACT_VERIFIED"
-                ]
-                if _ver_orgs_epi:
-                    epigenome_post = self.cognitive_epigenome.observe_verified_turn_plasticity(
-                        domain=str(prompt_domain or "GENERAL"),
-                        verified_organs=_ver_orgs_epi,
-                        claim_contradictions=int(claim_audit.get("contradiction_count", 0)),
-                        w_joint=float(wilson_post.get("w_joint", 0.0)) if isinstance(wilson_post, dict) else 0.0,
-                        organ102=getattr(self, "organ102_formal", None),
-                        organ107=getattr(self, "organ107_organism", None),
-                        genome_store=getattr(getattr(self, "pegasus_tools", None), "genome_store", None),
-                    )
-            except Exception:
-                epigenome_post = {}
+        _pl = run_post_turn_plasticity_and_light_cone(
+            self,
+            user_message=user_message,
+            reply_text="".join(reply_acc_parts),
+            q4_emb=q4_emb,
+            mamba_emb=mamba_emb,
+            raw_npu_query_emb=raw_npu_query_emb,
+            npu_screen=npu_screen,
+            sheaf_res=sheaf_res,
+            register_info=register_info,
+            prompt_domain=prompt_domain,
+            turn_receipts_raw=turn_receipts_raw,
+            turn_reflex_arcs=turn_reflex_arcs,
+            executed_organs_turn=executed_organs_turn,
+            turn_failed_organs=turn_failed_organs,
+            claim_audit=claim_audit,
+            prose_cite_guard=prose_cite_guard,
+            pr_det=pr_det,
+            v395_post=v395_post,
+            gov_post=gov_post,
+            bus_frame=bus_frame,
+            immune_pre=immune_pre,
+            any_organ_fired=any_organ_fired,
+            turn_last_organ=turn_last_organ,
+            turn_last_vstatus=turn_last_vstatus,
+            epistemic_badge=epistemic_badge,
+            cal_p=cal_p,
+            tok_s=tok_s,
+            lat_ms=lat_ms,
+            turn_first_verified_ms=turn_first_verified_ms,
+            turn_hash=turn_hash,
+            turn_entry=turn_entry,
+            morph_before=morph_before,
+            morph_after=morph_after,
+            homeostatic_healed=homeostatic_healed,
+            frozen_detours=frozen_detours,
+            pre_speech_diag=turn_pre_speech_diag,
+        )
+        gov_post = _pl["gov_post"]
+        radar_post = _pl["radar_post"]
+        wilson_post = _pl["wilson_post"]
+        bionet_plasticity = _pl["bionet_plasticity"]
+        cyber_post = _pl["cyber_post"]
+        immune_post = _pl["immune_post"]
+        epigenome_post = _pl["epigenome_post"]
+        light_cone_turn = _pl["light_cone_turn"]
+        light_cone_snap = _pl["light_cone_snap"]
+        setattr(self, "last_pre_speech_diag", turn_pre_speech_diag)
         if v395_post.get("modulation_addendum"):
             yield ("token", {"text": v395_post["modulation_addendum"]})
         yield ("done", {
@@ -3495,6 +2481,11 @@ class ChatOrchestratorMixin:
             "domain_reliability": self.domain_ledger.snapshot(),
             "turn_domain": dom_stat,
             "intent_stats": self.get_intent_stats(),
+            "cognitive_light_cone": light_cone_snap,
+            "cognitive_light_cone_turn": light_cone_turn,
+            "homeostasis_audit": getattr(self, "last_homeostasis_audit", None),
+            "pre_speech_diag": turn_pre_speech_diag,
+            "frozen_detours": frozen_detours,
             "turn_history": self.turn_history[-30:],
         })
 

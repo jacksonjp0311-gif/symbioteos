@@ -1352,30 +1352,9 @@ class Organ103BioAutonomicNetwork:
                 or "impossibility_bands" in blob
             ):
                 cytokines.append("DUAL_NEEDLE_SCALAR_IMPOSSIBILITY")
-            if (
-                explicit_cy == "CORRELATED_RELIABILITY_FLOOR"
-                or "correlatedreliability(" in blob
-            ):
-                cytokines.append("CORRELATED_RELIABILITY_FLOOR")
-            if (
-                explicit_cy == "CROSS_FRONTIER_GAIN_CROSSOVER"
-                or "crossfrontiergain(" in blob
-            ):
-                cytokines.append("CROSS_FRONTIER_GAIN_CROSSOVER")
-            if (
-                explicit_cy == "X7_SSM_NON_COMMUTATIVITY"
-                or "x7_ssm_non_commutative" in blob
-                or "enginev10(" in blob
-            ):
-                _um_low = str(user_message or "").lower()
-                if not _um_low.strip():
-                    cytokines.append("X7_SSM_NON_COMMUTATIVITY")
-                    cytokines.append("X8_CAUCHY_BLOWUP")
-                else:
-                    if any(k in _um_low for k in ("ssm", "deltanet", "cartridge", "multi-cartridge", "fuse", "merge", "x7", "law ix", "receipt 13", "receipt #13", "engine v10")):
-                        cytokines.append("X7_SSM_NON_COMMUTATIVITY")
-                    if any(k in _um_low for k in ("cauchy", "sleep", "l4", "cumulant", "block bound", "x8", "law x", "receipt 13", "receipt #13", "engine v10")):
-                        cytokines.append("X8_CAUCHY_BLOWUP")
+            from symbioteos.core.organ_routing_manifest import match_scoped_cytokines
+            for _sc_cy in match_scoped_cytokines(org, blob, user_message=user_message, explicit_cy=explicit_cy):
+                cytokines.append(_sc_cy)
 
         # 15. v101.0 Number Theory (O119), Systems Tensor Bounds (O120) & Betz Limit (O122) Z3 Reflexes
         if org == "Organ119_NumberTheoryDiophantineLab":

@@ -1362,6 +1362,13 @@ class Organ103BioAutonomicNetwork:
                 or "crossfrontiergain(" in blob
             ):
                 cytokines.append("CROSS_FRONTIER_GAIN_CROSSOVER")
+            if (
+                explicit_cy == "X7_SSM_NON_COMMUTATIVITY"
+                or "x7_ssm_non_commutative" in blob
+                or "enginev10(" in blob
+            ):
+                cytokines.append("X7_SSM_NON_COMMUTATIVITY")
+                cytokines.append("X8_CAUCHY_BLOWUP")
 
         # 15. v101.0 Number Theory (O119), Systems Tensor Bounds (O120) & Betz Limit (O122) Z3 Reflexes
         if org == "Organ119_NumberTheoryDiophantineLab":
@@ -1652,6 +1659,22 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "cross_frontier_gain_crossover_law"}),
                 "Certify Cross-Frontier Variance vs Mean-Matched Gain Crossover s*_cross = Delta_F / (1 - sqrt(alpha)) via Z3 SMT.",
                 action_tag="cross_frontier_gain_crossover_law",
+            )
+        if "X7_SSM_NON_COMMUTATIVITY" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "X7_SSM_NON_COMMUTATIVITY",
+                json.dumps({"action": "prove_physics_domain", "preset": "x7_ssm_non_commutativity_theorem"}),
+                "Certify Engine v10.0 X7-SSM Non-Commutativity Theorem (A*B != B*A for coupled recurrent transitions) via Z3 SMT.",
+                action_tag="x7_ssm_non_commutativity_theorem",
+            )
+        if "X8_CAUCHY_BLOWUP" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "X8_CAUCHY_BLOWUP",
+                json.dumps({"action": "prove_physics_domain", "preset": "x8_cauchy_high_dim_blowup_bound"}),
+                "Certify Engine v10.0 X8-Cauchy High-Dimensional Block Bound Blowup (sqrt(d)*sigma >> sigma for d >= 16) via Z3 SMT.",
+                action_tag="x8_cauchy_high_dim_blowup_bound",
             )
 
         # Reflex Rule 10b (v99.0): Algebraic Gauge Folding (Sigmoid-Gate + Water-Filling) & Swarm KV-Invariance Z3 Proofs!

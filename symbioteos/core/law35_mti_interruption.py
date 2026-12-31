@@ -294,7 +294,7 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ110_SiliconCircuitsEELab", 0, "pure_cpu")
     if sum(1 for k in ("henderson-hasselbalch", "poiseuille", "pharmacokinet", "goldman-hodgkin-katz", "cable theory", "stdp", "seir", "anion gap") if k in low) >= 2:
         _add(tier0, "Organ111_ClinicalPhysiologyNeuroLab", 0, "pure_cpu")
-    if sum(1 for k in ("pre-rope", "partial-rope", "phaseattn", "phaseqwen4", "phasepkt", "phpkt001", "phpkt535", "vq4d", "e8", "gosset", "d4-32", "rotary_dim", "kv cache", "kv-cache", "kv vram", "kv budget", "kv footprint", "zador", "carrier cone", "plv1", "spherical lattice", "waterfill", "water-fill", "sigmoid gate", "sigmoid-gate", "deltanet", "kv-invariant", "kv invariant", "hippocamp", "spin glass", "spin-glass", "lse_bias", "lse bias", "chemical potential", "glass-liquid", "gemma 4", "gemma4", "3-tier", "fractal memory", "context horizon", "frontier thermometer", "phi_f", "dual-needle", "dual needle", "delta_b_auto", "db_auto", "phase memory", "correlated reliability", "p_miss", "voting floor", "s*_cross", "s_star_cross", "cross-frontier", "cross frontier", "gain crossover", "gl_diag", "rms jitter", "phase_q2", "phase_e8", "carrier_c") if k in low) >= 2:
+    if sum(1 for k in ("pre-rope", "partial-rope", "phaseattn", "phaseqwen4", "phasepkt", "phpkt001", "phpkt535", "vq4d", "e8", "gosset", "d4-32", "rotary_dim", "kv cache", "kv-cache", "kv vram", "kv budget", "kv footprint", "kv memory", "256k kv", "1.125-bit", "1.125b", "2-bit ring", "l1 full precision", "l3 recall", "code-exec-24", "zador", "carrier cone", "plv1", "spherical lattice", "waterfill", "water-fill", "sigmoid gate", "sigmoid-gate", "deltanet", "kv-invariant", "kv invariant", "hippocamp", "spin glass", "spin-glass", "lse_bias", "lse bias", "chemical potential", "glass-liquid", "gemma 4", "gemma4", "3-tier", "fractal memory", "context horizon", "frontier thermometer", "phi_f", "dual-needle", "dual needle", "delta_b_auto", "db_auto", "phase memory", "correlated reliability", "p_miss", "voting floor", "s*_cross", "s_star_cross", "cross-frontier", "cross frontier", "gain crossover", "gl_diag", "rms jitter", "phase_q2", "phase_e8", "carrier_c", "l4 sleep", "multi-cartridge", "cartridge", "pre-speech", "df_m", "router entropy", "f(q, b)", "cauchy-schwarz", "receipt #13", "receipt 13", "engine v10") if k in low) >= 2:
         _add(tier0, "Organ117_PhaseGaugeLatticeLab", 0, "pure_cpu")
     if (
         sum(1 for k in ("erdos-straus", "erdős-straus", "erdos straus", "diophantine", "mod 840", "mordell", "egyptian fraction", "pell equation", "continued fraction", "quadratic reciprocity", "legendre", "collatz", "parity vector", "stopping time") if k in low) >= 2
@@ -314,6 +314,47 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
 
     combined = tier0 + tier1
     return combined[: max(1, int(max_organs))]
+
+
+def promote_crystallized_motif_organs(
+    council: list[dict[str, Any]],
+    prompt: str,
+    organ105_motifs: Any = None,
+    *,
+    allowed_readonly: set[str] | frozenset[str] | None = None,
+    max_organs: int = 6,
+) -> list[dict[str, Any]]:
+    """
+    SymbioteOS v106.0 Crystallized Circuit Fast-Path Router (< 0.1 ms, 0.0 MB VRAM):
+    Promotes replay-verified emergent organ triads from Organ 105 (`match_motifs`)
+    directly into the Hop-0 parallel council so learned high-synergy circuits execute
+    as first-class autonomic reflexes instead of being rediscovered cold.
+    """
+    if organ105_motifs is None or not council or not hasattr(organ105_motifs, "match_motifs"):
+        return list(council)[: max(1, int(max_organs))]
+    out = list(council)
+    present = {str(item.get("organ") or "") for item in out}
+    try:
+        matched = organ105_motifs.match_motifs(sorted(present), top_k=2)
+    except Exception:
+        return out[: max(1, int(max_organs))]
+    for motif in matched:
+        for cand_org in (motif.get("organs") or []):
+            org = str(cand_org or "").strip()
+            if not org or org in present or org == "Organ102_FormalProofKernel":
+                continue
+            if allowed_readonly is not None and org not in allowed_readonly:
+                continue
+            if len(out) >= max(1, int(max_organs)):
+                break
+            present.add(org)
+            out.append({
+                "organ": org,
+                "payload": prompt,
+                "tier": 0,
+                "kind": f"crystallized_motif:{motif.get('motif_id', 'm')}",
+            })
+    return out[: max(1, int(max_organs))]
 
 
 def detect_polymath_science_pre_dispatch(prompt: str) -> tuple[str, str] | None:

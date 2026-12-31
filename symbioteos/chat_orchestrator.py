@@ -285,6 +285,26 @@ class ChatOrchestratorMixin:
         th.join(timeout=5.0)
 
         res = result_holder.get("res") or {}
+        # v106.0 Persist Organ 118 SHA heals & D2 repairs into UnifiedReflexionHealLedger (closes Organ 45 heals_total=0 gap!)
+        if res.get("status") == "COMPLETED":
+            try:
+                _sh = int(res.get("sha_heals", 0))
+                _bt = int(res.get("backtracks", 0))
+                if _sh > 0 or _bt > 0:
+                    from symbioteos.core.cognitive_immune_monitor import UnifiedReflexionHealLedger
+                    hl = getattr(self, "_unified_heal_ledger", None)
+                    if hl is None:
+                        hl = UnifiedReflexionHealLedger()
+                        setattr(self, "_unified_heal_ledger", hl)
+                    hl.record_heal(
+                        source="Organ118_SHA_SelfHeal" if _sh > 0 else "Organ118_D2_CriticRepair",
+                        organ="Organ118_RecursiveAgentOrchestrator",
+                        lesson=f"Recursive turn healed (sha_heals={_sh}, d2_repairs={_bt}) on: {eff_goal[:120]}",
+                        proof_sha16=str(res.get("trace_sha16") or ""),
+                    )
+                    self.self_heals_total = max(int(getattr(self, "self_heals_total", 0)) + 1, hl.heals_total)
+            except Exception:
+                pass
         if result_holder.get("error"):
             yield ("token", {"text": f"Recursive orchestrator error: {result_holder['error']}"})
         elif res.get("status") == "COMPLETED":
@@ -1732,7 +1752,7 @@ class ChatOrchestratorMixin:
             _o66_p_map = ((v395_pre.get("typed_h1") or {}).get("pairwise_energies") or {}) if isinstance(v395_pre, dict) else {}
             _gn_e = float(_o66_p_map.get("GPU_NPU", 0.0) or 0.0)
             live_ctx = (
-                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v{SYMBIOTE_VERSION_SHORT} 117-Organ Tri-Species Cognitive OS | ConeFreeMPU={self.mpu_55b_cone_free}): "
+                f"[LIVE CROSS-SPECIES TELEMETRY (SymbioteOS v{SYMBIOTE_VERSION_SHORT} 122-Organ Tri-Species Cognitive OS | ConeFreeMPU={self.mpu_55b_cone_free}): "
                 f"{dom_hint} | Register={register_info['register']} | "
                 f"Law38_Actuation=(T={l38_act['base_temp']}->{l38_act['actuated_temp']}, cool=-{l38_act['temp_cooling_pct']}%, MTI={l38_act['actuated_law35_floor']}t, L37={l38_act['actuated_law37_stall']}, esc={l38_act['escalate_verification_schemas']}) | "
                 f"Organ60_Law39=(posture={inquiry_res['action']}, dom={inquiry_res['dominant_axis']}({inquiry_res['dominant_score']:.2f}), axes=[I={inq_ax['intent']:.2f},G={inq_ax['grounding']:.2f},F={inq_ax['framing']:.2f},W={inq_ax['integrity']:.2f}], asym_risk={inquiry_res['asymmetric_risk']:.2f}, culprit={inq_culp[:48]!r}) | "
@@ -1743,7 +1763,7 @@ class ChatOrchestratorMixin:
                 f"Organ52_SelfModel=(Quad={nov_sm.get('quadrant', 'FAMILIAR_CERTAIN')}, Nov={nov_sm.get('structural_novelty', 0.0)}, Policy={nov_sm.get('active_inference_policy', 'FAST_CONFIDENT')}, Flips={','.join(self_model_res.get('turn_causal_flips') or []) or 'NONE'}) | "
                 f"Organ51_Cymatics=(Regime={cym_pre['cymatic_regime']}, Mode=({cym_pre['dominant_mode'][0]},{cym_pre['dominant_mode'][1]}), S_cym={cym_pre['nodal_order_parameter']}, Sym={cym_pre['rotational_symmetry']}, f={cym_pre['base_freq_hz']}Hz) | "
                 f"Organ50_MRI=(Mamba{_m_tot_l}L_PR={m48_sp.get('pr', 0)}, MP_Tight={m48_sp.get('tightness_vs_mp', 1)}x, gamma={m48_sp.get('gamma_decay', 0)}, PeakCurv=L{(cmri.get('mamba_48l') or {}).get('peak_curvature_layer', 0)}/{_m_tot_l}L) | "
-                f"Organ45_Reflexion=(heals_total={int(getattr(self, 'self_heals_total', 0))}) | "
+                f"Organ45_Reflexion=(heals_total={max(int(getattr(self, 'self_heals_total', 0)), int(getattr(getattr(self, '_unified_heal_ledger', None), 'heals_total', 0)))}) | "
                 f"Badge={epistemic_badge} | HardTriggers={trig_str} | SoftBand={soft_str} | OrganEligible={organ_eligible} | "
                 f"TACR={tacr.get('verdict', 'ROUTE_OPEN_CHAT')}[{tacr.get('p_route_low', 0.0):.2f},{tacr.get('p_route_high', 0.0):.2f}] | "
                 f"{QWEN4_HOST_LABEL}(GPU, k=8 Full, -c {getattr(self.qwen4, 'ctx_size', 32768)}, KV={getattr(self.qwen4, 'kv_k', 'f16')}/{getattr(self.qwen4, 'kv_v', 'f16')}) slot={sense['qwen55b']['slot_name']} prob={sense['qwen55b']['prob']:.4f} "
@@ -1843,6 +1863,16 @@ class ChatOrchestratorMixin:
             )
             parts.append(f"[TIER-2 CRYPTOGRAPHIC MEMORY PALACE RECALL (Provenance-Locked)]:\n{pm_lines}")
         if npu_screen.get("rag_prompt_block"): parts.append(str(npu_screen["rag_prompt_block"]))
+        # SymbioteOS v106.0 Always-On Lightweight Science Vault Recall (< 1 ms CPU, 0.0 MB VRAM):
+        # Prevents amnesia on own published silicon receipts (CODE-EXEC-24, Laws I-X, X1-X8) during plain-English Auto chat!
+        if register_info.get("register") != "CASUAL" and "science_vault://" not in str(npu_screen.get("rag_prompt_block") or ""):
+            try:
+                from symbioteos.core.science_vault_seed import recall_science_vault_fast
+                sv_block = recall_science_vault_fast(user_message, top_k=2)
+                if sv_block:
+                    parts.append(sv_block)
+            except Exception:
+                pass
         if recalled_memories:
             mem_lines = "\n".join(f"- [{m['tag']} cos={m['cos']} sha={m['sha']}]: {m['text']}" for m in recalled_memories)
             parts.append(f"[RECALLED PERSISTENT MEMORY]:\n{mem_lines}")
@@ -2646,6 +2676,20 @@ class ChatOrchestratorMixin:
             if was_healed:
                 self.self_heals_total += 1
                 turn_healed_any = True
+                try:
+                    from symbioteos.core.cognitive_immune_monitor import UnifiedReflexionHealLedger
+                    hl = getattr(self, "_unified_heal_ledger", None)
+                    if hl is None:
+                        hl = UnifiedReflexionHealLedger()
+                        setattr(self, "_unified_heal_ledger", hl)
+                    hl.record_heal(
+                        source="Organ45_Reflexion",
+                        organ=str(dyn_res.get("organ") or "Organ45"),
+                        lesson=f"Organ45 healed {dyn_res.get('organ')}: {repair_hint or dyn_res.get('exact_value', '')}"[:220],
+                    )
+                    self.self_heals_total = max(self.self_heals_total, hl.heals_total)
+                except Exception:
+                    pass
                 # v82.0 Log Organ 45 Reflexion self-heal lesson to Organ 53 episodic memory & Memory Palace!
                 try:
                     _heal_lesson = f"Organ45 Reflexion healed {dyn_res['organ']}: {repair_hint or dyn_res.get('exact_value', '')}"[:240]

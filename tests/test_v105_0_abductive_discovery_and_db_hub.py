@@ -62,7 +62,7 @@ def _build_triangulated_annulus() -> tuple[int, list[list[int]], list[list[int]]
 
 
 def test_v105_0_version_and_vault_pack24() -> None:
-    assert __version__.startswith("105.")
+    assert int(__version__.split(".")[0]) >= 105
     assert len(SCIENCE_VAULT_DOCUMENTS) >= 24
     assert any("24_v105_abductive_discovery" in d["path"] for d in SCIENCE_VAULT_DOCUMENTS)
 

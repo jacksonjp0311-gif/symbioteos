@@ -29,6 +29,14 @@ from symbioteos import __version__
 from symbioteos.core.abduction_falsification_engine import AbductionFalsificationEngine, build_residual_profile
 from symbioteos.core.artifact_trace_service import build_a2a_agent_card
 from symbioteos.core.bicameral_swarm_coordinator import BicameralCoordinator, SharedHippocampusSwarm
+from symbioteos.core.cognitive_immune_monitor import (
+    RECEIPT13_ENGINE_V10_REFERENCE,
+    UnifiedReflexionHealLedger,
+    audit_reasoning_process,
+    evaluate_pre_speech_interrupt,
+    generate_blind_spot_curriculum,
+    run_wireguard_canary_self_test,
+)
 from symbioteos.core.cognitive_mmu import CognitiveMMU
 from symbioteos.core.db_ingestors import ingest_local_dataset
 from symbioteos.core.knowledge_compiler import VerifiedKnowledgeCompiler
@@ -94,12 +102,31 @@ def _get_knowledge_compiler(engine: Any) -> VerifiedKnowledgeCompiler:
     return kc
 
 
+def _get_organ78(engine: Any):
+    o78 = getattr(engine, "organ78_meta", None) or getattr(engine, "organ78_falsification", None)
+    if o78 is not None and not getattr(o78, "_v10_x_seeded", False) and hasattr(o78, "seed_engine_v10_falsifications"):
+        try:
+            o78.seed_engine_v10_falsifications()
+            setattr(o78, "_v10_x_seeded", True)
+        except Exception:
+            pass
+    return o78
+
+
+def _get_heal_ledger(engine: Any) -> UnifiedReflexionHealLedger:
+    hl = getattr(engine, "_unified_heal_ledger", None)
+    if hl is None:
+        hl = UnifiedReflexionHealLedger()
+        setattr(engine, "_unified_heal_ledger", hl)
+    return hl
+
+
 def _get_db_hub(engine: Any) -> OrganDBHub:
     hub = getattr(engine, "_organ_db_hub", None)
     if hub is None:
         hub = OrganDBHub(
             knowledge_compiler=_get_knowledge_compiler(engine),
-            organ78=getattr(engine, "organ78_falsification", None),
+            organ78=_get_organ78(engine),
         )
         setattr(engine, "_organ_db_hub", hub)
     orch = _get_orch(engine)
@@ -114,7 +141,7 @@ def _get_abduction_engine(engine: Any) -> AbductionFalsificationEngine:
         from symbioteos.runtime_paths import MEMORY_DIR
         abd = AbductionFalsificationEngine(
             organ108=getattr(engine, "organ108_infogame", None),
-            organ78=getattr(engine, "organ78_falsification", None),
+            organ78=_get_organ78(engine),
             store_path=MEMORY_DIR / "abduction_engine_state.json",
         )
         setattr(engine, "_abduction_engine", abd)
@@ -122,6 +149,29 @@ def _get_abduction_engine(engine: Any) -> AbductionFalsificationEngine:
     if orch is not None and getattr(orch, "abduction_engine", None) is None:
         orch.abduction_engine = abd
     return abd
+
+
+def _immune_status_snapshot(engine: Any) -> dict[str, Any]:
+    canary = run_wireguard_canary_self_test(getattr(engine, "organ47_guard", None))
+    hl = _get_heal_ledger(engine)
+    o105 = getattr(engine, "organ105_motifs", None)
+    o92 = getattr(engine, "organ92_telemetry", None)
+    o64 = getattr(engine, "organ64_probe", None)
+    curr = generate_blind_spot_curriculum(
+        organ64_snap=(o64.snapshot() if o64 is not None and hasattr(o64, "snapshot") else None),
+        organ92_snap=(o92.snapshot() if o92 is not None and hasattr(o92, "snapshot") else None),
+        organ78=_get_organ78(engine),
+    )
+    motifs_n = len(getattr(o105, "circuits", []) or []) if o105 is not None else 0
+    return {
+        "ok": True,
+        "wireguard_canary": canary,
+        "unified_heals": hl.status_snapshot(),
+        "crystallized_motifs_count": motifs_n,
+        "blind_spot_curriculum": curr,
+        "receipt13_reference": dict(RECEIPT13_ENGINE_V10_REFERENCE),
+        "gpu_vram_mb": 0.0,
+    }
 
 
 def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
@@ -168,8 +218,13 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
             "knowledge": _get_knowledge_compiler(engine).status_snapshot(),
             "db_hub": _get_db_hub(engine).status_snapshot(),
             "abduction": _get_abduction_engine(engine).status_snapshot(),
+            "immune": _immune_status_snapshot(engine),
             "gpu_vram_mb": 0.0,
         })
+        return True
+
+    if clean == "/api/agents/immune/status":
+        handler._send_json(200, {"ok": True, "version": __version__, "immune": _immune_status_snapshot(engine), "gpu_vram_mb": 0.0})
         return True
 
     if clean == "/api/agents/dbhub/status":
@@ -520,7 +575,7 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             rag_engine=getattr(engine, "organ65_rag", None),
             linked_brain_filename=str(_get_mmu(engine).active_brain or ""),
             domain=str((body or {}).get("domain") or "FRONTIER_VERIFIED"),
-            organ78=getattr(engine, "organ78_falsification", None),
+            organ78=_get_organ78(engine),
         )
         if res.get("ok") and hasattr(engine, "_record_dag_hop"):
             card = res.get("card") or {}
@@ -625,6 +680,57 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             edge_flow=(body or {}).get("edge_flow"),
             edge_unit=str((body or {}).get("edge_unit") or "log_odds_nats"),
             domain=str((body or {}).get("domain") or "GENERAL"),
+        )
+        handler._send_json(200 if res.get("ok") else 422, res)
+        return True
+
+    if clean == "/api/agents/immune/audit":
+        mode = str((body or {}).get("mode") or "process").strip().lower()
+        if mode == "pre_speech":
+            res = evaluate_pre_speech_interrupt(
+                df_m=float((body or {}).get("df_m", 0.398)),
+                router_entropy=float((body or {}).get("router_entropy", 4.211)),
+                context_tokens=int((body or {}).get("context_tokens", 39258)),
+                layer_ei_profile=(body or {}).get("layer_ei_profile"),
+            )
+            handler._send_json(200, res)
+            return True
+        if mode == "canary":
+            res = run_wireguard_canary_self_test(getattr(engine, "organ47_guard", None))
+            handler._send_json(200, res)
+            return True
+        res = audit_reasoning_process(
+            prompt_text=str((body or {}).get("prompt") or ""),
+            answer_text=str((body or {}).get("answer") or ""),
+            receipts=list((body or {}).get("receipts") or []),
+            hodge_diag=(body or {}).get("hodge_diag"),
+            organ78=_get_organ78(engine),
+        )
+        handler._send_json(200, res)
+        return True
+
+    if clean == "/api/agents/mmu/multi_mount":
+        mmu = _get_mmu(engine)
+        res = mmu.mount_multi_cartridge(
+            cartridges=list((body or {}).get("cartridges") or []),
+            kv_scheme=str((body or {}).get("kv_scheme") or "phase_q2"),
+            apply_swa_u1_rotation=bool((body or {}).get("apply_swa_u1_rotation", True)),
+        )
+        handler._send_json(200 if res.get("ok") else 422, res)
+        return True
+
+    if clean == "/api/agents/sleep/l4_plan":
+        o56 = getattr(engine, "organ56_sleep", None)
+        if o56 is None:
+            from symbioteos.core.organ56_sleep_consolidation import Organ56SleepConsolidationEngine
+            o56 = Organ56SleepConsolidationEngine()
+        res = o56.plan_l4_sleep_consolidation(
+            total_tokens=int((body or {}).get("total_tokens", 20121)),
+            redundancy_score=float((body or {}).get("redundancy_score", 0.72)),
+            requested_reduction_x=float((body or {}).get("requested_reduction_x", 4.0)),
+            base_kv_scheme=str((body or {}).get("base_kv_scheme") or "phase_e8"),
+            head_dim=int((body or {}).get("head_dim", 512)),
+            use_unscaled_cauchy=bool((body or {}).get("use_unscaled_cauchy", False)),
         )
         handler._send_json(200 if res.get("ok") else 422, res)
         return True

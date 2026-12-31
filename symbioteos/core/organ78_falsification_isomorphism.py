@@ -598,6 +598,25 @@ class Organ78FalsificationIsomorphism:
             return [dict(ISOMORPHISM_ATLAS[0], match_score=0.1)]
         return [dict(iso, match_score=sc) for sc, iso in hits[:max(1, int(top_k))]]
 
+    def seed_engine_v10_falsifications(self) -> int:
+        """Idempotently seal all 8 bare-metal Engine v10.0 silicon falsifications (X1..X8, Receipt #13)."""
+        from symbioteos.core.cognitive_immune_monitor import ENGINE_V10_FALSIFICATIONS_X1_X8
+        added = 0
+        existing_hyps = {str(e.get("hypothesis") or "").strip().lower()[:180] for e in self.entries}
+        for item in ENGINE_V10_FALSIFICATIONS_X1_X8:
+            if item["hypothesis"].strip().lower()[:180] in existing_hyps:
+                continue
+            self.record_exclusion(
+                domain=item["domain"],
+                organ_source="EngineV10_Receipt13_Silicon",
+                hypothesis=item["hypothesis"],
+                reason=item["reason"],
+                avoidance_rule=item["avoidance_rule"],
+                counterexample=f"Receipt13:{item['x_id']}:sha942be23667dd00d9",
+            )
+            added += 1
+        return added
+
     def status_snapshot(self) -> dict[str, Any]:
         return {
             "organ": "Organ78_FalsificationIsomorphism",

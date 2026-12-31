@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "105.0.0"
-description = "SymbioteOS v105.0: Abductive Discovery Engine, Cohomological Hodge H^1 + IPR Router, 3-Gate Anti-Epicycle X1..Xn Falsification Ledger & Growing Local Scientific Database Hub (122 Organs, Cognitive MMU & Proof-Carrying Knowledge Compiler)."
+version = "106.0.0"
+description = "SymbioteOS v106.0: Engine v10.0 Laws VIII-X Integration, Cognitive Immune Process Monitor, Multi-Cartridge Mind Mount Table, Shannon-Aware L4 Sleep, X1..X8 Silicon Immunity & Growing Local Scientific DB Hub."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

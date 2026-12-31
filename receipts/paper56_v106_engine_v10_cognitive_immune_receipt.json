@@ -1,0 +1,60 @@
+{
+  "all_passed": true,
+  "checks": [
+    {
+      "elapsed_ms": 1.48,
+      "id": "C1_always_on_vault_pack25_turn4_fix",
+      "ok": true,
+      "organ117_routed": true,
+      "vault_packs": 25
+    },
+    {
+      "elapsed_ms": 5.48,
+      "id": "C2_law_viii_pre_speech_and_process_monitor",
+      "ok": true,
+      "process_catch": "SYNTHETIC_EXTRAPOLATION_OVERRIDING_VAULT",
+      "rot_verdict": "PRE_SPEECH_INTERRUPT_CONTEXT_ROT_RISK",
+      "x1_x8_seeded": 8
+    },
+    {
+      "elapsed_ms": 0.56,
+      "id": "C3_law_ix_multi_cartridge_and_x7_ssm_lock",
+      "mounted_tokens": 32423,
+      "ok": true,
+      "x7_ssm_verdict": "REJECTED_X7_SSM_NON_COMMUTATIVE"
+    },
+    {
+      "elapsed_ms": 0.03,
+      "id": "C4_law_x_l4_sleep_shannon_and_x8_cauchy",
+      "ok": true,
+      "structured_8x_combined": 177.2,
+      "wiki_clamped_x": 2.0,
+      "x8_blowup_512d": 22.627
+    },
+    {
+      "elapsed_ms": 17.18,
+      "id": "C5_z3_x7_ssm_and_x8_cauchy_proofs",
+      "ok": true,
+      "z3_x7_sha16": "cdb4a549b5f540e4",
+      "z3_x8_sha16": "46f4a087eee80483"
+    },
+    {
+      "curriculum_count": 4,
+      "elapsed_ms": 13.07,
+      "id": "C6_wireguard_canary_heals_curriculum_o117",
+      "ok": true,
+      "persistent_heals": 1,
+      "wireguard_status": "ARMED_VERIFIED"
+    }
+  ],
+  "gpu_vram_mb": 0.0,
+  "paper": "Paper LVI (SymbioteOS v106.0): Engine v10.0 Home Integration (Laws VIII-X & X1-X8), Cognitive Immune Process Monitor & Closed Reflexion Loops",
+  "passed": 6,
+  "receipt_sha16": "08c40f5f8eeefc76",
+  "receipt_sha256": "08c40f5f8eeefc76f1361e85e25abc987df5ef5134caa6de371fbe8115c3cfde",
+  "schema": "symbioteos.paper56_v106_pilot_receipt.v1",
+  "timestamp_utc": "2026-12-31T14:34:48Z",
+  "total": 6,
+  "total_elapsed_ms": 40.7,
+  "version": "106.0.0"
+}

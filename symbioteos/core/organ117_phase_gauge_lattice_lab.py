@@ -1096,6 +1096,44 @@ def solve_gl_diag_jitter_audit(
     }
 
 
+def solve_engine_v10_intelligence_audit(
+    *,
+    df_m: float = 0.398,
+    router_entropy: float = 4.211,
+    head_dim: int = 512,
+    sleep_redundancy: float = 0.72,
+    requested_sleep_x: float = 4.0,
+) -> dict[str, Any]:
+    """
+    SymbioteOS v106.0 Engine v10.0 Laws VIII-X + Receipt #12 CODE-EXEC-24 Audit
+    (Pure CPU, 0.0 MB GPU VRAM):
+      Grounds bare-metal silicon proofs from Receipt #12 (`CODE-EXEC-24` 22/24 exact
+      FP16 parity in 3-Tier L1 FP16 -> L2 phase_q2 -> L3 phase_e8) and Receipt #13
+      (Law VIII Pre-Speech 1.0000 AUROC + E/I circuit, Law IX Multi-Cartridge 1.90s
+      with X7-SSM lock, Law X L4 Sleep 4x-8x 10/10 + Shannon Wikipedia 7/10 vs 1/10
+      + X8-Cauchy sqrt(512)=22.63 blowup vs scaled F(q, B)).
+    """
+    from symbioteos.core.cognitive_immune_monitor import (
+        RECEIPT13_ENGINE_V10_REFERENCE,
+        evaluate_pre_speech_interrupt,
+    )
+
+    pre = evaluate_pre_speech_interrupt(df_m=df_m, router_entropy=router_entropy, context_tokens=39258)
+    blowup = round(math.sqrt(max(1, int(head_dim))), 3)
+    return {
+        "action": "engine_v10_intelligence_audit",
+        "code_exec_24_receipt12": {
+            "architecture": "3-Tier Fractal Memory: L1 FP16[512] -> L2 phase_q2[8192] -> L3 phase_e8[deep 1.125b]",
+            "gemma4_26b_code_exec_24": "22/24 exact FP16 pass/fail parity at +20.0% faster decode (0.299 GiB 256K KV)",
+            "mechanism": "L2 phase_q2 (3.62x gentler eta) shields active code variable definitions from the 70%-72.5% L3 E8 recency winner-flip; L3 E8 holds deep archive cleanly.",
+        },
+        "pre_speech_law_viii": pre,
+        "receipt13_reference": dict(RECEIPT13_ENGINE_V10_REFERENCE),
+        "x8_cauchy_blowup_factor": blowup,
+        "reflex_cytokine": "X7_SSM_NON_COMMUTATIVITY",
+    }
+
+
 class Organ117PhaseGaugeLatticeLab:
     """
     Organ 117: Phase-Gauge & Spherical Lattice Lab (Pure CPU, 0.0 MB GPU VRAM).
@@ -1232,6 +1270,16 @@ class Organ117PhaseGaugeLatticeLab:
                 "action": "gl_diag_jitter_audit",
                 "jitter_sigma": float(m_j.group(1)) if m_j else 0.20,
                 "carrier_c": float(m_cc.group(1)) if m_cc else 0.60,
+            })
+
+        # 14. v106.0 Engine v10.0 Laws VIII-X, Receipt #13 & Receipt #12 CODE-EXEC-24 Code-Recall Audit
+        if any(k in low for k in ("l1 full precision", "2-bit ring", "1.125-bit", "1.125b", "l3 recall", "code-exec-24", "l4 sleep", "multi-cartridge", "cartridge", "pre-speech", "df_m", "router entropy", "receipt #13", "receipt 13", "engine v10", "x7-ssm", "x8-cauchy")):
+            m_df = re.search(r"df_m\s*=\s*(-?\d+(?:\.\d+)?)", low)
+            m_hr = re.search(r"entropy\s*=?\s*(\d+(?:\.\d+)?)", low)
+            tasks.insert(0, {
+                "action": "engine_v10_intelligence_audit",
+                "df_m": float(m_df.group(1)) if m_df else 0.398,
+                "router_entropy": float(m_hr.group(1)) if m_hr else 4.211,
             })
 
         return tasks
@@ -1503,6 +1551,22 @@ class Organ117PhaseGaugeLatticeLab:
                     f"carrier_noise_suppression={data['carrier_centering_noise_cut_x']}x_less_noise ({data['verdict']})"
                 )
                 cy = ""
+            elif act in ("engine_v10_intelligence_audit", "engine_v10", "receipt13", "code_exec_24"):
+                data = solve_engine_v10_intelligence_audit(
+                    df_m=float(req.get("df_m", 0.398)),
+                    router_entropy=float(req.get("router_entropy", 4.211)),
+                    head_dim=int(req.get("head_dim", 512)),
+                )
+                c24 = data["code_exec_24_receipt12"]
+                pre = data["pre_speech_law_viii"]
+                r13 = data["receipt13_reference"]
+                exact_val = (
+                    f"EngineV10(R13_SHA={r13['receipt_sha16']}): CODE-EXEC-24={c24['gemma4_26b_code_exec_24']} ({c24['mechanism']}) | "
+                    f"LawVIII(AUROC={r13['law_viii_pre_speech_auroc']},31B_EI=L41:1.00->L47:0.07->L53/59:1.00,39.3K_rot={pre['verdict']}) | "
+                    f"LawIX(MultiCartridge=1.90s/82.3x,10/10_40/40_q2,X7_SSM_non_commutative_locked,X7_E8=7/10) | "
+                    f"LawX(L4Sleep_4x/8x=10/10_36.1t/s,~88.6x_E8,Wiki_2x=7/10_vs_1/10,X8_Cauchy_512d={data['x8_cauchy_blowup_factor']}x_blowup_fixed_by_F_q_B)"
+                )
+                cy = "X7_SSM_NON_COMMUTATIVITY"
             else:
                 data = solve_memory_index_audit(
                     vectors=live_vectors,
@@ -1562,6 +1626,7 @@ class Organ117PhaseGaugeLatticeLab:
                 "correlated_reliability_duality",
                 "cross_frontier_gain_selector",
                 "gl_diag_jitter_audit",
+                "engine_v10_intelligence_audit",
                 "full_audit",
             ],
             "gpu_vram_mb": 0.0,

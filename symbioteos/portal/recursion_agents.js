@@ -491,6 +491,7 @@
           `<button type="button" class="rec-drawer-tab" data-rtab="knowledge">Verified Knowledge</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="dbhub">Local DB Hub</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="abduction">Abduction &amp; X-Ledger</button>` +
+          `<button type="button" class="rec-drawer-tab" data-rtab="immune">Immune &amp; v10 Physics</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="hippocampus">Hippocampus (.phasepkt)</button>` +
           `<button type="button" class="rec-drawer-tab" data-rtab="roster">A2A AgentCard (5 Agents)</button>` +
         `</div>` +
@@ -539,6 +540,65 @@
     const body = document.getElementById('recDrawerBody');
     const st = state.lastState;
     if (!body || !st) return;
+    if (state.drawerTab === 'immune') {
+      const im = st.immune || {};
+      const wg = im.wireguard_canary || {};
+      const hl = im.unified_heals || {};
+      const curr = (im.blind_spot_curriculum || {}).challenges || [];
+      const r13 = im.receipt13_reference || {};
+      body.innerHTML =
+        `<div style="margin-bottom:10px;font-family:var(--mono);font-size:11px;color:#94a3b8;line-height:1.55">` +
+          `Cognitive Immune Process Monitor &amp; Engine v10.0 Receipt #13 (<code>${esc(r13.receipt_sha16 || '942be23667dd00d9')}</code> · 0.0 MB VRAM)<br>` +
+          `WireGuard Canary: <strong style="color:${wg.ok ? '#00ffa3' : '#fb7185'}">${esc(wg.status || 'CHECK')}</strong> (${Number(wg.canaries_caught || 0)}/${Number(wg.canaries_total || 3)} caught, ${Number(wg.benign_false_positives || 0)} FP) · ` +
+          `Unified Persistent Heals: <strong style="color:#7dd3fc">${Number(hl.heals_total || 0)}</strong> · ` +
+          `Crystallized Motifs: <strong style="color:#c084fc">${Number(im.crystallized_motifs_count || 0)}</strong>` +
+        `</div>` +
+        `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">` +
+          `<button type="button" class="rec-btn-approve" id="btnImPreSpeech">Law VIII Pre-Speech Rot Test</button>` +
+          `<button type="button" class="ghost-btn" id="btnImMultiMount">Law IX Multi-Cartridge (q2 vs X7-SSM)</button>` +
+          `<button type="button" class="ghost-btn" id="btnImL4Sleep">Law X L4 Sleep Shannon Test</button>` +
+          `<button type="button" class="ghost-btn" id="btnImCanary">Re-Run WireGuard Canary</button>` +
+        `</div>` +
+        `<pre class="rec-pre" id="immuneOutput" style="max-height:160px;margin-bottom:10px">Click a test above to verify Law VIII pre-speech interrupts, Law IX X7-SSM lock, Law X L4 Sleep Shannon bounds, or WireGuard canary.</pre>` +
+        `<div style="font-family:var(--mono);font-size:10px;color:#7dd3fc;margin-bottom:4px">BLIND-SPOT SELF-CURRICULUM CHALLENGES (${curr.length})</div>` +
+        `<div class="rec-steps-list">` +
+          curr.map((c) =>
+            `<div class="rec-step-row done"><div class="rec-step-left"><span class="rec-agent-pill">${esc(c.domain)}</span><span class="rec-step-txt"><strong>${esc(c.target_boundary)}</strong><br><span style="color:#94a3b8;font-size:10px">${esc(c.challenge_prompt)}</span></span></div></div>`
+          ).join('') +
+        `</div>`;
+      const outEl = document.getElementById('immuneOutput');
+      const bPre = document.getElementById('btnImPreSpeech');
+      const bMnt = document.getElementById('btnImMultiMount');
+      const bSlp = document.getElementById('btnImL4Sleep');
+      const bCan = document.getElementById('btnImCanary');
+      if (bPre) {
+        bPre.onclick = async () => {
+          const r = await fetch('/api/agents/immune/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'pre_speech', df_m: 0.398, router_entropy: 4.211, context_tokens: 39258 }) });
+          if (outEl) outEl.textContent = JSON.stringify(await r.json(), null, 2);
+        };
+      }
+      if (bMnt) {
+        bMnt.onclick = async () => {
+          const rOk = await fetch('/api/agents/mmu/multi_mount', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kv_scheme: 'phase_q2', cartridges: [{ name: 'MindA_Arch', model_family: 'gemma4', tokens: 17477 }, { name: 'MindB_SecLog', model_family: 'gemma4', tokens: 14946 }] }) });
+          const rBlk = await fetch('/api/agents/mmu/multi_mount', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kv_scheme: 'phase_q2', cartridges: [{ name: 'Q4_A', model_family: 'qwen4_deltanet', tokens: 10000 }, { name: 'Q4_B', model_family: 'qwen4_deltanet', tokens: 10000 }] }) });
+          if (outEl) outEl.textContent = JSON.stringify({ gemma4_q2_mount: await rOk.json(), qwen4_deltanet_x7_lock: await rBlk.json() }, null, 2);
+        };
+      }
+      if (bSlp) {
+        bSlp.onclick = async () => {
+          const rLog = await fetch('/api/agents/sleep/l4_plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ total_tokens: 20121, redundancy_score: 0.78, requested_reduction_x: 8.0, base_kv_scheme: 'phase_e8' }) });
+          const rWiki = await fetch('/api/agents/sleep/l4_plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ total_tokens: 14522, redundancy_score: 0.22, requested_reduction_x: 4.0, base_kv_scheme: 'phase_e8' }) });
+          if (outEl) outEl.textContent = JSON.stringify({ structured_8x_l4_sleep: await rLog.json(), dense_wikipedia_shannon_clamped: await rWiki.json() }, null, 2);
+        };
+      }
+      if (bCan) {
+        bCan.onclick = async () => {
+          const r = await fetch('/api/agents/immune/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'canary' }) });
+          if (outEl) outEl.textContent = JSON.stringify(await r.json(), null, 2);
+        };
+      }
+      return;
+    }
     if (state.drawerTab === 'dbhub') {
       const db = st.db_hub || {};
       const q = db.disk_quota || {};

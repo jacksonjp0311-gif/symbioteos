@@ -368,3 +368,17 @@ def test_v105_0_organ118_enrichment_and_routes(tmp_path: Path) -> None:
         "edge_unit": "log_odds_nats",
     }) is True
     assert h.code == 200 and h.payload["route"] == "LOCAL_EDGE_ANOMALY_HOLLOW"
+
+
+def test_v105_0_hop0_council_triggers_organ117_and_organ108_on_v105_prompts() -> None:
+    from symbioteos.core.law35_mti_interruption import plan_polymath_hop0_council
+
+    p_o117 = plan_polymath_hop0_council(
+        "Verify Phase Memory Physics correlated reliability wall for K=4 on phase_q2 at rho=0.50, check s*_cross gain crossover at sigma0=3.5, and audit GL_diag jitter."
+    )
+    assert "Organ117_PhaseGaugeLatticeLab" in [o["organ"] for o in p_o117]
+
+    p_o108 = plan_polymath_hop0_council(
+        "Run cohomological simplicial hodge decomposition with inverse participation ratio hollow cycle guard."
+    )
+    assert "Organ108_InfoGameTopologyLab" in [o["organ"] for o in p_o108]

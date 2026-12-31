@@ -642,14 +642,24 @@ class OrganDBHub:
         local_app = str(os.environ.get("LOCALAPPDATA", "") or "").strip()
         vina_path = (Path(local_app) / "SymbioteOS" / "bin" / "vina.exe") if local_app else None
         installed["autodock_vina_cli"] = bool(vina_path and vina_path.is_file())
-        foldseek_info: dict[str, Any] = {"available": False, "databases": []}
+        foldseek_info: dict[str, Any] = {"available": False, "databases": [], "db_count": 0}
         try:
             from symbioteos.core.organ116_structural_proteomics_fold_lab import probe_foldseek_runtime
             fs = probe_foldseek_runtime()
+            det = fs.get("databases_detected") if isinstance(fs.get("databases_detected"), dict) else {}
+            dbs = sorted(det.keys()) if det else list(fs.get("databases") or [])
+            avail = bool(
+                str(fs.get("tier2_foldseek_bridge") or "").upper() == "ONLINE"
+                or fs.get("ready")
+                or fs.get("binary_found")
+            )
             foldseek_info = {
-                "available": bool(fs.get("ready") or fs.get("binary_found")),
-                "databases": list(fs.get("databases") or []),
-                "db_count": len(fs.get("databases") or []),
+                "available": avail,
+                "runner_mode": str(fs.get("runner_mode") or "NONE"),
+                "prostt5_available": bool(fs.get("prostt5_available", False)),
+                "databases": dbs,
+                "db_sizes_gb": {k: float((v or {}).get("size_gb", 0.0)) for k, v in det.items()},
+                "db_count": len(dbs),
             }
         except Exception:
             pass

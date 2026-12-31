@@ -1352,6 +1352,18 @@ class Organ103BioAutonomicNetwork:
                 or "impossibility_bands" in blob
             ):
                 cytokines.append("DUAL_NEEDLE_SCALAR_IMPOSSIBILITY")
+            if (
+                explicit_cy == "SPECIFIC_HEAT_GATE_CHECK"
+                or "neurophysicsv12(" in blob
+                or "lawxv_cv(" in blob
+            ):
+                cytokines.append("SPECIFIC_HEAT_GATE_CHECK")
+            if (
+                explicit_cy == "NEUROPHYSICS_COMMUTATIVITY_CHECK"
+                or "lawxiii_s0(" in blob
+                or "commutative_s0_k32_verified" in blob
+            ):
+                cytokines.append("NEUROPHYSICS_COMMUTATIVITY_CHECK")
             from symbioteos.core.organ_routing_manifest import match_scoped_cytokines
             for _sc_cy in match_scoped_cytokines(org, blob, user_message=user_message, explicit_cy=explicit_cy):
                 cytokines.append(_sc_cy)
@@ -1661,6 +1673,22 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "x8_cauchy_high_dim_blowup_bound"}),
                 "Certify Engine v10.0 X8-Cauchy High-Dimensional Block Bound Blowup (sqrt(d)*sigma >> sigma for d >= 16) via Z3 SMT.",
                 action_tag="x8_cauchy_high_dim_blowup_bound",
+            )
+        if "SPECIFIC_HEAT_GATE_CHECK" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "SPECIFIC_HEAT_GATE_CHECK",
+                json.dumps({"action": "prove_physics_domain", "preset": "specific_heat_trap_isolation"}),
+                "Certify Engine v12.0 Law XV Specific-Heat C_V < 6.0 Trap Isolation Gate via Z3 SMT.",
+                action_tag="specific_heat_trap_isolation",
+            )
+        if "NEUROPHYSICS_COMMUTATIVITY_CHECK" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "NEUROPHYSICS_COMMUTATIVITY_CHECK",
+                json.dumps({"action": "prove_physics_domain", "preset": "commutative_log_semiring_monoid"}),
+                "Certify Engine v12.0 Law XIII S_0-Anchored Commutative Log-Semiring Monoid (A (+) B == B (+) A) via Z3 SMT.",
+                action_tag="commutative_log_semiring_monoid",
             )
 
         # Reflex Rule 10b (v99.0): Algebraic Gauge Folding (Sigmoid-Gate + Water-Filling) & Swarm KV-Invariance Z3 Proofs!

@@ -721,6 +721,52 @@ def _audit_zero_fault_substitution_and_monotonicity(prose_text: str) -> list[dic
                 ),
             })
 
+    # 3. v109.0 Inverse-Proportionality Sign Flip on Capacity/Redundancy/Slack Denominators
+    #    Catches equations like `K* \propto 1 / H_red` (more redundancy shrinks collapse threshold!)
+    inv_prop_re = re.compile(
+        r"([A-Za-z][A-Za-z0-9_*\\^{}]{0,20})\s*(?:=|\\propto|propto|\u221d|~|\\sim)\s*(?:\\frac\{\s*1\s*\}\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})+)\}|1\s*/\s*([A-Za-z][A-Za-z0-9_\\^{}]{0,32}))"
+    )
+    cap_markers = ("h_red", "h_{\\text{red}}", "h_{red}", "redundan", "slack", "capacit", "margin", "overlap", "s_c")
+    for m_inv in inv_prop_re.finditer(txt):
+        lhs_s = m_inv.group(1).strip()
+        den_s = (m_inv.group(2) or m_inv.group(3) or "").strip()
+        den_low = den_s.lower().replace(" ", "")
+        if any(cm in den_low for cm in cap_markers):
+            ctx_lo = max(0, m_inv.start() - 260)
+            ctx_hi = min(len(txt), m_inv.end() + 260)
+            ctx_w = low_txt[ctx_lo:ctx_hi]
+            if any(k in ctx_w for k in ("critical", "threshold", "collapse", "tolerance", "capacity", "absorb", "coherence")):
+                findings.append({
+                    "kind": "INVERSE_PROPORTIONALITY_SIGN_FLIP",
+                    "formula": f"{lhs_s} propto 1 / {den_s}",
+                    "detail": (
+                        f"Inverse-proportionality monotonicity flip (SymPy d/d({den_s}) [1/{den_s}] = -1/{den_s}^2 < 0): "
+                        f"placing redundancy/slack/capacity `{den_s}` in the denominator makes the collapse threshold `{lhs_s}` "
+                        f"SHRINK toward 0 as redundancy increases, inverting physical scaling (more redundancy should increase, not decrease, tolerated frustration)."
+                    ),
+                })
+
+    # 4. v109.0 Threshold-Variable Conflation Check: `(1 - K / S_c)` paired with "Below S_c, Phi > 0"
+    m_ratio = re.search(
+        r"\(\s*1\s*[-−]\s*(?:\\frac\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\{\s*([A-Za-z][A-Za-z0-9_{}]*)\s*\}|([A-Za-z][A-Za-z0-9_]*)\s*/\s*([A-Za-z][A-Za-z0-9_{}]*))\s*\)",
+        txt,
+    )
+    if m_ratio:
+        num_v = (m_ratio.group(1) or m_ratio.group(3) or "").strip()
+        den_v = (m_ratio.group(2) or m_ratio.group(4) or "").strip().replace("{", "").replace("}", "")
+        if num_v and den_v and num_v != den_v:
+            post_win = txt[m_ratio.end(): min(len(txt), m_ratio.end() + 280)]
+            if re.search(rf"\bbelow\s+`?\$?{re.escape(den_v)}\$?`?[^.\n]{{0,50}}>\s*0", post_win, re.I):
+                if not re.search(rf"\b{re.escape(num_v)}\s*<\s*{re.escape(den_v)}", post_win, re.I):
+                    findings.append({
+                        "kind": "THRESHOLD_VARIABLE_CONFLATION",
+                        "formula": f"(1 - {num_v}/{den_v}) vs 'Below {den_v}, > 0'",
+                        "detail": (
+                            f"Threshold-variable ambiguity: `(1 - {num_v}/{den_v}) > 0` holds when `{num_v} < {den_v}` "
+                            f"(numerator below threshold), NOT when `{den_v}` itself is small. State `{num_v} < {den_v}` explicitly."
+                        ),
+                    })
+
     return findings
 
 

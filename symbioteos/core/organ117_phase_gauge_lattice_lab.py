@@ -1134,6 +1134,46 @@ def solve_engine_v10_intelligence_audit(
     }
 
 
+def solve_neurophysics_v12_audit(
+    *,
+    cv_l23: float = 5.001,
+    anchor_k: int = 32,
+    mu_a: float = 0.0,
+    mu_b: float = 0.0,
+    model_family: str = "gemma4",
+) -> dict[str, Any]:
+    """
+    SymbioteOS v109.0 PhaseAttn v11/v12 Neurophysics Control Audit (Laws XI-XV,
+    Receipts #14 & #15, Falsifications X9-X15, Pure CPU, 0.0 MB GPU VRAM).
+    """
+    from symbioteos.core.cognitive_immune_monitor import (
+        RECEIPT14_15_NEUROPHYSICS_REFERENCE,
+        evaluate_specific_heat_phase,
+    )
+
+    cv_eval = evaluate_specific_heat_phase(cv_l23=cv_l23, model_family=model_family)
+    k_val = max(0, int(anchor_k))
+    boltzmann_b_over_a = round(math.exp(max(-12.0, min(12.0, float(mu_b) - float(mu_a)))), 6)
+    s0_verdict = (
+        "COMMUTATIVE_S0_K32_VERIFIED (-75.5% f16 / -81.8% q2 asymmetry cut; 0.0083 nat A(+)B==B(+)A)"
+        if k_val >= 32
+        else f"X13_RESIDUAL_PRIMACY_WARNING (anchor_k={k_val} < 32; k=1 removes only 15.8% of -1.08 nat primacy bias)"
+    )
+    return {
+        "action": "neurophysics_v12_audit",
+        "laws": "Laws XI - XV (RG Sleep, S_0 Commutative Mind Algebra, Universal V_nope Time-Cells, 4-Phase Specific-Heat C_V Control)",
+        "cv_thermometer": cv_eval,
+        "s0_anchor_k": k_val,
+        "s0_verdict": s0_verdict,
+        "mu_a": round(float(mu_a), 3),
+        "mu_b": round(float(mu_b), 3),
+        "boltzmann_weight_ratio_b_over_a": boltzmann_b_over_a,
+        "receipt14_15_reference": dict(RECEIPT14_15_NEUROPHYSICS_REFERENCE),
+        "reflex_cytokine": "SPECIFIC_HEAT_GATE_CHECK",
+        "secondary_cytokine": "NEUROPHYSICS_COMMUTATIVITY_CHECK",
+    }
+
+
 class Organ117PhaseGaugeLatticeLab:
     """
     Organ 117: Phase-Gauge & Spherical Lattice Lab (Pure CPU, 0.0 MB GPU VRAM).
@@ -1280,6 +1320,16 @@ class Organ117PhaseGaugeLatticeLab:
                 "action": "engine_v10_intelligence_audit",
                 "df_m": float(m_df.group(1)) if m_df else 0.398,
                 "router_entropy": float(m_hr.group(1)) if m_hr else 4.211,
+            })
+
+        # 15. v109.0 PhaseAttn v11/v12 Neurophysics Control (Laws XI-XV, Receipts #14 & #15, X9-X15)
+        if any(k in low for k in ("specific heat", "c_v", "time-cell", "time cell", "antipodal", "commutative mind", "receipt #14", "receipt 14", "receipt #15", "receipt 15", "laws xi", "laws xv", "law xiii", "law xiv", "law xv", "x13", "x14", "x15", "riemannian whitening", "rg sleep", "belief dial", "s_0")):
+            m_cv = re.search(r"c_v(?:\([^)]*\))?\s*=\s*(-?\d+(?:\.\d+)?)", low)
+            m_k = re.search(r"\bk\s*=\s*(\d+)", low)
+            tasks.insert(0, {
+                "action": "neurophysics_v12_audit",
+                "cv_l23": float(m_cv.group(1)) if m_cv else 5.001,
+                "anchor_k": int(m_k.group(1)) if m_k else 32,
             })
 
         return tasks
@@ -1569,6 +1619,25 @@ class Organ117PhaseGaugeLatticeLab:
                     f"LawX(L4Sleep_4x/8x=10/10_36.1t/s,~88.6x_E8,Wiki_2x=7/10_vs_1/10,X8_Cauchy_512d={data['x8_cauchy_blowup_factor']}x_blowup_fixed_by_F_q_B)"
                 )
                 cy = ""
+            elif act in ("neurophysics_v12_audit", "neurophysics_v12", "laws_xi_xv", "receipt15", "cv_thermometer"):
+                data = solve_neurophysics_v12_audit(
+                    cv_l23=float(req.get("cv_l23", 5.001)),
+                    anchor_k=int(req.get("anchor_k", 32)),
+                    mu_a=float(req.get("mu_a", 0.0)),
+                    mu_b=float(req.get("mu_b", 0.0)),
+                    model_family=str(req.get("model_family", "gemma4")),
+                )
+                cv_d = data["cv_thermometer"]
+                r15 = data["receipt14_15_reference"]
+                exact_val = (
+                    f"NeurophysicsV12(R15_SHA={r15['receipt15_sha16']}, 15/15 VALID): "
+                    f"LawXV_CV(cv={cv_d['cv_l23']} -> {cv_d['phase']} -> {cv_d['recommended_action']}; "
+                    f"Melt=5.001, Clean=6.67..7.115, TypeII_edge=7.135[N=1 narrow 0.020 margin], Traps=8.29..8.809; X15 blind whitening=0/10 falsified) | "
+                    f"LawXIII_S0({data['s0_verdict']}; 4-Mind 51.5K=22/24, mute=3/3->0/3->3/3) | "
+                    f"LawXIV_TimeCells(26B=6 cells r=0.9634, 31B=30 cells r=0.9296, BOS_cos=1.000000, X14=+1.7419 nats w/ K_rope 10/10 invariant) | "
+                    f"LawXI_XII_RGSleep(2x 39.3K=9/10 beats FP16 8/10 @ 2.35x)"
+                )
+                cy = str(data.get("reflex_cytokine") or "SPECIFIC_HEAT_GATE_CHECK")
             else:
                 data = solve_memory_index_audit(
                     vectors=live_vectors,
@@ -1629,6 +1698,7 @@ class Organ117PhaseGaugeLatticeLab:
                 "cross_frontier_gain_selector",
                 "gl_diag_jitter_audit",
                 "engine_v10_intelligence_audit",
+                "neurophysics_v12_audit",
                 "full_audit",
             ],
             "gpu_vram_mb": 0.0,

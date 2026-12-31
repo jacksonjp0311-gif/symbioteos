@@ -599,23 +599,35 @@ class Organ78FalsificationIsomorphism:
         return [dict(iso, match_score=sc) for sc, iso in hits[:max(1, int(top_k))]]
 
     def seed_engine_v10_falsifications(self) -> int:
-        """Idempotently seal all 8 bare-metal Engine v10.0 silicon falsifications (X1..X8, Receipt #13)."""
-        from symbioteos.core.cognitive_immune_monitor import ENGINE_V10_FALSIFICATIONS_X1_X8
+        """Idempotently seal all 15 bare-metal Engine v10-v12 silicon falsifications (X1..X15, Receipts #13-#15)."""
+        from symbioteos.core.cognitive_immune_monitor import (
+            ENGINE_V10_FALSIFICATIONS_X1_X8,
+            ENGINE_V12_FALSIFICATIONS_X9_X15,
+        )
         added = 0
         existing_hyps = {str(e.get("hypothesis") or "").strip().lower()[:180] for e in self.entries}
-        for item in ENGINE_V10_FALSIFICATIONS_X1_X8:
+        for item in list(ENGINE_V10_FALSIFICATIONS_X1_X8) + list(ENGINE_V12_FALSIFICATIONS_X9_X15):
             if item["hypothesis"].strip().lower()[:180] in existing_hyps:
                 continue
+            is_v12 = item["x_id"] in ("X9", "X10", "X11", "X12", "X13", "X14", "X15")
             self.record_exclusion(
                 domain=item["domain"],
-                organ_source="EngineV10_Receipt13_Silicon",
+                organ_source="EngineV12_Receipt15_Silicon" if is_v12 else "EngineV10_Receipt13_Silicon",
                 hypothesis=item["hypothesis"],
                 reason=item["reason"],
                 avoidance_rule=item["avoidance_rule"],
-                counterexample=f"Receipt13:{item['x_id']}:sha942be23667dd00d9",
+                counterexample=(
+                    f"Receipt15:{item['x_id']}:shacf635c90900e2fad"
+                    if is_v12
+                    else f"Receipt13:{item['x_id']}:sha942be23667dd00d9"
+                ),
             )
             added += 1
         return added
+
+    def seed_all_silicon_falsifications(self) -> int:
+        """Alias for idempotent seeding of all 15 bare-metal silicon falsifications (X1..X15)."""
+        return self.seed_engine_v10_falsifications()
 
     def status_snapshot(self) -> dict[str, Any]:
         return {

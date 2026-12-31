@@ -33,9 +33,11 @@ from symbioteos.core.artifact_trace_service import build_a2a_agent_card
 from symbioteos.core.bicameral_swarm_coordinator import BicameralCoordinator, SharedHippocampusSwarm
 from symbioteos.core.cognitive_immune_monitor import (
     RECEIPT13_ENGINE_V10_REFERENCE,
+    RECEIPT14_15_NEUROPHYSICS_REFERENCE,
     UnifiedReflexionHealLedger,
     audit_reasoning_process,
     evaluate_pre_speech_interrupt,
+    evaluate_specific_heat_phase,
     generate_blind_spot_curriculum,
     run_wireguard_canary_self_test,
 )
@@ -192,6 +194,7 @@ def _immune_status_snapshot(engine: Any) -> dict[str, Any]:
         "science_vault_packs": len(SCIENCE_VAULT_DOCUMENTS),
         "blind_spot_curriculum": curr,
         "receipt13_reference": dict(RECEIPT13_ENGINE_V10_REFERENCE),
+        "receipt14_15_reference": dict(RECEIPT14_15_NEUROPHYSICS_REFERENCE),
         "light_cone": lc.snapshot(),
         "last_homeostasis": getattr(engine, "last_homeostasis_audit", None),
         "pre_speech_diag": pre_speech,
@@ -816,14 +819,48 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
         handler._send_json(200, res)
         return True
 
+    if clean == "/api/agents/immune/cv_thermometer":
+        res = evaluate_specific_heat_phase(
+            cv_l23=float((body or {}).get("cv_l23", 6.805)),
+            df_m=(float(body["df_m"]) if (body or {}).get("df_m") is not None else None),
+            spatial_bimodality=(float(body["spatial_bimodality"]) if (body or {}).get("spatial_bimodality") is not None else None),
+            tau_melt=float((body or {}).get("tau_melt", 6.0)),
+            tau_trap=float((body or {}).get("tau_trap", 8.0)),
+            model_family=str((body or {}).get("model_family") or "gemma4"),
+        )
+        handler._send_json(200, res)
+        return True
+
     if clean == "/api/agents/mmu/multi_mount":
         mmu = _get_mmu(engine)
         res = mmu.mount_multi_cartridge(
             cartridges=list((body or {}).get("cartridges") or []),
             kv_scheme=str((body or {}).get("kv_scheme") or "phase_q2"),
             apply_swa_u1_rotation=bool((body or {}).get("apply_swa_u1_rotation", True)),
+            anchor_tokens=int((body or {}).get("anchor_tokens", 32)),
         )
         handler._send_json(200 if res.get("ok") else 422, res)
+        return True
+
+    if clean == "/api/agents/mmu/belief_dial":
+        mmu = _get_mmu(engine)
+        m_name = str((body or {}).get("mind_name") or "").strip()
+        if bool((body or {}).get("quarantine", False)):
+            res = mmu.quarantine_mind(m_name, reason=str((body or {}).get("reason") or "wireguard_antigen_quarantine"))
+        else:
+            res = mmu.set_mind_chemical_potential(
+                m_name,
+                float((body or {}).get("mu_k", 0.0)),
+                reason=str((body or {}).get("reason") or "belief_dial_update"),
+            )
+        if res.get("ok") and hasattr(engine, "_record_dag_hop"):
+            engine._record_dag_hop(
+                "CognitiveMMU_BeliefDial",
+                f"{m_name}: mu={res.get('new_mu_k')}",
+                f"muted={res.get('muted')} | SHA:{res.get('dial_sha16', '')}",
+                kind="EPISTEMIC",
+            )
+        handler._send_json(200 if res.get("ok") else 400, res)
         return True
 
     if clean == "/api/agents/sleep/l4_plan":

@@ -179,8 +179,8 @@ def test_v108_auditor_accepts_clean_zero_fault_limit_and_sign():
 # ---------------------------------------------------------------------------
 
 def test_v108_version_budgets_prompts_and_portal_hygiene():
-    assert __version__ == "108.0.0"
-    assert SYMBIOTE_VERSION_SHORT == "108.0"
+    assert int(__version__.split(".")[0]) >= 108
+    assert float(SYMBIOTE_VERSION_SHORT) >= 108.0
 
     # Static system prompt stays <= 800 tokens and enables LaTeX + adaptive fences
     toks = DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT)

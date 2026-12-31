@@ -1,0 +1,51 @@
+{
+  "schema": "symbioteos.paper59.v109.receipt.v1",
+  "paper": "Paper LIX",
+  "version": "109.0.0",
+  "title": "Neurophysics Control, Pre-Speech Specific-Heat Thermometry, Commutative Multi-Mind Algebra & SymPy Sign-Flip Tightening",
+  "timestamp_utc": "2026-12-31T18:12:29Z",
+  "passed": 6,
+  "total": 6,
+  "all_pass": true,
+  "gpu_vram_mb": 0.0,
+  "elapsed_ms": 230.55,
+  "checks": {
+    "law_xv_specific_heat_thermometer": {
+      "pass": true,
+      "melt_action": "TRIGGER_ZERO_TOKEN_TIME_ONLY_DEBIAS",
+      "trap_action": "ABSTAIN_TRAP_LOCKED",
+      "melt_sha16": "4e125dd9f62f2f7c"
+    },
+    "law_xiii_s0_commutative_mmu": {
+      "pass": true,
+      "commutative_set_sha16": "ce1912be2b258508",
+      "quarantine_sha16": "bb13061dcb8c0d71"
+    },
+    "z3_neurophysics_formal_proofs": {
+      "pass": true,
+      "commutativity_sha16": "653e1592b98f1fbe",
+      "cv_gate_sha16": "db1d35b5ba74fc4d"
+    },
+    "organ117_visual_organ56_and_x15_ledger": {
+      "pass": true,
+      "visual_sha16": "42ef43e6387a7262",
+      "x_ledger_seeded": 15
+    },
+    "sympy_inverse_prop_and_x15_audit": {
+      "pass": true,
+      "auditor_kinds": [
+        "INVERSE_PROPORTIONALITY_SIGN_FLIP",
+        "THRESHOLD_VARIABLE_CONFLATION"
+      ]
+    },
+    "budgets_and_vault_pack28": {
+      "pass": true,
+      "prompt_tokens": 786,
+      "server_py_lines": 788,
+      "index_html_lines": 985,
+      "vault_packs": 28
+    }
+  },
+  "receipt_sha256": "96e5e14ee7b9c89c49f76bec0e5f94d0da6f30a8c6335ca9f944c4024343e1c8",
+  "receipt_sha16": "96e5e14ee7b9c89c"
+}

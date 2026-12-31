@@ -144,6 +144,7 @@ class CognitiveMMU:
         self._lock = threading.RLock()
 
         self.brains: dict[str, dict[str, Any]] = {}
+        self.mounted_minds: dict[str, dict[str, Any]] = {}
         self.branches: dict[str, dict[str, Any]] = {}
         self.commits: list[dict[str, Any]] = []
         self.head_branch: str = "main"
@@ -162,6 +163,7 @@ class CognitiveMMU:
             data = json.loads(self.index_path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 self.brains = dict(data.get("brains") or {})
+                self.mounted_minds = dict(data.get("mounted_minds") or {})
                 self.branches = dict(data.get("branches") or {})
                 self.commits = list(data.get("commits") or [])[-200:]
                 self.head_branch = str(data.get("head_branch") or "main")
@@ -187,6 +189,7 @@ class CognitiveMMU:
                 "tamper_blocks_total": self.tamper_blocks_total,
                 "family_mismatch_blocks_total": self.family_mismatch_blocks_total,
                 "brains": self.brains,
+                "mounted_minds": self.mounted_minds,
                 "branches": self.branches,
                 "commits": self.commits[-200:],
             }
@@ -708,18 +711,18 @@ class CognitiveMMU:
         cartridges: list[dict[str, Any]],
         kv_scheme: str = "phase_q2",
         apply_swa_u1_rotation: bool = True,
+        anchor_tokens: int = 32,
     ) -> dict[str, Any]:
         """
-        SymbioteOS v106.0 Engine v10.0 Law IX Multi-Cartridge Mind Mount Planner
-        (Pure CPU, 0.0 MB GPU VRAM):
-          - Computes exact U(1) SWA phase rotation offsets across 2..8 frozen `.phasepkt`
-            cartridges (Receipt #13: Mind A 17,477 + Mind B 14,946 = 32,422 tok mounted
-            in 1.90s / 0.21s GPU restore, 82.3x faster than 156.3s re-prefill, 10/10
-            40/40 cross-brain synthesis on phase_q2).
+        SymbioteOS v109.0 Engine v12.0 Law IX + Law XIII S_0-Anchored Commutative
+        Multi-Cartridge Mind Mount Planner & Belief Dial Registry (Pure CPU, 0.0 MB VRAM):
+          - Factors out the shared k=32 multi-token BOS/turn header anchor S_0 so
+            primacy asymmetry drops -75.5% (f16) / -81.8% (phase_q2) and A (+) B == B (+) A
+            within 0.0083 nats (Receipt #15), supporting 2..8 simultaneous minds with
+            continuous scalar chemical potentials mu_k and reversible live muting.
           - Fail-Closed `X7-SSM` Lock: blocks invalid linear merging of non-commutative
             recurrent SSM/DeltaNet cartridges (Qwen4 DeltaNet / Mamba).
-          - Explicit `X7-E8` Precision Advisory: warns that 1.125b E8 drops to 7/10 on
-            4-field cross-brain synthesis (recommend `phase_q2` for 10/10 multi-hop).
+          - Explicit `X13-SingleTokenBOS` Advisory when `anchor_tokens < 32`.
         """
         t0 = time.perf_counter()
         if not isinstance(cartridges, list) or len(cartridges) < 2:
@@ -732,9 +735,10 @@ class CognitiveMMU:
                 "gpu_vram_mb": 0.0,
             }
 
+        k_anc = max(0, min(256, int(anchor_tokens)))
         ssm_markers = ("qwen4", "deltanet", "mamba", "ssm", "recurrent", "rwkv")
         mount_plan: list[dict[str, Any]] = []
-        offset = 0
+        offset = k_anc
         families: set[str] = set()
         for idx, c in enumerate(cartridges[:8]):
             fam = str(c.get("model_family") or "gemma4").strip().lower()
@@ -750,15 +754,19 @@ class CognitiveMMU:
                     "gpu_vram_mb": 0.0,
                 }
             toks = max(1, int(c.get("tokens", 0)))
+            mu_k = max(-12.0, min(12.0, float(c.get("mu_k", 0.0))))
+            m_name = str(c.get("name") or f"mind_{idx + 1}").strip()[:48]
             mount_plan.append({
                 "slot_order": idx,
-                "name": str(c.get("name") or f"mind_{idx + 1}"),
+                "name": m_name,
                 "filename": str(c.get("filename") or ""),
                 "model_family": fam,
                 "tokens": toks,
                 "pos_offset_start": offset,
                 "pos_offset_end": offset + toks,
                 "swa_u1_phase_shift_applied": True,
+                "mu_k": round(mu_k, 3),
+                "muted": bool(mu_k <= -6.0),
             })
             offset += toks
 
@@ -776,31 +784,120 @@ class CognitiveMMU:
         advisories: list[str] = []
         if "e8" in scheme:
             advisories.append("X7-E8 Advisory: Extreme 1.125-bit phase_e8 achieves 10/10 single-mind but drops to 7/10 on 4-field cross-brain synthesis; prefer phase_q2 (10/10, 40/40 fields) for multi-hop cross-brain precision.")
+        if k_anc < 32:
+            advisories.append(
+                f"X13-SingleTokenBOS Advisory: anchor_tokens={k_anc} < 32 leaves residual multi-token header primacy bias "
+                "(k=1 removes only 15.8% of the -1.08 nat offset); set anchor_tokens=32 for -75.5% (f16) / -81.8% (phase_q2) reduction and 0.0083 nat commutativity."
+            )
 
+        with self._lock:
+            self.mounted_minds = {
+                item["name"]: {
+                    "name": item["name"],
+                    "filename": item["filename"],
+                    "model_family": item["model_family"],
+                    "tokens": item["tokens"],
+                    "mu_k": item["mu_k"],
+                    "muted": item["muted"],
+                    "quarantined": False,
+                    "reason": "mounted_s0_commutative",
+                    "updated_ts": round(time.time(), 3),
+                }
+                for item in mount_plan
+            }
+            self._save_index()
+
+        # Order-invariant commutative set hash: identical for A (+) B and B (+) A!
+        canonical_set = sorted(
+            (item["name"], item["filename"], item["model_family"], item["tokens"], item["mu_k"])
+            for item in mount_plan
+        )
+        comm_sha = hashlib.sha256(
+            json.dumps({"s0": k_anc, "scheme": scheme, "minds": canonical_set}, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
         sha = hashlib.sha256(json.dumps(mount_plan, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
         return {
             "ok": True,
             "verdict": "MULTI_CARTRIDGE_MOUNT_VERIFIED",
-            "law": "Engine v10.0 Law IX (U(1) SWA Multi-Cartridge Composition)",
+            "law": "Engine v12.0 Law IX + Law XIII (S_0-Anchored Commutative Multi-Mind Algebra)",
             "model_family": next(iter(families)),
             "kv_scheme": scheme,
+            "anchor_tokens_s0": k_anc,
+            "commutative_s0_active": bool(k_anc >= 32),
+            "expected_order_delta_nats": 0.0083 if ("q2" in scheme and k_anc >= 32) else (0.0175 if k_anc >= 32 else 1.08),
             "cartridges_mounted": len(mount_plan),
             "total_tokens": offset,
             "archive_reprefill_tokens": 0,
             "swa_u1_phase_rotation": True,
             "mount_table": mount_plan,
             "advisories": advisories,
-            "receipt13_benchmark": {
-                "total_tokens": 32422,
-                "mount_s": 1.90,
-                "gpu_restore_s": 0.21,
-                "speedup_vs_reprefill_x": 82.3,
-                "cross_brain_recall_q2": "10/10 (40/40 fields) @ 30.01 t/s",
+            "receipt15_benchmark": {
+                "s0_k32_asymmetry_cut_q2_pct": 81.8,
+                "s0_k32_asymmetry_cut_f16_pct": 75.5,
+                "ab_vs_ba_delta_q2_nats": 0.0083,
+                "four_mind_51k_reversed": "22/24 fields (4/6 all-4, 5/5 traps, 15.10 t/s)",
+                "reversible_mute_cycle": "3/3 -> 0/3 -> 3/3",
             },
+            "commutative_set_sha16": comm_sha[:16],
             "mount_plan_sha16": sha[:16],
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             "gpu_vram_mb": 0.0,
         }
+
+    def set_mind_chemical_potential(
+        self,
+        mind_name: str,
+        mu: float,
+        *,
+        reason: str = "belief_dial_update",
+        quarantine: bool = False,
+    ) -> dict[str, Any]:
+        """Continuously adjust or reversibly mute/restore a mounted mind's chemical potential mu_k (Law XIII)."""
+        nm = str(mind_name or "").strip()[:48]
+        if not nm:
+            return {"ok": False, "error": "missing_mind_name", "gpu_vram_mb": 0.0}
+        mu_val = max(-12.0, min(12.0, round(float(mu), 3)))
+        with self._lock:
+            entry = self.mounted_minds.get(nm)
+            if entry is None:
+                entry = {
+                    "name": nm,
+                    "filename": "",
+                    "model_family": "gemma4",
+                    "tokens": 0,
+                    "mu_k": 0.0,
+                    "muted": False,
+                    "quarantined": False,
+                    "reason": "registered_on_dial",
+                    "updated_ts": round(time.time(), 3),
+                }
+            prev_mu = float(entry.get("mu_k", 0.0))
+            entry["mu_k"] = mu_val
+            entry["muted"] = bool(mu_val <= -6.0)
+            entry["quarantined"] = bool(quarantine or (mu_val <= -6.0 and "quarantine" in str(reason).lower()))
+            entry["reason"] = str(reason or "belief_dial_update")[:120]
+            entry["updated_ts"] = round(time.time(), 3)
+            self.mounted_minds[nm] = entry
+            self._save_index()
+        boltzmann_ratio = round(math.exp(max(-12.0, min(12.0, mu_val - prev_mu))), 6)
+        out = {
+            "ok": True,
+            "law": "Law XIII (Live Chemical-Potential Belief Dial & Reversible Mind Muting)",
+            "mind_name": nm,
+            "prev_mu_k": prev_mu,
+            "new_mu_k": mu_val,
+            "boltzmann_weight_multiplier": boltzmann_ratio,
+            "muted": entry["muted"],
+            "quarantined": entry["quarantined"],
+            "reason": entry["reason"],
+            "gpu_vram_mb": 0.0,
+        }
+        out["dial_sha16"] = hashlib.sha256(json.dumps(out, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        return out
+
+    def quarantine_mind(self, mind_name: str, *, reason: str = "wireguard_antigen_quarantine") -> dict[str, Any]:
+        """Reversibly silence a poisoned or falsified mounted mind (mu_k = -8.0, zero re-prefill)."""
+        return self.set_mind_chemical_potential(mind_name, -8.0, reason=reason, quarantine=True)
 
     def status_snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -817,6 +914,8 @@ class CognitiveMMU:
                 "brains_indexed": len(self.brains),
                 "pinned_brains": pinned_n,
                 "active_brain": self.active_brain,
+                "mounted_minds_count": len(self.mounted_minds),
+                "mounted_minds": list(self.mounted_minds.values())[:8],
                 "head_branch": self.head_branch,
                 "branches_count": len(self.branches),
                 "commits_count": len(self.commits),

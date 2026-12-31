@@ -151,9 +151,26 @@ def compile_visual_from_receipt(receipt: dict[str, Any] | None) -> dict[str, Any
                 ],
             }, src_organ=org, src_sha=sha)
 
-    # 4. Organ 117: Phase Memory Physics KV Footprints or Correlated Reliability
+    # 4. Organ 117: Phase Memory Physics KV Footprints, Correlated Reliability, OR v12 Neurophysics C_V Thermometer
     if org == "Organ117_PhaseGaugeLatticeLab":
         data = receipt.get("result") or {}
+        if isinstance(data, dict) and data.get("action") == "neurophysics_v12_audit":
+            cv_d = data.get("cv_thermometer") or {}
+            cur_cv = float(cv_d.get("cv_l23", 5.001))
+            return _seal_visual({
+                "kind": "chart",
+                "chart_type": "bar",
+                "title": "Law XV Pre-Speech Specific-Heat C_V(L23) 4-Phase Thermometer (Receipt #15)",
+                "y_label": "Specific Heat C_V(L23)",
+                "labels": ["Type-I Melt (fact_07)", "Active Probe", "Clean Grounded Mean", "Type-II Edge (fact_02)", "Trap Mean (NOT_FOUND)"],
+                "series": [{
+                    "name": "C_V(L23) Pre-Speech",
+                    "values": [5.001, round(cur_cv, 3), 6.805, 7.135, 8.672],
+                    "colors": ["#fb7185", "#a78bfa", "#00f5c4", "#fbbf24", "#38bdf8"],
+                }],
+                "reference_line": {"value": 6.0, "label": "Time-Only Cure Gate (C_V < 6.0)", "color": "#00f5c4"},
+                "claimed_line": {"value": 8.0, "label": "Unanswerable Trap Floor (C_V >= 8.0)", "color": "#38bdf8"},
+            }, src_organ=org, src_sha=sha)
         if isinstance(data, dict) and data.get("action") == "engine_v10_intelligence_audit":
             return _seal_visual({
                 "kind": "chart",

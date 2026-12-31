@@ -358,6 +358,17 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "4. SymPy Sign-Flip & Zero-Fault Substitution Auditor (novel_equation_auditor.py): Catches prose algebra inversions (such as claiming (1 - 1) = 1 or asserting a quantity increases with x when the formula contains (1 - x)) deterministically before sealing."
         ),
     },
+    {
+        "path": "science_vault://28_v109_physics_of_intelligence_laws_xi_xv",
+        "text": (
+            "Authoritative Silicon Reference: PhaseAttn v11/v12 Physics of Intelligence (Laws XI - XV, Receipts #14 & #15, sha16: cf635c90900e2fad, 15/15 Rust+Python [VALID], Falsifications X9-X15): "
+            "1. Laws XI - XII (Time-Cell-Debiased Z-Score RG Sleep, Receipt #14): Shrinking a 39.3K pure-FP16 Gemma 4 26B-A4B memory 2x via Z-score Renormalization-Group Sleep beats full uncompressed FP16 (9/10 vs 8/10 grounded, 10/10 traps, 2.35x faster decode) by cutting background distractor entropy ln(N). Projecting out the 6 V_nope time-cell coordinates cures X9-Drift (+2.59 -> -7.32 ramp). "
+            "2. Law XIII (Multi-Token Antipodal Anchor S_0 & Commutative Mind Algebra, Receipt #15): Single-token BOS (k=1) removes only 15.8% of the -1.08 nat primacy bias (X13). Factoring the shared k=32 turn-header anchor S_0 cuts |F_B - F_A| by -75.5% (f16) and -81.8% (phase_q2), achieving A (+) B == B (+) A within 0.0175 nats (f16) / 0.0083 nats (phase_q2), 22/24 fields on reversed 4-mind 51.5K, live scalar belief dialing mu_k, and reversible mind muting (3/3 -> 0/3 -> 3/3). Note X7-SSM boundary: linear multi-mind merging applies to pure-attention/ISWA (Gemma 4), NOT recurrent DeltaNet/SSM states (Qwen4). "
+            "3. Law XIV (Universal V_nope Subjective-Entropy Time-Cells & Honest X14-Causal Split): Both MoE 26B-A4B (6 cells, zero-shot WT2 -> Tel r=0.9634) and dense 60-layer Gemma 4 31B (30 cells L11..L59, r=0.9296 at L29, BOS_cos=1.000000) evolve Weber-Fechner Shannon-entropy time cells past the 1,024-tok SWA horizon. Honest X14 split: False-Time surgery swings attention free energy +1.7419 nats monotonically without overriding K_rope explicit sequence chronology (10/10 invariant). "
+            "4. Law XV (Pre-Speech 4-Phase Specific-Heat C_V Thermometer & Honest X15-Riemannian): Exact C_V(L23) = d^2 F / d beta^2 before Token #0 separates Type-I Melt (fact_07 = 5.001), Clean Grounded Recall (6.670..7.115, mean 6.805), Type-II Neighbor Confabulation edge (fact_02 = 7.135, narrow N=1 0.020-unit margin requiring spatial bimodality for universal Type-II gating), and Unanswerable Traps (8.290..8.809, mean 8.672, +3.67-unit chasm above Melt). Gating rank-1 time_only Q_nope debiasing (g=0.90) on C_V < 6.0 heals fact_07 at zero extra tokens (0/10 traps triggered), while muting upstream band [32..3852] heals fact_02. Blind PCA/Fisher whitening (top_pc_r8/r16, fisher) crashed live recall 8/10 -> 0/10 (X15-Riemannian). "
+            "5. Cross-Domain Collapse Threshold Bridge: Quantized memory phase transition collapse, adversarial Byzantine consensus quorums (PBFT N >= 3f + 1), and morphogenetic homeostasis share finite-observer redundancy thresholds governed by free-energy / overlap margins rather than smooth linear decay."
+        ),
+    },
 )
 
 
@@ -383,6 +394,11 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("shannon", 2.0), ("wilson", 2.5), ("codata", 3.0), ("hedm", 3.0), ("hodgkin", 3.0),
         ("katex", 3.5), ("mermaid", 3.5), ("adaptive canvas", 3.5), ("proof-carrying", 3.0),
         ("verify_formula", 3.5), ("adaptive_canvas", 3.5), ("sign-flip", 3.0),
+        ("specific heat", 3.5), ("c_v", 3.5), ("time-cell", 3.5), ("time cell", 3.5),
+        ("antipodal", 3.5), ("commutative", 3.0), ("receipt 14", 3.5), ("receipt 15", 3.5),
+        ("riemannian", 3.0), ("x14", 3.0), ("x15", 3.0), ("rg sleep", 3.5), ("belief dial", 3.0),
+        ("quarantine", 2.5), ("quantized", 2.0), ("consensus", 2.0), ("collapse", 1.8),
+        ("threshold", 1.8), ("phase transition", 2.5), ("morphogenesis", 2.5), ("adversarial", 1.8),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

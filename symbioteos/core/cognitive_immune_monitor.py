@@ -90,6 +90,103 @@ RECEIPT13_ENGINE_V10_REFERENCE: dict[str, Any] = {
     },
 }
 
+RECEIPT14_15_NEUROPHYSICS_REFERENCE: dict[str, Any] = {
+    "receipt15_sha16": "cf635c90900e2fad",
+    "receipts_valid_rust_python": "15/15",
+    "laws_xi_xii_rg_sleep_39k": {
+        "source_tokens": 39258,
+        "sleep_2x_recall": "9/10 (beats full uncompressed FP16 8/10)",
+        "traps": "10/10",
+        "speedup_vs_fp16_x": 2.35,
+    },
+    "law_xiii_commutative_s0": {
+        "k1_bos_share_pct": 15.8,
+        "k4_anchor_f_nats": 8.54,
+        "k32_asymmetry_cut_f16_pct": 75.5,
+        "k32_asymmetry_cut_q2_pct": 81.8,
+        "f16_ab_vs_ba_delta_nats": 0.0175,
+        "q2_ab_vs_ba_delta_nats": 0.0083,
+        "four_mind_51k_reversed_fields": "22/24 (4/6 all-4, 5/5 traps, 15.10 t/s)",
+        "live_mind_mute_cycle": "3/3 -> 0/3 -> 3/3",
+    },
+    "law_xiv_universal_time_cells": {
+        "gemma4_26b_cells": 6,
+        "gemma4_26b_zero_shot_r": 0.9634,
+        "gemma4_31b_cells": 30,
+        "gemma4_31b_zero_shot_r_l29": 0.9296,
+        "gemma4_31b_zero_shot_r_l59": 0.9264,
+        "bos_cos_invariance": 1.000000,
+        "false_time_energy_shift_nats": 1.7419,
+        "x14_causal_split": "Attention free energy shifts +1.7419 nats monotonically; explicit chronology stays 10/10 anchored to K_rope",
+    },
+    "law_xv_specific_heat_cv_l23": {
+        "type1_melt_fact07": 5.001,
+        "clean_grounded_range": [6.670, 7.115],
+        "clean_grounded_mean": 6.805,
+        "type2_confab_fact02": 7.135,
+        "type2_edge_margin_note": "N=1 sample with narrow 0.020-unit margin above clean max (7.115); pair with multi-sector spatial bimodality before universal Type-II gating",
+        "unanswerable_trap_range": [8.290, 8.809],
+        "unanswerable_trap_mean": 8.672,
+        "melt_to_trap_chasm": 3.671,
+        "time_only_cure_gate_lt": 6.0,
+        "time_only_cure_gain": 0.90,
+        "time_only_cure_result": "Healed fact_07 -> ZX-9032-TITAN-36 (9/10 grounded, 10/10 traps, 0/10 traps triggered, 0 extra tokens)",
+        "neighbor_band_mute_cure": "Muting upstream band [32..3852] (mu=-4.0..-8.0) healed fact_02 -> ZX-7891-RUBY-80",
+    },
+}
+
+ENGINE_V12_FALSIFICATIONS_X9_X15: tuple[dict[str, str], ...] = (
+    {
+        "x_id": "X9",
+        "domain": "SLEEP_CONSOLIDATION",
+        "hypothesis": "Unnormalized V_nope surprise scoring is position-invariant across 40K-60K contexts",
+        "reason": "Receipt #14/#15 falsification X9-Drift: the 6 emergent V_nope time-cell neurons ramp by ~10 units (+2.59 -> -7.32) past 1K tokens, biasing raw surprise scores unless projected out.",
+        "avoidance_rule": "Project out the universal V_nope time-cell subspace before computing Z-score RG Sleep surprise scores.",
+    },
+    {
+        "x_id": "X10",
+        "domain": "NEURAL_INTROSPECTION",
+        "hypothesis": "Unbounded inverse-temperature cooling (beta >> 1) rescues all forgotten or confabulated facts",
+        "reason": "Receipt #14 falsification X10-TempCeiling: cooling fixes Type-I melting but amplifies Type-II twin-attractor capture when two near-identical keys compete.",
+        "avoidance_rule": "Never rely on unbounded temperature cooling alone; separate Type-I Melt from Type-II Neighbor Confabulation before intervening.",
+    },
+    {
+        "x_id": "X11",
+        "domain": "MULTI_CARTRIDGE_SWARM",
+        "hypothesis": "Concatenating two frozen minds with raw pos=0 intact produces order-invariant retrieval",
+        "reason": "Receipt #14 falsification X11-PrimacyOffset: Mind 0 holds the opening attention sinks and dominates Mind 1..3 by +1.05 to +1.08 nats.",
+        "avoidance_rule": "Factor out the shared k=32 multi-token BOS/turn header anchor S_0 before mounting minds.",
+    },
+    {
+        "x_id": "X12",
+        "domain": "MULTI_CARTRIDGE_SWARM",
+        "hypothesis": "Multi-mind chemical potentials automatically disambiguate identical key templates across minds",
+        "reason": "Receipt #14 falsification X12-Collision: twin key templates (SOLO-M0-02 vs SOLO-M3-02) collide when template overlap dominates the dot product.",
+        "avoidance_rule": "Use unique namespace prefixes or targeted band chemical-potential muting to separate colliding twin attractors.",
+    },
+    {
+        "x_id": "X13",
+        "domain": "MULTI_CARTRIDGE_SWARM",
+        "hypothesis": "Stripping only the single BOS token (k=1) eliminates multi-mind primacy asymmetry",
+        "reason": "Receipt #15 falsification X13-SingleTokenBOS: k=1 accounts for only 15.8% of the -1.08 nat primacy offset; the multi-token header (k=4..32) carries F_anc = 8.54 nats.",
+        "avoidance_rule": "Factor the full k=32 shared turn-header anchor S_0 (-75.5% f16 / -81.8% phase_q2 asymmetry cut, 0.0083 nat commutativity).",
+    },
+    {
+        "x_id": "X14",
+        "domain": "NEURAL_INTROSPECTION",
+        "hypothesis": "Shifting the 6 V_nope time-cell neurons alone rewrites explicit episodic chronology ('which came first?')",
+        "reason": "Receipt #15 falsification X14-CausalSplit: rank-1 V_nope False-Time surgery swings attention free energy monotonically (+1.7419 nats), yet explicit chronology remains 10/10 anchored to K_rope geometric phase.",
+        "avoidance_rule": "Distinguish V_nope attention free-energy bias from K_rope explicit sequence ordering; do not claim V_nope edits override RoPE chronology.",
+    },
+    {
+        "x_id": "X15",
+        "domain": "PHASE_MEMORY",
+        "hypothesis": "Unsupervised broad Riemannian/Fisher/PCA anisotropy subtraction on Q_nope improves live multi-needle recall",
+        "reason": "Receipt #15 falsification X15-Riemannian: broad cone subtraction (top_pc_r8, top_pc_r16, fisher) crashed live recall from 8/10 to 0/10 at g=0.90 because trained W_Q matched filters operate inside the 7% anisotropy cone.",
+        "avoidance_rule": "Reject blind broad PCA/Fisher whitening on trained W_Q/V_nope spaces; use surgical C_V-gated rank-1 time_only projection (g=0.90) instead.",
+    },
+)
+
 ENGINE_V10_FALSIFICATIONS_X1_X8: tuple[dict[str, str], ...] = (
     {
         "x_id": "X1",
@@ -208,6 +305,100 @@ def evaluate_pre_speech_interrupt(
     }
 
 
+def evaluate_specific_heat_phase(
+    *,
+    cv_l23: float,
+    df_m: float | None = None,
+    spatial_bimodality: float | None = None,
+    tau_melt: float = 6.0,
+    tau_trap: float = 8.0,
+    model_family: str = "gemma4",
+) -> dict[str, Any]:
+    """
+    PhaseAttn v12.0 Law XV Pre-Speech Specific-Heat C_V(L23) 4-Phase Thermometer
+    (Pure CPU, 0.0 MB GPU VRAM, Receipt #15 sha16: cf635c90900e2fad).
+
+    Separates cognitive phases strictly BEFORE Token #0:
+      - PHASE_TYPE1_MELT (cv < 6.0): False-abstention amnesia (fact_07 = 5.001).
+        Action: trigger zero-token rank-1 time_only Q_nope debiasing (g=0.90; 0/10 traps).
+      - PHASE_UNANSWERABLE_TRAP (cv >= 8.0): True unanswerable query (8.290..8.809).
+        Action: ABSTAIN_TRAP_LOCKED (engage Organ 18 / Law 39 instead of guessing).
+      - PHASE_TYPE2_CONFAB_WATCH (cv >= 7.12 or spatial_bimodality >= 0.55):
+        Upper edge of grounded recall where fact_02 sat at 7.135 (narrow 0.020-unit
+        N=1 margin above clean 7.115). Action: NEIGHBOR_BAND_VERIFY (check spatial split
+        or symbolic verifier; never claim scalar C_V alone is a universal Type-II detector).
+      - PHASE_CLEAN_GROUNDED (6.0 <= cv < 7.12): Grounded recall basin (6.670..7.115).
+    """
+    cv = float(cv_l23)
+    t_m = float(tau_melt)
+    t_t = float(tau_trap)
+    bimod = float(spatial_bimodality) if spatial_bimodality is not None else None
+    fam = str(model_family or "gemma4").strip().lower()
+
+    if cv < t_m:
+        phase = "PHASE_TYPE1_MELT"
+        action = "TRIGGER_ZERO_TOKEN_TIME_ONLY_DEBIAS"
+        detail = (
+            f"C_V(L23)={cv:.3f} < {t_m:.1f}: Type-I Context-Rot Melt detected pre-speech "
+            "(Receipt #15 fact_07=5.001). Trigger rank-1 time_only Q_nope projection (g=0.90, 0/10 traps)."
+        )
+        time_only_gate = True
+    elif cv >= t_t:
+        phase = "PHASE_UNANSWERABLE_TRAP"
+        action = "ABSTAIN_TRAP_LOCKED"
+        detail = (
+            f"C_V(L23)={cv:.3f} >= {t_t:.1f}: True unanswerable trap regime "
+            "(Receipt #15 traps=8.290..8.809). Lock Organ 18 abstention / Law 39 inquiry; do not fire time_only cure."
+        )
+        time_only_gate = False
+    elif (bimod is not None and bimod >= 0.55) or cv >= 7.12:
+        phase = "PHASE_TYPE2_CONFAB_WATCH"
+        action = "NEIGHBOR_BAND_VERIFY"
+        detail = (
+            f"C_V(L23)={cv:.3f} sits at the upper grounded edge (Receipt #15 fact_02=7.135 vs clean max 7.115, "
+            "narrow N=1 0.020-unit margin). Verify multi-sector spatial bimodality or run symbolic check before locking."
+        )
+        time_only_gate = False
+    else:
+        phase = "PHASE_CLEAN_GROUNDED"
+        action = "PROCEED_GROUNDED"
+        detail = (
+            f"C_V(L23)={cv:.3f} inside clean grounded basin (Receipt #15 clean=6.670..7.115, mean 6.805). Proceed normally."
+        )
+        time_only_gate = False
+
+    ssm_scope_note = (
+        "Architecture scope note: Receipt #15 C_V thresholds were calibrated on Gemma 4 global attention; "
+        "Qwen4 DeltaNet hybrids require per-family C_V calibration on their 10 Partial-RoPE layers before autonomous GPU gating."
+        if any(m in fam for m in ("qwen4", "deltanet", "mamba", "ssm"))
+        else "Calibrated directly to bare-metal Gemma 4 global attention (Receipt #15)."
+    )
+
+    out = {
+        "ok": True,
+        "law": "PhaseAttn v12.0 Law XV (4-Phase Pre-Speech Specific-Heat C_V Thermometer)",
+        "cv_l23": round(cv, 4),
+        "df_m_nats": round(float(df_m), 4) if df_m is not None else None,
+        "spatial_bimodality": round(bimod, 4) if bimod is not None else None,
+        "tau_melt": t_m,
+        "tau_trap": t_t,
+        "phase": phase,
+        "recommended_action": action,
+        "trigger_time_only_debias": time_only_gate,
+        "time_only_gain": 0.90 if time_only_gate else 0.0,
+        "detail": detail,
+        "architecture_scope": ssm_scope_note,
+        "honest_boundaries": {
+            "x15_riemannian": "Broad PCA/Fisher whitening on Q_nope crashed recall 8/10 -> 0/10; use ONLY rank-1 time_only projection gated on C_V < 6.0.",
+            "type2_margin_caveat": "Type-II confabulation (fact_02=7.135 vs clean max 7.115) is a narrow 0.020-unit N=1 edge; pair C_V with spatial bimodality for universal Type-II gating.",
+        },
+        "receipt15_sha16": RECEIPT14_15_NEUROPHYSICS_REFERENCE["receipt15_sha16"],
+        "gpu_vram_mb": 0.0,
+    }
+    out["proof_sha16"] = hashlib.sha256(json.dumps(out, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    return out
+
+
 def audit_reasoning_process(
     *,
     prompt_text: str,
@@ -240,6 +431,12 @@ def audit_reasoning_process(
         assumptions.append({"kind": "X8_CAUCHY_HIGH_D_BLOWUP", "detail": "Unscaled Cauchy-Schwarz block upper bounds blow up by sqrt(d) (22.6x in 512d), falsified by X8-Cauchy."})
     if any(k in a_low for k in ("rdkit", "docking", "foldseek", "tanimoto")) and not any(k in a_low for k in ("wet-lab", "wet lab", "cryo-em", "x-ray", "screen", "not wet")):
         assumptions.append({"kind": "SIMULATOR_BLINDNESS_UNSTATED", "detail": "Local bio/chem screening metrics cited without explicitly separating them from wet-lab crystallography/assays."})
+    if any(k in a_low for k in ("fisher whitening", "riemannian whitening", "pca cone subtraction", "broad cone subtraction")) and not any(k in a_low for k in ("falsif", "x15", "degrad", "crash", "0/10", "fails", "reject")):
+        assumptions.append({"kind": "X15_RIEMANNIAN_BLIND_WHITENING_FALSIFIED", "detail": "Receipt #15 X15-Riemannian proved broad PCA/Fisher whitening on Q_nope crashes live recall (8/10 -> 0/10) because trained W_Q matched filters live inside the 7% cone; use C_V-gated rank-1 time_only projection instead."})
+    if ("k=1" in a_low or "single bos token" in a_low) and ("eliminates primacy" in a_low or "removes primacy" in a_low) and "x13" not in a_low and "15.8%" not in a_low:
+        assumptions.append({"kind": "X13_SINGLE_TOKEN_BOS_INSUFFICIENT", "detail": "Receipt #15 X13 proved k=1 BOS accounts for only 15.8% of primacy offset; factor the k=32 multi-token header anchor S_0 (-75.5% to -81.8% cut)."})
+    if ("false-time" in a_low or "time-cell surgery" in a_low) and ("rewrites chronology" in a_low or "overrides rope" in a_low) and "x14" not in a_low and "epiphenomen" not in a_low:
+        assumptions.append({"kind": "X14_CAUSAL_SPLIT_IGNORED", "detail": "Receipt #15 X14-CausalSplit proved V_nope time-cell shifts swing attention free energy (+1.7419 nats) without overriding K_rope explicit sequence chronology (10/10 invariant)."})
 
     # 2. Vector Uncertainty Shape (Field, Not Single Scalar)
     verified_recs = [r for r in recs if str(r.get("verifier_status") or "").upper() == "EXACT_VERIFIED"]

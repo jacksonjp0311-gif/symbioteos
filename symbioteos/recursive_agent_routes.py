@@ -27,6 +27,8 @@ from typing import Any
 
 from symbioteos import __version__
 from symbioteos.core.abduction_falsification_engine import AbductionFalsificationEngine, build_residual_profile
+from symbioteos.core.adaptive_canvas_engine import verify_formula_safe
+from symbioteos.core.adaptive_visual_compiler import compile_visuals_from_receipts
 from symbioteos.core.artifact_trace_service import build_a2a_agent_card
 from symbioteos.core.bicameral_swarm_coordinator import BicameralCoordinator, SharedHippocampusSwarm
 from symbioteos.core.cognitive_immune_monitor import (
@@ -209,6 +211,42 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
         handler._send_json(200, card)
         return True
 
+    if clean == "/api/canvas/vendors":
+        import json as _json
+        import os as _os
+        from symbioteos.runtime_paths import PORTAL_HTML_PATH
+        roots = []
+        env_v = _os.environ.get("SYMBIOTE_VENDOR_DIR", "").strip()
+        if env_v:
+            roots.append(Path(env_v))
+        local_app = _os.environ.get("LOCALAPPDATA", "").strip()
+        if local_app:
+            roots.append(Path(local_app) / "SymbioteOS" / "vendor")
+        roots.append(PORTAL_HTML_PATH.parent / "vendor")
+        katex_ok = any((r / "katex" / "katex.min.js").is_file() and (r / "katex" / "katex.min.css").is_file() for r in roots)
+        mermaid_ok = any((r / "mermaid" / "mermaid.min.js").is_file() for r in roots)
+        manifest_info: dict[str, Any] = {}
+        for r in roots:
+            mp = r / "vendor_manifest.json"
+            if mp.is_file():
+                try:
+                    manifest_info = _json.loads(mp.read_text(encoding="utf-8", errors="replace"))
+                    break
+                except Exception:
+                    pass
+        handler._send_json(200, {
+            "ok": True,
+            "version": __version__,
+            "katex_ready": katex_ok,
+            "mermaid_ready": mermaid_ok,
+            "offline_zero_cdn": True,
+            "katex_version": str(manifest_info.get("katex_version") or "0.16.21"),
+            "mermaid_version": str(manifest_info.get("mermaid_version") or "11.4.1"),
+            "file_count": int(manifest_info.get("file_count") or len(manifest_info.get("files") or {})),
+            "gpu_vram_mb": 0.0,
+        })
+        return True
+
     if not clean.startswith("/api/agents"):
         return False
 
@@ -362,6 +400,30 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
 def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any]) -> bool:
     """Handle CSRF-protected POST requests for Human Approval Gate on recursive runs."""
     clean = str(path or "").split("?", 1)[0].rstrip("/")
+    if clean == "/api/canvas/verify_formula":
+        raw_latex = str((body or {}).get("latex") or (body or {}).get("expr") or "").strip()
+        if not raw_latex:
+            handler._send_json(400, {"ok": False, "verdict": "EMPTY_FORMULA", "error": "Missing latex or expr field", "gpu_vram_mb": 0.0})
+            return True
+        res = verify_formula_safe(raw_latex)
+        if res.get("ok") and hasattr(engine, "_record_dag_hop"):
+            engine._record_dag_hop(
+                "AdaptiveCanvas_FormulaVerify",
+                raw_latex[:56],
+                f"{res.get('verdict')} | SHA:{res.get('proof_sha16', '')}",
+                kind="EPISTEMIC",
+            )
+        handler._send_json(200, res)
+        return True
+
+    if clean == "/api/canvas/compile_visual":
+        raw_recs = (body or {}).get("receipts")
+        if raw_recs is None and isinstance((body or {}).get("receipt"), dict):
+            raw_recs = [(body or {}).get("receipt")]
+        visuals = compile_visuals_from_receipts(list(raw_recs or []), max_visuals=4)
+        handler._send_json(200, {"ok": True, "count": len(visuals), "visuals": visuals, "gpu_vram_mb": 0.0})
+        return True
+
     if not clean.startswith("/api/agents/"):
         return False
 

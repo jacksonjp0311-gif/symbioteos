@@ -16,6 +16,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from symbioteos.core.adaptive_visual_compiler import compile_visuals_from_receipts
 from symbioteos.core.cognitive_immune_monitor import UnifiedReflexionHealLedger
 from symbioteos.core.cognitive_light_cone import OperationalCognitiveLightCone
 from symbioteos.core.hostile_peer_review import HostilePeerReviewCouncil
@@ -249,6 +250,13 @@ def stream_post_generation_audits_and_homeostasis(
         })
         if morph_before.get("e_morph", 0.0) > 0.0 or homeostatic_healed:
             yield ("immune_homeostasis", getattr(engine, "last_homeostasis_audit", {}))
+
+    if turn_receipts_raw and is_non_casual:
+        try:
+            for _vis in compile_visuals_from_receipts(turn_receipts_raw, max_visuals=3):
+                yield ("adaptive_visual", _vis)
+        except Exception:
+            pass
 
     return {
         "claim_audit": claim_audit,

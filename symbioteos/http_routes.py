@@ -64,8 +64,23 @@ STATIC_MIME_MAP: dict[str, str] = {
     ".ico": "image/x-icon",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+    ".ttf": "font/ttf",
 }
 _SAFE_STATIC_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+_SAFE_VENDOR_REL_RE = re.compile(r"^[A-Za-z0-9._/-]{1,220}$")
+
+
+def _offline_vendor_roots() -> list[Path]:
+    roots: list[Path] = []
+    env_v = os.environ.get("SYMBIOTE_VENDOR_DIR", "").strip()
+    if env_v:
+        roots.append(Path(env_v))
+    local_app = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")) / "SymbioteOS" / "vendor"
+    roots.append(local_app)
+    roots.append(PORTAL_HTML_PATH.parent / "vendor")
+    return roots
 
 
 def _is_trusted_local_origin(host_hdr: str, origin_hdr: str, *, server_port: int | None = None) -> bool:
@@ -169,6 +184,44 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     return
                 self.send_response(204)
                 self.end_headers()
+                return
+            if path_only.startswith("/static/vendor/"):
+                rel_v = urllib.parse.unquote(path_only[len("/static/vendor/"):]).lstrip("/")
+                if (
+                    not _SAFE_VENDOR_REL_RE.fullmatch(rel_v)
+                    or ".." in rel_v
+                    or "\\" in rel_v
+                    or "//" in rel_v
+                ):
+                    self._send_json(403, {"ok": False, "error": "Forbidden vendor asset path"})
+                    return
+                target = None
+                for vroot in _offline_vendor_roots():
+                    if not vroot.is_dir():
+                        continue
+                    try:
+                        cand = safe_resolve_under(vroot.resolve(), rel_v)
+                        if cand.is_file():
+                            target = cand
+                            break
+                    except Exception:
+                        continue
+                if target is None:
+                    self.send_error(404)
+                    return
+                mime = STATIC_MIME_MAP.get(target.suffix.lower())
+                if not mime:
+                    self.send_error(404)
+                    return
+                raw_asset = target.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("Content-Length", str(len(raw_asset)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                self.wfile.write(raw_asset)
                 return
             if path_only.startswith("/static/"):
                 rel_name = urllib.parse.unquote(path_only[len("/static/"):])
@@ -726,7 +779,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path.startswith("/api/dna/") or self.path.split("?", 1)[0] in ("/api/cortex/holonomy_bundle", "/api/cortex/wilson_bundle"):
                 if handle_dna_get(self, engine, self.path):
                     return
-            if self.path.startswith("/api/agents") or self.path.split("?", 1)[0] == "/.well-known/agent-card.json":
+            if self.path.startswith("/api/agents") or self.path.startswith("/api/canvas") or self.path.split("?", 1)[0] == "/.well-known/agent-card.json":
                 if handle_agents_get(self, engine, self.path):
                     return
             if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):
@@ -959,7 +1012,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     return
                 if handle_dna_post(self, engine, self.path, dna_body):
                     return
-            if self.path.startswith("/api/agents/"):
+            if self.path.startswith("/api/agents/") or self.path.startswith("/api/canvas/"):
                 try:
                     ag_body = _read_json()
                 except Exception as exc:

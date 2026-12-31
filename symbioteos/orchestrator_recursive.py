@@ -14,6 +14,7 @@ import threading as _threading
 import time
 from typing import Any
 
+from symbioteos.core.adaptive_visual_compiler import compile_visuals_from_receipts
 from symbioteos.core.cognitive_immune_monitor import UnifiedReflexionHealLedger
 from symbioteos.core.log_odds_fusion import sanitize_history_for_context
 from symbioteos.core.morphogenetic_router import execute_with_frozen_organ_bypass
@@ -129,7 +130,8 @@ def stream_recursive_agent_turn(
                 f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
                 "Synthesize a clear, rigorous, well-structured answer grounded strictly in the verified receipts above. "
                 "Be thorough yet concise so every requested section and final Verdict Table completes cleanly without truncation. "
-                "Never invert a vendor claim's direction, never invent SHA prefixes, never use em-dashes or raw LaTeX delimiters."
+                "Never invert a vendor claim's direction, never invent SHA prefixes, never use em/en dashes; "
+                "use clean LaTeX ($...$ inline, $$...$$ display) for multi-term equations and fenced mermaid/chart/svg/html/csv blocks when visuals clarify."
             )
         else:
             usr_content = (
@@ -252,6 +254,12 @@ def stream_recursive_agent_turn(
     if result_holder.get("error"):
         yield ("token", {"text": f"Recursive orchestrator error: {result_holder['error']}"})
     elif res.get("status") == "COMPLETED":
+        try:
+            _rec_all = list(res.get("receipts") or []) + list(reflex_receipts_acc)
+            for _vis in compile_visuals_from_receipts(_rec_all, max_visuals=3):
+                yield ("adaptive_visual", _vis)
+        except Exception:
+            pass
         yield ("agent_trajectory_state", {
             "trace_id": res.get("trace_id", ""),
             "state": "COMPLETED",

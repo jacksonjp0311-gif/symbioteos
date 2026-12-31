@@ -298,7 +298,7 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "Law VI (H64 subset E8 Symmetry & Frontier Thermometer): All 64 rows of H64 split into 8-element blocks of even parity mapping basis outliers onto exact Type-2 E8 roots (alpha=1.0). "
             "Sorting global layers by uncompressed FP16 frontier excess energy phi_f(h) = LSE_f(h) - ln(n_front) separates anti-aligned negative-cone layers (phi_f < 0, Jensen witness) from aligned layers cleanly at phi_f = +1.0, "
             "yielding zero-flag auto-shield delta_b_auto(h) = -clamp(eta * [1.5 + sqrt(2 ln N_eff) * ReLU(1.8 - phi_f(h))], 0.0, 4.8) where eta = beta^2 * alpha - 1. "
-            "Law VII (3-Tier Fractal Memory L1 FP16[512] -> L2 phase_q2[8192] -> L3 phase_e8[deep]): On Gemma 4 26B-A4B (Radeon 8060S), achieves strict Pareto dominance over Stock FP16: "
+            "Law VII (3-Tier Fractal Memory L1 FP16[512] -> L2 phase_q2[8192] -> L3 phase_e8[deep], where phase_e8 wire rate = 9/8 = 1.125 bits/float: 8 bits per 8D E8 root index + 1 bit/float FP16 block scale): On Gemma 4 26B-A4B (Radeon 8060S), achieves strict Pareto dominance over Stock FP16: "
             "0.299 GiB (306.25 MiB) total 256K KV (17.70x total / 20.87x global), 16.083 GiB total VRAM (5.0 GiB saved), 38.26 t/s @ 16K (+15.0% faster than FP16), 32.01 t/s @ 32K (+3.1% faster), "
             "22/24 exact pass/fail map on blind CODE-EXEC-24 (20.0% faster), and 221.87 MiB 128K .phasepkt restored cold in 1.73s (954.1x faster than re-prefill). "
             "Z3 Dual-Needle Scalar Impossibility Theorem: For any alpha in (0, 1) and u = s*/sigma0^2 inside ((1 - sqrt(1 - alpha))/alpha, (1 + sqrt(1 - alpha))/alpha) (for E8: (0.639, 2.301)), "
@@ -347,6 +347,17 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "4. Behavioral Adversarial Eval Suite (behavioral_eval_suite.py): Grades 12 canonical adversarial traps (Turn #4 CODE-EXEC-24 sycophancy, X7-SSM, X8-Cauchy, PBFT N=15 f=5, Carnot 74%, Betz 64%, correlated K=4 rho=0.50, hollow Hodge IPR, RDKit simulator blindness, fabricated citations, casual speed, OEIS A004009 + YBCO) in both pure-CPU sim and live GPU modes."
         ),
     },
+    {
+        "path": "science_vault://27_v108_proof_carrying_adaptive_output_studio",
+        "text": (
+            "Authoritative Reference: SymbioteOS v108.0 Proof-Carrying Adaptive Output Studio (Paper LVIII): "
+            "Combines Claude Artifacts / Gemini Canvas / ChatGPT rich adaptive output UX with SymbioteOS's verified local CPU/Z3/SQLite core strictly offline (0.0 MB extra GPU VRAM, zero external runtime CDNs): "
+            "1. Native Offline KaTeX Math Typesetting: Streams clean inline ($...$) and display ($$...$$) LaTeX formulas offline via jailed /static/vendor/katex/ with currency ($100) protection, zero streaming flicker, and 1-click SymPy/Z3 formula verification (/api/canvas/verify_formula). "
+            "2. Symbiote Split-Pane Adaptive Canvas (adaptive_canvas.js): Renders 5 rich artifact types inline and in a resizable Split-Pane Canvas with Version History and Export (.svg, .png, .html, .csv): offline Mermaid diagrams (plus zero-dependency pure-SVG fallback), declarative interactive charts, sanitized SVG vectors, sortable/filterable CSV tables, and CSP-sandboxed live HTML/JS widgets (<iframe sandbox='allow-scripts'>) with 1-click runtime error auto-repair. "
+            "3. Proof-Carrying Receipt-to-Visual Compiler (adaptive_visual_compiler.py): Deterministically transforms EXACT_VERIFIED Organ 117/114/122/108/115/OrganDBHub receipts into SHA-256-stamped interactive charts and repurposing graphs (0 extra LLM tokens, 0% fabricated numbers). "
+            "4. SymPy Sign-Flip & Zero-Fault Substitution Auditor (novel_equation_auditor.py): Catches prose algebra inversions (such as claiming (1 - 1) = 1 or asserting a quantity increases with x when the formula contains (1 - x)) deterministically before sealing."
+        ),
+    },
 )
 
 
@@ -370,6 +381,8 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("gemma 4", 3.0), ("qwen4", 2.5), ("hodge", 2.5), ("ipr", 2.5), ("epicycle", 3.0),
         ("receipt", 2.0), ("code", 1.2), ("recall", 1.5), ("degrade", 1.2), ("eviction", 2.5),
         ("shannon", 2.0), ("wilson", 2.5), ("codata", 3.0), ("hedm", 3.0), ("hodgkin", 3.0),
+        ("katex", 3.5), ("mermaid", 3.5), ("adaptive canvas", 3.5), ("proof-carrying", 3.0),
+        ("verify_formula", 3.5), ("adaptive_canvas", 3.5), ("sign-flip", 3.0),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

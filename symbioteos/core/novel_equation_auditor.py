@@ -606,12 +606,130 @@ def _audit_symbol_domain_bleed(prompt_text: str, prose_text: str) -> list[dict[s
     return findings
 
 
+def _audit_zero_fault_substitution_and_monotonicity(prose_text: str) -> list[dict[str, Any]]:
+    """
+    v108.0 SymPy-assisted sign-flip, zero-fault limit substitution, and monotonicity
+    auditor (0.0 MB GPU VRAM). Catches two subtle prose/math bugs in newly proposed
+    dimensionless indices:
+      1. ZERO_FAULT_SUBSTITUTION_ERROR: e.g., stating `epsilon_thermal = 1` (or `-> 1`)
+         and then claiming `(1 - epsilon_thermal) = 1` (exact value is `0`).
+      2. MONOTONICITY_SIGN_FLIP: defining `Y = ... * (1 - X)` (strictly decreasing in
+         positive factor `X`, verified symbolically via SymPy derivative `dY/dX < 0`)
+         while prose claims `Y increases with X` (or vice versa).
+    """
+    findings: list[dict[str, Any]] = []
+    txt = str(prose_text or "")
+    if not txt.strip():
+        return findings
+
+    # 1. Explicit substitution check for `(1 - var) = claimed` after `var = val` or `var -> val`
+    assign_re = re.compile(
+        r"\b([A-Za-z][A-Za-z0-9_\\^{}]{0,28})\s*(?:=|->|\u2192|\\to|\\rightarrow)\s*(-?\d+(?:\.\d+)?)\b"
+    )
+    seen_sub: set[str] = set()
+    for m_as in assign_re.finditer(txt):
+        raw_var = m_as.group(1).strip()
+        if raw_var.lower() in ("if", "as", "at", "in", "to", "or", "is", "by", "of", "for", "and", "the"):
+            continue
+        try:
+            v0 = float(m_as.group(2))
+        except Exception:
+            continue
+        window = txt[m_as.end(): min(len(txt), m_as.end() + 180)]
+        esc_var = re.escape(raw_var)
+        m_sub = re.search(
+            rf"\(\s*1\s*[-−]\s*{esc_var}\s*\)\s*(?:=|->|\u2192|\\to|\\approx)\s*(-?\d+(?:\.\d+)?)",
+            window,
+        )
+        if m_sub:
+            try:
+                claimed = float(m_sub.group(1))
+            except Exception:
+                continue
+            exact_val = 1.0 - v0
+            if abs(exact_val - claimed) > 1e-6:
+                sig = f"{raw_var}|{v0}|{claimed}"
+                if sig not in seen_sub:
+                    seen_sub.add(sig)
+                    findings.append({
+                        "kind": "ZERO_FAULT_SUBSTITUTION_ERROR",
+                        "formula": f"{raw_var}={v0:g} => (1 - {raw_var}) = {claimed:g}",
+                        "detail": (
+                            f"Exact substitution error: when `{raw_var} = {v0:g}`, "
+                            f"`(1 - {raw_var}) = {exact_val:g}`, NOT `{claimed:g}`. "
+                            f"Fix the limit substitution (e.g., use `1 - (1 - {raw_var})` or evaluate at `{raw_var} = 0`)."
+                        ),
+                    })
+
+    # 2. Symbolic monotonicity sign-flip check on `(1 - X)` multiplicative factors
+    try:
+        import sympy as sp
+        _has_sp = True
+    except Exception:
+        _has_sp = False
+
+    # Look for explicit `(1 - X)` factors in equations (not in denominator `/ (1 - X)`)
+    fac_re = re.compile(
+        r"(?<!/)\s*\(\s*1\s*[-−]\s*([A-Za-z][A-Za-z0-9_]{0,20})\s*\)"
+    )
+    seen_mono: set[str] = set()
+    low_txt = txt.lower()
+    for m_fac in fac_re.finditer(txt):
+        # Skip if immediately preceded by '/' with whitespace
+        pre_slice = txt[max(0, m_fac.start() - 6): m_fac.start()].strip()
+        if pre_slice.endswith("/"):
+            continue
+        x_name = m_fac.group(1).strip()
+        x_low = x_name.lower()
+        if len(x_low) < 2 and x_low not in ("f", "e", "p", "q", "x", "r"):
+            continue
+        if x_low in seen_mono:
+            continue
+        # Confirm derivative of (1 - x) wrt x is strictly negative via SymPy when available
+        deriv_sign = -1
+        if _has_sp:
+            try:
+                xs = sp.Symbol(x_name, real=True, positive=True)
+                dval = sp.diff(1 - xs, xs)
+                deriv_sign = -1 if float(dval) < 0 else 1
+            except Exception:
+                deriv_sign = -1
+        if deriv_sign >= 0:
+            continue
+        # Check if prose near the equation falsely states the index increases with x_name
+        ctx_start = max(0, m_fac.start() - 120)
+        ctx_end = min(len(txt), m_fac.end() + 420)
+        ctx_low = low_txt[ctx_start:ctx_end]
+        esc_x = re.escape(x_low)
+        # Match phrases like "increases with FPR", "grows with FPR", "strictly increasing in FPR",
+        # "higher FPR increases the index", avoiding negated contexts like "does not increase"
+        bad_inc = re.search(
+            rf"(?<!not\s)(?<!never\s)\b(?:increases|grows|rises|strictly\s+increasing)\s+(?:with|in|as)\s+(?:higher\s+)?`?{esc_x}`?\b"
+            rf"|\bhigher\s+`?{esc_x}`?\s+(?:increases|raises|grows)\s+(?:the\s+)?(?:index|score|stability|value)\b",
+            ctx_low,
+        )
+        if bad_inc:
+            seen_mono.add(x_low)
+            findings.append({
+                "kind": "MONOTONICITY_SIGN_FLIP",
+                "formula": f"(1 - {x_name}) vs '{bad_inc.group(0)[:60]}'",
+                "detail": (
+                    f"Symbolic monotonicity sign flip (SymPy d/d{x_name} (1 - {x_name}) = -1 < 0): "
+                    f"a positive multiplicative factor `(1 - {x_name})` makes the index DECREASE as `{x_name}` increases, "
+                    f"contradicting prose claiming '{bad_inc.group(0).strip()}'. "
+                    f"Align either the formula sign or the monotonicity statement."
+                ),
+            })
+
+    return findings
+
+
 def audit_novel_equations_and_conjectures(
     prompt_text: str,
     prose_text: str,
 ) -> dict[str, Any]:
     """
-    Run all 7 deterministic pure-CPU closed-loop self-audit checks on novel
+    Run all 8 deterministic pure-CPU closed-loop self-audit checks on novel
     equations and conjectures invented in draft prose (`0.0 MB` GPU VRAM).
     """
     t0 = time.perf_counter()
@@ -621,12 +739,13 @@ def audit_novel_equations_and_conjectures(
     findings.extend(_audit_tail_bounds_and_limits(prose_text))
     findings.extend(_audit_congruence_divisibility_claims(prose_text))
     findings.extend(_audit_symbol_domain_bleed(prompt_text, prose_text))
+    findings.extend(_audit_zero_fault_substitution_and_monotonicity(prose_text))
 
     note = ""
     if findings:
         bullets = "\n".join(f"- [{f['kind']}]: {f['detail']}" for f in findings[:6])
         note = (
-            f"\n\n**[v101.0 Novel-Equation & Counterexample Self-Auditor]** Caught {len(findings)} self-consistency "
+            f"\n\n**[v108.0 Novel-Equation & Counterexample Self-Auditor]** Caught {len(findings)} self-consistency "
             f"issue(s) in newly proposed math:\n{bullets}"
         )
 

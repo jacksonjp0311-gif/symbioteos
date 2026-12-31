@@ -310,49 +310,9 @@ function animateAuras(ts) {
 /* ---------- Helpers ---------- */
 function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/`/g, '&#96;'); }
 function cleanLatex(s) {
-  let out = String(s || '');
-  const tidy = (inner) => inner
-    .replace(/\\boxed\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, '$1')
-    .replace(/\\text\{([^}]*)\}/g, '$1')
-    .replace(/\\mathrm\{([^}]*)\}/g, '$1')
-    .replace(/\\frac\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, '($1)/($2)')
-    .replace(/\\cdot/g, '·')
-    .replace(/\\times/g, '×')
-    .replace(/\\approx/g, '≈')
-    .replace(/\\equiv/g, '≡')
-    .replace(/\\leq?|\\le\b/g, '≤')
-    .replace(/\\geq?|\\ge\b/g, '≥')
-    .replace(/\\neq\b/g, '≠')
-    .replace(/\\infty\b/g, '∞')
-    .replace(/\\sum\b/g, '∑')
-    .replace(/\\prod\b/g, '∏')
-    .replace(/\\rightarrow|\\to\b/g, '→')
-    .replace(/\\lceil\b/g, '⌈')
-    .replace(/\\rceil\b/g, '⌉')
-    .replace(/\\lfloor\b/g, '⌊')
-    .replace(/\\rfloor\b/g, '⌋')
-    .replace(/\\alpha\b/g, 'α')
-    .replace(/\\beta\b/g, 'β')
-    .replace(/\\gamma\b/g, 'γ')
-    .replace(/\\delta\b/g, 'δ')
-    .replace(/\\Delta\b/g, 'Δ')
-    .replace(/\\epsilon|\\varepsilon\b/g, 'ε')
-    .replace(/\\lambda\b/g, 'λ')
-    .replace(/\\sigma\b/g, 'σ')
-    .replace(/\\Sigma\b/g, 'Σ')
-    .replace(/\\rho\b/g, 'ρ')
-    .replace(/\\pi\b/g, 'π')
-    .replace(/\\left|\\right/g, '')
-    .replace(/\\log\b/g, 'log')
-    .replace(/\\ln\b/g, 'ln')
-    .replace(/\s+/g, ' ')
-    .trim();
-  out = out.replace(/\$\$\s*([\s\S]*?)\s*\$\$/g, (_, inner) => '\n`' + tidy(inner) + '`\n');
-  out = out.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_, inner) => '\n`' + tidy(inner) + '`\n');
-  out = out.replace(/\\\(\s*(.*?)\s*\\\)/g, (_, inner) => '`' + tidy(inner) + '`');
-  // Inline $...$ math (never matches currency like $14,750 or $0.16)
-  out = out.replace(/\$(?!\s*\d[\d,.]*(?:\s|$|[^\\^_=*+\-/]))([^\n$]{2,120}?)\$/g, (_, inner) => '`' + tidy(inner) + '`');
-  return out;
+  // Preserved as a plain-text fallback helper for clipboard/receipt text;
+  // renderMarkdown() renders true offline KaTeX directly via SymbioteCanvas.
+  return String(s || '');
 }
 function copyText(text, btn) {
   navigator.clipboard.writeText(text).then(() => {
@@ -366,7 +326,8 @@ function copyCodeFromBtn(btn) {
   if (pre) copyText(pre.textContent || '', btn);
 }
 
-/* ---------- XSS-Safe Expressive Glow Typography + Full Markdown Renderer (v28.0) ---------- */
+/* ---------- XSS-Safe Expressive Glow Typography + Full Markdown + Offline KaTeX + Adaptive Artifacts (v108.0) ---------- */
+const ADAPTIVE_FENCE_LANGS = new Set(['mermaid', 'chart', 'plot', 'symchart', 'svg', 'html', 'widget', 'csv']);
 function stripGlowShortcodes(s) {
   return String(s || '')
     .replace(/\[glow:(?:insight|exact|caution|resonance)\]([\s\S]*?)\[\/glow\]/gi, '$1')
@@ -384,18 +345,83 @@ function applyExpressiveGlows(escapedStr) {
     .replace(/\[glow(?::[a-z]*)?$/i, '')
     .replace(/\[\/glow$/i, '');
 }
+function _looksLikeInlineMath(inner) {
+  const s = String(inner || '').trim();
+  if (!s || s.length > 220) return false;
+  if (/^\d[\d,.]*(?:\s*(?:k|m|b|t|%|\/[a-z]+))?$/i.test(s)) return false;
+  if (!s.includes('\\') && /\b(?:and|or|to|for|with|from|the|that|this|is|are|was|were)\b/i.test(s)) return false;
+  return /[A-Za-z\\^_=+\-<>|()[\]{}]/.test(s);
+}
 function renderMarkdown(md) {
   const blocks = [];
+  const pushBlock = (htmlFrag) => {
+    blocks.push(htmlFrag);
+    return `\n@@CODEBLOCK_${blocks.length - 1}@@\n`;
+  };
   const makeCodeHtml = (lang, code) => `<div class="code-wrap"><div class="code-head"><span>${escHtml((lang || 'code').trim())}</span><button class="code-copy" onclick="copyCodeFromBtn(this)">Copy</button></div><pre><code>${escHtml(code.trimEnd())}</code></pre></div>`;
-  let text = cleanLatex(md).replace(/```([a-zA-Z0-9_+-]*)\r?\n([\s\S]*?)```/g, (_, lang, code) => { blocks.push(makeCodeHtml(lang, code)); return `\n@@CODEBLOCK_${blocks.length - 1}@@\n`; });
-  text = text.replace(/```([a-zA-Z0-9_+-]*)\r?\n([\s\S]*)$/, (_, lang, code) => { blocks.push(makeCodeHtml(lang, code)); return `\n@@CODEBLOCK_${blocks.length - 1}@@\n`; });
+  const makeDisplayEq = (tex) => {
+    if (window.SymbioteCanvas && typeof window.SymbioteCanvas.buildDisplayEquationHtml === 'function') {
+      return window.SymbioteCanvas.buildDisplayEquationHtml(tex);
+    }
+    return `<div class="code-wrap"><pre><code>${escHtml(tex.trim())}</code></pre></div>`;
+  };
+  const makeInlineEq = (tex) => {
+    if (window.SymbioteCanvas && typeof window.SymbioteCanvas.buildInlineEquationHtml === 'function') {
+      return window.SymbioteCanvas.buildInlineEquationHtml(tex);
+    }
+    return `<code>${escHtml(tex.trim())}</code>`;
+  };
+
+  // 1. Extract closed fenced code & adaptive artifact blocks BEFORE math parsing
+  let text = String(md || '').replace(/```([a-zA-Z0-9_+-]*)[ \t]*\r?\n([\s\S]*?)```/g, (_, lang, code) => {
+    const l = String(lang || '').trim().toLowerCase();
+    if (ADAPTIVE_FENCE_LANGS.has(l) && window.SymbioteCanvas && typeof window.SymbioteCanvas.buildArtifactSlotHtml === 'function') {
+      return pushBlock(window.SymbioteCanvas.buildArtifactSlotHtml(l, code.trimEnd()));
+    }
+    return pushBlock(makeCodeHtml(lang, code));
+  });
+  // 2. Handle trailing unclosed fence during live streaming
+  text = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\r?\n([\s\S]*)$/, (_, lang, code) => {
+    const l = String(lang || '').trim().toLowerCase();
+    if (ADAPTIVE_FENCE_LANGS.has(l)) {
+      return pushBlock(`<div class="sym-pending-artifact"><span class="sym-pending-dot"></span><span>Compiling live ${escHtml(l)} artifact...</span></div>`);
+    }
+    return pushBlock(makeCodeHtml(lang, code));
+  });
+  // 3. Extract display math blocks ($$...$$ and \[...\]) into KaTeX proof-carrying cards
+  text = text.replace(/\$\$\s*([\s\S]*?)\s*\$\$/g, (_, inner) => pushBlock(makeDisplayEq(inner)));
+  text = text.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_, inner) => pushBlock(makeDisplayEq(inner)));
+
   const lines = text.split(/\r?\n/);
   let html = '', inUl = false, inOl = false, inTable = false, tableRows = [];
   const closeLists = () => { if (inUl) { html += '</ul>'; inUl = false; } if (inOl) { html += '</ol>'; inOl = false; } };
-  const inline = (s) => applyExpressiveGlows(escHtml(s))
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^\w*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\w)/g, '$1<em>$2</em>');
+  const inline = (s) => {
+    const inCodes = [];
+    const inMaths = [];
+    let work = String(s || '');
+    // Protect inline code spans first so `$HOME` or `a$b` inside backticks is never parsed as math
+    work = work.replace(/`([^`]+)`/g, (_, c) => {
+      inCodes.push(`<code>${escHtml(c)}</code>`);
+      return `@@INCODE_${inCodes.length - 1}@@`;
+    });
+    // Protect \( ... \) inline LaTeX
+    work = work.replace(/\\\(\s*([^\n]+?)\s*\\\)/g, (_, inner) => {
+      inMaths.push(makeInlineEq(inner));
+      return `@@INMATH_${inMaths.length - 1}@@`;
+    });
+    // Protect currency-safe $ ... $ inline LaTeX
+    work = work.replace(/(^|[^\\])\$(?!\s)([^\n$]{1,220}?)(?<!\s)\$/g, (full, pre, inner) => {
+      if (!_looksLikeInlineMath(inner)) return full;
+      inMaths.push(makeInlineEq(inner));
+      return `${pre}@@INMATH_${inMaths.length - 1}@@`;
+    });
+    let out = applyExpressiveGlows(escHtml(work))
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^\w*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\w)/g, '$1<em>$2</em>');
+    out = out.replace(/@@INMATH_(\d+)@@/g, (_, idx) => inMaths[parseInt(idx, 10)] || '');
+    out = out.replace(/@@INCODE_(\d+)@@/g, (_, idx) => inCodes[parseInt(idx, 10)] || '');
+    return out;
+  };
   const flushTable = () => {
     if (!inTable || !tableRows.length) { inTable = false; tableRows = []; return; }
     const rows = tableRows.filter((r) => !/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(r));
@@ -430,23 +456,34 @@ function renderMarkdown(md) {
   return html || '<p></p>';
 }
 
-/* ---------- v98.0 Alienware Reality-Manifest Incremental Stream Reconciler (Zero Table Strobe, Zero Reset) ---------- */
+/* ---------- v108.0 Alienware Reality-Manifest Incremental Stream Reconciler (Zero Table/Math Strobe) ---------- */
 function sanitizeStreamingTailMarkdown(md, finalPass) {
   if (finalPass || !md) return md;
   let s = String(md);
+  // 0. Hold back an unclosed trailing $$ or \[ display math block outside code fences so KaTeX manifests ONCE cleanly
+  const fenceCount = (s.match(/```/g) || []).length;
+  if (fenceCount % 2 === 0) {
+    const ddMatches = s.match(/\$\$/g) || [];
+    if (ddMatches.length % 2 === 1) {
+      const lastDd = s.lastIndexOf('$$');
+      if (lastDd >= 0) s = s.slice(0, lastDd);
+    }
+    const openBr = s.lastIndexOf('\\[');
+    const closeBr = s.lastIndexOf('\\]');
+    if (openBr >= 0 && openBr > closeBr) {
+      s = s.slice(0, openBr);
+    }
+  }
   // 1. Always hold back an incomplete live pipe-table line UNTIL '\n' closes the entire row!
-  //    (Eliminates the per-cell '|' strobe glitch where partial rows appeared & vanished 10x per row.)
   const lastNl = s.lastIndexOf('\n');
   const tailLine = lastNl >= 0 ? s.slice(lastNl + 1) : s;
   const trimmedTail = tailLine.trim();
   if (trimmedTail.startsWith('|')) {
     s = lastNl >= 0 ? s.slice(0, lastNl) : '';
   } else if (/^#{1,3}$/.test(trimmedTail) || /^[-*]{1,2}$/.test(trimmedTail)) {
-    // Avoid flashing bare "#", "-", or partial "---" right before text completes
     s = lastNl >= 0 ? s.slice(0, lastNl) : '';
   }
-  // 2. Also hold back a lone trailing table header row before its '|---|' separator closes with '\n',
-  //    so every table manifests cleanly ONCE as a locked column grid rather than snapping <p> <-> <table>!
+  // 2. Also hold back a lone trailing table header row before its '|---|' separator closes with '\n'
   const lines = s.split('\n');
   while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
   if (lines.length > 0) {
@@ -459,8 +496,8 @@ function sanitizeStreamingTailMarkdown(md, finalPass) {
       s = lines.join('\n');
     }
   }
-  // Hide dangling unclosed bold/code markers at the live frontier so styling never snaps back and forth
-  s = s.replace(/\*{1,2}$/, '').replace(/`{1,2}$/, '');
+  // Hide dangling unclosed bold/code/math markers at the live frontier
+  s = s.replace(/\*{1,2}$/, '').replace(/`{1,2}$/, '').replace(/\\$/, '');
   return s;
 }
 
@@ -494,7 +531,6 @@ function _reconcileTableNode(existingTable, incomingTable) {
 
 function reconcileStreamingBody(bodyEl, renderedHtml, finalPass) {
   if (!bodyEl) return;
-  // Clear transient pre-stream thinking spinner cleanly once real prose arrives
   const firstChild = bodyEl.firstElementChild;
   if (firstChild && firstChild.classList.contains('thinking')) {
     firstChild.remove();
@@ -506,14 +542,13 @@ function reconcileStreamingBody(bodyEl, renderedHtml, finalPass) {
 
   for (let i = 0; i < incomingNodes.length; i++) {
     const inc = incomingNodes[i];
-    const key = inc.tagName + '|' + inc.innerHTML;
+    const key = inc.tagName + '|' + (inc.dataset.artB64 || '') + '|' + (inc.dataset.latexB64 || '') + '|' + inc.innerHTML;
     const cur = bodyEl.children[i];
     if (!cur) {
       inc.dataset.blkKey = key;
       if (!finalPass) inc.classList.add(inc.tagName === 'TABLE' ? 'sym-table-manifest' : 'alien-ink-enter');
       bodyEl.appendChild(inc);
     } else if (cur.dataset.blkKey === key) {
-      // Completed block unchanged: do NOT touch DOM node at all (zero flicker, preserves selection)
       continue;
     } else if (cur.tagName === inc.tagName) {
       if (cur.tagName === 'UL' || cur.tagName === 'OL') {
@@ -533,13 +568,15 @@ function reconcileStreamingBody(bodyEl, renderedHtml, finalPass) {
   while (bodyEl.children.length > incomingNodes.length) {
     bodyEl.lastElementChild.remove();
   }
-  // Highlight ONLY the active trailing frontier block while streaming (no typewriter caret!)
   const kids = bodyEl.children;
   for (let k = 0; k < kids.length; k++) {
     const shouldGlow = !finalPass && (k === kids.length - 1);
     if (kids[k].classList.contains('alien-active-block') !== shouldGlow) {
       kids[k].classList.toggle('alien-active-block', shouldGlow);
     }
+  }
+  if (window.SymbioteCanvas && typeof window.SymbioteCanvas.hydrateMessageArtifacts === 'function') {
+    window.SymbioteCanvas.hydrateMessageArtifacts(bodyEl);
   }
 }
 
@@ -548,6 +585,7 @@ function splitCompletedMarkdownBlocks(mdText) {
   const s = String(mdText || '');
   if (s.length < 700) return { frozenCut: 0 };
   let inFence = false;
+  let inMath = false;
   let lastSafeCut = 0;
   let idx = 0;
   const lines = s.split('\n');
@@ -555,9 +593,9 @@ function splitCompletedMarkdownBlocks(mdText) {
     const ln = lines[i];
     const trimmed = ln.trim();
     if (trimmed.startsWith('```')) inFence = !inFence;
+    if (!inFence && trimmed === '$$') inMath = !inMath;
     idx += ln.length + 1;
-    // Freeze ONLY at blank-line boundaries outside code fences and outside pipe tables
-    if (!inFence && trimmed === '' && i > 0) {
+    if (!inFence && !inMath && trimmed === '' && i > 0) {
       const prevTrim = lines[i - 1].trim();
       const nextTrim = (i + 1 < lines.length) ? lines[i + 1].trim() : '';
       const touchingTable = prevTrim.startsWith('|') || nextTrim.startsWith('|');
@@ -599,6 +637,9 @@ function reconcileStreamingBodyIncremental(bodyEl, safeMd, finalPass) {
     tpl.innerHTML = renderMarkdown(newChunk);
     while (tpl.content.firstChild) {
       frozenWrap.appendChild(tpl.content.firstChild);
+    }
+    if (window.SymbioteCanvas && typeof window.SymbioteCanvas.hydrateMessageArtifacts === 'function') {
+      window.SymbioteCanvas.hydrateMessageArtifacts(frozenWrap);
     }
     bodyEl._frozenLen = frozenCut;
   }
@@ -1119,7 +1160,13 @@ async function loadSavedSession(id) {
   history.forEach((m) => {
     const div = document.createElement('div');
     if (m.role === 'user') { div.className = 'msg user'; div.innerHTML = `<div class="bubble">${escHtml(m.content)}</div>`; }
-    else { div.className = 'msg assistant'; div.innerHTML = `<div class="msg-body">${renderMarkdown(m.content)}</div>`; }
+    else {
+      div.className = 'msg assistant';
+      div.innerHTML = `<div class="msg-body">${renderMarkdown(m.content)}</div>`;
+      if (window.SymbioteCanvas && typeof window.SymbioteCanvas.hydrateMessageArtifacts === 'function') {
+        window.SymbioteCanvas.hydrateMessageArtifacts(div.querySelector('.msg-body'));
+      }
+    }
     chatCol.appendChild(div);
   });
   if (d.slot_restore && d.slot_restore.ok && microStatus) {
@@ -3018,6 +3065,11 @@ async function sendMessage() {
             visualSlot.appendChild(pCard);
             scrollToBottom(false);
           }
+        } else if (ev === 'adaptive_visual') {
+          if (window.SymbioteCanvas && typeof window.SymbioteCanvas.handleAdaptiveVisualEvent === 'function' && payload) {
+            window.SymbioteCanvas.handleAdaptiveVisualEvent(visualSlot, payload);
+            scrollToBottom(false);
+          }
         } else if (ev === 'claim_audit') {
           ensureCogBuffer(false);
           if (cogSpine) {
@@ -3423,6 +3475,9 @@ async function launchMission() {
               `</div>` +
             `</div>`;
           finalBox.innerHTML = `<div class="msg assistant state-GREEN"><div class="msg-body">${renderMarkdown(p.final_answer || '')}</div></div>`;
+          if (window.SymbioteCanvas && typeof window.SymbioteCanvas.hydrateMessageArtifacts === 'function') {
+            window.SymbioteCanvas.hydrateMessageArtifacts(finalBox.querySelector('.msg-body'));
+          }
           stEl.textContent = `Mission sealed in ${(p.total_ms / 1000).toFixed(1)}s | Merkle valid=${p.dag_valid}`;
           doneFlag = true;
           fetchStatus();

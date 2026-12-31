@@ -1,0 +1,69 @@
+{
+  "schema": "symbioteos.paper58.v108.receipt.v1",
+  "paper": "Paper LVIII",
+  "version": "108.0.0",
+  "title": "Proof-Carrying Adaptive Output Studio: Offline KaTeX Math, Split-Pane Canvas, Zero-Token Receipt Visuals & SymPy Sign-Flip Auditing",
+  "timestamp_utc": "2026-12-31T16:55:22Z",
+  "passed": 6,
+  "total": 6,
+  "all_pass": true,
+  "gpu_vram_mb": 0.0,
+  "elapsed_ms": 428.24,
+  "checks": {
+    "offline_katex_mermaid_vendors": {
+      "pass": true,
+      "katex_bytes": 276574,
+      "mermaid_bytes": 2571900,
+      "file_count": 23,
+      "zero_external_cdn": true
+    },
+    "safe_formula_verifier_and_rce_block": {
+      "pass": true,
+      "identity_verdict": "EXACT_ALGEBRAIC_IDENTITY",
+      "identity_sha16": "c69616d76fe1d6e7",
+      "carnot_val": 0.68421053,
+      "rce_verdict": "BLOCKED_FORBIDDEN_TOKEN"
+    },
+    "proof_carrying_visual_materialization": {
+      "pass": true,
+      "visuals_compiled": 5,
+      "kinds": [
+        "chart",
+        "chart",
+        "chart",
+        "chart",
+        "mermaid"
+      ],
+      "visual_shas": [
+        "2dfa3755622dad24",
+        "849c3f32a5ce70ed",
+        "e14b05002363a597",
+        "6f5df81ecf4c760a",
+        "69772fda44e015a1"
+      ]
+    },
+    "sympy_sign_flip_and_zero_fault_auditor": {
+      "pass": true,
+      "caught_kinds": [
+        "MONOTONICITY_SIGN_FLIP",
+        "ZERO_FAULT_SUBSTITUTION_ERROR"
+      ],
+      "clean_ok": true
+    },
+    "hard_budgets_and_vault_packs": {
+      "pass": true,
+      "server_py_lines": 788,
+      "index_html_lines": 985,
+      "core_static_system_prompt_tokens": 786,
+      "science_vault_packs": 27
+    },
+    "canvas_sandbox_and_xss_hygiene": {
+      "pass": true,
+      "adaptive_canvas_js_bytes": 56452,
+      "iframe_sandbox_enforced": true,
+      "auto_repair_bridge": true
+    }
+  },
+  "receipt_sha256": "e703a07ba7662bed42eb87273880fd7e4ffc4c2270cba699ef53d35ba61e5134",
+  "receipt_sha16": "e703a07ba7662bed"
+}

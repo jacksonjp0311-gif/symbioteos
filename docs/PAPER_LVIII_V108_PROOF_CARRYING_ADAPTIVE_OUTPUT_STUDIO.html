@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paper LVIII: Proof-Carrying Adaptive Output Studio (SymbioteOS v108.0)</title>
+  <style>
+    :root { --bg: #050810; --card: #0b1222; --border: rgba(56,189,248,0.28); --cyan: #00f5c4; --sky: #38bdf8; --text: #e2e8f0; --muted: #94a3b8; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, Segoe UI, Inter, sans-serif; line-height: 1.62; padding: 32px 20px; }
+    main { max-width: 900px; margin: 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 32px 36px; box-shadow: 0 24px 70px rgba(0,0,0,0.55); }
+    h1, h2, h3 { color: #f8fafc; letter-spacing: -0.02em; }
+    h1 { margin-top: 0; font-size: 26px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    h2 { font-size: 19px; color: var(--sky); margin-top: 28px; }
+    .meta { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--cyan); background: rgba(0,245,196,0.08); border: 1px solid rgba(0,245,196,0.3); padding: 10px 14px; border-radius: 10px; margin-bottom: 20px; }
+    code { font-family: ui-monospace, Consolas, monospace; background: rgba(15,23,42,0.9); color: #bae6fd; padding: 1px 5px; border-radius: 5px; font-size: 0.92em; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(148,163,184,0.18); }
+    th { color: var(--sky); font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: rgba(15,23,42,0.8); }
+    .badge { display: inline-block; font-family: ui-monospace, Consolas, monospace; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(0,245,196,0.14); color: var(--cyan); border: 1px solid rgba(0,245,196,0.45); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Paper LVIII: Proof-Carrying Adaptive Output Studio (SymbioteOS v108.0)</h1>
+  <div class="meta">
+    Author: James Jackson | Hardware: ROG Flow Z13 (Ryzen AI MAX+ 395, Radeon 8060S 64 GB VRAM Exclusive GPU, XDNA 2 NPU)<br/>
+    Pilot Receipt: <code>receipts/paper58_v108_adaptive_output_studio_receipt.json</code> | SHA-16: <code>e703a07ba7662bed</code> | 6/6 PASS | 428.24 ms | 0.0 MB Extra GPU VRAM
+  </div>
+
+  <h2>Abstract</h2>
+  <p>Frontier cloud assistants render polished equations, diagrams, and interactive widgets, but leave an epistemic gap between presentation and truth: visuals generated purely by an LLM can silently plot fabricated numbers or hide algebraic sign errors. SymbioteOS v108.0 introduces the <strong>Proof-Carrying Adaptive Output Studio</strong>, uniting offline KaTeX <code>0.16.21</code> mathematical typography, offline Mermaid <code>11.4.1</code> diagrams, a resizable Split-Pane Adaptive Canvas, zero-token SHA-256 Receipt-to-Visual materialization from verified CPU/Z3 organs, 1-click SymPy formula verification, and a SymPy-assisted zero-fault substitution and monotonicity sign-flip auditor at <code>0.0 MB</code> extra GPU VRAM.</p>
+
+  <h2>1. Four Core Pillars</h2>
+  <ul>
+    <li><strong>Pillar 1 (Streaming-Safe Offline KaTeX &amp; 1-Click Formula Verification):</strong> Local vendor jail at <code>/static/vendor/</code> serving <code>23</code> SHA-256-indexed MIT assets outside Git, currency-safe inline/display LaTeX parsing, streaming tail holdback for zero flicker, and RCE-hardened SymPy verification via <code>POST /api/canvas/verify_formula</code>.</li>
+    <li><strong>Pillar 2 (Symbiote Split-Pane Adaptive Canvas):</strong> Renders <code>mermaid</code>, declarative interactive <code>chart</code>/<code>plot</code>/<code>symchart</code> (bar, grouped bar, line, scatter, radar, pareto with Log/Lin toggle and ceiling lines), DOM-sanitized <code>svg</code>, sortable/filterable <code>csv</code> and Markdown tables, and CSP-sandboxed live <code>html</code>/<code>widget</code> iframes with a 1-click runtime error Auto-Repair loop.</li>
+    <li><strong>Pillar 3 (Proof-Carrying Receipt-to-Visual Materialization):</strong> Automatically compiles <code>EXACT_VERIFIED</code> Organ 114, 122, 108, 117, 115, and OrganDBHub receipts into <code>adaptive_visual</code> SSE cards stamped with <code>VERIFIED RECEIPT VISUAL</code> and receipt SHA-16 at zero extra LLM tokens.</li>
+    <li><strong>Pillar 4 (SymPy Sign-Flip &amp; Zero-Fault Substitution Auditor):</strong> Extends <code>novel_equation_auditor.py</code> to catch explicit boundary substitution bugs (e.g., claiming <code>(1 - 1) = 1</code>) and derivative monotonicity flips (claiming an index increases with <code>FPR</code> when multiplied by <code>(1 - FPR)</code>), alongside Organ 108 <code>hodge</code>/<code>ipr</code> Hop-0 routing and Science Vault Pack #27.</li>
+  </ul>
+
+  <h2>2. Deterministic Verification Receipt</h2>
+  <table>
+    <thead><tr><th>Gate</th><th>Status</th><th>Verified Measurement</th></tr></thead>
+    <tbody>
+      <tr><td>Pilot Sealer</td><td><span class="badge">PASS 6/6</span></td><td><code>SHA-16: e703a07ba7662bed</code> (<code>428.24 ms</code>, <code>0.0 MB</code> VRAM)</td></tr>
+      <tr><td>Offline Vendors</td><td><span class="badge">PASS</span></td><td><code>23</code> files (KaTeX <code>276,574</code> B, Mermaid <code>2,571,900</code> B, zero external CDN)</td></tr>
+      <tr><td>Formula Verifier &amp; RCE Guard</td><td><span class="badge">PASS</span></td><td><code>EXACT_ALGEBRAIC_IDENTITY</code> (<code>c69616d76fe1d6e7</code>), Carnot <code>0.68421053</code>, RCE blocked</td></tr>
+      <tr><td>Proof-Carrying Visual Compiler</td><td><span class="badge">PASS</span></td><td><code>5/5</code> organ receipts compiled and SHA-16 sealed (<code>0</code> extra tokens)</td></tr>
+      <tr><td>Sign-Flip &amp; Zero-Fault Auditor</td><td><span class="badge">PASS</span></td><td>Detects <code>ZERO_FAULT_SUBSTITUTION_ERROR</code> &amp; <code>MONOTONICITY_SIGN_FLIP</code></td></tr>
+      <tr><td>Hard Architecture Budgets</td><td><span class="badge">PASS</span></td><td><code>server.py = 788 &lt; 800</code>, <code>index.html = 985 &lt; 1000</code>, static prompt <code>786 &lt;= 800</code> tok, <code>27</code> Vault packs</td></tr>
+    </tbody>
+  </table>
+
+  <h2>3. Epistemic Scope</h2>
+  <p>Deterministic CPU verification proves local asset integrity, safe SymPy algebraic evaluation, receipt-locked visual fidelity, iframe CSP isolation, and prose sign-flip detection. Custom LLM-authored visual blocks without a verified organ receipt remain illustrative outputs distinct from <code>VERIFIED RECEIPT VISUAL</code> proof cards.</p>
+</main>
+</body>
+</html>

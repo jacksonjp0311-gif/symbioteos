@@ -344,7 +344,7 @@ def build_turn_prompt_parts(
         parts.append(
             f"[VERIFIED COPROCESSOR RECEIPT ({organ_res.get('organ', 'UnknownOrgan')} | {organ_res.get('verifier_status', 'EXEC_FAIL')})]: "
             f"{str(organ_res.get('summary') or organ_res.get('exact_value') or '')}{hop0_council_block}{hop0_reflex_block}{dedup_note}{pending_hop0}{bb0_line}\n"
-            "Present ALL exact verified receipts above clearly and concisely without raw LaTeX and without printing bracketed receipt headers; "
+            "Present ALL exact verified receipts above clearly and concisely using clean LaTeX ($...$ inline, $$...$$ display) for multi-term formulas and adaptive fenced visuals (mermaid/chart/svg/html/csv) when helpful, without printing bracketed receipt headers; "
             "lead directly in your FIRST sentence with the exact verified benchmark verdict and numbers from the receipts above, "
             "NEVER agree with a user premise that contradicts a verified receipt, and do NOT re-call organs that already returned exact verified results above."
         )

@@ -275,7 +275,7 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ106_GenomicsRNALab", 0, "pure_cpu")
     if sum(1 for k in ("gillespie", "fano factor", "turing morphogenesis", "gray-scott", "quasispecies", "error threshold", "moran fixation", "price equation", "kleiber") if k in low) >= 2:
         _add(tier0, "Organ107_LivingOrganismLab", 0, "pure_cpu")
-    if sum(1 for k in ("blahut-arimoto", "channel capacity", "bimatrix", "shapley value", "simplicial hodge", "hodge decomposition", "cohomological", "hollow cycle", "inverse participation", "h^1") if k in low) >= 2:
+    if sum(1 for k in ("blahut-arimoto", "channel capacity", "bimatrix", "shapley value", "simplicial hodge", "hodge decomposition", "hodge h^1", "hodge", "cohomological", "hollow cycle", "inverse participation", "ipr", "h^1") if k in low) >= 2:
         _add(tier0, "Organ108_InfoGameTopologyLab", 0, "pure_cpu")
 
     if sum(1 for k in ("lqr", "riccati", "kalman", "denavit-hartenberg", "rankine-hugoniot", "tsiolkovsky", "hohmann", "yoshikawa") if k in low) >= 2:

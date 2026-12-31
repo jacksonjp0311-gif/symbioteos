@@ -402,8 +402,19 @@ class Organ119NumberTheoryDiophantineLab:
         if any(k in low for k in ("counterexample", "divisibility", "2n+3", "4k+5")):
             tasks.append({"action": "counterexample_hunter"})
         if any(k in low for k in ("pell", "continued fraction", "legendre", "jacobi", "quadratic reciprocity")):
-            m_d = re.search(r"\bd\s*=\s*(\d+)", low)
-            tasks.append({"action": "quadratic_reciprocity_and_pell", "d_pell": int(m_d.group(1)) if m_d else 61})
+            d_val = 61
+            m_eq = re.search(r"x\^?2\s*(?:-|−)\s*(\d+)\s*\*?\s*y\^?2", low)
+            if m_eq:
+                cand = int(m_eq.group(1))
+                if cand >= 2 and math.isqrt(cand) ** 2 != cand:
+                    d_val = cand
+            else:
+                m_d = re.search(r"pell[^\n]{0,45}\bd\s*=\s*(\d+)(?!\.)", low)
+                if m_d:
+                    cand = int(m_d.group(1))
+                    if cand >= 2 and math.isqrt(cand) ** 2 != cand:
+                        d_val = cand
+            tasks.append({"action": "quadratic_reciprocity_and_pell", "d_pell": d_val})
         if any(k in low for k in ("collatz", "3n+1", "3n + 1", "parity vector", "stopping time")):
             m_n = re.search(r"\bn\s*=\s*(\d+)", low)
             tasks.append({"action": "collatz_parity_audit", "n_start": int(m_n.group(1)) if m_n else 27})
@@ -480,7 +491,7 @@ class Organ119NumberTheoryDiophantineLab:
                     f"mod840={data['mod840_covered_count']}/840(Mordell6={data['mod840_uncovered']},sq={data['mordell_6_squares_match']}) | "
                     f"first_{data['primes_tested']}_primes_1mod840 all_exact={data['all_primes_solved_exact']} "
                     f"T2_all={data['type2_present_all_tested']} f_range=[{data['min_f_p']},{data['max_f_p']}] "
-                    f"mean_f/log3={data['mean_f_p_over_log3']} | [{rows_preview}"
+                    f"mean(f(p)/ln(p)^3)={data['mean_f_p_over_log3']} | [{rows_preview}"
                     + (f", {more_preview}" if more_preview else "")
                     + "]"
                 )

@@ -588,9 +588,9 @@ class ProseClaimVerifier:
         for m in _DIV_DECIMAL_RE.finditer(txt):
             if len(checked) >= max_claims:
                 break
-            # Skip sub-slices of chained expressions like "4 * 1.241 / 1.7320508 = 2.866"
-            prev_ch = txt[max(0, m.start() - 6) : m.start()].rstrip()
-            if prev_ch.endswith(("*", "\u00d7", "\u00b7", "+", "-", "/", "^")):
+            # Skip sub-slices of chained expressions like "4 * 1.241 / 1.7320508 = 2.866" or "0.05 x 1/5 = 0.01"
+            prev_ch = txt[max(0, m.start() - 8) : m.start()].rstrip()
+            if prev_ch.endswith(("*", "\u00d7", "\u00b7", "+", "-", "/", "^")) or re.search(r"(?:^|[\s0-9)])[xX]$", prev_ch):
                 continue
             try:
                 num = float(m.group(1).replace(",", ""))

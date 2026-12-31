@@ -314,3 +314,36 @@ def test_v101_zero_ai_dashes():
         assert chr(0x2013) not in txt, f"En dash found in {p}"
         assert ("&" + "mdash;") not in txt, f"HTML em dash entity found in {p}"
         assert ("&" + "ndash;") not in txt, f"HTML en dash entity found in {p}"
+
+
+def test_v101_1_nl_multi_domain_parsing_and_ascii_x_division_guard():
+    from symbioteos.core.recursive_agent_engine import run_hostile_critic_gate
+
+    # 1. ASCII 'x' chained multiplication before fraction must NOT trigger false DIVISION_CONSISTENCY
+    draft = (
+        "BH thresholds at alpha = 0.05 (m = 5):\n"
+        "- Rank 1: 0.05 x 1/5 = 0.01 (0.001 < 0.01: YES)\n"
+        "- Rank 2: 0.05 x 2/5 = 0.02 (0.01 < 0.02: YES)\n"
+        "- Rank 3: 0.05 x 3/5 = 0.03 (0.04 > 0.03: NO)\n"
+    )
+    audit = run_hostile_critic_gate(prompt_text="Check BH FDR", draft_text=draft, receipts=[])
+    assert audit["ok"] is True
+    assert audit["findings_count"] == 0
+
+    # 2. Organ 119 NL parser must extract Pell D=61 from x^2 - 61*y^2 = 1 even with Cohen's d = 0.5 in prompt
+    multi_prompt = (
+        "Verify Erdos-Straus mod 840 and solve Pell's equation x^2 - 61*y^2 = 1 exactly. "
+        "Also test 5 hypotheses with p-values [0.001, 0.01, 0.04, 0.20, 0.80] (BH FDR at alpha = 0.05) "
+        "and compute sample size for Cohen's d = 0.5 at 80% power."
+    )
+    o119 = Organ119NumberTheoryDiophantineLab()
+    r119 = o119.execute(multi_prompt)
+    assert r119["ok"] is True
+    assert "Pell(D=61) x=1766319049 y=226153980 verified=True" in r119["exact_value"]
+    assert "mean(f(p)/ln(p)^3)=" in r119["exact_value"]
+
+    # 3. Organ 121 NL parser must extract exact prompt p-values [0.001, 0.01, 0.04, 0.20, 0.80]
+    o121 = Organ121CausalExperimentStatsEngine()
+    r121 = o121.execute(multi_prompt)
+    assert r121["ok"] is True
+    assert "q=[0.005, 0.025, 0.066667, 0.25, 0.8]" in r121["exact_value"]

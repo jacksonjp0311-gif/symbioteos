@@ -243,9 +243,36 @@ class Organ121CausalExperimentStatsEngine:
         if any(k in low for k in ("mcnemar", "paired permutation", "bootstrap ci", "discordant")):
             m_b = re.search(r"\bb\s*=\s*(\d+)", low)
             m_c = re.search(r"\bc\s*=\s*(\d+)", low)
-            tasks.append({"action": "paired_hypothesis_audit", "b_win_new": int(m_b.group(1)) if m_b else 18, "c_win_base": int(m_c.group(1)) if m_c else 0})
+            if not (m_b and m_c):
+                m_w = re.search(r"(\d+)\s+(?:paired\s+)?wins[^\n]{0,50}\bvs\.?\s*(\d+)\s+(?:paired\s+)?(?:wins|losses)", low)
+                b_val = int(m_w.group(1)) if m_w else (int(m_b.group(1)) if m_b else 18)
+                c_val = int(m_w.group(2)) if m_w else (int(m_c.group(1)) if m_c else 0)
+            else:
+                b_val = int(m_b.group(1))
+                c_val = int(m_c.group(1))
+            tasks.append({"action": "paired_hypothesis_audit", "b_win_new": b_val, "c_win_base": c_val})
         if any(k in low for k in ("benjamini", "fdr", "holm", "bonferroni", "multiple testing")):
-            tasks.append({"action": "multiple_testing_fdr"})
+            fdr_task: dict[str, Any] = {"action": "multiple_testing_fdr"}
+            m_pv = re.search(r"p[-_ ]?values?\s*(?:=|:|of)?\s*\[([0-9.,\s]+)\]", low)
+            if not m_pv:
+                m_pv = re.search(r"\[(\s*0?\.\d+(?:\s*,\s*0?\.\d+){1,24}\s*)\]", low)
+            if m_pv:
+                try:
+                    pvals = [float(x) for x in re.findall(r"\d*\.\d+|\d+", m_pv.group(1))]
+                    pvals = [v for v in pvals if 0.0 < v <= 1.0]
+                    if len(pvals) >= 2:
+                        fdr_task["p_values"] = pvals
+                except Exception:
+                    pass
+            m_a = re.search(r"alpha\s*=\s*(0?\.\d+)", low)
+            if m_a:
+                try:
+                    av = float(m_a.group(1))
+                    if 0.0 < av < 1.0:
+                        fdr_task["alpha"] = av
+                except Exception:
+                    pass
+            tasks.append(fdr_task)
         if any(k in low for k in ("statistical power", "sample size", "cohen", "mde", "power analysis")):
             m_d = re.search(r"\bd\s*=\s*(\d+(?:\.\d+)?)", low)
             tasks.append({"action": "power_sample_size", "effect_d": float(m_d.group(1)) if m_d else 0.5})

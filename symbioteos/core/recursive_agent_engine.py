@@ -871,20 +871,46 @@ class Organ118RecursiveAgentOrchestrator:
                     )
                     if db_enrichment.get("joins"):
                         self.db_enrichments_total += 1
-                        db_sha = hashlib.sha256(json.dumps(db_enrichment["joins"], sort_keys=True, default=str).encode("utf-8")).hexdigest()
+                        joins = db_enrichment["joins"]
+                        parts_txt: list[str] = []
+                        if "math_oeis_mathlib" in joins:
+                            mo = joins["math_oeis_mathlib"]
+                            oeis_m = mo.get("oeis_matches") or []
+                            if oeis_m:
+                                o0 = oeis_m[0]
+                                parts_txt.append(f"OEIS={o0['a_id']} ({o0['name']}; formula: {o0.get('formula', '')})")
+                        if "bio_to_chem" in joins:
+                            bc = joins["bio_to_chem"]
+                            pa = (bc.get("protein_anchors") or [{}])[0]
+                            ligs = [f"{l.get('name')}({l.get('ligand_id')})" for l in (bc.get("linked_ligands") or [])[:6]]
+                            repurp = bc.get("cross_target_repurposing_accessions") or []
+                            parts_txt.append(
+                                f"Bio->Chem: {pa.get('accession','')} {pa.get('gene_symbol','')} ({pa.get('protein_name','')}; PDB={','.join(pa.get('pdb_ids') or [])}; active_site={pa.get('active_site_residues','')}) | "
+                                f"RDKit_ligands=[{', '.join(ligs)}] | cross_target_repurposing_accessions={repurp}"
+                            )
+                        if "materials_thermo" in joins:
+                            mt = joins["materials_thermo"]
+                            mats = mt.get("materials") or []
+                            outs = mt.get("empirical_outliers") or []
+                            if mats:
+                                m0 = mats[0]
+                                out_note = outs[0].get("outlier_reason", "") if outs else "benchmark_within_range"
+                                parts_txt.append(f"Materials(NIST/SuperCon): {m0['name']} ({m0['material_id']}) Tc={m0['tc_k']}K Hc2={m0['hc2_tesla']}T -> {out_note}")
+                        compact_summary = " ; ".join(parts_txt) if parts_txt else json.dumps(joins, default=str)[:900]
+                        db_sha = hashlib.sha256(json.dumps(joins, sort_keys=True, default=str).encode("utf-8")).hexdigest()
                         receipts.append({
                             "ok": True,
                             "organ": "OrganDBHub_LocalScienceIndex",
                             "verifier_status": "EXACT_VERIFIED",
-                            "exact_value": f"LocalDB cross_join={list(db_enrichment['joins'].keys())} ({db_enrichment.get('elapsed_ms', 0)} ms)",
-                            "summary": f"OrganDBHub local zero-VRAM cross-join: {json.dumps(db_enrichment['joins'], default=str)[:460]}",
+                            "exact_value": compact_summary[:320],
+                            "summary": f"OrganDBHub local zero-VRAM cross-join ({db_enrichment.get('elapsed_ms', 0)} ms, [LOCAL_DB_SCREEN]): {compact_summary}",
                             "proof_sha256": db_sha,
                             "proof_sha16": db_sha[:16],
                             "gpu_vram_mb": 0.0,
                         })
                         _emit("agent_db_enrichment", {
                             "trace_id": tid,
-                            "joins": list(db_enrichment["joins"].keys()),
+                            "joins": list(joins.keys()),
                             "elapsed_ms": db_enrichment.get("elapsed_ms", 0.0),
                         })
             except Exception:

@@ -2711,24 +2711,27 @@ async function sendMessage() {
         } else if (
           ev === 'agent_focus' || ev === 'agent_plan' || ev === 'agent_step' ||
           ev === 'agent_span' || ev === 'agent_artifact' || ev === 'agent_backtrack' ||
-          ev === 'agent_approval_required' || ev === 'agent_trajectory_state'
+          ev === 'agent_approval_required' || ev === 'agent_trajectory_state' ||
+          ev === 'agent_db_enrichment' || ev === 'agent_x_ledger_prune'
         ) {
           aMsg._recTrajActive = true;
           if (window.SymbioteAgents && typeof window.SymbioteAgents.handleChatStreamEvent === 'function') {
-            window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot);
+            try { window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot); } catch (_) {}
           }
           if (ev === 'agent_focus') {
-            setFluidHud('AGENT', `[D${payload.depth || 0}] ${payload.agent || 'Agent'}: ${String(payload.focus || '').slice(0, 44)}`);
-            setThinkingPlaceholder(String(payload.focus || 'Running recursive agents...'));
+            const hudTxt = payload.buffering
+              ? String(payload.focus || 'D2 Repair').slice(0, 44)
+              : `[D${payload.depth || 0}] ${payload.agent || 'Agent'}: ${String(payload.focus || '').slice(0, 38)}`;
+            setFluidHud(payload.buffering ? 'REPAIR' : 'AGENT', hudTxt, payload.tok_s ? { tokS: Number(payload.tok_s) } : {});
+            if (!fullReply) setThinkingPlaceholder(String(payload.focus || 'Running recursive agents...'));
           } else if (ev === 'agent_approval_required') {
             setFluidHud('APPROVE', `Plan Artifact awaiting approval (${payload.run_id || ''})`);
           } else if (ev === 'agent_backtrack') {
             setFluidHud('BACKTRACK', `D${payload.depth || 2} counterfactual retry (${payload.organ || 'Critic'})`);
           }
-          scrollToBottom(false);
         } else if (ev === 'draft_replace') {
           if (window.SymbioteAgents && typeof window.SymbioteAgents.handleChatStreamEvent === 'function') {
-            window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot);
+            try { window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot); } catch (_) {}
           }
           if (payload && typeof payload.text === 'string' && payload.text.trim()) {
             fullReply = payload.text;
@@ -2846,12 +2849,12 @@ async function sendMessage() {
             cogSpine.appendChild(bnNode);
           }
         } else if (ev === 'bionet_reflex') {
-          if (typeof window.triggerBioNetReflex === 'function') window.triggerBioNetReflex(payload);
+          if (!aMsg._recTrajActive && typeof window.triggerBioNetReflex === 'function') window.triggerBioNetReflex(payload);
           if (window.SymbioteSciDash && typeof window.SymbioteSciDash.onBioNetReflex === 'function') {
             window.SymbioteSciDash.onBioNetReflex(payload);
           }
           if (aMsg._recTrajActive && window.SymbioteAgents && typeof window.SymbioteAgents.handleChatStreamEvent === 'function') {
-            window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot);
+            try { window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot); } catch (_) {}
           } else {
             ensureCogBuffer(false);
             if (cogSpine) {
@@ -2894,19 +2897,21 @@ async function sendMessage() {
           setThinkingPlaceholder(`Verifying deterministic receipt (${payload.organ})...`);
         } else if (ev === 'organ_result') {
           if (aMsg._recTrajActive && window.SymbioteAgents && typeof window.SymbioteAgents.handleChatStreamEvent === 'function') {
-            window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot);
+            try { window.SymbioteAgents.handleChatStreamEvent(ev, payload, agentSlot); } catch (_) {}
           } else {
             ensureCogBuffer(false);
           }
           setCogPhase('organ');
-          setAlienwarePhase(inferOrganPhase(payload.organ), { organ: payload.organ, status: payload.verifier_status, energy: 0.92 });
-          if (typeof scheduleSyncAllTabs === 'function') scheduleSyncAllTabs(payload); else syncAllTabs(payload);
-          const tetherCol = String(payload.organ || '').startsWith('Pegasus_') ? '#38bdf8' : (payload.verifier_status === 'EXACT_VERIFIED' ? '#00ff9d' : '#fbbf24');
-          if (window.OrganismEventBus) {
-            window.OrganismEventBus.emit('bio:tether', { targetEl: cogBox || aMsg, organ: payload.organ, status: payload.verifier_status, color: tetherCol });
-          } else {
-            if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse(payload.organ, payload.verifier_status);
-            if (typeof spawnOrganTether === 'function') spawnOrganTether(cogBox || aMsg, tetherCol, payload.organ);
+          if (!aMsg._recTrajActive) {
+            setAlienwarePhase(inferOrganPhase(payload.organ), { organ: payload.organ, status: payload.verifier_status, energy: 0.92 });
+            if (typeof scheduleSyncAllTabs === 'function') scheduleSyncAllTabs(payload); else syncAllTabs(payload);
+            const tetherCol = String(payload.organ || '').startsWith('Pegasus_') ? '#38bdf8' : (payload.verifier_status === 'EXACT_VERIFIED' ? '#00ff9d' : '#fbbf24');
+            if (window.OrganismEventBus) {
+              window.OrganismEventBus.emit('bio:tether', { targetEl: cogBox || aMsg, organ: payload.organ, status: payload.verifier_status, color: tetherCol });
+            } else {
+              if (typeof triggerOrganSynapse === 'function') triggerOrganSynapse(payload.organ, payload.verifier_status);
+              if (typeof spawnOrganTether === 'function') spawnOrganTether(cogBox || aMsg, tetherCol, payload.organ);
+            }
           }
           if (payload.verifier_status === 'EXACT_VERIFIED') {
             turnReceipts.push(`${payload.organ}=${String(payload.exact_value || '').slice(0, 80)}`);
@@ -3124,6 +3129,9 @@ async function sendMessage() {
           isPrefilling = false;
           if (typeof emitBioSpark === 'function') emitBioSpark('token');
           foldCogBuffer();
+          if (streamTokCount === 0 && aMsg._recTrajActive && window.SymbioteAgents && typeof window.SymbioteAgents.onAnswerStreamStart === 'function') {
+            try { window.SymbioteAgents.onAnswerStreamStart(agentSlot); } catch (_) {}
+          }
           streamTokCount += 1;
           const nowMs = performance.now();
           if (!streamFirstTokMs) streamFirstTokMs = nowMs;

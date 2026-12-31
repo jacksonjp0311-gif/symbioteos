@@ -100,6 +100,15 @@ class ChatOrchestratorMixin:
             yield ("done", {"latency_ms": round((time.perf_counter() - t0) * 1000.0, 1), "tok_s": 0.0, "turn_history": self.turn_history[-40:]})
             return
 
+        # v105.0 Auto-attach OrganDBHub & AbductionFalsificationEngine on first recursive turn (0.0 MB VRAM)
+        if getattr(orch, "db_hub", None) is None or getattr(orch, "abduction_engine", None) is None:
+            try:
+                from symbioteos.recursive_agent_routes import _get_abduction_engine, _get_db_hub
+                _get_db_hub(self)
+                _get_abduction_engine(self)
+            except Exception:
+                pass
+
         # If resuming an approved pending run, retrieve its original goal cleanly
         eff_goal = str(goal or "").strip()
         if approved_run_id:
@@ -204,7 +213,7 @@ class ChatOrchestratorMixin:
             try:
                 for kind, piece in self.qwen4.stream_chat(
                     call_msgs,
-                    max_tokens=7168,
+                    max_tokens=4096 if is_buffered_repair else 7168,
                     temperature=0.22 if iter_i > 1 else 0.35,
                     enable_thinking=False,
                     reasoning_budget=0,
@@ -215,13 +224,17 @@ class ChatOrchestratorMixin:
                         parts_out.append(clean_p)
                         streamed_chunks["n"] += 1
                         if is_buffered_repair:
-                            if len(parts_out) % 45 == 0:
+                            if len(parts_out) % 35 == 0:
+                                dt_s = max(0.1, time.perf_counter() - t_s0)
+                                tps_r = round(len(parts_out) / dt_s, 1)
                                 ev_q.put(("agent_focus", {
                                     "trace_id": getattr(orch, "last_trace_id", ""),
-                                    "focus": f"Buffering D2 verified repair ({len(parts_out)} tok staged)...",
+                                    "focus": f"D2 Repair · {len(parts_out)} tok · {tps_r} t/s · {dt_s:.0f}s",
                                     "agent": "RecursiveSolverAgent",
                                     "depth": min(3, iter_i),
                                     "buffering": True,
+                                    "tokens_staged": len(parts_out),
+                                    "tok_s": tps_r,
                                 }))
                         else:
                             streamed_chunks["has_streamed"] = True

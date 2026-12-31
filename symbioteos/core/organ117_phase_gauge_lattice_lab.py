@@ -1485,8 +1485,10 @@ class Organ117PhaseGaugeLatticeLab:
                     n_eff=int(req.get("n_eff", 16384)),
                 )
                 exact_val = (
-                    f"CrossFrontierGain(sigma0={data['sigma0']},s*={data['s_star_nats']},s*_cross={data['s_star_cross_nats']}nats) "
-                    f"var_pen={data['variance_matched_penalty_nats']} vs mean_pen={data['mean_matched_penalty_nats']} -> {data['recommended_regime']}"
+                    f"CrossFrontierGain(sigma0={data['sigma0']},s*={data['s_star_nats']},s*_cross={data['s_star_cross_nats']}nats): "
+                    f"var_penalty={data['variance_matched_penalty_nats']}nats vs mean_penalty={data['mean_matched_penalty_nats']}nats -> "
+                    f"WINNER_FOR_s*={data['s_star_nats']}={data['recommended_regime']} "
+                    f"(rule: s*>{data['s_star_cross_nats']} => mean_matched_plus_delta_b wins [smaller penalty]; s*<{data['s_star_cross_nats']} => variance_matched_cooling wins)"
                 )
                 cy = str(data.get("reflex_cytokine") or "CROSS_FRONTIER_GAIN_CROSSOVER")
             elif act in ("gl_diag_jitter_audit", "gl_diag"):
@@ -1498,7 +1500,7 @@ class Organ117PhaseGaugeLatticeLab:
                 exact_val = (
                     f"GLDiagJitter(rho0={data['rho_0_raw_skew']},j={data['jitter_sigma']},c={data['carrier_c']}) "
                     f"alpha={data['alpha_post_gl_diag']} skew={data['post_fold_block_skew_x']}x "
-                    f"carrier_cut={data['carrier_centering_noise_cut_x']}x ({data['verdict']})"
+                    f"carrier_noise_suppression={data['carrier_centering_noise_cut_x']}x_less_noise ({data['verdict']})"
                 )
                 cy = ""
             else:

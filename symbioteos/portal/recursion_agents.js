@@ -17,7 +17,11 @@
       .replace(/"/g, '&quot;');
   }
 
-  function emitBio(ev, payload) {
+  let _lastBioEmitMs = 0;
+  function emitBio(ev, payload, { force = false } = {}) {
+    const now = performance.now();
+    if (!force && (now - _lastBioEmitMs) < 220) return;
+    _lastBioEmitMs = now;
     if (window.OrganismEventBus && typeof window.OrganismEventBus.emit === 'function') {
       try { window.OrganismEventBus.emit(ev, payload); } catch (_) {}
     }
@@ -28,14 +32,25 @@
     let rec = state.activeCardBySlot.get(slotEl);
     if (rec && rec.root && rec.root.isConnected) return rec;
     const root = document.createElement('div');
-    root.className = 'rec-plan-card rec-traj-shell';
+    root.className = 'rec-plan-card rec-traj-shell collapsed';
     root.innerHTML =
-      '<div class="rec-plan-head" data-r="head" title="Click to expand or collapse trajectory">' +
-        '<div class="rec-plan-title-wrap"><span class="rec-plan-orb" data-r="orb"></span><span class="rec-plan-title" data-r="title">Adaptive Thinking Trajectory</span></div>' +
-        '<div style="display:flex;align-items:center;gap:5px"><span class="rec-depth-pill" data-r="meta">D0</span><span class="rec-traj-chev" data-r="chev">&#9652;</span></div>' +
+      '<div class="rec-plan-head" data-r="head" title="Click to toggle Alienware Neural Telemetry Deck">' +
+        '<div class="rec-plan-title-wrap">' +
+          '<span class="rec-plan-orb" data-r="orb"></span>' +
+          '<span class="rec-aw-kicker" data-r="kicker">AGENT</span>' +
+          '<span class="rec-plan-title" data-r="title">Neural Trajectory · Initializing...</span>' +
+        '</div>' +
+        '<div class="rec-head-right">' +
+          '<div class="rec-aw-gauge" data-r="gauge" title="PLN · VRF · SLV · CRT · SEL">' +
+            '<span class="rec-aw-seg in_progress"></span><span class="rec-aw-seg"></span><span class="rec-aw-seg"></span><span class="rec-aw-seg"></span><span class="rec-aw-seg"></span>' +
+          '</div>' +
+          '<span class="rec-depth-pill" data-r="meta">D0</span>' +
+          '<span class="rec-traj-chev" data-r="chev">&#9662;</span>' +
+        '</div>' +
       '</div>' +
+      '<div class="rec-aw-plasma-track active" data-r="plasma"><div class="rec-aw-plasma-beam"></div></div>' +
       '<div class="rec-traj-body" data-r="body">' +
-        '<div class="rec-focus-line" data-r="focus">Decomposing task...</div>' +
+        '<div class="rec-focus-line" data-r="focus">Decomposing task constraints...</div>' +
         '<div class="rec-evidence-strip" data-r="evidence" style="display:none"></div>' +
         '<div class="rec-steps-list" data-r="steps"></div>' +
         '<div data-r="backtracks"></div>' +
@@ -49,7 +64,10 @@
       head: root.querySelector('[data-r="head"]'),
       chev: root.querySelector('[data-r="chev"]'),
       orb: root.querySelector('[data-r="orb"]'),
+      kicker: root.querySelector('[data-r="kicker"]'),
       title: root.querySelector('[data-r="title"]'),
+      gaugeEl: root.querySelector('[data-r="gauge"]'),
+      plasmaEl: root.querySelector('[data-r="plasma"]'),
       meta: root.querySelector('[data-r="meta"]'),
       focus: root.querySelector('[data-r="focus"]'),
       evidenceEl: root.querySelector('[data-r="evidence"]'),
@@ -64,35 +82,90 @@
       seenOrgans: new Set(),
       z3Proofs: [],
       seenZ3: new Set(),
+      dbChips: [],
+      xChips: [],
+      latestSteps: [],
       maxDepth: 0,
       backtracks: 0,
       shaHeals: 0,
       userToggled: false,
       startedMs: performance.now(),
       walkthroughId: '',
+      completed: false,
+      rafId: 0,
+      dirtySteps: false,
+      dirtyEvidence: false,
+      dirtyArtifacts: false,
     };
     if (rec.head) {
       rec.head.onclick = () => {
         rec.userToggled = true;
         const isCol = rec.root.classList.toggle('collapsed');
         if (rec.chev) rec.chev.innerHTML = isCol ? '&#9662;' : '&#9652;';
+        if (!isCol) flushCardNow(rec);
       };
     }
     state.activeCardBySlot.set(slotEl, rec);
     return rec;
   }
 
+  function setAlienState(rec, cls) {
+    if (!rec || !rec.root) return;
+    rec.root.classList.remove('state-proving', 'state-repair', 'state-approval', 'state-sealed');
+    if (cls) rec.root.classList.add(cls);
+  }
+
+  function updateRailSummary(rec, liveLabel) {
+    if (!rec || rec.completed) return;
+    const parts = [];
+    if (liveLabel) parts.push(liveLabel);
+    if (rec.organs.length) parts.push(`${rec.organs.length} organ${rec.organs.length > 1 ? 's' : ''}`);
+    if (rec.z3Proofs.length) parts.push(`${rec.z3Proofs.length} Z3 PROVEN`);
+    if (rec.dbChips.length) parts.push('DB Hub');
+    if (rec.xChips.length) parts.push('X-Pruned');
+    if (parts.length) rec.title.textContent = parts.join(' · ');
+  }
+
+  function flushCardNow(rec) {
+    if (!rec) return;
+    rec.rafId = 0;
+    if (rec.dirtySteps) {
+      rec.dirtySteps = false;
+      renderSteps(rec, rec.latestSteps);
+    }
+    if (rec.dirtyEvidence) {
+      rec.dirtyEvidence = false;
+      renderEvidenceStrip(rec);
+    }
+    if (rec.dirtyArtifacts) {
+      rec.dirtyArtifacts = false;
+      renderArtifactsBar(rec);
+    }
+  }
+
+  function schedulePaint(rec) {
+    if (!rec || rec.rafId) return;
+    rec.rafId = requestAnimationFrame(() => flushCardNow(rec));
+  }
+
   function setCollapsed(rec, collapsed, { force = false } = {}) {
     if (!rec || (!force && rec.userToggled)) return;
     rec.root.classList.toggle('collapsed', Boolean(collapsed));
     if (rec.chev) rec.chev.innerHTML = collapsed ? '&#9662;' : '&#9652;';
+    if (!collapsed) schedulePaint(rec);
   }
 
   function renderEvidenceStrip(rec) {
     if (!rec || !rec.evidenceEl) return;
     const pills = [];
+    for (const d of rec.dbChips) {
+      pills.push(`<span class="rec-ev-pill db">${esc(d)}</span>`);
+    }
+    for (const x of rec.xChips) {
+      pills.push(`<span class="rec-ev-pill xprune">${esc(x)}</span>`);
+    }
     for (const o of rec.organs) {
-      pills.push(`<span class="rec-ev-pill" title="${esc(o.preview || '')}">${esc(o.short)} · OK</span>`);
+      pills.push(`<span class="rec-ev-pill" title="${esc(o.preview || '')}">${esc(o.short)}</span>`);
     }
     for (const z of rec.z3Proofs) {
       pills.push(`<span class="rec-ev-pill z3" title="${esc(z.detail || '')}">Z3 ${esc(z.cytokine)}${z.sha ? ' · ' + esc(z.sha.slice(0, 8)) : ''}</span>`);
@@ -107,19 +180,20 @@
 
   function renderSteps(rec, steps) {
     if (!rec || !Array.isArray(steps)) return;
-    const iconFor = (st) => {
-      if (st === 'done' || st === 'verified') return '[OK]';
-      if (st === 'in_progress') return '[..]';
-      if (st === 'backtracked') return '[BT]';
-      return '[ ]';
-    };
+    if (rec.gaugeEl && steps.length) {
+      rec.gaugeEl.innerHTML = steps.slice(0, 5).map((st) => {
+        const sCls = esc(st.status || 'pending');
+        return `<span class="rec-aw-seg ${sCls}" title="${esc(st.agent || '')}: ${esc(st.title || '')}"></span>`;
+      }).join('');
+    }
+    if (rec.root.classList.contains('collapsed')) return;
     rec.stepsEl.innerHTML = steps.map((st) => {
       const sCls = esc(st.status || 'pending');
       const dNum = Number(st.depth || 0);
       return (
         `<div class="rec-step-row ${sCls}">` +
           `<div class="rec-step-left">` +
-            `<span class="rec-step-icon">${iconFor(st.status)}</span>` +
+            `<span class="rec-step-dot"></span>` +
             `<span class="rec-step-txt">${esc(st.title || st.id)}</span>` +
           `</div>` +
           `<div class="rec-step-badges">` +
@@ -189,17 +263,33 @@
     if (ev === 'agent_focus') {
       const d = Number(payload.depth || 0);
       rec.maxDepth = Math.max(rec.maxDepth, d);
-      rec.focus.textContent = `[D${d} · ${payload.agent || 'Agent'}] ${payload.focus || ''}`;
+      const focTxt = String(payload.focus || '');
+      rec.focus.textContent = `[D${d} · ${payload.agent || 'Agent'}] ${focTxt}`;
       rec.meta.textContent = `D0..D${rec.maxDepth}${rec.backtracks ? ` · ${rec.backtracks} BT` : ''}`;
+      if (payload.buffering) {
+        setAlienState(rec, 'state-repair');
+        if (rec.kicker) rec.kicker.textContent = 'D2 REPAIR';
+        if (rec.plasmaEl) rec.plasmaEl.classList.add('active');
+        rec.title.textContent = focTxt;
+      } else {
+        updateRailSummary(rec, focTxt.slice(0, 42));
+      }
       emitBio('bio:agent_span', { depth: d, agent: payload.agent || 'Agent', status: 'in_progress' });
     } else if (ev === 'agent_plan') {
       const plan = payload.plan || {};
-      rec.title.textContent = `Recursive ADK/A2A Plan (${(plan.steps || []).length} Steps · Max D${plan.max_depth ?? 3})`;
-      renderSteps(rec, plan.steps || []);
-      renderArtifactsBar(rec);
-      emitBio('bio:agent_plan', { steps: (plan.steps || []).length, maxDepth: Number(plan.max_depth || 3) });
+      rec.latestSteps = Array.isArray(plan.steps) ? plan.steps : [];
+      if (rec.kicker) rec.kicker.textContent = 'NEURAL';
+      updateRailSummary(rec, `Plan (${rec.latestSteps.length} stages)`);
+      rec.dirtySteps = true;
+      rec.dirtyArtifacts = true;
+      schedulePaint(rec);
+      emitBio('bio:agent_plan', { steps: rec.latestSteps.length, maxDepth: Number(plan.max_depth || 3) }, { force: true });
     } else if (ev === 'agent_step') {
-      if (Array.isArray(payload.steps)) renderSteps(rec, payload.steps);
+      if (Array.isArray(payload.steps)) {
+        rec.latestSteps = payload.steps;
+        rec.dirtySteps = true;
+        schedulePaint(rec);
+      }
       const d = Number(payload.depth || 0);
       rec.maxDepth = Math.max(rec.maxDepth, d);
       rec.meta.textContent = `D0..D${rec.maxDepth}${rec.backtracks ? ` · ${rec.backtracks} BT` : ''}`;
@@ -208,7 +298,8 @@
       const d = Number(payload.depth || 0);
       rec.maxDepth = Math.max(rec.maxDepth, d);
       rec.meta.textContent = `D0..D${rec.maxDepth}${rec.backtracks ? ` · ${rec.backtracks} BT` : ''}`;
-      renderArtifactsBar(rec);
+      rec.dirtyArtifacts = true;
+      schedulePaint(rec);
     } else if (ev === 'agent_artifact') {
       const aid = String(payload.artifact_id || '');
       if (aid && !rec.seenArtIds.has(aid)) {
@@ -217,7 +308,8 @@
         if (String(payload.kind || '').toLowerCase() === 'walkthrough') {
           rec.walkthroughId = aid;
         }
-        renderArtifactsBar(rec);
+        rec.dirtyArtifacts = true;
+        schedulePaint(rec);
         emitBio('bio:artifact_seal', { kind: payload.kind || 'artifact', sha16: payload.sha16 || '' });
       }
     } else if (ev === 'organ_result') {
@@ -227,9 +319,11 @@
       const key = `${org}:${ex.slice(0, 32)}`;
       if (!rec.seenOrgans.has(key)) {
         rec.seenOrgans.add(key);
-        rec.organs.push({ organ: org, short: short.slice(0, 26), preview: ex.slice(0, 240) });
-        renderEvidenceStrip(rec);
-        rec.meta.textContent = `${rec.organs.length} org${rec.z3Proofs.length ? ` · ${rec.z3Proofs.length} Z3` : ''} · D${rec.maxDepth}`;
+        rec.organs.push({ organ: org, short: short.slice(0, 24), preview: ex.slice(0, 240) });
+        rec.dirtyEvidence = true;
+        updateRailSummary(rec, 'Verifying');
+        rec.meta.textContent = `${rec.organs.length}O${rec.z3Proofs.length ? `·${rec.z3Proofs.length}Z3` : ''} · D${rec.maxDepth}`;
+        schedulePaint(rec);
       }
     } else if (ev === 'bionet_reflex') {
       const cy = String(payload.cytokine || 'Z3_PROOF');
@@ -238,8 +332,12 @@
       if (!rec.seenZ3.has(key)) {
         rec.seenZ3.add(key);
         rec.z3Proofs.push({ cytokine: cy, sha, detail: String(payload.exact_value || payload.rationale || '') });
-        renderEvidenceStrip(rec);
-        rec.meta.textContent = `${rec.organs.length} org · ${rec.z3Proofs.length} Z3 · D${rec.maxDepth}`;
+        setAlienState(rec, 'state-proving');
+        if (rec.kicker) rec.kicker.textContent = 'Z3 PROVEN';
+        rec.dirtyEvidence = true;
+        updateRailSummary(rec, 'Formal Proofs');
+        rec.meta.textContent = `${rec.organs.length}O·${rec.z3Proofs.length}Z3 · D${rec.maxDepth}`;
+        schedulePaint(rec);
       }
     } else if (ev === 'draft_replace') {
       const isSha = String(payload.reason || '') === 'deterministic_sha_self_heal';
@@ -247,10 +345,14 @@
       const note = document.createElement('div');
       note.className = 'rec-heal-note';
       note.textContent = isSha
-        ? `Auto-Healed SHA typo cleanly in-place (${String(payload.summary || '0 extra GPU tokens')})`
-        : `Atomic D2 Replacement: ${String(payload.summary || 'Verified repair swapped in-place')}`;
+        ? `SHA Auto-Healed cleanly in-place (${String(payload.summary || '0 extra GPU tokens')})`
+        : `Atomic D2 Swap: ${String(payload.summary || 'Verified repair swapped in-place')}`;
       rec.btEl.appendChild(note);
     } else if (ev === 'agent_trajectory_state') {
+      rec.completed = true;
+      setAlienState(rec, 'state-sealed');
+      if (rec.kicker) rec.kicker.textContent = 'SEALED';
+      if (rec.plasmaEl) rec.plasmaEl.classList.remove('active');
       const sec = payload.elapsed_ms ? (Number(payload.elapsed_ms) / 1000).toFixed(1) : Math.max(0.1, (performance.now() - rec.startedMs) / 1000).toFixed(1);
       const oCnt = Math.max(rec.organs.length, Number(payload.organs_count || 0));
       const zCnt = Math.max(rec.z3Proofs.length, Number(payload.z3_count || 0));
@@ -258,21 +360,25 @@
       const shCnt = Math.max(rec.shaHeals, Number(payload.sha_heals || 0));
       if (payload.walkthrough_id) {
         rec.walkthroughId = String(payload.walkthrough_id);
-        renderArtifactsBar(rec);
+        rec.dirtyArtifacts = true;
       }
-      const bits = [`Thought & verified (${sec}s)`];
+      const bits = [`${sec}s`];
       if (oCnt) bits.push(`${oCnt} organ${oCnt > 1 ? 's' : ''}`);
       if (zCnt) bits.push(`${zCnt} Z3 PROVEN`);
-      if (shCnt) bits.push(`${shCnt} SHA auto-heal`);
+      if (rec.dbChips.length) bits.push('DB Hub');
+      if (shCnt) bits.push(`${shCnt} SHA heal`);
       if (btCnt) bits.push(`${btCnt} D2 repair`);
       rec.title.textContent = bits.join(' · ');
       rec.meta.textContent = `D0..D${rec.maxDepth}`;
       if (payload.auto_collapse) {
         setCollapsed(rec, true);
       }
+      schedulePaint(rec);
     } else if (ev === 'agent_backtrack') {
       rec.backtracks += 1;
       rec.maxDepth = Math.max(rec.maxDepth, Number(payload.depth || 2));
+      setAlienState(rec, 'state-repair');
+      if (rec.kicker) rec.kicker.textContent = 'BACKTRACK';
       rec.meta.textContent = `D0..D${rec.maxDepth} · ${rec.backtracks} BT`;
       const note = document.createElement('div');
       note.className = 'rec-bt-note';
@@ -281,14 +387,25 @@
       emitBio('bio:agent_backtrack', { depth: Number(payload.depth || 2), organ: payload.organ || 'Critic' });
     } else if (ev === 'agent_db_enrichment') {
       const joins = Array.isArray(payload.joins) ? payload.joins.join(', ') : 'local_db';
-      rec.evidenceChips.push({ kind: 'DB', text: `DB Hub (${joins})` });
-      renderEvidenceStrip(rec);
+      const label = `DB Hub (${joins})`;
+      if (!rec.dbChips.includes(label)) {
+        rec.dbChips.push(label);
+        rec.dirtyEvidence = true;
+        updateRailSummary(rec, 'DB Cross-Join');
+        schedulePaint(rec);
+      }
     } else if (ev === 'agent_x_ledger_prune') {
-      rec.evidenceChips.push({ kind: 'X-PRUNE', text: `${String(payload.x_id || 'X')} dead-end recalled` });
-      renderEvidenceStrip(rec);
+      const label = `${String(payload.x_id || 'X')} dead-end recalled`;
+      if (!rec.xChips.includes(label)) {
+        rec.xChips.push(label);
+        rec.dirtyEvidence = true;
+        schedulePaint(rec);
+      }
     } else if (ev === 'agent_approval_required') {
       const runId = String(payload.run_id || '');
       const mut = Boolean(payload.mutating_detected);
+      setAlienState(rec, 'state-approval');
+      if (rec.kicker) rec.kicker.textContent = 'APPROVAL';
       setCollapsed(rec, false, { force: true });
       rec.orb.classList.add('paused');
       rec.focus.textContent = mut
@@ -976,8 +1093,16 @@
     };
   }
 
+  function onAnswerStreamStart(slotEl) {
+    if (!slotEl) return;
+    const rec = state.activeCardBySlot.get(slotEl);
+    if (!rec || rec.completed) return;
+    setCollapsed(rec, true);
+  }
+
   window.SymbioteAgents = {
     handleChatStreamEvent,
+    onAnswerStreamStart,
     consumeStreamOptions,
     openDrawer: loadDrawerData,
     openArtifact: openArtifactInspector,

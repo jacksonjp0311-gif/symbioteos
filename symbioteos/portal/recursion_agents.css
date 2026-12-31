@@ -1,90 +1,296 @@
-/* SymbioteOS v98.0 In-Chat Deep Recursive Agent Console, Plan/Step Cards & Artifact/Trace Drawer */
+/* SymbioteOS v105.0 Alienware Command Telemetry Rail, Holographic Deck & Glass-Box Drawer */
 
 .mode-opt.recursive {
-  color: #5eead4;
+  color: #00e5ff;
 }
 .mode-opt.recursive.active {
-  background: linear-gradient(135deg, rgba(0, 245, 196, 0.22), rgba(56, 189, 248, 0.22));
-  color: #e6fffb;
-  border-color: rgba(0, 245, 196, 0.45);
-  box-shadow: 0 0 12px rgba(0, 245, 196, 0.18);
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.24), rgba(168, 85, 247, 0.22));
+  color: #ecfeff;
+  border-color: rgba(0, 229, 255, 0.58);
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.26);
 }
 
 .rec-chip-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(15, 23, 42, 0.62);
-  color: #cbd5e1;
+  padding: 3px 10px;
+  border-radius: 4px;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  border: 1px solid rgba(0, 229, 255, 0.24);
+  background: rgba(6, 11, 22, 0.78);
+  color: #bae6fd;
   font-family: var(--mono);
   font-size: 10.5px;
+  letter-spacing: 0.35px;
   cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 .rec-chip-btn:hover {
-  border-color: rgba(56, 189, 248, 0.5);
-  color: #f8fafc;
+  border-color: rgba(0, 229, 255, 0.65);
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
 }
 .rec-chip-btn.on {
-  border-color: rgba(0, 245, 196, 0.55);
-  background: rgba(0, 245, 196, 0.14);
-  color: #99f6e4;
+  border-color: rgba(0, 255, 163, 0.65);
+  background: rgba(0, 255, 163, 0.14);
+  color: #a7f3d0;
 }
 .rec-chip-dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  background: #38bdf8;
+  transform: rotate(45deg);
+  background: #00e5ff;
+  box-shadow: 0 0 6px #00e5ff;
 }
 .rec-chip-btn.on .rec-chip-dot {
-  background: #00f5c4;
-  box-shadow: 0 0 7px #00f5c4;
+  background: #00ffa3;
+  box-shadow: 0 0 8px #00ffa3;
 }
 
-/* Inline Recursive Plan & Unified Adaptive Trajectory Pill inside Chat Message */
+/* ==========================================================================
+   ALIENWARE COMMAND TELEMETRY RAIL (In-Chat Recursive Agent HUD)
+   ========================================================================== */
+@keyframes awBeaconPulse {
+  0%, 100% { transform: rotate(45deg) scale(1); opacity: 0.92; }
+  50% { transform: rotate(45deg) scale(1.24); opacity: 1; }
+}
+@keyframes awPlasmaSweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
 .rec-agent-slot {
   margin: 0 0 10px 0;
+  contain: layout style;
 }
+
 .rec-plan-card {
-  border-radius: 12px;
-  border: 1px solid rgba(0, 245, 196, 0.24);
-  background: linear-gradient(180deg, rgba(6, 13, 26, 0.90), rgba(10, 18, 34, 0.84));
-  padding: 8px 12px;
-  font-size: 12px;
-  color: #e2e8f0;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-  transition: border-color 0.2s ease, background 0.2s ease;
+  --aw-accent: #00e5ff;
+  --aw-glow: rgba(0, 229, 255, 0.24);
+  position: relative;
+  border-radius: 3px;
+  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px));
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  border-left: 3px solid var(--aw-accent);
+  background:
+    linear-gradient(135deg, rgba(4, 9, 20, 0.94) 0%, rgba(9, 17, 34, 0.92) 58%, rgba(16, 12, 34, 0.90) 100%);
+  padding: 0;
+  font-size: 11.5px;
+  color: #e6f4ff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 22px rgba(0, 229, 255, 0.05),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
 }
+
+/* AlienFX Dynamic State Shift */
+.rec-plan-card.state-proving {
+  --aw-accent: #c084fc;
+  --aw-glow: rgba(192, 132, 252, 0.28);
+  border-color: rgba(192, 132, 252, 0.42);
+}
+.rec-plan-card.state-repair,
+.rec-plan-card.state-approval {
+  --aw-accent: #fbbf24;
+  --aw-glow: rgba(251, 191, 36, 0.30);
+  border-color: rgba(251, 191, 36, 0.46);
+}
+.rec-plan-card.state-sealed {
+  --aw-accent: #00ffa3;
+  --aw-glow: rgba(0, 255, 163, 0.22);
+  border-color: rgba(0, 255, 163, 0.30);
+}
+
 .rec-plan-card.collapsed {
-  padding: 7px 11px;
-  border-color: rgba(56, 189, 248, 0.24);
-  background: rgba(8, 15, 30, 0.72);
+  border-color: rgba(0, 229, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 14px rgba(0, 0, 0, 0.30);
+}
+.rec-plan-card.collapsed.state-sealed {
+  border-color: rgba(0, 255, 163, 0.28);
 }
 .rec-plan-card.collapsed .rec-traj-body {
   display: none;
 }
+
+/* Sleek 36px Alienware Command Header Rail */
 .rec-plan-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 7px;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 14px 6px 11px;
   cursor: pointer;
   user-select: none;
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0.07) 0%, rgba(15, 23, 42, 0.10) 60%, rgba(168, 85, 247, 0.07) 100%);
 }
-.rec-plan-card.collapsed .rec-plan-head {
-  margin-bottom: 0;
+.rec-plan-head:hover {
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0.13) 0%, rgba(15, 23, 42, 0.18) 60%, rgba(168, 85, 247, 0.12) 100%);
 }
+
+.rec-plan-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.rec-plan-orb {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: var(--aw-accent);
+  box-shadow: 0 0 10px var(--aw-accent), 0 0 2px #ffffff;
+  flex-shrink: 0;
+  animation: awBeaconPulse 1.8s ease-in-out infinite;
+}
+.rec-plan-card.state-sealed .rec-plan-orb {
+  animation: none;
+  opacity: 0.95;
+}
+.rec-plan-orb.paused {
+  background: #fbbf24;
+  box-shadow: 0 0 10px #fbbf24;
+}
+
+.rec-aw-kicker {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: var(--aw-accent);
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border: 1px solid rgba(0, 229, 255, 0.30);
+  background: rgba(0, 229, 255, 0.08);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  flex-shrink: 0;
+}
+.rec-plan-card.state-sealed .rec-aw-kicker {
+  border-color: rgba(0, 255, 163, 0.36);
+  background: rgba(0, 255, 163, 0.09);
+}
+.rec-plan-card.state-repair .rec-aw-kicker,
+.rec-plan-card.state-approval .rec-aw-kicker {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.rec-plan-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.25px;
+  color: #dbeafe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rec-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 5-Segment Alienware Angled LED Phase Gauge (PLN | VRF | SLV | CRT | SEL) */
+.rec-aw-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  background: rgba(2, 6, 16, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 2px;
+}
+.rec-aw-seg {
+  width: 11px;
+  height: 5px;
+  transform: skewX(-24deg);
+  background: rgba(148, 163, 184, 0.18);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.rec-aw-seg.done {
+  background: #00ffa3;
+  box-shadow: 0 0 6px rgba(0, 255, 163, 0.65);
+}
+.rec-aw-seg.in_progress {
+  background: #00e5ff;
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.85);
+}
+.rec-aw-seg.backtracked {
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+}
+
+.rec-depth-pill {
+  font-family: var(--mono);
+  font-size: 9.8px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(0, 229, 255, 0.26);
+  color: #7dd3fc;
+}
+
 .rec-traj-chev {
   font-family: var(--mono);
   font-size: 10px;
-  color: #94a3b8;
-  margin-left: 4px;
+  color: #7c90b0;
+  width: 12px;
+  text-align: center;
 }
+
+/* Bottom GPU-Composited Plasma Progress Rail */
+.rec-aw-plasma-track {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  background: rgba(0, 229, 255, 0.08);
+  overflow: hidden;
+  display: none;
+}
+.rec-aw-plasma-track.active {
+  display: block;
+}
+.rec-aw-plasma-beam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--aw-accent), #ffffff, var(--aw-accent), transparent);
+  animation: awPlasmaSweep 1.35s linear infinite;
+  will-change: transform;
+}
+
+/* Expandable Holographic Diagnostics Deck */
+.rec-traj-body {
+  padding: 9px 13px 10px 12px;
+  border-top: 1px solid rgba(0, 229, 255, 0.14);
+  background: rgba(3, 7, 16, 0.52);
+}
+
+.rec-focus-line {
+  font-family: var(--mono);
+  font-size: 10.6px;
+  color: #7dd3fc;
+  margin: 0 0 7px 0;
+  padding: 4px 9px;
+  border-left: 2px solid var(--aw-accent);
+  background: rgba(0, 229, 255, 0.06);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .rec-evidence-strip {
   display: flex;
   flex-wrap: wrap;
@@ -95,97 +301,58 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
   font-family: var(--mono);
-  font-size: 10.5px;
-  background: rgba(15, 23, 42, 0.74);
-  border: 1px solid rgba(16, 185, 129, 0.34);
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(0, 255, 163, 0.10);
+  border: 1px solid rgba(0, 255, 163, 0.34);
   color: #6ee7b7;
 }
 .rec-ev-pill.z3 {
-  border-color: rgba(139, 92, 246, 0.42);
-  color: #ddd6fe;
-  background: rgba(76, 29, 149, 0.22);
+  border-color: rgba(192, 132, 252, 0.48);
+  color: #e9d5ff;
+  background: rgba(147, 51, 234, 0.20);
 }
-.rec-heal-note {
-  font-family: var(--mono);
-  font-size: 10.8px;
-  color: #6ee7b7;
-  background: rgba(6, 78, 59, 0.24);
-  border: 1px solid rgba(16, 185, 129, 0.38);
-  border-radius: 8px;
-  padding: 5px 8px;
-  margin-bottom: 6px;
+.rec-ev-pill.db {
+  border-color: rgba(0, 229, 255, 0.48);
+  color: #a5f3fc;
+  background: rgba(6, 182, 212, 0.16);
 }
-.rec-art-chip.compile {
-  border-color: rgba(16, 185, 129, 0.48);
-  background: rgba(6, 78, 59, 0.28);
-  color: #6ee7b7;
+.rec-ev-pill.xprune {
+  border-color: rgba(251, 113, 133, 0.52);
+  color: #fecdd3;
+  background: rgba(225, 29, 72, 0.18);
 }
-.rec-plan-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.rec-plan-orb {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #00f5c4;
-  box-shadow: 0 0 8px #00f5c4;
-  flex-shrink: 0;
-}
-.rec-plan-orb.paused {
-  background: #fbbf24;
-  box-shadow: 0 0 8px #fbbf24;
-}
-.rec-plan-title {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  color: #99f6e4;
-  text-transform: uppercase;
-}
-.rec-focus-line {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: #93c5fd;
-  margin: 0 0 8px 0;
-  padding: 5px 8px;
-  border-radius: 7px;
-  background: rgba(56, 189, 248, 0.08);
-  border: 1px solid rgba(56, 189, 248, 0.18);
-}
+
+/* Compact Sleek Timeline Rows (No Bulky Gray Boxes) */
 .rec-steps-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-bottom: 8px;
+  gap: 3px;
+  margin-bottom: 7px;
 }
 .rec-step-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 5px 8px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.56);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 4px 8px;
+  border-left: 2px solid rgba(100, 116, 139, 0.28);
+  background: rgba(9, 15, 30, 0.55);
 }
 .rec-step-row.in_progress {
-  border-color: rgba(56, 189, 248, 0.45);
-  background: rgba(14, 116, 144, 0.18);
+  border-left-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.08);
 }
 .rec-step-row.done {
-  border-color: rgba(16, 185, 129, 0.34);
-  background: rgba(6, 78, 59, 0.18);
+  border-left-color: #00ffa3;
+  background: rgba(0, 255, 163, 0.05);
 }
 .rec-step-row.backtracked {
-  border-color: rgba(245, 158, 11, 0.48);
-  background: rgba(120, 53, 15, 0.22);
+  border-left-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.09);
 }
 .rec-step-left {
   display: flex;
@@ -193,21 +360,29 @@
   gap: 7px;
   min-width: 0;
 }
-.rec-step-icon {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-  width: 15px;
-  text-align: center;
+.rec-step-dot {
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
   flex-shrink: 0;
+  background: #475569;
 }
-.rec-step-row.done .rec-step-icon { color: #34d399; }
-.rec-step-row.in_progress .rec-step-icon { color: #38bdf8; }
-.rec-step-row.backtracked .rec-step-icon { color: #fbbf24; }
-.rec-step-row.pending .rec-step-icon { color: #64748b; }
+.rec-step-row.done .rec-step-dot {
+  background: #00ffa3;
+  box-shadow: 0 0 6px rgba(0, 255, 163, 0.7);
+}
+.rec-step-row.in_progress .rec-step-dot {
+  background: #00e5ff;
+  box-shadow: 0 0 7px rgba(0, 229, 255, 0.9);
+}
+.rec-step-row.backtracked .rec-step-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 7px rgba(251, 191, 36, 0.9);
+}
 .rec-step-txt {
-  font-size: 11.8px;
-  color: #e2e8f0;
+  font-size: 11.2px;
+  color: #dbeafe;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -217,50 +392,50 @@
   gap: 5px;
   flex-shrink: 0;
 }
-.rec-depth-pill {
-  font-family: var(--mono);
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: rgba(129, 140, 248, 0.18);
-  border: 1px solid rgba(129, 140, 248, 0.35);
-  color: #c7d2fe;
-}
 .rec-agent-pill {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 9.6px;
+  letter-spacing: 0.35px;
   padding: 1px 6px;
-  border-radius: 5px;
-  background: rgba(0, 245, 196, 0.10);
-  border: 1px solid rgba(0, 245, 196, 0.28);
-  color: #a7f3d0;
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.24);
+  color: #a5f3fc;
+}
+
+.rec-heal-note {
+  font-family: var(--mono);
+  font-size: 10.4px;
+  color: #6ee7b7;
+  background: rgba(0, 255, 163, 0.09);
+  border-left: 2px solid #00ffa3;
+  padding: 4px 8px;
+  margin-bottom: 5px;
 }
 .rec-bt-note {
-  margin: 6px 0;
-  padding: 5px 8px;
-  border-radius: 7px;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.36);
+  margin: 5px 0;
+  padding: 4px 8px;
+  border-left: 2px solid #fbbf24;
+  background: rgba(251, 191, 36, 0.10);
   font-family: var(--mono);
-  font-size: 10.8px;
+  font-size: 10.4px;
   color: #fde68a;
 }
 
-/* Inline Human Approval Bar */
+/* Inline Human Sovereignty Approval Bar */
 .rec-approval-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: rgba(245, 158, 11, 0.11);
-  border: 1px solid rgba(251, 191, 36, 0.42);
+  margin-top: 7px;
+  padding: 7px 10px;
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  background: rgba(251, 191, 36, 0.09);
 }
 .rec-approval-msg {
-  font-size: 11.5px;
+  font-family: var(--mono);
+  font-size: 11px;
   color: #fef3c7;
 }
 .rec-approval-btns {
@@ -268,31 +443,31 @@
   gap: 6px;
 }
 .rec-btn-approve {
-  padding: 5px 11px;
-  border-radius: 8px;
-  border: 1px solid rgba(16, 185, 129, 0.65);
-  background: rgba(16, 185, 129, 0.22);
+  padding: 4px 12px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  border: 1px solid rgba(0, 255, 163, 0.65);
+  background: rgba(0, 255, 163, 0.18);
   color: #d1fae5;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
 }
 .rec-btn-approve:hover {
-  background: rgba(16, 185, 129, 0.36);
+  background: rgba(0, 255, 163, 0.30);
 }
 .rec-btn-cancel {
-  padding: 5px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(244, 63, 94, 0.45);
-  background: rgba(244, 63, 94, 0.12);
+  padding: 4px 10px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  border: 1px solid rgba(244, 63, 94, 0.50);
+  background: rgba(244, 63, 94, 0.14);
   color: #fecdd3;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 10.5px;
   cursor: pointer;
 }
 
-/* Artifact & Public Trace Chips Row */
+/* Chamfered Crystal Artifact Chips */
 .rec-artifacts-row {
   display: flex;
   align-items: center;
@@ -300,35 +475,41 @@
   flex-wrap: wrap;
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  border-top: 1px solid rgba(0, 229, 255, 0.14);
 }
 .rec-art-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
-  border-radius: 7px;
-  border: 1px solid rgba(56, 189, 248, 0.32);
-  background: rgba(15, 23, 42, 0.78);
+  padding: 2px 9px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  border: 1px solid rgba(0, 229, 255, 0.32);
+  background: rgba(8, 15, 32, 0.85);
   color: #bae6fd;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 10px;
   cursor: pointer;
 }
 .rec-art-chip:hover {
-  border-color: #00f5c4;
+  border-color: #00e5ff;
   color: #ffffff;
+  background: rgba(0, 229, 255, 0.16);
 }
 .rec-art-chip.trace {
-  border-color: rgba(167, 139, 250, 0.42);
-  color: #ddd6fe;
+  border-color: rgba(192, 132, 252, 0.45);
+  color: #e9d5ff;
+}
+.rec-art-chip.compile {
+  border-color: rgba(0, 255, 163, 0.50);
+  background: rgba(0, 255, 163, 0.12);
+  color: #a7f3d0;
 }
 
-/* Glass-Box Artifacts & Public Trace Inspector Modal */
+/* Glass-Box Artifacts, DB Hub & Abduction Inspector Modal */
 .rec-drawer-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 14, 0.72);
+  background: rgba(2, 5, 12, 0.78);
   z-index: 1200;
   display: none;
   align-items: center;
@@ -339,15 +520,15 @@
   display: flex;
 }
 .rec-drawer-box {
-  width: min(860px, 96vw);
+  width: min(920px, 96vw);
   max-height: 86vh;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid rgba(0, 245, 196, 0.32);
-  background: #070d1b;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  border: 1px solid rgba(0, 229, 255, 0.36);
+  background: linear-gradient(180deg, #050a16, #080f20);
   color: #e2e8f0;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), 0 0 30px rgba(0, 229, 255, 0.10);
   overflow: hidden;
 }
 .rec-drawer-head {
@@ -355,37 +536,40 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(15, 23, 42, 0.72);
+  padding: 12px 18px;
+  border-bottom: 1px solid rgba(0, 229, 255, 0.18);
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0.10), rgba(15, 23, 42, 0.75), rgba(168, 85, 247, 0.10));
 }
 .rec-drawer-head h3 {
   margin: 0;
-  font-size: 14px;
-  color: #99f6e4;
+  font-size: 13px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #7dd3fc;
   font-family: var(--mono);
 }
 .rec-drawer-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 8px 16px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-  background: rgba(9, 15, 29, 0.9);
+  border-bottom: 1px solid rgba(0, 229, 255, 0.14);
+  background: rgba(5, 10, 22, 0.94);
 }
 .rec-drawer-tab {
-  padding: 4px 10px;
-  border-radius: 7px;
+  padding: 4px 11px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: transparent;
   color: #94a3b8;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 10.5px;
   cursor: pointer;
 }
 .rec-drawer-tab.active {
-  border-color: rgba(0, 245, 196, 0.5);
-  background: rgba(0, 245, 196, 0.14);
-  color: #e6fffb;
+  border-color: rgba(0, 229, 255, 0.58);
+  background: rgba(0, 229, 255, 0.15);
+  color: #ecfeff;
 }
 .rec-drawer-body {
   padding: 14px 16px;
@@ -395,9 +579,8 @@
 .rec-pre {
   margin: 8px 0 0 0;
   padding: 11px;
-  border-radius: 9px;
-  background: #040812;
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: #030711;
+  border: 1px solid rgba(0, 229, 255, 0.16);
   font-family: var(--mono);
   font-size: 11px;
   color: #dbeafe;
@@ -412,26 +595,26 @@
   gap: 10px;
 }
 .rec-agent-card {
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(56, 189, 248, 0.24);
-  background: rgba(15, 23, 42, 0.65);
+  padding: 10px 12px;
+  border: 1px solid rgba(0, 229, 255, 0.24);
+  border-left: 3px solid #00e5ff;
+  background: rgba(10, 17, 34, 0.72);
 }
 .rec-agent-card h4 {
   margin: 0 0 4px 0;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #7dd3fc;
   font-family: var(--mono);
 }
 .rec-agent-card .meta {
   font-family: var(--mono);
-  font-size: 10px;
-  color: #5eead4;
+  font-size: 9.8px;
+  color: #00ffa3;
   margin-bottom: 5px;
 }
 .rec-agent-card p {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 11.4px;
   color: #cbd5e1;
   line-height: 1.45;
 }

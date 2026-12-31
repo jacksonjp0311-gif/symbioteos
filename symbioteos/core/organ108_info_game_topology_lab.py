@@ -744,7 +744,8 @@ class Organ108InfoGameTopologyLab:
                 f"Hollow6(+3.0 on e0, B2=0): ||f_harm||={hollow['norm_harm']}, IPR={hollow['ipr']} -> {hollow['route']} (blocks false H^1 alarm) | "
                 f"TriangulatedAnnulus(12V,24E,12T, B1@B2={tri_local['chain_exactness_err']}): "
                 f"1-edge bug -> curl={tri_local['norm_curl']} harm={tri_local['norm_harm']} (curl/harm={tri_local['curl_to_harm_ratio']}x) -> {tri_local['route']} (LATS local repair); "
-                f"global holonomy -> curl={tri_global['norm_curl']} harm={tri_global['norm_harm']} IPR={tri_global['ipr']} -> {tri_global['route']} (3-Gate Anti-Epicycle Abduction)"
+                f"global holonomy -> curl={tri_global['norm_curl']} harm={tri_global['norm_harm']} IPR={tri_global['ipr']} -> {tri_global['route']} "
+                f"(routes to 3-Gate Anti-Epicycle Abduction: Gate 1 MDL free_params < distinct_regimes, Gate 2 prospective OOD + hypothesis shrinking, Gate 3 persistent X1..Xn ledger)"
             )
             return {
                 "organ": "Organ108_InfoGameTopologyLab",

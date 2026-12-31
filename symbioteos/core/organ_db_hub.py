@@ -960,10 +960,22 @@ class OrganDBHub:
                 for acc in lig.get("target_accessions") or []:
                     if acc.upper() != accession.upper():
                         repurposing_targets.add(acc)
+            repurposing_details: list[dict[str, str]] = []
+            for r_acc in sorted(repurposing_targets):
+                r_hits = self.query_bio(r_acc, limit=1)
+                if r_hits:
+                    repurposing_details.append({
+                        "accession": r_acc,
+                        "gene_symbol": str(r_hits[0].get("gene_symbol") or ""),
+                        "protein_name": str(r_hits[0].get("protein_name") or ""),
+                    })
+                else:
+                    repurposing_details.append({"accession": r_acc, "gene_symbol": "", "protein_name": ""})
             out["joins"]["bio_to_chem"] = {
                 "protein_anchors": bio_hits,
                 "linked_ligands": list(dedup_lig.values()),
                 "cross_target_repurposing_accessions": sorted(repurposing_targets),
+                "cross_target_repurposing_details": repurposing_details,
             }
             out["simulator_boundaries"].append(SIMULATOR_EPISTEMIC_BOUNDARIES["rdkit"])
             out["simulator_boundaries"].append(SIMULATOR_EPISTEMIC_BOUNDARIES["foldseek"])

@@ -883,10 +883,19 @@ class Organ118RecursiveAgentOrchestrator:
                             bc = joins["bio_to_chem"]
                             pa = (bc.get("protein_anchors") or [{}])[0]
                             ligs = [f"{l.get('name')}({l.get('ligand_id')})" for l in (bc.get("linked_ligands") or [])[:6]]
-                            repurp = bc.get("cross_target_repurposing_accessions") or []
+                            r_det = bc.get("cross_target_repurposing_details") or []
+                            if r_det:
+                                repurp_str = ", ".join(
+                                    f"{d.get('accession')}({d.get('gene_symbol')}: {d.get('protein_name')})"
+                                    if d.get("gene_symbol")
+                                    else str(d.get("accession") or "")
+                                    for d in r_det
+                                )
+                            else:
+                                repurp_str = ", ".join(bc.get("cross_target_repurposing_accessions") or [])
                             parts_txt.append(
                                 f"Bio->Chem: {pa.get('accession','')} {pa.get('gene_symbol','')} ({pa.get('protein_name','')}; PDB={','.join(pa.get('pdb_ids') or [])}; active_site={pa.get('active_site_residues','')}) | "
-                                f"RDKit_ligands=[{', '.join(ligs)}] | cross_target_repurposing_accessions={repurp}"
+                                f"RDKit_ligands=[{', '.join(ligs)}] | cross_target_repurposing=[{repurp_str}]"
                             )
                         if "materials_thermo" in joins:
                             mt = joins["materials_thermo"]

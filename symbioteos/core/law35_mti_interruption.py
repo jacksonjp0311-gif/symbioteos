@@ -305,7 +305,7 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ120_SystemsKernelConcurrencyLab", 0, "pure_cpu")
     if sum(1 for k in ("mcnemar", "benjamini-hochberg", "benjamini", "fdr", "holm-bonferroni", "multiple testing", "statistical power", "sample size", "cohen's d", "bootstrap ci", "n-gram overlap", "contamination", "train/test leakage", "p-values", "p-value") if k in low) >= 2:
         _add(tier0, "Organ121_CausalExperimentStatsEngine", 0, "pure_cpu")
-    if sum(1 for k in ("power flow", "3-bus", "n-1", "contingency", "betz limit", "betz", "wind turbine", "actuator disk", "shockley-queisser", "lcos", "lcoe", "radiative forcing", "stefan-boltzmann", "climate sensitivity") if k in low) >= 2:
+    if sum(1 for k in ("power flow", "3-bus", "n-1", "contingency", "betz limit", "betz", "wind turbine", "power-coefficient", "power coefficient", "microgrid", "actuator disk", "shockley-queisser", "lcos", "lcoe", "radiative forcing", "stefan-boltzmann", "climate sensitivity") if k in low) >= 2:
         _add(tier0, "Organ122_EnergyGridClimatePhysicsLab", 0, "pure_cpu")
 
     # --- Tier 1: External-Dependency Organs (always ordered AFTER Tier-0 pure-CPU organs!) ---

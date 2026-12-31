@@ -1214,7 +1214,9 @@ class OrganDispatcherMixin:
                 fres = self.organ102_formal.execute(payload102)
                 verdict_s = str(fres.get("verdict") or "PROVEN_UNSAT")
                 sha16 = str(fres.get("formal_proof_sha256") or "")[:16]
-                exact_s = f"{verdict_s} | {fres.get('action', '')} | SHA:{sha16}"
+                z3_ver = str(fres.get("z3_version") or "").strip()
+                z3_tag = f" (Z3 {z3_ver})" if z3_ver else ""
+                exact_s = f"{verdict_s}{z3_tag} | {fres.get('action', '')} | SHA:{sha16}"
                 self._record_dag_hop("Organ102_FormalProofKernel", body[:56] or str(fres.get("action", "")), exact_s[:84], kind="FORMAL")
                 if hasattr(self, "titans_memory") and fres.get("ok"):
                     self.titans_memory.write_trace(

@@ -161,16 +161,23 @@ def run_hop0_predispatch_and_council(
                 seq_terms = [int(x.strip()) for x in m_seq.group(1).split(",") if x.strip().isdigit()]
                 q_oeis = hub.query(m_seq.group(1), domain="oeis", terms=seq_terms, limit=2)
                 for row in ((q_oeis.get("results") or {}).get("oeis") or [])[:2]:
-                    db_facts.append(f"OEIS {row.get('a_number')}: {row.get('name')} | terms={row.get('terms')} | formula={row.get('formula', '')}")
+                    db_facts.append(f"OEIS {row.get('a_id') or row.get('a_number')}: {row.get('name')} | terms={row.get('terms')} | formula={row.get('formula', '')}")
             if "ybco" in _low_db or "supercon" in _low_db:
                 q_mat = hub.query("YBCO" if "ybco" in _low_db else user_message[:80], domain="materials", limit=2)
                 for row in ((q_mat.get("results") or {}).get("materials") or [])[:2]:
-                    db_facts.append(f"Material {row.get('material_id') or row.get('name')}: Tc={row.get('tc_k')}K, outlier={row.get('bcs_outlier')}, notes={str(row.get('notes') or '')[:140]}")
+                    db_facts.append(f"Material {row.get('material_id') or row.get('name')}: Tc={row.get('tc_k')}K, Hc2={row.get('hc2_tesla')}T, notes={str(row.get('notes') or '')[:140]}")
             m_acc = _re.search(r"\b([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\b", user_message)
             if m_acc:
                 cj = hub.cross_join_entity(accession=m_acc.group(1))
-                if cj.get("ok"):
-                    db_facts.append(f"BioChem CrossJoin {m_acc.group(1)}: {str(cj.get('summary') or '')[:260]}")
+                bc = (cj.get("joins") or {}).get("bio_to_chem") or {}
+                if bc:
+                    pa = (bc.get("protein_anchors") or [{}])[0]
+                    r_det = ", ".join(
+                        f"{d.get('accession')}({d.get('gene_symbol')})" if d.get("gene_symbol") else str(d.get("accession") or "")
+                        for d in (bc.get("cross_target_repurposing_details") or [])
+                    )
+                    ligs = ", ".join(f"{l.get('name')}({l.get('ligand_id')})" for l in (bc.get("linked_ligands") or [])[:4])
+                    db_facts.append(f"BioChem CrossJoin {pa.get('accession', m_acc.group(1))} {pa.get('gene_symbol', '')}: ligands=[{ligs}] | cross_target_repurposing=[{r_det}]")
             if db_facts:
                 db_rcpt = {
                     "organ": "OrganDBHub_LocalScienceIndex",

@@ -169,6 +169,37 @@ else:
     QWEN4_GGUF = _BASE_QWEN4_GGUF
     QWEN4_HOST_LABEL = "Qwen4-35B-A3B"
 QWEN4_PORT = 18790
+GEMMA4_SECONDARY_PORT = 18791
+
+
+def resolve_bicameral_config(env: dict[str, str] | None = None) -> dict[str, object]:
+    """
+    Resolve strictly opt-in Bicameral Dual-Model configuration (`SYMBIOTE_BICAMERAL=1`).
+    Default is `enabled=False` so single-owner Exclusive-GPU `PhaseQwen4-35B-A3B` stays
+    untouched unless explicitly opted in on a >= 48 GiB VRAM host (e.g. 64 GB Z13).
+    """
+    src = os.environ if env is None else env
+    raw_on = str(src.get("SYMBIOTE_BICAMERAL", "0")).strip().lower()
+    enabled = raw_on in ("1", "true", "yes", "on")
+    try:
+        sec_port = int(src.get("SYMBIOTE_SECONDARY_PORT", str(GEMMA4_SECONDARY_PORT)))
+    except Exception:
+        sec_port = GEMMA4_SECONDARY_PORT
+    try:
+        max_bud = float(src.get("SYMBIOTE_BICAMERAL_MAX_VRAM_GIB", "48.0"))
+    except Exception:
+        max_bud = 48.0
+    g4_path = _discover_phase_gemma4_26b_a4b_gguf(env)
+    return {
+        "enabled": enabled,
+        "primary_port": QWEN4_PORT,
+        "secondary_port": sec_port,
+        "secondary_family": "gemma4",
+        "secondary_gguf_ready": bool(g4_path is not None and g4_path.is_file()),
+        "secondary_tier_mode": str(src.get("SYMBIOTE_SECONDARY_TIER_MODE", "3tier")).strip() or "3tier",
+        "secondary_lse_bias": str(src.get("SYMBIOTE_SECONDARY_LSE_BIAS", "auto")).strip() or "auto",
+        "max_vram_budget_gib": max_bud,
+    }
 
 
 def _discover_dflash2_draft_gguf(env: dict[str, str] | None = None) -> Path | None:

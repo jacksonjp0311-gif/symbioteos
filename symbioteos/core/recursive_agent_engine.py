@@ -36,6 +36,7 @@ from symbioteos.core.artifact_trace_service import (
     TraceRecorder,
     build_a2a_agent_card,
 )
+from symbioteos.core.cognitive_mmu import CognitiveMMU
 from symbioteos.core.hostile_peer_review import HostilePeerReviewCouncil
 from symbioteos.core.novel_equation_auditor import audit_novel_equations_and_conjectures
 from symbioteos.core.organ58_verified_missions import evaluate_delegation_policy
@@ -507,10 +508,14 @@ class Organ118RecursiveAgentOrchestrator:
         artifact_service: ArtifactService | None = None,
         trace_recorder: TraceRecorder | None = None,
         readonly_organs: set[str] | frozenset[str] | None = None,
+        cognitive_mmu: CognitiveMMU | None = None,
     ) -> None:
         self.artifacts = artifact_service or ArtifactService()
         self.traces = trace_recorder or TraceRecorder(root_dir=self.artifacts.root_dir)
         self.readonly_organs: frozenset[str] = frozenset(readonly_organs or ())
+        self.mmu: CognitiveMMU = cognitive_mmu or CognitiveMMU(
+            crystal_dir=(self.artifacts.root_dir / "crystals") if artifact_service is not None else None
+        )
         self._lock = threading.RLock()
         self._pending_runs: dict[str, dict[str, Any]] = {}
         self.runs_total: int = 0
@@ -733,6 +738,7 @@ class Organ118RecursiveAgentOrchestrator:
 
         # Bounded D2 LATS Counterfactual Backtracking for any failed verifier organ!
         backtracks_run = 0
+        kv_branches: list[dict[str, Any]] = []
         for it, fail_r in failed_tasks:
             if nodes_used >= n_cap or d_cap < 2:
                 receipts.append(fail_r)
@@ -746,6 +752,19 @@ class Organ118RecursiveAgentOrchestrator:
             cycle_seen.add(ck)
             backtracks_run += 1
             self.backtracks_total += 1
+            br_res = self.mmu.fork_branch(
+                f"lats_{tid[-6:]}_d2_{backtracks_run}",
+                run_id=tid,
+                depth=2,
+                note=f"Verifier backtrack on {org}: {err_reason[:90]}",
+            )
+            if br_res.get("ok") and isinstance(br_res.get("branch"), dict):
+                kv_branches.append({
+                    "branch": br_res["branch"]["branch"],
+                    "commit_sha16": br_res["branch"]["commit_sha16"],
+                    "depth": 2,
+                    "reason": f"verifier:{org}",
+                })
             sp_bt = self.traces.record_span(
                 tid,
                 parent_span_id=sp_plan["span_id"],
@@ -756,6 +775,7 @@ class Organ118RecursiveAgentOrchestrator:
                 status="BACKTRACKED",
                 duration_ms=0.0,
                 organ_calls=[org],
+                state_delta={"kv_branch": kv_branches[-1]["branch"]} if kv_branches else {},
                 backtrack_reason=err_reason,
                 verdict="RETRY_D2",
             )
@@ -798,7 +818,7 @@ class Organ118RecursiveAgentOrchestrator:
                     {
                         "organ": r.get("organ"),
                         "verifier_status": r.get("verifier_status"),
-                        "exact_value": str(r.get("exact_value") or "")[:360],
+                        "exact_value": str(r.get("exact_value") or "")[:900],
                         "proof_sha16": r.get("proof_sha16") or str(r.get("formal_proof_sha256") or "")[:16],
                     }
                     for r in receipts
@@ -896,6 +916,19 @@ class Organ118RecursiveAgentOrchestrator:
                 break
             backtracks_run += 1
             self.backtracks_total += 1
+            br_c = self.mmu.fork_branch(
+                f"lats_{tid[-6:]}_critic_{iter_i}",
+                run_id=tid,
+                depth=min(d_cap, cur_depth + 1),
+                note=f"HostileCritic backtrack pass #{iter_i}",
+            )
+            if br_c.get("ok") and isinstance(br_c.get("branch"), dict):
+                kv_branches.append({
+                    "branch": br_c["branch"]["branch"],
+                    "commit_sha16": br_c["branch"]["commit_sha16"],
+                    "depth": min(d_cap, cur_depth + 1),
+                    "reason": f"critic_pass_{iter_i}",
+                })
             critique_feedback = "\n".join(f"- [{f['kind']}] {f['detail']}" for f in critic_res["findings"][:4])
             _emit("agent_backtrack", {"trace_id": tid, "depth": min(d_cap, cur_depth + 1), "organ": "HostileCriticAgent", "reason": critique_feedback[:200], "span": sp_crit})
             if synthesize_fn is None:
@@ -926,6 +959,7 @@ class Organ118RecursiveAgentOrchestrator:
                 "goal": goal[:400],
                 "critic_ok": critic_res["ok"],
                 "backtracks": backtracks_run,
+                "kv_branches": kv_branches,
                 "verified_receipts": len(receipts),
                 "artifact_chain": list(artifact_refs),
                 "final_preview": draft_text[:1200],
@@ -966,6 +1000,7 @@ class Organ118RecursiveAgentOrchestrator:
             "receipts": receipts,
             "critic": critic_res,
             "backtracks": backtracks_run,
+            "kv_branches": kv_branches,
             "max_depth_reached": int(finished_trace.get("max_depth_reached", 0)),
             "artifact_ids": artifact_refs,
             "walkthrough_artifact": {k: v for k, v in walk_art.items() if k != "parts"},
@@ -1071,5 +1106,8 @@ class Organ118RecursiveAgentOrchestrator:
             "last_sha16": self.last_sha16,
             "artifacts_cached": len(self.artifacts.list_artifacts(limit=100)),
             "traces_cached": len(self.traces.list_traces(limit=60)),
+            "mmu_brains_indexed": len(self.mmu.brains),
+            "mmu_branches_count": len(self.mmu.branches),
+            "mmu_head_branch": self.mmu.head_branch,
             "gpu_vram_mb": 0.0,
         }

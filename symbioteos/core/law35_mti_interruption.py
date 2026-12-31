@@ -721,3 +721,36 @@ def extract_mti_organ_call(raw_text: str) -> tuple[str, str] | None:
         if code and ("print(" in code or "=" in code):
             return "Organ16_PythonExec", code
     return None
+
+
+def evaluate_thermodynamic_context_blindness(
+    *,
+    phi_f_min: float | None,
+    n_eff: int = 16384,
+    alpha_tier: float = 0.6803,
+    applied_delta_b: float | None = None,
+) -> dict[str, Any]:
+    """
+    Law 35 MTI / Organ 60 Active Inquiry thermodynamic context-blindness probe (`0.0 MB` VRAM).
+    Uses Engine v9.0 Frontier Thermometer `phi_f(h) = LSE_f(h) - ln(n_front)` to flag
+    uncompensated negative-cone archive collapse before hallucinated synthesis.
+    Explicitly separates verified compressed-archive stability from open general-hallucination hypotheses.
+    """
+    from symbioteos.core.organ109_gauge_holonomy import compute_thermodynamic_wilson_axis
+
+    ax = compute_thermodynamic_wilson_axis(
+        phi_f_min,
+        n_eff=n_eff,
+        alpha_tier=alpha_tier,
+        applied_delta_b=applied_delta_b,
+    )
+    should_pause = bool(ax["context_blindness_alert"])
+    return {
+        **ax,
+        "should_trigger_mti_caution": should_pause,
+        "recommended_action": (
+            "APPLY_AUTO_LSE_BIAS_OR_ESCALATE_L2_Q2" if should_pause else "PROCEED_NORMAL"
+        ),
+        "epistemic_scope": "VERIFIED_ARCHIVE_THERMODYNAMICS; general_non_compressed_hallucination=OPEN_EMPIRICAL_HYPOTHESIS",
+        "gpu_vram_mb": 0.0,
+    }

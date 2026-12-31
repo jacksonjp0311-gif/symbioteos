@@ -291,6 +291,21 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "Engine v8.0 packs all 240 E8 roots into a branchless 2 KB int8x4 L0 Vulkan LUT (2.10x 32K decode speedup: 3.18 -> 6.67 t/s) and lifts Gemma 4 31B 0.928 GiB global 256K KV (21.56x cut) to 10/10 exact recall (0 char edits)."
         ),
     },
+    {
+        "path": "science_vault://23_engine_v9_frontier_thermometer_and_dual_needle_impossibility",
+        "text": (
+            "Authoritative Reference: Engine v9.0 Laws VI-VII, Frontier Thermometer & Dual-Needle Scalar Impossibility (SymbioteOS v103.0, Paper LIII, Master Receipt #12 sha256=9bcf1cbbf39d06e3): "
+            "Law VI (H64 subset E8 Symmetry & Frontier Thermometer): All 64 rows of H64 split into 8-element blocks of even parity mapping basis outliers onto exact Type-2 E8 roots (alpha=1.0). "
+            "Sorting global layers by uncompressed FP16 frontier excess energy phi_f(h) = LSE_f(h) - ln(n_front) separates anti-aligned negative-cone layers (phi_f < 0, Jensen witness) from aligned layers cleanly at phi_f = +1.0, "
+            "yielding zero-flag auto-shield delta_b_auto(h) = -clamp(eta * [1.5 + sqrt(2 ln N_eff) * ReLU(1.8 - phi_f(h))], 0.0, 4.8) where eta = beta^2 * alpha - 1. "
+            "Law VII (3-Tier Fractal Memory L1 FP16[512] -> L2 phase_q2[8192] -> L3 phase_e8[deep]): On Gemma 4 26B-A4B (Radeon 8060S), achieves strict Pareto dominance over Stock FP16: "
+            "0.299 GiB (306.25 MiB) total 256K KV (17.70x total / 20.87x global), 16.083 GiB total VRAM (5.0 GiB saved), 38.26 t/s @ 16K (+15.0% faster than FP16), 32.01 t/s @ 32K (+3.1% faster), "
+            "22/24 exact pass/fail map on blind CODE-EXEC-24 (20.0% faster), and 221.87 MiB 128K .phasepkt restored cold in 1.73s (954.1x faster than re-prefill). "
+            "Z3 Dual-Needle Scalar Impossibility Theorem: For any alpha in (0, 1) and u = s*/sigma0^2 inside ((1 - sqrt(1 - alpha))/alpha, (1 + sqrt(1 - alpha))/alpha) (for E8: (0.639, 2.301)), "
+            "no scalar (beta, delta_b) simultaneously balances distractor partition mass and archive-vs-frontier needle height; shielding active variables in L2 phase_q2 (3.62x gentler eta, 2.17x narrower band) prevents 70%-72.5% recency winner-flips. "
+            "Gemma 4 K=V Tweedie self-healing holds in diffuse liquid regimes (0.998x) whereas sharp needles (0.676x) rely on Post-Attention RMSNorm; uncentered carriers (c >= 0.5) also induce coherent E8 lattice lock-in bias unless centered."
+        ),
+    },
 )
 
 

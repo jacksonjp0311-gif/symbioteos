@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "102.0.0"
-description = "SymbioteOS v102.0: 122-Organ Phase Memory Physics, Engine v8.0/v9.0 Bridge, Mountable PHPKT535 Project Brains & Zero-Lag Sanctuary (3-Regime C^1 Gumbel-REM Thermodynamics, 2 New Z3 Proofs, Opt-In PhaseGemma4-26B-A4B, O(N) Frozen-Block Streaming, 57 SHA-256 Manifests & Photonic Apex 8K)."
+version = "103.0.0"
+description = "SymbioteOS v103.0: Cognitive MMU, Thermodynamic Metacognition, Salience-Gated 3-Tier Consolidation, Shared-Hippocampus Swarm & Opt-In Bicameral Coordinator (122 Organs, Receipt #12 Calibrated, 5-Axis Wilson-Loop Tensor & Photonic Apex 8K)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

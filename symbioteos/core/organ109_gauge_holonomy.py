@@ -118,6 +118,57 @@ def band_gate_epistemic_actuation(
     return round(float(math.tanh(float(gamma) * x) * math.exp(-float(beta) * x * x)), 5)
 
 
+def compute_thermodynamic_wilson_axis(
+    phi_f_min: float | None,
+    *,
+    n_eff: int = 16384,
+    alpha_tier: float = 0.6803,
+    applied_delta_b: float | None = None,
+) -> dict[str, Any]:
+    """
+    SymbioteOS v103.0 5th Axis of the Cognitive Wilson-Loop Tensor (`W_thermo` in [0, 1]):
+    Translates Engine v9.0 Frontier Thermometer excess energy `phi_f(h) = LSE_f(h) - ln(n_front)`
+    into a normalized compressed-archive context-blindness risk score (`0.0` when `phi_f_min`
+    is None or aligned >= 1.8; rises sharply on uncompensated negative-cone layers `phi_f < 0`).
+    """
+    if phi_f_min is None:
+        return {
+            "w_thermo": 0.0,
+            "phi_f_min": None,
+            "delta_b_auto_nats": 0.0,
+            "cone_regime": "UNOBSERVED",
+            "context_blindness_alert": False,
+        }
+    pf = float(phi_f_min)
+    a = min(0.9999, max(0.05, float(alpha_tier)))
+    eta = (1.0 - a) / a
+    sqrt_2ln_n = math.sqrt(2.0 * math.log(max(2, int(n_eff))))
+    raw_shield = eta * (1.5 + sqrt_2ln_n * max(0.0, 1.8 - pf))
+    db_auto = -min(4.8, max(0.0, raw_shield))
+    if pf < 0.0:
+        regime = "NEGATIVE_CONE_ANTI_ALIGNED"
+    elif pf < 1.8:
+        regime = "TRANSITION_CONE"
+    else:
+        regime = "ALIGNED_NEEDLE_FRONTIER"
+
+    if applied_delta_b is not None:
+        # Measure uncompensated thermodynamic gap relative to optimal auto shield
+        gap = max(0.0, abs(db_auto) - abs(min(0.0, float(applied_delta_b))))
+        w_thermo = min(1.0, gap / 4.0)
+    else:
+        # Intrinsic frontier cone stress: 0.0 for aligned (>=1.8), 0.35..0.95 for negative-cone (<0)
+        w_thermo = min(1.0, max(0.0, (1.8 - pf) / 2.6)) if pf < 1.8 else 0.0
+
+    return {
+        "w_thermo": round(float(w_thermo), 5),
+        "phi_f_min": round(pf, 4),
+        "delta_b_auto_nats": round(db_auto, 4),
+        "cone_regime": regime,
+        "context_blindness_alert": bool(w_thermo >= 0.50),
+    }
+
+
 def allocate_hopfield_ninio_stages(
     cal_p: float,
     *,
@@ -480,14 +531,15 @@ class Organ109GaugeHolonomyProbe:
         prompt_preview: str = "",
         verified_answer: str = "",
         organ_source: str = "",
+        phi_f_min: float | None = None,
+        n_eff: int = 16384,
+        alpha_tier: float = 0.6803,
+        applied_delta_b: float | None = None,
     ) -> dict[str, Any]:
         """
-        Paper XXVI Per-Turn 4-Axis Cognitive Wilson-Loop Tensor (< 0.5 ms CPU, 0.0 MB VRAM):
-          Tensor = (one_minus_alpha, W_inv, W_sym, W_tri_aligned)
-        Calibrated directly from Phase 0 bare-metal findings:
-          - W_inv and W_sym are primary defect detectors (AUROC 0.90-1.00 across CoT & direct).
-          - W_tri_aligned is Procrustes-calibrated auxiliary tri-species loop geometry.
-          - Records verified high-Wilson-Loop defect rescues for decoupled CORTEX v84.0 sleep.
+        Paper XXVI + Paper LIII Per-Turn 5-Axis Thermodynamic Cognitive Wilson-Loop Tensor (< 0.5 ms CPU, 0.0 MB VRAM):
+          Tensor = (one_minus_alpha, W_inv, W_sym, W_tri_aligned, W_thermo)
+        Backward-compatible: when `phi_f_min` is None, `w_thermo == 0.0` and `w_joint` matches the v88-v102 4-axis tensor exactly.
         """
         t0 = time.perf_counter()
         has_tri = (gpu_vec is not None) and (cpu_vec is not None) and (npu_vec is not None)
@@ -527,12 +579,22 @@ class Organ109GaugeHolonomyProbe:
             # Cross-substrate gauge disagreement proxy when no explicit pi(x) probe was issued
             w_sym = round(min(1.0, max(0.0, 0.5 * float(claim_contradictions > 0) + 0.35 * max(0.0, float(sheaf_energy) - 0.30))), 5)
 
-        w_joint = round(min(1.0, 0.55 * w_inv + 0.30 * w_sym + 0.15 * w_tri), 5)
-        is_flat = bool(w_inv < 0.05 and w_sym < 0.12 and w_joint < 0.15)
+        thermo = compute_thermodynamic_wilson_axis(
+            phi_f_min,
+            n_eff=n_eff,
+            alpha_tier=alpha_tier,
+            applied_delta_b=applied_delta_b,
+        )
+        w_thermo = float(thermo["w_thermo"])
+        w_joint_base = 0.55 * w_inv + 0.30 * w_sym + 0.15 * w_tri
+        w_joint = round(min(1.0, w_joint_base + (0.20 * w_thermo if phi_f_min is not None else 0.0)), 5)
+        is_flat = bool(w_inv < 0.05 and w_sym < 0.12 and w_joint < 0.15 and w_thermo < 0.45)
         hp = allocate_hopfield_ninio_stages(cal_p, f_holonomy=w_joint)
         act = band_gate_epistemic_actuation(w_joint + 0.35 * (1.0 - float(cal_p)))
         if int(claim_contradictions) > 0 or w_joint >= 0.35:
             verdict = "HIGH_WILSON_LOOP_DEFECT"
+        elif bool(thermo["context_blindness_alert"]):
+            verdict = "THERMODYNAMIC_CONE_DEFECT"
         elif any_organ_verified and is_flat:
             verdict = "ORTHOGONAL_LOOP_CLOSED"
         elif is_flat:
@@ -549,6 +611,8 @@ class Organ109GaugeHolonomyProbe:
             "w_sym": w_sym,
             "w_tri_species": round(w_tri, 5),
             "w_tri_unaligned": round(w_tri_unaligned, 5),
+            "w_thermo": round(w_thermo, 5),
+            "thermodynamic_axis": thermo,
             "w_joint": w_joint,
             "procrustes_aligned": bool(self.procrustes_aligned),
             "anchor_count": len(self._anchor_g),
@@ -569,6 +633,7 @@ class Organ109GaugeHolonomyProbe:
             "f_tri_unaligned": round(w_tri_unaligned, 5),
             "f_inv": w_inv,
             "w_sym": w_sym,
+            "w_thermo": round(w_thermo, 5),
             "w_joint": w_joint,
             "one_minus_alpha": one_minus_alpha,
             "procrustes_aligned": bool(self.procrustes_aligned),

@@ -1339,6 +1339,19 @@ class Organ103BioAutonomicNetwork:
                 or "strictly_monotone_in_alpha" in blob
             ):
                 cytokines.append("CONTEXT_HORIZON_MONOTONICITY_CHECK")
+            if (
+                explicit_cy == "FRONTIER_NEGATIVE_CONE_ALERT"
+                or "negative_cone_anti_aligned" in blob
+                or "frontierthermometer(" in blob
+            ):
+                cytokines.append("FRONTIER_NEGATIVE_CONE_ALERT")
+            if (
+                explicit_cy == "DUAL_NEEDLE_SCALAR_IMPOSSIBILITY"
+                or "dualneedle(" in blob
+                or "dualneedleband(" in blob
+                or "impossibility_bands" in blob
+            ):
+                cytokines.append("DUAL_NEEDLE_SCALAR_IMPOSSIBILITY")
 
         # 15. v101.0 Number Theory (O119), Systems Tensor Bounds (O120) & Betz Limit (O122) Z3 Reflexes
         if org == "Organ119_NumberTheoryDiophantineLab":
@@ -1636,6 +1649,22 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "finite_reliability_horizon_monotonicity"}),
                 "Certify Finite-Reliability Power-Law Context Horizon Monotonicity via Z3 SMT.",
                 action_tag="finite_reliability_horizon_monotonicity",
+            )
+        if "FRONTIER_NEGATIVE_CONE_ALERT" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "FRONTIER_NEGATIVE_CONE_ALERT",
+                json.dumps({"action": "prove_physics_domain", "preset": "jensen_negative_cone_thermometer_bound"}),
+                "Certify Engine v9.0 Jensen Negative-Cone Frontier Thermometer Amplification via Z3 SMT.",
+                action_tag="jensen_negative_cone_thermometer_bound",
+            )
+        if "DUAL_NEEDLE_SCALAR_IMPOSSIBILITY" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "DUAL_NEEDLE_SCALAR_IMPOSSIBILITY",
+                json.dumps({"action": "prove_physics_domain", "preset": "dual_needle_scalar_impossibility_band"}),
+                "Certify Dual-Needle Scalar Impossibility Band (alpha*u^2 - 2u + 1 < 0 => UNSAT) via Z3 SMT.",
+                action_tag="dual_needle_scalar_impossibility_band",
             )
         if "KV_INVARIANCE_CHECK" in cytokines or "KV_INVARIANCE_VIOLATION" in cytokines:
             cy_kv = "KV_INVARIANCE_VIOLATION" if "KV_INVARIANCE_VIOLATION" in cytokines else "KV_INVARIANCE_CHECK"

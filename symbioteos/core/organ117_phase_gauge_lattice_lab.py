@@ -783,6 +783,122 @@ def solve_context_horizon_law(
     }
 
 
+def solve_rem_frontier_thermometer(
+    *,
+    phi_f: float = -0.24,
+    n_eff: int = 16384,
+    alpha: float = 0.6803,
+    beta: float | None = None,
+    sigma0: float = 3.5,
+    carrier_c: float = 0.0,
+    applied_delta_b: float | None = None,
+) -> dict[str, Any]:
+    """
+    Exact Engine v9.0 Zero-Flag Frontier Thermometer Law, Dual-Needle Scalar
+    Impossibility Band, Carrier Lock-In Audit, and Master Receipt #12 3-Tier
+    Fractal Memory Pareto Table (Pure CPU, 0.0 MB GPU VRAM).
+
+      phi_f(h) = LSE_f(h) - ln(n_front)
+      eta = beta^2 * alpha - 1
+      delta_b_auto(h) = -clamp(eta * [1.5 + sqrt(2 ln N_eff) * ReLU(1.8 - phi_f(h))], 0.0, 4.8)
+    """
+    a = min(0.9999, max(0.05, float(alpha)))
+    b_val = (1.0 / a) if beta is None else float(beta)
+    eta = max(0.0, (b_val * b_val) * a - 1.0)
+    n_i = max(2, int(n_eff))
+    s0 = max(0.1, float(sigma0))
+    c_val = min(0.95, max(0.0, float(carrier_c)))
+    pf = float(phi_f)
+
+    sqrt_2ln_n = math.sqrt(2.0 * math.log(float(n_i)))
+    relu_term = max(0.0, 1.8 - pf)
+    raw_shield = eta * (1.5 + sqrt_2ln_n * relu_term)
+    delta_b_auto = -min(4.8, max(0.0, raw_shield))
+
+    if pf < 0.0:
+        cone_regime = "NEGATIVE_CONE_ANTI_ALIGNED"
+    elif pf < 1.8:
+        cone_regime = "TRANSITION_CONE"
+    else:
+        cone_regime = "ALIGNED_NEEDLE_FRONTIER"
+
+    # Carrier-corrected noise variance factor: eta_eff = eta / (1 - c)
+    eta_carrier_eff = eta / max(0.05, 1.0 - c_val)
+    carrier_lock_in_alert = bool(c_val >= 0.50)
+
+    # Exact Z3-proven Dual-Needle Scalar Impossibility Band across all 5 lattice tiers:
+    # No scalar (beta, delta_b) matches both distractor mass and needle height in u in (u_lo, u_hi).
+    tier_specs = [
+        ("phase_e8", 1.125, 0.6803),
+        ("d4_32", 1.25, 0.7445),
+        ("vq4d_64", 1.50, 0.8148),
+        ("phase_q2", 2.25, 0.8850),
+        ("phase_q3", 3.25, 0.9680),
+    ]
+    impossibility_bands: dict[str, dict[str, Any]] = {}
+    for tname, bpe, ta in tier_specs:
+        sq = math.sqrt(max(0.0, 1.0 - ta))
+        u_lo = (1.0 - sq) / ta
+        u_hi = (1.0 + sq) / ta
+        impossibility_bands[tname] = {
+            "bpe": bpe,
+            "alpha": ta,
+            "eta": round((1.0 - ta) / ta, 4),
+            "u_lo": round(u_lo, 4),
+            "u_hi": round(u_hi, 4),
+            "u_width": round(u_hi - u_lo, 4),
+            "forbidden_s_lo_nats": round(u_lo * s0 * s0, 2),
+            "forbidden_s_hi_nats": round(u_hi * s0 * s0, 2),
+        }
+
+    eta_e8 = (1.0 - 0.6803) / 0.6803
+    eta_q2 = (1.0 - 0.8850) / 0.8850
+    l3_to_l2_bias_ratio = eta_e8 / eta_q2
+
+    unshielded_alert = bool(pf < 0.0 and (applied_delta_b is not None and float(applied_delta_b) > -0.5))
+    reflex = "FRONTIER_NEGATIVE_CONE_ALERT" if (pf < 0.0 or unshielded_alert) else "DUAL_NEEDLE_SCALAR_IMPOSSIBILITY"
+
+    receipt12_pareto = {
+        "receipt_sha16": "9bcf1cbbf39d06e3",
+        "gemma4_26b_a4b_fp16_256k_kv_gib": 5.293,
+        "gemma4_26b_a4b_3tier_256k_kv_gib": 0.299,
+        "gemma4_26b_a4b_3tier_256k_kv_mib": 306.25,
+        "gemma4_26b_a4b_3tier_256k_cut_x": 17.70,
+        "gemma4_26b_a4b_3tier_total_vram_gib": 16.083,
+        "gemma4_26b_a4b_16k_tps": 38.26,
+        "gemma4_26b_a4b_16k_speedup_vs_fp16_pct": 15.0,
+        "gemma4_26b_a4b_32k_tps": 32.01,
+        "gemma4_26b_a4b_code_exec_24": "22/24 (exact FP16 map, 20.0% faster)",
+        "gemma4_26b_a4b_128k_crystal_mib": 221.87,
+        "gemma4_26b_a4b_128k_restore_s": 1.73,
+        "gemma4_26b_a4b_128k_speedup_x": 954.1,
+        "qwen4_35b_zero_flag_32k_wt2_ppl": 7.2148,
+        "keqv_tweedie_scope": "diffuse_liquid=0.998x_self_healing vs sharp_needle=0.676x_rmsnorm_rescued",
+        "chi8_radial_tying_mse_share_pct": 13.30,
+    }
+
+    return {
+        "action": "rem_frontier_thermometer",
+        "phi_f_nats": round(pf, 4),
+        "n_eff": n_i,
+        "alpha": round(a, 5),
+        "beta": round(b_val, 5),
+        "eta": round(eta, 5),
+        "sigma0": round(s0, 4),
+        "carrier_c": round(c_val, 4),
+        "eta_carrier_corrected": round(eta_carrier_eff, 5),
+        "carrier_lock_in_alert": carrier_lock_in_alert,
+        "cone_regime": cone_regime,
+        "raw_shield_nats": round(raw_shield, 4),
+        "delta_b_auto_nats": round(delta_b_auto, 4),
+        "clamped_at_ceiling": bool(raw_shield >= 4.8),
+        "l3_to_l2_bias_ratio": round(l3_to_l2_bias_ratio, 3),
+        "impossibility_bands": impossibility_bands,
+        "receipt12_pareto": receipt12_pareto,
+        "reflex_cytokine": reflex,
+    }
+
+
 class Organ117PhaseGaugeLatticeLab:
     """
     Organ 117: Phase-Gauge & Spherical Lattice Lab (Pure CPU, 0.0 MB GPU VRAM).
@@ -874,6 +990,20 @@ class Organ117PhaseGaugeLatticeLab:
         # 9. v102.0 Finite-Reliability Context Horizon Law & Gemma 4 Algebraic K=V Fusion 256K
         if any(k in low for k in ("context horizon", "power-law horizon", "power law horizon", "finite-reliability", "gemma 4", "gemma4", "k=v fusion", "26b-a4b", "2kb lut", "2 kb lut")):
             tasks.append({"action": "context_horizon_law"})
+
+        # 10. v103.0 Engine v9.0 Frontier Thermometer (phi_f), Jensen Negative-Cone & Dual-Needle Impossibility Band
+        if any(k in low for k in ("frontier thermometer", "phi_f", "negative cone", "negative-cone", "dual-needle", "dual needle", "winner flip", "winner-flip", "db_auto", "delta_b_auto", "receipt 12", "receipt #12", "code-exec-24")):
+            m_pf = re.search(r"phi_?f\s*=\s*(-?\d+(?:\.\d+)?)", low)
+            m_neff = re.search(r"n_?eff\s*=\s*(\d+)", low)
+            m_s0 = re.search(r"sigma_?0\s*=\s*(\d+(?:\.\d+)?)", low)
+            m_cc = re.search(r"carrier_?c\s*=\s*(\d+(?:\.\d+)?)", low)
+            tasks.append({
+                "action": "rem_frontier_thermometer",
+                "phi_f": float(m_pf.group(1)) if m_pf else -0.24,
+                "n_eff": int(m_neff.group(1)) if m_neff else 16384,
+                "sigma0": float(m_s0.group(1)) if m_s0 else 3.5,
+                "carrier_c": float(m_cc.group(1)) if m_cc else 0.0,
+            })
 
         return tasks
 
@@ -1085,6 +1215,25 @@ class Organ117PhaseGaugeLatticeLab:
                     f"q2={g4['gemma4_31b_v8_flagship_q2_kv_gib']}GiB, e8_glb={g4['gemma4_31b_v8_extreme_e8_global_gib']}GiB, 2KB_LUT={g4['e8_2kb_lut_32k_speedup_x']}x)"
                 )
                 cy = "CONTEXT_HORIZON_MONOTONICITY_CHECK"
+            elif act in ("rem_frontier_thermometer", "frontier_thermometer", "dual_needle", "phi_f"):
+                data = solve_rem_frontier_thermometer(
+                    phi_f=float(req.get("phi_f", -0.24)),
+                    n_eff=int(req.get("n_eff", 16384)),
+                    alpha=float(req.get("alpha", 0.6803)),
+                    beta=(float(req["beta"]) if req.get("beta") is not None else None),
+                    sigma0=float(req.get("sigma0", 3.5)),
+                    carrier_c=float(req.get("carrier_c", 0.0)),
+                    applied_delta_b=(float(req["applied_delta_b"]) if req.get("applied_delta_b") is not None else None),
+                )
+                b_e8 = data["impossibility_bands"]["phase_e8"]
+                b_q2 = data["impossibility_bands"]["phase_q2"]
+                r12 = data["receipt12_pareto"]
+                exact_val = (
+                    f"FrontierThermometer(phi_f={data['phi_f_nats']},{data['cone_regime']},eta={data['eta']},db_auto={data['delta_b_auto_nats']}nats) | "
+                    f"DualNeedle(E8=[{b_e8['u_lo']},{b_e8['u_hi']}],q2=[{b_q2['u_lo']},{b_q2['u_hi']}],L3/L2_eta={data['l3_to_l2_bias_ratio']}x) | "
+                    f"Gemma4_26B_R12(FP16_256K_KV=5.293GiB->3Tier_KV={r12['gemma4_26b_a4b_3tier_256k_kv_gib']}GiB,total={r12['gemma4_26b_a4b_3tier_total_vram_gib']}GiB,16K={r12['gemma4_26b_a4b_16k_tps']}t/s,128K_restore={r12['gemma4_26b_a4b_128k_restore_s']}s)"
+                )
+                cy = str(data.get("reflex_cytokine") or "FRONTIER_NEGATIVE_CONE_ALERT")
             else:
                 data = solve_memory_index_audit(
                     vectors=live_vectors,
@@ -1140,6 +1289,7 @@ class Organ117PhaseGaugeLatticeLab:
                 "phasepkt_swarm_audit",
                 "rem_spin_glass_equilibrium",
                 "context_horizon_law",
+                "rem_frontier_thermometer",
                 "full_audit",
             ],
             "gpu_vram_mb": 0.0,

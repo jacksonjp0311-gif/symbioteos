@@ -290,7 +290,11 @@
     if (state.drawerTab === 'hippocampus') {
       const h = st.hippocampus || {};
       const rt = h.runtime || {};
+      const mmu = st.mmu || {};
+      const bic = st.bicameral || {};
+      const vbud = bic.vram_budget || {};
       const crystals = Array.isArray(h.crystals) ? h.crystals : [];
+      const branches = Array.isArray(mmu.branches) ? mmu.branches : [];
       const curCtx = Number(rt.ctx_size || 32768);
       const curCtxK = curCtx >= 1000000 ? '1M' : `${Math.round(curCtx / 1024)}K`;
       const ctxLabel = Number(rt.max_ctx_supported || 65536) >= 1000000
@@ -321,8 +325,28 @@
             `<input type="text" id="inpProjectBrainName" placeholder="Project brain name..." maxlength="48" style="background:rgba(15,23,42,0.85);color:#e2e8f0;border:1px solid rgba(56,189,248,0.32);border-radius:8px;padding:4px 8px;font-size:11px;font-family:var(--mono);width:160px" />` +
             `<button type="button" class="rec-btn-approve" id="btnSnapLiveV5">Seal Project Brain (Slot 0)</button>` +
             `<button type="button" class="ghost-btn" id="btnSnapCrystal">Seal PHPKT001 Crystal</button>` +
+            `<button type="button" class="ghost-btn" id="btnForkKvBranch">Fork KV Branch</button>` +
+            `<button type="button" class="ghost-btn" id="btnSwarmHandoff">Test 0-Prefill Swarm</button>` +
           `</div>` +
         `</div>` +
+        `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-bottom:10px">` +
+          `<div class="rec-agent-card">` +
+            `<h4>Cognitive MMU &amp; KV Git Branches</h4>` +
+            `<div class="meta">HEAD: <code>${esc(mmu.head_branch || 'main')}</code> · Indexed: ${Number(mmu.brains_indexed || 0)} · Branches: ${Number(mmu.branches_count || 0)} · Disk: ${Number(mmu.total_disk_mb || 0)} MB</div>` +
+            `<p>Tamper blocks: ${Number(mmu.tamper_blocks_total || 0)} · Family guard blocks: ${Number(mmu.family_mismatch_blocks_total || 0)} · R12 128K restore: 1.73s (954.1x)</p>` +
+          `</div>` +
+          `<div class="rec-agent-card">` +
+            `<h4>Opt-In Bicameral Coordinator (R12 Calibrated)</h4>` +
+            `<div class="meta">${bic.opt_in_enabled ? '<strong style="color:#6ee7b7">OPT-IN ACTIVE</strong>' : 'SINGLE-GPU DEFAULT (SYMBIOTE_BICAMERAL=0)'} · Budget: ${Number(vbud.combined_vram_gib || 38.583)} / ${Number(vbud.available_vram_gib || 64)} GiB</div>` +
+            `<p>Qwen4-35B (:18790, 22.5 GiB) + Gemma4-26B 3-Tier 256K (:18791, 16.083 GiB) = ${Number(vbud.headroom_gib || 25.417)} GiB headroom (${esc(vbud.verdict || 'SAFE')}).</p>` +
+          `</div>` +
+        `</div>` +
+        (branches.length
+          ? `<div style="margin-bottom:8px;font-family:var(--mono);font-size:11px;color:#94a3b8">KV Branches: ` +
+              branches.slice(0, 5).map((b) => `<span class="rec-depth-pill" style="margin-right:4px">${esc(b.branch)}@${esc(String(b.commit_sha16 || '').slice(0, 8))}</span>`).join('') +
+            `</div>`
+          : '') +
+        `<div id="recSwarmFeedback" style="font-family:var(--mono);font-size:11px;color:#6ee7b7;margin-bottom:6px"></div>` +
         (crystals.length
           ? `<div class="rec-steps-list">` +
               crystals.map((c) => {
@@ -413,6 +437,57 @@
           } catch (_) {
             sbtn.disabled = false;
             sbtn.textContent = 'Seal PHPKT001 Crystal';
+          }
+        };
+      }
+      const fbtn = document.getElementById('btnForkKvBranch');
+      if (fbtn) {
+        fbtn.onclick = async () => {
+          fbtn.disabled = true;
+          fbtn.textContent = 'Forking...';
+          const pName = (document.getElementById('inpProjectBrainName')?.value || '').trim() || `branch_${Date.now() % 10000}`;
+          try {
+            const r = await fetch('/api/agents/mmu/branch/fork', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ branch_name: pName, note: 'UI KV Git branch checkpoint', include_slot0: false }),
+            });
+            const j = await r.json();
+            if (j && j.ok) {
+              await loadDrawerData('hippocampus');
+            } else {
+              fbtn.disabled = false;
+              fbtn.textContent = 'Fork KV Branch';
+            }
+          } catch (_) {
+            fbtn.disabled = false;
+            fbtn.textContent = 'Fork KV Branch';
+          }
+        };
+      }
+      const swbtn = document.getElementById('btnSwarmHandoff');
+      if (swbtn) {
+        swbtn.onclick = async () => {
+          swbtn.disabled = true;
+          swbtn.textContent = 'Auditing Swarm...';
+          const fb = document.getElementById('recSwarmFeedback');
+          try {
+            const r = await fetch('/api/agents/swarm/handoff', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ goal: 'Zero-re-prefill shared-hippocampus specialist verification' }),
+            });
+            const j = await r.json();
+            if (fb) {
+              fb.textContent = j && j.ok
+                ? `Swarm ${j.verdict}: ${j.roles_executed} roles, re_prefill=${j.re_prefill_tokens}, k_diff=${j.kv_audit?.k_write_max_diff}, SHA:${j.proof_sha16} (${j.mode})`
+                : `Swarm error: ${j?.error || 'failed'}`;
+            }
+          } catch (err) {
+            if (fb) fb.textContent = `Swarm error: ${err}`;
+          } finally {
+            swbtn.disabled = false;
+            swbtn.textContent = 'Test 0-Prefill Swarm';
           }
         };
       }

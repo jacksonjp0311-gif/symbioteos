@@ -1032,3 +1032,43 @@ class Organ56SleepConsolidationEngine:
             "ready_to_dream": hi_sal >= 9,
             "auto_apply_cpu_only": self.auto_apply_cpu_only,
         }
+
+    def export_salience_tier_sleep_proposal(
+        self,
+        *,
+        spans: list[dict[str, Any]] | None = None,
+        target_model: str = "PhaseQwen4-35B-A3B",
+        max_items: int = 16,
+    ) -> dict[str, Any]:
+        """
+        Bridge Organ 56 buffered episodes (or explicit spans) through the v103.0
+        `SalienceTierGovernor` to emit a SHA-256-sealed, proposal-only KV-Invariant
+        `(Q, O)` LoRA consolidation bundle (`forbid_k_v_mutation=True`, `0.0 MB` VRAM).
+        """
+        from symbioteos.core.salience_tier_governor import SalienceTierGovernor
+
+        gov = SalienceTierGovernor()
+        src_spans = list(spans) if spans is not None else [
+            {
+                "id": f"ep_{idx}",
+                "text": str(e.get("prompt_preview") or e.get("lesson") or ""),
+                "z3_verified": str(e.get("verifier_status") or "").upper() == "EXACT_VERIFIED",
+                "human_correction": bool(e.get("human_feedback")),
+                "reference_hits": 2 if float(e.get("salience", 0.0)) >= 0.6 else 0,
+            }
+            for idx, e in enumerate(self.episodes[-48:])
+            if str(e.get("prompt_preview") or e.get("lesson") or "").strip()
+        ]
+        classified = gov.classify_spans(src_spans)
+        proposal = gov.build_kv_invariant_sleep_proposal(
+            classified,
+            target_model=target_model,
+            max_items=max_items,
+        )
+        return {
+            "ok": True,
+            "organ": "Organ56_SleepConsolidation",
+            "classification": {k: v for k, v in classified.items() if k != "assignments"},
+            "proposal": proposal,
+            "gpu_vram_mb": 0.0,
+        }

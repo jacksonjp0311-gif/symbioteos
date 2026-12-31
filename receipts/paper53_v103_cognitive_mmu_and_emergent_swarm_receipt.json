@@ -1,0 +1,77 @@
+{
+  "all_passed": true,
+  "checks": [
+    {
+      "detail": "synced=2 rejected=1 tamper_blocks=1",
+      "id": "P1_mmu_sync_and_tamper_block",
+      "passed": true
+    },
+    {
+      "detail": "matched=proteomics_qwen.phasepkt sim=0.5148",
+      "id": "P1_mmu_semantic_routing",
+      "passed": true
+    },
+    {
+      "detail": "mismatch_blocked=True mount_ok=True re_prefill=0",
+      "id": "P1_mmu_family_guard_and_zero_prefill_mount",
+      "passed": true
+    },
+    {
+      "detail": "main=f8281112f07edeca -> lats_d2=91fda3318df1c2cb -> rollback=main",
+      "id": "P1_kv_git_branch_fork_and_rollback",
+      "passed": true
+    },
+    {
+      "detail": "backtracks=1 kv_branches=1",
+      "id": "P1_organ118_lats_auto_kv_branch",
+      "passed": true
+    },
+    {
+      "detail": "db_auto=-4.8 z3_jensen=a94f575379aa5c6b z3_dual=2f2d96b61dc997e0",
+      "id": "P2_organ117_thermometer_and_z3_proofs",
+      "passed": true,
+      "z3_dual_needle_sha16": "2f2d96b61dc997e0",
+      "z3_jensen_sha16": "a94f575379aa5c6b"
+    },
+    {
+      "detail": "cytokines=['FRONTIER_NEGATIVE_CONE_ALERT', 'DUAL_NEEDLE_SCALAR_IMPOSSIBILITY'] planned_arcs=2",
+      "id": "P2_organ103_dual_z3_reflexes",
+      "passed": true
+    },
+    {
+      "detail": "w4_thermo=0.0 w5_thermo=1.0 verdict=THERMODYNAMIC_CONE_DEFECT",
+      "id": "P2_organ109_5axis_wilson_and_mti",
+      "passed": true
+    },
+    {
+      "detail": "cut=5.294x bloom_evicted=1 sleep_sha=8d5d61d9096bc758",
+      "id": "P3_salience_l1_l2_l3_and_organ56_sleep_proposal",
+      "passed": true
+    },
+    {
+      "detail": "roles=3 re_prefill=0 k_diff=0.0 shear_blocked=True sha=6859dccb5d55105f",
+      "id": "P4_shared_hippocampus_swarm_zero_reprefill",
+      "passed": true
+    },
+    {
+      "detail": "z13_64g=38.583GiB(headroom=25.417GiB) gpu_24g_blocked=True",
+      "id": "P4_bicameral_vram_gate_receipt12_calibrated",
+      "passed": true
+    },
+    {
+      "detail": "winner=SECONDARY_GEMMA4 primary_errs=2 secondary_errs=0 sha=c1ecbbf41a2932e6",
+      "id": "P4_bicameral_z3_debate_arbitration",
+      "passed": true
+    }
+  ],
+  "checks_passed": 12,
+  "checks_total": 12,
+  "created_utc": "2026-12-31T05:57:46Z",
+  "elapsed_ms": 246.48,
+  "gpu_vram_mb": 0.0,
+  "receipt12_anchor_sha16": "9bcf1cbbf39d06e3",
+  "receipt_sha16": "2409ac577478f33f",
+  "receipt_sha256": "2409ac577478f33f677b1af82531744ecdd9c530423b06220a8d152e9e0da8d1",
+  "schema": "symbioteos.paper53_v103_pilot_receipt.v1",
+  "version": "103.0.0"
+}

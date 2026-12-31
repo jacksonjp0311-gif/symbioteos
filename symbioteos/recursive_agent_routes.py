@@ -27,17 +27,58 @@ from typing import Any
 
 from symbioteos import __version__
 from symbioteos.core.artifact_trace_service import build_a2a_agent_card
+from symbioteos.core.bicameral_swarm_coordinator import BicameralCoordinator, SharedHippocampusSwarm
+from symbioteos.core.cognitive_mmu import CognitiveMMU
 from symbioteos.core.phase_packet_bridge import (
     default_crystal_dir,
     discover_local_phase_packets,
     inspect_phase_packet,
     pack_numpy_phase_packet,
 )
+from symbioteos.core.salience_tier_governor import SalienceTierGovernor
 from symbioteos.local_security import safe_resolve_under
 
 
 def _get_orch(engine: Any):
     return getattr(engine, "organ118_recursive_agents", None)
+
+
+def _get_mmu(engine: Any) -> CognitiveMMU:
+    orch = _get_orch(engine)
+    if orch is not None and getattr(orch, "mmu", None) is not None:
+        return orch.mmu
+    mmu = getattr(engine, "_cognitive_mmu", None)
+    if mmu is None:
+        mmu = CognitiveMMU()
+        setattr(engine, "_cognitive_mmu", mmu)
+    return mmu
+
+
+def _get_salience_gov(engine: Any) -> SalienceTierGovernor:
+    gov = getattr(engine, "_salience_tier_governor", None)
+    if gov is None:
+        gov = SalienceTierGovernor()
+        setattr(engine, "_salience_tier_governor", gov)
+    return gov
+
+
+def _get_swarm(engine: Any) -> SharedHippocampusSwarm:
+    sw = getattr(engine, "_shared_hippocampus_swarm", None)
+    if sw is None:
+        sw = SharedHippocampusSwarm(mmu=_get_mmu(engine))
+        setattr(engine, "_shared_hippocampus_swarm", sw)
+    return sw
+
+
+def _get_bicameral(engine: Any) -> BicameralCoordinator:
+    bc = getattr(engine, "_bicameral_coordinator", None)
+    if bc is None:
+        bc = BicameralCoordinator(
+            organ102_formal=getattr(engine, "organ102_formal", None),
+            organ109_holonomy=getattr(engine, "organ109_holonomy", None),
+        )
+        setattr(engine, "_bicameral_coordinator", bc)
+    return bc
 
 
 def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
@@ -78,8 +119,23 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
                 "crystals": discover_local_phase_packets(limit=12),
                 "crystal_dir_name": default_crystal_dir().name,
             },
+            "mmu": _get_mmu(engine).status_snapshot(),
+            "salience_governor": _get_salience_gov(engine).status_snapshot(),
+            "bicameral": _get_bicameral(engine).status_snapshot(),
             "gpu_vram_mb": 0.0,
         })
+        return True
+
+    if clean == "/api/agents/mmu/status":
+        mmu = _get_mmu(engine)
+        if str((qs.get("sync") or ["0"])[0]).strip() in ("1", "true", "yes"):
+            mmu.sync_from_disk()
+        handler._send_json(200, {"ok": True, "version": __version__, "mmu": mmu.status_snapshot(), "gpu_vram_mb": 0.0})
+        return True
+
+    if clean == "/api/agents/bicameral/status":
+        bc = _get_bicameral(engine)
+        handler._send_json(200, {"ok": True, "version": __version__, "bicameral": bc.status_snapshot(), "gpu_vram_mb": 0.0})
         return True
 
     if clean == "/api/agents/hippocampus":
@@ -269,6 +325,120 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
         if rst.get("ok") and hasattr(engine, "_record_dag_hop"):
             engine._record_dag_hop("Organ117_HippocampusRestore", fname[:56], f"SHA:{rst.get('payload_sha16', '')}", kind="EPISTEMIC")
         handler._send_json(status_code, rst)
+        return True
+
+    if clean == "/api/agents/mmu/route":
+        prompt = str((body or {}).get("prompt") or "").strip()
+        mmu = _get_mmu(engine)
+        mmu.sync_from_disk()
+        q4 = getattr(engine, "qwen4", None)
+        rt_fam = str((body or {}).get("runtime_family") or "").strip().lower()
+        if not rt_fam and q4 is not None and hasattr(q4, "hippocampus_runtime_snapshot"):
+            rt_fam = str(q4.hippocampus_runtime_snapshot().get("model_family") or "qwen4")
+        res = mmu.route_project_brain(
+            prompt,
+            runtime_family=rt_fam,
+            min_similarity=float((body or {}).get("min_similarity", 0.28)),
+            top_k=int((body or {}).get("top_k", 3)),
+        )
+        handler._send_json(200, res)
+        return True
+
+    if clean == "/api/agents/mmu/branch/fork":
+        bname = str((body or {}).get("branch") or (body or {}).get("branch_name") or "lats_branch").strip()
+        note = str((body or {}).get("note") or "").strip()
+        q4 = getattr(engine, "qwen4", None)
+        rt_fam = str((body or {}).get("model_family") or "qwen4").strip().lower()
+        res = _get_mmu(engine).fork_branch(
+            bname,
+            parent_branch=(body or {}).get("parent_branch"),
+            run_id=str((body or {}).get("run_id") or ""),
+            depth=int((body or {}).get("depth", 0)),
+            note=note,
+            qwen4_client=q4,
+            model_family=rt_fam,
+            use_live_slot0=bool((body or {}).get("include_slot0", False)),
+        )
+        handler._send_json(200 if res.get("ok") else 400, res)
+        return True
+
+    if clean == "/api/agents/mmu/branch/checkout":
+        bname = str((body or {}).get("branch") or (body or {}).get("branch_name") or "").strip()
+        if not bname:
+            handler._send_json(400, {"ok": False, "error": "Missing branch_name"})
+            return True
+        q4 = getattr(engine, "qwen4", None)
+        res = _get_mmu(engine).checkout_branch(
+            bname,
+            qwen4_client=q4,
+            runtime_family=str((body or {}).get("runtime_family") or ""),
+        )
+        handler._send_json(200 if res.get("ok") else 400, res)
+        return True
+
+    if clean == "/api/agents/mmu/branch/rollback":
+        bname = (body or {}).get("branch") or (body or {}).get("branch_name")
+        q4 = getattr(engine, "qwen4", None)
+        res = _get_mmu(engine).rollback_branch(
+            str(bname) if bname else None,
+            qwen4_client=q4,
+            runtime_family=str((body or {}).get("runtime_family") or ""),
+        )
+        handler._send_json(200 if res.get("ok") else 400, res)
+        return True
+
+    if clean == "/api/agents/salience/classify":
+        spans = list((body or {}).get("spans") or [])
+        gov = _get_salience_gov(engine)
+        classified = gov.classify_spans(
+            spans,
+            n_kv_layers=int((body or {}).get("n_kv_layers", 10)),
+            n_kv_heads=int((body or {}).get("n_kv_heads", 2)),
+            head_dim=int((body or {}).get("head_dim", 256)),
+            keqv_fused=bool((body or {}).get("keqv_fused", False)),
+        )
+        out: dict[str, Any] = {"ok": True, "classification": classified, "gpu_vram_mb": 0.0}
+        if bool((body or {}).get("include_sleep_proposal", True)):
+            out["sleep_proposal"] = gov.build_kv_invariant_sleep_proposal(
+                classified,
+                target_model=str((body or {}).get("target_model") or "PhaseQwen4-35B-A3B"),
+            )
+        handler._send_json(200, out)
+        return True
+
+    if clean == "/api/agents/swarm/handoff":
+        goal = str((body or {}).get("goal") or "Zero-re-prefill shared-hippocampus specialist handoff").strip()
+        q4 = getattr(engine, "qwen4", None)
+        res = _get_swarm(engine).execute_handoff(
+            goal=goal,
+            crystal_filename=str((body or {}).get("crystal_filename") or ""),
+            qwen4_client=q4,
+            runtime_family=str((body or {}).get("runtime_family") or "qwen4"),
+            simulate_kv_shear=bool((body or {}).get("simulate_kv_shear", False)),
+        )
+        handler._send_json(200 if res.get("ok") else 422, res)
+        return True
+
+    if clean == "/api/agents/bicameral/plan":
+        bc = _get_bicameral(engine)
+        if (body or {}).get("primary_draft") is not None and (body or {}).get("secondary_critique") is not None:
+            res = bc.run_bicameral_debate(
+                prompt=str((body or {}).get("prompt") or ""),
+                primary_draft=str((body or {}).get("primary_draft") or ""),
+                secondary_critique=str((body or {}).get("secondary_critique") or ""),
+                organ_receipts=list((body or {}).get("organ_receipts") or []),
+                z3_preset=str((body or {}).get("z3_preset") or ""),
+                phi_f_primary=(float(body["phi_f_primary"]) if (body or {}).get("phi_f_primary") is not None else None),
+                phi_f_secondary=(float(body["phi_f_secondary"]) if (body or {}).get("phi_f_secondary") is not None else None),
+            )
+            handler._send_json(200, res)
+            return True
+        avail = float((body or {}).get("available_vram_gib", 64.0))
+        handler._send_json(200, {
+            "ok": True,
+            "bicameral": bc.status_snapshot(available_vram_gib=avail),
+            "gpu_vram_mb": 0.0,
+        })
         return True
 
     return False

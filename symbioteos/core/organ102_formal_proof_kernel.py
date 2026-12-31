@@ -723,6 +723,33 @@ class Organ102FormalProofKernel:
                 domain="real",
                 title="Finite-Reliability Power-Law Context Horizon Monotonicity (higher contraction alpha = r^2 strictly expands (1 - delta) needle survival horizon sqrt(alpha)*SNR - z*sqrt(1 - alpha))",
             )
+        if p in ("jensen_negative_cone_thermometer_bound", "frontier_thermometer_bound", "jensen_negative_cone"):
+            return self.prove_inequality(
+                variables=["eta", "cn", "phi", "raw"],
+                assumptions=[
+                    "eta > 0",
+                    "cn > 0",
+                    "phi < 0",
+                    "raw == eta * (3 / 2 + cn * (9 / 5 - phi))",
+                ],
+                goal="raw > eta * (3 / 2 + (9 / 5) * cn)",
+                domain="real",
+                title="Engine v9.0 Jensen Negative-Cone Frontier Thermometer Amplification (any anti-aligned head with phi_f < 0 strictly amplifies the negative shield above the phi_f = 0 baseline)",
+            )
+        if p in ("dual_needle_scalar_impossibility_band", "dual_needle_impossibility", "scalar_dual_needle_impossibility"):
+            return self.prove_inequality(
+                variables=["a", "s0", "s", "b", "db"],
+                assumptions=[
+                    "a > 0",
+                    "a < 1",
+                    "s0 > 0",
+                    "a * s * s - 2 * s * s0 * s0 + s0 * s0 * s0 * s0 < 0",
+                    "b * a * s + db == s",
+                ],
+                goal="(b * b * a - 1) * s0 * s0 + 2 * db != 0",
+                domain="real",
+                title="Dual-Needle Scalar Impossibility Band (for all alpha in (0, 1) and s*/sigma0^2 inside ((1 - sqrt(1 - alpha))/alpha, (1 + sqrt(1 - alpha))/alpha), no real scalar pair (beta, delta_b) simultaneously balances distractor partition mass and FP16-frontier needle height)",
+            )
         raise ValueError(f"Unknown physics proof preset: {preset}")
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:

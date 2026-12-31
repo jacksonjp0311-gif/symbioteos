@@ -197,10 +197,29 @@ def safe_eval_numeric_expr(expr: str) -> float | None:
         return None
 
 
+def _normalize_inline_math(text: str) -> str:
+    """Normalize markdown bullets, thousands commas, Unicode operators, and `a x 10^b` scientific notation."""
+    s = str(text or "").replace("`", "").replace("**", "")
+    # Strip leading markdown list markers (`- `, `* `, `> `, `1. `) so `- 240 = ...` is never read as `-240`!
+    s = re.sub(r"^\s*(?:[-*+>]+|\d+[.)])\s+", "", s)
+    # Normalize Unicode math operators & superscripts
+    s = s.replace("\u00d7", "*").replace("\u2212", "-").replace("\u00b7", "*")
+    # Strip thousands commas inside large numbers (e.g. `14,260,341` -> `14260341`)
+    s = re.sub(r"(?<=\d),(?=\d{3}(?:\b|\D))", "", s)
+    # Convert `1.426 x 10^7` or `1.426 * 10^7` into `1.426e7`
+    s = re.sub(
+        r"(\d+(?:\.\d+)?)\s*(?:[xX\*])\s*10\s*\^\s*\(?([+-]?\d+)\)?",
+        r"\1e\2",
+        s,
+    )
+    return s
+
+
 def _audit_inline_numeric_equations(prose_text: str) -> list[dict[str, Any]]:
     """
     Check concrete numeric equality chains written in prose (`expr = claimed_val`)
-    and flag clear arithmetic slips while tolerating normal display rounding.
+    and flag clear arithmetic slips while tolerating normal display rounding,
+    scientific notation (`1.426 x 10^7`), thousands commas, and markdown bullets.
     """
     findings: list[dict[str, Any]] = []
     seen_pairs: set[str] = set()
@@ -208,8 +227,7 @@ def _audit_inline_numeric_equations(prose_text: str) -> list[dict[str, Any]]:
         s = line.strip()
         if not s or s.startswith("|") or len(s) > 260:
             continue
-        # Remove markdown backticks/bold wrappers
-        clean = s.replace("`", "").replace("**", "")
+        clean = _normalize_inline_math(s)
         if "=" not in clean:
             continue
         parts = [p.strip() for p in re.split(r"\s*(?:=|~|≈)\s*", clean) if p.strip()]
@@ -219,30 +237,35 @@ def _audit_inline_numeric_equations(prose_text: str) -> list[dict[str, Any]]:
             lhs_raw = parts[i]
             if ":" in lhs_raw:
                 lhs_raw = lhs_raw.rsplit(":", 1)[1].strip()
+            # Re-strip stray leading bullet/dash after colon or split
+            lhs_raw = re.sub(r"^\s*[-*+]\s+", "", lhs_raw).strip()
             rhs_raw = parts[i + 1].rstrip(".;, ")
             # Evaluate RHS as a full numeric expression first (handles chains like "(0.56*1.75-0.44)/1.75 = 0.54 / 1.75 = 0.3086")!
             rhs_expr_clean = re.sub(r"\b(?:ln|log10|log2|log|exp|sqrt|sin|cos|tan|abs|pi)\b", "", rhs_raw, flags=re.I)
-            rhs_expr_clean = re.sub(r"\d+e[+-]?\d+", "1", rhs_expr_clean, flags=re.I)
+            rhs_expr_clean = re.sub(r"\d+(?:\.\d+)?e[+-]?\d+", "1", rhs_expr_clean, flags=re.I)
             claimed_cmp: float | None = None
             if not re.search(r"[A-Za-z_]", rhs_expr_clean):
                 claimed_cmp = safe_eval_numeric_expr(rhs_raw)
             if claimed_cmp is None:
-                # Only treat a leading numeric token as a scalar result if NOT followed by an arithmetic operator
-                rhs_m = re.match(r"^(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?:\s*(%))?(?:\s*(?:\(|$|,|;|\.|[A-Za-z]))", rhs_raw, re.I)
+                # Only treat a leading numeric token as a scalar result if NOT followed by an arithmetic operator or `x 10`
+                rhs_m = re.match(r"^(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?:\s*(%))?(?:\s*(?:\(|$|,|;|\.|(?![xX]\s*10)[A-Za-z]))", rhs_raw, re.I)
                 if not rhs_m:
+                    continue
+                tail_after = rhs_raw[rhs_m.end(1):].lstrip()
+                if tail_after.startswith(("^", "*", "/", "+", "-", "x ", "X ")):
                     continue
                 claimed_val = float(rhs_m.group(1))
                 claimed_cmp = (claimed_val / 100.0) if (rhs_m.group(2) == "%") else claimed_val
             # Require at least one operator or math function on LHS so "N = 12" isn't checked
             if not re.search(r"[\+\-\*/\^]|\b(?:ln|log|log2|log10|exp|sqrt)\s*\(", lhs_raw, re.I):
                 continue
-            # Skip expressions that are just negative literals like "-70.0"
-            if re.fullmatch(r"-?\d+(?:\.\d+)?", lhs_raw.strip()):
+            # Skip expressions that are just negative literals like "-70.0" or "- 240"
+            if re.fullmatch(r"-\s*\d+(?:\.\d+)?", lhs_raw.strip()):
                 continue
             # Skip expressions with symbolic letters other than known math functions/constants
             lhs_clean = re.sub(r"\b(?:ln|log10|log2|log|exp|sqrt|sin|cos|tan|abs|pi)\b", "", lhs_raw, flags=re.I)
             # Strip scientific notation exponent 'e'
-            lhs_clean = re.sub(r"\d+e[+-]?\d+", "1", lhs_clean, flags=re.I)
+            lhs_clean = re.sub(r"\d+(?:\.\d+)?e[+-]?\d+", "1", lhs_clean, flags=re.I)
             if re.search(r"[A-Za-z_]", lhs_clean):
                 continue
             val_exact = safe_eval_numeric_expr(lhs_raw)

@@ -382,3 +382,23 @@ def test_v105_0_hop0_council_triggers_organ117_and_organ108_on_v105_prompts() ->
         "Run cohomological simplicial hodge decomposition with inverse participation ratio hollow cycle guard."
     )
     assert "Organ108_InfoGameTopologyLab" in [o["organ"] for o in p_o108]
+
+
+def test_v105_0_novel_equation_auditor_no_false_positives_on_scinot_commas_or_bullets() -> None:
+    from symbioteos.core.novel_equation_auditor import audit_novel_equations_and_conjectures
+
+    clean_prose = (
+        "P_miss_corr / P_miss_indep = 8.221e-07 / 5.765e-14 = 1.426 x 10^7\n"
+        "Ratio = 8.221e-07 / 5.765e-14 = 14,260,341\n"
+        "- 1 = 1\n"
+        "- 240 = 2^4 \u00d7 3 \u00d7 5\n"
+        "- 2160 = 2^4 \u00d7 3^3 \u00d7 5\n"
+        "- 6720 = 2^6 \u00d7 3 \u00d7 5 \u00d7 7\n"
+    )
+    res_ok = audit_novel_equations_and_conjectures("audit", clean_prose)
+    assert res_ok["ok"] is True, f"Unexpected false positives: {res_ok['findings']}"
+
+    # Genuine arithmetic slip MUST still be caught!
+    bad_prose = "Ratio = 8.221e-07 / 5.765e-14 = 500\n"
+    res_bad = audit_novel_equations_and_conjectures("audit", bad_prose)
+    assert res_bad["ok"] is False and res_bad["findings_count"] >= 1

@@ -1062,13 +1062,14 @@ class Organ118RecursiveAgentOrchestrator:
         sha_heals_run = 0
         repair_diffs: list[dict[str, Any]] = []
 
-        for iter_i in range(1, MAX_CRITIC_LOOP_ITERS + 1):
+        max_critic_passes = min(MAX_CRITIC_LOOP_ITERS, 2)
+        for iter_i in range(1, max_critic_passes + 1):
             if nodes_used >= n_cap:
                 break
             cur_depth = 1 if iter_i == 1 else min(d_cap, iter_i)
             step3["status"] = "in_progress"
             _emit("agent_step", {"trace_id": tid, "step_id": step3["id"], "status": "in_progress", "agent": "RecursiveSolverAgent", "depth": cur_depth, "steps": plan["steps"]})
-            _emit("agent_focus", {"trace_id": tid, "focus": f"RecursiveSolverAgent pass {iter_i}/{MAX_CRITIC_LOOP_ITERS} (D{cur_depth})", "agent": "RecursiveSolverAgent", "depth": cur_depth})
+            _emit("agent_focus", {"trace_id": tid, "focus": f"RecursiveSolverAgent pass {iter_i}/{max_critic_passes} (D{cur_depth})", "agent": "RecursiveSolverAgent", "depth": cur_depth})
 
             ts0 = time.perf_counter()
             if synthesize_fn is not None:

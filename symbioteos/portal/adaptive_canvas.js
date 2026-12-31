@@ -241,7 +241,50 @@
     'link', 'meta', 'base', 'form', 'input', 'textarea', 'audio', 'video',
   ]);
 
-  function sanitizeSvgString(rawSvg) {
+  function convertForeignObjectToSvgText(doc, foEl) {
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const rawHtml = foEl.innerHTML || '';
+    const pieces = rawHtml
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(?:p|div|li|span)>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const lines = pieces.length ? pieces : [(foEl.textContent || '').trim()].filter(Boolean);
+    if (!lines.length) return null;
+    const x = parseFloat(foEl.getAttribute('x') || '0') || 0;
+    const y = parseFloat(foEl.getAttribute('y') || '0') || 0;
+    const w = parseFloat(foEl.getAttribute('width') || '0') || 0;
+    const h = parseFloat(foEl.getAttribute('height') || '0') || 0;
+    const cx = x + (w > 0 ? w / 2 : 0);
+    const lineH = 15;
+    const startY = y + (h > 0 ? h / 2 : 0) - ((lines.length - 1) * lineH) / 2 + 4;
+    const txt = doc.createElementNS(SVG_NS, 'text');
+    txt.setAttribute('x', cx.toFixed(1));
+    txt.setAttribute('y', startY.toFixed(1));
+    txt.setAttribute('text-anchor', 'middle');
+    txt.setAttribute('fill', '#f0f9ff');
+    txt.setAttribute('font-family', 'ui-monospace, Consolas, monospace');
+    txt.setAttribute('font-size', '12.5');
+    txt.setAttribute('font-weight', '600');
+    lines.forEach((ln, idx) => {
+      const ts = doc.createElementNS(SVG_NS, 'tspan');
+      ts.setAttribute('x', cx.toFixed(1));
+      if (idx > 0) ts.setAttribute('dy', String(lineH));
+      ts.textContent = ln;
+      txt.appendChild(ts);
+    });
+    return txt;
+  }
+
+  function sanitizeSvgString(rawSvg, opts) {
+    const convertForeignText = Boolean(opts && opts.convertForeignText);
     const parser = new DOMParser();
     const doc = parser.parseFromString(String(rawSvg || ''), 'image/svg+xml');
     const root = doc.documentElement;
@@ -252,6 +295,12 @@
       const children = Array.from(node.children || []);
       for (const ch of children) {
         const tag = String(ch.tagName || '').toLowerCase();
+        if (tag === 'foreignobject' && convertForeignText) {
+          const replacement = convertForeignObjectToSvgText(doc, ch);
+          if (replacement) ch.replaceWith(replacement);
+          else ch.remove();
+          continue;
+        }
         if (FORBIDDEN_SVG_TAGS.has(tag)) {
           ch.remove();
           continue;
@@ -279,28 +328,112 @@
     return new XMLSerializer().serializeToString(root);
   }
 
-  /* ---------- Pillar 2B: Offline Mermaid + Built-In Pure-SVG Flowchart Fallback ---------- */
+  /* ---------- Pillar 2B: Alienware Offline Mermaid + Pure-SVG Cyber Flowchart ---------- */
   function initMermaidOnce() {
     if (MERMAID_INIT || !window.mermaid) return;
     try {
       window.mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
-        theme: 'dark',
+        htmlLabels: false,
+        theme: 'base',
+        flowchart: {
+          htmlLabels: false,
+          useMaxWidth: true,
+          curve: 'basis',
+          nodeSpacing: 46,
+          rankSpacing: 52,
+          padding: 16,
+          wrappingWidth: 230,
+        },
+        class: { htmlLabels: false },
+        state: { htmlLabels: false },
+        sequence: { useMaxWidth: true },
         themeVariables: {
           darkMode: true,
-          background: '#050914',
-          primaryColor: '#0f1f3a',
-          primaryTextColor: '#f1f5f9',
-          primaryBorderColor: '#38bdf8',
+          background: '#040812',
+          mainBkg: '#081529',
+          primaryColor: '#081529',
+          primaryTextColor: '#f0f9ff',
+          primaryBorderColor: '#00f5c4',
+          secondaryColor: '#0d1d38',
+          secondaryTextColor: '#e0f2fe',
+          secondaryBorderColor: '#38bdf8',
+          tertiaryColor: '#151234',
+          tertiaryTextColor: '#ede9fe',
+          tertiaryBorderColor: '#a78bfa',
           lineColor: '#00f5c4',
-          secondaryColor: '#13263d',
-          tertiaryColor: '#1b1438',
-          fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+          textColor: '#f0f9ff',
+          nodeTextColor: '#f0f9ff',
+          nodeBorder: '#00f5c4',
+          clusterBkg: '#071022',
+          clusterBorder: '#38bdf8',
+          edgeLabelBackground: '#050c1b',
+          titleColor: '#5eead4',
+          actorBkg: '#081529',
+          actorBorder: '#00f5c4',
+          actorTextColor: '#f0f9ff',
+          signalColor: '#38bdf8',
+          signalTextColor: '#e0f2fe',
+          fontFamily: 'ui-monospace, "Cascadia Code", Consolas, monospace',
+          fontSize: '13px',
         },
+        themeCSS:
+          '.node rect, .node circle, .node ellipse, .node polygon, .node path { fill: #081529 !important; stroke: #00f5c4 !important; stroke-width: 1.65px !important; } ' +
+          '.node .label, .node text, .node tspan { fill: #f0f9ff !important; color: #f0f9ff !important; font-weight: 600 !important; } ' +
+          '.cluster rect { fill: rgba(7,16,34,0.72) !important; stroke: #38bdf8 !important; stroke-dasharray: 5 3 !important; stroke-width: 1.3px !important; } ' +
+          '.cluster text, .cluster-label text, .cluster-label tspan { fill: #7dd3fc !important; font-weight: 700 !important; } ' +
+          '.edgeLabel rect, .labelBkg { fill: #050c1b !important; stroke: rgba(56,189,248,0.45) !important; rx: 5px; } ' +
+          '.edgeLabel text, .edgeLabel tspan { fill: #5eead4 !important; font-size: 11.5px !important; } ' +
+          '.flowchart-link, .edgePath .path { stroke: #00f5c4 !important; stroke-width: 1.9px !important; } ' +
+          '.marker, marker path { fill: #00f5c4 !important; stroke: #00f5c4 !important; }',
       });
       MERMAID_INIT = true;
     } catch (_) {}
+  }
+
+  function polishAlienwareMermaidSvg(svgEl) {
+    if (!svgEl) return;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    let defs = svgEl.querySelector('defs');
+    if (!defs) {
+      defs = document.createElementNS(SVG_NS, 'defs');
+      svgEl.insertBefore(defs, svgEl.firstChild);
+    }
+    if (!svgEl.querySelector('#symAlienNodeGrad')) {
+      defs.insertAdjacentHTML(
+        'beforeend',
+        '<linearGradient id="symAlienNodeGrad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+          '<stop offset="0%" stop-color="#0b1f3b"/>' +
+          '<stop offset="100%" stop-color="#061022"/>' +
+        '</linearGradient>' +
+        '<filter id="symAlienGlow" x="-18%" y="-18%" width="136%" height="136%">' +
+          '<feDropShadow dx="0" dy="0" stdDeviation="2.8" flood-color="#00f5c4" flood-opacity="0.32"/>' +
+        '</filter>'
+      );
+    }
+    svgEl.querySelectorAll('.node rect, .node polygon, .node circle, .node ellipse').forEach((shape) => {
+      shape.setAttribute('fill', 'url(#symAlienNodeGrad)');
+      if (!shape.getAttribute('rx') && shape.tagName.toLowerCase() === 'rect') {
+        shape.setAttribute('rx', '8');
+        shape.setAttribute('ry', '8');
+      }
+      shape.setAttribute('filter', 'url(#symAlienGlow)');
+    });
+    svgEl.querySelectorAll('.node text, .node tspan, text.actor, .label text, .label tspan').forEach((t) => {
+      t.setAttribute('fill', '#f0f9ff');
+      t.style.fill = '#f0f9ff';
+    });
+    svgEl.querySelectorAll('.edgeLabel text, .edgeLabel tspan').forEach((t) => {
+      t.setAttribute('fill', '#5eead4');
+      t.style.fill = '#5eead4';
+    });
+    svgEl.querySelectorAll('.cluster-label text, .cluster-label tspan').forEach((t) => {
+      t.setAttribute('fill', '#7dd3fc');
+      t.style.fill = '#7dd3fc';
+    });
+    svgEl.style.maxWidth = '100%';
+    svgEl.style.height = 'auto';
   }
 
   function buildFallbackFlowchartSvg(code) {
@@ -379,9 +512,11 @@
         const mid = 'symMmd_' + MERMAID_SEQ + '_' + Math.floor(Math.random() * 9999);
         const res = await window.mermaid.render(mid, String(code || '').trim());
         const svgStr = typeof res === 'string' ? res : (res && res.svg ? res.svg : '');
-        const clean = sanitizeSvgString(svgStr);
+        const clean = sanitizeSvgString(svgStr, { convertForeignText: true });
         if (clean) {
           hostEl.innerHTML = clean;
+          const svgNode = hostEl.querySelector('svg');
+          polishAlienwareMermaidSvg(svgNode);
           return;
         }
       } catch (_) {}

@@ -126,18 +126,31 @@
   color: #ffffff;
 }
 
-/* ---------- Inline Adaptive Artifact Cards (Mermaid, Charts, SVG, Widgets, Tables) ---------- */
+/* ---------- Inline Adaptive Artifact Cards (Alienware Command-Deck HUD) ---------- */
 .sym-artifact-card {
+  position: relative;
   margin: 14px 0;
   border-radius: 14px;
   overflow: hidden;
-  background: linear-gradient(165deg, rgba(7, 13, 25, 0.94), rgba(4, 8, 17, 0.98));
-  border: 1px solid rgba(56, 189, 248, 0.26);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(148, 163, 184, 0.08);
+  background: linear-gradient(165deg, rgba(6, 13, 27, 0.96), rgba(3, 7, 16, 0.99));
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52), 0 0 24px rgba(56, 189, 248, 0.08), inset 0 1px 0 rgba(125, 211, 252, 0.14);
+}
+.sym-artifact-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #00f5c4 28%, #38bdf8 55%, #a78bfa 80%, transparent 100%);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 2;
 }
 .sym-artifact-card.proof-carrying {
-  border-color: rgba(0, 245, 196, 0.48);
-  box-shadow: 0 12px 34px rgba(0, 245, 196, 0.09), inset 0 1px 0 rgba(0, 245, 196, 0.16);
+  border-color: rgba(0, 245, 196, 0.58);
+  box-shadow: 0 14px 42px rgba(0, 0, 0, 0.56), 0 0 28px rgba(0, 245, 196, 0.14), inset 0 1px 0 rgba(0, 245, 196, 0.24);
 }
 .sym-art-head {
   display: flex;
@@ -145,9 +158,9 @@
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 8px 12px;
-  background: rgba(10, 18, 34, 0.92);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 9px 13px;
+  background: linear-gradient(90deg, rgba(8, 18, 36, 0.96), rgba(6, 13, 26, 0.94));
+  border-bottom: 1px solid rgba(56, 189, 248, 0.2);
 }
 .sym-art-title-wrap {
   display: flex;
@@ -160,18 +173,20 @@
   font-family: var(--mono, monospace);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.75px;
   text-transform: uppercase;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: rgba(56, 189, 248, 0.16);
-  border: 1px solid rgba(56, 189, 248, 0.42);
+  border: 1px solid rgba(56, 189, 248, 0.52);
   color: #7dd3fc;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);
 }
 .sym-art-kind.proof {
-  background: rgba(0, 245, 196, 0.14);
-  border-color: rgba(0, 245, 196, 0.5);
+  background: rgba(0, 245, 196, 0.16);
+  border-color: rgba(0, 245, 196, 0.62);
   color: #5eead4;
+  box-shadow: 0 0 14px rgba(0, 245, 196, 0.24);
 }
 .sym-art-title {
   font-size: 12.5px;
@@ -195,12 +210,38 @@
 }
 .sym-art-stage {
   position: relative;
-  padding: 12px;
-  min-height: 96px;
-  max-height: 540px;
+  padding: 16px 14px;
+  min-height: 110px;
+  max-height: 580px;
   overflow: auto;
-  background: radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.05), transparent 55%),
-              rgba(3, 7, 15, 0.88);
+  background-color: #030712;
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(0, 245, 196, 0.08), transparent 52%),
+    radial-gradient(circle at 82% 88%, rgba(56, 189, 248, 0.09), transparent 55%),
+    linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
+}
+.sym-art-stage::before,
+.sym-art-stage::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  opacity: 0.65;
+}
+.sym-art-stage::before {
+  top: 7px;
+  left: 7px;
+  border-top: 1.5px solid #00f5c4;
+  border-left: 1.5px solid #00f5c4;
+}
+.sym-art-stage::after {
+  bottom: 7px;
+  right: 7px;
+  border-bottom: 1.5px solid #38bdf8;
+  border-right: 1.5px solid #38bdf8;
 }
 .sym-art-code {
   margin: 0;
@@ -234,13 +275,45 @@
   color: #94a3b8;
 }
 
-/* ---------- Mermaid & Inline SVG Viewport ---------- */
+/* ---------- Alienware Mermaid & Inline SVG Viewport ---------- */
+.sym-mermaid-host {
+  padding: 4px;
+}
 .sym-mermaid-host svg,
 .sym-svg-host svg {
   display: block;
   margin: 0 auto;
   max-width: 100%;
   height: auto;
+}
+.sym-mermaid-host svg .node rect,
+.sym-mermaid-host svg .node polygon,
+.sym-mermaid-host svg .node circle,
+.sym-mermaid-host svg .node ellipse {
+  transition: stroke 0.18s ease, filter 0.18s ease;
+}
+.sym-mermaid-host svg .node:hover rect,
+.sym-mermaid-host svg .node:hover polygon,
+.sym-mermaid-host svg .node:hover circle {
+  stroke: #7dd3fc !important;
+  filter: drop-shadow(0 0 10px rgba(0, 245, 196, 0.55));
+}
+.sym-mermaid-host svg .node text,
+.sym-mermaid-host svg .node tspan {
+  fill: #f0f9ff !important;
+  font-family: var(--mono, monospace) !important;
+  font-weight: 600 !important;
+}
+.sym-mermaid-host svg .edgeLabel text,
+.sym-mermaid-host svg .edgeLabel tspan {
+  fill: #5eead4 !important;
+  font-family: var(--mono, monospace) !important;
+}
+.sym-mermaid-host svg .flowchart-link,
+.sym-mermaid-host svg .edgePath .path {
+  stroke: #00f5c4 !important;
+  stroke-width: 1.9px !important;
+  filter: drop-shadow(0 0 4px rgba(0, 245, 196, 0.35));
 }
 .sym-svg-host.zoomed svg {
   max-width: none;

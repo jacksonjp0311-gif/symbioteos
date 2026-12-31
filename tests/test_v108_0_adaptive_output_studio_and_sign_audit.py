@@ -200,6 +200,9 @@ def test_v108_version_budgets_prompts_and_portal_hygiene():
     assert not re.search(r"\bnew\s+Function\s*\(", canvas_js)
     assert not re.search(r'onclick="[^"]*\$\{', canvas_js)
     assert "\u2014" not in canvas_js and "\u2013" not in canvas_js
+    assert "htmlLabels: false" in canvas_js
+    assert "convertForeignObjectToSvgText" in canvas_js
+    assert "polishAlienwareMermaidSvg" in canvas_js
 
     # Organ 108 Hop-0 Hodge + IPR trigger & Science Vault Pack #27 + Pack #23 wire rate
     council_108 = plan_polymath_hop0_council("audit cohomological hodge h^1 and ipr hollow cycle")

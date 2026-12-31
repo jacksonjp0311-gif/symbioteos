@@ -83,6 +83,30 @@ def _offline_vendor_roots() -> list[Path]:
     return roots
 
 
+def _safe_resolve_vendor_rel(base_dir: Path, rel_path: str) -> Path | None:
+    """Resolve a relative vendor asset path (1..4 segments) strictly inside base_dir, rejecting traversal and symlinks."""
+    if not rel_path or "\x00" in rel_path or "\\" in rel_path or ".." in rel_path:
+        return None
+    parts = [p for p in rel_path.split("/") if p != ""]
+    if not (1 <= len(parts) <= 4) or "/".join(parts) != rel_path:
+        return None
+    base = base_dir.resolve()
+    cur = base
+    for seg in parts:
+        if seg in (".", "..") or not _SAFE_STATIC_NAME_RE.fullmatch(seg):
+            return None
+        cur = cur / seg
+        if cur.is_symlink():
+            return None
+    try:
+        resolved = cur.resolve()
+    except OSError:
+        return None
+    if not resolved.is_relative_to(base) or not resolved.is_file():
+        return None
+    return resolved
+
+
 def _is_trusted_local_origin(host_hdr: str, origin_hdr: str, *, server_port: int | None = None) -> bool:
     """Reject cross-site DNS-rebinding or cross-port browser CSRF requests to localhost."""
     port = int(server_port) if server_port is not None else int(PORT)
@@ -199,13 +223,10 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 for vroot in _offline_vendor_roots():
                     if not vroot.is_dir():
                         continue
-                    try:
-                        cand = safe_resolve_under(vroot.resolve(), rel_v)
-                        if cand.is_file():
-                            target = cand
-                            break
-                    except Exception:
-                        continue
+                    cand = _safe_resolve_vendor_rel(vroot, rel_v)
+                    if cand is not None:
+                        target = cand
+                        break
                 if target is None:
                     self.send_error(404)
                     return

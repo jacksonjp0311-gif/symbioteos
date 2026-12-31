@@ -249,3 +249,18 @@ def test_v108_canvas_http_routes_direct():
     assert h_vis.code == 200
     assert h_vis.payload["count"] == 1
     assert h_vis.payload["visuals"][0]["proof_carrying"] is True
+
+
+def test_v108_vendor_jail_resolver_nested_and_traversal():
+    from symbioteos.http_routes import _offline_vendor_roots, _safe_resolve_vendor_rel
+
+    vroot = next((r for r in _offline_vendor_roots() if (r / "katex" / "katex.min.js").is_file()), None)
+    assert vroot is not None
+    assert _safe_resolve_vendor_rel(vroot, "katex/katex.min.js") is not None
+    assert _safe_resolve_vendor_rel(vroot, "katex/katex.min.css") is not None
+    assert _safe_resolve_vendor_rel(vroot, "katex/fonts/KaTeX_Main-Regular.woff2") is not None
+    assert _safe_resolve_vendor_rel(vroot, "mermaid/mermaid.min.js") is not None
+    assert _safe_resolve_vendor_rel(vroot, "../etc/passwd") is None
+    assert _safe_resolve_vendor_rel(vroot, "katex/../../etc/passwd") is None
+    assert _safe_resolve_vendor_rel(vroot, "katex\\katex.min.js") is None
+

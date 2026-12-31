@@ -307,3 +307,25 @@ def test_v103_0_zero_ai_dashes_and_hard_budgets() -> None:
 
     assert len((repo / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines()) < 800
     assert len((repo / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8").splitlines()) < 1000
+
+
+def test_v103_1_heavy_multi_task_prompt_prioritizes_thermometer_and_dual_z3_reflexes() -> None:
+    o117 = Organ117PhaseGaugeLatticeLab()
+    heavy_prompt = (
+        "Audit Engine v9.0 Frontier Thermometer with phi_f = -0.24, N_eff = 16384, sigma_0 = 3.5, "
+        "carrier_c = 0.8: verify Dual-Needle Impossibility inside phase_e8 vs phase_q2, Pre-RoPE Parseval, "
+        "VQ4D/E8 lattice, 256K KV VRAM budget 1.0 GB, PhaseQwen4 waterfill, PHPKT535 zero re-prefill, "
+        "3-tier fractal memory, and Receipt #12 Gemma 4 26B-A4B 16.083 GiB total."
+    )
+    res = o117.execute(heavy_prompt)
+    assert res["ok"] is True
+    assert res["exact_value"].startswith("FrontierThermometer(phi_f=-0.24,NEGATIVE_CONE_ANTI_ALIGNED")
+    assert "db_auto=-4.8nats" in res["exact_value"]
+    assert "total=16.083GiB[incl_KV],+Qwen4_22.5GiB=38.583GiB" in res["exact_value"]
+
+    o103 = Organ103BioAutonomicNetwork()
+    cys = o103.extract_cytokines(res, heavy_prompt)
+    arcs = o103.plan_reflex_arcs("Organ117_PhaseGaugeLatticeLab", res, cys, already_executed={"Organ117_PhaseGaugeLatticeLab"})
+    planned_presets = [str(a.get("payload") or "") for a in arcs]
+    assert any("jensen_negative_cone_thermometer_bound" in p for p in planned_presets)
+    assert any("dual_needle_scalar_impossibility_band" in p for p in planned_presets)

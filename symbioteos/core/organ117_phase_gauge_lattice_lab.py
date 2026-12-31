@@ -997,7 +997,7 @@ class Organ117PhaseGaugeLatticeLab:
             m_neff = re.search(r"n_?eff\s*=\s*(\d+)", low)
             m_s0 = re.search(r"sigma_?0\s*=\s*(\d+(?:\.\d+)?)", low)
             m_cc = re.search(r"carrier_?c\s*=\s*(\d+(?:\.\d+)?)", low)
-            tasks.append({
+            tasks.insert(0, {
                 "action": "rem_frontier_thermometer",
                 "phi_f": float(m_pf.group(1)) if m_pf else -0.24,
                 "n_eff": int(m_neff.group(1)) if m_neff else 16384,
@@ -1042,7 +1042,7 @@ class Organ117PhaseGaugeLatticeLab:
                 sub_results: list[dict[str, Any]] = []
                 val_parts: list[str] = []
                 cytokines: list[str] = []
-                for item in tasks[:8]:
+                for item in tasks[:12]:
                     sub = self.execute(dict(item) if isinstance(item, dict) else {"action": str(item)}, live_vectors=live_vectors)
                     sub_results.append(sub.get("result") or sub)
                     if sub.get("exact_value"):
@@ -1231,7 +1231,7 @@ class Organ117PhaseGaugeLatticeLab:
                 exact_val = (
                     f"FrontierThermometer(phi_f={data['phi_f_nats']},{data['cone_regime']},eta={data['eta']},db_auto={data['delta_b_auto_nats']}nats) | "
                     f"DualNeedle(E8=[{b_e8['u_lo']},{b_e8['u_hi']}],q2=[{b_q2['u_lo']},{b_q2['u_hi']}],L3/L2_eta={data['l3_to_l2_bias_ratio']}x) | "
-                    f"Gemma4_26B_R12(FP16_256K_KV=5.293GiB->3Tier_KV={r12['gemma4_26b_a4b_3tier_256k_kv_gib']}GiB,total={r12['gemma4_26b_a4b_3tier_total_vram_gib']}GiB,16K={r12['gemma4_26b_a4b_16k_tps']}t/s,128K_restore={r12['gemma4_26b_a4b_128k_restore_s']}s)"
+                    f"Gemma4_26B_R12(FP16_256K_KV=5.293GiB->3Tier_KV={r12['gemma4_26b_a4b_3tier_256k_kv_gib']}GiB,total={r12['gemma4_26b_a4b_3tier_total_vram_gib']}GiB[incl_KV],+Qwen4_22.5GiB=38.583GiB,16K={r12['gemma4_26b_a4b_16k_tps']}t/s,128K_restore={r12['gemma4_26b_a4b_128k_restore_s']}s)"
                 )
                 cy = str(data.get("reflex_cytokine") or "FRONTIER_NEGATIVE_CONE_ALERT")
             else:

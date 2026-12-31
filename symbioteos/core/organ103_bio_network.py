@@ -1610,7 +1610,25 @@ class Organ103BioAutonomicNetwork:
                 action_tag="asymmetric_key_dominance",
             )
 
-        # Reflex Rule 10 (v99.0): Algebraic Gauge Folding (Sigmoid-Gate + Water-Filling) & Swarm KV-Invariance Z3 Proofs!
+        # Reflex Rule 10 (v103.0 Priority): Engine v9.0 Frontier Thermometer & Dual-Needle Scalar Impossibility Z3 Proofs!
+        if "FRONTIER_NEGATIVE_CONE_ALERT" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "FRONTIER_NEGATIVE_CONE_ALERT",
+                json.dumps({"action": "prove_physics_domain", "preset": "jensen_negative_cone_thermometer_bound"}),
+                "Certify Engine v9.0 Jensen Negative-Cone Frontier Thermometer Amplification via Z3 SMT.",
+                action_tag="jensen_negative_cone_thermometer_bound",
+            )
+        if "DUAL_NEEDLE_SCALAR_IMPOSSIBILITY" in cytokines:
+            _add(
+                "Organ102_FormalProofKernel",
+                "DUAL_NEEDLE_SCALAR_IMPOSSIBILITY",
+                json.dumps({"action": "prove_physics_domain", "preset": "dual_needle_scalar_impossibility_band"}),
+                "Certify Dual-Needle Scalar Impossibility Band (alpha*u^2 - 2u + 1 < 0 => UNSAT) via Z3 SMT.",
+                action_tag="dual_needle_scalar_impossibility_band",
+            )
+
+        # Reflex Rule 10b (v99.0): Algebraic Gauge Folding (Sigmoid-Gate + Water-Filling) & Swarm KV-Invariance Z3 Proofs!
         if "ALGEBRAIC_GAUGE_FOLD_CHECK" in cytokines:
             _add(
                 "Organ102_FormalProofKernel",
@@ -1649,22 +1667,6 @@ class Organ103BioAutonomicNetwork:
                 json.dumps({"action": "prove_physics_domain", "preset": "finite_reliability_horizon_monotonicity"}),
                 "Certify Finite-Reliability Power-Law Context Horizon Monotonicity via Z3 SMT.",
                 action_tag="finite_reliability_horizon_monotonicity",
-            )
-        if "FRONTIER_NEGATIVE_CONE_ALERT" in cytokines:
-            _add(
-                "Organ102_FormalProofKernel",
-                "FRONTIER_NEGATIVE_CONE_ALERT",
-                json.dumps({"action": "prove_physics_domain", "preset": "jensen_negative_cone_thermometer_bound"}),
-                "Certify Engine v9.0 Jensen Negative-Cone Frontier Thermometer Amplification via Z3 SMT.",
-                action_tag="jensen_negative_cone_thermometer_bound",
-            )
-        if "DUAL_NEEDLE_SCALAR_IMPOSSIBILITY" in cytokines:
-            _add(
-                "Organ102_FormalProofKernel",
-                "DUAL_NEEDLE_SCALAR_IMPOSSIBILITY",
-                json.dumps({"action": "prove_physics_domain", "preset": "dual_needle_scalar_impossibility_band"}),
-                "Certify Dual-Needle Scalar Impossibility Band (alpha*u^2 - 2u + 1 < 0 => UNSAT) via Z3 SMT.",
-                action_tag="dual_needle_scalar_impossibility_band",
             )
         if "KV_INVARIANCE_CHECK" in cytokines or "KV_INVARIANCE_VIOLATION" in cytokines:
             cy_kv = "KV_INVARIANCE_VIOLATION" if "KV_INVARIANCE_VIOLATION" in cytokines else "KV_INVARIANCE_CHECK"

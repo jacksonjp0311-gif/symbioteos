@@ -77,7 +77,12 @@ from symbioteos.orchestrator_post_audit import (
     run_post_turn_plasticity_and_light_cone,
     stream_post_generation_audits_and_homeostasis,
 )
-from symbioteos.orchestrator_prompt import build_turn_meta_telemetry, build_turn_prompt_parts
+from symbioteos.orchestrator_prompt import (
+    build_prompt_formula_trap_note,
+    build_turn_meta_telemetry,
+    build_turn_prompt_parts,
+    resolve_density_and_audit_caps,
+)
 from symbioteos.orchestrator_recursive import stream_recursive_agent_turn
 from symbioteos.runtime_paths import QWEN4_HOST_LABEL
 
@@ -1224,6 +1229,12 @@ class ChatOrchestratorMixin:
         if int(sparse_compute_dec["effective_budget"]) != int(reasoning_budget):
             reasoning_budget = int(sparse_compute_dec["effective_budget"])
             use_thinking = bool(reasoning_budget > 0)
+        _hop0_verified_count = sum(1 for r in turn_receipts_raw if str(r.get("verifier_status") or "").upper() == "EXACT_VERIFIED")
+        if thinking_mode != "deep" and (resp_density == "concise" or _hop0_verified_count >= 3):
+            use_thinking, reasoning_budget = False, 0
+        _trap_note = build_prompt_formula_trap_note(user_message)
+        if _trap_note:
+            parts.append(_trap_note)
         if sys_extracted_dyn:
             parts.append(sys_extracted_dyn)
         # v90.0 Closed Critic-Governor Battery Concise Pacing (keeps DC battery open chat snappy ~8-14s without restricting formal/math!)
@@ -1340,22 +1351,12 @@ class ChatOrchestratorMixin:
                 or is_audit_query
                 or ("verdict table" in user_message.lower())
             )
-            if resp_density == "concise":
-                audit_reply_cap = 1536
-                max_toks = min(2048, hop_budget + 1536) if hop_think else 1536
-            elif resp_density == "exhaustive":
-                audit_reply_cap = 8192 if _dense_audit_turn else 4096
-                max_toks = max(audit_reply_cap, hop_budget + (6144 if _dense_audit_turn else 2400)) if hop_think else audit_reply_cap
-            else:
-                audit_reply_cap = 4096 if _dense_audit_turn else 3200
-                max_toks = max(audit_reply_cap, hop_budget + (3200 if _dense_audit_turn else 2048)) if hop_think else audit_reply_cap
+            audit_reply_cap, max_toks = resolve_density_and_audit_caps(
+                resp_density=resp_density, dense_audit=_dense_audit_turn, hop_think=hop_think, hop_budget=hop_budget,
+            )
             if hop_i == 0 and resp_density == "concise" and cur_msgs and cur_msgs[-1].get("role") == "user":
                 cur_msgs = list(cur_msgs)
-                cur_msgs[-1] = dict(cur_msgs[-1])
-                cur_msgs[-1]["content"] = (
-                    str(cur_msgs[-1].get("content", ""))
-                    + "\n\n[DENSITY=CONCISE (<=1536 tok): Lead with verified verdicts, exact numbers, SHA prefixes, and a compact final table. Reference sealed visual cards instead of repeating long raw tables.]"
-                )
+                cur_msgs[-1] = {**cur_msgs[-1], "content": str(cur_msgs[-1].get("content", "")) + "\n\n[DENSITY=CONCISE (<=1536 tok): Lead with verified verdicts, exact numbers, SHA prefixes, and a compact final table. Reference sealed visual cards instead of repeating long raw tables.]"}
 
             def _clean_stream_dashes(seg: str, *, flush: bool = False) -> str:
                 nonlocal pending_space, last_emitted_end
@@ -1521,6 +1522,8 @@ class ChatOrchestratorMixin:
             sheaf_obstructed = (float(sheaf_res.get("sheaf_energy", 0.0)) >= 1.15) or (str(sheaf_res.get("verdict", "")) == "H1_OBSTRUCTION")
             _hop0_verified_exact = bool(organ_res is not None and organ_res.get("verifier_status") == "EXACT_VERIFIED")
             hop_logprobs = bool(force_logprobs or wire_hijack or epistemic_badge not in ("OPEN_CHAT", "VERIFIED") or sheaf_obstructed or is_audit_query or (hop_think and (is_formal_domain or law35_ctrl.eligible)))
+            if hop_logprobs and (not force_logprobs) and (not wire_hijack) and epistemic_badge != "ABSTAIN" and (resp_density == "concise" or (_hop0_verified_count >= 3 and (not hop_think))):
+                hop_logprobs = False
             _radar_skipped_lp = False
             if (hop_logprobs or (_hop0_verified_exact and is_formal_domain)) and hasattr(self, "bifurcation_radar"):
                 _skip_lp = self.bifurcation_radar.should_skip_whitebox_logprobs(

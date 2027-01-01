@@ -159,6 +159,13 @@ def stream_recursive_agent_turn(
             f"{str(r.get('summary') or r.get('exact_value') or '')[:2200]}"
             for r in all_recs[:14]
         ) or "(No external organ receipts; answer from first principles and clearly mark epistemic boundaries.)"
+        try:
+            from symbioteos.orchestrator_prompt import build_prompt_formula_trap_note as _rec_trap_fn
+            _rec_trap = _rec_trap_fn(g_txt)
+            if _rec_trap:
+                rec_lines = rec_lines + "\n- " + _rec_trap
+        except Exception:
+            pass
         is_surgical_patch = False
         if iter_i == 1:
             density_note = (

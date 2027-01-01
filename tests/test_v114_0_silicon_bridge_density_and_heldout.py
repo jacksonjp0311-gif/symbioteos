@@ -191,3 +191,32 @@ def test_v114_version_vault_pack33_and_hard_budgets() -> None:
     assert len((REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8").splitlines()) < 800
     assert len((REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8").splitlines()) < 1000
     assert len(str(CORE_STATIC_SYSTEM_PROMPT).split()) * 1.32 <= 800.0
+
+
+def test_v114_1_live_diag_env_organ123_cte_and_prompt_formula_trap() -> None:
+    from symbioteos.core.novel_equation_auditor import audit_novel_equations_and_conjectures
+    from symbioteos.core.organ123_sql_science_analyst import Organ123SQLScienceAnalyst
+    from symbioteos.qwen4_client import PHASE_QWEN4_ENGINE_V6_READY, build_llama_server_cmd
+
+    # 1. Organ 123 picks materials_category_cte_summary even when MATPOWER_CASE30 is also mentioned
+    o123 = Organ123SQLScienceAnalyst()
+    r_cte = o123.dispatch_from_prompt(
+        "Audit MATPOWER_CASE30 and run a read-only Organ 123 SQL WITH CTE summary of categories and max Tc across materials_thermo_nist."
+    )
+    assert r_cte["ok"] is True and r_cte["preset"] == "materials_category_cte_summary"
+    assert any(row.get("category") == "superconductor" for row in (r_cte.get("rows") or []))
+
+    # 2. Live boot (env=None) enables PHASEATTN_DIAG_FILE when PhaseQwen4 is active; env={} stays clean Stock
+    _, meta_stock = build_llama_server_cmd(env={})
+    assert meta_stock.get("silicon_diag_file", "") == ""
+    if PHASE_QWEN4_ENGINE_V6_READY:
+        _, meta_live = build_llama_server_cmd(env=None)
+        assert bool(meta_live.get("silicon_diag_file"))
+
+    # 3. Pre-generation prompt formula trap catches efficiency_net -> 0 denominator singularity
+    pre_eq = audit_novel_equations_and_conjectures(
+        "Adopt the proposed dimensionless stability index I = margin_pbft / (efficiency_net * (1 + fault_load)).",
+        "Adopt the proposed dimensionless stability index I = margin_pbft / (efficiency_net * (1 + fault_load)).",
+    )
+    assert any(f.get("kind") == "EFFICIENCY_DENOMINATOR_SINGULARITY" for f in (pre_eq.get("findings") or []))
+

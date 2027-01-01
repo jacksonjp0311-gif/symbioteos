@@ -654,3 +654,48 @@ def build_turn_meta_telemetry(
     }
     telemetry["turn_history"] = engine.turn_history[-40:]
     return telemetry, turn_entry
+
+
+def build_prompt_formula_trap_note(user_message: str) -> str:
+    """v114.1 Pre-generation CPU audit catching user-proposed denominator singularities before Token #0."""
+    if ("/" not in user_message and "=" not in user_message) or len(user_message) < 32:
+        return ""
+    try:
+        from symbioteos.core.novel_equation_auditor import audit_novel_equations_and_conjectures
+        pre_eq = audit_novel_equations_and_conjectures(user_message, user_message)
+        traps = [
+            f for f in (pre_eq.get("findings") or [])
+            if str(f.get("kind") or "") in (
+                "EFFICIENCY_DENOMINATOR_SINGULARITY",
+                "INVERSE_PROPORTIONALITY_SIGN_FLIP",
+                "ZERO_FAULT_SUBSTITUTION_ERROR",
+                "MONOTONICITY_SIGN_FLIP",
+            )
+        ]
+        if traps:
+            lines = "; ".join(f"[{x['kind']}] {x['detail']}" for x in traps[:3])
+            return (
+                f"[PRE-GENERATION FORMULA TRAP AUDIT (CPU VERIFIED)]: {lines} "
+                "Explicitly report this mathematical divergence/singularity in your audit and fix it in any repaired index."
+            )
+    except Exception:
+        pass
+    return ""
+
+
+def resolve_density_and_audit_caps(
+    *,
+    resp_density: str,
+    dense_audit: bool,
+    hop_think: bool,
+    hop_budget: int,
+) -> tuple[int, int]:
+    """Return `(audit_reply_cap, max_toks)` for concise/balanced/exhaustive response density."""
+    if resp_density == "concise":
+        return 1536, (min(2048, hop_budget + 1536) if hop_think else 1536)
+    if resp_density == "exhaustive":
+        cap = 8192 if dense_audit else 4096
+        return cap, (max(cap, hop_budget + (6144 if dense_audit else 2400)) if hop_think else cap)
+    cap = 4096 if dense_audit else 3200
+    return cap, (max(cap, hop_budget + (3200 if dense_audit else 2048)) if hop_think else cap)
+

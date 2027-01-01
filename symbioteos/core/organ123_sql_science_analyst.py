@@ -58,6 +58,16 @@ _FORBIDDEN_SQL_KEYWORDS: tuple[str, ...] = (
 )
 
 DISCOVERY_SQL_PRESETS: dict[str, dict[str, str]] = {
+    "materials_category_cte_summary": {
+        "title": "Materials & Cryogenics Category Summary (WITH CTE over materials_thermo_nist)",
+        "domain": "materials",
+        "sql": (
+            "WITH cat_stats AS ("
+            "SELECT category, COUNT(*) AS row_count, ROUND(MAX(tc_k), 2) AS max_tc_k, ROUND(MAX(hc2_tesla), 2) AS max_hc2_t "
+            "FROM materials_thermo_nist GROUP BY category"
+            ") SELECT category, row_count, max_tc_k, max_hc2_t FROM cat_stats ORDER BY row_count DESC LIMIT 20"
+        ),
+    },
     "non_cuprate_hts_outliers": {
         "title": "Non-Cuprate / Non-Iron High-Tc Superconductor Outliers (Tc >= 35 K)",
         "domain": "materials",
@@ -296,13 +306,18 @@ class Organ123SQLScienceAnalyst:
         return body
 
     def dispatch_from_prompt(self, prompt_text: str) -> dict[str, Any]:
-        """Auto-select a matching discovery SQL preset or embedded SELECT query from natural language."""
+        """Auto-select a matching discovery SQL preset or embedded SELECT/WITH query from natural language."""
         txt = str(prompt_text or "")
         low = txt.lower()
-        # Check for explicit fenced/inline SELECT query first
-        m_sql = re.search(r"```sql\s*(SELECT[\s\S]+?)```", txt, re.I)
+        # Check for explicit fenced/inline SELECT or WITH CTE query first
+        m_sql = re.search(r"```sql\s*((?:SELECT|WITH)[\s\S]+?)```", txt, re.I)
         if m_sql:
             return self.execute_readonly_sql(m_sql.group(1).strip())
+        if (
+            "materials_thermo_nist" in low
+            or (("with cte" in low or "cte summary" in low) and any(k in low for k in ("max tc", "categor", "materials", "supercon")))
+        ):
+            return self.execute_readonly_sql(preset="materials_category_cte_summary")
         if any(k in low for k in ("non-cuprate", "non cuprate", "supercon", "superconductor", "tc > 40")):
             return self.execute_readonly_sql(preset="non_cuprate_hts_outliers")
         if any(k in low for k in ("clinvar", "pathogenic", "drugged", "pdb", "sub-50")):

@@ -365,7 +365,7 @@ def build_llama_server_cmd(
         kv_v=kv_v,
         phaseattn_kv_active=phaseattn_kv_active,
         model_gguf=eff_model,
-        env=src,
+        env=env,
     )
 
     cmd = [
@@ -557,6 +557,9 @@ class Qwen4ExclusiveGPURuntime:
             self.consecutive_health_failures = 0
             self.last_watchdog_event = "REUSED_HEALTHY"
             self.status_detail = f"Reused active GPU core on :{self.port}"
+            if getattr(self, "silicon_bridge", None) is None:
+                from symbioteos.core.silicon_neurophysics_bridge import SiliconNeurophysicsBridge
+                self.silicon_bridge = SiliconNeurophysicsBridge()
             return True
         if not Path(QWEN4_SRV_EXE).exists() or not QWEN4_GGUF.exists():
             raise FileNotFoundError(f"Missing Qwen4 binary or GGUF: {QWEN4_SRV_EXE} / {QWEN4_GGUF}")

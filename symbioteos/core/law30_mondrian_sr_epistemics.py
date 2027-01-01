@@ -623,7 +623,10 @@ class AdaptiveCopulaHedgeEngine:
         wq = self.w_q * math.exp(-eta_eff * lq)
         wm = self.w_m * math.exp(-eta_eff * lm)
         tot = max(1e-12, wq + wm)
-        self.w_q = max(0.15, min(0.85, wq / tot))
+        # SymbioteOS v112.0: Prevent sentinel rail-pinning (floor w_q >= 0.35, mild reversion toward 0.55)
+        raw_wq = wq / tot
+        damped_wq = 0.98 * raw_wq + 0.02 * 0.55
+        self.w_q = max(0.35, min(0.85, damped_wq))
         self.w_m = 1.0 - self.w_q
         self.n_outcome_updates += 1
         return {

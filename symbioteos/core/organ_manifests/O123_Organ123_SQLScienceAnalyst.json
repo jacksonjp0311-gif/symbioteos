@@ -1,0 +1,34 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "readonly_sql_discovery",
+    "cross_table_science_join",
+    "sql_injection_firewall"
+  ],
+  "class_name": "Organ123SQLScienceAnalyst",
+  "cluster": "discovery",
+  "description": "Pure-CPU strictly read-only AST-firewalled SQL scientific discovery analyst over all 12 OrganDBHub tables (529,205 empirical rows, 0.0 MB VRAM).",
+  "engine_attr": "organ123_sql_analyst",
+  "id": 123,
+  "manifest_sha256": "39bf358dc849ca212ca6c057065112b58b06938b05b9cd000c1f1bb24fbaf505",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ123_sql_science_analyst",
+  "optional": [
+    "Organ102_FormalProofKernel",
+    "Organ73_ChemLab",
+    "Organ88_NeuroLab"
+  ],
+  "organ": "Organ123_SQLScienceAnalyst",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "sql discovery",
+    "sql query",
+    "non-cuprate",
+    "organ 123",
+    "organ123"
+  ],
+  "version": "112.0.0"
+}

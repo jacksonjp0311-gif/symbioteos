@@ -391,6 +391,17 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "Strict epistemic boundary: local DB lookups and CPU simulations provide [LOCAL_DB_SCREEN] and [CPU_SIMULATION] hypotheses, NEVER substituting for wet-lab, clinical, or hardware qualification."
         ),
     },
+    {
+        "path": "science_vault://31_v112_compounding_intelligence_and_symbiote_iq_crucible",
+        "text": (
+            "Authoritative Reference: SymbioteOS v112.0 Compounding Intelligence, Autonomous SQL Discovery & Locked SymbioteIQ-20 Crucible (Paper LXII, 123 Organs, 0.0 MB Extra GPU VRAM): "
+            "1. Closed-Loop Experience & Pre-Flight Antibody Compiler (experience_antibody_compiler.py + Organ 104 real risk L_t > 0): Post-turn HostileCritic, Organ 47 Citation Guard, NovelEquationAuditor, and Polarity catches now step Organ 104 Conformal PID with real nonzero loss L_t and compile SHA-256-sealed domain-scoped Pre-Flight Antibodies recalled in < 2 ms before Token #0 on future turns. OnlineHedge floor raised from 0.15 to [0.35, 0.85] with gentle reversion toward 0.55 so Mamba-370M never starves Qwen4-35B. "
+            "2. Multi-Hypothesis Falsification Tournament & Residual Abduction (hypothesis_tournament.py): Scores K=3 orthogonal candidates across 5 deterministic CPU falsifiers and constructs a structured Failure Residual Matrix whenever all candidates fail. "
+            "3. Organ 123 Read-Only Autonomous SQL Scientific Discovery Analyst (organ123_sql_science_analyst.py, POST /api/agents/dbhub/sql): AST-firewalled SELECT/WITH-only SQLite URI mode=ro + 1,500 ms timeout + 50-row cap across all 12 OrganDBHub tables (529,205 verified empirical rows), paired with opt-in scripts/run_self_play_curriculum.py. "
+            "4. SymbioteIQ-20 Longitudinal Crucible (symbiote_iq_crucible.py, GET /api/agents/iq/trajectory, POST /api/agents/iq/run): Locked 20-case multi-domain benchmark across 5 axes (Empirical Grounding, Formal Proof Rate, Hallucination & Polarity Immunity, Equation Rigor, Resilience) appended to intelligence_trajectory.jsonl. "
+            "5. Runtime KV Speed vs Deep-Context Toggle (runtime_kv_profile.py, GET/POST /api/runtime/kv_profile): Clean switching between deep_phase_131k (phase_q2/phase_e8 131K) and turbo_fp16_32k (uncompressed f16 42-55+ tok/s)."
+        ),
+    },
 )
 
 
@@ -425,6 +436,8 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("iuphar", 3.5), ("bioelectric", 3.0), ("ion channel", 3.0), ("connectome", 3.5), ("elegans", 3.5), ("flywire", 3.5),
         ("modeldb", 3.5), ("biomodels", 3.5), ("reactome", 3.5), ("supercon", 3.0), ("ame2020", 3.5), ("matpower", 3.5),
         ("dysts", 3.5), ("coolprop", 3.5), ("duckdb", 3.0), ("open science", 3.0), ("rfam", 3.5), ("herg", 3.0),
+        ("symbioteiq", 3.5), ("intelligence trajectory", 3.5), ("organ 123", 3.5), ("sql discovery", 3.5),
+        ("antibody", 3.0), ("tournament", 3.0), ("kv_profile", 3.5), ("turbo_fp16", 3.5), ("self-play", 3.0),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

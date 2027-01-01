@@ -442,6 +442,9 @@ class Organ104CyberneticControlSpine:
         ungrounded_citations: int = 0,
         unexecuted_organ_overclaim: bool = False,
         unhealed_exec_fails: int = 0,
+        peer_review_catches: int = 0,
+        e_morph_before: float = 0.0,
+        critic_catches: int = 0,
         human_loss_adj: float = 0.0,
     ) -> float:
         loss = 0.0
@@ -453,6 +456,12 @@ class Organ104CyberneticControlSpine:
             loss += 0.50
         if unhealed_exec_fails > 0:
             loss += 0.30
+        if peer_review_catches > 0:
+            loss += min(0.45, 0.30 * peer_review_catches)
+        if critic_catches > 0:
+            loss += min(0.50, 0.35 * critic_catches)
+        if float(e_morph_before or 0.0) >= 0.40:
+            loss += 0.40
         loss += max(0.0, float(human_loss_adj))
         return round(min(1.0, loss), 4)
 
@@ -483,12 +492,15 @@ class Organ104CyberneticControlSpine:
         reflex_arcs: list[dict[str, Any]] | None = None,
         claim_audit: dict[str, Any] | None = None,
         prose_cite_guard: dict[str, Any] | None = None,
+        peer_review: dict[str, Any] | None = None,
+        e_morph_before: float = 0.0,
+        critic_catches: int = 0,
         ttfv_ms: float | None = None,
         wall_ms: float = 0.0,
     ) -> dict[str, Any]:
         """
         Close the post-turn cybernetic loop:
-          1. Compute verifiable turn risk loss L_t
+          1. Compute verifiable turn risk loss L_t (including Peer/NovelEq, Polarity & Critic catches)
           2. Step Online Conformal Risk PID for domain K_d(d)
           3. Update competitive organ stats & homeostatic replicator gains g_i
           4. Store SHA-pinned Three-Factor Eligibility Trace psi(turn_sha)
@@ -500,6 +512,9 @@ class Organ104CyberneticControlSpine:
         ca_kinds = [str(c.get("kind") or "") for c in ((claim_audit or {}).get("contradictions") or [])]
         unexec_overclaim = any("UNEXECUTED_ORGAN" in k for k in ca_kinds)
         ungrounded_cites = int((prose_cite_guard or {}).get("ungrounded_count", 0))
+        pr_count = int((peer_review or {}).get("findings_count", 0))
+        if pr_count == 0 and isinstance(peer_review, dict) and isinstance(peer_review.get("findings"), list):
+            pr_count = len(peer_review["findings"])
 
         ver_organs: list[str] = []
         fail_organs: list[str] = []
@@ -522,6 +537,9 @@ class Organ104CyberneticControlSpine:
             ungrounded_citations=ungrounded_cites,
             unexecuted_organ_overclaim=unexec_overclaim,
             unhealed_exec_fails=len(unhealed_fails),
+            peer_review_catches=pr_count,
+            e_morph_before=float(e_morph_before or 0.0),
+            critic_catches=int(critic_catches or 0),
         )
         # Intrinsic Factor-3 auto neuromodulator scalar in [-1.0, +1.0]
         if loss <= 0.01 and ver_organs:

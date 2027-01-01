@@ -1,0 +1,64 @@
+{
+  "schema": "symbioteos.paper62.v112.receipt.v1",
+  "paper": "Paper LXII",
+  "version": "112.0.0",
+  "title": "Compounding Intelligence: Pre-Flight Antibodies, K=3 Hypothesis Falsification Tournament, Organ 123 Read-Only SQL Discovery, SymbioteIQ-20 Trajectory & KV Speed/Context Toggle",
+  "timestamp_utc": "2027-01-01T03:42:51Z",
+  "passed": 6,
+  "total": 6,
+  "all_pass": true,
+  "gpu_vram_mb": 0.0,
+  "elapsed_ms": 4356.7,
+  "checks": {
+    "pillar1_antibodies_real_risk_and_hedge_floor": {
+      "pass": true,
+      "organ104_loss": 1.0,
+      "recalled_antibodies": 2,
+      "hedge_wq_after_50_mamba_turns": 0.35
+    },
+    "pillar2_k3_hypothesis_tournament": {
+      "pass": true,
+      "winner_id": "H3_clean",
+      "winner_score": 100.0,
+      "tournament_sha16": "d35ab77768b7da03"
+    },
+    "pillar3_organ123_readonly_sql_and_firewall": {
+      "pass": true,
+      "non_cuprate_hts_rows": 10,
+      "clinvar_drugged_pdb_rows": 10,
+      "drop_injection_blocked": true,
+      "o123_manifest_sha16": "39bf358dc849ca21"
+    },
+    "pillar4_symbiote_iq20_crucible": {
+      "pass": true,
+      "passed": 20,
+      "total": 20,
+      "composite_iq_score": 100.0,
+      "axis_scores": {
+        "empirical_grounding": 100.0,
+        "formal_proof_rate": 100.0,
+        "hallucination_immunity": 100.0,
+        "equation_rigor": 100.0,
+        "resilience_efficiency": 100.0
+      },
+      "crucible_sha16": "206e81a8118f89a2"
+    },
+    "pillar5_kv_profile_toggle_and_budgets": {
+      "pass": true,
+      "saved_kv_profile": "deep_phase_131k",
+      "server_py_lines": 788,
+      "index_html_lines": 986,
+      "est_prompt_tokens": 514.8,
+      "vault_packs": 31
+    },
+    "pillar3_self_play_curriculum": {
+      "pass": true,
+      "drills_passed": 5,
+      "drills_total": 5,
+      "antibodies_compiled": 1,
+      "curriculum_sha16": "c67a13d21e531a52"
+    }
+  },
+  "receipt_sha256": "f744d677ffa6698d67c9df16bbde01fe51447cbe6185af3ee4116ded3444dcbc",
+  "receipt_sha16": "f744d677ffa6698d"
+}

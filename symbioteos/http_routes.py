@@ -800,7 +800,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
             if self.path.startswith("/api/dna/") or self.path.split("?", 1)[0] in ("/api/cortex/holonomy_bundle", "/api/cortex/wilson_bundle"):
                 if handle_dna_get(self, engine, self.path):
                     return
-            if self.path.startswith("/api/agents") or self.path.startswith("/api/canvas") or self.path.split("?", 1)[0] == "/.well-known/agent-card.json":
+            if self.path.startswith("/api/agents") or self.path.startswith("/api/canvas") or self.path.startswith("/api/runtime/") or self.path.split("?", 1)[0] == "/.well-known/agent-card.json":
                 if handle_agents_get(self, engine, self.path):
                     return
             if self.path.startswith("/api/imagine/") or self.path.startswith("/api/media/imagine/"):
@@ -1033,7 +1033,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     return
                 if handle_dna_post(self, engine, self.path, dna_body):
                     return
-            if self.path.startswith("/api/agents/") or self.path.startswith("/api/canvas/"):
+            if self.path.startswith("/api/agents/") or self.path.startswith("/api/canvas/") or self.path.startswith("/api/runtime/"):
                 try:
                     ag_body = _read_json()
                 except Exception as exc:

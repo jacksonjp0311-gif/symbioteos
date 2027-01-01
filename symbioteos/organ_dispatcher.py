@@ -577,6 +577,7 @@ class OrganDispatcherMixin:
                 "120": "organ120_systemskernelconcurrencylab",
                 "121": "organ121_causalexperimentstatsengine",
                 "122": "organ122_energygridclimatephysicslab",
+                "123": "organ123_sqlscienceanalyst",
             }
             if _org_num in _CANON_BY_NUM:
                 low = _CANON_BY_NUM[_org_num]
@@ -1318,6 +1319,15 @@ class OrganDispatcherMixin:
             rcpt = self.organ122_energy_climate.execute(body)
             self._record_dag_hop("Organ122_EnergyGridClimatePhysicsLab", body[:56] or "grid", str(rcpt.get("exact_value", ""))[:84], kind="PHYSICS")
             return rcpt
+        if low in ("organ123", "organ123_sqlscienceanalyst", "sql_science", "sql_analyst", "sql_discovery"):
+            o123 = getattr(self, "organ123_sql_analyst", None)
+            if o123 is None:
+                from symbioteos.core.organ123_sql_science_analyst import Organ123SQLScienceAnalyst
+                o123 = Organ123SQLScienceAnalyst()
+                setattr(self, "organ123_sql_analyst", o123)
+            rcpt = o123.dispatch_from_prompt(body)
+            self._record_dag_hop("Organ123_SQLScienceAnalyst", body[:56] or "sql", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1911,6 +1921,7 @@ class OrganDispatcherMixin:
             "O120=Organ120_SystemsKernelConcurrencyLab (Exact N-D strided tensor view bounds verifier + lock-order wait-for deadlock cycle detector + SC/TSO/ARM/Vulkan weak-memory litmus analyzer + IEEE-754 ULP/Kahan precision auditor, 0 MB VRAM), "
             "O121=Organ121_CausalExperimentStatsEngine (Exact two-sided McNemar & bootstrap CIs + Benjamini-Hochberg FDR & Holm-Bonferroni FWER + Cohen-d power/sample-size + n-gram train/test contamination auditor, 0 MB VRAM), "
             "O122=Organ122_EnergyGridClimatePhysicsLab (3-bus DC power flow & N-1 contingency + Betz actuator-disk & Shockley-Queisser limits + battery LCOS/RTE + Stefan-Boltzmann/CO2 radiative climate balance, 0 MB VRAM), "
+            "O123=Organ123_SQLScienceAnalyst (AST-firewalled read-only SELECT SQL discovery across 529,205 local OrganDBHub scientific rows across 12 domains, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

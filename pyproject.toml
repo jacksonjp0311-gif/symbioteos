@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "111.0.0"
-description = "SymbioteOS v111.0: Open Science Knowledge Fabric & Multi-Organ Cross-Join Engine (12 SQLite FTS5 Scientific Domains, Bioelectric GHK, Connectome Spectral Isomorphism, MATPOWER/Dysts/CoolProp, & Universal Output Studio)."
+version = "112.0.0"
+description = "SymbioteOS v112.0: Compounding Intelligence, Organ 123 Read-Only SQL Discovery, K=3 Hypothesis Falsification Tournament, Pre-Flight Antibodies, SymbioteIQ-20 Trajectory & KV Profile Toggle."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

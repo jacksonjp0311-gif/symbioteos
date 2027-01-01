@@ -106,6 +106,13 @@ def resolve_effective_model_profile(env: dict[str, str] | None = None) -> str:
     if str(src.get("SYMBIOTE_LOW_VRAM_SSD", "0")).strip() == "1" and raw in ("stock", "auto"):
         return "low_vram_ssd"
     if raw == "auto":
+        if env is None and not any(k in src for k in ("SYMBIOTE_KV_TYPE", "SYMBIOTE_KV_K", "SYMBIOTE_KV_V")):
+            try:
+                from symbioteos.core.runtime_kv_profile import load_kv_profile_preference
+                if load_kv_profile_preference() == "turbo_fp16_32k":
+                    return "stock"
+            except Exception:
+                pass
         return "phase_qwen4" if PHASE_QWEN4_ENGINE_V6_READY else "stock"
     if raw == "phaseqwen4":
         return "phase_qwen4"

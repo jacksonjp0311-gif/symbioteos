@@ -441,11 +441,32 @@ def run_post_turn_plasticity_and_light_cone(
                 reflex_arcs=turn_reflex_arcs,
                 claim_audit=claim_audit,
                 prose_cite_guard=prose_cite_guard,
+                peer_review=pr_det,
+                e_morph_before=float(morph_before.get("e_morph", 0.0)),
                 ttfv_ms=turn_first_verified_ms,
                 wall_ms=lat_ms,
             )
         except Exception:
             cyber_post = {}
+
+    # SymbioteOS v112.0 Pillar 1: Closed-Loop Experience & Pre-Flight Antibody Compilation
+    compiled_antibodies: list[dict[str, Any]] = []
+    try:
+        from symbioteos.core.experience_antibody_compiler import ExperienceAntibodyCompiler
+        ab_comp = getattr(engine, "_antibody_compiler", None)
+        if ab_comp is None:
+            ab_comp = ExperienceAntibodyCompiler()
+            setattr(engine, "_antibody_compiler", ab_comp)
+        compiled_antibodies = ab_comp.compile_from_post_audit(
+            domain=str(prompt_domain or "GENERAL"),
+            prompt_text=user_message,
+            claim_audit=claim_audit,
+            prose_cite_guard=prose_cite_guard,
+            peer_review=pr_det,
+            e_morph_before=float(morph_before.get("e_morph", 0.0)),
+        )
+    except Exception:
+        compiled_antibodies = []
 
     immune_post: dict[str, Any] = {}
     if hasattr(engine, "topological_immune"):

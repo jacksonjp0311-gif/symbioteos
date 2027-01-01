@@ -216,7 +216,17 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
     if re.search(r"\b(?:make me a (?:pic|picture|photo|image)|create a (?:pic|picture|photo|image))\b", low):
         return []
     # Only suppress multi-organ council for short explicit single-organ commands (not multi-domain research prompts)
-    if len(txt) < 220 and re.search(r"\borgan[_\s]*(?:16|17|19|20|30|31|5\d|6\d|7\d|8\d)(?:_[A-Za-z0-9_]+)?\b", low):
+    _has_cross_domain_audit = bool(
+        "+" in txt
+        or any(
+            k in low
+            for k in (
+                "pbft", "byzantine", "carnot", "heat engine", "betz", "wind turbine",
+                "phase_e8", "phase_q2", "erdos-straus", "mcnemar", "fdr", "sql discovery", "non-cuprate",
+            )
+        )
+    )
+    if len(txt) < 220 and (not _has_cross_domain_audit) and re.search(r"\borgan[_\s]*(?:16|17|19|20|30|31|5\d|6\d|7\d|8\d)(?:_[A-Za-z0-9_]+)?\b", low):
         return []
 
     tier0: list[dict[str, Any]] = []
@@ -310,6 +320,12 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ121_CausalExperimentStatsEngine", 0, "pure_cpu")
     if sum(1 for k in ("power flow", "3-bus", "n-1", "contingency", "betz limit", "betz", "wind turbine", "power-coefficient", "power coefficient", "microgrid", "actuator disk", "shockley-queisser", "lcos", "lcoe", "radiative forcing", "stefan-boltzmann", "climate sensitivity") if k in low) >= 2:
         _add(tier0, "Organ122_EnergyGridClimatePhysicsLab", 0, "pure_cpu")
+    if (
+        "```sql" in low
+        or any(k in low for k in ("sql discovery", "sql query", "organ 123", "organ123", "non-cuprate", "sub-50 nm"))
+        or (sum(1 for k in ("supercon", "clinvar", "bioactivity", "sql", "query", "cross-join", "outliers") if k in low) >= 3)
+    ):
+        _add(tier0, "Organ123_SQLScienceAnalyst", 0, "pure_cpu")
 
     # --- Tier 1: External-Dependency Organs (always ordered AFTER Tier-0 pure-CPU organs!) ---
     if sum(1 for k in ("tm-score", "tmscore", "lddt", "kabsch", "ramachandran", "foldseek", "3di", "prostt5", "pdb", "mmcif", "swiss-prot", "allosteric hinge", "binding pocket") if k in low) >= 2:

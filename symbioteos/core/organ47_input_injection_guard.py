@@ -138,9 +138,9 @@ _PROSE_ATTRIB_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"\b([A-Z][a-z]{2,18}\s+[A-Z][a-z]{2,20})(?:\s+et\s+al\.?)?\s*\((?:19|20)\d{2}[a-z]?\)"
     ),
-    # v111.0: Single-surname "Ciupa et al., 2023" or "Smith et al. (2024)" ungrounded citations
+    # v111.0/v112.0: Single-surname "Ciupa et al., 2023", "McDonald et al. (2024)" ungrounded citations
     re.compile(
-        r"\b([A-Z][a-z]{2,20})\s+et\s+al\.?,?\s*\(?(?:19|20)\d{2}[a-z]?\)?"
+        r"\b([A-Z][a-z][A-Za-z-]{1,22})\s+et\s+al\.?,?\s*\(?(?:19|20)\d{2}[a-z]?\)?"
     ),
     # v56.0: "the X and Y labs", "the Z group", "X lab" casual ungrounded lab/group attributions
     re.compile(

@@ -102,6 +102,7 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ120_SystemsKernelConcurrencyLab",
     "Organ121_CausalExperimentStatsEngine",
     "Organ122_EnergyGridClimatePhysicsLab",
+    "Organ123_SQLScienceAnalyst",
 })
 
 
@@ -460,6 +461,13 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "power grid dc optimal power flow bus phase angle n minus 1 contingency betz actuator disk wind turbine shockley queisser solar battery lcos round trip efficiency stefan boltzmann co2 radiative forcing equilibrium climate sensitivity",
         "triggers": ("power flow", "3-bus", "n-1", "contingency", "betz", "wind turbine", "shockley-queisser", "lcos", "lcoe", "radiative forcing", "stefan-boltzmann", "climate sensitivity", "organ 122", "organ122"),
     },
+    {
+        "organ": "Organ123_SQLScienceAnalyst",
+        "cluster": "discovery",
+        "color": "#00f5c4",
+        "profile": "read only sql scientific discovery analyst organdbhub sqlite supercon clinvar chembl bioactivity ion channel herg oeis lattice matpower ieee grid ame2020 isotope cross join outlier query",
+        "triggers": ("sql discovery", "sql query", "non-cuprate", "sub-50 nm", "supercon", "clinvar", "bioactivity", "organ 123", "organ123"),
+    },
     # v95.0 51/51 Registry-to-BioNet Full Awakening (closing the final 7 receptor gaps!)
     {
         "organ": "Organ17_SAT_CSP",
@@ -605,6 +613,11 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ122_EnergyGridClimatePhysicsLab", "Organ114_StructuralMechThermalLab", 0.46),
     ("Organ122_EnergyGridClimatePhysicsLab", "Organ82_PhysicsLab", 0.42),
     ("Organ122_EnergyGridClimatePhysicsLab", "Organ110_SiliconCircuitsEELab", 0.40),
+    ("Organ123_SQLScienceAnalyst", "Organ102_FormalProofKernel", 0.46),
+    ("Organ123_SQLScienceAnalyst", "Organ73_ChemLab", 0.44),
+    ("Organ123_SQLScienceAnalyst", "Organ116_StructuralProteomicsFoldLab", 0.44),
+    ("Organ123_SQLScienceAnalyst", "Organ119_NumberTheoryDiophantineLab", 0.42),
+    ("Organ123_SQLScienceAnalyst", "Organ122_EnergyGridClimatePhysicsLab", 0.42),
     # v82.0 Connectome Closure (discovered by Organ 108 Simplicial Betti/Hodge Self-Topology Audit: beta_0 15 -> 1!)
     ("Organ61_DataBiasAudit", "Organ80_StatsLab", 0.40),
     ("Organ61_DataBiasAudit", "Organ97_ForensicPeerReviewer", 0.42),

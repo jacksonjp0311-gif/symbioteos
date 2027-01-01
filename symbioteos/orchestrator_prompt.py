@@ -254,6 +254,18 @@ def build_turn_prompt_parts(
                 parts.append(vault_recalled_text)
         except Exception:
             vault_recalled_text = ""
+        # SymbioteOS v112.0 Pillar 1: < 2 ms Pre-Flight Antibody Recall (closed-loop immunity)
+        try:
+            from symbioteos.core.experience_antibody_compiler import ExperienceAntibodyCompiler
+            ab_comp = getattr(engine, "_antibody_compiler", None)
+            if ab_comp is None:
+                ab_comp = ExperienceAntibodyCompiler()
+                setattr(engine, "_antibody_compiler", ab_comp)
+            ab_block = ab_comp.format_preflight_block(user_message, domain=str(prompt_domain or ""), top_k=2)
+            if ab_block:
+                parts.append(ab_block)
+        except Exception:
+            pass
 
     if recalled_memories:
         mem_lines = "\n".join(f"- [{m['tag']} cos={m['cos']} sha={m['sha']}]: {m['text']}" for m in recalled_memories)

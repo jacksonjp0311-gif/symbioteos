@@ -531,8 +531,10 @@ class OnlineHedgeWeighter:
         wq = self.w_q * math.exp(-self.eta * lq)
         wm = self.w_m * math.exp(-self.eta * lm)
         tot = max(1e-12, wq + wm)
-        # Keep both species strictly in [0.15, 0.85] so neither species goes deaf
-        self.w_q = max(0.15, min(0.85, wq / tot))
+        # SymbioteOS v112.0: Keep Qwen4 floor at 0.35 ([0.35, 0.85]) + mild prior pull so Mamba-370M never starves 35B reasoner
+        raw_wq = wq / tot
+        damped_wq = 0.98 * raw_wq + 0.02 * 0.55
+        self.w_q = max(0.35, min(0.85, damped_wq))
         self.w_m = 1.0 - self.w_q
         return self.snapshot()
 

@@ -771,7 +771,7 @@ def _audit_zero_fault_substitution_and_monotonicity(prose_text: str) -> list[dic
     # 5. v111.0 Stability-Index Efficiency-in-Denominator Singularity Guard:
     #    Catches stability indices like `S = (...) / (eta_Carnot * ...)` which diverge to +inf as efficiency -> 0!
     stab_eta_re = re.compile(
-        r"\b([Ss]|[Ii]|Stability|Index)\s*=\s*(?:\\frac\{(?:[^{}]|\{[^{}]*\})+\}\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})+)\}|[^=\n]{2,80}/\s*\(?([^=\n\)]{2,60})\)?)"
+        r"\b([Ss]|[Ii]|Stability|Index)\s*=\s*(?:\\frac\{(?:[^{}]|\{[^{}]*\})+\}\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})+)\}|[^=\n]{1,80}/\s*\(?([^=\n\)]{2,60})\)?)"
     )
     for m_se in stab_eta_re.finditer(txt):
         den_part = (m_se.group(2) or m_se.group(3) or "").strip()

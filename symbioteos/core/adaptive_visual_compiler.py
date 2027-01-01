@@ -288,6 +288,22 @@ def compile_visual_from_receipt(receipt: dict[str, Any] | None) -> dict[str, Any
                 },
             }, src_organ=org, src_sha=sha)
 
+    # 8. Organ 123: Proof-Carrying Read-Only SQL Discovery Table
+    if org == "Organ123_SQLScienceAnalyst":
+        rows = receipt.get("rows")
+        cols = receipt.get("columns")
+        if isinstance(rows, list) and rows and isinstance(cols, list) and cols:
+            csv_lines = [",".join(str(c) for c in cols[:6])]
+            for row in rows[:15]:
+                if isinstance(row, dict):
+                    vals = [str(row.get(c, "")).replace(",", ";").replace("\n", " ")[:48] for c in cols[:6]]
+                    csv_lines.append(",".join(vals))
+            return _seal_visual({
+                "kind": "table",
+                "title": f"Organ 123 Verified Read-Only SQL Discovery ({len(rows)} rows) [LOCAL_DB_SCREEN]",
+                "csv": "\n".join(csv_lines),
+            }, src_organ=org, src_sha=sha)
+
     return None
 
 

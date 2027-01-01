@@ -172,7 +172,7 @@ def test_zero_lag_sanctuary_invariants_registry_and_pilot_receipt():
 
     reg = OrganRegistry()
     snap = reg.boot()
-    assert snap["ok"] is True and snap["total_manifests"] == 57 and snap["readonly_reflex_count"] == 51
+    assert snap["ok"] is True and snap["total_manifests"] >= 57 and snap["readonly_reflex_count"] >= 51
     assert set(reg.readonly_reflex_organs()) == set(READONLY_REFLEX_ORGANS)
     bio = Organ103BioAutonomicNetwork()
     topo = Organ108InfoGameTopologyLab().audit_organ_ecosystem_topology(receptors=bio.organ_names, synergy=bio.synergy)

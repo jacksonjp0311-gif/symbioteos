@@ -254,7 +254,7 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
         })
         return True
 
-    if not clean.startswith("/api/agents"):
+    if not (clean.startswith("/api/agents") or clean.startswith("/api/runtime/")):
         return False
 
     orch = _get_orch(engine)
@@ -335,6 +335,35 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
             "simulators": snap.get("simulators"),
             "gpu_vram_mb": 0.0,
         })
+        return True
+
+    if clean == "/api/agents/iq/trajectory":
+        from symbioteos.core.symbiote_iq_crucible import load_iq_trajectory
+        traj = load_iq_trajectory(limit=50)
+        handler._send_json(200, {
+            "ok": True,
+            "version": __version__,
+            "entries": len(traj),
+            "latest": traj[-1] if traj else None,
+            "trajectory": traj,
+            "gpu_vram_mb": 0.0,
+        })
+        return True
+
+    if clean == "/api/agents/antibodies":
+        from symbioteos.core.experience_antibody_compiler import ExperienceAntibodyCompiler
+        ab_comp = getattr(engine, "_antibody_compiler", None)
+        if ab_comp is None:
+            ab_comp = ExperienceAntibodyCompiler()
+            setattr(engine, "_antibody_compiler", ab_comp)
+        snap = ab_comp.status_snapshot()
+        snap["cards"] = list(ab_comp.cards.values())[:30]
+        handler._send_json(200, {"ok": True, "version": __version__, "antibodies": snap, "gpu_vram_mb": 0.0})
+        return True
+
+    if clean in ("/api/runtime/kv_profile", "/api/agents/runtime/kv_profile"):
+        from symbioteos.core.runtime_kv_profile import get_kv_profile_status
+        handler._send_json(200, {"version": __version__, **get_kv_profile_status(engine)})
         return True
 
     if clean == "/api/agents/abduction/status":
@@ -466,7 +495,7 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
         handler._send_json(200 if res.get("ok") else 500, res)
         return True
 
-    if not clean.startswith("/api/agents/"):
+    if not (clean.startswith("/api/agents/") or clean.startswith("/api/runtime/")):
         return False
 
     orch = _get_orch(engine)
@@ -939,6 +968,49 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
         )
         hygiene = verify_routing_manifest_hygiene()
         handler._send_json(200, {"ok": bool(assay.get("ok") and hygiene.get("ok")), "frozen_organ_assay": assay, "routing_hygiene": hygiene, "gpu_vram_mb": 0.0})
+        return True
+
+    if clean == "/api/agents/dbhub/sql":
+        from symbioteos.core.organ123_sql_science_analyst import Organ123SQLScienceAnalyst
+        o123 = getattr(engine, "organ123_sql_analyst", None)
+        if o123 is None:
+            o123 = Organ123SQLScienceAnalyst(db_dir=_get_db_hub(engine).db_dir)
+            setattr(engine, "organ123_sql_analyst", o123)
+        res = o123.execute_readonly_sql(
+            sql=str((body or {}).get("sql") or ""),
+            preset=str((body or {}).get("preset") or ""),
+            max_rows=int((body or {}).get("max_rows") or 20),
+            timeout_ms=int((body or {}).get("timeout_ms") or 1500),
+        )
+        code = 200 if res.get("ok") else (403 if res.get("verifier_status") == "BLOCKED_READONLY_FIREWALL" else 422)
+        handler._send_json(code, res)
+        return True
+
+    if clean == "/api/agents/tournament/run":
+        from symbioteos.core.hypothesis_tournament import run_hypothesis_tournament
+        res = run_hypothesis_tournament(
+            prompt_text=str((body or {}).get("prompt") or ""),
+            candidates=list((body or {}).get("candidates") or []),
+            receipts=list((body or {}).get("receipts") or []),
+            rag_text=str((body or {}).get("rag_text") or ""),
+        )
+        handler._send_json(200, res)
+        return True
+
+    if clean == "/api/agents/iq/run":
+        from symbioteos.core.symbiote_iq_crucible import run_symbiote_iq_cpu_sim
+        res = run_symbiote_iq_cpu_sim(
+            db_dir=_get_db_hub(engine).db_dir,
+            record=bool((body or {}).get("record", True)),
+        )
+        handler._send_json(200, res)
+        return True
+
+    if clean in ("/api/runtime/kv_profile", "/api/agents/runtime/kv_profile"):
+        from symbioteos.core.runtime_kv_profile import save_kv_profile_preference
+        pid = str((body or {}).get("profile_id") or (body or {}).get("profile") or "").strip()
+        res = save_kv_profile_preference(pid)
+        handler._send_json(200 if res.get("ok") else 400, {"version": __version__, **res})
         return True
 
     return False

@@ -168,6 +168,23 @@ def _extract_json_object(raw_text: str) -> dict[str, Any] | None:
     return None
 
 
+def _extract_python_code(raw_text: str) -> str:
+    """Extract Python code from closed or unclosed ```python fences cleanly."""
+    txt = str(raw_text or "").strip()
+    if not txt:
+        return ""
+    m = _RE_PY_FENCE.search(txt)
+    if m:
+        return m.group(1).strip()
+    # Strip unclosed leading/trailing markdown code fence lines cleanly
+    lines = txt.splitlines()
+    if lines and re.match(r"^\s*```(?:python|py)?\s*$", lines[0], re.I):
+        lines = lines[1:]
+    if lines and re.match(r"^\s*```\s*$", lines[-1]):
+        lines = lines[:-1]
+    return "\n".join(lines).strip()
+
+
 def _parse_kill_stdout(stdout: str) -> dict[str, Any]:
     lines = [ln.strip() for ln in str(stdout or "").splitlines() if ln.strip()]
     for ln in reversed(lines):
@@ -910,6 +927,7 @@ class AutonomousDiscoveryLoop:
                 f"({'H3 refining Round 1 residuals' if round_num >= 2 else 'H1 strongest empirical claim and H2 rival/boundary claim'}). "
                 "Do NOT write Python test code (a separate adversarial Hostile Experimentalist will try to break your claims). "
                 "Do NOT cite external author-year papers and do NOT invent rows or assume arbitrary standard deviations. "
+                "Obey MDL parsimony: formulate compact claims with `free_params` strictly less than `distinct_regimes` (e.g., free_params=1 across distinct_regimes=3). "
                 "Return ONLY valid JSON: {\"hypotheses\": [{\"id\": \"H1\", \"title\": \"...\", \"claim\": \"...\", "
                 "\"formula\": \"...\", \"free_params\": 1, \"distinct_regimes\": 3, "
                 "\"falsification_criteria\": \"exact empirical condition that would falsify this claim\", "
@@ -976,7 +994,7 @@ class AutonomousDiscoveryLoop:
                     "2. Read directly from `ROWS_BY_LABEL` or `ALL_ROWS` (never reassign them). Include at least one `assert` and an explicit conditional deciding `'SURVIVED'` vs `'FALSIFIED'`.\n"
                     "3. Compute exact empirical statistics (mean/median/stdev, exact counts, or deterministic seeded permutation test) AND check for data confounds (e.g. Cu/Fe leakage in `formula` or zero-filled metadata).\n"
                     "4. Print ONE final JSON line: {\"verdict\": \"SURVIVED\" or \"FALSIFIED\", \"metric\": <num_or_str>, \"confounds_detected\": [...], \"detail\": \"...\"}.\n"
-                    "Return ONLY a single ```python ... ``` code block."
+                    "5. Keep the script CRISP and COMPLETE in <= 35 lines (zero ASCII banner headers, zero verbose comments) inside a single closed ```python ... ``` block."
                 )
                 usr_2b = (
                     f"HYPOTHESIS TO ATTACK ({h['id']}): {h['title']}\n"
@@ -984,11 +1002,10 @@ class AutonomousDiscoveryLoop:
                     f"FALSIFICATION CRITERIA: {h.get('falsification_criteria') or 'Refute if empirical rows contradict claim or suffer filter confounding.'}\n"
                     f"AVAILABLE INJECTED DATA SCHEMA:\n{json.dumps(rows_schema_summary, default=str)}\n"
                     f"SAMPLE ROWS PREVIEW:\n{json.dumps({k: v[:3] for k, v in rows_by_label.items()}, default=str)[:1400]}\n"
-                    "Write the hostile ```python``` falsification script now:"
+                    "Write the concise (<= 35 lines) hostile ```python``` falsification script now:"
                 )
-                raw_2b = self._call_llm(sys_2b, usr_2b, qwen4_client=qwen4_client, llm_fn=llm_fn, max_tokens=900, temperature=0.10)
-                m_py = _RE_PY_FENCE.search(raw_2b)
-                cand_2b = (m_py.group(1) if m_py else raw_2b).strip()
+                raw_2b = self._call_llm(sys_2b, usr_2b, qwen4_client=qwen4_client, llm_fn=llm_fn, max_tokens=1400, temperature=0.10)
+                cand_2b = _extract_python_code(raw_2b)
                 # Check if Hostile Experimentalist returned real Python (vs legacy v116 mock returning "{}")
                 if cand_2b and cand_2b not in ("{}", "[]", "null") and ("print" in cand_2b or "ROWS_BY_LABEL" in cand_2b or "ALL_ROWS" in cand_2b):
                     code = cand_2b
@@ -1011,9 +1028,7 @@ class AutonomousDiscoveryLoop:
                 used_separate_hostile = True
                 use_injected = True
 
-            m_f = _RE_PY_FENCE.search(code)
-            if m_f:
-                code = m_f.group(1).strip()
+            code = _extract_python_code(code)
 
             # Static Anti-Collusion AST Audit + Organ 16 Execution (with 1-shot hostile repair)
             ast_chk = audit_kill_test_script(code, require_injected_rows=use_injected)
@@ -1027,7 +1042,7 @@ class AutonomousDiscoveryLoop:
             if (not ex.get("ok") or not str(ex.get("stdout") or "").strip()) and has_llm:
                 err_txt = str(ex.get("error") or "empty stdout")
                 rep_sys = (
-                    "Fix this pure-Python Organ 16 kill-test script (stdlib only). "
+                    "Fix this pure-Python Organ 16 kill-test script (stdlib only). Keep it CRISP (<= 30 lines, zero banner comments). "
                     + (
                         "MUST read injected `ROWS_BY_LABEL` or `ALL_ROWS` (do NOT overwrite them), include at least one `assert` and conditional branch. "
                         if use_injected
@@ -1040,11 +1055,10 @@ class AutonomousDiscoveryLoop:
                     f"BROKEN SCRIPT:\n```python\n{code[:1800]}\n```\n\nERROR:\n{err_txt}",
                     qwen4_client=qwen4_client,
                     llm_fn=llm_fn,
-                    max_tokens=800,
+                    max_tokens=1200,
                     temperature=0.0,
                 )
-                m2 = _RE_PY_FENCE.search(rep_raw)
-                fixed_code = (m2.group(1) if m2 else rep_raw).strip()
+                fixed_code = _extract_python_code(rep_raw)
                 if fixed_code:
                     code = fixed_code
                     repaired = True

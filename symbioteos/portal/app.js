@@ -426,13 +426,35 @@ function renderMarkdown(md) {
     out = out.replace(/@@INCODE_(\d+)@@/g, (_, idx) => inCodes[parseInt(idx, 10)] || '');
     return out;
   };
+  const _splitMarkdownTableRow = (rowStr) => {
+    const inner = String(rowStr || '').replace(/^\s*\||\|\s*$/g, '');
+    const cells = [];
+    let cur = '', inMath = false, inCode = false;
+    for (let i = 0; i < inner.length; i++) {
+      const ch = inner[i];
+      if (ch === '\\' && i + 1 < inner.length) {
+        if (inner[i + 1] === '|' && !inMath && !inCode) { cur += '|'; i++; continue; }
+        cur += ch + inner[i + 1]; i++; continue;
+      }
+      if (ch === '`' && !inMath) { inCode = !inCode; cur += ch; continue; }
+      if (ch === '$' && !inCode) { inMath = !inMath; cur += ch; continue; }
+      if (ch === '|' && !inMath && !inCode) {
+        cells.push(cur.trim());
+        cur = '';
+        continue;
+      }
+      cur += ch;
+    }
+    cells.push(cur.trim());
+    return cells;
+  };
   const flushTable = () => {
     if (!inTable || !tableRows.length) { inTable = false; tableRows = []; return; }
     const rows = tableRows.filter((r) => !/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(r));
     if (rows.length) {
       html += '<table>';
       rows.forEach((r, idx) => {
-        const cells = r.replace(/^\s*\||\|\s*$/g, '').split('|').map((c) => c.trim());
+        const cells = _splitMarkdownTableRow(r);
         const tag = idx === 0 ? 'th' : 'td';
         html += '<tr>' + cells.map((c) => `<${tag}>${inline(c)}</${tag}>`).join('') + '</tr>';
       });
@@ -1697,29 +1719,35 @@ inputEl.addEventListener('paste', (e) => {
 });
 inputEl.addEventListener('input', resizeInput);
 let _prewarmTimer = null;
+let _prewarmAbort = null;
 let _lastPrewarmMsg = '';
 function cancelKeystrokePrewarm() {
   if (_prewarmTimer) { clearTimeout(_prewarmTimer); _prewarmTimer = null; }
+  if (_prewarmAbort) { try { _prewarmAbort.abort(); } catch (_) {} _prewarmAbort = null; }
 }
 function scheduleKeystrokePrewarm() {
   cancelKeystrokePrewarm();
   if (isStreaming) return;
   const txt = (inputEl.value || '').trim();
-  if (txt.length < 24 || txt.length > 4000 || txt === _lastPrewarmMsg) return;
+  // v112.1 Zero-Freeze Guard: skip keystroke prewarm on long pasted prompts (>900 chars)
+  // which route to recursive/council synthesis and would otherwise collide with GPU lock on Submit.
+  if (txt.length < 24 || txt.length > 900 || txt === _lastPrewarmMsg) return;
   const o63 = (latestStatus && latestStatus.organ63_governor) || {};
   if (o63.active_profile !== 'AC_TURBO' || o63.watchdog_alert) return;
   _prewarmTimer = setTimeout(() => {
     _prewarmTimer = null;
     if (isStreaming) return;
     const cur = (inputEl.value || '').trim();
-    if (cur.length < 24 || cur.length > 4000 || cur === _lastPrewarmMsg) return;
+    if (cur.length < 24 || cur.length > 900 || cur === _lastPrewarmMsg) return;
     const curGov = (latestStatus && latestStatus.organ63_governor) || {};
     if (curGov.active_profile !== 'AC_TURBO' || curGov.watchdog_alert) return;
     _lastPrewarmMsg = cur;
+    _prewarmAbort = new AbortController();
     fetch('/api/prewarm', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: cur, run_npu: true }),
+      signal: _prewarmAbort.signal,
     }).catch(() => {});
   }, 650);
 }

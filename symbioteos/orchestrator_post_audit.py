@@ -253,7 +253,7 @@ def stream_post_generation_audits_and_homeostasis(
 
     if turn_receipts_raw and is_non_casual:
         try:
-            for _vis in compile_visuals_from_receipts(turn_receipts_raw, max_visuals=3):
+            for _vis in compile_visuals_from_receipts(turn_receipts_raw, max_visuals=4):
                 yield ("adaptive_visual", _vis)
         except Exception:
             pass

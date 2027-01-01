@@ -936,7 +936,7 @@ class Organ118RecursiveAgentOrchestrator:
                             ghk = bm.get("ghk_v_mem_simulation") or {}
                             chs = [f"{c.get('gene_symbol')}({c.get('ion_selectivity')})" for c in (bm.get("channels") or [])[:3]]
                             herg_arm = bool(bm.get("cardiac_herg_safety_reference", {}).get("qt_prolongation_gate_active"))
-                            herg_lbl = "ARMED_HIGH_AFFINITY_BLOCKERS_INDEXED(NOT_CLEARED_FOR_CLINICAL_SAFETY)" if herg_arm else "NO_BLOCKER_INDEXED(REQUIRES_PATCH_CLAMP)"
+                            herg_lbl = "ARMED_HIGH_AFFINITY_BLOCKERS_INDEXED(NOT_CLEARED_FOR_CLINICAL_SAFETY;LOCAL_DB_SCREEN_ONLY)" if herg_arm else "NO_BLOCKER_INDEXED(REQUIRES_PATCH_CLAMP;LOCAL_DB_SCREEN_ONLY)"
                             parts_txt.append(
                                 f"BioelectricJoin: channels=[{', '.join(chs)}] GHK({ghk.get('perturbation','')}) "
                                 f"V_base={ghk.get('v_mem_baseline_mv')}mV->V_mod={ghk.get('v_mem_modulated_mv')}mV "

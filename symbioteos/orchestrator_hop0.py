@@ -202,7 +202,7 @@ def run_hop0_predispatch_and_council(
                 ghk = bm.get("ghk_v_mem_simulation") or {}
                 chs = [f"{c.get('gene_symbol')}({c.get('ion_selectivity')})" for c in (bm.get("channels") or [])[:3]]
                 _herg_armed = bool(bm.get("cardiac_herg_safety_reference", {}).get("qt_prolongation_gate_active"))
-                _herg_lbl = "ARMED_HIGH_AFFINITY_BLOCKERS_INDEXED(NOT_CLEARED_FOR_CLINICAL_SAFETY)" if _herg_armed else "NO_BLOCKER_INDEXED(REQUIRES_PATCH_CLAMP)"
+                _herg_lbl = "ARMED_HIGH_AFFINITY_BLOCKERS_INDEXED(NOT_CLEARED_FOR_CLINICAL_SAFETY;LOCAL_DB_SCREEN_ONLY)" if _herg_armed else "NO_BLOCKER_INDEXED(REQUIRES_PATCH_CLAMP;LOCAL_DB_SCREEN_ONLY)"
                 if ghk:
                     db_facts.append(
                         f"BioelectricJoin channels=[{', '.join(chs)}] | GHK({ghk.get('perturbation')}): "

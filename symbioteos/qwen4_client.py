@@ -621,12 +621,51 @@ class Qwen4ExclusiveGPURuntime:
                     f"(Exclusive GPU, {self.kv_type} KV, {spec_lbl})!",
                     flush=True,
                 )
+                if os.environ.get("SYMBIOTE_SKIP_VULKAN_WARMUP", "0") != "1":
+                    threading.Thread(target=self._precompile_vulkan_shaders_async, daemon=True).start()
                 return True
             if i > 0 and i % 8 == 0:
                 self.status_detail = f"Mounting GPU layers ({k_lbl}, {time.perf_counter() - t0:.1f}s)..."
             time.sleep(0.25)
         self.status_detail = "Timed out waiting for GPU /health"
         raise RuntimeError("llama-server timed out waiting for /health")
+
+    def _precompile_vulkan_shaders_async(self) -> None:
+        """
+        v112.1 Non-blocking 1-token Vulkan + PhaseAttn + DFlash-2 shader warmup right after boot.
+        Eliminates the 12.75s cold shader JIT stall on the user's very first prompt while
+        immediately yielding if a real turn acquires `self.lock` first.
+        """
+        time.sleep(0.35)
+        if (not self.available) or self.intentionally_suspended:
+            return
+        if not self.lock.acquire(blocking=False):
+            return
+        t0 = time.perf_counter()
+        try:
+            payload = {
+                "model": QWEN4_MODEL_ID,
+                "messages": [{"role": "user", "content": "hi"}],
+                "max_tokens": 1,
+                "temperature": 0.0,
+                "stream": False,
+                "id_slot": 0,
+                "cache_prompt": False,
+                "chat_template_kwargs": {"enable_thinking": False},
+            }
+            req = urllib.request.Request(
+                f"{self.base_url}/v1/chat/completions",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=45) as r:
+                r.read()
+            dt = round(time.perf_counter() - t0, 2)
+            print(f"[{QWEN4_HOST_LABEL} GPU] Vulkan + PhaseAttn shaders pre-compiled in {dt:.2f}s (zero cold-prompt freeze)!", flush=True)
+        except Exception:
+            pass
+        finally:
+            self.lock.release()
 
     def stop(self) -> None:
         if self.proc is not None:

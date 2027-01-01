@@ -270,8 +270,8 @@ class Organ123SQLScienceAnalyst:
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
         self.last_elapsed_ms = ms
         preview = "; ".join(
-            ", ".join(f"{k}={v}" for k, v in list(r.items())[:5])
-            for r in rows[:4]
+            ", ".join(f"{k}={v}" for k, v in list(r.items())[:8])
+            for r in rows[:6]
         )
         body = {
             "ok": True,
@@ -284,8 +284,8 @@ class Organ123SQLScienceAnalyst:
             "columns": cols,
             "row_count": len(rows),
             "rows": rows,
-            "exact_value": f"{title}: {len(rows)} row(s) -> {preview[:340]}",
-            "summary": f"Organ123 read-only SQL discovery ({ms} ms, {len(rows)} rows, [LOCAL_DB_SCREEN]): {title} | {preview[:480]}",
+            "exact_value": f"{title}: {len(rows)} row(s) -> {preview[:620]}",
+            "summary": f"Organ123 read-only SQL discovery ({ms} ms, {len(rows)} rows, [LOCAL_DB_SCREEN]): {title} | {preview[:1200]}",
             "epistemic_tag": "LOCAL_DB_SCREEN",
             "elapsed_ms": ms,
             "gpu_vram_mb": 0.0,

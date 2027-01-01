@@ -293,10 +293,10 @@ def compile_visual_from_receipt(receipt: dict[str, Any] | None) -> dict[str, Any
         rows = receipt.get("rows")
         cols = receipt.get("columns")
         if isinstance(rows, list) and rows and isinstance(cols, list) and cols:
-            csv_lines = [",".join(str(c) for c in cols[:6])]
+            csv_lines = [",".join(str(c) for c in cols[:8])]
             for row in rows[:15]:
                 if isinstance(row, dict):
-                    vals = [str(row.get(c, "")).replace(",", ";").replace("\n", " ")[:48] for c in cols[:6]]
+                    vals = [str(row.get(c, "")).replace(",", ";").replace("\n", " ")[:48] for c in cols[:8]]
                     csv_lines.append(",".join(vals))
             return _seal_visual({
                 "kind": "table",
@@ -374,7 +374,7 @@ def compile_visuals_from_receipt(receipt: dict[str, Any] | None) -> list[dict[st
     return [one] if one is not None else []
 
 
-def compile_visuals_from_receipts(receipts: list[dict[str, Any]] | None, *, max_visuals: int = 3) -> list[dict[str, Any]]:
+def compile_visuals_from_receipts(receipts: list[dict[str, Any]] | None, *, max_visuals: int = 4) -> list[dict[str, Any]]:
     """Compile up to `max_visuals` deduplicated proof-carrying visual specs from a turn's receipts."""
     out: list[dict[str, Any]] = []
     seen: set[str] = set()

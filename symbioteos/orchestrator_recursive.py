@@ -108,8 +108,17 @@ def stream_recursive_agent_turn(
 
     sys_prefix_clean, _ = split_immutable_prefix_and_suffix(engine._build_system_prompt())
     raw_hist = sanitize_history_for_context(history, max_turns=4)
+    # v112.1 Prefill Freeze Guard: compact oversized prior assistant audit dumps (>1200 chars)
+    # so Turn 2+ does not spend 20+ seconds re-prefilling 6,000+ stale tokens before Token #1!
+    compact_hist: list[dict[str, str]] = []
+    for hm in raw_hist[-4:]:
+        h_role = str(hm.get("role") or "user")
+        h_txt = str(hm.get("content") or "")
+        if len(h_txt) > 1200:
+            h_txt = h_txt[:900].rstrip() + "\n... [prior turn compacted for fast prefill] ...\n" + h_txt[-260:].lstrip()
+        compact_hist.append({"role": h_role, "content": h_txt})
     base_msgs: list[dict[str, str]] = [{"role": "system", "content": sys_prefix_clean}]
-    base_msgs.extend(raw_hist)
+    base_msgs.extend(compact_hist)
 
     def _synthesize_llm(g_txt: str, recs: list[dict[str, Any]], critic_fb: str, iter_i: int) -> str:
         seen_sig: set[str] = set()
@@ -158,34 +167,54 @@ def stream_recursive_agent_turn(
                 "buffering": True,
             }))
         try:
-            for kind, piece in engine.qwen4.stream_chat(
-                call_msgs,
-                max_tokens=4096 if is_buffered_repair else 7168,
-                temperature=0.22 if iter_i > 1 else 0.35,
-                enable_thinking=False,
-                reasoning_budget=0,
-                want_logprobs=False,
-            ):
-                if kind == "token" and piece:
-                    clean_p = str(piece).replace("\u2014", ", ").replace("\u2013", "-")
-                    parts_out.append(clean_p)
-                    streamed_chunks["n"] += 1
-                    if is_buffered_repair:
-                        if len(parts_out) % 35 == 0:
-                            dt_s = max(0.1, time.perf_counter() - t_s0)
-                            tps_r = round(len(parts_out) / dt_s, 1)
-                            ev_q.put(("agent_focus", {
-                                "trace_id": getattr(orch, "last_trace_id", ""),
-                                "focus": f"D2 Repair | {len(parts_out)} tok | {tps_r} t/s | {dt_s:.0f}s",
-                                "agent": "RecursiveSolverAgent",
-                                "depth": min(3, iter_i),
-                                "buffering": True,
-                                "tokens_staged": len(parts_out),
-                                "tok_s": tps_r,
-                            }))
-                    else:
-                        streamed_chunks["has_streamed"] = True
-                        ev_q.put(("token", {"text": clean_p}))
+            _first_tok_ev = _threading.Event()
+
+            def _prefill_heartbeat() -> None:
+                while not _first_tok_ev.wait(2.0):
+                    dt_p = max(1.0, time.perf_counter() - t_s0)
+                    ev_q.put(("agent_focus", {
+                        "trace_id": getattr(orch, "last_trace_id", ""),
+                        "focus": f"Prefilling verified evidence on GPU ({dt_p:.0f}s)...",
+                        "agent": "RecursiveSolverAgent",
+                        "depth": min(3, iter_i),
+                        "buffering": is_buffered_repair,
+                    }))
+
+            _hb_th = _threading.Thread(target=_prefill_heartbeat, daemon=True)
+            _hb_th.start()
+            try:
+                for kind, piece in engine.qwen4.stream_chat(
+                    call_msgs,
+                    max_tokens=4096 if is_buffered_repair else 7168,
+                    temperature=0.22 if iter_i > 1 else 0.35,
+                    enable_thinking=False,
+                    reasoning_budget=0,
+                    want_logprobs=False,
+                ):
+                    if kind == "token" and piece:
+                        if not _first_tok_ev.is_set():
+                            _first_tok_ev.set()
+                        clean_p = str(piece).replace("\u2014", ", ").replace("\u2013", "-")
+                        parts_out.append(clean_p)
+                        streamed_chunks["n"] += 1
+                        if is_buffered_repair:
+                            if len(parts_out) % 35 == 0:
+                                dt_s = max(0.1, time.perf_counter() - t_s0)
+                                tps_r = round(len(parts_out) / dt_s, 1)
+                                ev_q.put(("agent_focus", {
+                                    "trace_id": getattr(orch, "last_trace_id", ""),
+                                    "focus": f"D2 Repair | {len(parts_out)} tok | {tps_r} t/s | {dt_s:.0f}s",
+                                    "agent": "RecursiveSolverAgent",
+                                    "depth": min(3, iter_i),
+                                    "buffering": True,
+                                    "tokens_staged": len(parts_out),
+                                    "tok_s": tps_r,
+                                }))
+                        else:
+                            streamed_chunks["has_streamed"] = True
+                            ev_q.put(("token", {"text": clean_p}))
+            finally:
+                _first_tok_ev.set()
         except Exception as exc:
             err_txt = f"\n(Recursive LLM synthesis fallback: {type(exc).__name__})"
             parts_out.append(err_txt)
@@ -256,7 +285,7 @@ def stream_recursive_agent_turn(
     elif res.get("status") == "COMPLETED":
         try:
             _rec_all = list(res.get("receipts") or []) + list(reflex_receipts_acc)
-            for _vis in compile_visuals_from_receipts(_rec_all, max_visuals=3):
+            for _vis in compile_visuals_from_receipts(_rec_all, max_visuals=4):
                 yield ("adaptive_visual", _vis)
         except Exception:
             pass

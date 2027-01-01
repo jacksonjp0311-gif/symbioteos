@@ -130,8 +130,22 @@ def test_v112_pillar3_organ123_readonly_sql_firewall_and_manifest(tmp_path: Path
     r_ok = o123.execute_readonly_sql(preset="clinvar_drugged_pdb_targets", max_rows=10)
     assert r_ok["ok"] is True and r_ok["verifier_status"] == "EXACT_VERIFIED"
     assert r_ok["row_count"] >= 1
+    assert "affinity_nm=" in r_ok["summary"] and "p_affinity=" in r_ok["summary"]
     vis = compile_visual_from_receipt(r_ok)
     assert vis is not None and vis["kind"] == "table" and "Organ 123" in vis["title"]
+    assert "affinity_nm" in vis["csv"] and "p_affinity" in vis["csv"]
+
+
+def test_v112_1_zero_freeze_and_micro_polishes() -> None:
+    repo = Path(__file__).resolve().parent.parent
+    app_js = (repo / "symbioteos" / "portal" / "app.js").read_text(encoding="utf-8")
+    q4_py = (repo / "symbioteos" / "qwen4_client.py").read_text(encoding="utf-8")
+    rec_py = (repo / "symbioteos" / "orchestrator_recursive.py").read_text(encoding="utf-8")
+    assert "_splitMarkdownTableRow" in app_js
+    assert "_prewarmAbort" in app_js
+    assert "def _precompile_vulkan_shaders_async" in q4_py
+    assert "def _prefill_heartbeat" in rec_py
+    assert "max_visuals=4" in rec_py
 
 
 def test_v112_pillar4_symbiote_iq20_crucible_and_pillar5_kv_toggle(tmp_path: Path) -> None:

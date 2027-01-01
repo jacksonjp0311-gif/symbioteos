@@ -439,6 +439,16 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "3. Multi-Backbone Adaptive Slot-1 Embedding Guard & HO13 Hygiene: adapt_slot1_embedding_vector in qwen4_client.py strictly locks Qwen4 at 2048-d (LOCKED_QWEN4_2048D) while deterministically L2-preserving-folding non-Qwen4 backbones (PhaseGlimmer-30B, Gemma 4) into 2048-d (ADAPTIVE_NON_QWEN4) with zero shape-mismatch crashes; HeldOutCrucible-15 live probe normalizes whitespace around '=' so 'q=0' matches 'q = 0' cleanly."
         ),
     },
+    {
+        "path": "science_vault://36_v117_adversarial_two_round_discovery_lab",
+        "text": (
+            "Authoritative Reference: SymbioteOS v117.0 Adversarial 2-Round Scientific Discovery Lab, Stage-0 Empirical Schema-Peek Anti-Confounding, Proposer-vs-Hostile-Experimentalist Separation & Alienware Discovery Cockpit (Paper LXVII, 124 Organs, 36 Vault Packs, 0.0 MB Extra GPU VRAM): "
+            "1. Stage-0 Data-Shape Peek (< 15 ms CPU): Inspects exact row counts, distinct categorical values, and 3 sample rows from topic-relevant OrganDBHub tables before SQL authoring, supplying deterministic Filter Hygiene Hints (such as filtering non-cuprates on formula NOT LIKE '%Cu%' AND formula NOT LIKE '%Fe%' rather than category) to eliminate silent SQL confounds. "
+            "2. Strict Proposer vs Hostile Experimentalist Separation + Injected ROWS_BY_LABEL + Static Anti-Collusion AST Audit (audit_kill_test_script): Pass 2A proposes concrete falsifiable hypotheses with ZERO test code; Pass 2B is a separate zero-loyalty adversarial pass writing Organ 16 Python kill-tests over SymbioteOS-injected read-only ROWS_BY_LABEL and ALL_ROWS globals (eliminating invented sigmas or soft self-written tests), statically AST-audited for injected-row reads, assert statements, and genuine empirical branching before Organ 16 execution with 1-shot hostile repair. "
+            "3. Residual-Driven 2-Round Iteration (max_rounds=2 default): When Round 1 falsifies a hypothesis, detects a data confound (Cu/Fe filter leakage or >80% zero-filled metadata columns), or leaves <= 1 survivor, Round 2 automatically steers targeted follow-up Organ 123 SQL and a refined H3 hostile kill-test before sealing the full multi-round trace into hash-chained discovery_notebook.jsonl. "
+            "4. Alienware Discovery Lab Cockpit (portal/discovery_lab.js + discovery_lab.css): DOM-safe Organ Lab panel surfacing live mission launch (1/2 rounds, Live Qwen4 or Pure-CPU mode), hash-chain integrity pill, confound strips, expandable SQL and Organ 16 scripts, and 1-click survivor-only promotion into Organ 65 Hybrid RAG."
+        ),
+    },
 )
 
 
@@ -484,6 +494,8 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("bellman-ford", 3.5), ("convex hull", 3.5), ("router_surprise_z", 3.5), ("token1_abort", 3.5),
         ("autonomous discovery", 4.0), ("/discover", 4.0), ("discovery_notebook", 4.0), ("kill-test", 3.5),
         ("slot1_geometry_mode", 3.5), ("zero-backtrack", 3.5), ("adapt_slot1", 3.5),
+        ("schema peek", 4.0), ("hostile experimentalist", 4.0), ("anti-collusion", 4.0),
+        ("rows_by_label", 4.0), ("discovery_lab", 3.5), ("two-round discovery", 4.0),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

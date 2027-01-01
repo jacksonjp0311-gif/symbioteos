@@ -77,7 +77,7 @@ def stream_recursive_agent_turn(
         from symbioteos.recursive_agent_routes import _get_db_hub, _get_organ78
         yield ("agent_focus", {
             "trace_id": "discover",
-            "focus": "Running 4-stage Autonomous Discovery Loop (Organ 123 SQL -> Organ 16 Kill-Tests)...",
+            "focus": "Running Adversarial 2-Round Discovery Lab (Stage-0 Peek -> Organ 123 SQL -> Hostile Kill-Tests)...",
             "agent": "AutonomousDiscoveryLoop",
             "depth": 1,
             "buffering": False,
@@ -90,6 +90,7 @@ def stream_recursive_agent_turn(
             topic=str(goal or ""),
             qwen4_client=getattr(engine, "qwen4", None),
             max_queries=2,
+            max_rounds=2,
             record_notebook=True,
         )
         yield ("organ_result", {"hop": 0, "organ": "Organ_AutonomousDiscoveryLoop", "result": disc_res})

@@ -1,0 +1,41 @@
+{
+  "checks": {
+    "check1_stage0_schema_peek_and_confound_detector": true,
+    "check2_anti_collusion_ast_kill_test_audit": true,
+    "check3_two_round_adversarial_discovery_and_notebook": true,
+    "check4_alienware_discovery_lab_cockpit_ui": true,
+    "check5_heldout15_and_symbiote_iq20_iq24_zero_regression": true,
+    "check6_v117_version_pack36_and_hard_budgets": true
+  },
+  "elapsed_ms": 5892.2,
+  "gpu_vram_mb": 0.0,
+  "metrics": {
+    "chat_orchestrator_lines": 2535,
+    "discovery_falsified": 1,
+    "discovery_proof_sha16": "1b3b5e208d70380a",
+    "discovery_rounds": 2,
+    "discovery_sql_ok": 3,
+    "discovery_survived": 2,
+    "heldout15_score": 100.0,
+    "heldout15_sha16": "81ed78362c42c178",
+    "index_lines": 993,
+    "injected_rows_verified": true,
+    "proposer_falsifier_separated": true,
+    "science_vault_packs": 36,
+    "server_lines": 788,
+    "stage0_peek_ms": 6.46,
+    "static_prompt_est_tokens": 514.8,
+    "symbiote_iq20_score": 100.0,
+    "symbiote_iq20_sha16": "3933caa6e02d9742",
+    "symbiote_iq24_score": 100.0
+  },
+  "ok": true,
+  "paper": "Paper LXVII (SymbioteOS v117.0)",
+  "passed": 6,
+  "receipt_sha16": "6a7ea0768664cc82",
+  "receipt_sha256": "6a7ea0768664cc82b7c030a36cc35bb916507026230f4368ab419a6b6e7997cc",
+  "schema": "symbioteos.paper67_v117_adversarial_discovery_receipt.v1",
+  "timestamp_utc": "2027-01-01T21:34:44Z",
+  "total": 6,
+  "version": "117.0.0"
+}

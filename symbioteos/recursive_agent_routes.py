@@ -1134,6 +1134,7 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
             topic=str(b.get("topic") or b.get("goal") or b.get("query") or ""),
             qwen4_client=q4_arg,
             max_queries=int(b.get("max_queries") or 2),
+            max_rounds=int(b.get("max_rounds") or 2),
             record_notebook=bool(b.get("record", True)),
         )
         if res.get("ok") and hasattr(engine, "_record_dag_hop"):

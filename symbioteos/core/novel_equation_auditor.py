@@ -771,21 +771,21 @@ def _audit_zero_fault_substitution_and_monotonicity(prose_text: str) -> list[dic
     # 5. v111.0 Stability-Index Efficiency-in-Denominator Singularity Guard:
     #    Catches stability indices like `S = (...) / (eta_Carnot * ...)` which diverge to +inf as efficiency -> 0!
     stab_eta_re = re.compile(
-        r"\b([Ss]|[Ii]|Stability|Index)\s*=\s*(?:\\frac\{(?:[^{}]|\{[^{}]*\})+\}\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})+)\}|[^=\n]{1,80}/\s*\(?([^=\n\)]{2,60})\)?)"
+        r"\b([Ss]|[Ii](?:_[A-Za-z0-9{}]+)?|Stability|Index)\s*=\s*(?:\\frac\{(?:[^{}]|\{[^{}]*\})+\}\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})+)\}|[^=\n]{1,80}/\s*\(?([^=\n\)]{2,60})\)?)"
     )
     for m_se in stab_eta_re.finditer(txt):
         den_part = (m_se.group(2) or m_se.group(3) or "").strip()
         den_low = den_part.lower()
-        if any(k in den_low for k in ("\\eta", "eta_", "eta_carnot", "efficiency")):
+        if any(k in den_low for k in ("\\eta", "eta_", "eta_carnot", "eta_loss", "efficiency")):
             ctx_se = low_txt[max(0, m_se.start() - 180): min(len(txt), m_se.end() + 260)]
-            if any(k in ctx_se for k in ("stability", "coupling index", "safety index", "dimensionless")):
+            if any(k in ctx_se for k in ("stability", "coupling index", "safety index", "dimensionless", "patched")):
                 findings.append({
                     "kind": "EFFICIENCY_DENOMINATOR_SINGULARITY",
                     "formula": f"{m_se.group(1)} = (...) / ({den_part[:48]})",
                     "detail": (
                         f"Denominator singularity in stability index: placing thermal/system efficiency (`{den_part[:48]}`) "
                         f"in the denominator causes `{m_se.group(1)} -> +infinity` as efficiency approaches 0 (system failure looks infinitely stable). "
-                        f"Place efficiency margins in the numerator or normalize as `(1 - eta_loss)`."
+                        f"Move efficiency strictly into the NUMERATOR (e.g., multiply by `eta_thermal` or `(1 - eta_loss)` in the numerator); NEVER place `eta` or `(1 - eta_loss)` in any denominator."
                     ),
                 })
 

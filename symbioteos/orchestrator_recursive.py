@@ -23,9 +23,10 @@ from symbioteos.core.sparse_verifier_compute import split_immutable_prefix_and_s
 
 def apply_surgical_d2_patch(pass1_text: str, patch_output: str) -> tuple[str, int]:
     """
-    v113.0 Targeted Section-Patch D2 Critic Repair helper (`0.0 MB` GPU VRAM):
+    v113.0+v115.1 Targeted Section-Patch D2 Critic Repair helper (`0.0 MB` GPU VRAM):
     Applies one or more `<<<FIND>>>...<<<REPLACE>>>...<<<END>>>` surgical edits
-    against Pass 1 so localized D2 repairs take ~5-10s instead of rewriting 2,000+ tokens.
+    against Pass 1 while strictly enforcing word/line-boundary safety so a partial
+    prefix/suffix match can NEVER leave a mid-word splice artifact (like `.erge`).
     Returns `(patched_text, applied_count)`.
     """
     import re as _re
@@ -35,9 +36,20 @@ def apply_surgical_d2_patch(pass1_text: str, patch_output: str) -> tuple[str, in
     for m in _re.finditer(r"<<<FIND>>>\s*([\s\S]*?)\s*<<<REPLACE>>>\s*([\s\S]*?)\s*<<<END>>>", str(patch_output or "")):
         find_blk = m.group(1).strip()
         rep_blk = m.group(2).strip()
-        if find_blk and find_blk in out:
-            out = out.replace(find_blk, rep_blk, 1)
-            applied += 1
+        if not find_blk:
+            continue
+        idx = out.find(find_blk)
+        if idx < 0:
+            continue
+        end = idx + len(find_blk)
+        # Reject mid-word prefix split; if end lands mid-word, expand cleanly to word boundary
+        if idx > 0 and out[idx - 1].isalnum() and find_blk[0].isalnum():
+            continue
+        if end < len(out) and out[end].isalnum() and find_blk[-1].isalnum():
+            while end < len(out) and out[end].isalnum():
+                end += 1
+        out = out[:idx] + rep_blk + out[end:]
+        applied += 1
     return out, applied
 
 
@@ -62,8 +74,8 @@ def stream_recursive_agent_turn(
     resp_density = str(response_density or "balanced").strip().lower()
     if resp_density not in ("concise", "balanced", "exhaustive"):
         resp_density = "balanced"
-    _density_pass1_cap = {"concise": 1536, "balanced": 3200, "exhaustive": 7168}[resp_density]
-    _density_repair_cap = {"concise": 1536, "balanced": 3200, "exhaustive": 4096}[resp_density]
+    _density_pass1_cap = {"concise": 2048, "balanced": 4608, "exhaustive": 7168}[resp_density]
+    _density_repair_cap = {"concise": 2048, "balanced": 4096, "exhaustive": 4608}[resp_density]
     orch = getattr(engine, "organ118_recursive_agents", None)
     if orch is None:
         yield ("token", {"text": "Organ 118 Recursive Agent Orchestrator is initializing; please retry in a moment."})
@@ -184,6 +196,7 @@ def stream_recursive_agent_turn(
                 f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
                 "Synthesize a clear, rigorous, well-structured answer grounded strictly in the verified receipts above. "
                 f"{density_note} "
+                "Quote exact Organ 124 parenthesization and algorithmic witness strings verbatim without inventing extra matrices. "
                 "Never invert a vendor claim's direction, never invent SHA prefixes, never use em/en dashes; "
                 "use clean LaTeX ($...$ inline, $$...$$ display) for multi-term equations and fenced mermaid/chart/svg/html/csv blocks when visuals clarify."
             )
@@ -240,6 +253,7 @@ def stream_recursive_agent_turn(
 
             _hb_th = _threading.Thread(target=_prefill_heartbeat, daemon=True)
             _hb_th.start()
+            _pass_finish_reason = ""
             try:
                 for kind, piece in engine.qwen4.stream_chat(
                     call_msgs,
@@ -249,6 +263,9 @@ def stream_recursive_agent_turn(
                     reasoning_budget=0,
                     want_logprobs=False,
                 ):
+                    if kind == "finish_reason":
+                        _pass_finish_reason = str(piece or "")
+                        continue
                     if kind in ("silicon_neurophysics", "silicon_neurophysics_prefill") and isinstance(piece, dict):
                         engine.last_pre_speech_diag = dict(piece)
                         ev_q.put((kind, piece))
@@ -275,6 +292,27 @@ def stream_recursive_agent_turn(
                         else:
                             streamed_chunks["has_streamed"] = True
                             ev_q.put(("token", {"text": clean_p}))
+                # v115.1 Seamless Anti-Truncation Tail Guard: if Pass 1 hit max_tokens mid-sentence, finish cleanly!
+                if (not is_surgical_patch) and (not is_buffered_repair) and _pass_finish_reason == "length":
+                    so_far = "".join(parts_out)
+                    if so_far.rstrip() and so_far.rstrip()[-1] not in ".!?`|)":
+                        tail_msgs = list(call_msgs) + [
+                            {"role": "assistant", "content": so_far[-3200:]},
+                            {"role": "user", "content": "Continue seamlessly from the exact last word to finish the closing sentence cleanly in 1-2 sentences without repeating earlier sections."},
+                        ]
+                        for tk_k, tk_p in engine.qwen4.stream_chat(
+                            tail_msgs,
+                            max_tokens=280,
+                            temperature=0.20,
+                            enable_thinking=False,
+                            reasoning_budget=0,
+                            want_logprobs=False,
+                        ):
+                            if tk_k == "token" and tk_p:
+                                clean_tp = str(tk_p).replace("\u2014", ", ").replace("\u2013", "-")
+                                parts_out.append(clean_tp)
+                                streamed_chunks["n"] += 1
+                                ev_q.put(("token", {"text": clean_tp}))
             finally:
                 _first_tok_ev.set()
         except Exception as exc:

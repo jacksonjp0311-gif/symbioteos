@@ -310,6 +310,27 @@ def run_hostile_critic_gate(
         novel_eq_count += 1
         all_findings.append({"kind": str(item.get("kind", "NOVEL_EQ_SLIP")), "detail": str(item.get("detail", ""))})
 
+    # v115.1 Organ 124 Matrix-Chain Witness Consistency Check: catch invented extra matrices (e.g. A_6 on a 5-matrix chain)
+    if draft_text and receipts:
+        for _r124 in receipts:
+            if not isinstance(_r124, dict) or str(_r124.get("organ") or "") != "Organ124_AlgorithmicSynthesisSolver":
+                continue
+            for _blk in (_r124.get("results") or []):
+                if isinstance(_blk, dict) and _blk.get("problem") == "matrix_chain_dp":
+                    for _sol in (_blk.get("solutions") or []):
+                        dims = _sol.get("dims") or []
+                        n_mat = max(0, len(dims) - 1)
+                        opt_p = str(_sol.get("optimal_parenthesization") or "")
+                        if n_mat >= 2 and re.search(rf"\bA_?\{{?{n_mat + 1}\}}?\b", draft_text):
+                            all_findings.append({
+                                "kind": "ORGAN124_MATRIX_COUNT_DRIFT",
+                                "detail": (
+                                    f"Prose referenced matrix A_{n_mat + 1}, but dims {dims} has exactly {n_mat} matrices "
+                                    f"with verified optimal parenthesization `{opt_p}` (cost {_sol.get('min_scalar_ops')})."
+                                ),
+                            })
+                            break
+
     passed = len(all_findings) == 0
     note = ""
     if not passed:

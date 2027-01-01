@@ -1046,6 +1046,8 @@ class Qwen4ExclusiveGPURuntime:
             body["top_logprobs"] = 5
         if enable_thinking and reasoning_budget > 0:
             body["reasoning_budget"] = int(reasoning_budget)
+        elif not enable_thinking:
+            body["reasoning_budget"] = 0
         prompt_preview = ""
         for _m in reversed(messages):
             if _m.get("role") == "user":
@@ -1061,6 +1063,7 @@ class Qwen4ExclusiveGPURuntime:
             try:
                 pre_speech_emitted = False
                 chunk1_silicon_checked = False
+                last_finish_reason = ""
                 for raw_line in resp:
                     line = raw_line.decode("utf-8", errors="replace").strip()
                     if not line.startswith("data:"):
@@ -1100,6 +1103,9 @@ class Qwen4ExclusiveGPURuntime:
                         if not choices:
                             continue
                         ch0 = choices[0]
+                        fr = ch0.get("finish_reason")
+                        if fr:
+                            last_finish_reason = str(fr)
                         delta = ch0.get("delta", {})
                         lp = ch0.get("logprobs")
                         if lp:
@@ -1135,6 +1141,8 @@ class Qwen4ExclusiveGPURuntime:
                     resp.close()
                 except Exception:
                     pass
+            if last_finish_reason:
+                yield ("finish_reason", last_finish_reason)
             # v114.0 Read live Engine v14/v15 PHASEATTN_DIAG_FILE bare-metal silicon telemetry after turn
             if getattr(self, "silicon_bridge", None) is not None and getattr(self, "silicon_diag_file", ""):
                 try:

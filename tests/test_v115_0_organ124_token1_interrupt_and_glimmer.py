@@ -157,3 +157,34 @@ def test_v115_version_vault34_bionet_and_hard_budgets() -> None:
     assert len((REPO_ROOT / "symbioteos" / "portal" / "index.html").read_text(encoding="utf-8").splitlines()) < 1000
     assert len((REPO_ROOT / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8").splitlines()) <= 2550
     assert len(str(CORE_STATIC_SYSTEM_PROMPT).split()) * 1.32 <= 800.0
+
+
+def test_v115_1_d2_word_boundary_eta_loss_denom_and_organ124_critic() -> None:
+    from symbioteos.core.novel_equation_auditor import audit_novel_equations_and_conjectures
+    from symbioteos.core.organ124_algorithmic_solver import Organ124AlgorithmicSynthesisSolver
+    from symbioteos.core.recursive_agent_engine import run_hostile_critic_gate
+    from symbioteos.orchestrator_recursive import apply_surgical_d2_patch
+
+    # 1. Word-boundary-safe surgical D2 patch never leaves a mid-word `.erge` splice!
+    p1 = "Each ratio can diverge or become undefined."
+    patch = "<<<FIND>>>\nEach ratio can div\n<<<REPLACE>>>\nEach ratio goes beyond its physical domain.\n<<<END>>>"
+    patched, n = apply_surgical_d2_patch(p1, patch)
+    assert n == 1 and "erge" not in patched and "beyond its physical domain. or become undefined." in patched
+
+    # 2. NovelEquationAuditor catches (1 - eta_loss) in denominator on I_patched!
+    eq = audit_novel_equations_and_conjectures(
+        "Patch the stability index.",
+        "Surgical patched stability index: I_patched = quorum_overlap / ((1 - eta_loss) * (1 + pressure_drift)).",
+    )
+    assert any(f.get("kind") == "EFFICIENCY_DENOMINATOR_SINGULARITY" for f in (eq.get("findings") or []))
+    assert "NUMERATOR" in (eq.get("audit_note") or "")
+
+    # 3. HostileCriticAgent catches Organ 124 matrix-count drift (A_6 on 5-matrix [30,35,15,5,10,20])
+    r124 = Organ124AlgorithmicSynthesisSolver().dispatch_from_prompt("matrix chain [30, 35, 15, 5, 10, 20]")
+    crit = run_hostile_critic_gate(
+        prompt_text="Solve matrix chain [30, 35, 15, 5, 10, 20]",
+        draft_text="Optimal parenthesization is (A_1(A_2(A_3(A_4(A_5 A_6))))) with cost 11,875.",
+        receipts=[r124],
+    )
+    assert any(f.get("kind") == "ORGAN124_MATRIX_COUNT_DRIFT" for f in (crit.get("findings") or []))
+

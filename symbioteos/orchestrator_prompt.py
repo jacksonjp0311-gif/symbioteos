@@ -692,10 +692,10 @@ def resolve_density_and_audit_caps(
 ) -> tuple[int, int]:
     """Return `(audit_reply_cap, max_toks)` for concise/balanced/exhaustive response density."""
     if resp_density == "concise":
-        return 1536, (min(2048, hop_budget + 1536) if hop_think else 1536)
+        return 2048, (min(2560, hop_budget + 2048) if hop_think else 2048)
     if resp_density == "exhaustive":
-        cap = 8192 if dense_audit else 4096
+        cap = 8192 if dense_audit else 4608
         return cap, (max(cap, hop_budget + (6144 if dense_audit else 2400)) if hop_think else cap)
-    cap = 4096 if dense_audit else 3200
-    return cap, (max(cap, hop_budget + (3200 if dense_audit else 2048)) if hop_think else cap)
+    cap = 4608 if dense_audit else 3600
+    return cap, (max(cap, hop_budget + (3600 if dense_audit else 2048)) if hop_think else cap)
 

@@ -1,0 +1,40 @@
+{
+  "access_tier": "read_only",
+  "capabilities": [
+    "matrix_chain_dp",
+    "weighted_interval_dp",
+    "bellman_ford_neg_cycle",
+    "convex_hull_2d",
+    "erdos_straus_4n",
+    "organ16_self_testing_synthesis"
+  ],
+  "class_name": "Organ124AlgorithmicSynthesisSolver",
+  "cluster": "formal",
+  "description": "Pure-CPU autonomous algorithmic synthesis and Organ 16 isolated-sandbox self-testing solver (matrix-chain DP, weighted intervals, Bellman-Ford, convex hull, Egyptian fractions, 0.0 MB VRAM).",
+  "engine_attr": "organ124_algorithmic_solver",
+  "id": 124,
+  "manifest_sha256": "5c34f4f0d4536fc0926f79232a400e3c14655fd154ad6b5829f78693f0c14540",
+  "max_vram_mb": 0,
+  "module_path": "symbioteos.core.organ124_algorithmic_solver",
+  "optional": [
+    "Organ16_PythonExec",
+    "Organ102_FormalProofKernel",
+    "Organ119_NumberTheoryDiophantineLab"
+  ],
+  "organ": "Organ124_AlgorithmicSynthesisSolver",
+  "requires": [],
+  "sheaf_participation": true,
+  "status": "active",
+  "substrate": "cpu",
+  "triggers": [
+    "matrix chain",
+    "scalar multiplication",
+    "weighted interval",
+    "bellman-ford",
+    "negative cycle",
+    "convex hull",
+    "organ 124",
+    "organ124"
+  ],
+  "version": "115.0.0"
+}

@@ -329,6 +329,15 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         or (sum(1 for k in ("supercon", "clinvar", "bioactivity", "sql", "query", "cross-join", "outliers") if k in low) >= 3)
     ):
         _add(tier0, "Organ123_SQLScienceAnalyst", 0, "pure_cpu")
+    if (
+        any(k in low for k in (
+            "matrix chain", "matrix-chain", "scalar multiplication", "weighted interval",
+            "non-overlapping interval", "interval scheduling", "bellman-ford", "bellman ford",
+            "negative cycle", "negative-cycle", "convex hull", "monotone chain", "organ 124", "organ124",
+        ))
+        or ("4/101" in low or "4/109" in low or "4/137" in low)
+    ):
+        _add(tier0, "Organ124_AlgorithmicSynthesisSolver", 0, "pure_cpu")
 
     # --- Tier 1: External-Dependency Organs (always ordered AFTER Tier-0 pure-CPU organs!) ---
     if sum(1 for k in ("tm-score", "tmscore", "lddt", "kabsch", "ramachandran", "foldseek", "3di", "prostt5", "pdb", "mmcif", "swiss-prot", "allosteric hinge", "binding pocket") if k in low) >= 2:

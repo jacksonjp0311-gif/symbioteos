@@ -103,6 +103,7 @@ READONLY_REFLEX_ORGANS: frozenset[str] = frozenset({
     "Organ121_CausalExperimentStatsEngine",
     "Organ122_EnergyGridClimatePhysicsLab",
     "Organ123_SQLScienceAnalyst",
+    "Organ124_AlgorithmicSynthesisSolver",
 })
 
 
@@ -468,6 +469,13 @@ ORGAN_RECEPTOR_PROFILES: tuple[dict[str, Any], ...] = (
         "profile": "read only sql scientific discovery analyst organdbhub sqlite supercon clinvar chembl bioactivity ion channel herg oeis lattice matpower ieee grid ame2020 isotope cross join outlier query",
         "triggers": ("sql discovery", "sql query", "non-cuprate", "sub-50 nm", "supercon", "clinvar", "bioactivity", "organ 123", "organ123"),
     },
+    {
+        "organ": "Organ124_AlgorithmicSynthesisSolver",
+        "cluster": "formal",
+        "color": "#38bdf8",
+        "profile": "algorithmic synthesis solver dynamic programming matrix chain scalar multiplications weighted interval scheduling bellman ford shortest path negative cycle convex hull perimeter egyptian fraction organ 16 sandbox self testing python",
+        "triggers": ("matrix chain", "scalar multiplication", "weighted interval", "bellman-ford", "negative cycle", "convex hull", "organ 124", "organ124"),
+    },
     # v95.0 51/51 Registry-to-BioNet Full Awakening (closing the final 7 receptor gaps!)
     {
         "organ": "Organ17_SAT_CSP",
@@ -618,6 +626,9 @@ DEFAULT_SYNERGY_PRIORS: tuple[tuple[str, str, float], ...] = (
     ("Organ123_SQLScienceAnalyst", "Organ116_StructuralProteomicsFoldLab", 0.44),
     ("Organ123_SQLScienceAnalyst", "Organ119_NumberTheoryDiophantineLab", 0.42),
     ("Organ123_SQLScienceAnalyst", "Organ122_EnergyGridClimatePhysicsLab", 0.42),
+    ("Organ124_AlgorithmicSynthesisSolver", "Organ16_PythonExec", 0.50),
+    ("Organ124_AlgorithmicSynthesisSolver", "Organ102_FormalProofKernel", 0.46),
+    ("Organ124_AlgorithmicSynthesisSolver", "Organ119_NumberTheoryDiophantineLab", 0.42),
     # v82.0 Connectome Closure (discovered by Organ 108 Simplicial Betti/Hodge Self-Topology Audit: beta_0 15 -> 1!)
     ("Organ61_DataBiasAudit", "Organ80_StatsLab", 0.40),
     ("Organ61_DataBiasAudit", "Organ97_ForensicPeerReviewer", 0.42),

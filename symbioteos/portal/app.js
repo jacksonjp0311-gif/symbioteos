@@ -2830,12 +2830,13 @@ async function sendMessage() {
         if (ev === 'sense_start') {
           setFluidHud('SENSE', 'Tri-Species Preflight (GPU + CPU + NPU)');
           microStatus.textContent = 'Sensing · Tri-species preflight active';
-        } else if (ev === 'silicon_neurophysics') {
+        } else if (ev === 'silicon_neurophysics' || ev === 'silicon_neurophysics_prefill') {
           if (payload && payload.telemetry_mode === 'NATIVE_SILICON_DIAG_FILE') {
             const hR = payload.router_entropy != null ? `H_r=${Number(payload.router_entropy).toFixed(2)}` : '';
-            const adiTxt = payload.adi != null ? `ADI=${Number(payload.adi).toFixed(2)}` : '';
-            const tag = [hR, adiTxt].filter(Boolean).join(' ');
-            if (tag && microStatus) microStatus.textContent = `Silicon Live · ${tag}`;
+            const reg = payload.router_health_regime && payload.router_health_regime !== 'STANDBY' ? payload.router_health_regime.replace('_ROUTING', '') : '';
+            const adiTxt = (payload.lse_frames > 0 && payload.adi != null) ? `ADI=${Number(payload.adi).toFixed(2)}` : '';
+            const tag = [hR, reg, adiTxt].filter(Boolean).join(' · ');
+            if (tag && microStatus) microStatus.textContent = `${ev === 'silicon_neurophysics_prefill' ? 'Silicon T#1' : 'Silicon Live'} · ${tag}`;
           }
         } else if (
           ev === 'agent_focus' || ev === 'agent_plan' || ev === 'agent_step' ||

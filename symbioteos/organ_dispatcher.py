@@ -578,6 +578,7 @@ class OrganDispatcherMixin:
                 "121": "organ121_causalexperimentstatsengine",
                 "122": "organ122_energygridclimatephysicslab",
                 "123": "organ123_sqlscienceanalyst",
+                "124": "organ124_algorithmicsynthesissolver",
             }
             if _org_num in _CANON_BY_NUM:
                 low = _CANON_BY_NUM[_org_num]
@@ -1328,6 +1329,15 @@ class OrganDispatcherMixin:
             rcpt = o123.dispatch_from_prompt(body)
             self._record_dag_hop("Organ123_SQLScienceAnalyst", body[:56] or "sql", str(rcpt.get("exact_value", ""))[:84], kind="ORGAN")
             return rcpt
+        if low in ("organ124", "organ124_algorithmicsynthesissolver", "algorithmic_solver", "matrix_chain", "weighted_interval", "bellman_ford", "convex_hull"):
+            o124 = getattr(self, "organ124_algorithmic_solver", None)
+            if o124 is None:
+                from symbioteos.core.organ124_algorithmic_solver import Organ124AlgorithmicSynthesisSolver
+                o124 = Organ124AlgorithmicSynthesisSolver()
+                setattr(self, "organ124_algorithmic_solver", o124)
+            rcpt = o124.dispatch_from_prompt(body)
+            self._record_dag_hop("Organ124_AlgorithmicSynthesisSolver", body[:56] or "algo", str(rcpt.get("exact_value", ""))[:84], kind="FORMAL")
+            return rcpt
 
         if low in ("organ62", "organ62_discoverylab", "discovery_lab", "discovery"):
             if body.lower() in ("", "status", "summary", "list", "templates"):
@@ -1922,6 +1932,7 @@ class OrganDispatcherMixin:
             "O121=Organ121_CausalExperimentStatsEngine (Exact two-sided McNemar & bootstrap CIs + Benjamini-Hochberg FDR & Holm-Bonferroni FWER + Cohen-d power/sample-size + n-gram train/test contamination auditor, 0 MB VRAM), "
             "O122=Organ122_EnergyGridClimatePhysicsLab (3-bus DC power flow & N-1 contingency + Betz actuator-disk & Shockley-Queisser limits + battery LCOS/RTE + Stefan-Boltzmann/CO2 radiative climate balance, 0 MB VRAM), "
             "O123=Organ123_SQLScienceAnalyst (AST-firewalled read-only SELECT SQL discovery across 529,205 local OrganDBHub scientific rows across 12 domains, 0 MB VRAM), "
+            "O124=Organ124_AlgorithmicSynthesisSolver (Organ 16 isolated-sandbox DP/graph/geometry/combinatorics solver + LLM self-testing code verification, 0 MB VRAM), "
             "plus PEGASUS AgentSearch (SQLite WAL+FTS5 trigram index + Graph-Reachable TF-IDF/LSA Hybrid Ranker + TOCTOU live-byte SHA-256 verification), PEGASUS CodeIntel (project-wide Python AST + comment-masked JS/TS symbol & impact graph, 0 MB VRAM), HostilePeerReviewCouncil (deterministic receipt-alignment check + opt-in Two-Pass LLM peer review) and TypedTurnBlackboard (0 MB VRAM). "
             f"| {h1_line} | {c_line}"
         )

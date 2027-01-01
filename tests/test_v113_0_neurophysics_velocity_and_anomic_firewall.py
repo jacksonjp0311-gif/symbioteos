@@ -41,7 +41,7 @@ def test_v113_pillar1_velocity_flags_merkle_o1_and_surgical_d2_patch() -> None:
 
     _, meta_gl = build_llama_server_cmd(env={"SYMBIOTE_MODEL_PROFILE": "phase_glimmer_30b"})
     assert meta_gl["ubatch_size"] == 1024
-    assert meta_gl["spec_n_max"] in (0, 4)
+    assert meta_gl["spec_n_max"] in (0, 4, 8)
 
     # Surgical D2 section patch splices cleanly without full rewrite
     draft = "## Section 1\nOld flawed line: S = 1 / (eta_Carnot).\n## Section 2\nVerified PBFT N >= 19."

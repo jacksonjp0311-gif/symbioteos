@@ -1,0 +1,37 @@
+{
+  "paper": "LXV",
+  "title": "SymbioteOS v115.0: Organ 124 Autonomous Algorithmic Synthesis, Chunk-#1 Live Silicon Interrupt & Multi-Backbone PhaseGlimmer-30B Readiness",
+  "version": "115.0.0",
+  "timestamp_utc": "2027-01-01T15:49:50Z",
+  "gpu_vram_mb_python": 0.0,
+  "verdict": "ALL_CHECKS_PASSED",
+  "checks_passed": "6/6",
+  "checks": {
+    "check1_organ124_algorithmic_exec_and_bionet": true,
+    "check2_256exp_calibration_and_chunk1_interrupt": true,
+    "check3_glimmer30b_discovery_and_polarity_guard": true,
+    "check4_heldout_crucible_15_cpu_exec": true,
+    "check5_symbiote_iq20_and_iq24_regression": true,
+    "check6_hard_budgets_and_vault_pack34": true
+  },
+  "metrics": {
+    "organ124_matrix_chain_40_20_30_10_30": "26000 via ((A(BC))D)",
+    "organ124_sha16": "c8d7468f49860bf7",
+    "qwen4_l39_calibrated_regime": "CALM_ROUTING",
+    "qwen4_l39_router_surprise_z": 0.099,
+    "glimmer_30b_gguf_found": true,
+    "glimmer_dflash2_found": true,
+    "heldout_crucible_15": "15/15 (100.0)",
+    "heldout_sha16": "4d951ae8835ae7ae",
+    "symbiote_iq_20_locked": "20/20 (100.0)",
+    "symbiote_iq_24_extended": "24/24 (100.0)",
+    "science_vault_packs": 34,
+    "server_py_lines": 788,
+    "portal_index_html_lines": 988,
+    "chat_orchestrator_lines": 2549,
+    "core_prompt_est_tokens": 514.8
+  },
+  "elapsed_ms": 5168.87,
+  "receipt_sha256": "5e26fe8329011540d71a583b0203eb8f9ff29ec9a59c2e7048411fa15e00627f",
+  "receipt_sha16": "5e26fe8329011540"
+}

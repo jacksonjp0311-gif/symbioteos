@@ -421,6 +421,15 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "3. Ceiling #3 Closed (HeldOutCrucible-15 External Generalization Benchmark, heldout_generalization_crucible.py, GET /api/agents/iq/heldout, POST /api/agents/iq/heldout/run): 15 completely unseen tasks strictly disjoint from BEHAVIORAL_EVAL_12 and SymbioteIQ-20/24 across Track A (5 executable Python algorithmic tasks in Organ 16 sandbox with hidden unit assertions: weighted interval DP, Bellman-Ford negative cycle, convex hull perimeter, unseen prime Erdos-Straus p in {101,109,137}, matrix-chain DP), Track B (MATPOWER IEEE 30-Bus 3 bridges, AME2020 56Fe/235U, PBFT N=22 f=7 vs f=8, Carnot 1450K/310K 81%, Organ 123 WITH CTE SQL + UPDATE block), and Track C (unseen Vermeulen citation, efficiency denominator singularity, neutral 40Ar2 Paul trap, 3x3 unipotent shear + X7 Z3, zero-shot antibody transfer)."
         ),
     },
+    {
+        "path": "science_vault://34_v115_organ124_algorithmic_exec_and_token1_silicon_interrupt",
+        "text": (
+            "Authoritative Reference: SymbioteOS v115.0 Autonomous Algorithmic Synthesis (Organ 124), Chunk-#1 Live Silicon Interrupt & Multi-Backbone PhaseGlimmer-30B + DFlash-2 Readiness (Paper LXV, 124 Organs, 34 Vault Packs, 0.0 MB Extra GPU VRAM): "
+            "1. Organ 124 Autonomous Algorithmic Synthesis Solver (organ124_algorithmic_solver.py): Executes arbitrary user-supplied Matrix-Chain DP (with brute-force cross-check), Weighted Interval Scheduling DP, Bellman-Ford Shortest Path & Negative-Cycle Detection, 2D Andrew Monotone-Chain Convex Hull perimeter/area, and 4/n Egyptian Fraction witnesses inside Organ 16's isolated python -I + sys.addaudithook sandbox, plus Layer-B LLM-synthesized self-testing Python execution with 1-shot repair for open-ended algorithms. Closes the live-silicon mental-math failure on [40, 20, 30, 10, 30] (exact 26,000 via ((A(BC))D) vs mental 69,000). "
+            "2. Chunk-#1 Live Silicon Interrupt & 256-Expert Calibration (silicon_neurophysics_bridge.py, qwen4_client.py): Normalizes bare-metal MoE router Shannon entropy against architecture-aware empirical baselines (Qwen4-35B 256-expert L39 mu=5.30, sigma=0.15 -> router_surprise_z & CALM_ROUTING/ELEVATED_DISPERSION/ROUTER_CONFUSION_SPIKE) instead of Gemma-4 128-expert scaling, emits silicon_neurophysics_prefill immediately on Chunk #1 after prompt prefill (zero extra GPU forward pass), and supports opt-in SYMBIOTE_TOKEN1_ABORT=1 Law XX rescue. "
+            "3. Multi-Backbone PhaseGlimmer-30B + DFlash-2 Discovery & Charge-Negation Polarity Guard: Auto-discovers local Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf + dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf with automatic PHASEATTN_DIAG_GATE=1 PhaseGate sparsity and spec_n_max=8 when phase_glimmer_30b is selected, plus CHARGE_NEGATION_TYPO protection catching 'q = 0' slips on Paul trap charged-species requirements."
+        ),
+    },
 )
 
 
@@ -462,6 +471,8 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("law xix", 3.5), ("law xx", 3.5), ("receipt 17", 3.5), ("four-cell sheaf", 3.5), ("4-cell sheaf", 3.5),
         ("heldout", 3.5), ("held-out", 3.5), ("heldoutcrucible", 4.0), ("silicon_neurophysics", 4.0),
         ("phaseattn_diag_file", 4.0), ("phaseattn_live_ctrl", 4.0), ("response_density", 3.5), ("live_ctrl", 3.5),
+        ("organ 124", 4.0), ("organ124", 4.0), ("matrix chain", 3.5), ("weighted interval", 3.5),
+        ("bellman-ford", 3.5), ("convex hull", 3.5), ("router_surprise_z", 3.5), ("token1_abort", 3.5),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

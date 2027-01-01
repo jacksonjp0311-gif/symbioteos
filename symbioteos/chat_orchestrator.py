@@ -1555,9 +1555,11 @@ class ChatOrchestratorMixin:
             try:
                 for kind, piece in hop_stream:
                     now_c = time.perf_counter()
-                    if kind == "silicon_neurophysics" and isinstance(piece, dict):
+                    if kind in ("silicon_neurophysics", "silicon_neurophysics_prefill") and isinstance(piece, dict):
                         self.last_pre_speech_diag = dict(piece)
-                        yield ("silicon_neurophysics", piece)
+                        yield (kind, piece)
+                        if kind == "silicon_neurophysics_prefill" and os.environ.get("SYMBIOTE_TOKEN1_ABORT", "0") == "1" and int(piece.get("lse_frames") or 0) >= 2 and float(piece.get("adi") or 0.0) >= 0.30:
+                            break
                         continue
                     if kind == "pre_speech_diag" and isinstance(piece, dict):
                         turn_pre_speech_diag = dict(piece)

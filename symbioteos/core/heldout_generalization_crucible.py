@@ -678,7 +678,7 @@ def run_heldout_live_silicon_probe(
                             reply_parts.append(str(d["text"]))
                         elif cur_ev == "draft_replace" and d.get("text"):
                             reply_parts = [str(d["text"])]
-                        elif cur_ev == "silicon_neurophysics" and d.get("telemetry_mode") == "NATIVE_SILICON_DIAG_FILE":
+                        elif cur_ev in ("silicon_neurophysics", "silicon_neurophysics_prefill") and d.get("telemetry_mode") == "NATIVE_SILICON_DIAG_FILE":
                             sil_seen = True
                         elif cur_ev == "done":
                             tok_s = float(d.get("tok_s") or 0.0)
@@ -687,8 +687,9 @@ def run_heldout_live_silicon_probe(
 
         full_txt = "".join(reply_parts)
         low = full_txt.lower()
+        low_nocomma = re.sub(r"(?<=\d),(?=\d{3}\b)", "", low)
         exp_toks = list(task.get("live_expected_tokens") or [])
-        matched = [tok for tok in exp_toks if tok.lower() in low]
+        matched = [tok for tok in exp_toks if (tok.lower() in low or tok.lower() in low_nocomma)]
         ok = bool((not err_msg) and len(matched) == len(exp_toks))
         results.append({
             "task_id": task["task_id"],

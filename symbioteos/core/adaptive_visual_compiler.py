@@ -304,6 +304,22 @@ def compile_visual_from_receipt(receipt: dict[str, Any] | None) -> dict[str, Any
                 "csv": "\n".join(csv_lines),
             }, src_organ=org, src_sha=sha)
 
+    # 9. Organ 124: Proof-Carrying Algorithmic Execution Table (Organ 16 Sandbox)
+    if org == "Organ124_AlgorithmicSynthesisSolver":
+        rows = receipt.get("rows")
+        cols = receipt.get("columns")
+        if isinstance(rows, list) and rows and isinstance(cols, list) and cols:
+            csv_lines = [",".join(str(c) for c in cols[:6])]
+            for row in rows[:12]:
+                if isinstance(row, dict):
+                    vals = [str(row.get(c, "")).replace(",", ";").replace("\n", " ")[:56] for c in cols[:6]]
+                    csv_lines.append(",".join(vals))
+            return _seal_visual({
+                "kind": "table",
+                "title": f"Organ 124 Verified Algorithmic Execution ({len(rows)} proof(s)) [PROVEN_BOUND]",
+                "csv": "\n".join(csv_lines),
+            }, src_organ=org, src_sha=sha)
+
     return None
 
 

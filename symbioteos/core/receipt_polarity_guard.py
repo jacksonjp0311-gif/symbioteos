@@ -56,7 +56,12 @@ _RE_SSM_AFFIRM_MERGE = re.compile(
     re.I,
 )
 _RE_CAUCHY_AFFIRM_TIGHT = re.compile(
-    r"\b(?:unscaled\s+cauchy[- ]schwarz[^.\n]{0,60}(?:stays?\s+tight|remains?\s+tight|works\s+well\s+in\s+512))\b",
+    r"\b(?:unscaled\s+cauchy[- ]schwarz[^.\n]{0,60}(?:stays?\s+tight|remains?\s+tight|works?\s+well\s+in\s+512))\b",
+    re.I,
+)
+_RE_PAUL_CHARGE_NEGATION_TYPO = re.compile(
+    r"(?:paul\s+trap[^\n]{0,80}(?:charged\s+species|charge\s+requirement|requires?\s+charge)[^\n]{0,40}\bq\s*=\s*0\b|"
+    r"(?:charged\s+species\s+only|charge\s+requirement)[^\n]{0,30}\(\s*q\s*=\s*0\s*\))",
     re.I,
 )
 
@@ -254,6 +259,13 @@ def evaluate_morphogenetic_error(
                 "lock_id": "X8_CAUCHY_HIGH_D_BLOWUP",
                 "detail": "Draft claimed unscaled Cauchy-Schwarz stays tight in 512D, contradicting proven sqrt(512)=22.63 blowup (X8-Cauchy).",
             })
+
+    if _RE_PAUL_CHARGE_NEGATION_TYPO.search(draft_low):
+        e_morph += 1.0
+        polarity_flips.append({
+            "lock_id": "CHARGE_NEGATION_TYPO",
+            "detail": "Draft wrote 'q = 0' for Paul trap charged-species requirement; write 'q != 0' (non-zero net charge required; q = 0 cannot be trapped).",
+        })
 
     # Couple live Process Monitor critical defects into E_morph
     for assump in (proc_audit.get("unstated_assumptions") or []):

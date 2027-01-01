@@ -249,9 +249,9 @@ def stream_recursive_agent_turn(
                     reasoning_budget=0,
                     want_logprobs=False,
                 ):
-                    if kind == "silicon_neurophysics" and isinstance(piece, dict):
+                    if kind in ("silicon_neurophysics", "silicon_neurophysics_prefill") and isinstance(piece, dict):
                         engine.last_pre_speech_diag = dict(piece)
-                        ev_q.put(("silicon_neurophysics", piece))
+                        ev_q.put((kind, piece))
                         continue
                     if kind == "token" and piece:
                         if not _first_tok_ev.is_set():

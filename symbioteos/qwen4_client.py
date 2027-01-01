@@ -37,8 +37,10 @@ from symbioteos.runtime_paths import (
     QWEN4_PORT,
     QWEN4_SRV_EXE,
     _discover_dflash2_draft_gguf,
+    _discover_glimmer_dflash2_draft_gguf,
     _discover_llama_server,
     _discover_phase_gemma4_26b_a4b_gguf,
+    _discover_phase_glimmer_30b_gguf,
     _discover_phase_qwen4_vmean,
 )
 
@@ -280,7 +282,8 @@ def resolve_phaseattn_v6_env(
         v6_env["PHASEATTN_DIAG_FILE"] = diag_file_str
         if str(src.get("SYMBIOTE_DIAG_MOE", "1")).strip().lower() not in ("0", "false", "off", "no"):
             v6_env["PHASEATTN_DIAG_MOE"] = "1"
-        if str(src.get("SYMBIOTE_DIAG_GATE", "0")).strip().lower() in ("1", "true", "on", "yes"):
+        default_gate = "1" if profile == "phase_glimmer_30b" else "0"
+        if str(src.get("SYMBIOTE_DIAG_GATE", default_gate)).strip().lower() in ("1", "true", "on", "yes"):
             v6_env["PHASEATTN_DIAG_GATE"] = "1"
 
     live_ctrl_str = ""
@@ -354,7 +357,12 @@ def build_llama_server_cmd(
     cache_dir = slot_cache_dir if slot_cache_dir is not None else default_slot_cache_dir()
     eff_srv = str(src.get("SYMBIOTE_LLAMA_BIN", "")).strip() or str(srv_exe)
     gemma4_cand = _discover_phase_gemma4_26b_a4b_gguf(src) if model_profile == "phase_gemma4_26b_a4b" else None
-    eff_model = str(src.get("SYMBIOTE_MODEL_GGUF", "")).strip() or (str(gemma4_cand) if gemma4_cand is not None else str(model_gguf))
+    glimmer_cand = _discover_phase_glimmer_30b_gguf(src) if model_profile == "phase_glimmer_30b" else None
+    eff_model = (
+        str(src.get("SYMBIOTE_MODEL_GGUF", "")).strip()
+        or (str(glimmer_cand) if glimmer_cand is not None else "")
+        or (str(gemma4_cand) if gemma4_cand is not None else str(model_gguf))
+    )
     model_family = infer_model_family(model_profile, eff_model)
     lora_raw = str(src.get("SYMBIOTE_LORA_PATH", "")).strip()
     lora_path = Path(lora_raw) if lora_raw else None
@@ -406,9 +414,14 @@ def build_llama_server_cmd(
     if lora_active and lora_path is not None:
         cmd.extend(["--lora", str(lora_path)])
 
-    resolved_draft = Path(draft_gguf) if draft_gguf is not None else _discover_dflash2_draft_gguf(src)
+    if draft_gguf is not None:
+        resolved_draft = Path(draft_gguf)
+    elif model_profile == "phase_glimmer_30b" and glimmer_cand is not None:
+        resolved_draft = _discover_glimmer_dflash2_draft_gguf(src)
+    else:
+        resolved_draft = _discover_dflash2_draft_gguf(src)
     spec_env = str(src.get("SYMBIOTE_SPEC_TYPE", "auto")).strip().lower()
-    default_spec_n_max = "4" if model_profile == "phase_glimmer_30b" else "3"
+    default_spec_n_max = "8" if (model_profile == "phase_glimmer_30b" and glimmer_cand is not None) else ("4" if model_profile == "phase_glimmer_30b" else "3")
     spec_n_max = max(1, min(12, int(src.get("SYMBIOTE_SPEC_N_MAX", default_spec_n_max))))
     spec_p_min = max(0.0, min(0.95, float(src.get("SYMBIOTE_SPEC_P_MIN", "0.00"))))
     spec_p_split = max(0.0, min(0.50, float(src.get("SYMBIOTE_SPEC_P_SPLIT", "0.00"))))
@@ -1047,6 +1060,7 @@ class Qwen4ExclusiveGPURuntime:
             resp = urllib.request.urlopen(req, timeout=240)
             try:
                 pre_speech_emitted = False
+                chunk1_silicon_checked = False
                 for raw_line in resp:
                     line = raw_line.decode("utf-8", errors="replace").strip()
                     if not line.startswith("data:"):
@@ -1092,9 +1106,27 @@ class Qwen4ExclusiveGPURuntime:
                             yield ("logprobs", lp)
                         r_piece = delta.get("reasoning_content")
                         if r_piece:
+                            if (not chunk1_silicon_checked) and getattr(self, "silicon_bridge", None) is not None and getattr(self, "silicon_diag_file", ""):
+                                chunk1_silicon_checked = True
+                                try:
+                                    pre_sil = self.silicon_bridge.read_latest_telemetry(max_tail_lines=80, incremental=True)
+                                    if pre_sil.get("telemetry_mode") == "NATIVE_SILICON_DIAG_FILE":
+                                        self.last_pre_speech_diag = pre_sil
+                                        yield ("silicon_neurophysics_prefill", pre_sil)
+                                except Exception:
+                                    pass
                             yield ("thought", r_piece)
                         c_piece = delta.get("content")
                         if c_piece:
+                            if (not chunk1_silicon_checked) and getattr(self, "silicon_bridge", None) is not None and getattr(self, "silicon_diag_file", ""):
+                                chunk1_silicon_checked = True
+                                try:
+                                    pre_sil = self.silicon_bridge.read_latest_telemetry(max_tail_lines=80, incremental=True)
+                                    if pre_sil.get("telemetry_mode") == "NATIVE_SILICON_DIAG_FILE":
+                                        self.last_pre_speech_diag = pre_sil
+                                        yield ("silicon_neurophysics_prefill", pre_sil)
+                                except Exception:
+                                    pass
                             yield ("token", c_piece)
                     except Exception:
                         continue

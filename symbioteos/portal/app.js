@@ -1216,14 +1216,24 @@ async function loadSavedSession(id) {
   history = d.session.messages || [];
   chatCol.querySelectorAll('.msg').forEach((m) => m.remove());
   welcomeHero.classList.toggle('hidden', history.length > 0);
-  history.forEach((m) => {
+  history.forEach((m, idx) => {
     const div = document.createElement('div');
     if (m.role === 'user') { div.className = 'msg user'; div.innerHTML = `<div class="bubble">${escHtml(m.content)}</div>`; }
     else {
       div.className = 'msg assistant';
-      div.innerHTML = `<div class="msg-body">${renderMarkdown(m.content)}</div>`;
+      div.innerHTML = `<div class="msg-body">${renderMarkdown(m.content)}</div><div class="receipt-wrap"></div>`;
       if (window.SymbioteCanvas && typeof window.SymbioteCanvas.hydrateMessageArtifacts === 'function') {
         window.SymbioteCanvas.hydrateMessageArtifacts(div.querySelector('.msg-body'));
+      }
+      const prevUser = (idx > 0 && history[idx - 1] && history[idx - 1].role === 'user') ? history[idx - 1].content : '';
+      const recW = div.querySelector('.receipt-wrap');
+      if (recW && typeof mountAlienwareBottomTab === 'function') {
+        mountAlienwareBottomTab(recW, {
+          getReply: () => stripGlowShortcodes(m.content),
+          getPrompt: () => prevUser,
+          forkSliceEnd: idx + 1,
+          metaText: 'Saved Turn',
+        });
       }
     }
     chatCol.appendChild(div);
@@ -1939,6 +1949,204 @@ document.addEventListener('click', (e) => {
   else if (act === 'load-spec') { setGenesisSpec(actEl.dataset.spec || ''); document.getElementById('genesisSpec')?.focus(); }
   else if (act === 'open-lb') { openMediaLightbox(actEl.dataset.title || '', actEl.dataset.url || '', actEl.dataset.kind || '', null); }
 });
+
+/* ---------- Alienware Bottom Turn Action Tab (Copy / Fork / Share, v117.2) ---------- */
+function sanitizeShareText(raw) {
+  return String(raw || '')
+    .replace(/[A-Za-z]:\\Users\\[^\s"'`<>|]+/g, '<local_path>')
+    .replace(/\/home\/[^\s"'`<>|]+/g, '<local_path>');
+}
+
+function buildSanitizedShareMarkdown(promptText, replyText, metaText) {
+  const lines = [
+    '# SymbioteOS Verified Output Share',
+    metaText ? `> ${metaText}` : '> Exported from SymbioteOS (Sanitized Local Share)',
+    '',
+  ];
+  if (promptText && String(promptText).trim()) {
+    lines.push('## Prompt', '', sanitizeShareText(promptText).trim(), '');
+  }
+  lines.push('## Response', '', sanitizeShareText(replyText).trim(), '');
+  return lines.join('\n');
+}
+
+async function forkConversationBranch(sliceEnd, promptText, replyText, btn) {
+  stopStreaming();
+  let branched = [];
+  if (typeof sliceEnd === 'number' && sliceEnd > 0 && sliceEnd <= history.length) {
+    branched = history.slice(0, sliceEnd).map((m) => ({ role: m.role, content: m.content }));
+  } else {
+    branched = history.map((m) => ({ role: m.role, content: m.content }));
+    const lastA = branched.length ? branched[branched.length - 1] : null;
+    if (!lastA || lastA.role !== 'assistant' || lastA.content !== replyText) {
+      if (promptText) branched.push({ role: 'user', content: promptText });
+      if (replyText) branched.push({ role: 'assistant', content: replyText });
+    }
+  }
+  activeSessionId = 'sess_fork_' + Date.now();
+  history = branched;
+  chatCol.querySelectorAll('.msg').forEach((m) => m.remove());
+  welcomeHero.classList.toggle('hidden', history.length > 0);
+  history.forEach((m, idx) => {
+    const div = document.createElement('div');
+    if (m.role === 'user') {
+      div.className = 'msg user';
+      const b = document.createElement('div');
+      b.className = 'bubble';
+      b.textContent = m.content;
+      div.appendChild(b);
+    } else {
+      div.className = 'msg assistant';
+      const bodyDiv = document.createElement('div');
+      bodyDiv.className = 'msg-body';
+      bodyDiv.innerHTML = renderMarkdown(m.content);
+      const rw = document.createElement('div');
+      rw.className = 'receipt-wrap';
+      div.appendChild(bodyDiv);
+      div.appendChild(rw);
+      if (window.SymbioteCanvas && typeof window.SymbioteCanvas.hydrateMessageArtifacts === 'function') {
+        window.SymbioteCanvas.hydrateMessageArtifacts(bodyDiv);
+      }
+      const pTxt = (idx > 0 && history[idx - 1] && history[idx - 1].role === 'user') ? history[idx - 1].content : '';
+      mountAlienwareBottomTab(rw, {
+        getReply: () => stripGlowShortcodes(m.content),
+        getPrompt: () => pTxt,
+        forkSliceEnd: idx + 1,
+        metaText: 'Forked Branch',
+      });
+    }
+    chatCol.appendChild(div);
+  });
+  await autoSaveSession();
+  if (microStatus) microStatus.textContent = `Forked into new session (${activeSessionId}, ${history.length} msgs)`;
+  if (btn) {
+    const old = btn.dataset.lbl || 'Fork';
+    btn.classList.add('done-flash');
+    const sp = btn.querySelector('span');
+    if (sp) sp.textContent = 'Forked';
+    setTimeout(() => { btn.classList.remove('done-flash'); if (sp) sp.textContent = old; }, 1400);
+  }
+  scrollToBottom(true);
+  if (inputEl) inputEl.focus();
+}
+
+function mountAlienwareBottomTab(container, opts) {
+  if (!container) return;
+  const o = opts || {};
+  const existing = container.querySelector('.aw-turn-dock');
+  if (existing) existing.remove();
+
+  const dock = document.createElement('div');
+  dock.className = 'aw-turn-dock';
+  dock.setAttribute('role', 'toolbar');
+  dock.setAttribute('aria-label', 'SymbioteOS Turn Actions');
+
+  const left = document.createElement('div');
+  left.className = 'aw-dock-left';
+  const led = document.createElement('span');
+  led.className = 'aw-dock-led';
+  const kicker = document.createElement('span');
+  kicker.className = 'aw-dock-kicker';
+  kicker.textContent = 'SYMBIOTE';
+  const meta = document.createElement('span');
+  meta.textContent = o.metaText || 'Verified Output';
+  left.appendChild(led);
+  left.appendChild(kicker);
+  left.appendChild(meta);
+
+  const actions = document.createElement('div');
+  actions.className = 'aw-dock-actions';
+
+  function makeBtn(label, cls, svgPath, title, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'aw-tab-btn ' + (cls || '');
+    b.title = title;
+    b.dataset.lbl = label;
+    b.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svgPath}</svg><span>${escHtml(label)}</span>`;
+    b.addEventListener('click', () => onClick(b));
+    return b;
+  }
+
+  const copyBtn = makeBtn(
+    'Copy',
+    'copy-btn',
+    '<rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5A1.5 1.5 0 0 1 4.5 2h7"/>',
+    'Copy clean Markdown response to clipboard',
+    (b) => {
+      const txt = typeof o.getReply === 'function' ? o.getReply() : '';
+      if (!txt) return;
+      navigator.clipboard.writeText(txt).then(() => {
+        b.classList.add('done-flash');
+        const sp = b.querySelector('span');
+        if (sp) sp.textContent = 'Copied';
+        setTimeout(() => { b.classList.remove('done-flash'); if (sp) sp.textContent = 'Copy'; }, 1200);
+      }).catch(() => {});
+    }
+  );
+
+  const forkBtn = makeBtn(
+    'Fork',
+    'fork-btn',
+    '<circle cx="4.5" cy="3.5" r="1.7"/><circle cx="11.5" cy="3.5" r="1.7"/><circle cx="8" cy="12.5" r="1.7"/><path d="M4.5 5.2v2.3a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V5.2M8 9.5v1.3"/>',
+    'Fork conversation from this turn into a brand-new saved branch',
+    (b) => {
+      const rTxt = typeof o.getReply === 'function' ? o.getReply() : '';
+      const pTxt = typeof o.getPrompt === 'function' ? o.getPrompt() : '';
+      forkConversationBranch(o.forkSliceEnd, pTxt, rTxt, b);
+    }
+  );
+
+  const shareBtn = makeBtn(
+    'Share',
+    'share-btn',
+    '<circle cx="12" cy="3.5" r="1.7"/><circle cx="4" cy="8" r="1.7"/><circle cx="12" cy="12.5" r="1.7"/><path d="M5.5 7.2l5-2.8M5.5 8.8l5 2.8"/>',
+    'Copy sanitized proof-carrying Markdown share card (zero personal paths)',
+    (b) => {
+      const rTxt = typeof o.getReply === 'function' ? o.getReply() : '';
+      const pTxt = typeof o.getPrompt === 'function' ? o.getPrompt() : '';
+      const md = buildSanitizedShareMarkdown(pTxt, rTxt, o.metaText || '');
+      navigator.clipboard.writeText(md).then(() => {
+        b.classList.add('done-flash');
+        const sp = b.querySelector('span');
+        if (sp) sp.textContent = 'Shared';
+        setTimeout(() => { b.classList.remove('done-flash'); if (sp) sp.textContent = 'Share'; }, 1300);
+      }).catch(() => {});
+    }
+  );
+
+  const dlBtn = makeBtn(
+    '.MD',
+    'dl-btn',
+    '<path d="M8 2.5v7.5M5 7.5L8 10.5l3-3M2.5 13h11"/>',
+    'Download sanitized proof-carrying Markdown file',
+    (b) => {
+      const rTxt = typeof o.getReply === 'function' ? o.getReply() : '';
+      const pTxt = typeof o.getPrompt === 'function' ? o.getPrompt() : '';
+      const md = buildSanitizedShareMarkdown(pTxt, rTxt, o.metaText || '');
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `symbiote_turn_${Date.now()}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      b.classList.add('done-flash');
+      setTimeout(() => b.classList.remove('done-flash'), 900);
+    }
+  );
+
+  actions.appendChild(copyBtn);
+  actions.appendChild(forkBtn);
+  actions.appendChild(shareBtn);
+  actions.appendChild(dlBtn);
+
+  dock.appendChild(left);
+  dock.appendChild(actions);
+  container.appendChild(dock);
+}
 
 /* ---------- Chat Receipt & Streaming (v22.0 Calm Human-First Footer + Deep Inspect Drawer) ---------- */
 function renderReceipt(container, t, latencyMs, tokS, rawReplyGetter, thoughtInfo) {
@@ -3308,11 +3516,28 @@ async function sendMessage() {
             cogTitle.textContent = buildCogSummaryTitle(sec);
           }
           flushRender(true);
+          const _doneSec = payload.latency_ms ? `${(Number(payload.latency_ms) / 1000).toFixed(1)}s` : '';
+          const _doneTps = payload.tok_s ? `${payload.tok_s} tok/s` : '';
+          const _doneSha = (payload.recursive_run && payload.recursive_run.trace_sha16)
+            ? `SHA:${String(payload.recursive_run.trace_sha16).slice(0, 12)}`
+            : ((payload.discovery_run && payload.discovery_run.proof_sha16)
+              ? `SHA:${String(payload.discovery_run.proof_sha16).slice(0, 12)}`
+              : ((lastTelemetry && lastTelemetry.receipt_sha) ? `SHA:${String(lastTelemetry.receipt_sha).slice(0, 12)}` : ''));
+          const _dockMeta = [_doneSec, _doneTps, _doneSha].filter(Boolean).join(' · ') || 'Verified Turn';
           if (lastTelemetry) {
             renderReceipt(recWrap, lastTelemetry, payload.latency_ms, payload.tok_s, () => stripGlowShortcodes(fullReply), payload);
             const hl = lastTelemetry.epistemic_badge === 'VERIFIED' ? 'Verified' : (lastTelemetry.human_status ? lastTelemetry.human_status.label : 'Ready');
             microStatus.textContent = `Online · ${hl} · ${payload.tok_s} tok/s`;
+          } else if (payload.recursive_run || payload.discovery_run) {
+            microStatus.textContent = `Online · ${_dockMeta}`;
           }
+          const _forkSliceIdx = history.length + 2;
+          mountAlienwareBottomTab(recWrap, {
+            getReply: () => stripGlowShortcodes(fullReply),
+            getPrompt: () => text,
+            forkSliceEnd: _forkSliceIdx,
+            metaText: _dockMeta,
+          });
           if (payload.intent_stats) syncAllTabs({ intent_stats: payload.intent_stats });
           if (payload.turn_history) syncAllTabs({ turn_history: payload.turn_history });
           if (payload.sleep_consolidation) updateDreamBadge(payload.sleep_consolidation);

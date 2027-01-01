@@ -338,6 +338,21 @@ def run_hostile_critic_gate(
                             })
                             break
 
+    # v117.2 Paul-Trap Charge-Negation Typo Check (`q = 0 (strictly nonzero)` -> must write `q != 0`)
+    if draft_text:
+        try:
+            from symbioteos.core.receipt_polarity_guard import _RE_PAUL_CHARGE_NEGATION_TYPO
+            if _RE_PAUL_CHARGE_NEGATION_TYPO.search(draft_text):
+                all_findings.append({
+                    "kind": "CHARGE_NEGATION_TYPO",
+                    "detail": (
+                        "Prose wrote `q = 0` inside a charged-species / strictly-nonzero trap requirement. "
+                        "Fix explicitly to `q != 0` (nonzero charge required for Paul trap confinement)."
+                    ),
+                })
+        except Exception:
+            pass
+
     passed = len(all_findings) == 0
     note = ""
     if not passed:

@@ -250,7 +250,7 @@ def stream_recursive_agent_turn(
                 "Synthesize a clear, rigorous, well-structured answer grounded strictly in the verified receipts above. "
                 f"{density_note} "
                 "Quote exact Organ 124 parenthesization, step-by-step arithmetic breakdowns, and witness strings verbatim without inventing extra matrices or re-calculating by hand. "
-                "For any repaired stability index involving efficiency, place efficiency strictly in the numerator (never in the denominator). "
+                "For any repaired stability index involving efficiency and quorum/honest overlap, place BOTH efficiency AND honest_overlap/margin strictly in the numerator, and stress/flux/load strictly in the denominator. "
                 "Never invert a vendor claim's direction, never invent SHA prefixes, never confirm unverified prompt citations, never use em/en dashes; "
                 "use clean LaTeX ($...$ inline, $$...$$ display) for multi-term equations and fenced mermaid/chart/svg/html/csv blocks when visuals clarify."
             )

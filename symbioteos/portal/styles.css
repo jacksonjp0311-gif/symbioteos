@@ -1638,6 +1638,57 @@
     cursor: pointer; outline: none; transition: border-color 0.2s var(--ease), color 0.2s var(--ease);
   }
   .kv-mini-sel:hover, .kv-mini-sel:focus { border-color: var(--border-hi); color: var(--text); }
+  /* Alienware Bottom Turn Action Tab (Copy / Fork / Share, v117.2) */
+  .aw-turn-dock {
+    position: relative;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    margin-top: 10px; padding: 7px 12px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(8, 14, 28, 0.92), rgba(4, 8, 18, 0.96));
+    border: 1px solid rgba(0, 245, 196, 0.24);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(0, 245, 196, 0.16);
+    overflow: hidden;
+  }
+  .aw-turn-dock::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+    background: linear-gradient(90deg, transparent 0%, #38bdf8 22%, #00f5c4 52%, #a78bfa 82%, transparent 100%);
+    opacity: 0.85;
+  }
+  .aw-dock-left {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 10.6px; color: #94a3b8; letter-spacing: 0.04em;
+  }
+  .aw-dock-led {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #00f5c4; box-shadow: 0 0 8px #00f5c4;
+    flex-shrink: 0;
+  }
+  .aw-dock-kicker {
+    color: #00f5c4; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; font-size: 10px;
+  }
+  .aw-dock-actions {
+    display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .aw-tab-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 11px; border-radius: 7px;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    background: rgba(12, 22, 42, 0.82);
+    color: #dbeafe; font-family: var(--mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.03em; cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+  }
+  .aw-tab-btn:hover {
+    border-color: #00f5c4; color: #ecfeff;
+    background: rgba(0, 245, 196, 0.13);
+    box-shadow: 0 0 12px rgba(0, 245, 196, 0.22);
+    transform: translateY(-1px);
+  }
+  .aw-tab-btn.fork-btn { border-color: rgba(167, 139, 250, 0.34); color: #e9d5ff; }
+  .aw-tab-btn.fork-btn:hover { border-color: #a78bfa; background: rgba(167, 139, 250, 0.16); box-shadow: 0 0 12px rgba(167, 139, 250, 0.26); }
+  .aw-tab-btn.share-btn { border-color: rgba(0, 245, 196, 0.34); color: #a7f3d0; }
+  .aw-tab-btn.done-flash { border-color: #00f5c4; color: #00f5c4; background: rgba(0, 245, 196, 0.18); }
+  .aw-tab-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
   @media (prefers-reduced-motion: reduce) {
     body::before { animation: none; }
     .alien-audio-card, .alien-cad-card, .alien-batch-card { animation: none; }

@@ -60,8 +60,9 @@ _RE_CAUCHY_AFFIRM_TIGHT = re.compile(
     re.I,
 )
 _RE_PAUL_CHARGE_NEGATION_TYPO = re.compile(
-    r"(?:paul\s+trap[^\n]{0,80}(?:charged\s+species|charge\s+requirement|requires?\s+charge)[^\n]{0,40}\bq\s*=\s*0\b|"
-    r"(?:charged\s+species\s+only|charge\s+requirement)[^\n]{0,30}\(\s*q\s*=\s*0\s*\))",
+    r"(?:paul\s+trap[^\n]{0,80}(?:charged\s+species|charge\s+requirement|charge\s+condition|requires?\s+charge)[^\n]{0,40}\bq\s*=\s*0\b|"
+    r"(?:charged\s+species\s+only|charge\s+requirement|charge\s+condition)[^\n]{0,30}\(?\s*q\s*=\s*0\s*\)?(?:[^\n]{0,40}(?:nonzero|non-zero|trap\s+confinement|required))?|"
+    r"\bq\s*=\s*0\s*\(\s*strictly\s+non-?zero\b)",
     re.I,
 )
 

@@ -8,7 +8,7 @@
   const PALETTE = ['#00f5c4', '#38bdf8', '#a78bfa', '#fbbf24', '#fb7185', '#34d399', '#f472b6', '#60a5fa'];
   const CUSTOM_RENDERERS = new Map();
   const BUILTIN_ADAPTIVE_LANGS = new Set([
-    'mermaid', 'chart', 'plot', 'symchart', 'svg', 'html', 'widget', 'csv',
+    'mermaid', 'chart', 'plot', 'symchart', 'svg', 'html', 'widget', 'csv', 'table',
     'sim', 'lab', 'slides', 'deck', 'dashboard', 'bento', 'mindmap',
     'timeline', 'compare', 'matrix', 'quiz', 'flashcards', 'chem',
   ]);
@@ -1004,8 +1004,17 @@
       stageEl.appendChild(host);
     } else if (rec.kind === 'html' || rec.kind === 'widget') {
       renderWidgetInto(stageEl, rec.code, rec.id);
-    } else if (rec.kind === 'csv') {
-      const parsed = parseCsvRows(rec.code);
+    } else if (rec.kind === 'csv' || rec.kind === 'table') {
+      let csvSrc = rec.code;
+      if (rec.specObj && typeof rec.specObj.csv === 'string') {
+        csvSrc = rec.specObj.csv;
+      } else {
+        try {
+          const obj = JSON.parse(String(rec.code || ''));
+          if (obj && typeof obj.csv === 'string') csvSrc = obj.csv;
+        } catch (_) {}
+      }
+      const parsed = parseCsvRows(csvSrc);
       if (parsed.length >= 2) renderSortableTableInto(stageEl, parsed[0], parsed.slice(1), rec.id);
       else stageEl.innerHTML = `<pre class="sym-art-code">${esc(rec.code)}</pre>`;
     } else {
@@ -1153,14 +1162,23 @@
       footRight.appendChild(btnSvg);
       footRight.appendChild(btnPng);
     }
-    if (rec.kind === 'chart' || rec.kind === 'plot' || rec.kind === 'symchart') {
+    if (rec.kind === 'chart' || rec.kind === 'plot' || rec.kind === 'symchart' || rec.kind === 'table' || rec.kind === 'csv') {
       const btnCsv = document.createElement('button');
       btnCsv.type = 'button';
       btnCsv.className = 'sym-mini-btn';
       btnCsv.textContent = '.CSV';
       btnCsv.addEventListener('click', () => {
-        const sp = parseChartSpec(rec.specObj || rec.code);
-        const csv = chartSpecToCsv(sp);
+        let csv = '';
+        if (rec.kind === 'table' || rec.kind === 'csv') {
+          if (rec.specObj && typeof rec.specObj.csv === 'string') csv = rec.specObj.csv;
+          else {
+            try { const o = JSON.parse(String(rec.code || '')); csv = (o && typeof o.csv === 'string') ? o.csv : String(rec.code || ''); }
+            catch (_) { csv = String(rec.code || ''); }
+          }
+        } else {
+          const sp = parseChartSpec(rec.specObj || rec.code);
+          csv = chartSpecToCsv(sp);
+        }
         if (csv) downloadBlob(rec.id + '.csv', csv, 'text/csv;charset=utf-8');
       });
       footRight.appendChild(btnCsv);

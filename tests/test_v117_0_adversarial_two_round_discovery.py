@@ -262,3 +262,40 @@ def test_v117_cpu_deterministic_two_round_and_ui_cockpit_hygiene():
     assert index_lines < 1000
     assert orch_lines <= 2550
     assert prompt_toks <= 800.0
+
+
+def test_v117_2_alienware_turn_dock_table_card_and_critic_guards():
+    from symbioteos.core.novel_equation_auditor import audit_novel_equations_and_conjectures
+    from symbioteos.core.recursive_agent_engine import run_hostile_critic_gate
+
+    # 1. Capacity/honest_overlap denominator inversion caught cleanly
+    bad_idx = (
+        "Repaired dimensionless stability index: "
+        "I_repaired = (eta_thermal * (1 + solar_flux)) / (honest_overlap * (1 + eps))."
+    )
+    aud = audit_novel_equations_and_conjectures("Propose a repaired dimensionless stability index.", bad_idx)
+    assert any(f["kind"] == "CAPACITY_DENOMINATOR_SINGULARITY" for f in aud["findings"])
+
+    # 2. Paul-trap `Charge condition: q=0 (strictly nonzero)` caught directly by HostileCriticAgent
+    crit = run_hostile_critic_gate(
+        prompt_text="Audit neutral N2 in a Paul ion trap.",
+        draft_text="Exact operating bounds:\nCharge condition: q=0 (strictly nonzero for trap confinement)",
+        receipts=[],
+    )
+    assert crit["ok"] is False
+    assert any(f["kind"] == "CHARGE_NEGATION_TYPO" for f in crit["findings"])
+
+    # 3. Alienware bottom Copy/Fork/Share tab & native table renderer wired and pass node --check
+    app_p = REPO_ROOT / "symbioteos" / "portal" / "app.js"
+    canv_p = REPO_ROOT / "symbioteos" / "portal" / "adaptive_canvas.js"
+    css_p = REPO_ROOT / "symbioteos" / "portal" / "styles.css"
+    app_txt = app_p.read_text(encoding="utf-8")
+    canv_txt = canv_p.read_text(encoding="utf-8")
+    css_txt = css_p.read_text(encoding="utf-8")
+    assert "mountAlienwareBottomTab" in app_txt and "forkConversationBranch" in app_txt
+    assert ".aw-turn-dock" in css_txt and ".aw-tab-btn" in css_txt
+    assert "rec.kind === 'csv' || rec.kind === 'table'" in canv_txt
+    for f in (app_p, canv_p):
+        cp = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True, check=False)
+        assert cp.returncode == 0, f"node --check failed for {f.name}: {cp.stderr}"
+

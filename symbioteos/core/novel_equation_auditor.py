@@ -809,6 +809,27 @@ def _audit_zero_fault_substitution_and_monotonicity(
                         f"Move efficiency strictly into the NUMERATOR (e.g., multiply by `eta_thermal` or `(1 - eta_loss)` in the numerator); NEVER place `eta` or `(1 - eta_loss)` in any denominator."
                     ),
                 })
+        elif any(k in den_low for k in ("honest_overlap", "quorum_overlap", "margin_pbft", "pbft_margin", "honest\\_overlap")):
+            ctx_se = low_txt[max(0, m_se.start() - 180): min(len(txt), m_se.end() + 260)]
+            if any(k in ctx_se for k in ("stability", "coupling index", "safety index", "dimensionless", "repaired", "patched")):
+                lhs_low = m_se.group(1).lower()
+                is_repaired_lhs = any(k in lhs_low for k in ("patch", "repair", "fix", "new", "clean", "rev"))
+                is_refuted_quote = bool(
+                    skip_refuted_quotes
+                    and (not is_repaired_lhs)
+                    and any(w in ctx_se for w in ("defective", "singular", "singularity", "diverge", "diverges", "catastrophic", "flawed", "broken", "blows up"))
+                    and any(w in ctx_se for w in ("proposed", "vendor", "contractor", "repaired", "replaced", "audit"))
+                )
+                if not is_refuted_quote:
+                    findings.append({
+                        "kind": "CAPACITY_DENOMINATOR_SINGULARITY",
+                        "formula": f"{m_se.group(1)} = (...) / ({den_part[:48]})",
+                        "detail": (
+                            f"Consensus/capacity denominator inversion in stability index: placing `{den_part[:48]}` "
+                            f"in the denominator causes `{m_se.group(1)} -> +infinity` as honest quorum overlap collapses to 0. "
+                            f"Place BOTH efficiency AND honest_overlap/margin strictly in the NUMERATOR, and stress/flux/load strictly in the DENOMINATOR."
+                        ),
+                    })
 
     return findings
 

@@ -412,6 +412,15 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "4. PhaseGlimmer-30B Profile Readiness: Meta Muse-Glimmer-1.5-30B (13 pure-NoPE global layers, 39 SWA-2048, 2 KV heads x 128 hd) shrinks 1M-token global KV from 13.00 GiB FP16 -> 0.457 GiB Unified [K|V] MLA (r=128) + phase_q2 (58-117 MiB w/ Latent Sleep), ready for fast_hybrid_64k and phase_glimmer_30b profiles."
         ),
     },
+    {
+        "path": "science_vault://33_v114_live_silicon_bridge_density_and_heldout_crucible",
+        "text": (
+            "Authoritative Reference: SymbioteOS v114.0 Closing All Three Ceilings: Live Bare-Metal Silicon Neurophysics Bridge, Reply-Density Velocity Dial & HeldOutCrucible-15 (Paper LXIV, 123 Organs, 33 Vault Packs, 0.0 MB Extra GPU VRAM): "
+            "1. Ceiling #1 Closed (Live Silicon Neurophysics Bridge, silicon_neurophysics_bridge.py): Connects SymbioteOS directly to the native Engine v14/v15 llama-server NDJSON telemetry hooks (PHASEATTN_DIAG_FILE, PHASEATTN_DIAG_MOE, PHASEATTN_DIAG_GATE) and bounded zero-restart control file (PHASEATTN_LIVE_CTRL, opt-in via SYMBIOTE_LIVE_CTRL=1 to preserve Vulkan graph reuse by default). Upgrades Law XX Anomic Decoupling Firewall & 4-Cell Sheaf from CPU_SIMULATION proxy to live bare-metal [SILICON_TELEMETRY] (NATIVE_SILICON_DIAG_FILE) with real 40-layer Qwen4 MoE router Shannon entropy (H_router), L35 Super-Bus entropy, LSE stage readout, and POST /api/agents/neurophysics/live_ctrl. "
+            "2. Ceiling #2 Closed (Reply-Density Velocity Dial + Portal KV Speed Switcher): End-to-end response_density (concise <=1536 tok, balanced <=3200 tok, exhaustive <=7168 tok) across portal/index.html, portal/app.js, http_routes.py, chat_orchestrator.py, and orchestrator_recursive.py, cutting multi-organ audit wall-clock ~2x-3x while referencing sealed Alienware visual cards, paired with a 1-click KV Speed/Context selector wired to GET/POST /api/runtime/kv_profile. "
+            "3. Ceiling #3 Closed (HeldOutCrucible-15 External Generalization Benchmark, heldout_generalization_crucible.py, GET /api/agents/iq/heldout, POST /api/agents/iq/heldout/run): 15 completely unseen tasks strictly disjoint from BEHAVIORAL_EVAL_12 and SymbioteIQ-20/24 across Track A (5 executable Python algorithmic tasks in Organ 16 sandbox with hidden unit assertions: weighted interval DP, Bellman-Ford negative cycle, convex hull perimeter, unseen prime Erdos-Straus p in {101,109,137}, matrix-chain DP), Track B (MATPOWER IEEE 30-Bus 3 bridges, AME2020 56Fe/235U, PBFT N=22 f=7 vs f=8, Carnot 1450K/310K 81%, Organ 123 WITH CTE SQL + UPDATE block), and Track C (unseen Vermeulen citation, efficiency denominator singularity, neutral 40Ar2 Paul trap, 3x3 unipotent shear + X7 Z3, zero-shot antibody transfer)."
+        ),
+    },
 )
 
 
@@ -451,6 +460,8 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("anomic decoupling", 4.0), ("tip-of-the-tongue", 4.0), ("anomia", 3.5), ("iso-mla", 4.0), ("post-hoc mla", 4.0),
         ("phasemla", 4.0), ("super-bus", 3.5), ("superbus", 3.5), ("muse-glimmer", 4.0), ("glimmer", 3.5),
         ("law xix", 3.5), ("law xx", 3.5), ("receipt 17", 3.5), ("four-cell sheaf", 3.5), ("4-cell sheaf", 3.5),
+        ("heldout", 3.5), ("held-out", 3.5), ("heldoutcrucible", 4.0), ("silicon_neurophysics", 4.0),
+        ("phaseattn_diag_file", 4.0), ("phaseattn_live_ctrl", 4.0), ("response_density", 3.5), ("live_ctrl", 3.5),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

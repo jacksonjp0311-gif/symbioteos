@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "113.0.0"
-description = "SymbioteOS v113.0: Neurophysics Velocity Engine, Law XX Anomic Decoupling Firewall, 4-Cell Internal+External Sheaf, Surgical D2 Repair & PhaseGlimmer-30B Readiness."
+version = "114.0.0"
+description = "SymbioteOS v114.0: Live Bare-Metal Silicon Neurophysics Bridge, Reply-Density Velocity Dial, 1-Click Portal KV Switcher & HeldOutCrucible-15 External Generalization Benchmark."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

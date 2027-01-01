@@ -14,6 +14,8 @@ let history = [];
 let activeSessionId = 'sess_' + Date.now();
 let activeTab = 'chat';
 let thinkMode = 'auto';
+let responseDensity = localStorage.getItem('sym_density') || 'balanced';
+if (!['concise', 'balanced', 'exhaustive'].includes(responseDensity)) responseDensity = 'balanced';
 let isStreaming = false;
 let currentAbort = null;
 let latestStatus = {};
@@ -698,7 +700,38 @@ function toggleDrawer(force) {
 }
 function setThinkMode(m) {
   thinkMode = m;
-  document.querySelectorAll('.mode-opt').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+  document.querySelectorAll('#topReasoningSeg .mode-opt').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+}
+function setResponseDensity(d) {
+  const val = ['concise', 'balanced', 'exhaustive'].includes(String(d || '').toLowerCase()) ? String(d).toLowerCase() : 'balanced';
+  responseDensity = val;
+  try { localStorage.setItem('sym_density', val); } catch (_) {}
+  document.querySelectorAll('#topDensitySeg .mode-opt').forEach((b) => b.classList.toggle('active', b.dataset.density === val));
+}
+async function syncKvProfileSelect() {
+  const sel = document.getElementById('kvProfileSelect');
+  if (!sel) return;
+  try {
+    const r = await fetch('/api/runtime/kv_profile');
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j && j.selected_profile) sel.value = j.selected_profile;
+    if (j && j.restart_pending) sel.title = `KV Profile: ${j.selected_profile} (restart pending to activate)`;
+  } catch (_) {}
+}
+async function onKvProfileChange(pid) {
+  const sel = document.getElementById('kvProfileSelect');
+  try {
+    const r = await fetch('/api/runtime/kv_profile', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile_id: pid }),
+    });
+    const j = await r.json();
+    if (j && j.ok) {
+      if (microStatus) microStatus.textContent = `KV Profile saved (${pid}) · applies on next restart`;
+      if (sel) sel.title = `KV Profile: ${pid} (saved, applies on next restart)`;
+    }
+  } catch (_) {}
 }
 
 function getCmdActions() {
@@ -2763,6 +2796,7 @@ async function sendMessage() {
         message: text,
         history,
         thinking_mode: thinkMode,
+        response_density: responseDensity,
         force_logprobs: (typeof bioState !== 'undefined' && bioState.mode === 'token_mri'),
         plan_first: Boolean(_recOpts.plan_first),
         approved_run_id: String(_recOpts.approved_run_id || ''),
@@ -2796,6 +2830,13 @@ async function sendMessage() {
         if (ev === 'sense_start') {
           setFluidHud('SENSE', 'Tri-Species Preflight (GPU + CPU + NPU)');
           microStatus.textContent = 'Sensing · Tri-species preflight active';
+        } else if (ev === 'silicon_neurophysics') {
+          if (payload && payload.telemetry_mode === 'NATIVE_SILICON_DIAG_FILE') {
+            const hR = payload.router_entropy != null ? `H_r=${Number(payload.router_entropy).toFixed(2)}` : '';
+            const adiTxt = payload.adi != null ? `ADI=${Number(payload.adi).toFixed(2)}` : '';
+            const tag = [hR, adiTxt].filter(Boolean).join(' ');
+            if (tag && microStatus) microStatus.textContent = `Silicon Live · ${tag}`;
+          }
         } else if (
           ev === 'agent_focus' || ev === 'agent_plan' || ev === 'agent_step' ||
           ev === 'agent_span' || ev === 'agent_artifact' || ev === 'agent_backtrack' ||
@@ -5502,6 +5543,8 @@ window.bootSymbiotePortal = function bootSymbiotePortal() {
       _typingBlurTimer = setTimeout(() => { document.body.classList.remove('sym-typing'); }, 350);
     }, { passive: true });
   }
+  setResponseDensity(responseDensity);
+  syncKvProfileSelect();
   fetchStatus();
   loadWorkspaceFiles();
   setHumanAttentionState('READING');

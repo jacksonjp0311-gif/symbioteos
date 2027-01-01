@@ -1,0 +1,37 @@
+{
+  "paper": "LXIV",
+  "title": "SymbioteOS v114.0: Live Bare-Metal Silicon Neurophysics Bridge, Reply-Density Velocity Dial & HeldOutCrucible-15 External Generalization",
+  "version": "114.0.0",
+  "timestamp_utc": "2027-01-01T10:08:25Z",
+  "gpu_vram_mb_python": 0.0,
+  "verdict": "ALL_CHECKS_PASSED",
+  "checks_passed": "6/6",
+  "checks": {
+    "check1_live_silicon_bridge_and_ctrl": true,
+    "check2_density_dial_and_kv_switcher": true,
+    "check3_heldout_crucible_15_zero_overlap": true,
+    "check4_symbiote_iq20_and_iq24_regression": true,
+    "check5_routes_and_cli_wiring": true,
+    "check6_hard_budgets_and_vault_pack33": true
+  },
+  "metrics": {
+    "heldout_crucible_15": "15/15 (100.0)",
+    "heldout_track_scores": {
+      "algorithmic_exec": 100.0,
+      "unseen_science_sql_z3": 100.0,
+      "adversarial_transfer": 100.0
+    },
+    "heldout_zero_overlap": true,
+    "heldout_sha16": "1ab577ee21f00473",
+    "symbiote_iq_20_locked": "20/20 (100.0)",
+    "symbiote_iq_24_extended": "24/24 (100.0)",
+    "iq20_sha16": "45924cfa524acdd3",
+    "science_vault_packs": 33,
+    "server_py_lines": 788,
+    "portal_index_html_lines": 988,
+    "core_prompt_est_tokens": 514.8
+  },
+  "elapsed_ms": 6551.2,
+  "receipt_sha256": "d89189634140b0b6736abb66639a78a11062de04f5c8b788ceb61ffe90fbb10c",
+  "receipt_sha16": "d89189634140b0b6"
+}

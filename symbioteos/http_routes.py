@@ -2395,6 +2395,9 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                 plan_first = bool(body.get("plan_first", False))
                 approved_run_id = str(body.get("approved_run_id") or "").strip()
                 session_id = str(body.get("session_id") or "default").strip()
+                resp_density = str(body.get("response_density") or "balanced").strip().lower()
+                if resp_density not in ("concise", "balanced", "exhaustive"):
+                    resp_density = "balanced"
                 if not msg:
                     self._send_json(400, {"error": "Empty message"})
                     return
@@ -2417,6 +2420,7 @@ def make_handler(engine: Any, *, session_token: str | None = None):
                     plan_first=plan_first,
                     approved_run_id=approved_run_id,
                     session_id=session_id,
+                    response_density=resp_density,
                 )
                 try:
                     for ev, payload in stream_gen:

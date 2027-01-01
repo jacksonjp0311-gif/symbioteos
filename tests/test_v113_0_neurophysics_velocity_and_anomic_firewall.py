@@ -127,7 +127,7 @@ def test_v113_pillar3_organ117_iso_mla_superbus_glimmer_and_routing_gaps(tmp_pat
 
 
 def test_v113_pillar5_vault32_version_and_symbiote_iq24(tmp_path: Path) -> None:
-    assert __version__ == "113.0.0"
+    assert int(__version__.split(".")[0]) >= 113
     assert len(SCIENCE_VAULT_DOCUMENTS) >= 32
     rec = recall_science_vault_fast("How does Law XX anomic decoupling, ISO-MLA U_r H_512, Super-Bus L35, and Muse-Glimmer work?")
     assert "32_v113_neurophysics_velocity_and_anomic_firewall" in rec

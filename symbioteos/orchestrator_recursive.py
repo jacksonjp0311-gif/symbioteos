@@ -49,15 +49,21 @@ def stream_recursive_agent_turn(
     plan_first: bool = False,
     approved_run_id: str = "",
     session_id: str = "default",
+    response_density: str = "balanced",
 ):
     """
-    v98.0+v107.0 In-Chat Deep Recursive Multi-Agent Streaming Pipeline:
+    v98.0+v107.0+v114.0 In-Chat Deep Recursive Multi-Agent Streaming Pipeline:
     D0 PlannerAgent -> [Optional A2A Human Approval Gate] -> D1 Parallel VerifierAgent
     (with Frozen-Organ Peer Bypass, Organ 103 Z3 reflexes & D2 counterfactual backtracking)
-    -> Shared-Prefix Slot-0 Qwen4 Streaming Synthesis -> HostileCriticAgent Maker-Checker
-    Gate (with buffered D2 repair) -> Sealed Walkthrough & Public Trace.
+    -> Shared-Prefix Slot-0 Qwen4 Streaming Synthesis (Density-Dialed: concise/balanced/exhaustive)
+    -> HostileCriticAgent Maker-Checker Gate -> Sealed Walkthrough & Public Trace.
     """
     t0 = time.perf_counter()
+    resp_density = str(response_density or "balanced").strip().lower()
+    if resp_density not in ("concise", "balanced", "exhaustive"):
+        resp_density = "balanced"
+    _density_pass1_cap = {"concise": 1536, "balanced": 3200, "exhaustive": 7168}[resp_density]
+    _density_repair_cap = {"concise": 1536, "balanced": 3200, "exhaustive": 4096}[resp_density]
     orch = getattr(engine, "organ118_recursive_agents", None)
     if orch is None:
         yield ("token", {"text": "Organ 118 Recursive Agent Orchestrator is initializing; please retry in a moment."})
@@ -155,12 +161,22 @@ def stream_recursive_agent_turn(
         ) or "(No external organ receipts; answer from first principles and clearly mark epistemic boundaries.)"
         is_surgical_patch = False
         if iter_i == 1:
+            density_note = (
+                "DENSITY MODE = CONCISE (STRICT <=1536 TOKENS): Lead immediately with exact verified verdicts, key numbers, SHA prefixes, and a compact final Verdict Table. "
+                "Reference the sealed proof-carrying visual cards directly instead of duplicating raw tables or verbose prose; finish every requested section cleanly in ~450-850 words."
+                if resp_density == "concise"
+                else (
+                    "Be thorough yet crisp (balanced executive depth <=3200 tokens) so every requested section and final Verdict Table completes cleanly without truncation; "
+                    "when Organ 123 or physics visual cards already display raw 20-row tables, summarize top verified rows crisply rather than re-typing every row verbatim."
+                    if resp_density == "balanced"
+                    else "Deliver exhaustive deep monograph synthesis covering every proof derivation, quantitative trade-off, and final Verdict Table cleanly."
+                )
+            )
             usr_content = (
                 f"{g_txt}\n\n"
                 f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
                 "Synthesize a clear, rigorous, well-structured answer grounded strictly in the verified receipts above. "
-                "Be thorough yet concise so every requested section and final Verdict Table completes cleanly without truncation; "
-                "when Organ 123 or physics visual cards already display raw 20-row tables, summarize top verified rows crisply rather than re-typing every row verbatim. "
+                f"{density_note} "
                 "Never invert a vendor claim's direction, never invent SHA prefixes, never use em/en dashes; "
                 "use clean LaTeX ($...$ inline, $$...$$ display) for multi-term equations and fenced mermaid/chart/svg/html/csv blocks when visuals clarify."
             )
@@ -220,12 +236,16 @@ def stream_recursive_agent_turn(
             try:
                 for kind, piece in engine.qwen4.stream_chat(
                     call_msgs,
-                    max_tokens=(1024 if is_surgical_patch else (4096 if is_buffered_repair else 7168)),
+                    max_tokens=(1024 if is_surgical_patch else (_density_repair_cap if is_buffered_repair else _density_pass1_cap)),
                     temperature=0.20 if iter_i > 1 else 0.35,
                     enable_thinking=False,
                     reasoning_budget=0,
                     want_logprobs=False,
                 ):
+                    if kind == "silicon_neurophysics" and isinstance(piece, dict):
+                        engine.last_pre_speech_diag = dict(piece)
+                        ev_q.put(("silicon_neurophysics", piece))
+                        continue
                     if kind == "token" and piece:
                         if not _first_tok_ev.is_set():
                             _first_tok_ev.set()
@@ -378,6 +398,7 @@ def stream_recursive_agent_turn(
             "trace_id": res.get("trace_id", ""),
             "trace_sha16": res.get("trace_sha16", ""),
             "status": res.get("status", ""),
+            "response_density": resp_density,
             "backtracks": int(res.get("backtracks", 0)),
             "max_depth_reached": int(res.get("max_depth_reached", 0)),
             "artifact_ids": list(res.get("artifact_ids") or []),

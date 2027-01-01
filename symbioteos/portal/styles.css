@@ -1630,6 +1630,14 @@
     border: 1px solid rgba(56, 189, 248, 0.28); transition: transform 0.22s var(--ease), border-color 0.22s var(--ease);
   }
   .alien-batch-thumbs img:hover { transform: scale(1.03); border-color: #00f5c4; }
+  .kv-mini-sel {
+    appearance: none; -webkit-appearance: none;
+    background: rgba(12, 22, 42, 0.84); color: var(--text-2);
+    border: 1px solid var(--border); border-radius: 99px;
+    padding: 3px 10px; font-family: var(--mono); font-size: 10.6px;
+    cursor: pointer; outline: none; transition: border-color 0.2s var(--ease), color 0.2s var(--ease);
+  }
+  .kv-mini-sel:hover, .kv-mini-sel:focus { border-color: var(--border-hi); color: var(--text); }
   @media (prefers-reduced-motion: reduce) {
     body::before { animation: none; }
     .alien-audio-card, .alien-cad-card, .alien-batch-card { animation: none; }

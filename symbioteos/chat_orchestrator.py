@@ -93,6 +93,7 @@ class ChatOrchestratorMixin:
         plan_first: bool = False,
         approved_run_id: str = "",
         session_id: str = "default",
+        response_density: str = "balanced",
     ):
         yield from stream_recursive_agent_turn(
             self,
@@ -101,6 +102,7 @@ class ChatOrchestratorMixin:
             plan_first=plan_first,
             approved_run_id=approved_run_id,
             session_id=session_id,
+            response_density=response_density,
         )
 
     def stream_chat(
@@ -118,8 +120,12 @@ class ChatOrchestratorMixin:
         plan_first: bool = False,
         approved_run_id: str = "",
         session_id: str = "default",
+        response_density: str = "balanced",
     ):
         t0 = time.perf_counter()
+        resp_density = str(response_density or "balanced").strip().lower()
+        if resp_density not in ("concise", "balanced", "exhaustive"):
+            resp_density = "balanced"
         # v81.0 Zero-Freeze Instant Ack: notify portal UI in < 5ms before tri-species preflight sensing starts
         yield ("sense_start", {"ts_ms": int(time.time() * 1000)})
         # v98.0 In-Chat Deep Recursive Multi-Agent Gate (Google ADK/A2A + LATS Backtracking)
@@ -131,6 +137,7 @@ class ChatOrchestratorMixin:
                 plan_first=bool(plan_first or rec_cmd["plan_first"]),
                 approved_run_id=approved_run_id,
                 session_id=session_id,
+                response_density=resp_density,
             )
             return
         self.pegasus_tools.reset_turn_budget()
@@ -1333,8 +1340,22 @@ class ChatOrchestratorMixin:
                 or is_audit_query
                 or ("verdict table" in user_message.lower())
             )
-            audit_reply_cap = 8192 if _dense_audit_turn else 4096
-            max_toks = max(audit_reply_cap, hop_budget + (6144 if _dense_audit_turn else 2400)) if hop_think else audit_reply_cap
+            if resp_density == "concise":
+                audit_reply_cap = 1536
+                max_toks = min(2048, hop_budget + 1536) if hop_think else 1536
+            elif resp_density == "exhaustive":
+                audit_reply_cap = 8192 if _dense_audit_turn else 4096
+                max_toks = max(audit_reply_cap, hop_budget + (6144 if _dense_audit_turn else 2400)) if hop_think else audit_reply_cap
+            else:
+                audit_reply_cap = 4096 if _dense_audit_turn else 3200
+                max_toks = max(audit_reply_cap, hop_budget + (3200 if _dense_audit_turn else 2048)) if hop_think else audit_reply_cap
+            if hop_i == 0 and resp_density == "concise" and cur_msgs and cur_msgs[-1].get("role") == "user":
+                cur_msgs = list(cur_msgs)
+                cur_msgs[-1] = dict(cur_msgs[-1])
+                cur_msgs[-1]["content"] = (
+                    str(cur_msgs[-1].get("content", ""))
+                    + "\n\n[DENSITY=CONCISE (<=1536 tok): Lead with verified verdicts, exact numbers, SHA prefixes, and a compact final table. Reference sealed visual cards instead of repeating long raw tables.]"
+                )
 
             def _clean_stream_dashes(seg: str, *, flush: bool = False) -> str:
                 nonlocal pending_space, last_emitted_end
@@ -1531,6 +1552,10 @@ class ChatOrchestratorMixin:
             try:
                 for kind, piece in hop_stream:
                     now_c = time.perf_counter()
+                    if kind == "silicon_neurophysics" and isinstance(piece, dict):
+                        self.last_pre_speech_diag = dict(piece)
+                        yield ("silicon_neurophysics", piece)
+                        continue
                     if kind == "pre_speech_diag" and isinstance(piece, dict):
                         turn_pre_speech_diag = dict(piece)
                         if piece.get("df_m") is not None:
@@ -1741,6 +1766,10 @@ class ChatOrchestratorMixin:
                 try:
                     for kind2, piece2 in handoff_stream:
                         now_c2 = time.perf_counter()
+                        if kind2 == "silicon_neurophysics" and isinstance(piece2, dict):
+                            self.last_pre_speech_diag = dict(piece2)
+                            yield ("silicon_neurophysics", piece2)
+                            continue
                         if kind2 == "logprobs":
                             step_mri2 = tok_mri.observe_logprobs_chunk(piece2)
                             if step_mri2 is not None:

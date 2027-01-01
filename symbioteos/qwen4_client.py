@@ -269,6 +269,26 @@ def resolve_phaseattn_v6_env(
     if tier_mode_raw:
         v6_env["PHASEATTN_TIER_MODE"] = tier_mode_raw
 
+    # v114.0 Live Bare-Metal Silicon Neurophysics Telemetry (Engine v14/v15 llama-context.cpp NDJSON):
+    # Enabled automatically on live PhaseAttn boots (env is None) with zero Vulkan graph-reuse penalty;
+    # PHASEATTN_LIVE_CTRL stays opt-in (SYMBIOTE_LIVE_CTRL=1) because it disables graph reuse.
+    diag_enabled = (env is None) and (str(src.get("SYMBIOTE_DIAG_SILICON", "1")).strip().lower() not in ("0", "false", "off", "no"))
+    diag_file_str = ""
+    if diag_enabled or str(src.get("PHASEATTN_DIAG_FILE", "")).strip():
+        from symbioteos.core.silicon_neurophysics_bridge import default_diag_file_path
+        diag_file_str = str(src.get("PHASEATTN_DIAG_FILE", "")).strip() or str(default_diag_file_path())
+        v6_env["PHASEATTN_DIAG_FILE"] = diag_file_str
+        if str(src.get("SYMBIOTE_DIAG_MOE", "1")).strip().lower() not in ("0", "false", "off", "no"):
+            v6_env["PHASEATTN_DIAG_MOE"] = "1"
+        if str(src.get("SYMBIOTE_DIAG_GATE", "0")).strip().lower() in ("1", "true", "on", "yes"):
+            v6_env["PHASEATTN_DIAG_GATE"] = "1"
+
+    live_ctrl_str = ""
+    if str(src.get("SYMBIOTE_LIVE_CTRL", "0")).strip().lower() in ("1", "true", "on", "yes") or str(src.get("PHASEATTN_LIVE_CTRL", "")).strip():
+        from symbioteos.core.silicon_neurophysics_bridge import default_live_ctrl_path
+        live_ctrl_str = str(src.get("PHASEATTN_LIVE_CTRL", "")).strip() or str(default_live_ctrl_path())
+        v6_env["PHASEATTN_LIVE_CTRL"] = live_ctrl_str
+
     return v6_env, {
         "engine_v6_active": True,
         "engine_v8_lut_ready": bool(PHASE_ATTN_ENGINE_V8_READY),
@@ -282,6 +302,8 @@ def resolve_phaseattn_v6_env(
         "arch_k_gain_override": gain_raw,
         "arch_lse_bias": lse_bias_raw,
         "tier_mode": tier_mode_raw,
+        "silicon_diag_file": diag_file_str,
+        "live_ctrl_file": live_ctrl_str,
     }
 
 
@@ -581,6 +603,15 @@ class Qwen4ExclusiveGPURuntime:
         self.model_gguf_name = str(launch_meta.get("model_gguf_name") or Path(QWEN4_GGUF).name)
         self.low_vram_ssd = bool(launch_meta["low_vram_ssd"])
         self.engine_v6_env = dict(launch_meta.get("engine_v6_env") or {})
+        self.silicon_diag_file = str(launch_meta.get("silicon_diag_file") or "")
+        self.live_ctrl_file = str(launch_meta.get("live_ctrl_file") or "")
+        from symbioteos.core.silicon_neurophysics_bridge import SiliconNeurophysicsBridge
+        self.silicon_bridge = SiliconNeurophysicsBridge(
+            diag_path=(self.silicon_diag_file or None),
+            ctrl_path=(self.live_ctrl_file or None),
+        )
+        if self.silicon_diag_file:
+            self.silicon_bridge.prepare_diag_file_for_boot()
         self.dflash2_active = bool(launch_meta["dflash2_active"])
         self.spec_type = str(launch_meta["spec_type"])
         self.spec_n_max = int(launch_meta["spec_n_max"])
@@ -1067,6 +1098,15 @@ class Qwen4ExclusiveGPURuntime:
             finally:
                 try:
                     resp.close()
+                except Exception:
+                    pass
+            # v114.0 Read live Engine v14/v15 PHASEATTN_DIAG_FILE bare-metal silicon telemetry after turn
+            if getattr(self, "silicon_bridge", None) is not None and getattr(self, "silicon_diag_file", ""):
+                try:
+                    sil_snap = self.silicon_bridge.read_latest_telemetry(max_tail_lines=240, incremental=False)
+                    if sil_snap.get("telemetry_mode") == "NATIVE_SILICON_DIAG_FILE":
+                        self.last_pre_speech_diag = sil_snap
+                        yield ("silicon_neurophysics", sil_snap)
                 except Exception:
                     pass
 

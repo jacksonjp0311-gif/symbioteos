@@ -366,6 +366,26 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
         handler._send_json(200, {"version": __version__, **get_kv_profile_status(engine)})
         return True
 
+    if clean == "/api/agents/iq/heldout":
+        from symbioteos.core.heldout_generalization_crucible import (
+            HELDOUT_TASKS_15,
+            verify_zero_overlap_with_symbiote_iq,
+        )
+        from symbioteos.core.symbiote_iq_crucible import load_iq_trajectory
+        traj = [e for e in load_iq_trajectory(limit=80) if str(e.get("mode") or "").startswith("heldout_")]
+        handler._send_json(200, {
+            "ok": True,
+            "version": __version__,
+            "benchmark_id": "HeldOutCrucible-15",
+            "tasks_count": len(HELDOUT_TASKS_15),
+            "zero_overlap_audit": verify_zero_overlap_with_symbiote_iq(),
+            "entries": len(traj),
+            "latest": traj[-1] if traj else None,
+            "trajectory": traj,
+            "gpu_vram_mb": 0.0,
+        })
+        return True
+
     if clean == "/api/agents/neurophysics/anomia":
         from symbioteos.core.anomic_decoupling_firewall import (
             RECEIPT17_ENGINE_V14_REFERENCE,
@@ -373,7 +393,16 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
             evaluate_anomic_decoupling,
             plan_live_neurophysics_actuation,
         )
-        diag = getattr(engine, "last_pre_speech_diag", None) or {}
+        diag = dict(getattr(engine, "last_pre_speech_diag", None) or {})
+        q4 = getattr(engine, "qwen4", None)
+        sil_snap = None
+        if q4 is not None and getattr(q4, "silicon_bridge", None) is not None:
+            try:
+                sil_snap = q4.silicon_bridge.read_latest_telemetry(max_tail_lines=240, incremental=False)
+                if sil_snap and sil_snap.get("telemetry_mode") == "NATIVE_SILICON_DIAG_FILE":
+                    diag.update(sil_snap)
+            except Exception:
+                sil_snap = None
         ep = float(diag.get("early_presence") if diag.get("early_presence") is not None else 0.82)
         dp = float(diag.get("deep_payload") if diag.get("deep_payload") is not None else 0.80)
         an = evaluate_anomic_decoupling(
@@ -389,6 +418,8 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
         handler._send_json(200, {
             "ok": True,
             "version": __version__,
+            "telemetry_mode": an.get("telemetry_mode"),
+            "silicon_bridge": sil_snap or diag,
             "anomic_firewall": an,
             "four_cell_sheaf": sh4,
             "actuation_plan": act,
@@ -1043,6 +1074,41 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
         pid = str((body or {}).get("profile_id") or (body or {}).get("profile") or "").strip()
         res = save_kv_profile_preference(pid)
         handler._send_json(200 if res.get("ok") else 400, {"version": __version__, **res})
+        return True
+
+    if clean == "/api/agents/iq/heldout/run":
+        from symbioteos.core.heldout_generalization_crucible import run_heldout_crucible_cpu_exec
+        res = run_heldout_crucible_cpu_exec(
+            db_dir=_get_db_hub(engine).db_dir,
+            record=bool((body or {}).get("record", True)),
+        )
+        handler._send_json(200, res)
+        return True
+
+    if clean == "/api/agents/neurophysics/live_ctrl":
+        from symbioteos.core.silicon_neurophysics_bridge import reset_live_ctrl_file, write_live_ctrl_file
+        b = body or {}
+        q4 = getattr(engine, "qwen4", None)
+        ctrl_p = getattr(getattr(q4, "silicon_bridge", None), "ctrl_path", None)
+        if bool(b.get("reset", False)):
+            res = reset_live_ctrl_file(ctrl_path=ctrl_p)
+        else:
+            layers_raw = b.get("qsa_layers")
+            layers = [int(x) for x in layers_raw] if isinstance(layers_raw, (list, tuple)) else None
+            res = write_live_ctrl_file(
+                fp16_k_gain=float(b.get("fp16_k_gain", 1.0)),
+                arch_mu=float(b.get("arch_mu", 0.0)),
+                qsa_layers=layers,
+                ctrl_path=ctrl_p,
+            )
+        if res.get("ok") and hasattr(engine, "_record_dag_hop"):
+            engine._record_dag_hop(
+                "SiliconNeurophysicsBridge_LiveCtrl",
+                str(res.get("directive") or "")[:56],
+                f"l35_warn={res.get('l35_superbus_warning')} | SHA:{res.get('ctrl_sha16', '')}",
+                kind="EPISTEMIC",
+            )
+        handler._send_json(200, {"version": __version__, **res})
         return True
 
     if clean == "/api/agents/neurophysics/anomia":

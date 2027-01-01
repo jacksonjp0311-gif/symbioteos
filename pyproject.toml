@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbioteos"
-version = "115.0.0"
-description = "SymbioteOS v115.0: Organ 124 Autonomous Algorithmic Synthesis Solver, Chunk-#1 Live Silicon Interrupt with 256-Expert Calibration & Multi-Backbone PhaseGlimmer-30B + DFlash-2 Discovery."
+version = "116.0.0"
+description = "SymbioteOS v116.0: Autonomous Scientific Discovery Loop, Zero-Backtrack High-Velocity Synthesis & Multi-Backbone Adaptive Slot-1 Spine."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

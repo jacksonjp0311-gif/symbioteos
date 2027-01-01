@@ -156,6 +156,18 @@ class Organ124AlgorithmicSynthesisSolver:
             "            return chr(65 + i) if i < 26 else f'M{i+1}'\n"
             "        k = split[i][j]\n"
             "        return f'({fmt(i, k)}{fmt(k+1, j)})'\n"
+            "    steps = []\n"
+            "    def trace(i, j):\n"
+            "        if i == j:\n"
+            "            return fmt(i, j)\n"
+            "        k = split[i][j]\n"
+            "        lf = trace(i, k)\n"
+            "        rt = trace(k+1, j)\n"
+            "        step_c = dims[i]*dims[k+1]*dims[j+1]\n"
+            "        steps.append(f'{lf}*{rt}({dims[i]}x{dims[k+1]}x{dims[j+1]}={step_c})')\n"
+            "        return f'({lf}{rt})'\n"
+            "    trace(0, n - 1)\n"
+            "    breakdown = ' + '.join(steps) + f' = {dp[0][n-1]}'\n"
             "    # Independent brute-force cross-check for n <= 7\n"
             "    bf_ok = True\n"
             "    if n <= 7:\n"
@@ -165,7 +177,7 @@ class Organ124AlgorithmicSynthesisSolver:
             "            return min(bf(i, k) + bf(k+1, j) + dims[i]*dims[k+1]*dims[j+1] for k in range(i, j))\n"
             "        bf_val = bf(0, n - 1)\n"
             "        assert bf_val == dp[0][n-1]\n"
-            "    return {'dims': dims, 'min_scalar_ops': dp[0][n-1], 'optimal_parenthesization': fmt(0, n-1), 'brute_force_verified': bf_ok}\n"
+            "    return {'dims': dims, 'n_matrices': n, 'min_scalar_ops': dp[0][n-1], 'optimal_parenthesization': fmt(0, n-1), 'step_breakdown': breakdown, 'brute_force_verified': bf_ok}\n"
             "print(json.dumps([solve_one(c) for c in chains]))\n"
         )
         ex = self.org16.execute_script(script)
@@ -206,7 +218,9 @@ class Organ124AlgorithmicSynthesisSolver:
             "    assert chosen[idx-1][1] <= chosen[idx][0]\n"
             "assert abs(sum(x[2] for x in chosen) - dp[n]) < 1e-9\n"
             "val = int(dp[n]) if abs(dp[n] - round(dp[n])) < 1e-9 else round(dp[n], 6)\n"
-            "print(json.dumps({'max_weight': val, 'chosen_intervals': chosen, 'n_input': n}))\n"
+            "w_terms = [str(int(x[2]) if abs(x[2] - round(x[2])) < 1e-9 else round(x[2], 4)) for x in chosen]\n"
+            "w_breakdown = ' + '.join(w_terms) + f' = {val}' if w_terms else '0'\n"
+            "print(json.dumps({'max_weight': val, 'chosen_intervals': chosen, 'weight_breakdown': w_breakdown, 'n_input': n}))\n"
         )
         ex = self.org16.execute_script(script)
         if not ex.get("ok"):
@@ -253,10 +267,19 @@ class Organ124AlgorithmicSynthesisSolver:
             "    cycle.append(x)\n"
             "    cycle.reverse()\n"
             "    emap = {(u, v): w for u, v, w in edges}\n"
-            "    cw = sum(emap.get((cycle[i], cycle[i+1]), 0.0) for i in range(len(cycle)-1))\n"
+            "    c_steps = []\n"
+            "    cw = 0.0\n"
+            "    for i in range(len(cycle)-1):\n"
+            "        ew = emap.get((cycle[i], cycle[i+1]), 0.0)\n"
+            "        cw += ew\n"
+            "        ew_s = str(int(ew) if abs(ew - round(ew)) < 1e-9 else round(ew, 4))\n"
+            "        c_steps.append(f'{cycle[i]}->{cycle[i+1]}({ew_s})')\n"
             "    cycle_w = int(cw) if abs(cw - round(cw)) < 1e-9 else round(cw, 6)\n"
+            "    cycle_breakdown = ' + '.join(c_steps) + f' = {cycle_w}' if c_steps else ''\n"
+            "else:\n"
+            "    cycle_breakdown = ''\n"
             "clean_d = {str(k): (None if v >= inf else (int(v) if abs(v - round(v)) < 1e-9 else round(v, 6))) for k, v in dist.items()}\n"
-            "print(json.dumps({'src': src, 'has_reachable_negative_cycle': neg_node is not None, 'cycle_nodes': cycle, 'cycle_weight': cycle_w, 'distances': clean_d}))\n"
+            "print(json.dumps({'src': src, 'has_reachable_negative_cycle': neg_node is not None, 'cycle_nodes': cycle, 'cycle_weight': cycle_w, 'cycle_breakdown': cycle_breakdown, 'distances': clean_d}))\n"
         )
         ex = self.org16.execute_script(script)
         if not ex.get("ok"):
@@ -405,7 +428,9 @@ class Organ124AlgorithmicSynthesisSolver:
                         "witness": str(sol["optimal_parenthesization"]),
                     })
                     summary_parts.append(
-                        f"MatrixChain{sol['dims']} = {sol['min_scalar_ops']} ops via {sol['optimal_parenthesization']} (brute_force_verified={sol['brute_force_verified']})"
+                        f"MatrixChain{sol['dims']} ({sol.get('n_matrices', len(sol['dims'])-1)} matrices) = {sol['min_scalar_ops']} ops "
+                        f"via {sol['optimal_parenthesization']} [breakdown: {sol.get('step_breakdown', '')}] "
+                        f"(brute_force_verified={sol['brute_force_verified']})"
                     )
 
         intervals = parse_weighted_intervals_from_text(txt)
@@ -420,7 +445,9 @@ class Organ124AlgorithmicSynthesisSolver:
                     "exact_result": str(sol["max_weight"]),
                     "witness": str(sol["chosen_intervals"])[:96],
                 })
-                summary_parts.append(f"WeightedIntervalDP max_weight={sol['max_weight']} chosen={sol['chosen_intervals']}")
+                summary_parts.append(
+                    f"WeightedIntervalDP max_weight={sol['max_weight']} [{sol.get('weight_breakdown', '')}] chosen={sol['chosen_intervals']}"
+                )
 
         edges = parse_directed_edges_from_text(txt)
         if edges:
@@ -434,9 +461,10 @@ class Organ124AlgorithmicSynthesisSolver:
                     "exact_result": f"neg_cycle={sol['has_reachable_negative_cycle']} weight={sol['cycle_weight']}",
                     "witness": str(sol["cycle_nodes"] or sol["distances"])[:96],
                 })
+                cb_str = f" [cycle_sum: {sol['cycle_breakdown']}]" if sol.get("cycle_breakdown") else ""
                 summary_parts.append(
                     f"BellmanFord(src=0) has_reachable_negative_cycle={sol['has_reachable_negative_cycle']} "
-                    f"cycle={sol['cycle_nodes']} cycle_weight={sol['cycle_weight']} distances={sol['distances']}"
+                    f"cycle={sol['cycle_nodes']} cycle_weight={sol['cycle_weight']}{cb_str} distances={sol['distances']}"
                 )
 
         pts = parse_2d_points_from_text(txt)

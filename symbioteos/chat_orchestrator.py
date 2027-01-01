@@ -91,23 +91,12 @@ class ChatOrchestratorMixin:
     """Mixin implementing the full multi-hop SSE turn orchestrator (`stream_chat`)."""
 
     def _stream_recursive_agent_turn(
-        self,
-        *,
-        goal: str,
-        history: list[dict[str, str]],
-        plan_first: bool = False,
-        approved_run_id: str = "",
-        session_id: str = "default",
-        response_density: str = "balanced",
+        self, *, goal: str, history: list[dict[str, str]], plan_first: bool = False,
+        approved_run_id: str = "", session_id: str = "default", response_density: str = "balanced", discover_mode: bool = False,
     ):
         yield from stream_recursive_agent_turn(
-            self,
-            goal=goal,
-            history=history,
-            plan_first=plan_first,
-            approved_run_id=approved_run_id,
-            session_id=session_id,
-            response_density=response_density,
+            self, goal=goal, history=history, plan_first=plan_first, approved_run_id=approved_run_id,
+            session_id=session_id, response_density=response_density, discover_mode=discover_mode,
         )
 
     def stream_chat(
@@ -133,16 +122,13 @@ class ChatOrchestratorMixin:
             resp_density = "balanced"
         # v81.0 Zero-Freeze Instant Ack: notify portal UI in < 5ms before tri-species preflight sensing starts
         yield ("sense_start", {"ts_ms": int(time.time() * 1000)})
-        # v98.0 In-Chat Deep Recursive Multi-Agent Gate (Google ADK/A2A + LATS Backtracking)
+        # v98.0+v116.0 In-Chat Deep Recursive Multi-Agent & /discover Gate
         rec_cmd = detect_recursive_command(user_message, thinking_mode=thinking_mode)
         if approved_run_id or rec_cmd["triggered"]:
             yield from self._stream_recursive_agent_turn(
-                goal=rec_cmd["goal"],
-                history=history,
-                plan_first=bool(plan_first or rec_cmd["plan_first"]),
-                approved_run_id=approved_run_id,
-                session_id=session_id,
-                response_density=resp_density,
+                goal=rec_cmd["goal"], history=history, plan_first=bool(plan_first or rec_cmd["plan_first"]),
+                approved_run_id=approved_run_id, session_id=session_id, response_density=resp_density,
+                discover_mode=bool(rec_cmd.get("discover_mode", False)),
             )
             return
         self.pegasus_tools.reset_turn_budget()

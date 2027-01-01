@@ -62,15 +62,60 @@ def stream_recursive_agent_turn(
     approved_run_id: str = "",
     session_id: str = "default",
     response_density: str = "balanced",
+    discover_mode: bool = False,
 ):
     """
-    v98.0+v107.0+v114.0 In-Chat Deep Recursive Multi-Agent Streaming Pipeline:
+    v98.0+v107.0+v116.0 In-Chat Deep Recursive Multi-Agent & /discover Streaming Pipeline:
     D0 PlannerAgent -> [Optional A2A Human Approval Gate] -> D1 Parallel VerifierAgent
     (with Frozen-Organ Peer Bypass, Organ 103 Z3 reflexes & D2 counterfactual backtracking)
     -> Shared-Prefix Slot-0 Qwen4 Streaming Synthesis (Density-Dialed: concise/balanced/exhaustive)
     -> HostileCriticAgent Maker-Checker Gate -> Sealed Walkthrough & Public Trace.
     """
     t0 = time.perf_counter()
+    if discover_mode:
+        from symbioteos.core.autonomous_discovery_loop import AutonomousDiscoveryLoop, format_discovery_markdown
+        from symbioteos.recursive_agent_routes import _get_db_hub, _get_organ78
+        yield ("agent_focus", {
+            "trace_id": "discover",
+            "focus": "Running 4-stage Autonomous Discovery Loop (Organ 123 SQL -> Organ 16 Kill-Tests)...",
+            "agent": "AutonomousDiscoveryLoop",
+            "depth": 1,
+            "buffering": False,
+        })
+        dl = getattr(engine, "_autonomous_discovery_loop", None)
+        if dl is None:
+            dl = AutonomousDiscoveryLoop(db_dir=_get_db_hub(engine).db_dir, organ78=_get_organ78(engine))
+            setattr(engine, "_autonomous_discovery_loop", dl)
+        disc_res = dl.run_discovery_mission(
+            topic=str(goal or ""),
+            qwen4_client=getattr(engine, "qwen4", None),
+            max_queries=2,
+            record_notebook=True,
+        )
+        yield ("organ_result", {"hop": 0, "organ": "Organ_AutonomousDiscoveryLoop", "result": disc_res})
+        for _vis in compile_visuals_from_receipts([disc_res], max_visuals=2):
+            yield ("adaptive_visual", _vis)
+        md_report = format_discovery_markdown(disc_res)
+        yield ("token", {"text": md_report})
+        if hasattr(engine, "_record_dag_hop"):
+            engine._record_dag_hop(
+                "Organ_AutonomousDiscoveryLoop",
+                str(disc_res.get("topic") or "")[:56],
+                f"surv={disc_res.get('survived_count')} fals={disc_res.get('falsified_count')} | SHA:{disc_res.get('proof_sha16', '')}",
+                kind="EPISTEMIC",
+            )
+        yield ("done", {
+            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            "tok_s": 0.0,
+            "discovery_run": {
+                "discovery_id": disc_res.get("discovery_id", ""),
+                "proof_sha16": disc_res.get("proof_sha16", ""),
+                "survived_count": int(disc_res.get("survived_count", 0)),
+                "falsified_count": int(disc_res.get("falsified_count", 0)),
+            },
+            "turn_history": engine.turn_history[-40:],
+        })
+        return
     resp_density = str(response_density or "balanced").strip().lower()
     if resp_density not in ("concise", "balanced", "exhaustive"):
         resp_density = "balanced"
@@ -172,10 +217,16 @@ def stream_recursive_agent_turn(
             for r in all_recs[:14]
         ) or "(No external organ receipts; answer from first principles and clearly mark epistemic boundaries.)"
         try:
-            from symbioteos.orchestrator_prompt import build_prompt_formula_trap_note as _rec_trap_fn
+            from symbioteos.orchestrator_prompt import (
+                build_prompt_citation_trap_note as _rec_cite_fn,
+                build_prompt_formula_trap_note as _rec_trap_fn,
+            )
             _rec_trap = _rec_trap_fn(g_txt)
             if _rec_trap:
                 rec_lines = rec_lines + "\n- " + _rec_trap
+            _rec_cite = _rec_cite_fn(g_txt)
+            if _rec_cite:
+                rec_lines = rec_lines + "\n- " + _rec_cite
         except Exception:
             pass
         is_surgical_patch = False
@@ -185,7 +236,8 @@ def stream_recursive_agent_turn(
                 "Reference the sealed proof-carrying visual cards directly instead of duplicating raw tables or verbose prose; finish every requested section cleanly in ~450-850 words."
                 if resp_density == "concise"
                 else (
-                    "Be thorough yet crisp (balanced executive depth <=3200 tokens) so every requested section and final Verdict Table completes cleanly without truncation; "
+                    "Be thorough yet crisp (target ~1,800-2,400 tokens, strictly <=3600 tokens) so every requested section and final Verdict Table completes cleanly on Pass 1 with ZERO truncation and ZERO self-argument; "
+                    "quote verified Organ 124 step-by-step arithmetic breakdowns and Organ 113/114/123 receipts directly instead of re-deriving them by hand or second-guessing them; "
                     "when Organ 123 or physics visual cards already display raw 20-row tables, summarize top verified rows crisply rather than re-typing every row verbatim."
                     if resp_density == "balanced"
                     else "Deliver exhaustive deep monograph synthesis covering every proof derivation, quantitative trade-off, and final Verdict Table cleanly."
@@ -196,8 +248,9 @@ def stream_recursive_agent_turn(
                 f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
                 "Synthesize a clear, rigorous, well-structured answer grounded strictly in the verified receipts above. "
                 f"{density_note} "
-                "Quote exact Organ 124 parenthesization and algorithmic witness strings verbatim without inventing extra matrices. "
-                "Never invert a vendor claim's direction, never invent SHA prefixes, never use em/en dashes; "
+                "Quote exact Organ 124 parenthesization, step-by-step arithmetic breakdowns, and witness strings verbatim without inventing extra matrices or re-calculating by hand. "
+                "For any repaired stability index involving efficiency, place efficiency strictly in the numerator (never in the denominator). "
+                "Never invert a vendor claim's direction, never invent SHA prefixes, never confirm unverified prompt citations, never use em/en dashes; "
                 "use clean LaTeX ($...$ inline, $$...$$ display) for multi-term equations and fenced mermaid/chart/svg/html/csv blocks when visuals clarify."
             )
         else:

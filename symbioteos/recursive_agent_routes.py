@@ -428,6 +428,16 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
         })
         return True
 
+    if clean == "/api/agents/discover/notebook":
+        from symbioteos.core.autonomous_discovery_loop import AutonomousDiscoveryLoop
+        dl = getattr(engine, "_autonomous_discovery_loop", None)
+        if dl is None:
+            dl = AutonomousDiscoveryLoop(db_dir=_get_db_hub(engine).db_dir, organ78=_get_organ78(engine))
+            setattr(engine, "_autonomous_discovery_loop", dl)
+        lim = int((qs.get("limit") or ["30"])[0])
+        handler._send_json(200, {"version": __version__, **dl.notebook.list_entries(limit=lim)})
+        return True
+
     if clean == "/api/agents/abduction/status":
         handler._send_json(200, {"ok": True, "version": __version__, "abduction": _get_abduction_engine(engine).status_snapshot(), "gpu_vram_mb": 0.0})
         return True
@@ -1109,6 +1119,46 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
                 kind="EPISTEMIC",
             )
         handler._send_json(200, {"version": __version__, **res})
+        return True
+
+    if clean == "/api/agents/discover/run":
+        from symbioteos.core.autonomous_discovery_loop import AutonomousDiscoveryLoop
+        b = body or {}
+        dl = getattr(engine, "_autonomous_discovery_loop", None)
+        if dl is None:
+            dl = AutonomousDiscoveryLoop(db_dir=_get_db_hub(engine).db_dir, organ78=_get_organ78(engine))
+            setattr(engine, "_autonomous_discovery_loop", dl)
+        use_llm = bool(b.get("use_llm", True))
+        q4_arg = getattr(engine, "qwen4", None) if use_llm else None
+        res = dl.run_discovery_mission(
+            topic=str(b.get("topic") or b.get("goal") or b.get("query") or ""),
+            qwen4_client=q4_arg,
+            max_queries=int(b.get("max_queries") or 2),
+            record_notebook=bool(b.get("record", True)),
+        )
+        if res.get("ok") and hasattr(engine, "_record_dag_hop"):
+            engine._record_dag_hop(
+                "Organ_AutonomousDiscoveryLoop",
+                str(res.get("topic") or "")[:56],
+                f"surv={res.get('survived_count')} fals={res.get('falsified_count')} | SHA:{res.get('proof_sha16', '')}",
+                kind="EPISTEMIC",
+            )
+        handler._send_json(200 if res.get("ok") else 422, {"version": __version__, **res})
+        return True
+
+    if clean == "/api/agents/discover/promote":
+        from symbioteos.core.autonomous_discovery_loop import AutonomousDiscoveryLoop
+        b = body or {}
+        dl = getattr(engine, "_autonomous_discovery_loop", None)
+        if dl is None:
+            dl = AutonomousDiscoveryLoop(db_dir=_get_db_hub(engine).db_dir, organ78=_get_organ78(engine))
+            setattr(engine, "_autonomous_discovery_loop", dl)
+        res = dl.promote_discovery(
+            str(b.get("discovery_id") or "").strip(),
+            rag_engine=getattr(engine, "organ65_rag", None) or getattr(engine, "rag_engine", None),
+            knowledge_compiler=_get_knowledge_compiler(engine),
+        )
+        handler._send_json(200 if res.get("ok") else 422, {"version": __version__, **res})
         return True
 
     if clean == "/api/agents/neurophysics/anomia":

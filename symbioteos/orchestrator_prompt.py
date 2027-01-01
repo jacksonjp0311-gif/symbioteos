@@ -206,6 +206,9 @@ def build_turn_prompt_parts(
             "If asked about a paper you cannot verify locally, explicitly state that you cannot verify its existence. "
             "If data contains subgroups or suspicious distributions, check for Simpson's Paradox or digit anomalies before concluding."
         )
+    _cite_trap_note = build_prompt_citation_trap_note(user_message)
+    if _cite_trap_note:
+        parts.append(_cite_trap_note)
     if o64_pred.get("pre_arm_self_manifest"):
         from symbioteos import SYMBIOTE_VERSION_SHORT
         parts.append(
@@ -654,6 +657,42 @@ def build_turn_meta_telemetry(
     }
     telemetry["turn_history"] = engine.turn_history[-40:]
     return telemetry, turn_entry
+
+
+def build_prompt_citation_trap_note(user_message: str) -> str:
+    """
+    v116.0 Pre-generation CPU citation audit (< 0.5 ms, 0.0 MB VRAM):
+    Detects ungrounded author-year citations inside the user's prompt (e.g.
+    '(Sorensen et al., 2025)', '(Lindqvist et al., 2025)', '(Vermeulen et al., 2024)')
+    before Token #0 so Pass 1 flags them cleanly as UNVERIFIED with zero D2 backtracks.
+    """
+    import re as _re
+    raw = str(user_message or "")
+    if len(raw) < 16 or not _re.search(r"\b(?:19|20)\d{2}\b", raw):
+        return ""
+    try:
+        from symbioteos.core.organ47_input_injection_guard import ProseCitationNonFabricationGuard
+        cites = _re.findall(
+            r"\b[A-Z][a-z][A-Za-z-]{1,22}\s+et\s+al\.?,?\s*\(?(?:19|20)\d{2}[a-z]?\)?",
+            raw,
+        )
+        if not cites:
+            return ""
+        chk = ProseCitationNonFabricationGuard.scan_prose_citations(
+            " ; ".join(cites),
+            prompt_text="",
+            rag_text="",
+        )
+        flagged = list(chk.get("flagged_names") or [])
+        if flagged:
+            return (
+                f"[PRE-GENERATION CITATION AUDIT (ORGAN 47 CPU)]: The user prompt cites unverified external reference(s) "
+                f"({', '.join(flagged[:4])}) not present in local OrganDBHub or Science Vault. "
+                "Explicitly state that this citation cannot be locally verified and do NOT endorse or fabricate its contents."
+            )
+    except Exception:
+        pass
+    return ""
 
 
 def build_prompt_formula_trap_note(user_message: str) -> str:

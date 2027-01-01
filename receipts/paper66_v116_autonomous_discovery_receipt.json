@@ -1,0 +1,41 @@
+{
+  "checks": {
+    "check1_autonomous_discovery_loop_and_notebook": true,
+    "check2_zero_backtrack_breakdowns_and_citation_audit": true,
+    "check3_adaptive_slot1_guard_and_ho13_hygiene": true,
+    "check4_heldout_crucible15_cpu_15_of_15": true,
+    "check5_symbiote_iq20_and_iq24_zero_regression": true,
+    "check6_v116_version_pack35_and_hard_budgets": true
+  },
+  "elapsed_ms": 7014.8,
+  "gpu_vram_mb": 0.0,
+  "metrics": {
+    "chat_orchestrator_lines": 2535,
+    "discovery_falsified": 1,
+    "discovery_proof_sha16": "a5a4212f0b86bef8",
+    "discovery_rows_mined": 4,
+    "discovery_sql_ok": 2,
+    "discovery_survived": 1,
+    "glimmer_slot1_mode": "ADAPTIVE_NON_QWEN4",
+    "heldout15_score": 100.0,
+    "heldout15_sha16": "6dd2f3eb0e7a4e0e",
+    "index_lines": 988,
+    "organ124_polar_matrix_chain": "MatrixChain[12, 4, 25, 8, 16] (4 matrices) = 2080 ops via (A((BC)D)) [breakdown: B*C(4x25x8=800) + (BC)*D(4x8x16=512) + A*((BC)D)(12x4x16=768) = 2080] (brute_force_verified=True)",
+    "qwen4_slot1_mode": "LOCKED_QWEN4_2048D",
+    "science_vault_packs": 35,
+    "server_lines": 788,
+    "static_prompt_est_tokens": 514.8,
+    "symbiote_iq20_score": 100.0,
+    "symbiote_iq20_sha16": "458b253d9e06159a",
+    "symbiote_iq24_score": 100.0
+  },
+  "ok": true,
+  "paper": "Paper LXVI (SymbioteOS v116.0)",
+  "passed": 6,
+  "receipt_sha16": "7b20cd86330ebeff",
+  "receipt_sha256": "7b20cd86330ebeff898fb3f2aadd9aed1e5a8bc973f49c173b6184e922cbb602",
+  "schema": "symbioteos.paper66_v116_autonomous_discovery_receipt.v1",
+  "timestamp_utc": "2027-01-01T17:15:41Z",
+  "total": 6,
+  "version": "116.0.0"
+}

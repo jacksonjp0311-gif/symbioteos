@@ -430,6 +430,15 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "3. Multi-Backbone PhaseGlimmer-30B + DFlash-2 Discovery & Charge-Negation Polarity Guard: Auto-discovers local Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf + dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf with automatic PHASEATTN_DIAG_GATE=1 PhaseGate sparsity and spec_n_max=8 when phase_glimmer_30b is selected, plus CHARGE_NEGATION_TYPO protection catching 'q = 0' slips on Paul trap charged-species requirements."
         ),
     },
+    {
+        "path": "science_vault://35_v116_autonomous_scientific_discovery_loop_and_zero_backtrack",
+        "text": (
+            "Authoritative Reference: SymbioteOS v116.0 Autonomous Scientific Discovery Loop, Zero-Backtrack High-Velocity Synthesis & Multi-Backbone Adaptive Slot-1 Spine (Paper LXVI, 124 Organs, 35 Vault Packs, 0.0 MB Extra GPU VRAM): "
+            "1. Autonomous Open-Ended Scientific Discovery Loop (autonomous_discovery_loop.py, /discover <topic>, GET /api/agents/discover/notebook, POST /api/agents/discover/run, POST /api/agents/discover/promote): Closed 4-stage self-falsifying pipeline that supplies the compact 12-table OrganDBHub schema so Qwen4 authors 1-3 novel read-only SELECT/WITH SQL queries via Organ 123 (with 1-shot SQLite syntax repair on EXEC_FAIL while preserving fail-closed firewall blocks), formulates 2 falsifiable hypotheses (H1, H2) grounded strictly in returned SQL rows, executes custom Organ 16 Python kill-tests with 1-shot repair, scores each through MDL parsimony + NovelEquationAuditor + Organ 47 citation guard, and appends both FALSIFIED_IN_SANDBOX and SURVIVED_FALSIFICATION_SCREEN runs into a hash-chained SHA-256 discovery_notebook.jsonl (with proof-carrying visual card and explicit promotion of surviving hypotheses only). "
+            "2. Zero-Backtrack High-Velocity Synthesis: Organ 124 emits exact step-by-step arithmetic breakdowns directly inside receipts (Matrix-Chain per-multiplication sums, Weighted Interval weight sums, Bellman-Ford cycle edge sums), orchestrator_prompt.py adds build_prompt_citation_trap_note catching ungrounded author-year citations inside user prompts before Token #0 (< 0.5 ms CPU), and Pass 1 quotes verified breakdowns directly without manual recalculation drift or D2 critic backtracks. "
+            "3. Multi-Backbone Adaptive Slot-1 Embedding Guard & HO13 Hygiene: adapt_slot1_embedding_vector in qwen4_client.py strictly locks Qwen4 at 2048-d (LOCKED_QWEN4_2048D) while deterministically L2-preserving-folding non-Qwen4 backbones (PhaseGlimmer-30B, Gemma 4) into 2048-d (ADAPTIVE_NON_QWEN4) with zero shape-mismatch crashes; HeldOutCrucible-15 live probe normalizes whitespace around '=' so 'q=0' matches 'q = 0' cleanly."
+        ),
+    },
 )
 
 
@@ -473,6 +482,8 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("phaseattn_diag_file", 4.0), ("phaseattn_live_ctrl", 4.0), ("response_density", 3.5), ("live_ctrl", 3.5),
         ("organ 124", 4.0), ("organ124", 4.0), ("matrix chain", 3.5), ("weighted interval", 3.5),
         ("bellman-ford", 3.5), ("convex hull", 3.5), ("router_surprise_z", 3.5), ("token1_abort", 3.5),
+        ("autonomous discovery", 4.0), ("/discover", 4.0), ("discovery_notebook", 4.0), ("kill-test", 3.5),
+        ("slot1_geometry_mode", 3.5), ("zero-backtrack", 3.5), ("adapt_slot1", 3.5),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

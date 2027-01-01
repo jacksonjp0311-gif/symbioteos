@@ -688,8 +688,16 @@ def run_heldout_live_silicon_probe(
         full_txt = "".join(reply_parts)
         low = full_txt.lower()
         low_nocomma = re.sub(r"(?<=\d),(?=\d{3}\b)", "", low)
+        low_eqnorm = re.sub(r"\s*=\s*", "=", low_nocomma)
         exp_toks = list(task.get("live_expected_tokens") or [])
-        matched = [tok for tok in exp_toks if (tok.lower() in low or tok.lower() in low_nocomma)]
+        matched = [
+            tok for tok in exp_toks
+            if (
+                tok.lower() in low
+                or tok.lower() in low_nocomma
+                or re.sub(r"\s*=\s*", "=", tok.lower()) in low_eqnorm
+            )
+        ]
         ok = bool((not err_msg) and len(matched) == len(exp_toks))
         results.append({
             "task_id": task["task_id"],

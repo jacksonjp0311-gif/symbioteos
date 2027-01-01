@@ -142,6 +142,72 @@ def infer_model_family(profile: str, model_path: str | Path = "") -> str:
     return "qwen4"
 
 
+def adapt_slot1_embedding_vector(
+    emb: Any,
+    *,
+    model_family: str = "qwen4",
+    target_dim: int = 2048,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """
+    SymbioteOS v116.0 Adaptive Multi-Backbone Slot-1 Embedding Guard (`0.0 MB` VRAM):
+      - Strictly locks Qwen4 (`model_family == 'qwen4'`) at its native 2048-d internal
+        hidden vector for Law 26, Law 29, and Cellular Sheaf energy (`LOCKED_QWEN4_2048D`).
+      - For non-Qwen4 backbones (`glimmer`, `gemma4`) whose native hidden dim `d != 2048`,
+        deterministically projects/folds into `2048-d` with L2-norm preservation so downstream
+        Law 26 / Sheaf tensors never suffer a shape-mismatch crash (`ADAPTIVE_NON_QWEN4`).
+    """
+    raw = np.asarray(emb, dtype=np.float32).reshape(-1)
+    raw_dim = int(raw.shape[0])
+    tdim = int(target_dim)
+    fam = str(model_family or "qwen4").strip().lower()
+
+    if fam == "qwen4":
+        if raw_dim >= tdim:
+            out = raw[:tdim].copy()
+        else:
+            out = np.zeros(tdim, dtype=np.float32)
+            out[:raw_dim] = raw
+        return out, {
+            "slot1_geometry_mode": "LOCKED_QWEN4_2048D",
+            "model_family": fam,
+            "raw_dim": raw_dim,
+            "effective_dim": tdim,
+            "projected": False,
+        }
+
+    if raw_dim == tdim:
+        return raw.copy(), {
+            "slot1_geometry_mode": "NATIVE_MATCH_2048D",
+            "model_family": fam,
+            "raw_dim": raw_dim,
+            "effective_dim": tdim,
+            "projected": False,
+        }
+
+    # Deterministic signed-block fold/expand preserving L2 energy for non-Qwen4 backbones
+    raw_norm = float(np.linalg.norm(raw))
+    out = np.zeros(tdim, dtype=np.float32)
+    if raw_dim > 0:
+        idx = np.arange(raw_dim, dtype=np.int64)
+        signs = np.where(((idx * 2654435761) >> 31) & 1, -1.0, 1.0).astype(np.float32)
+        if raw_dim > tdim:
+            np.add.at(out, idx % tdim, raw * signs)
+        else:
+            t_idx = np.arange(tdim, dtype=np.int64)
+            t_signs = np.where(((t_idx * 2654435761) >> 31) & 1, -1.0, 1.0).astype(np.float32)
+            out = raw[t_idx % raw_dim] * t_signs
+        out_norm = float(np.linalg.norm(out))
+        if raw_norm > 1e-12 and out_norm > 1e-12:
+            out = out * np.float32(raw_norm / out_norm)
+    return out.astype(np.float32), {
+        "slot1_geometry_mode": "ADAPTIVE_NON_QWEN4",
+        "model_family": fam,
+        "raw_dim": raw_dim,
+        "effective_dim": tdim,
+        "projected": True,
+    }
+
+
 def resolve_kv_cache_types_pair(env: dict[str, str] | None = None) -> tuple[str, str, bool]:
     """
     Resolve asymmetric Key/Value KV cache types (PhaseAttn Engine v6.0-v9.0 Vulkan bridge).
@@ -537,6 +603,8 @@ class Qwen4ExclusiveGPURuntime:
         self.spec_p_split: float = 0.0
         self.draft_model_name: str = QWEN4_DFLASH2_GGUF.name if self.dflash2_active and QWEN4_DFLASH2_GGUF is not None else ""
         self.model_label: str = QWEN4_HOST_LABEL
+        self.slot1_geometry_mode: str = "LOCKED_QWEN4_2048D"
+        self.slot1_raw_dim: int = 2048
         self.last_keepalive_ts: float = 0.0
         self.keepalive_slot0_evictions: int = 0
         self.last_stream_timings: dict[str, Any] = {}
@@ -877,7 +945,10 @@ class Qwen4ExclusiveGPURuntime:
             emb = data[0]["embedding"]
             if isinstance(emb[0], list):
                 emb = emb[0]
-            arr = np.asarray(emb[:2048], dtype=np.float32)
+            fam = infer_model_family(getattr(self, "model_profile", ""), getattr(self, "model_gguf_name", ""))
+            arr, gmeta = adapt_slot1_embedding_vector(emb, model_family=fam, target_dim=2048)
+            self.slot1_geometry_mode = str(gmeta["slot1_geometry_mode"])
+            self.slot1_raw_dim = int(gmeta["raw_dim"])
             if len(cache) >= 32:
                 cache.pop(next(iter(cache)), None)
             cache[clean_text] = arr.copy()
@@ -904,7 +975,11 @@ class Qwen4ExclusiveGPURuntime:
             emb = data[0]["embedding"]
             if isinstance(emb[0], list):
                 emb = emb[0]
-            return np.asarray(emb[:2048], dtype=np.float32)
+            fam = infer_model_family(getattr(self, "model_profile", ""), getattr(self, "model_gguf_name", ""))
+            arr, gmeta = adapt_slot1_embedding_vector(emb, model_family=fam, target_dim=2048)
+            self.slot1_geometry_mode = str(gmeta["slot1_geometry_mode"])
+            self.slot1_raw_dim = int(gmeta["raw_dim"])
+            return arr
         except Exception:
             return None
         finally:
@@ -1274,6 +1349,8 @@ class Qwen4ExclusiveGPURuntime:
             "model_label": str(getattr(self, "model_label", QWEN4_HOST_LABEL)),
             "model_profile": profile,
             "model_family": infer_model_family(profile, getattr(self, "model_gguf_name", "")),
+            "slot1_geometry_mode": str(getattr(self, "slot1_geometry_mode", "LOCKED_QWEN4_2048D")),
+            "slot1_raw_dim": int(getattr(self, "slot1_raw_dim", 2048)),
             "kv_k": kv_k,
             "kv_v": kv_v,
             "phaseattn_kv_active": pa_active,

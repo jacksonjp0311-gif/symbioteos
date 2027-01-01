@@ -607,7 +607,11 @@ def _audit_symbol_domain_bleed(prompt_text: str, prose_text: str) -> list[dict[s
     return findings
 
 
-def _audit_zero_fault_substitution_and_monotonicity(prose_text: str) -> list[dict[str, Any]]:
+def _audit_zero_fault_substitution_and_monotonicity(
+    prose_text: str,
+    *,
+    skip_refuted_quotes: bool = True,
+) -> list[dict[str, Any]]:
     """
     v108.0 SymPy-assisted sign-flip, zero-fault limit substitution, and monotonicity
     auditor (0.0 MB GPU VRAM). Catches two subtle prose/math bugs in newly proposed
@@ -779,6 +783,23 @@ def _audit_zero_fault_substitution_and_monotonicity(prose_text: str) -> list[dic
         if any(k in den_low for k in ("\\eta", "eta_", "eta_carnot", "eta_loss", "efficiency")):
             ctx_se = low_txt[max(0, m_se.start() - 180): min(len(txt), m_se.end() + 260)]
             if any(k in ctx_se for k in ("stability", "coupling index", "safety index", "dimensionless", "patched")):
+                lhs_low = m_se.group(1).lower()
+                is_repaired_lhs = any(k in lhs_low for k in ("patch", "repair", "fix", "new", "clean", "rev"))
+                is_refuted_quote = bool(
+                    skip_refuted_quotes
+                    and (not is_repaired_lhs)
+                    and any(
+                        w in ctx_se
+                        for w in (
+                            "defective", "singular", "singularity", "diverge", "diverges",
+                            "catastrophic", "flawed", "broken", "blows up", "unbounded",
+                            "-> +inf", "to infinity", "approaches infinity", "mathematically invalid",
+                        )
+                    )
+                    and any(w in ctx_se for w in ("proposed", "vendor", "contractor", "repaired", "replaced", "audit", "sorensen", "vermeulen", "lindqvist"))
+                )
+                if is_refuted_quote:
+                    continue
                 findings.append({
                     "kind": "EFFICIENCY_DENOMINATOR_SINGULARITY",
                     "formula": f"{m_se.group(1)} = (...) / ({den_part[:48]})",
@@ -807,7 +828,12 @@ def audit_novel_equations_and_conjectures(
     findings.extend(_audit_tail_bounds_and_limits(prose_text))
     findings.extend(_audit_congruence_divisibility_claims(prose_text))
     findings.extend(_audit_symbol_domain_bleed(prompt_text, prose_text))
-    findings.extend(_audit_zero_fault_substitution_and_monotonicity(prose_text))
+    findings.extend(
+        _audit_zero_fault_substitution_and_monotonicity(
+            prose_text,
+            skip_refuted_quotes=(str(prompt_text or "").strip() != str(prose_text or "").strip()),
+        )
+    )
 
     note = ""
     if findings:

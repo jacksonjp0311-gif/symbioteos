@@ -101,12 +101,18 @@ def detect_recursive_command(user_message: str, *, thinking_mode: str = "auto") 
     low = raw.lower()
     mode_l = str(thinking_mode or "auto").strip().lower()
     plan_first = False
+    discover_mode = False
     clean_goal = raw
     triggered = mode_l in ("recursive", "agent", "agents", "plan")
     auto_escalated = False
     trigger_reason = "explicit_mode" if triggered else "single_pass"
 
-    if low.startswith("/plan "):
+    if low.startswith("/discover ") or low == "/discover":
+        triggered = True
+        discover_mode = True
+        clean_goal = raw[9:].strip() or "Mine non-cuprate, non-iron superconductor outliers across materials_thermo_nist"
+        trigger_reason = "slash_discover"
+    elif low.startswith("/plan "):
         triggered = True
         plan_first = True
         clean_goal = raw[6:].strip()
@@ -160,10 +166,11 @@ def detect_recursive_command(user_message: str, *, thinking_mode: str = "auto") 
     return {
         "triggered": bool(triggered and clean_goal),
         "plan_first": bool(plan_first),
+        "discover_mode": bool(discover_mode),
         "auto_escalated": bool(auto_escalated),
         "trigger_reason": trigger_reason,
         "goal": clean_goal or raw,
-        "mode": "recursive" if triggered else mode_l,
+        "mode": "discover" if discover_mode else ("recursive" if triggered else mode_l),
     }
 
 

@@ -320,6 +320,24 @@ def compile_visual_from_receipt(receipt: dict[str, Any] | None) -> dict[str, Any
                 "csv": "\n".join(csv_lines),
             }, src_organ=org, src_sha=sha)
 
+    # 10. Autonomous Discovery Loop: Proof-Carrying Self-Falsification Summary Table (v116.0)
+    if org == "Organ_AutonomousDiscoveryLoop":
+        rows = receipt.get("rows")
+        cols = receipt.get("columns")
+        if isinstance(rows, list) and rows and isinstance(cols, list) and cols:
+            csv_lines = [",".join(str(c) for c in cols[:6])]
+            for row in rows[:12]:
+                if isinstance(row, dict):
+                    vals = [str(row.get(c, "")).replace(",", ";").replace("\n", " ")[:64] for c in cols[:6]]
+                    csv_lines.append(",".join(vals))
+            surv = int(receipt.get("survived_count", 0))
+            fals = int(receipt.get("falsified_count", 0))
+            return _seal_visual({
+                "kind": "table",
+                "title": f"Autonomous Discovery Loop ({surv} Survived / {fals} Falsified) [LOCAL_DB_SCREEN]",
+                "csv": "\n".join(csv_lines),
+            }, src_organ=org, src_sha=sha)
+
     return None
 
 

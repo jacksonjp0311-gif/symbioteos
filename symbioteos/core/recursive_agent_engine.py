@@ -863,10 +863,22 @@ class Organ118RecursiveAgentOrchestrator:
                 acc_m = re.search(r"\b([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\b", goal)
                 seq_m = re.search(r"\[\s*(-?\d+(?:\s*,\s*-?\d+){3,10})\s*\]", goal)
                 mat_kw = next((m for m in ("YBCO", "MgB2", "NbTi", "Nb3Sn", "Ti-6Al-4V", "Inconel", "H3S", "CO2") if m.lower() in g_low), "")
-                bioelec_q = goal[:140] if any(k in g_low for k in ("iuphar", "ion channel", "herg", "kcnh2", "kcnj2", "glra1", "ivermectin", "gja1", "cx43", "gap junction", "v_mem", "bioelectric")) else ""
-                neuro_q = goal[:140] if any(k in g_low for k in ("connectome", "elegans", "flywire", "modeldb", "allen brain", "allen cell", "ring attractor")) else ""
-                cyb_q = goal[:140] if any(k in g_low for k in ("ieee 14", "ieee 30", "ieee 57", "ieee 118", "matpower", "dysts", "netzschleuder", "coolprop")) else ""
-                iso_q = goal[:100] if any(k in g_low for k in ("ame2020", "refractiveindex", "refractive index", "15n4", "linbo3")) else ""
+                bioelec_q = ""
+                if any(k in g_low for k in ("iuphar", "ion channel", "herg", "kcnh2", "kcnj2", "glra1", "ivermectin", "gja1", "cx43", "gap junction", "v_mem", "bioelectric")):
+                    _be_t = re.findall(r"\b(?:GLRA1|GJA1|KCNH2|KCNJ2|SCN5A|ATP1A1|CACNA1C|HCN1|Ivermectin|Cx43|hERG|Kir2\.1)\b", goal, re.I)
+                    bioelec_q = " ".join(dict.fromkeys(_be_t)) if _be_t else goal[:140]
+                neuro_q = ""
+                if any(k in g_low for k in ("connectome", "elegans", "flywire", "modeldb", "allen brain", "allen cell", "ring attractor")):
+                    _m_cid = re.search(r"\b(CONN_[A-Z0-9_]+|MODELDB_\d+|ALLEN_CELL_\d+|SILICON_[A-Z0-9_]+)\b", goal)
+                    neuro_q = _m_cid.group(1) if _m_cid else ("CONN_CELEGANS_FULL_OPENWORM" if ("elegans" in g_low or "openworm" in g_low) else goal[:140])
+                cyb_q = ""
+                if any(k in g_low for k in ("ieee 14", "ieee 30", "ieee 57", "ieee 118", "matpower", "dysts", "netzschleuder", "coolprop")):
+                    _cy_t = re.findall(r"\b(?:IEEE[\s_-]*(?:14|30|57|118|300)|MATPOWER_[A-Z0-9_]+|Lorenz|Rossler|FitzHugh|nitrogen|LN2|oxygen|methane|CO2|sCO2|helium|water)\b", goal, re.I)
+                    cyb_q = " ".join(dict.fromkeys(_cy_t)) if _cy_t else goal[:140]
+                iso_q = ""
+                if any(k in g_low for k in ("ame2020", "refractiveindex", "refractive index", "15n4", "15n", "linbo3")):
+                    _m_io = re.search(r"\b(15N|14N|13C|12C|16O|18O|235U|238U|SiO2|LiNbO3|BK7|Diamond)\b", goal, re.I)
+                    iso_q = _m_io.group(1) if _m_io else goal[:100]
                 if acc_m or seq_m or mat_kw or bioelec_q or neuro_q or cyb_q or iso_q:
                     seq_terms = [int(x.strip()) for x in seq_m.group(1).split(",")] if seq_m else None
                     db_enrichment = self.db_hub.cross_join_entity(
@@ -891,7 +903,7 @@ class Organ118RecursiveAgentOrchestrator:
                         if "bio_to_chem" in joins:
                             bc = joins["bio_to_chem"]
                             pa = (bc.get("protein_anchors") or [{}])[0]
-                            ligs = [f"{l.get('name')}({l.get('ligand_id')})" for l in (bc.get("linked_ligands") or [])[:6]]
+                            ligs = [f"{l.get('name')}({l.get('ligand_id')})" for l in (bc.get("linked_ligands") or [])[:4]]
                             ba_str = ", ".join(
                                 f"{b.get('ligand_name')} {b.get('assay_type')}={b.get('affinity_nm')}nM (p={b.get('p_affinity')})"
                                 for b in (bc.get("experimental_bioactivity") or [])[:3]
@@ -899,15 +911,16 @@ class Organ118RecursiveAgentOrchestrator:
                             r_det = bc.get("cross_target_repurposing_details") or []
                             if r_det:
                                 repurp_str = ", ".join(
-                                    f"{d.get('accession')}({d.get('gene_symbol')}: {d.get('protein_name')})"
+                                    f"{d.get('accession')}({d.get('gene_symbol')})"
                                     if d.get("gene_symbol")
                                     else str(d.get("accession") or "")
-                                    for d in r_det
+                                    for d in r_det[:5]
                                 )
                             else:
-                                repurp_str = ", ".join(bc.get("cross_target_repurposing_accessions") or [])
+                                repurp_str = ", ".join((bc.get("cross_target_repurposing_accessions") or [])[:5])
+                            _pdbs4 = ",".join((pa.get("pdb_ids") or [])[:4])
                             parts_txt.append(
-                                f"Bio->Chem: {pa.get('accession','')} {pa.get('gene_symbol','')} ({pa.get('protein_name','')}; PDB={','.join(pa.get('pdb_ids') or [])}; active_site={pa.get('active_site_residues','')}) | "
+                                f"Bio->Chem: {pa.get('accession','')} {pa.get('gene_symbol','')} ({str(pa.get('protein_name',''))[:64]}; PDB={_pdbs4}; active_site={str(pa.get('active_site_residues',''))[:96]}) | "
                                 f"RDKit_ligands=[{', '.join(ligs)}] | exp_bioactivity=[{ba_str}] | cross_target_repurposing=[{repurp_str}]"
                             )
                         if "materials_thermo" in joins:
@@ -922,10 +935,12 @@ class Organ118RecursiveAgentOrchestrator:
                             bm = joins["bioelectric_morphogenesis"]
                             ghk = bm.get("ghk_v_mem_simulation") or {}
                             chs = [f"{c.get('gene_symbol')}({c.get('ion_selectivity')})" for c in (bm.get("channels") or [])[:3]]
+                            herg_arm = bool(bm.get("cardiac_herg_safety_reference", {}).get("qt_prolongation_gate_active"))
+                            herg_lbl = "ARMED_HIGH_AFFINITY_BLOCKERS_INDEXED(NOT_CLEARED_FOR_CLINICAL_SAFETY)" if herg_arm else "NO_BLOCKER_INDEXED(REQUIRES_PATCH_CLAMP)"
                             parts_txt.append(
                                 f"BioelectricJoin: channels=[{', '.join(chs)}] GHK({ghk.get('perturbation','')}) "
                                 f"V_base={ghk.get('v_mem_baseline_mv')}mV->V_mod={ghk.get('v_mem_modulated_mv')}mV "
-                                f"(dV={ghk.get('delta_v_mem_mv')}mV {ghk.get('direction','')}) hERG_gate={bm.get('cardiac_herg_safety_reference',{}).get('qt_prolongation_gate_active')}"
+                                f"(dV={ghk.get('delta_v_mem_mv')}mV {ghk.get('direction','')}) hERG_QT_WARNING_GATE={herg_lbl}"
                             )
                         if "connectome_spectral_isomorphism" in joins:
                             cs = joins["connectome_spectral_isomorphism"]
@@ -962,8 +977,8 @@ class Organ118RecursiveAgentOrchestrator:
                             "ok": True,
                             "organ": "OrganDBHub_LocalScienceIndex",
                             "verifier_status": "EXACT_VERIFIED",
-                            "exact_value": compact_summary[:320],
-                            "summary": f"OrganDBHub local zero-VRAM cross-join ({db_enrichment.get('elapsed_ms', 0)} ms, [LOCAL_DB_SCREEN]): {compact_summary}",
+                            "exact_value": compact_summary[:1600],
+                            "summary": f"OrganDBHub local zero-VRAM cross-join ({db_enrichment.get('elapsed_ms', 0)} ms, [LOCAL_DB_SCREEN]): {compact_summary[:1800]}",
                             "proof_sha256": db_sha,
                             "proof_sha16": db_sha[:16],
                             "gpu_vram_mb": 0.0,
@@ -1083,7 +1098,7 @@ class Organ118RecursiveAgentOrchestrator:
                     {
                         "organ": r.get("organ"),
                         "verifier_status": r.get("verifier_status"),
-                        "exact_value": str(r.get("exact_value") or "")[:900],
+                        "exact_value": str(r.get("exact_value") or "")[:1800],
                         "proof_sha16": r.get("proof_sha16") or str(r.get("formal_proof_sha256") or "")[:16],
                     }
                     for r in receipts

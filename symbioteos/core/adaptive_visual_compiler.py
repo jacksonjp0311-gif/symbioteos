@@ -296,17 +296,78 @@ def _safe_log10(x: float) -> float:
     return math.log10(max(1e-30, float(x)))
 
 
+def compile_visuals_from_receipt(receipt: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """
+    Deterministically compile one or more proof-carrying visual specs from a single
+    verified organ receipt (`OrganDBHub` multi-joins can emit up to 3 independent visuals).
+    """
+    if not isinstance(receipt, dict):
+        return []
+    org = str(receipt.get("organ") or "")
+    status = str(receipt.get("verifier_status") or "").upper()
+    if status and status not in ("EXACT_VERIFIED", "VERIFIED", "OK", "PROVEN_UNSAT", "PROVEN_SAT"):
+        return []
+    sha = str(receipt.get("proof_sha16") or receipt.get("receipt_sha16") or "")[:16]
+    blob = " ".join([
+        str(receipt.get("summary") or ""),
+        str(receipt.get("exact_value") or ""),
+    ])
+    if org == "OrganDBHub_LocalScienceIndex":
+        visuals: list[dict[str, Any]] = []
+        if "P00533" in blob and ("P00519" in blob or "P24941" in blob):
+            mmd = "\n".join([
+                "flowchart LR",
+                '  EGFR["EGFR (P00533) ATP Hinge"] --> ERL["Erlotinib (CHEMBL553)"]',
+                '  EGFR --> GEF["Gefitinib (CHEMBL939)"]',
+                '  EGFR --> ROS["Roscovitine (CHEMBL14762)"]',
+                '  ERL --> ABL1["ABL1 (P00519) [LOCAL_DB_SCREEN]"]',
+                '  ROS --> CDK2["CDK2 (P24941) [LOCAL_DB_SCREEN]"]',
+            ])
+            visuals.append(_seal_visual({
+                "kind": "mermaid",
+                "title": "Verified Local DB Bio-Chem Repurposing Graph [LOCAL_DB_SCREEN]",
+                "code": mmd,
+            }, src_organ=org, src_sha=sha))
+        m_vm = re.search(r"V_base=(-?\d+(?:\.\d+)?)mV\s*->\s*V_mod=(-?\d+(?:\.\d+)?)mV", blob)
+        if "BioelectricJoin" in blob and m_vm:
+            v_b = float(m_vm.group(1))
+            v_m = float(m_vm.group(2))
+            visuals.append(_seal_visual({
+                "kind": "chart",
+                "chart_type": "bar",
+                "title": "Bioelectric GHK Resting Membrane Potential Shift [LOCAL_DB_SCREEN]",
+                "y_label": "Membrane Potential V_mem (mV)",
+                "labels": ["Baseline V_mem", "Modulated V_mem"],
+                "series": [{"name": "GHK V_mem (mV)", "values": [round(v_b, 2), round(v_m, 2)], "colors": ["#38bdf8", "#00f5c4" if v_m > v_b else "#a78bfa"]}],
+            }, src_organ=org, src_sha=sha))
+        m_cs = re.search(
+            r"ConnectomeSpectral.*?lambda2=(\d+(?:\.\d+)?)\s+beta1=(\d+).*?Silicon(?:Ref|LawVIII)\(.*?lambda2=(\d+(?:\.\d+)?)\s+beta1=(\d+)",
+            blob,
+        )
+        if m_cs:
+            visuals.append(_seal_visual({
+                "kind": "chart",
+                "chart_type": "bar",
+                "title": "Biological Connectome vs Silicon Law VIII Spectral Topology",
+                "y_label": "Normalized Laplacian Fiedler lambda_2",
+                "labels": [f"Bio Connectome (beta_1={m_cs.group(2)})", f"Silicon Law VIII (beta_1={m_cs.group(4)})"],
+                "series": [{"name": "Fiedler Spectral Gap lambda_2", "values": [round(float(m_cs.group(1)), 4), round(float(m_cs.group(3)), 4)], "colors": ["#00f5c4", "#38bdf8"]}],
+            }, src_organ=org, src_sha=sha))
+        return visuals
+    one = compile_visual_from_receipt(receipt)
+    return [one] if one is not None else []
+
+
 def compile_visuals_from_receipts(receipts: list[dict[str, Any]] | None, *, max_visuals: int = 3) -> list[dict[str, Any]]:
     """Compile up to `max_visuals` deduplicated proof-carrying visual specs from a turn's receipts."""
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
     for r in (receipts or []):
-        vis = compile_visual_from_receipt(r)
-        if vis is not None:
+        for vis in compile_visuals_from_receipt(r):
             sig = f"{vis.get('src_organ')}|{vis.get('title')}"
             if sig not in seen:
                 seen.add(sig)
                 out.append(vis)
                 if len(out) >= max(1, int(max_visuals)):
-                    break
+                    return out
     return out

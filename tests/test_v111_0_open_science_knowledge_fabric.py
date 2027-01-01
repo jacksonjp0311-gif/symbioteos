@@ -159,3 +159,60 @@ def test_v111_visual_compiler_and_science_vault_pack30() -> None:
     assert len(SCIENCE_VAULT_DOCUMENTS) >= 30
     recalled = recall_science_vault_fast("How does OrganDBHub join IUPHAR bioelectric ion channels, C. elegans connectome, and CoolProp?")
     assert "30_v111_open_science_knowledge_fabric" in recalled
+
+
+def test_v111_surgical_fixes_all_6_regressions() -> None:
+    from symbioteos.core.adaptive_visual_compiler import compile_visuals_from_receipts
+    from symbioteos.core.law35_mti_interruption import plan_polymath_hop0_council
+    from symbioteos.core.novel_equation_auditor import audit_novel_equations_and_conjectures
+    from symbioteos.core.organ47_input_injection_guard import ProseCitationNonFabricationGuard
+
+    # Fix #2: Decimal `0.70` followed by LaTeX `$` must NOT backtrack to `0`!
+    aud_ok = audit_novel_equations_and_conjectures(
+        "Check Carnot efficiency between T_h = 1000 K and T_c = 300 K.",
+        "Carnot efficiency: $\\eta_{Carnot} = 1 - 300/1000 = 0.70$ (70%).",
+    )
+    assert not any(f["kind"] == "EQUATION_EVAL_MISMATCH" for f in aud_ok["findings"])
+
+    # Fix #6: Stability index with efficiency in denominator must be flagged!
+    aud_den = audit_novel_equations_and_conjectures(
+        "Propose a dimensionless stability index.",
+        "Dimensionless stability coupling index: S = \\frac{\\eta_{PBFT} \\cdot \\lambda_2}{\\eta_{Carnot} \\cdot (1 + \\sigma_{mem})}",
+    )
+    assert any(f["kind"] == "EFFICIENCY_DENOMINATOR_SINGULARITY" for f in aud_den["findings"])
+
+    # Fix #4A: Multi-domain prompt mentioning Organ 88/111 + PBFT + T_h/T_c MUST plan Organ 113 and Organ 114!
+    council = plan_polymath_hop0_council(
+        "Audit a Bio-Inspired Cryogenic Node (OrganDBHub + Organ 88/111): verify GLRA1 GHK shift, "
+        "compare CONN_CELEGANS_FULL_OPENWORM connectome, audit IEEE 14-Bus, and formally prove via Z3 "
+        "whether a 14-node PBFT validator ring safely tolerates f = 5 Byzantine faults and whether a 76% "
+        "thermally efficient heat engine between T_h = 1000 K and T_c = 300 K is physically possible.",
+        max_organs=6,
+    )
+    planned_organs = {c["organ"] for c in council}
+    assert "Organ113_CryptoPQCSystemsLab" in planned_organs
+    assert "Organ114_StructuralMechThermalLab" in planned_organs
+
+    # Fix #4B: Ungrounded single-surname `Ciupa et al., 2023` must be flagged by Organ 47!
+    cg = ProseCitationNonFabricationGuard.scan_prose_citations(
+        "In-silico hERG prediction has ~30-40% false-negative rate (Ciupa et al., 2023 meta-analysis boundary).",
+        prompt_text="Audit GLRA1 and hERG safety.",
+    )
+    assert cg["flagged"] is True
+    assert "Ciupa" in cg["flagged_names"]
+
+    # Fix #5: Combined OrganDBHub multi-join receipt must compile all 3 independent visuals!
+    multi_vis = compile_visuals_from_receipts([{
+        "organ": "OrganDBHub_LocalScienceIndex",
+        "verifier_status": "EXACT_VERIFIED",
+        "proof_sha16": "5e274d568b180000",
+        "summary": (
+            "BioChem CrossJoin P00533 EGFR: cross_target_repurposing=[P00519(ABL1), P24941(CDK2)] | "
+            "BioelectricJoin channels=[GLRA1(Cl-)] | GHK: V_base=-48.411mV -> V_mod=-33.195mV (dV=15.216mV) | "
+            "ConnectomeSpectral CONN_CELEGANS_FULL_OPENWORM (V=448, E=7379): lambda2=0.02435 beta1=153 gap_edges=78 | "
+            "SiliconRef(LawVIII lambda2=0.54903 beta1=3)"
+        ),
+    }], max_visuals=3)
+    assert len(multi_vis) == 3
+    kinds = [v["kind"] for v in multi_vis]
+    assert kinds == ["mermaid", "chart", "chart"]

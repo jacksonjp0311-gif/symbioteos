@@ -121,7 +121,7 @@ def stream_recursive_agent_turn(
                 all_recs.append(r)
         rec_lines = "\n".join(
             f"- [{r.get('organ')} | {r.get('verifier_status')} | SHA:{str(r.get('proof_sha16') or r.get('formal_proof_sha256') or '')[:16]}]: "
-            f"{str(r.get('summary') or r.get('exact_value') or '')[:1100]}"
+            f"{str(r.get('summary') or r.get('exact_value') or '')[:2200]}"
             for r in all_recs[:14]
         ) or "(No external organ receipts; answer from first principles and clearly mark epistemic boundaries.)"
         if iter_i == 1:

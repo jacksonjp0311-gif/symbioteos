@@ -213,7 +213,10 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
     low = txt.lower()
     if _CASUAL_BLOCK_RE.search(txt):
         return []
-    if re.search(r"\b(?:organ[_\s]*(?:16|17|19|20|30|31|5\d|6\d|7\d|8\d)(?:_[A-Za-z0-9_]+)?|make me a (?:pic|picture|photo|image)|create a (?:pic|picture|photo|image))\b", low):
+    if re.search(r"\b(?:make me a (?:pic|picture|photo|image)|create a (?:pic|picture|photo|image))\b", low):
+        return []
+    # Only suppress multi-organ council for short explicit single-organ commands (not multi-domain research prompts)
+    if len(txt) < 220 and re.search(r"\borgan[_\s]*(?:16|17|19|20|30|31|5\d|6\d|7\d|8\d)(?:_[A-Za-z0-9_]+)?\b", low):
         return []
 
     tier0: list[dict[str, Any]] = []
@@ -284,8 +287,8 @@ def plan_polymath_hop0_council(prompt: str, *, max_organs: int = 4) -> list[dict
         _add(tier0, "Organ113_CryptoPQCSystemsLab", 0, "pure_cpu")
     if (
         sum(1 for k in ("euler-bernoulli", "buckling", "mohr", "von mises", "tresca", "heat exchanger", "lmtd", "carnot", "brayton", "otto", "plane stress", "principal stress", "thermal efficiency", "thermally efficient", "efficient cycle", "second law of thermodynamics") if k in low) >= 2
-        or ("heat engine" in low and ("th" in low or "tc" in low or "carnot" in low))
-        or ("th" in low and "tc" in low and any(k in low for k in ("efficient", "efficiency", "cycle", "thermal", "carnot", "engine")))
+        or ("heat engine" in low and ("th" in low or "tc" in low or "t_h" in low or "t_c" in low or "carnot" in low))
+        or (("th" in low or "t_h" in low) and ("tc" in low or "t_c" in low) and any(k in low for k in ("efficient", "efficiency", "cycle", "thermal", "carnot", "engine")))
     ):
         _add(tier0, "Organ114_StructuralMechThermalLab", 0, "pure_cpu")
     if sum(1 for k in ("black-scholes", "put-call parity", "kelly", "vickrey-clarke-groves", "vcg", "markowitz", "cvar", "implied volatility", "european call", "greeks") if k in low) >= 2:

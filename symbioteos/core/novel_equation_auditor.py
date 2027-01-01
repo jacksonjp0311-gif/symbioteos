@@ -239,7 +239,7 @@ def _audit_inline_numeric_equations(prose_text: str) -> list[dict[str, Any]]:
                 lhs_raw = lhs_raw.rsplit(":", 1)[1].strip()
             # Re-strip stray leading bullet/dash after colon or split
             lhs_raw = re.sub(r"^\s*[-*+]\s+", "", lhs_raw).strip()
-            rhs_raw = parts[i + 1].rstrip(".;, ")
+            rhs_raw = parts[i + 1].rstrip(".;,$\\]}) ")
             # Evaluate RHS as a full numeric expression first (handles chains like "(0.56*1.75-0.44)/1.75 = 0.54 / 1.75 = 0.3086")!
             rhs_expr_clean = re.sub(r"\b(?:ln|log10|log2|log|exp|sqrt|sin|cos|tan|abs|pi)\b", "", rhs_raw, flags=re.I)
             rhs_expr_clean = re.sub(r"\d+(?:\.\d+)?e[+-]?\d+", "1", rhs_expr_clean, flags=re.I)
@@ -248,7 +248,8 @@ def _audit_inline_numeric_equations(prose_text: str) -> list[dict[str, Any]]:
                 claimed_cmp = safe_eval_numeric_expr(rhs_raw)
             if claimed_cmp is None:
                 # Only treat a leading numeric token as a scalar result if NOT followed by an arithmetic operator or `x 10`
-                rhs_m = re.match(r"^(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?:\s*(%))?(?:\s*(?:\(|$|,|;|\.|(?![xX]\s*10)[A-Za-z]))", rhs_raw, re.I)
+                # Use `\.(?!\d)` so a decimal point in `0.70` can NEVER backtrack into a sentence period!
+                rhs_m = re.match(r"^(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?:\s*(%))?(?:\s*(?:\(|\)|$|,|;|\.(?!\d)|(?![xX]\s*10)[A-Za-z]))", rhs_raw, re.I)
                 if not rhs_m:
                     continue
                 tail_after = rhs_raw[rhs_m.end(1):].lstrip()
@@ -766,6 +767,27 @@ def _audit_zero_fault_substitution_and_monotonicity(prose_text: str) -> list[dic
                             f"(numerator below threshold), NOT when `{den_v}` itself is small. State `{num_v} < {den_v}` explicitly."
                         ),
                     })
+
+    # 5. v111.0 Stability-Index Efficiency-in-Denominator Singularity Guard:
+    #    Catches stability indices like `S = (...) / (eta_Carnot * ...)` which diverge to +inf as efficiency -> 0!
+    stab_eta_re = re.compile(
+        r"\b([Ss]|[Ii]|Stability|Index)\s*=\s*(?:\\frac\{(?:[^{}]|\{[^{}]*\})+\}\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})+)\}|[^=\n]{2,80}/\s*\(?([^=\n\)]{2,60})\)?)"
+    )
+    for m_se in stab_eta_re.finditer(txt):
+        den_part = (m_se.group(2) or m_se.group(3) or "").strip()
+        den_low = den_part.lower()
+        if any(k in den_low for k in ("\\eta", "eta_", "eta_carnot", "efficiency")):
+            ctx_se = low_txt[max(0, m_se.start() - 180): min(len(txt), m_se.end() + 260)]
+            if any(k in ctx_se for k in ("stability", "coupling index", "safety index", "dimensionless")):
+                findings.append({
+                    "kind": "EFFICIENCY_DENOMINATOR_SINGULARITY",
+                    "formula": f"{m_se.group(1)} = (...) / ({den_part[:48]})",
+                    "detail": (
+                        f"Denominator singularity in stability index: placing thermal/system efficiency (`{den_part[:48]}`) "
+                        f"in the denominator causes `{m_se.group(1)} -> +infinity` as efficiency approaches 0 (system failure looks infinitely stable). "
+                        f"Place efficiency margins in the numerator or normalize as `(1 - eta_loss)`."
+                    ),
+                })
 
     return findings
 

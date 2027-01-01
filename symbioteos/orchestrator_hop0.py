@@ -104,45 +104,48 @@ def run_hop0_predispatch_and_council(
             if det.get("detour_used"):
                 frozen_detours.append(det)
 
-    if organ_res is None:
-        council_plan = plan_polymath_hop0_council(user_message, max_organs=6)
-        if council_plan and hasattr(engine, "organ105_motifs"):
-            _ro = (
-                engine.organ_registry.readonly_reflex_organs()
-                if hasattr(engine, "organ_registry") and hasattr(engine.organ_registry, "readonly_reflex_organs")
-                else None
+    primary_org_name = str((organ_res or {}).get("organ") or "")
+    council_plan = plan_polymath_hop0_council(user_message, max_organs=6)
+    if council_plan and hasattr(engine, "organ105_motifs"):
+        _ro = (
+            engine.organ_registry.readonly_reflex_organs()
+            if hasattr(engine, "organ_registry") and hasattr(engine.organ_registry, "readonly_reflex_organs")
+            else None
+        )
+        council_plan = promote_crystallized_motif_organs(
+            council_plan,
+            user_message,
+            engine.organ105_motifs,
+            allowed_readonly=_ro,
+            max_organs=6,
+        )
+    if council_plan:
+        for c_item in council_plan:
+            c_org = str(c_item["organ"])
+            if primary_org_name and c_org == primary_org_name:
+                continue
+            c_body = str(c_item["payload"])
+            c_rcpt = execute_with_frozen_organ_bypass(
+                c_org,
+                c_body,
+                dispatch_fn=engine._dispatch_native_organ_call,
+                max_detours=2,
             )
-            council_plan = promote_crystallized_motif_organs(
-                council_plan,
-                user_message,
-                engine.organ105_motifs,
-                allowed_readonly=_ro,
-                max_organs=6,
-            )
-        if council_plan:
-            for c_idx, c_item in enumerate(council_plan):
-                c_org = str(c_item["organ"])
-                c_body = str(c_item["payload"])
-                c_rcpt = execute_with_frozen_organ_bypass(
-                    c_org,
-                    c_body,
-                    dispatch_fn=engine._dispatch_native_organ_call,
-                    max_detours=2,
-                )
-                if isinstance(c_rcpt, dict):
-                    if str(c_rcpt.get("verifier_status", "")).upper() == "ERROR":
-                        c_rcpt["verifier_status"] = "EXEC_FAIL"
-                    c_rcpt.setdefault("organ", c_org)
-                    c_rcpt.setdefault("exact_value", str(c_rcpt.get("error") or ""))
-                    c_rcpt.setdefault("summary", str(c_rcpt.get("error") or c_rcpt.get("exact_value") or f"{c_org} receipt"))
-                    c_rcpt["council_tier"] = int(c_item.get("tier", 0))
-                    det = c_rcpt.get("morphogenetic_detour") or {}
-                    if det.get("detour_used"):
-                        frozen_detours.append(det)
-                if c_idx == 0:
-                    organ_res = c_rcpt
-                elif isinstance(c_rcpt, dict):
-                    hop0_council_extra.append(c_rcpt)
+            if isinstance(c_rcpt, dict):
+                if str(c_rcpt.get("verifier_status", "")).upper() == "ERROR":
+                    c_rcpt["verifier_status"] = "EXEC_FAIL"
+                c_rcpt.setdefault("organ", c_org)
+                c_rcpt.setdefault("exact_value", str(c_rcpt.get("error") or ""))
+                c_rcpt.setdefault("summary", str(c_rcpt.get("error") or c_rcpt.get("exact_value") or f"{c_org} receipt"))
+                c_rcpt["council_tier"] = int(c_item.get("tier", 0))
+                det = c_rcpt.get("morphogenetic_detour") or {}
+                if det.get("detour_used"):
+                    frozen_detours.append(det)
+            if organ_res is None:
+                organ_res = c_rcpt
+                primary_org_name = c_org
+            elif isinstance(c_rcpt, dict):
+                hop0_council_extra.append(c_rcpt)
 
     # v111.0 Auto-Mode Hop-0 OrganDBHub Open Science Knowledge Fabric (< 5 ms SQLite FTS5, 0.0 MB VRAM):
     # Grounding OEIS, UniProt/ClinVar, SuperCon/JARVIS, IUPHAR bioelectricity, connectomes, IEEE grids & AME2020 isotopes!
@@ -192,18 +195,31 @@ def run_hop0_predispatch_and_council(
                     )
                     db_facts.append(f"BioChem CrossJoin {pa.get('accession', m_acc.group(1))} {pa.get('gene_symbol', '')}: ligands=[{ligs}] | bioactivity=[{ba_str}] | cross_target_repurposing=[{r_det}]")
             if any(k in _low_db for k in ("iuphar", "ion channel", "herg", "kcnh2", "kcnj2", "kir2.1", "glra1", "ivermectin", "gja1", "cx43", "gap junction", "v_mem", "bioelectric")):
-                cj_be = hub.cross_join_entity(bioelectric=user_message[:140])
+                _be_toks = _re.findall(r"\b(?:GLRA1|GJA1|KCNH2|KCNJ2|SCN5A|ATP1A1|CACNA1C|HCN1|Ivermectin|Cx43|hERG|Kir2\.1)\b", user_message, _re.I)
+                _be_q = " ".join(dict.fromkeys(_be_toks)) if _be_toks else user_message[:140]
+                cj_be = hub.cross_join_entity(bioelectric=_be_q)
                 bm = (cj_be.get("joins") or {}).get("bioelectric_morphogenesis") or {}
                 ghk = bm.get("ghk_v_mem_simulation") or {}
                 chs = [f"{c.get('gene_symbol')}({c.get('ion_selectivity')})" for c in (bm.get("channels") or [])[:3]]
+                _herg_armed = bool(bm.get("cardiac_herg_safety_reference", {}).get("qt_prolongation_gate_active"))
+                _herg_lbl = "ARMED_HIGH_AFFINITY_BLOCKERS_INDEXED(NOT_CLEARED_FOR_CLINICAL_SAFETY)" if _herg_armed else "NO_BLOCKER_INDEXED(REQUIRES_PATCH_CLAMP)"
                 if ghk:
                     db_facts.append(
                         f"BioelectricJoin channels=[{', '.join(chs)}] | GHK({ghk.get('perturbation')}): "
                         f"V_base={ghk.get('v_mem_baseline_mv')}mV -> V_mod={ghk.get('v_mem_modulated_mv')}mV "
-                        f"(dV={ghk.get('delta_v_mem_mv')}mV {ghk.get('direction')}) | hERG_gate={bm.get('cardiac_herg_safety_reference', {}).get('qt_prolongation_gate_active')}"
+                        f"(dV={ghk.get('delta_v_mem_mv')}mV {ghk.get('direction')}) | hERG_QT_WARNING_GATE={_herg_lbl}"
                     )
             if any(k in _low_db for k in ("connectome", "elegans", "flywire", "modeldb", "allen brain", "allen cell", "ring attractor")):
-                cj_nc = hub.cross_join_entity(neuro_connectome=user_message[:140])
+                _m_conn_id = _re.search(r"\b(CONN_[A-Z0-9_]+|MODELDB_\d+|ALLEN_CELL_\d+|SILICON_[A-Z0-9_]+)\b", user_message)
+                if _m_conn_id:
+                    _nc_q = _m_conn_id.group(1)
+                elif "elegans" in _low_db or "openworm" in _low_db:
+                    _nc_q = "CONN_CELEGANS_FULL_OPENWORM"
+                elif "flywire" in _low_db or "ring attractor" in _low_db:
+                    _nc_q = "CONN_FLYWIRE_CX_RING"
+                else:
+                    _nc_q = user_message[:140]
+                cj_nc = hub.cross_join_entity(neuro_connectome=_nc_q)
                 cs = (cj_nc.get("joins") or {}).get("connectome_spectral_isomorphism") or {}
                 nrecs = cs.get("neuro_records") or []
                 if nrecs:
@@ -217,7 +233,9 @@ def run_hop0_predispatch_and_council(
                         f"| SiliconRef(LawVIII lambda2={sst.get('fiedler_lambda_2_norm', 0)} beta1={sst.get('betti_1_independent_cycles', 0)})"
                     )
             if any(k in _low_db for k in ("ieee 14", "ieee 30", "ieee 57", "ieee 118", "matpower", "dysts", "netzschleuder", "coolprop")):
-                cj_cy = hub.cross_join_entity(cybernetics=user_message[:140])
+                _cy_toks = _re.findall(r"\b(?:IEEE[\s_-]*(?:14|30|57|118|300)|MATPOWER_[A-Z0-9_]+|Lorenz|Rossler|FitzHugh|nitrogen|LN2|oxygen|methane|CO2|sCO2|helium|water)\b", user_message, _re.I)
+                _cy_q = " ".join(dict.fromkeys(_cy_toks)) if _cy_toks else user_message[:140]
+                cj_cy = hub.cross_join_entity(cybernetics=_cy_q)
                 cg = (cj_cy.get("joins") or {}).get("cybernetics_grid_ode") or {}
                 crecs = cg.get("cybernetics_records") or []
                 if crecs:
@@ -227,10 +245,12 @@ def run_hop0_predispatch_and_council(
                     db_facts.append(
                         f"CyberneticsBench {c0.get('bench_id')}: {c0.get('equations_or_topology', '')[:160]} "
                         f"| bridges={ta.get('n_minus_1_radial_bridges', [])} beta1={ta.get('betti_1_independent_cycles', c0.get('invariants', {}).get('beta_1_cycles', 0))}"
-                        + (f" | CoolProp({eos.get('fluid')} Tc={eos.get('t_crit_k')}K Pc={eos.get('p_crit_mpa')}MPa)" if eos else "")
+                        + (f" | CoolProp({eos.get('fluid')} Tc={eos.get('t_crit_k')}K Pc={eos.get('p_crit_mpa')}MPa Tboil={eos.get('t_boil_1atm_k')}K)" if eos else "")
                     )
-            if any(k in _low_db for k in ("ame2020", "refractiveindex", "refractive index", "15n4", "linbo3")):
-                cj_io = hub.cross_join_entity(isotope_optic=user_message[:100])
+            if any(k in _low_db for k in ("ame2020", "refractiveindex", "refractive index", "15n4", "15n", "linbo3")):
+                _m_iso = _re.search(r"\b(15N|14N|13C|12C|16O|18O|235U|238U|SiO2|LiNbO3|BK7|Diamond)\b", user_message, _re.I)
+                _iso_q = _m_iso.group(1) if _m_iso else user_message[:100]
+                cj_io = hub.cross_join_entity(isotope_optic=_iso_q)
                 pio = (cj_io.get("joins") or {}).get("isotope_optics_forensic", {}).get("physics_isotopes_optics") or []
                 if pio:
                     p0 = pio[0]
@@ -243,8 +263,8 @@ def run_hop0_predispatch_and_council(
                 db_rcpt = {
                     "organ": "OrganDBHub_LocalScienceIndex",
                     "verifier_status": "EXACT_VERIFIED",
-                    "exact_value": " ; ".join(db_facts)[:420],
-                    "summary": "OrganDBHub local SQLite verified records [LOCAL_DB_SCREEN]: " + " | ".join(db_facts),
+                    "exact_value": " ; ".join(db_facts)[:1600],
+                    "summary": "OrganDBHub local SQLite verified records [LOCAL_DB_SCREEN]: " + " | ".join(db_facts)[:1800],
                     "council_tier": 0,
                 }
                 if organ_res is None:

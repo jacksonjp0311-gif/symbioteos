@@ -150,6 +150,26 @@ class ChatOrchestratorMixin:
         self.organ55_predictor.observe_actual_user_message(user_message)
         # Organ 59 (v34.0): Check Speculative Cognitive Branch Predictor cache (< 1 ms CPU, 0 MB VRAM)
         branch_hit = self.organ59_branch.lookup(user_message)
+        # v113.0 Concurrent Silicon + Pure-CPU Organ Overlap (0.0 MB extra GPU VRAM):
+        # Launch read-only Hop-0 organs + OrganDBHub + Organ 123 SQL in parallel with _sense_cross_species
+        # so CPU organ/SQLite/Z3 latency hides completely behind the ~150 ms Mamba + Slot-1 GPU pass!
+        import threading as _thr_ov
+        _hop0_holder: dict[str, Any] = {"out": None, "err": None}
+
+        def _run_hop0_bg() -> None:
+            try:
+                _hop0_holder["out"] = run_hop0_predispatch_and_council(
+                    self,
+                    user_message,
+                    prev_assistant_text=prev_assistant_text,
+                    image_b64=image_b64,
+                    image_name=image_name,
+                )
+            except Exception as _he:
+                _hop0_holder["err"] = _he
+
+        _hop0_th = _thr_ov.Thread(target=_run_hop0_bg, daemon=True)
+        _hop0_th.start()
         sense = self._sense_cross_species(user_message, run_npu=True)
         q4_emb = sense.pop("q4_emb", None)
         mamba_emb = sense.pop("mamba_emb", None)
@@ -166,13 +186,17 @@ class ChatOrchestratorMixin:
         )
         palace_memories = self.memory_palace.recall(q4_emb, top_k=3, min_cos=0.28) if q4_emb is not None else []
 
-        organ_res, hop0_council_extra, frozen_detours = run_hop0_predispatch_and_council(
-            self,
-            user_message,
-            prev_assistant_text=prev_assistant_text,
-            image_b64=image_b64,
-            image_name=image_name,
-        )
+        _hop0_th.join(timeout=12.0)
+        if _hop0_holder["out"] is not None:
+            organ_res, hop0_council_extra, frozen_detours = _hop0_holder["out"]
+        else:
+            organ_res, hop0_council_extra, frozen_detours = run_hop0_predispatch_and_council(
+                self,
+                user_message,
+                prev_assistant_text=prev_assistant_text,
+                image_b64=image_b64,
+                image_name=image_name,
+            )
         slot = organ_res["organ"] if organ_res else "GeneralChat"
         vstatus = organ_res["verifier_status"] if organ_res else "NONE"
         raw_m = float(sense["qwen55b"]["raw_cos_margin"])

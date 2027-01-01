@@ -120,8 +120,8 @@ class PersistenceCalibrationMixin:
                     self.hop_counter += 1
                     hop_id = f"hop_{self.hop_counter}"
                     prev = [f"hop_{self.hop_counter - 1}"] if self.hop_counter > 1 else []
-                    self.dag.record_hop(hop_id, rec["organ"], prev, rec["query"][:72], rec["result"][:96])
-                    root = self.dag.summary()["root_hash"]
+                    node_rec = self.dag.record_hop(hop_id, rec["organ"], prev, rec["query"][:72], rec["result"][:96])
+                    root = node_rec.node_hash
                     self.dag_log.append({
                         "hop": self.hop_counter,
                         "organ": rec["organ"],

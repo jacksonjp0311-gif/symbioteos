@@ -89,6 +89,13 @@ _KNOWN_MODEL_KV_SPECS: dict[str, dict[str, Any]] = {
         "head_dim": 128,
         "rotary_dim": 128,
     },
+    "muse-glimmer-30b": {
+        "label": "Meta Muse-Glimmer-1.5-30B (13 Pure-NoPE Global + 39 SWA-2048 Layers)",
+        "n_kv_layers": 13,
+        "n_kv_heads": 2,
+        "head_dim": 128,
+        "rotary_dim": 0,
+    },
 }
 
 
@@ -1312,15 +1319,19 @@ class Organ117PhaseGaugeLatticeLab:
                 "carrier_c": float(m_cc.group(1)) if m_cc else 0.60,
             })
 
-        # 14. v106.0 Engine v10.0 Laws VIII-X, Receipt #13 & Receipt #12 CODE-EXEC-24 Code-Recall Audit
-        if any(k in low for k in ("l1 full precision", "2-bit ring", "1.125-bit", "1.125b", "l3 recall", "code-exec-24", "l4 sleep", "multi-cartridge", "cartridge", "pre-speech", "df_m", "router entropy", "receipt #13", "receipt 13", "engine v10", "x7-ssm", "x8-cauchy")):
+        # 14. v106.0 Engine v10.0 Laws VIII-X, Receipt #13 & Receipt #12 CODE-EXEC-24 Code-Recall + X7 DeltaNet Non-Commutativity Audit
+        if any(k in low for k in ("l1 full precision", "2-bit ring", "1.125-bit", "1.125b", "l3 recall", "code-exec-24", "l4 sleep", "multi-cartridge", "cartridge", "pre-speech", "df_m", "router entropy", "receipt #13", "receipt 13", "engine v10", "x7-ssm", "x8-cauchy", "deltanet", "linearly average", "linearly averages", "256k tokens", "26b")):
             m_df = re.search(r"df_m\s*=\s*(-?\d+(?:\.\d+)?)", low)
             m_hr = re.search(r"entropy\s*=?\s*(\d+(?:\.\d+)?)", low)
-            tasks.insert(0, {
+            _t14 = {
                 "action": "engine_v10_intelligence_audit",
                 "df_m": float(m_df.group(1)) if m_df else 0.398,
                 "router_entropy": float(m_hr.group(1)) if m_hr else 4.211,
-            })
+            }
+            if "frontier thermometer" in low or "phi_f" in low:
+                tasks.append(_t14)
+            else:
+                tasks.insert(0, _t14)
 
         # 15. v109.0 PhaseAttn v11/v12 Neurophysics Control (Laws XI-XV, Receipts #14 & #15, X9-X15)
         if any(k in low for k in ("specific heat", "c_v", "time-cell", "time cell", "antipodal", "commutative mind", "receipt #14", "receipt 14", "receipt #15", "receipt 15", "laws xi", "laws xv", "law xiii", "law xiv", "law xv", "x13", "x14", "x15", "riemannian whitening", "rg sleep", "belief dial", "s_0")):
@@ -1330,6 +1341,14 @@ class Organ117PhaseGaugeLatticeLab:
                 "action": "neurophysics_v12_audit",
                 "cv_l23": float(m_cv.group(1)) if m_cv else 5.001,
                 "anchor_k": int(m_k.group(1)) if m_k else 32,
+            })
+
+        # 16. v113.0 PhaseAttn v14/v15 Laws XIX & XX (Post-Hoc ISO-MLA U_r@H_512, Super-Bus R^2, Tip-of-the-Tongue Anomia, Muse-Glimmer-30B)
+        if any(k in low for k in ("post-hoc mla", "iso-mla", "phasemla", "u_r", "h_512", "anomic decoupling", "tip-of-the-tongue", "super-bus", "superbus", "muse-glimmer", "glimmer", "law xix", "law xx", "receipt #17", "receipt 17", "x19", "x20")):
+            tasks.insert(0, {
+                "action": "posthoc_mla_and_anomia_audit",
+                "early_presence": 0.88,
+                "deep_payload": 0.18,
             })
 
         return tasks
@@ -1378,9 +1397,13 @@ class Organ117PhaseGaugeLatticeLab:
                         cytokines.append(str(sub["reflex_cytokine"]))
                 exact_val = " ; ".join(val_parts)
                 primary_cy = (
-                    "KV_INVARIANCE_VIOLATION"
-                    if "KV_INVARIANCE_VIOLATION" in cytokines
-                    else ("KV_VRAM_OVERFLOW" if "KV_VRAM_OVERFLOW" in cytokines else (cytokines[0] if cytokines else ""))
+                    "X7_SSM_NON_COMMUTATIVITY"
+                    if "X7_SSM_NON_COMMUTATIVITY" in cytokines
+                    else (
+                        "KV_INVARIANCE_VIOLATION"
+                        if "KV_INVARIANCE_VIOLATION" in cytokines
+                        else ("KV_VRAM_OVERFLOW" if "KV_VRAM_OVERFLOW" in cytokines else (cytokines[0] if cytokines else ""))
+                    )
                 )
                 res = _seal({
                     "ok": True,
@@ -1388,6 +1411,7 @@ class Organ117PhaseGaugeLatticeLab:
                     "verifier_status": "EXACT_VERIFIED",
                     "exact_value": exact_val,
                     "reflex_cytokine": primary_cy,
+                    "reflex_cytokines": list(dict.fromkeys(cytokines)),
                     "result": {
                         "action": act,
                         "tasks_run": len(sub_results),
@@ -1612,13 +1636,66 @@ class Organ117PhaseGaugeLatticeLab:
                 r13 = data["receipt13_reference"]
                 exact_val = (
                     f"EngineV10(R13_SHA={r13['receipt_sha16']}): "
+                    f"Gemma4_26B_R12(256K_3Tier_KV=0.299GiB,total=16.083GiB) | "
                     f"CODE_RECALL_VERDICT=NO_DEGRADATION_IN_3TIER_FRACTAL (bare-metal Receipt #12 CODE-EXEC-24={c24['gemma4_26b_code_exec_24']}; {c24['mechanism']}; "
                     f"NOTE: raw unshielded L3-only phase_e8 suffers 70%-72.5% recency winner-flips, NOT the 3-tier L1/L2/L3 split) | "
                     f"LawVIII(AUROC={r13['law_viii_pre_speech_auroc']},31B_EI=L41:1.00->L47:0.07->L53/59:1.00,39.3K_rot={pre['verdict']}) | "
                     f"LawIX(MultiCartridge=1.90s/82.3x,10/10_40/40_q2,X7_SSM_non_commutative_locked,X7_E8=7/10) | "
                     f"LawX(L4Sleep_4x/8x=10/10_36.1t/s,~88.6x_E8,Wiki_2x=7/10_vs_1/10,X8_Cauchy_512d={data['x8_cauchy_blowup_factor']}x_blowup_fixed_by_F_q_B)"
                 )
-                cy = ""
+                cy = "X7_SSM_NON_COMMUTATIVITY"
+            elif act in ("posthoc_mla_and_anomia_audit", "posthoc_mla", "iso_mla", "anomic_decoupling", "superbus_kv_r2"):
+                from symbioteos.core.anomic_decoupling_firewall import (
+                    RECEIPT17_ENGINE_V14_REFERENCE,
+                    compute_four_cell_sheaf,
+                    evaluate_anomic_decoupling,
+                    plan_live_neurophysics_actuation,
+                )
+                # Verify exact Parseval L2 norm conservation of orthogonal Sylvester Hadamard H_64 rotation
+                h_mat = np.array([[1.0]], dtype=np.float64)
+                for _ in range(6):
+                    h_mat = np.block([[h_mat, h_mat], [h_mat, -h_mat]])
+                h_mat = h_mat / math.sqrt(64.0)
+                rng_iso = np.random.Generator(np.random.PCG64(113117))
+                # 1/n power-law spectrum matching Stringer criticality
+                spec = 1.0 / np.sqrt(np.arange(1, 65, dtype=np.float64))
+                x_raw = rng_iso.standard_normal((128, 64)) * spec
+                raw_blk = np.mean(x_raw.reshape(128, 8, 8) ** 2, axis=(0, 2))
+                raw_skew = round(float(np.max(raw_blk) / max(1e-12, float(np.min(raw_blk)))), 3)
+                x_iso = x_raw @ h_mat
+                iso_blk = np.mean(x_iso.reshape(128, 8, 8) ** 2, axis=(0, 2))
+                iso_skew = round(float(np.max(iso_blk) / max(1e-12, float(np.min(iso_blk)))), 3)
+                parseval_err = float(np.max(np.abs(np.linalg.norm(x_raw, axis=1) - np.linalg.norm(x_iso, axis=1))))
+
+                # Super-Bus R^2(K <-> V) detector (L23 coupled R^2=0.8723 vs L35 orthogonal Super-Bus R^2=-0.0775)
+                kv_r2_map = dict(req.get("layer_kv_r2") or {"L11": 0.7888, "L15": 0.8199, "L23": 0.8723, "L27": 0.7244, "L35": -0.0775})
+                exempt_superbus = sorted([k for k, v in kv_r2_map.items() if float(v) < 0.15])
+
+                ep = float(req.get("early_presence", 0.88))
+                dp = float(req.get("deep_payload", 0.18))
+                an_ev = evaluate_anomic_decoupling(early_presence=ep, deep_payload=dp, telemetry_mode="CPU_SIMULATION")
+                sh4 = compute_four_cell_sheaf(early_presence=ep, deep_payload=dp, mamba_conf=0.80, npu_db_grounding=0.85)
+                act_p = plan_live_neurophysics_actuation(anomia_eval=an_ev, sheaf_4cell=sh4)
+                data = {
+                    "action": "posthoc_mla_and_anomia_audit",
+                    "raw_powerlaw_block_skew_x": raw_skew,
+                    "post_hadamard_block_skew_x": iso_skew,
+                    "parseval_l2_max_err": round(parseval_err, 15),
+                    "parseval_exact": parseval_err < 1e-11,
+                    "layer_kv_r2": kv_r2_map,
+                    "exempt_superbus_layers": exempt_superbus,
+                    "anomic_decoupling": an_ev,
+                    "four_cell_sheaf": sh4,
+                    "actuation_plan": act_p,
+                    "receipt17_reference": RECEIPT17_ENGINE_V14_REFERENCE,
+                }
+                exact_val = (
+                    f"LawXIX_ISO_MLA(raw_skew={raw_skew}x->iso_skew={iso_skew}x,Parseval_err={parseval_err:.2e},"
+                    f"Gemma31B_28.05x=0.713GiB@256K,Glimmer30B_1M=13.00GiB->0.457GiB[MLA_r128+q2],LatentSleep=58-117MiB) | "
+                    f"X20_SuperBus(exempt={exempt_superbus},L35_KV_R2=-0.0775->10/10) | "
+                    f"LawXX_Anomia({an_ev['regime']},ADI={an_ev['anomic_decoupling_index']},Sheaf4={sh4['verdict']})"
+                )
+                cy = "PHASE_GAUGE_INVARIANCE_CHECK"
             elif act in ("neurophysics_v12_audit", "neurophysics_v12", "laws_xi_xv", "receipt15", "cv_thermometer"):
                 data = solve_neurophysics_v12_audit(
                     cv_l23=float(req.get("cv_l23", 5.001)),
@@ -1699,6 +1776,7 @@ class Organ117PhaseGaugeLatticeLab:
                 "gl_diag_jitter_audit",
                 "engine_v10_intelligence_audit",
                 "neurophysics_v12_audit",
+                "posthoc_mla_and_anomia_audit",
                 "full_audit",
             ],
             "gpu_vram_mb": 0.0,

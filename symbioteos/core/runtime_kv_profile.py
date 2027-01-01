@@ -31,13 +31,23 @@ KV_PROFILE_SCHEMA = "symbioteos.runtime_kv_profile.v1"
 KV_PROFILES: dict[str, dict[str, Any]] = {
     "deep_phase_131k": {
         "profile_id": "deep_phase_131k",
-        "label": "Deep PhaseQwen4 (131K Context, phase_q2/phase_e8)",
+        "label": "Deep PhaseQwen4 (131K Context, phase_q2/phase_e8, -ub 1024)",
         "model_profile": "phase_qwen4",
         "kv_k": "phase_q2",
         "kv_v": "phase_e8",
         "ctx_size": 131072,
-        "expected_tok_s": "33 - 45 tok/s",
+        "expected_tok_s": "35 - 50 tok/s",
         "notes": "Best for deep 32K - 1M research sessions, .phasepkt cartridges, and multi-organ audits.",
+    },
+    "fast_hybrid_64k": {
+        "profile_id": "fast_hybrid_64k",
+        "label": "Fast Hybrid PhaseQwen4 (64K Context, phase_q2/phase_e8, -ub 1024)",
+        "model_profile": "fast_hybrid_64k",
+        "kv_k": "phase_q2",
+        "kv_v": "phase_e8",
+        "ctx_size": 65536,
+        "expected_tok_s": "38 - 54 tok/s",
+        "notes": "Balanced 64K research window with 2x un-clamped prefill batch and lighter checkpoint flushes.",
     },
     "turbo_fp16_32k": {
         "profile_id": "turbo_fp16_32k",
@@ -46,8 +56,18 @@ KV_PROFILES: dict[str, dict[str, Any]] = {
         "kv_k": "f16",
         "kv_v": "f16",
         "ctx_size": 32768,
-        "expected_tok_s": "42 - 55+ tok/s",
+        "expected_tok_s": "44 - 58+ tok/s",
         "notes": "Eliminates short-context lattice dequant overhead when 32K context is plenty.",
+    },
+    "phase_glimmer_30b": {
+        "profile_id": "phase_glimmer_30b",
+        "label": "PhaseGlimmer-30B Ready (1M Pure-NoPE Unified [K|V] MLA + DFlash-2)",
+        "model_profile": "phase_glimmer_30b",
+        "kv_k": "phase_q2",
+        "kv_v": "phase_q2",
+        "ctx_size": 131072,
+        "expected_tok_s": "20 - 30 tok/s (45 - 70 tok/s w/ DFlash-2 Lattice-Tree)",
+        "notes": "Meta Muse-Glimmer-1.5-30B profile (13 pure-NoPE global layers, 0.457 GiB @ 1M MLA+q2; falls back to Qwen4 if GGUF not local).",
     },
 }
 

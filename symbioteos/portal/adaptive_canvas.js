@@ -509,14 +509,23 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}">${body}</svg>`;
   }
 
+  function _unescapeMermaidEntities(raw) {
+    return String(raw || '')
+      .replace(/&gt;/g, '>')
+      .replace(/&lt;/g, '<')
+      .replace(/&amp;/g, '&')
+      .trim();
+  }
+
   async function renderMermaidInto(hostEl, code) {
     hostEl.className = 'sym-mermaid-host';
     initMermaidOnce();
+    const cleanCode = _unescapeMermaidEntities(code);
     if (window.mermaid && typeof window.mermaid.render === 'function') {
       try {
         MERMAID_SEQ += 1;
         const mid = 'symMmd_' + MERMAID_SEQ + '_' + Math.floor(Math.random() * 9999);
-        const res = await window.mermaid.render(mid, String(code || '').trim());
+        const res = await window.mermaid.render(mid, cleanCode);
         const svgStr = typeof res === 'string' ? res : (res && res.svg ? res.svg : '');
         const clean = sanitizeSvgString(svgStr, { convertForeignText: true });
         if (clean) {
@@ -527,7 +536,7 @@
         }
       } catch (_) {}
     }
-    hostEl.innerHTML = buildFallbackFlowchartSvg(code);
+    hostEl.innerHTML = buildFallbackFlowchartSvg(cleanCode);
   }
 
   /* ---------- Pillar 2C: Declarative Interactive SVG Chart Engine ---------- */

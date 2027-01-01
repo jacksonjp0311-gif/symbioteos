@@ -109,8 +109,11 @@ def resolve_effective_model_profile(env: dict[str, str] | None = None) -> str:
         if env is None and not any(k in src for k in ("SYMBIOTE_KV_TYPE", "SYMBIOTE_KV_K", "SYMBIOTE_KV_V")):
             try:
                 from symbioteos.core.runtime_kv_profile import load_kv_profile_preference
-                if load_kv_profile_preference() == "turbo_fp16_32k":
+                saved_pref = load_kv_profile_preference()
+                if saved_pref == "turbo_fp16_32k":
                     return "stock"
+                if saved_pref in ("fast_hybrid_64k", "phase_glimmer_30b") and PHASE_QWEN4_ENGINE_V6_READY:
+                    return saved_pref
             except Exception:
                 pass
         return "phase_qwen4" if PHASE_QWEN4_ENGINE_V6_READY else "stock"
@@ -120,14 +123,18 @@ def resolve_effective_model_profile(env: dict[str, str] | None = None) -> str:
         return "phase_qwen4_extreme"
     if raw in ("phase_gemma4_26b_a4b", "gemma4_26b_a4b"):
         return "phase_gemma4_26b_a4b"
-    if raw in ("stock", "phase_qwen4", "phase_qwen4_extreme", "low_vram_ssd"):
+    if raw in ("phase_glimmer_30b", "glimmer_30b", "muse_glimmer_30b"):
+        return "phase_glimmer_30b"
+    if raw in ("stock", "phase_qwen4", "phase_qwen4_extreme", "low_vram_ssd", "fast_hybrid_64k"):
         return raw
     return "stock"
 
 
 def infer_model_family(profile: str, model_path: str | Path = "") -> str:
-    """Return canonical architecture family ('gemma4' vs 'qwen4') for crystal compatibility locking."""
+    """Return canonical architecture family ('gemma4', 'glimmer', or 'qwen4') for crystal compatibility locking."""
     low = f"{profile} {Path(str(model_path)).name}".lower()
+    if "glimmer" in low:
+        return "glimmer"
     if "gemma4" in low or "gemma-4" in low:
         return "gemma4"
     return "qwen4"
@@ -146,11 +153,11 @@ def resolve_kv_cache_types_pair(env: dict[str, str] | None = None) -> tuple[str,
     profile = resolve_effective_model_profile(env)
     explicit_kv = any(k in src for k in ("SYMBIOTE_KV_K", "SYMBIOTE_KV_V", "SYMBIOTE_KV_TYPE"))
     if not explicit_kv:
-        if profile in ("phase_qwen4", "low_vram_ssd"):
+        if profile in ("phase_qwen4", "low_vram_ssd", "fast_hybrid_64k"):
             return "phase_q2", "phase_e8", True
         if profile == "phase_qwen4_extreme":
             return "phase_e8", "phase_e8", True
-        if profile == "phase_gemma4_26b_a4b":
+        if profile in ("phase_gemma4_26b_a4b", "phase_glimmer_30b"):
             return "phase_q2", "phase_q2", True
     base = resolve_kv_cache_type(src)
     k_raw = str(src.get("SYMBIOTE_KV_K", base)).strip().lower()
@@ -305,13 +312,22 @@ def build_llama_server_cmd(
     turbo_k4 = str(src.get("SYMBIOTE_TURBO_K4", "0")).strip() == "1"
     kv_k, kv_v, phaseattn_kv_active = resolve_kv_cache_types_pair(env)
     kv_type = kv_k if kv_k == kv_v else f"{kv_k}/{kv_v}"
-    ctx_max = 262144 if model_profile == "phase_gemma4_26b_a4b" else (1048576 if phaseattn_kv_active else 65536)
-    default_ctx = "131072" if (phaseattn_kv_active and model_profile in ("phase_qwen4", "phase_qwen4_extreme", "phase_gemma4_26b_a4b")) else "32768"
+    ctx_max = 262144 if model_profile == "phase_gemma4_26b_a4b" else (1048576 if (phaseattn_kv_active or model_profile == "phase_glimmer_30b") else 65536)
+    default_ctx = (
+        "65536" if model_profile == "fast_hybrid_64k"
+        else ("131072" if (phaseattn_kv_active and model_profile in ("phase_qwen4", "phase_qwen4_extreme", "phase_gemma4_26b_a4b", "phase_glimmer_30b")) else "32768")
+    )
     ctx_size = max(8192, min(ctx_max, int(src.get("SYMBIOTE_CTX_SIZE", default_ctx))))
-    ubatch_size = max(128, min(2048, int(src.get("SYMBIOTE_UBATCH", "512"))))
+    # v113.0 Velocity Fix: -ub 1024 on PhaseAttn/Glimmer profiles lifts the silent 4x n_batch clamp under --embeddings
+    # while keeping stock MIT profile at -ub 512 for backward compatibility.
+    default_ub = "1024" if (phaseattn_kv_active or model_profile in ("phase_qwen4", "phase_qwen4_extreme", "fast_hybrid_64k", "phase_glimmer_30b")) else "512"
+    ubatch_size = max(128, min(2048, int(src.get("SYMBIOTE_UBATCH", default_ub))))
     llama_threads = max(4, min(16, int(src.get("SYMBIOTE_LLAMA_THREADS", "8"))))
-    cache_reuse = max(0, min(4096, int(src.get("SYMBIOTE_CACHE_REUSE", "256"))))
-    indexer_topk = 0 if model_profile == "phase_gemma4_26b_a4b" else max(0, min(2048, int(src.get("SYMBIOTE_INDEXER_TOPK", "256"))))
+    # Omit unsupported --cache-reuse on hybrid SSM/PhaseAttn contexts (llama-server disables it anyway)
+    default_cache_reuse = "0" if (phaseattn_kv_active or model_profile in ("phase_qwen4", "phase_qwen4_extreme", "fast_hybrid_64k")) else "256"
+    cache_reuse = max(0, min(4096, int(src.get("SYMBIOTE_CACHE_REUSE", default_cache_reuse))))
+    indexer_topk = 0 if model_profile in ("phase_gemma4_26b_a4b", "phase_glimmer_30b") else max(0, min(2048, int(src.get("SYMBIOTE_INDEXER_TOPK", "256"))))
+    ctx_checkpoints = max(0, min(16, int(src.get("SYMBIOTE_CTX_CHECKPOINTS", "4"))))
     load_mode = "mmap" if low_vram_ssd else resolve_llama_load_mode(src)
     cache_dir = slot_cache_dir if slot_cache_dir is not None else default_slot_cache_dir()
     eff_srv = str(src.get("SYMBIOTE_LLAMA_BIN", "")).strip() or str(srv_exe)
@@ -349,7 +365,7 @@ def build_llama_server_cmd(
         "-t", str(llama_threads),
         "-tb", str(llama_threads),
         "--flash-attn", "on",
-        "--ctx-checkpoints", "16",
+        "--ctx-checkpoints", str(ctx_checkpoints),
         "--threads-http", "4",
         "--embeddings",
         "--pooling", "last",
@@ -370,9 +386,11 @@ def build_llama_server_cmd(
 
     resolved_draft = Path(draft_gguf) if draft_gguf is not None else _discover_dflash2_draft_gguf(src)
     spec_env = str(src.get("SYMBIOTE_SPEC_TYPE", "auto")).strip().lower()
-    spec_n_max = max(1, min(8, int(src.get("SYMBIOTE_SPEC_N_MAX", "3"))))
+    default_spec_n_max = "4" if model_profile == "phase_glimmer_30b" else "3"
+    spec_n_max = max(1, min(12, int(src.get("SYMBIOTE_SPEC_N_MAX", default_spec_n_max))))
     spec_p_min = max(0.0, min(0.95, float(src.get("SYMBIOTE_SPEC_P_MIN", "0.00"))))
     spec_p_split = max(0.0, min(0.50, float(src.get("SYMBIOTE_SPEC_P_SPLIT", "0.00"))))
+    dflash2_tree = str(src.get("SYMBIOTE_DFLASH2_TREE", "0")).strip() == "1"
     dflash2_active = False
     spec_type_effective = "none"
     draft_model_name = ""
@@ -1016,13 +1034,17 @@ class Qwen4ExclusiveGPURuntime:
                         if isinstance(diag_raw, dict) and not pre_speech_emitted:
                             pre_speech_emitted = True
                             diag_out = {
-                                "telemetry_mode": "NATIVE_ENGINE_V10_SILICON",
+                                "telemetry_mode": "NATIVE_ENGINE_V14_SILICON" if ("early_presence" in diag_raw or "adi" in diag_raw) else "NATIVE_ENGINE_V10_SILICON",
                                 "df_m": diag_raw.get("df_m"),
                                 "router_entropy": diag_raw.get("router_entropy"),
                                 "lse_archive": diag_raw.get("lse_archive"),
                                 "lse_working": diag_raw.get("lse_working"),
                                 "active_tier": diag_raw.get("active_tier"),
                                 "n_eff": diag_raw.get("n_eff"),
+                                "early_presence": diag_raw.get("early_presence"),
+                                "deep_payload": diag_raw.get("deep_payload"),
+                                "cv_l23": diag_raw.get("cv_l23"),
+                                "adi": diag_raw.get("adi"),
                             }
                             self.last_pre_speech_diag = diag_out
                             yield ("pre_speech_diag", diag_out)

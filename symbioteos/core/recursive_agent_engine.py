@@ -961,8 +961,10 @@ class Organ118RecursiveAgentOrchestrator:
                                 c0 = crecs[0]
                                 ta = c0.get("topology_audit") or {}
                                 eos = cg.get("coolprop_real_fluid_eos") or {}
+                                _br_list = ta.get("n_minus_1_radial_bridges", [])
+                                _br_flag = f" SINGLE_RADIAL_N1_BRIDGE_VULNERABILITY={_br_list}" if _br_list else ""
                                 parts_txt.append(
-                                    f"CyberneticsBench: {c0.get('bench_id')} bridges={ta.get('n_minus_1_radial_bridges',[])} "
+                                    f"CyberneticsBench: {c0.get('bench_id')} bridges={_br_list}{_br_flag} "
                                     f"beta1={ta.get('betti_1_independent_cycles', c0.get('invariants',{}).get('beta_1_cycles',0))}"
                                     + (f" CoolProp({eos.get('fluid')} Tc={eos.get('t_crit_k')}K Pc={eos.get('p_crit_mpa')}MPa)" if eos else "")
                                 )

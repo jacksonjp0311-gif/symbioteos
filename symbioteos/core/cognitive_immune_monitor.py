@@ -49,6 +49,13 @@ from pathlib import Path
 from typing import Any
 
 
+from symbioteos.core.anomic_decoupling_firewall import (
+    RECEIPT17_ENGINE_V14_REFERENCE,
+    compute_four_cell_sheaf,
+    evaluate_anomic_decoupling,
+    plan_live_neurophysics_actuation,
+)
+
 IMMUNE_MONITOR_SCHEMA = "symbioteos.cognitive_immune_monitor.v1"
 
 RECEIPT13_ENGINE_V10_REFERENCE: dict[str, Any] = {

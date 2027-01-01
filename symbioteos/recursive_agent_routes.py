@@ -366,6 +366,37 @@ def handle_agents_get(handler: Any, engine: Any, path: str) -> bool:
         handler._send_json(200, {"version": __version__, **get_kv_profile_status(engine)})
         return True
 
+    if clean == "/api/agents/neurophysics/anomia":
+        from symbioteos.core.anomic_decoupling_firewall import (
+            RECEIPT17_ENGINE_V14_REFERENCE,
+            compute_four_cell_sheaf,
+            evaluate_anomic_decoupling,
+            plan_live_neurophysics_actuation,
+        )
+        diag = getattr(engine, "last_pre_speech_diag", None) or {}
+        ep = float(diag.get("early_presence") if diag.get("early_presence") is not None else 0.82)
+        dp = float(diag.get("deep_payload") if diag.get("deep_payload") is not None else 0.80)
+        an = evaluate_anomic_decoupling(
+            early_presence=ep,
+            deep_payload=dp,
+            df_m=(float(diag["df_m"]) if diag.get("df_m") is not None else None),
+            router_entropy=(float(diag["router_entropy"]) if diag.get("router_entropy") is not None else None),
+            cv_l23=(float(diag["cv_l23"]) if diag.get("cv_l23") is not None else None),
+            telemetry_mode=str(diag.get("telemetry_mode") or "STANDBY_PROXY"),
+        )
+        sh4 = compute_four_cell_sheaf(early_presence=ep, deep_payload=dp, mamba_conf=0.85, npu_db_grounding=0.86)
+        act = plan_live_neurophysics_actuation(anomia_eval=an, sheaf_4cell=sh4)
+        handler._send_json(200, {
+            "ok": True,
+            "version": __version__,
+            "anomic_firewall": an,
+            "four_cell_sheaf": sh4,
+            "actuation_plan": act,
+            "receipt17_reference": RECEIPT17_ENGINE_V14_REFERENCE,
+            "gpu_vram_mb": 0.0,
+        })
+        return True
+
     if clean == "/api/agents/abduction/status":
         handler._send_json(200, {"ok": True, "version": __version__, "abduction": _get_abduction_engine(engine).status_snapshot(), "gpu_vram_mb": 0.0})
         return True
@@ -1002,6 +1033,7 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
         res = run_symbiote_iq_cpu_sim(
             db_dir=_get_db_hub(engine).db_dir,
             record=bool((body or {}).get("record", True)),
+            include_v113_frontier=bool((body or {}).get("extended", False)),
         )
         handler._send_json(200, res)
         return True
@@ -1011,6 +1043,46 @@ def handle_agents_post(handler: Any, engine: Any, path: str, body: dict[str, Any
         pid = str((body or {}).get("profile_id") or (body or {}).get("profile") or "").strip()
         res = save_kv_profile_preference(pid)
         handler._send_json(200 if res.get("ok") else 400, {"version": __version__, **res})
+        return True
+
+    if clean == "/api/agents/neurophysics/anomia":
+        from symbioteos.core.anomic_decoupling_firewall import (
+            compute_four_cell_sheaf,
+            evaluate_anomic_decoupling,
+            plan_live_neurophysics_actuation,
+        )
+        b = body or {}
+        ep = float(b.get("early_presence", 0.85))
+        dp = float(b.get("deep_payload", 0.20))
+        mc = float(b.get("mamba_conf", 0.78))
+        ng = float(b.get("npu_db_grounding", 0.88))
+        df_m = float(b["df_m"]) if b.get("df_m") is not None else None
+        h_r = float(b["router_entropy"]) if b.get("router_entropy") is not None else None
+        cv_v = float(b["cv_l23"]) if b.get("cv_l23") is not None else None
+        an = evaluate_anomic_decoupling(
+            early_presence=ep,
+            deep_payload=dp,
+            df_m=df_m,
+            router_entropy=h_r,
+            cv_l23=cv_v,
+            telemetry_mode=str(b.get("telemetry_mode") or "CPU_SIMULATION"),
+        )
+        sh4 = compute_four_cell_sheaf(early_presence=ep, deep_payload=dp, mamba_conf=mc, npu_db_grounding=ng)
+        act = plan_live_neurophysics_actuation(
+            anomia_eval=an,
+            sheaf_4cell=sh4,
+            df_m=df_m,
+            cv_l23=cv_v,
+            antigen_cartridge=str(b.get("antigen_cartridge") or ""),
+        )
+        handler._send_json(200, {
+            "ok": True,
+            "version": __version__,
+            "anomic_firewall": an,
+            "four_cell_sheaf": sh4,
+            "actuation_plan": act,
+            "gpu_vram_mb": 0.0,
+        })
         return True
 
     return False

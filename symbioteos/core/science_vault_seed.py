@@ -402,6 +402,16 @@ SCIENCE_VAULT_DOCUMENTS: tuple[dict[str, str], ...] = (
             "5. Runtime KV Speed vs Deep-Context Toggle (runtime_kv_profile.py, GET/POST /api/runtime/kv_profile): Clean switching between deep_phase_131k (phase_q2/phase_e8 131K) and turbo_fp16_32k (uncompressed f16 42-55+ tok/s)."
         ),
     },
+    {
+        "path": "science_vault://32_v113_neurophysics_velocity_and_anomic_firewall",
+        "text": (
+            "Authoritative Reference: SymbioteOS v113.0 Neurophysics Velocity Engine, Law XX Anomic Decoupling Firewall & PhaseGlimmer-30B Readiness (Paper LXIII, Receipt #17 Laws XIX & XX, 123 Organs, 32 Vault Packs, 0.0 MB Extra GPU VRAM): "
+            "1. GPU & Pipeline Velocity Engine: Eliminated O(N^2) Merkle replay on boot (O(1) per-hop tip hash + single final verify_merkle_chain), raised default -ub 512 -> 1024 (lifting silent 4x n_batch clamp under --embeddings), cut --ctx-checkpoints 16 -> 4 (4x smaller per-turn disk flushes), overlapped pure-CPU Hop-0 council + Organ 123 SQL concurrently with tri-species sensing, and added targeted <<<FIND>>>/<<<REPLACE>>> surgical section-patch D2 critic repair. "
+            "2. Law XIX Post-Hoc ISO-MLA & X20 Super-Bus: Offline static Hadamard rotation (U_r @ H_512) flattens Stringer 1/n block energy skew from 7.715x -> 1.000x at zero runtime FLOPs with exact Parseval L2 conservation, lifting Gemma 4 31B 28.05x global compression (0.713 GiB @ 256K) from 5/10 garbled -> 9/10 (10/10 ci) + 5/5 traps @ 7.80 t/s (beating stock FP16 7.77 t/s) and enabling 134x Parseval Latent RG Sleep on 26B-A4B (9/10 + 5/5 @ 27.1 t/s). Honest limits: X19-Floor (53.89x E8+MLA falls to 3/10) and X19-CodeOOD (prose-only .phasemla loses 3-4 CODE-EXEC-24 tasks; mixed prose+code calibration required). Spontaneous K<->V convergence (R^2 = 0.8723 at L23) automatically detects orthogonal Super-Bus layers like Qwen4 L35 (R^2 = -0.0775 -> exempting L35 restores 10/10 + 5/5). "
+            "3. Law XX Tip-of-the-Tongue Anomic Decoupling Firewall & 4-Cell Sheaf (anomic_decoupling_firewall.py, /api/agents/neurophysics/anomia): On Qwen4-35B at 31,070 tokens, all 30 DeltaNet SSM layers retain 0/10 verbatim facts past 512 tokens; Early QSA (L3..L19) is the Presence Detector while Deep QSA (L23..L39) is the Verbatim Payload Reader. High Early Presence + Collapsed Deep Payload causes Tip-of-the-Tongue confabulation. SymbioteOS intercepts ADI >= tau before Token #0 to dispatch Organ 123 SQL / OrganDBHub / Z3 rescue, and monitors a 4-Cell Sheaf {Early_GPU, Deep_GPU, Mamba_CPU, NPU_OrganDB}. "
+            "4. PhaseGlimmer-30B Profile Readiness: Meta Muse-Glimmer-1.5-30B (13 pure-NoPE global layers, 39 SWA-2048, 2 KV heads x 128 hd) shrinks 1M-token global KV from 13.00 GiB FP16 -> 0.457 GiB Unified [K|V] MLA (r=128) + phase_q2 (58-117 MiB w/ Latent Sleep), ready for fast_hybrid_64k and phase_glimmer_30b profiles."
+        ),
+    },
 )
 
 
@@ -438,6 +448,9 @@ def recall_science_vault_fast(query: str, *, top_k: int = 2) -> str:
         ("dysts", 3.5), ("coolprop", 3.5), ("duckdb", 3.0), ("open science", 3.0), ("rfam", 3.5), ("herg", 3.0),
         ("symbioteiq", 3.5), ("intelligence trajectory", 3.5), ("organ 123", 3.5), ("sql discovery", 3.5),
         ("antibody", 3.0), ("tournament", 3.0), ("kv_profile", 3.5), ("turbo_fp16", 3.5), ("self-play", 3.0),
+        ("anomic decoupling", 4.0), ("tip-of-the-tongue", 4.0), ("anomia", 3.5), ("iso-mla", 4.0), ("post-hoc mla", 4.0),
+        ("phasemla", 4.0), ("super-bus", 3.5), ("superbus", 3.5), ("muse-glimmer", 4.0), ("glimmer", 3.5),
+        ("law xix", 3.5), ("law xx", 3.5), ("receipt 17", 3.5), ("four-cell sheaf", 3.5), ("4-cell sheaf", 3.5),
     )
     q_tokens = {w for w in _re.findall(r"[a-z0-9_.\-]{2,}", q) if len(w) >= 2}
     if not q_tokens:

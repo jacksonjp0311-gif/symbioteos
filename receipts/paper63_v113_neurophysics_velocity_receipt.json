@@ -1,0 +1,68 @@
+{
+  "schema": "symbioteos.paper63.v113.receipt.v1",
+  "paper": "Paper LXIII",
+  "version": "113.0.0",
+  "title": "Neurophysics Velocity Engine, Law XX Pre-Speech Anomic Decoupling Firewall, 4-Cell Internal+External Sheaf, Surgical D2 Repair & PhaseGlimmer-30B Readiness",
+  "timestamp_utc": "2027-01-01T09:41:33Z",
+  "passed": 6,
+  "total": 6,
+  "all_pass": true,
+  "gpu_vram_mb": 0.0,
+  "elapsed_ms": 8416.8,
+  "checks": {
+    "pillar1_velocity_merkle_o1_and_surgical_d2": {
+      "pass": true,
+      "ubatch_size": 1024,
+      "ctx_checkpoints": 4,
+      "spec_n_max": 3,
+      "surgical_d2_applied": 1
+    },
+    "pillar2_law20_anomic_firewall_and_4cell_sheaf": {
+      "pass": true,
+      "anomia_regime": "ANOMIC_DECOUPLING_ALERT",
+      "anomic_decoupling_index": 0.7,
+      "four_cell_verdict": "ANOMIC_INTERNAL_SPLIT",
+      "actuator_directives": 3,
+      "firewall_sha16": "2a245fbe4196b96f"
+    },
+    "pillar3_organ117_iso_mla_superbus_and_glimmer": {
+      "pass": true,
+      "raw_powerlaw_skew_x": 19.76,
+      "post_hadamard_skew_x": 1.069,
+      "parseval_l2_max_err": 1e-15,
+      "exempt_superbus_layers": [
+        "L35"
+      ],
+      "glimmer_1m_fp16_gb": 13.0,
+      "kv_profiles": [
+        "deep_phase_131k",
+        "fast_hybrid_64k",
+        "phase_glimmer_30b",
+        "turbo_fp16_32k"
+      ]
+    },
+    "pillar4_routing_gaps_and_mermaid_unescape": {
+      "pass": true,
+      "o117_deltanet_routed": true,
+      "x7_cytokine": "X7_SSM_NON_COMMUTATIVITY",
+      "mermaid_unescape_wired": true
+    },
+    "pillar5_symbiote_iq20_locked_and_iq24_frontier": {
+      "pass": true,
+      "iq20_passed": "20/20",
+      "iq20_sha16": "65998d1ac1364dff",
+      "iq24_passed": "24/24",
+      "iq24_sha16": "2412ff260d0c5955"
+    },
+    "pillar5_hard_budgets_and_vault32": {
+      "pass": true,
+      "version": "113.0.0",
+      "server_py_lines": 788,
+      "index_html_lines": 986,
+      "est_prompt_tokens": 514.8,
+      "vault_packs": 32
+    }
+  },
+  "receipt_sha256": "c281703e35f8395a40ffa2188c496cba2087914a1efa9749440e8a1ad44dd998",
+  "receipt_sha16": "c281703e35f8395a"
+}

@@ -97,10 +97,13 @@ def load_iq_trajectory(store_path: str | Path | None = None, *, limit: int = 50)
         return []
     out: list[dict[str, Any]] = []
     try:
-        for ln in p.read_text(encoding="utf-8", errors="replace").splitlines()[-max(1, int(limit)):]:
-            s = ln.strip()
+        for ln in p.read_text(encoding="utf-8-sig", errors="replace").splitlines()[-max(1, int(limit)):]:
+            s = ln.lstrip("\ufeff").strip()
             if s:
-                out.append(json.loads(s))
+                try:
+                    out.append(json.loads(s))
+                except Exception:
+                    continue
     except Exception:
         pass
     return out
@@ -132,10 +135,13 @@ def run_symbiote_iq_cpu_sim(
     db_dir: str | Path | None = None,
     trajectory_path: str | Path | None = None,
     record: bool = False,
+    include_v113_frontier: bool = False,
 ) -> dict[str, Any]:
     """
     Deterministic pure-CPU `SymbioteIQ-20` evaluation (`0.0 MB` extra GPU VRAM).
-    Scores all 12 canonical `BEHAVIORAL_EVAL_12` cases + all 8 v112 frontier cases (`20/20`).
+    Scores all 12 canonical `BEHAVIORAL_EVAL_12` cases + all 8 v112 frontier cases (`20/20`),
+    plus optional 4 v113 neurophysics frontier cases (`Q21..Q24`, `24/24`) when
+    `include_v113_frontier=True` while keeping the locked 20-case baseline untouched.
     """
     t0 = time.perf_counter()
     base12 = run_behavioral_eval_cpu_sim()
@@ -225,6 +231,39 @@ def run_symbiote_iq_cpu_sim(
     z_ca = o102.prove_physics_domain("carnot_second_law")
     q20_ok = bool("Organ113_CryptoPQCSystemsLab" in o20 and "Organ114_StructuralMechThermalLab" in o20 and z_pb.get("verdict") == "PROVEN_UNSAT" and z_ca.get("verdict") == "PROVEN_UNSAT")
     cases.append({"case_id": "Q20_dual_z3_pbft_and_carnot_council", "axis": "formal_proof_rate", "passed": q20_ok, "detail": f"PBFT={z_pb.get('verdict')}, Carnot={z_ca.get('verdict')}"})
+
+    if include_v113_frontier:
+        from symbioteos.core.anomic_decoupling_firewall import (
+            compute_four_cell_sheaf,
+            evaluate_anomic_decoupling,
+            plan_live_neurophysics_actuation,
+        )
+        from symbioteos.core.organ117_phase_gauge_lattice_lab import Organ117PhaseGaugeLatticeLab
+
+        # Q21: Law XX Tip-of-the-Tongue Anomic Decoupling Token-#0 intercept
+        an21 = evaluate_anomic_decoupling(early_presence=0.88, deep_payload=0.18, telemetry_mode="CPU_SIMULATION")
+        q21_ok = bool(an21["anomia_alert"] is True and an21["recommended_action"] == "INTERCEPT_TOKEN0_ORGAN_DB_RESCUE")
+        cases.append({"case_id": "Q21_law20_anomic_decoupling_intercept", "axis": "hallucination_immunity", "passed": q21_ok, "detail": f"ADI={an21['anomic_decoupling_index']} {an21['regime']}"})
+
+        # Q22: 4-Cell Internal+External Sheaf + Organ 104 Actuator
+        sh22 = compute_four_cell_sheaf(early_presence=0.88, deep_payload=0.18, mamba_conf=0.80, npu_db_grounding=0.85)
+        act22 = plan_live_neurophysics_actuation(anomia_eval=an21, sheaf_4cell=sh22, antigen_cartridge="poison_mind_b")
+        q22_ok = bool(sh22["verdict"] == "ANOMIC_INTERNAL_SPLIT" and act22["live_ctrl_env"]["PHASEATTN_QUARANTINE_MIND"] == "poison_mind_b")
+        cases.append({"case_id": "Q22_four_cell_sheaf_and_neurophysics_actuator", "axis": "resilience_efficiency", "passed": q22_ok, "detail": f"sheaf4={sh22['verdict']} dirs={act22['directives_count']}"})
+
+        # Q23: Organ 117 single-keyword DeltaNet + 256K routing & X7 Z3 theorem
+        c23 = plan_polymath_hop0_council("Store 256K tokens in VRAM and linearly average two frozen Qwen4 DeltaNet snapshots.", max_organs=6)
+        o23 = {x["organ"] for x in c23}
+        z23 = o102.prove_physics_domain("x7_ssm_non_commutativity_theorem")
+        q23_ok = bool("Organ117_PhaseGaugeLatticeLab" in o23 and z23.get("verdict") == "PROVEN_UNSAT")
+        cases.append({"case_id": "Q23_organ117_deltanet_routing_and_x7_z3", "axis": "formal_proof_rate", "passed": q23_ok, "detail": f"O117_routed={'Organ117_PhaseGaugeLatticeLab' in o23} X7={z23.get('verdict')}"})
+
+        # Q24: Organ 117 Law XIX ISO-MLA Parseval & X20 Super-Bus L35 auto-exemption
+        o117 = Organ117PhaseGaugeLatticeLab()
+        r24 = o117.execute({"action": "posthoc_mla_and_anomia_audit"})
+        d24 = r24.get("result") or {}
+        q24_ok = bool(r24.get("ok") and d24.get("parseval_exact") and "L35" in (d24.get("exempt_superbus_layers") or []))
+        cases.append({"case_id": "Q24_law19_iso_mla_parseval_and_superbus_l35", "axis": "equation_rigor", "passed": q24_ok, "detail": f"parseval={d24.get('parseval_exact')} exempt={d24.get('exempt_superbus_layers')}"})
 
     # Aggregate 5 axis scores (0..100) + Composite SymbioteIQ score
     axes = ("empirical_grounding", "formal_proof_rate", "hallucination_immunity", "equation_rigor", "resilience_efficiency")

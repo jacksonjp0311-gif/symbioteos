@@ -21,6 +21,26 @@ from symbioteos.core.morphogenetic_router import execute_with_frozen_organ_bypas
 from symbioteos.core.sparse_verifier_compute import split_immutable_prefix_and_suffix
 
 
+def apply_surgical_d2_patch(pass1_text: str, patch_output: str) -> tuple[str, int]:
+    """
+    v113.0 Targeted Section-Patch D2 Critic Repair helper (`0.0 MB` GPU VRAM):
+    Applies one or more `<<<FIND>>>...<<<REPLACE>>>...<<<END>>>` surgical edits
+    against Pass 1 so localized D2 repairs take ~5-10s instead of rewriting 2,000+ tokens.
+    Returns `(patched_text, applied_count)`.
+    """
+    import re as _re
+    base = str(pass1_text or "")
+    out = base
+    applied = 0
+    for m in _re.finditer(r"<<<FIND>>>\s*([\s\S]*?)\s*<<<REPLACE>>>\s*([\s\S]*?)\s*<<<END>>>", str(patch_output or "")):
+        find_blk = m.group(1).strip()
+        rep_blk = m.group(2).strip()
+        if find_blk and find_blk in out:
+            out = out.replace(find_blk, rep_blk, 1)
+            applied += 1
+    return out, applied
+
+
 def stream_recursive_agent_turn(
     engine: Any,
     *,
@@ -61,7 +81,7 @@ def stream_recursive_agent_turn(
 
     ev_q: _queue.Queue[tuple[str, dict[str, Any]] | None] = _queue.Queue()
     reflex_receipts_acc: list[dict[str, Any]] = []
-    streamed_chunks = {"n": 0, "decode_s": 0.0, "has_streamed": False}
+    streamed_chunks = {"n": 0, "decode_s": 0.0, "has_streamed": False, "pass1_text": ""}
 
     def _emit(ev_name: str, data: dict[str, Any]) -> None:
         ev_q.put((ev_name, data))
@@ -133,24 +153,39 @@ def stream_recursive_agent_turn(
             f"{str(r.get('summary') or r.get('exact_value') or '')[:2200]}"
             for r in all_recs[:14]
         ) or "(No external organ receipts; answer from first principles and clearly mark epistemic boundaries.)"
+        is_surgical_patch = False
         if iter_i == 1:
             usr_content = (
                 f"{g_txt}\n\n"
                 f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
                 "Synthesize a clear, rigorous, well-structured answer grounded strictly in the verified receipts above. "
-                "Be thorough yet concise so every requested section and final Verdict Table completes cleanly without truncation. "
+                "Be thorough yet concise so every requested section and final Verdict Table completes cleanly without truncation; "
+                "when Organ 123 or physics visual cards already display raw 20-row tables, summarize top verified rows crisply rather than re-typing every row verbatim. "
                 "Never invert a vendor claim's direction, never invent SHA prefixes, never use em/en dashes; "
                 "use clean LaTeX ($...$ inline, $$...$$ display) for multi-term equations and fenced mermaid/chart/svg/html/csv blocks when visuals clarify."
             )
         else:
-            usr_content = (
-                f"{g_txt}\n\n"
-                f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
-                f"[HOSTILE CRITIC BACKTRACK FEEDBACK (D2 REPAIR PASS #{iter_i})]:\n{critic_fb}\n\n"
-                "Rewrite the COMPLETE, clean, corrected final answer fixing every issue flagged by the Hostile Critic above. "
-                "Do NOT repeat any unverified SHA prefix, do NOT add meta-headers like '[Recursive D2 Critic Repair]', "
-                "and finish cleanly through the final Verdict Table."
-            )
+            p1_prev = str(streamed_chunks.get("pass1_text") or "")
+            crit_items = [ln.strip() for ln in str(critic_fb or "").splitlines() if ln.strip().startswith("-")]
+            is_surgical_patch = bool(len(p1_prev) >= 1400 and 1 <= len(crit_items) <= 2)
+            if is_surgical_patch:
+                usr_content = (
+                    f"[PASS 1 DRAFT TO PATCH SURGICALLY]:\n{p1_prev[:6500]}\n\n"
+                    f"[VERIFIED CPU RECEIPTS]:\n{rec_lines[:3200]}\n\n"
+                    f"[HOSTILE CRITIC LOCALIZED ISSUES (D2 SURGICAL PATCH #{iter_i})]:\n{critic_fb}\n\n"
+                    "Do NOT rewrite the whole answer. Emit ONLY 1 to 2 exact surgical replacement blocks using this exact format:\n"
+                    "<<<FIND>>>\n<exact flawed lines copied verbatim from Pass 1>\n<<<REPLACE>>>\n<exact corrected lines>\n<<<END>>>\n"
+                    "Fix every flagged issue cleanly, keep zero unverified SHAs, and emit zero em/en dashes."
+                )
+            else:
+                usr_content = (
+                    f"{g_txt}\n\n"
+                    f"[RECURSIVE VERIFIER EVIDENCE ARTIFACT (EXACT CPU RECEIPTS)]:\n{rec_lines}\n\n"
+                    f"[HOSTILE CRITIC BACKTRACK FEEDBACK (D2 REPAIR PASS #{iter_i})]:\n{critic_fb}\n\n"
+                    "Rewrite the COMPLETE, clean, corrected final answer fixing every issue flagged by the Hostile Critic above. "
+                    "Do NOT repeat any unverified SHA prefix, do NOT add meta-headers like '[Recursive D2 Critic Repair]', "
+                    "and finish cleanly through the final Verdict Table."
+                )
         call_msgs = list(base_msgs) + [{"role": "user", "content": usr_content}]
         if not (hasattr(engine, "qwen4") and getattr(engine.qwen4, "available", False)):
             return f"Verified Recursive Evidence:\n{rec_lines}"
@@ -185,8 +220,8 @@ def stream_recursive_agent_turn(
             try:
                 for kind, piece in engine.qwen4.stream_chat(
                     call_msgs,
-                    max_tokens=4096 if is_buffered_repair else 7168,
-                    temperature=0.22 if iter_i > 1 else 0.35,
+                    max_tokens=(1024 if is_surgical_patch else (4096 if is_buffered_repair else 7168)),
+                    temperature=0.20 if iter_i > 1 else 0.35,
                     enable_thinking=False,
                     reasoning_budget=0,
                     want_logprobs=False,
@@ -222,13 +257,23 @@ def stream_recursive_agent_turn(
                 ev_q.put(("token", {"text": err_txt}))
         streamed_chunks["decode_s"] += max(0.05, time.perf_counter() - t_s0)
         out_txt = "".join(parts_out)
+        if iter_i == 1:
+            streamed_chunks["pass1_text"] = out_txt
         if is_buffered_repair and out_txt.strip():
+            reason_tag = "d2_buffered_critic_repair"
+            summary_tag = f"Atomically replaced Pass 1 with verified D2 repair ({len(parts_out)} tokens)"
+            if is_surgical_patch:
+                patched_txt, n_applied = apply_surgical_d2_patch(str(streamed_chunks.get("pass1_text") or ""), out_txt)
+                if n_applied > 0:
+                    out_txt = patched_txt
+                    reason_tag = "d2_surgical_section_patch"
+                    summary_tag = f"Surgically patched {n_applied} section(s) in {len(parts_out)} tokens"
             ev_q.put(("draft_replace", {
                 "trace_id": getattr(orch, "last_trace_id", ""),
                 "text": out_txt,
-                "reason": "d2_buffered_critic_repair",
+                "reason": reason_tag,
                 "pass_num": iter_i,
-                "summary": f"Atomically replaced Pass 1 with verified D2 repair ({len(parts_out)} tokens)",
+                "summary": summary_tag,
             }))
         return out_txt
 

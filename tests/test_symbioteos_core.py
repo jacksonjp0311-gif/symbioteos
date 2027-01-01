@@ -130,6 +130,10 @@ def _read_server_bundle() -> str:
             "persistence_calibration.py",
             "organ_dispatcher.py",
             "chat_orchestrator.py",
+            "orchestrator_prompt.py",
+            "orchestrator_post_audit.py",
+            "orchestrator_recursive.py",
+            "recursive_agent_routes.py",
             "http_routes.py",
         )
         if (sdir / name).is_file()
@@ -2622,8 +2626,8 @@ def test_v30_1_portal_katex_paste_cleaner_and_unicode_clean_latex():
     assert "function cleanPastedKatexHtml(" in html
     assert "inputEl.addEventListener('paste'" in html
     assert "application/x-tex" in html
-    assert ".replace(/\\\\gamma\\b/g, 'γ')" in html
-    assert ".replace(/\\\\alpha\\b/g, 'α')" in html
+    assert 'annotation[encoding="application/x-tex"]' in html
+    assert "doc.createTextNode(' ' + tex + ' ')" in html
     srv = _read_server_bundle()
     assert "def _clean_stream_dashes(" in srv
     assert "detect_explicit_named_organ" in srv
@@ -4555,8 +4559,7 @@ def test_v40_organ68_meta_observer_rag_floor_ui_map_and_bundle27():
     assert "portal_ui_files=symbioteos/portal/" in p67.compact_prompt_line(s67)
     od_src = (REPO_ROOT / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
     srv_src = (REPO_ROOT / "symbioteos" / "server.py").read_text(encoding="utf-8")
-    orch_src = (REPO_ROOT / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
-    srv_all = srv_src + "\n" + orch_src
+    srv_all = _read_server_bundle()
     assert ("ambient_floor" in od_src) and "epistemic_crucible" in od_src and "has_workspace_intent" in od_src
     assert "_build_tiered_guard_context" in od_src and "_build_tiered_guard_context" in srv_all
     assert "law39_suppressed_hop0" in srv_all

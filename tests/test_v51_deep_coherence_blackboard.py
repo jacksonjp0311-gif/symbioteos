@@ -72,7 +72,8 @@ def test_v51_1_anti_capitulation_manifest_and_framing_hygiene() -> None:
     # 1. Static prompt budget & intellectual pushback spine
     toks = DynamicOrganSchemaRouter.estimate_tokens(CORE_STATIC_SYSTEM_PROMPT)
     assert 200 <= toks <= 800, f"Static prompt exceeded 800 tokens: {toks}"
-    assert "stand by sound engineering conclusions" in CORE_STATIC_SYSTEM_PROMPT
+    assert "Never hedge, mirror attachment, or flip when challenged" in CORE_STATIC_SYSTEM_PROMPT
+    assert "Reject impossible premises" in CORE_STATIC_SYSTEM_PROMPT
 
     # 2. Crystal lattice geometry auto-dispatches to Organ73_ChemLab
     poly = detect_polymath_science_pre_dispatch("Compute the exact BCC crystal lattice packing factor and interstitial void ratio for steel")
@@ -191,7 +192,11 @@ def test_v51_2_cross_turn_provenance_version_sync_and_small_store_memory(tmp_pat
     assert f"SymbioteOS v{ver_mm}" in CORE_STATIC_SYSTEM_PROMPT
     assert "RECENT SESSION VERIFIED RECEIPTS" in CORE_STATIC_SYSTEM_PROMPT
     disp_src = (REPO / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
-    orch_src = (REPO / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    orch_src = (
+        (REPO / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+        + "\n"
+        + (REPO / "symbioteos" / "orchestrator_prompt.py").read_text(encoding="utf-8")
+    )
     assert "GUARD v40.0" not in disp_src and "SymbioteOS v40.0" not in disp_src
     assert (f"GUARD v{ver_mm} LIVE" in disp_src or "GUARD v{SYMBIOTE_VERSION_SHORT} LIVE" in disp_src)
     assert (f"VERIFIED_SELF_MANIFEST_v{ver_mm}" in disp_src or "VERIFIED_SELF_MANIFEST_v{SYMBIOTE_VERSION_SHORT}" in disp_src)

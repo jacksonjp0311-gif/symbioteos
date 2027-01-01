@@ -23,7 +23,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_v81_no_stale_v51_2_version_banners_in_runtime_sources() -> None:
-    chat_src = (REPO_ROOT / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    chat_src = (
+        (REPO_ROOT / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+        + "\n"
+        + (REPO_ROOT / "symbioteos" / "orchestrator_prompt.py").read_text(encoding="utf-8")
+        + "\n"
+        + (REPO_ROOT / "symbioteos" / "orchestrator_recursive.py").read_text(encoding="utf-8")
+    )
     disp_src = (REPO_ROOT / "symbioteos" / "organ_dispatcher.py").read_text(encoding="utf-8")
     app_src = (REPO_ROOT / "symbioteos" / "portal" / "app.js").read_text(encoding="utf-8")
 
@@ -67,12 +73,19 @@ def test_v81_qwen4_client_zero_freeze_flags_and_slot1_cap() -> None:
 
 
 def test_v81_deltanet_double_prefill_guard_and_sense_start_sse() -> None:
-    chat_src = (REPO_ROOT / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+    chat_src = (
+        (REPO_ROOT / "symbioteos" / "chat_orchestrator.py").read_text(encoding="utf-8")
+        + "\n"
+        + (REPO_ROOT / "symbioteos" / "orchestrator_prompt.py").read_text(encoding="utf-8")
+    )
     assert 'yield ("sense_start"' in chat_src
     assert "_cur_prompt_chars <= 1600" in chat_src
     assert "LogOdds_Instant=(wQ=" in chat_src
     assert "OnlineHedge_EWMA=(wQ=" in chat_src
-    assert "anchor=L{self.mamba_anchor_layer}/{_m_tot_l}L" in chat_src
+    assert (
+        "anchor=L{self.mamba_anchor_layer}/{_m_tot_l}L" in chat_src
+        or "anchor=L{engine.mamba_anchor_layer}/{_m_tot_l}L" in chat_src
+    )
     assert "Organ45_Reflexion=(heals_total=" in chat_src
     assert '"structured_telemetry"' in chat_src
 
